@@ -4,3 +4,13 @@ node_modules/
 .env
 .env.*
 !.env.example
+.next/
+dist/
+coverage/
+.turbo/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store

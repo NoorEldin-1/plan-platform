@@ -1,0 +1,4 @@
+# Skip in CI / when hooks are disabled.
+[ -n "$CI" ] && exit 0
+[ "$HUSKY" = "0" ] && exit 0
+pnpm exec lint-staged
