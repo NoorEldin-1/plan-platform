@@ -1,0 +1,44 @@
+# PLAN local infrastructure
+
+Docker Compose stack for local development (compose project name `plan`).
+All credentials here are DEV-ONLY. Host ports bind to `127.0.0.1`.
+
+## Commands (from repo root)
+
+- `pnpm dev:up` - start everything and wait for healthchecks (`up -d --wait`).
+- `pnpm dev:down` - stop containers, keep data volumes.
+- `pnpm dev:reset` - stop, delete all volumes (fresh DB/realm/bucket), start again.
+- `pnpm db:migrate` / `pnpm db:seed` - delegate to `@plan/database`.
+- `pnpm check:infra` - clean-start check: brings the stack up, waits for health, then verifies Postgres roles, Keycloak realm, Mailpit and S3. Exits non-zero on failure.
+
+Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm dev:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`.
+
+## Services
+
+- postgres (`postgres:16`) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
+  - `plan_migrator` / `plan_migrator_dev`: owns the database and `public` schema, creates objects (use for `DATABASE_MIGRATION_URL`).
+  - `plan_app` / `plan_app_dev`: runtime role, `NOBYPASSRLS`, not an owner, cannot create. Gets DML on tables created by `plan_migrator` through default privileges (`DATABASE_URL`).
+  - Bootstrap superuser `postgres` / `postgres_dev` (admin only; never used by the app).
+- valkey (`valkey/valkey:8`) on 6379.
+- keycloak (`quay.io/keycloak/keycloak:26.0`, `start-dev --import-realm`) on 8080. Admin console login `admin` / `admin`.
+- seaweedfs S3 API on 8333; `seaweedfs-init` creates the bucket `plan-dev` and exits. Access key `plan-dev-access-key`, secret `plan-dev-secret-key` (see `seaweedfs/s3.json`).
+- mailpit: SMTP 1025 (accepts any auth), web UI http://localhost:8025.
+
+## Keycloak realm `plan`
+
+Imported from `keycloak/realm-plan.json` on first start (the import is skipped if the realm already exists; use `pnpm dev:reset` after editing the file).
+
+- Client `plan-web`: confidential, secret `plan-web-dev-secret`, authorization code flow with PKCE (S256), redirect `http://localhost:3000/*`. Its default scope `plan-api-audience` adds `aud: plan-api` to access tokens.
+- Client `plan-api`: bearer-only, target audience for token verification.
+- Demo users (password `Passw0rd!`): `ownerA@orga.test`, `memberA@orga.test`, `ownerB@orgb.test`. They exist only as identities; org membership comes from the PLAN database seed.
+- Issuer: `http://localhost:8080/realms/plan`.
+
+## Port conflicts
+
+Override host ports through the shell environment or `infrastructure/.env` (compose reads that file), for example `VALKEY_PORT=6380 pnpm dev:up`. `pnpm check:infra` honours the same variables (`POSTGRES_PORT`, `VALKEY_PORT`, `KEYCLOAK_PORT`, `S3_PORT`, `MAILPIT_UI_PORT`, `SMTP_PORT`). Remember to update the matching URLs in your `.env`.
+
+## Troubleshooting
+
+- Keycloak takes 30-60 s on first start; `dev:up` waits for it.
+- Changed `postgres/init/*.sql`? They only run on an empty volume: `pnpm dev:reset`.
+- Logs: `docker compose -f infrastructure/docker-compose.dev.yml logs -f <service>`.

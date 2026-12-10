@@ -1,0 +1,73 @@
+import { createHash } from 'node:crypto';
+
+/** Stable uuid derived from a name (sha-1 based, v5-shaped) so seeds are idempotent. */
+export function deterministicUuid(name: string): string {
+  const h = createHash('sha1').update(`plan-seed:${name}`).digest('hex');
+  const variant = ((parseInt(h.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, '0');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(18, 20)}-${h.slice(20, 32)}`;
+}
+
+// NOTE: the permission catalogue of record lives in @plan/permissions (task 1.8).
+// This list only has to be rich enough to give the demo roles realistic grants.
+const PERMISSION_KEYS = [
+  ['org.manage', 'Manage organization settings'],
+  ['member.invite', 'Invite members'],
+  ['member.manage', 'Manage and suspend members'],
+  ['role.manage', 'Create and edit roles, grant roles'],
+  ['audit.read', 'Read the audit log'],
+  ['project.read', 'Read projects'],
+  ['project.create', 'Create projects'],
+  ['project.manage', 'Manage projects'],
+  ['task.read', 'Read tasks'],
+  ['task.create', 'Create tasks'],
+  ['task.update', 'Update tasks'],
+  ['task.assign', 'Assign tasks'],
+  ['task.submit', 'Submit tasks for review'],
+  ['approval.decide', 'Decide approval requests'],
+  ['report.read', 'Read reports'],
+  ['report.export', 'Export reports'],
+  ['time.log', 'Log time'],
+  ['social.publish', 'Publish social content'],
+] as const;
+
+const ALL = PERMISSION_KEYS.map(([k]) => k as string);
+
+export const SEED = {
+  oidcIssuer: process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan',
+  permissions: PERMISSION_KEYS.map(([key, description]) => ({
+    id: deterministicUuid(`permission:${key}`),
+    key: key as string,
+    description: description as string,
+  })),
+  /** System roles created in every organization (editable copies are custom roles). */
+  defaultRoles: [
+    { key: 'owner', name: 'Owner', permissions: ALL },
+    { key: 'executive', name: 'CEO / Executive', permissions: ['project.read', 'task.read', 'report.read', 'report.export', 'approval.decide', 'audit.read'] },
+    { key: 'department_manager', name: 'Department Manager', permissions: ['project.read', 'task.read', 'task.assign', 'approval.decide', 'report.read', 'member.invite'] },
+    { key: 'project_manager', name: 'Project Manager', permissions: ['project.read', 'project.create', 'project.manage', 'task.read', 'task.create', 'task.update', 'task.assign', 'report.read'] },
+    { key: 'team_lead', name: 'Team Lead / QA Reviewer', permissions: ['project.read', 'task.read', 'task.update', 'task.assign', 'approval.decide'] },
+    { key: 'employee', name: 'Employee', permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'] },
+    { key: 'marketing_manager', name: 'Marketing Manager', permissions: ['project.read', 'task.read', 'approval.decide', 'social.publish', 'report.read'] },
+    { key: 'creator', name: 'Creator / Designer', permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'] },
+    { key: 'publisher', name: 'Publisher', permissions: ['project.read', 'task.read', 'social.publish'] },
+    { key: 'client', name: 'Client / Guest', permissions: ['project.read'] },
+  ] as { key: string; name: string; permissions: string[] }[],
+  orgs: [
+    { id: deterministicUuid('org:a'), slug: 'org-a', name: 'Org A', key: 'a' },
+    { id: deterministicUuid('org:b'), slug: 'org-b', name: 'Org B', key: 'b' },
+  ],
+  // ids double as Keycloak subjects: give the realm users these ids (or the
+  // identity layer links by email on first login).
+  users: [
+    { id: deterministicUuid('user:ownerA'), email: 'ownera@orga.test', displayName: 'Owner A', org: 'a', role: 'owner' },
+    { id: deterministicUuid('user:memberA'), email: 'membera@orga.test', displayName: 'Member A', org: 'a', role: 'employee' },
+    { id: deterministicUuid('user:ownerB'), email: 'ownerb@orgb.test', displayName: 'Owner B', org: 'b', role: 'owner' },
+  ],
+} as const;
+
+export function roleId(orgId: string, key: string): string {
+  return deterministicUuid(`role:${orgId}:${key}`);
+}
+export function membershipId(orgId: string, userId: string): string {
+  return deterministicUuid(`membership:${orgId}:${userId}`);
+}

@@ -1,0 +1,130 @@
+# PLAN local development stack. Run via `pnpm dev:up` (see infrastructure/README.md).
+# DEV-ONLY credentials. Host ports bind to 127.0.0.1 and are overridable via env.
+name: plan
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev
+      POSTGRES_DB: plan
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - plan_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d plan']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    command: ['valkey-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${VALKEY_PORT:-6379}:6379'
+    volumes:
+      - plan_valkeydata:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+      KC_HTTP_PORT: '8080'
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8080}
+    ports:
+      - '127.0.0.1:${KEYCLOAK_PORT:-8080}:8080'
+    volumes:
+      - plan_keycloakdata:/opt/keycloak/data
+      - ./keycloak/realm-plan.json:/opt/keycloak/data/import/realm-plan.json:ro
+    healthcheck:
+      # The image has no curl; probe the management port (9000) with bash /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command:
+      - server
+      - -dir=/data
+      - -master.volumeSizeLimitMB=64
+      - -volume.max=20
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - '127.0.0.1:${S3_PORT:-8333}:8333'
+    volumes:
+      - plan_seaweeddata:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9333/cluster/status']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # One-shot: creates the dev bucket once SeaweedFS is healthy, then exits 0.
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:latest
+    restart: 'no'
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          out=$$(echo "s3.bucket.create -name $${S3_BUCKET}" | weed shell -master=seaweedfs:9333 2>&1)
+          if echo "$$out" | grep -qiE "error|fail"; then
+            echo "$$out"; sleep 2
+          else
+            echo "bucket $${S3_BUCKET} ready"; exit 0
+          fi
+        done
+        echo "bucket creation failed" >&2; exit 1
+    environment:
+      S3_BUCKET: ${S3_BUCKET:-plan-dev}
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+    ports:
+      - '127.0.0.1:${SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  plan_pgdata:
+  plan_valkeydata:
+  plan_keycloakdata:
+  plan_seaweeddata:

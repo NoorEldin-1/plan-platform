@@ -1,0 +1,367 @@
+import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import {
+  createOrgFixture,
+  createPermission,
+  inTx,
+  isError,
+  makePool,
+  probe,
+  sha256,
+  type OrgFixture,
+} from './testing/harness.js';
+import './testing/provided.js';
+
+const urls = inject('pgUrls');
+let app: pg.Pool;
+let migrator: pg.Pool;
+let su: pg.Pool;
+let A: OrgFixture;
+
+const TENANT_TABLES = [
+  'organizations', 'workspaces', 'departments', 'teams', 'memberships', 'roles', 'role_permissions',
+  'membership_role_grants', 'invitations', 'audit_logs', 'outbox_events', 'idempotency_keys',
+];
+
+beforeAll(async () => {
+  app = makePool(urls.app);
+  migrator = makePool(urls.migrator);
+  su = makePool(urls.superuser);
+  A = await createOrgFixture(app, 'a', await createPermission(migrator));
+});
+
+afterAll(async () => {
+  await Promise.all([app.end(), migrator.end(), su.end()]);
+});
+
+const code = (r: unknown): string | undefined => (isError(r) ? r.error.code : undefined);
+
+describe('role attributes', () => {
+  it('plan_app: no superuser, no BYPASSRLS, no createdb/createrole, not replication', async () => {
+    const { rows } = await su.query(
+      `SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolcanlogin
+         FROM pg_roles WHERE rolname = 'plan_app'`,
+    );
+    expect(rows[0]).toEqual({
+      rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false, rolcanlogin: true,
+    });
+  });
+
+  it('plan_migrator is not a superuser and does not bypass RLS either', async () => {
+    const { rows } = await su.query(`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'plan_migrator'`);
+    expect(rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+  });
+
+  it('plan_app is not a member of any other role (cannot SET ROLE into the owner)', async () => {
+    const { rows } = await su.query(
+      `SELECT count(*)::int AS n FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = 'plan_app'`,
+    );
+    expect(rows[0]).toEqual({ n: 0 });
+  });
+
+  it('plan_migrator owns every table, plan_app owns nothing', async () => {
+    const { rows } = await su.query(`SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public'`);
+    expect(rows.length).toBeGreaterThanOrEqual(14);
+    for (const r of rows) expect(r.tableowner).toBe('plan_migrator');
+    const owned = await su.query(
+      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'plan_app'`,
+    );
+    expect(owned.rows[0]).toEqual({ n: 0 });
+  });
+});
+
+describe('catalog: RLS is on and forced everywhere it must be', () => {
+  it('every tenant table has ENABLE + FORCE row level security', async () => {
+    const { rows } = await su.query(
+      `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname`,
+    );
+    const byName = new Map(rows.map((r) => [r.relname as string, r]));
+    for (const t of TENANT_TABLES) {
+      expect(byName.get(t), t).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
+    }
+    for (const t of ['users', 'permissions']) {
+      expect(byName.get(t), t).toMatchObject({ relrowsecurity: false });
+    }
+  });
+
+  it('every tenant table has at least one policy, and policies key on the context setting', async () => {
+    const { rows } = await su.query(`SELECT tablename, policyname, cmd, roles, qual, with_check FROM pg_policies WHERE schemaname = 'public'`);
+    for (const t of TENANT_TABLES) {
+      const ps = rows.filter((r) => r.tablename === t);
+      expect(ps.length, t).toBeGreaterThan(0);
+    }
+    for (const p of rows) {
+      const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
+      expect(expr, `${p.tablename}.${p.policyname}`).toMatch(/current_setting\('app\.(org_id|user_id|invite_token_hash)'::text, true\)/);
+      expect(String(p.roles)).toBe('{public}');
+    }
+  });
+
+  it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
+    const { rows } = await su.query(`SELECT cmd FROM pg_policies WHERE tablename = 'audit_logs' ORDER BY cmd`);
+    expect(rows.map((r) => r.cmd)).toEqual(['INSERT', 'SELECT']);
+  });
+});
+
+describe('plan_app cannot bypass or change the isolation machinery', () => {
+  const sqlDenied: [string, string][] = [
+    ['disable RLS', 'ALTER TABLE workspaces DISABLE ROW LEVEL SECURITY'],
+    ['un-force RLS', 'ALTER TABLE workspaces NO FORCE ROW LEVEL SECURITY'],
+    ['drop a policy', 'DROP POLICY tenant_isolation ON workspaces'],
+    ['create a permissive policy', 'CREATE POLICY open ON workspaces USING (true)'],
+    ['alter a policy', 'ALTER POLICY tenant_isolation ON workspaces USING (true)'],
+    ['create a table', 'CREATE TABLE sneaky (id int)'],
+    ['drop a table', 'DROP TABLE workspaces'],
+    ['truncate a tenant table', 'TRUNCATE workspaces'],
+    ['truncate audit_logs', 'TRUNCATE audit_logs'],
+    ['become the owner (SET ROLE)', 'SET ROLE plan_migrator'],
+    ['become a superuser (SET SESSION AUTHORIZATION)', 'SET SESSION AUTHORIZATION postgres'],
+    ['alter its own role attributes', 'ALTER ROLE plan_app BYPASSRLS'],
+    ['create a role', 'CREATE ROLE evil SUPERUSER'],
+    ['read the migration history', 'SELECT * FROM _prisma_migrations'],
+    ['write the migration history', 'DELETE FROM _prisma_migrations'],
+    ['create a function in public', 'CREATE FUNCTION public.f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$'],
+    ['disable the grant trigger', 'ALTER TABLE membership_role_grants DISABLE TRIGGER membership_role_grants_scope_check'],
+  ];
+  it.each(sqlDenied)('cannot %s', async (_name, sql) => {
+    const res = await probe(app, { orgId: A.orgId }, sql);
+    expect(isError(res), sql).toBe(true);
+    expect(['42501', '42P01']).toContain(code(res)); // permission denied (or relation hidden)
+  });
+
+  it('GRANT by plan_app is a no-op (warning only): no privilege is gained', async () => {
+    const c = await app.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('GRANT ALL ON audit_logs TO plan_app');
+      await expect(c.query(`UPDATE audit_logs SET operation = 'x'`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await c.query('ROLLBACK').catch(() => undefined);
+      c.release();
+    }
+  });
+
+  it('cannot modify the global permission catalogue', async () => {
+    for (const sql of [
+      `INSERT INTO permissions (key) VALUES ('evil.perm')`,
+      `UPDATE permissions SET description = 'x'`,
+      `DELETE FROM permissions`,
+    ]) {
+      expect(code(await probe(app, { orgId: A.orgId }, sql)), sql).toBe('42501');
+    }
+    const read = await probe(app, {}, `SELECT count(*)::int AS n FROM permissions`);
+    expect(!isError(read) && Number(read.rows[0]?.n)).toBeGreaterThan(0);
+  });
+
+  it('cannot delete users or organizations; may read/insert/update users', async () => {
+    expect(code(await probe(app, { orgId: A.orgId }, `DELETE FROM users WHERE id = $1`, [A.userId]))).toBe('42501');
+    expect(code(await probe(app, { orgId: A.orgId }, `DELETE FROM organizations WHERE id = $1`, [A.orgId]))).toBe('42501');
+    const upd = await probe(app, {}, `UPDATE users SET display_name = 'N' WHERE id = $1`, [A.userId]);
+    expect(!isError(upd) && upd.rowCount).toBe(1);
+  });
+
+  it('SET row_security = off does not expose rows: it errors or returns nothing', async () => {
+    const c = await app.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL row_security = off');
+      let rows = -1;
+      try {
+        rows = (await c.query('SELECT * FROM workspaces')).rowCount ?? -1;
+      } catch (e) {
+        expect((e as pg.DatabaseError).code).toBe('42501');
+        return;
+      }
+      expect(rows).toBe(0);
+    } finally {
+      await c.query('ROLLBACK').catch(() => undefined);
+      c.release();
+    }
+  });
+
+  it('even with its own org id the audit log cannot be altered, in any tenant', async () => {
+    for (const sql of [
+      `UPDATE audit_logs SET outcome = 'success'`,
+      `DELETE FROM audit_logs`,
+      `UPDATE audit_logs SET organization_id = organization_id`,
+    ]) {
+      expect(code(await probe(app, { orgId: A.orgId, userId: A.userId }, sql)), sql).toBe('42501');
+    }
+  });
+
+  it('defence in depth: even if UPDATE/DELETE were granted on audit_logs by mistake, RLS still blocks them', async () => {
+    await migrator.query('GRANT UPDATE, DELETE ON audit_logs TO plan_app');
+    try {
+      const upd = await probe(app, { orgId: A.orgId }, `UPDATE audit_logs SET operation = 'x' WHERE id = $1`, [A.auditId]);
+      expect(!isError(upd) && upd.rowCount).toBe(0);
+      const del = await probe(app, { orgId: A.orgId }, `DELETE FROM audit_logs WHERE id = $1`, [A.auditId]);
+      expect(!isError(del) && del.rowCount).toBe(0);
+    } finally {
+      await migrator.query('REVOKE UPDATE, DELETE ON audit_logs FROM plan_app');
+    }
+    const row = await inTx(app, { orgId: A.orgId }, async (c) => (await c.query('SELECT operation FROM audit_logs WHERE id = $1', [A.auditId])).rows);
+    expect(row).toEqual([{ operation: 'org.created' }]);
+  });
+
+  it('exact table privileges of plan_app (no more, no less)', async () => {
+    const { rows } = await su.query(
+      `SELECT c.relname AS t,
+              has_table_privilege('plan_app', c.oid, 'SELECT') AS s,
+              has_table_privilege('plan_app', c.oid, 'INSERT') AS i,
+              has_table_privilege('plan_app', c.oid, 'UPDATE') AS u,
+              has_table_privilege('plan_app', c.oid, 'DELETE') AS d,
+              has_table_privilege('plan_app', c.oid, 'TRUNCATE') AS tr,
+              has_table_privilege('plan_app', c.oid, 'REFERENCES') AS r,
+              has_table_privilege('plan_app', c.oid, 'TRIGGER') AS tg
+         FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`,
+    );
+    const dml = (r: Record<string, boolean>) => `${r.s ? 'S' : '-'}${r.i ? 'I' : '-'}${r.u ? 'U' : '-'}${r.d ? 'D' : '-'}`;
+    const got = Object.fromEntries(rows.map((r) => [r.t, dml(r)]));
+    expect(got).toEqual({
+      _prisma_migrations: '----',
+      users: 'SIU-',
+      permissions: 'S---',
+      organizations: 'SIU-',
+      workspaces: 'SIUD',
+      departments: 'SIUD',
+      teams: 'SIUD',
+      memberships: 'SIUD',
+      roles: 'SIUD',
+      role_permissions: 'SIUD',
+      membership_role_grants: 'SIUD',
+      invitations: 'SIUD',
+      audit_logs: 'SI--',
+      outbox_events: 'SIUD',
+      idempotency_keys: 'SIUD',
+    });
+    for (const r of rows) {
+      expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
+      expect(r.r, `${r.t} REFERENCES`).toBe(false);
+      expect(r.tg, `${r.t} TRIGGER`).toBe(false);
+    }
+  });
+
+  it('plan_app has no CREATE on the schema or database, and cannot execute the trigger function directly', async () => {
+    const { rows } = await su.query(
+      `SELECT has_schema_privilege('plan_app','public','CREATE') AS sc,
+              has_database_privilege('plan_app', current_database(), 'CREATE') AS dbc,
+              has_function_privilege('plan_app', 'plan_check_grant_scope()', 'EXECUTE') AS fx`,
+    );
+    expect(rows[0]).toEqual({ sc: false, dbc: false, fx: false });
+  });
+});
+
+describe('plan_migrator is also bound by FORCE ROW LEVEL SECURITY', () => {
+  it('sees no tenant rows without a context', async () => {
+    for (const t of TENANT_TABLES) {
+      const res = await probe(migrator, {}, `SELECT count(*)::int AS n FROM ${t}`);
+      expect(!isError(res) && res.rows[0], t).toEqual({ n: 0 });
+    }
+  });
+
+  it('sees only the selected tenant once a context is set', async () => {
+    const res = await probe(migrator, { orgId: A.orgId }, `SELECT DISTINCT organization_id FROM workspaces`);
+    expect(!isError(res) && res.rows).toEqual([{ organization_id: A.orgId }]);
+  });
+});
+
+describe('integrity constraints', () => {
+  const ctx = () => ({ orgId: A.orgId, userId: A.userId });
+  const run = (sql: string, params: unknown[] = []) => probe(app, ctx(), sql, params);
+
+  it('rejects mixed-case emails (users, invitations)', async () => {
+    expect(code(await run(`INSERT INTO users (oidc_issuer, oidc_subject, email, display_name) VALUES ('i', $1, 'Mixed@Case.test', 'x')`, [randomUUID()]))).toBe('23514');
+    expect(
+      code(
+        await run(
+          `INSERT INTO invitations (organization_id, email, role_id, token_hash, expires_at) VALUES ($1, 'Mixed@Case.test', $2, $3, now() + interval '1 day')`,
+          [A.orgId, A.roleId, sha256(randomUUID())],
+        ),
+      ),
+    ).toBe('23514');
+  });
+
+  it('enforces identity uniqueness per issuer+subject and membership per org+user', async () => {
+    const dupUser = await run(`INSERT INTO users (oidc_issuer, oidc_subject, email, display_name) VALUES ('http://issuer.test', $1, 'dup@x.test', 'x')`, [A.userId]);
+    expect(code(dupUser)).toBe('23505');
+    const dupMember = await run(`INSERT INTO memberships (organization_id, user_id) VALUES ($1, $2)`, [A.orgId, A.userId]);
+    expect(code(dupMember)).toBe('23505');
+  });
+
+  it('grant shape: organization scope has no scope_id, others require one', async () => {
+    const mk = (scope: string, scopeId: string | null) =>
+      run(
+        `INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type, scope_id) VALUES ($1, $2, $3, $4::scope_type, $5)`,
+        [A.orgId, A.otherMembershipId, A.roleId, scope, scopeId],
+      );
+    expect(code(await mk('organization', randomUUID()))).toBe('23514');
+    expect(code(await mk('project', null))).toBe('23514');
+    const ok = await mk('project', randomUUID());
+    expect(isError(ok) ? String(ok.error) : 'ok').toBe('ok');
+  });
+
+  it('only one live grant per membership, role and scope (NULL scope included); revoked ones are history', async () => {
+    const insert = (c: pg.PoolClient) =>
+      c.query(
+        `INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type) VALUES ($1, $2, $3, 'organization')`,
+        [A.orgId, A.membershipId, A.roleId],
+      );
+    // the fixture already holds one live organization-scope grant
+    await expect(inTx(app, ctx(), insert)).rejects.toMatchObject({ code: '23505' });
+    await inTx(app, ctx(), async (c) => {
+      await c.query('UPDATE membership_role_grants SET revoked_at = now() WHERE id = $1', [A.grantId]);
+      await insert(c); // allowed once the old one is revoked
+      await c.query('ROLLBACK'); // keep the fixture intact
+    }).catch(() => undefined);
+  });
+
+  it('invitation hygiene: expiry after creation, hash shape, not both accepted and revoked', async () => {
+    const mk = (hash: string, expires: string, extra = '') =>
+      run(
+        `INSERT INTO invitations (organization_id, email, role_id, token_hash, expires_at ${extra ? ', accepted_at, revoked_at' : ''})
+         VALUES ($1, 'x@x.test', $2, $3, ${expires} ${extra})`,
+        [A.orgId, A.roleId, hash],
+      );
+    expect(code(await mk(sha256('a'), "now() - interval '1 day'"))).toBe('23514');
+    expect(code(await mk('not-a-sha256', "now() + interval '1 day'"))).toBe('23514');
+    expect(code(await mk(sha256('b'), "now() + interval '1 day'", ', now(), now()'))).toBe('23514');
+    expect(code(await mk(A.inviteHash, "now() + interval '1 day'"))).toBe('23505'); // token hash is globally unique
+  });
+
+  it('organization slug format, no self-parent departments, no self-reporting memberships', async () => {
+    expect(code(await run(`UPDATE organizations SET slug = 'Bad Slug!' WHERE id = $1`, [A.orgId]))).toBe('23514');
+    expect(code(await run(`UPDATE departments SET parent_id = id WHERE id = $1`, [A.departmentId]))).toBe('23514');
+    expect(code(await run(`UPDATE memberships SET reports_to_membership_id = id WHERE id = $1`, [A.membershipId]))).toBe('23514');
+  });
+
+  it('role_permissions cascade when their role is deleted; a role with grants cannot be deleted', async () => {
+    const roleId = randomUUID();
+    await inTx(app, ctx(), async (c) => {
+      await c.query(`INSERT INTO roles (id, organization_id, key, name) VALUES ($1, $2, 'tmp', 'Tmp')`, [roleId, A.orgId]);
+      await c.query(`INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`, [A.orgId, roleId, A.permissionId]);
+      await c.query(`DELETE FROM roles WHERE id = $1`, [roleId]);
+      const left = await c.query(`SELECT 1 FROM role_permissions WHERE role_id = $1`, [roleId]);
+      expect(left.rowCount).toBe(0);
+    });
+    expect(code(await run(`DELETE FROM roles WHERE id = $1`, [A.roleId]))).toBe('23503');
+  });
+
+  it('timestamps are timestamptz (UTC) and ids are database-generated uuids', async () => {
+    const { rows } = await su.query(
+      `SELECT table_name, column_name, data_type FROM information_schema.columns
+        WHERE table_schema = 'public' AND (column_name LIKE '%\\_at' ESCAPE '\\') AND table_name <> '_prisma_migrations'`,
+    );
+    expect(rows.length).toBeGreaterThan(10);
+    for (const r of rows) expect(r.data_type, `${r.table_name}.${r.column_name}`).toBe('timestamp with time zone');
+    const ids = await su.query(
+      `SELECT c.table_name, c.data_type, c.column_default FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.column_name = 'id' AND c.table_name <> '_prisma_migrations'`,
+    );
+    for (const r of ids.rows) {
+      expect(r.data_type, r.table_name).toBe('uuid');
+      expect(r.column_default, r.table_name).toMatch(/gen_random_uuid/);
+    }
+  });
+});

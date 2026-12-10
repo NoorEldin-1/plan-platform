@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { SEED } from './seed-data.js';
+
+describe('seed data', () => {
+  it('matches the Keycloak demo users', () => {
+    expect(SEED.users.map((u) => u.email).sort()).toEqual([
+      'membera@orga.test',
+      'ownera@orga.test',
+      'ownerb@orgb.test',
+    ]);
+  });
+
+  it('keeps emails lowercase (DB check) and ids valid uuids', () => {
+    for (const u of SEED.users) {
+      expect(u.email).toBe(u.email.toLowerCase());
+      expect(u.id).toMatch(/^[0-9a-f-]{36}$/);
+    }
+    for (const o of SEED.orgs) expect(o.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('defines two organisations with disjoint ids', () => {
+    expect(SEED.orgs).toHaveLength(2);
+    expect(new Set(SEED.orgs.map((o) => o.id)).size).toBe(2);
+  });
+
+  it('only references catalogue permissions from default roles', () => {
+    const catalog = new Set(SEED.permissions.map((p) => p.key));
+    for (const r of SEED.defaultRoles) for (const p of r.permissions) expect(catalog.has(p)).toBe(true);
+  });
+});

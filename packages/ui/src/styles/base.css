@@ -1,0 +1,10 @@
+/* Ported verbatim from design/reference (src/base.css reset). Do not restyle per-feature; change the reference first. */
+@layer base {
+/* Tailwind preflight makes svg/img block; the reference keeps them inline (icons sit in text lines). */
+img,svg,video,canvas,audio,iframe,embed,object{display:inline;vertical-align:baseline}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:var(--fs);color:var(--ink);background:var(--bg-grad);-webkit-font-smoothing:antialiased;line-height:1.45}
+a{color:inherit;text-decoration:none} button{font:inherit;color:inherit} img{max-width:100%}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:var(--r-sm)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}

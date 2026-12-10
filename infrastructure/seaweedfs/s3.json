@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "plan",
+      "credentials": [{ "accessKey": "plan-dev-access-key", "secretKey": "plan-dev-secret-key" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

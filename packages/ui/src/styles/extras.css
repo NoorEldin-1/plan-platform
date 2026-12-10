@@ -1,0 +1,32 @@
+/* Additions that the reference renders imperatively (so it has no class for them). Same tokens, same motion. */
+@layer components {
+  .tooltip{position:fixed;z-index:210;pointer-events:none;background:var(--surface-inv);color:var(--on-inv);font-size:12px;padding:5px 9px;border-radius:8px;max-width:260px;animation:pop-in .14s var(--ease-out)}
+  .tooltip.is-leaving{animation:fade-out .1s forwards}
+  .popover.is-fixed{position:fixed}
+  .menu-item[role="menuitem"]:focus-visible{background:var(--surface-3);box-shadow:none}
+  .menu-item.is-danger{color:var(--red)}
+  .menu-sep{height:1px;background:var(--line);margin:6px 0}
+  .menu-label{padding:6px 10px}
+  .field .error-text,.field .hint{margin:0}
+  .select-wrap{position:relative}
+  .btn[aria-busy="true"]{pointer-events:none}
+  .modal.is-wide{width:min(720px,calc(100vw - 32px))}
+  .confirm-row{display:flex;align-items:flex-start;gap:14px}
+  .confirm-row .state{padding:0}
+  .confirm-row .state .ico{width:44px;height:44px;border-radius:14px}
+  .sr-only-focusable:focus{position:static;width:auto;height:auto;clip:auto;white-space:normal}
+  .skip-link{position:absolute;inset-inline-start:12px;top:-60px;z-index:300;background:var(--surface-inv);color:var(--on-inv);padding:8px 14px;border-radius:var(--r-pill);transition:top var(--d-fast) var(--ease-out)}
+  .skip-link:focus{top:10px}
+}
+@layer components {
+  .menu-item[aria-checked="true"]{background:var(--surface-3)}
+}
+
+@layer components {
+  /* a11y: reference uses --faint (2.3:1) for group headings; muted keeps the hierarchy and passes AA */
+  .side-group{color:var(--muted)}
+}
+
+@layer components {
+  .ds-toc-n{color:var(--muted)}
+}

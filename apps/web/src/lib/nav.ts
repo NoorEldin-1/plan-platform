@@ -1,0 +1,209 @@
+import type { IconName } from '@plan/ui';
+import { isDevToolsEnabled } from './dev-tools';
+import { hasPermission, type PermissionRequirement } from './permissions';
+
+export type NavGroup = 'main' | 'work' | 'studio' | 'insight' | 'admin' | 'system';
+
+export interface NavItem {
+  id: string;
+  icon: IconName;
+  /** Key under `nav.items` in the message files. */
+  labelKey: string;
+  href: string;
+  group: NavGroup;
+  order: number;
+  /** Any-of permission(s) required to see the item and open its route. Omit = everyone. */
+  permission?: PermissionRequirement;
+  /** Dev/demo-only item: hidden unless dev tools are enabled (see dev-tools.ts). */
+  devOnly?: boolean;
+}
+
+/** Sidebar model (reference `PLAN.navItem`), with `roles` replaced by required permissions. */
+export const NAV_ITEMS: readonly NavItem[] = [
+  { id: 'home', icon: 'home', labelKey: 'home', href: '/dashboard', group: 'main', order: 10 },
+  {
+    id: 'mywork',
+    icon: 'checkSquare',
+    labelKey: 'mywork',
+    href: '/me/tasks',
+    group: 'main',
+    order: 12,
+    permission: ['task.update', 'task.read', 'task.review'],
+  },
+  {
+    id: 'projects',
+    icon: 'folder',
+    labelKey: 'projects',
+    href: '/projects',
+    group: 'work',
+    order: 20,
+    permission: 'project.read',
+  },
+  {
+    id: 'approvals',
+    icon: 'approve',
+    labelKey: 'approvals',
+    href: '/approvals/inbox',
+    group: 'work',
+    order: 30,
+    permission: 'approval.read',
+  },
+  {
+    id: 'time',
+    icon: 'timer',
+    labelKey: 'time',
+    href: '/me/timesheets',
+    group: 'work',
+    order: 40,
+    permission: 'time.log',
+  },
+  {
+    id: 'studio',
+    icon: 'megaphone',
+    labelKey: 'studio',
+    href: '/studio/dashboard',
+    group: 'studio',
+    order: 50,
+    permission: 'studio.read',
+  },
+  {
+    id: 'reports',
+    icon: 'chart',
+    labelKey: 'reports',
+    href: '/reports',
+    group: 'insight',
+    order: 60,
+    permission: 'report.read',
+  },
+  {
+    id: 'goals',
+    icon: 'target',
+    labelKey: 'goals',
+    href: '/goals',
+    group: 'insight',
+    order: 62,
+    permission: 'project.read',
+  },
+  {
+    id: 'knowledge',
+    icon: 'book',
+    labelKey: 'knowledge',
+    href: '/knowledge',
+    group: 'insight',
+    order: 70,
+    permission: 'project.read',
+  },
+  {
+    id: 'files',
+    icon: 'file',
+    labelKey: 'files',
+    href: '/files',
+    group: 'insight',
+    order: 71,
+    permission: 'project.read',
+  },
+  {
+    id: 'automation',
+    icon: 'bolt',
+    labelKey: 'automation',
+    href: '/automation',
+    group: 'insight',
+    order: 72,
+    permission: 'project.manage',
+  },
+  {
+    id: 'ai',
+    icon: 'sparkles',
+    labelKey: 'ai',
+    href: '/ai',
+    group: 'insight',
+    order: 74,
+    permission: 'project.read',
+  },
+  {
+    id: 'organization',
+    icon: 'users',
+    labelKey: 'organization',
+    href: '/organization/members',
+    group: 'admin',
+    order: 80,
+    permission: 'org.read',
+  },
+  {
+    id: 'admin',
+    icon: 'settings',
+    labelKey: 'admin',
+    href: '/admin/settings',
+    group: 'admin',
+    order: 85,
+    permission: 'org.settings',
+  },
+  {
+    id: 'components',
+    icon: 'grid',
+    labelKey: 'components',
+    href: '/components',
+    group: 'system',
+    order: 95,
+    devOnly: true,
+  },
+];
+
+/** Routes that exist in the app map but are built by later tasks; they render a "coming soon" state for now. */
+export const PLACEHOLDER_ROUTE_PREFIXES: readonly string[] = [
+  ...NAV_ITEMS.filter((n) => n.id !== 'home' && n.id !== 'components').map((n) =>
+    n.href.split('/').slice(0, 2).join('/'),
+  ),
+  '/notifications',
+  '/search',
+  '/account',
+  '/me',
+  '/approvals',
+  '/tasks',
+  '/forgot-password',
+  '/signup',
+];
+
+export function visibleNav(
+  items: readonly NavItem[],
+  granted: readonly string[],
+  devTools: boolean = isDevToolsEnabled(),
+): NavItem[] {
+  return items
+    .filter((i) => (devTools || !i.devOnly) && hasPermission(granted, i.permission))
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Active item = the one whose href section best matches the pathname (longest shared prefix). */
+export function activeNavId(items: readonly NavItem[], pathname: string): string | undefined {
+  let best: { id: string; len: number } | undefined;
+  for (const it of items) {
+    const base = it.href.split('/').slice(0, 2).join('/') || '/';
+    const exact = pathname === it.href || pathname.startsWith(it.href + '/');
+    const section = base !== '/' && (pathname === base || pathname.startsWith(base + '/'));
+    if (exact || section) {
+      const len = exact ? it.href.length : base.length;
+      if (!best || len > best.len) best = { id: it.id, len };
+    }
+  }
+  return best?.id;
+}
+
+/** Permission required for a placeholder pathname (from its nav item), or undefined when open to all. */
+export function permissionForPath(pathname: string): PermissionRequirement {
+  const id = activeNavId(NAV_ITEMS, pathname);
+  return NAV_ITEMS.find((n) => n.id === id)?.permission;
+}
+
+export function isKnownPlaceholder(pathname: string): boolean {
+  return PLACEHOLDER_ROUTE_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'));
+}
+
+export const NAV_GROUPS: readonly NavGroup[] = [
+  'main',
+  'work',
+  'studio',
+  'insight',
+  'admin',
+  'system',
+];

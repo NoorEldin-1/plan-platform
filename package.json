@@ -18,7 +18,13 @@
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "dev:up": "docker compose -f infrastructure/docker-compose.dev.yml up -d --wait",
+    "dev:down": "docker compose -f infrastructure/docker-compose.dev.yml down",
+    "dev:reset": "docker compose -f infrastructure/docker-compose.dev.yml down -v && pnpm dev:up",
+    "db:migrate": "pnpm --filter @plan/database migrate",
+    "db:seed": "pnpm --filter @plan/database seed",
+    "check:infra": "node scripts/check-clean-start.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [
@@ -28,6 +34,7 @@
     "*.{json,md,yml,yaml,css}": "prettier --write"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "catalog:",
