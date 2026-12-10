@@ -18,6 +18,7 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 - postgres (`postgres:16`) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
   - `plan_migrator` / `plan_migrator_dev`: owns the database and `public` schema, creates objects (use for `DATABASE_MIGRATION_URL`).
   - `plan_app` / `plan_app_dev`: runtime role, `NOBYPASSRLS`, not an owner, cannot create. Gets DML on tables created by `plan_migrator` through default privileges (`DATABASE_URL`).
+  - `plan_worker` / `plan_worker_dev`: the background worker's role (`WORKER_DATABASE_URL`), same attributes as `plan_app`, but the only role allowed to call `plan_outbox_claim()` and holding DML on `outbox_events` (select, update) and `idempotency_keys` only. An existing dev volume created before this role existed needs `pnpm dev:reset` (the role is created by the bootstrap SQL, which runs only on a fresh volume).
   - Bootstrap superuser `postgres` / `postgres_dev` (admin only; never used by the app).
 - valkey (`valkey/valkey:8`) on 6379.
 - keycloak (`quay.io/keycloak/keycloak:26.0`, `start-dev --import-realm`) on 8080. Admin console login `admin` / `admin`.
@@ -28,9 +29,10 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 
 Imported from `keycloak/realm-plan.json` on first start (the import is skipped if the realm already exists; use `pnpm dev:reset` after editing the file).
 
-- Client `plan-web`: confidential, secret `plan-web-dev-secret`, authorization code flow with PKCE (S256), redirect `http://localhost:3000/*`. Its default scope `plan-api-audience` adds `aud: plan-api` to access tokens.
+- Client `plan-web`: confidential, secret `plan-web-dev-secret`, authorization code flow with PKCE (S256), redirect `http://localhost:3000/*` (the app uses `/auth/callback`; post-logout returns to `/login`). An audience mapper on the client itself adds `aud: plan-api` to access tokens. The realm defines no `clientScopes` on purpose: that key replaces Keycloak's built-in scopes (`basic` carries `sub`), so default scopes are referenced by name only.
 - Client `plan-api`: bearer-only, target audience for token verification.
 - Demo users (password `Passw0rd!`): `ownerA@orga.test`, `memberA@orga.test`, `ownerB@orgb.test`. They exist only as identities; org membership comes from the PLAN database seed.
+  Their Keycloak ids are fixed UUIDs (see `realm-plan.json`) so `sub` is stable across resets. The PLAN database seed links them by verified email on first sign-in (ADR-004).
 - Issuer: `http://localhost:8080/realms/plan`.
 
 ## Port conflicts
@@ -40,5 +42,6 @@ Override host ports through the shell environment or `infrastructure/.env` (comp
 ## Troubleshooting
 
 - Keycloak takes 30-60 s on first start; `dev:up` waits for it.
+- Editing `realm-plan.json`? The import is skipped when the realm exists: `pnpm dev:reset`, then `pnpm db:migrate && pnpm db:seed`.
 - Changed `postgres/init/*.sql`? They only run on an empty volume: `pnpm dev:reset`.
 - Logs: `docker compose -f infrastructure/docker-compose.dev.yml logs -f <service>`.

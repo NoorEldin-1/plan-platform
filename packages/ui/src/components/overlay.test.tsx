@@ -10,7 +10,13 @@ function Harness({ kind = 'modal' as 'modal' | 'drawer', dismissible = true }) {
   return (
     <>
       <button onClick={() => setOpen(true)}>Open</button>
-      <C open={open} onClose={() => setOpen(false)} title="New task" dismissible={dismissible} footer={<button>Save</button>}>
+      <C
+        open={open}
+        onClose={() => setOpen(false)}
+        title="New task"
+        dismissible={dismissible}
+        footer={<button>Save</button>}
+      >
         <input aria-label="Title" />
       </C>
     </>

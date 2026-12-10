@@ -13,10 +13,21 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
 
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
+  return (
+    (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')
+  ).toUpperCase();
 }
 
-export function Avatar({ name, initials, color = '#111111', size = 'md', decorative, className, style, ...rest }: AvatarProps) {
+export function Avatar({
+  name,
+  initials,
+  color = '#111111',
+  size = 'md',
+  decorative,
+  className,
+  style,
+  ...rest
+}: AvatarProps) {
   const merged: CSSProperties = { background: color, ...style };
   return (
     <span
@@ -45,7 +56,10 @@ export function AvatarGroup({ people, size = 'sm', max = 3 }: AvatarGroupProps) 
         <Avatar key={p.name} size={size} {...p} />
       ))}
       {extra > 0 ? (
-        <span className={cx('avatar', size !== 'md' && size)} style={{ background: 'var(--surface-3)', color: 'var(--ink)' }}>
+        <span
+          className={cx('avatar', size !== 'md' && size)}
+          style={{ background: 'var(--surface-3)', color: 'var(--ink)' }}
+        >
           +{extra}
         </span>
       ) : null}

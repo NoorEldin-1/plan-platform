@@ -11,7 +11,14 @@ export function PrefButtons() {
   const { theme, toggleTheme, toggleLocale, locale } = usePrefs();
   return (
     <>
-      <Button variant="ghost" iconOnly aria-label={locale === 'ar' ? 'English' : 'العربية'} title={locale === 'ar' ? 'English' : 'العربية'} onClick={toggleLocale} data-act="lang">
+      <Button
+        variant="ghost"
+        iconOnly
+        aria-label={locale === 'ar' ? 'English' : 'العربية'}
+        title={locale === 'ar' ? 'English' : 'العربية'}
+        onClick={toggleLocale}
+        data-act="lang"
+      >
         <Icon name="globe" />
       </Button>
       <Button

@@ -6,7 +6,21 @@ test.describe('Component gallery', () => {
     await page.goto('/components');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Design system');
-    for (const section of ['Tokens', 'Buttons', 'Badges & keys', 'Avatars', 'Progress', 'Cards', 'Inputs & fields', 'Select', 'Checkbox, switch, radio', 'Segmented & tabs', 'Tooltip, popover, menu', 'Modal, drawer, toast, confirm', 'States']) {
+    for (const section of [
+      'Tokens',
+      'Buttons',
+      'Badges & keys',
+      'Avatars',
+      'Progress',
+      'Cards',
+      'Inputs & fields',
+      'Select',
+      'Checkbox, switch, radio',
+      'Segmented & tabs',
+      'Tooltip, popover, menu',
+      'Modal, drawer, toast, confirm',
+      'States',
+    ]) {
       await expect(page.getByRole('heading', { level: 2, name: section })).toBeAttached();
     }
     for (const state of ['Loading', 'Empty', 'Error', 'No access']) {
@@ -46,7 +60,11 @@ test.describe('Component gallery', () => {
     await expect(open).toBeFocused();
   });
 
-  test('drawer opens from the inline-end edge (right in LTR, left in RTL)', async ({ page, context, baseURL }) => {
+  test('drawer opens from the inline-end edge (right in LTR, left in RTL)', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await page.goto('/components');
     await ready(page);
     await page.getByRole('button', { name: 'Open drawer' }).click();

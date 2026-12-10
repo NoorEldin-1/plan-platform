@@ -35,7 +35,9 @@ describe('Select', () => {
 
   it('keyboard: ArrowDown opens, arrows move (skipping disabled), Enter picks, focus stays on trigger', async () => {
     const onChange = vi.fn();
-    const { user } = setup(<Select options={options} aria-label="Status" defaultValue="todo" onChange={onChange} />);
+    const { user } = setup(
+      <Select options={options} aria-label="Status" defaultValue="todo" onChange={onChange} />,
+    );
     const trigger = screen.getByRole('combobox');
     trigger.focus();
     await user.keyboard('{ArrowDown}');

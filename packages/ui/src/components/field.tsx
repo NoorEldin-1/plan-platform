@@ -41,7 +41,16 @@ export interface FieldProps {
 }
 
 /** Reference `ui.field`: label + control + hint/error. The control reads wiring through context. */
-export function Field({ label, hint, error, required, disabled, id, className, children }: FieldProps) {
+export function Field({
+  label,
+  hint,
+  error,
+  required,
+  disabled,
+  id,
+  className,
+  children,
+}: FieldProps) {
   const auto = useId();
   const base = id ?? `f${auto.replace(/:/g, '')}`;
   const msgId = error ? `${base}-err` : hint ? `${base}-hint` : undefined;

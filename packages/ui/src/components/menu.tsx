@@ -44,8 +44,6 @@ export interface MenuProps {
   className?: string;
 }
 
-
-
 /**
  * Action menu (reference `.popover` + `.menu-item`). Roving focus: arrows / Home / End / type-ahead,
  * Enter or Space activates, Escape and Tab close, Escape returns focus to the trigger.
@@ -67,7 +65,11 @@ export function Menu({ trigger, items, label, width, className }: MenuProps) {
   useOutsidePress([anchorRef, panelRef], open, () => close(false));
 
   const enabledNodes = () =>
-    Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? []);
+    Array.from(
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        '[role^="menuitem"]:not([aria-disabled="true"])',
+      ) ?? [],
+    );
 
   useEffect(() => {
     if (!open || !pos) return;
@@ -117,7 +119,10 @@ export function Menu({ trigger, items, label, width, className }: MenuProps) {
     }
   };
 
-  const tprops = trigger.props as { onClick?: (e: MouseEvent) => void; onKeyDown?: (e: KeyboardEvent) => void };
+  const tprops = trigger.props as {
+    onClick?: (e: MouseEvent) => void;
+    onKeyDown?: (e: KeyboardEvent) => void;
+  };
 
   return (
     <>
@@ -157,7 +162,8 @@ export function Menu({ trigger, items, label, width, className }: MenuProps) {
             onAnimationEnd={onAnimationEnd}
           >
             {items.map((it) => {
-              if (it.type === 'separator') return <div key={it.id} role="separator" className="menu-sep" />;
+              if (it.type === 'separator')
+                return <div key={it.id} role="separator" className="menu-sep" />;
               if (it.type === 'label')
                 return (
                   <div key={it.id} className="eyebrow menu-label" role="presentation">
@@ -204,4 +210,3 @@ export function Menu({ trigger, items, label, width, className }: MenuProps) {
     </>
   );
 }
-

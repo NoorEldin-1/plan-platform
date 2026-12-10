@@ -15,7 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = (await getLocale()) as Locale;
-  const [messages, prefs, session, t] = await Promise.all([getMessages(), getServerPrefs(), getOptionalSession(), getTranslations('common')]);
+  const [messages, prefs, session, t] = await Promise.all([
+    getMessages(),
+    getServerPrefs(),
+    getOptionalSession(),
+    getTranslations('common'),
+  ]);
   return (
     <html lang={locale} dir={dirOf(locale)} data-theme={prefs.theme}>
       <body>

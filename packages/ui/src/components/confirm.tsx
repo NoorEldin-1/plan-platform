@@ -1,6 +1,15 @@
 'use client';
 
-import { createContext, useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Icon } from '../lib/icon';
 import { Button } from './button';
 import { Modal } from './overlay';
@@ -65,7 +74,12 @@ export function ConfirmDialog({
       footer={
         <>
           <Button onClick={onCancel}>{cancelLabel ?? l.cancel}</Button>
-          <Button variant={danger ? 'danger' : 'dark'} disabled={!matches} onClick={confirm} data-ok>
+          <Button
+            variant={danger ? 'danger' : 'dark'}
+            disabled={!matches}
+            onClick={confirm}
+            data-ok
+          >
             {confirmLabel ?? l.confirm}
           </Button>
         </>
@@ -119,7 +133,13 @@ export function useConfirm(): ConfirmFn {
   return ctx;
 }
 
-export function ConfirmProvider({ children, labels }: { children: ReactNode; labels?: Partial<ConfirmLabels> }) {
+export function ConfirmProvider({
+  children,
+  labels,
+}: {
+  children: ReactNode;
+  labels?: Partial<ConfirmLabels>;
+}) {
   const [state, setState] = useState<{ options: ConfirmOptions; key: number } | null>(null);
   const [open, setOpen] = useState(false);
   const resolver = useRef<((v: boolean) => void) | null>(null);

@@ -1,5 +1,11 @@
 import { test } from '@playwright/test';
-import { expectNoSeriousA11yViolations, ready, seedPrefs, type Locale, type Theme } from './helpers';
+import {
+  expectNoSeriousA11yViolations,
+  ready,
+  seedPrefs,
+  type Locale,
+  type Theme,
+} from './helpers';
 
 // Animations are disabled so axe never measures colors mid-fade.
 test.use({ reducedMotion: 'reduce' });
@@ -18,8 +24,16 @@ for (const locale of ['en', 'ar'] as Locale[]) {
   for (const theme of ['light', 'dark'] as Theme[]) {
     test.describe(`axe ${locale} ${theme}`, () => {
       for (const p of PAGES) {
-        test(`${p.name} has no serious or critical violations`, async ({ page, context, baseURL }) => {
-          await seedPrefs(context, baseURL!, { locale, theme, role: 'role' in p ? p.role : 'manager' });
+        test(`${p.name} has no serious or critical violations`, async ({
+          page,
+          context,
+          baseURL,
+        }) => {
+          await seedPrefs(context, baseURL!, {
+            locale,
+            theme,
+            role: 'role' in p ? p.role : 'manager',
+          });
           await page.goto(p.path);
           await ready(page);
           await expectNoSeriousA11yViolations(page);

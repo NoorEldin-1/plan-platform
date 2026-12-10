@@ -5,7 +5,12 @@ import { createDb, createSystemDb } from './client.js';
 import { tenantExtension } from './extension.js';
 import type { PrismaClient } from './generated/client/client.js';
 import { withInviteToken, withSystem, withTenant, withUser } from './tenant.js';
-import { createOrgFixture, createPermission, makePool, type OrgFixture } from './testing/harness.js';
+import {
+  createOrgFixture,
+  createPermission,
+  makePool,
+  type OrgFixture,
+} from './testing/harness.js';
 import './testing/provided.js';
 
 const urls = inject('pgUrls');
@@ -57,7 +62,10 @@ describe('withTenant (interactive transaction)', () => {
     const rows = await withTenant(
       A.orgId,
       A.userId,
-      (tx) => tx.$queryRaw<{ org: string; usr: string }[]>`SELECT current_setting('app.org_id') AS org, current_setting('app.user_id') AS usr`,
+      (tx) =>
+        tx.$queryRaw<
+          { org: string; usr: string }[]
+        >`SELECT current_setting('app.org_id') AS org, current_setting('app.user_id') AS usr`,
       { db },
     );
     expect(rows).toEqual([{ org: A.orgId, usr: A.userId }]);
@@ -65,10 +73,24 @@ describe('withTenant (interactive transaction)', () => {
 
   it('writes land in the right tenant and cannot target another one', async () => {
     const name = `ws-${randomUUID()}`;
-    await withTenant(A.orgId, A.userId, (tx) => tx.workspace.create({ data: { organizationId: A.orgId, name } }), { db });
-    expect(await withTenant(B.orgId, B.userId, (tx) => tx.workspace.findMany({ where: { name } }), { db })).toHaveLength(0);
+    await withTenant(
+      A.orgId,
+      A.userId,
+      (tx) => tx.workspace.create({ data: { organizationId: A.orgId, name } }),
+      { db },
+    );
+    expect(
+      await withTenant(B.orgId, B.userId, (tx) => tx.workspace.findMany({ where: { name } }), {
+        db,
+      }),
+    ).toHaveLength(0);
     await expect(
-      withTenant(A.orgId, A.userId, (tx) => tx.workspace.create({ data: { organizationId: B.orgId, name: `x-${name}` } }), { db }),
+      withTenant(
+        A.orgId,
+        A.userId,
+        (tx) => tx.workspace.create({ data: { organizationId: B.orgId, name: `x-${name}` } }),
+        { db },
+      ),
     ).rejects.toThrow(/row-level security|violates/i);
   });
 
@@ -85,25 +107,35 @@ describe('withTenant (interactive transaction)', () => {
         { db },
       ),
     ).rejects.toThrow('boom');
-    expect(await withTenant(A.orgId, A.userId, (tx) => tx.workspace.findMany({ where: { name } }), { db })).toHaveLength(0);
+    expect(
+      await withTenant(A.orgId, A.userId, (tx) => tx.workspace.findMany({ where: { name } }), {
+        db,
+      }),
+    ).toHaveLength(0);
   });
 
   it('the base client (no helper) carries no tenant context and sees nothing', async () => {
     expect(await db.workspace.findMany()).toEqual([]);
     expect(await db.membership.count()).toBe(0);
-    await expect(db.workspace.create({ data: { organizationId: A.orgId, name: 'direct' } })).rejects.toThrow(/row-level security/i);
+    await expect(
+      db.workspace.create({ data: { organizationId: A.orgId, name: 'direct' } }),
+    ).rejects.toThrow(/row-level security/i);
   });
 
   it('context does not persist after the transaction (SET LOCAL semantics)', async () => {
     await withTenant(A.orgId, A.userId, (tx) => tx.workspace.findMany(), { db });
-    const settings = await db.$queryRaw<{ v: string | null }[]>`SELECT current_setting('app.org_id', true) AS v`;
+    const settings = await db.$queryRaw<
+      { v: string | null }[]
+    >`SELECT current_setting('app.org_id', true) AS v`;
     expect(settings[0]?.v === '' || settings[0]?.v === null).toBe(true);
     expect(await db.workspace.count()).toBe(0);
   });
 
   it('rejects invalid ids before opening a transaction', async () => {
     await expect(withTenant('x', A.userId, async () => 1, { db })).rejects.toThrow(/orgId/);
-    await expect(withTenant(A.orgId, "x'); DROP TABLE users;--", async () => 1, { db })).rejects.toThrow(/userId/);
+    await expect(
+      withTenant(A.orgId, "x'); DROP TABLE users;--", async () => 1, { db }),
+    ).rejects.toThrow(/userId/);
   });
 
   it('pool of 3 with 120 interleaved A/B transactions: no leakage', async () => {
@@ -130,7 +162,11 @@ describe('withUser / withInviteToken', () => {
   it('withUser sees only the user own memberships and active organizations', async () => {
     const r = await withUser(
       A.userId,
-      async (tx) => ({ m: await tx.membership.findMany(), o: await tx.organization.findMany(), w: await tx.workspace.count() }),
+      async (tx) => ({
+        m: await tx.membership.findMany(),
+        o: await tx.organization.findMany(),
+        w: await tx.workspace.count(),
+      }),
       { db },
     );
     expect(r.m.every((m) => m.userId === A.userId)).toBe(true);
@@ -145,7 +181,8 @@ describe('withUser / withInviteToken', () => {
     const accepted = await withTenant(
       inv[0]!.organizationId,
       A.otherUserId,
-      (tx) => tx.invitation.update({ where: { id: A.invitationId }, data: { acceptedAt: new Date() } }),
+      (tx) =>
+        tx.invitation.update({ where: { id: A.invitationId }, data: { acceptedAt: new Date() } }),
       { db },
     );
     expect(accepted.acceptedAt).not.toBeNull();
@@ -160,14 +197,20 @@ describe('Prisma client extension (tenantExtension)', () => {
     expect(ws.length).toBeGreaterThan(0);
     expect(ws.every((w) => w.organizationId === A.orgId)).toBe(true);
     expect(await scoped.workspace.findUnique({ where: { id: B.workspaceId } })).toBeNull();
-    const raw = await scoped.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM roles WHERE organization_id = ${B.orgId}::uuid`;
+    const raw = await scoped.$queryRaw<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM roles WHERE organization_id = ${B.orgId}::uuid`;
     expect(raw[0]?.n).toBe(0);
   });
 
   it('writes are checked by RLS too', async () => {
     const scoped = db.$extends(tenantExtension(A.orgId, A.userId));
-    await expect(scoped.workspace.create({ data: { organizationId: B.orgId, name: `ext-${randomUUID()}` } })).rejects.toThrow(/row-level security/i);
-    const ok = await scoped.workspace.create({ data: { organizationId: A.orgId, name: `ext-${randomUUID()}` } });
+    await expect(
+      scoped.workspace.create({ data: { organizationId: B.orgId, name: `ext-${randomUUID()}` } }),
+    ).rejects.toThrow(/row-level security/i);
+    const ok = await scoped.workspace.create({
+      data: { organizationId: A.orgId, name: `ext-${randomUUID()}` },
+    });
     expect(ok.organizationId).toBe(A.orgId);
   });
 
@@ -175,7 +218,9 @@ describe('Prisma client extension (tenantExtension)', () => {
     const a = db.$extends(tenantExtension(A.orgId, A.userId));
     const b = db.$extends(tenantExtension(B.orgId, B.userId));
     const results = await Promise.all(
-      Array.from({ length: 100 }, (_, i) => (i % 2 === 0 ? a : b).workspace.findMany({ select: { organizationId: true } })),
+      Array.from({ length: 100 }, (_, i) =>
+        (i % 2 === 0 ? a : b).workspace.findMany({ select: { organizationId: true } }),
+      ),
     );
     results.forEach((ws, i) => {
       const expected = i % 2 === 0 ? A.orgId : B.orgId;
@@ -191,14 +236,21 @@ describe('Prisma client extension (tenantExtension)', () => {
 
 describe('withSystem (plan_migrator)', () => {
   it('runs as plan_migrator and still honours FORCE RLS', async () => {
-    const who = await withSystem((tx) => tx.$queryRaw<{ u: string }[]>`SELECT current_user AS u`, { db: sysDb });
+    const who = await withSystem((tx) => tx.$queryRaw<{ u: string }[]>`SELECT current_user AS u`, {
+      db: sysDb,
+    });
     expect(who).toEqual([{ u: 'plan_migrator' }]);
     expect(await withSystem((tx) => tx.workspace.count(), { db: sysDb })).toBe(0);
-    const scoped = await withSystem((tx) => tx.workspace.findMany(), { db: sysDb, context: { orgId: A.orgId } });
+    const scoped = await withSystem((tx) => tx.workspace.findMany(), {
+      db: sysDb,
+      context: { orgId: A.orgId },
+    });
     expect(scoped.every((w) => w.organizationId === A.orgId)).toBe(true);
   });
 
   it('refuses to run on the runtime role', async () => {
-    await expect(withSystem(async () => 1, { db })).rejects.toThrow(/requires the plan_migrator role/);
+    await expect(withSystem(async () => 1, { db })).rejects.toThrow(
+      /requires the plan_migrator role/,
+    );
   });
 });

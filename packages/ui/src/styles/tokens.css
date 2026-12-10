@@ -4,39 +4,107 @@
    Style: "Planex" — warm stone surfaces, soft frosted cards,
    ink-black primary actions, #2563EB brand accent.
    ========================================================= */
-:root{
-  --brand:#2563EB; --brand-600:#1D4ED8; --brand-50:#EEF3FE; --brand-100:#DCE6FD;
-  --bg:#E7E5E2; --bg-grad:radial-gradient(1200px 600px at 10% -10%,#F3F1EE 0,transparent 60%),radial-gradient(900px 500px at 110% 10%,#EDEAF0 0,transparent 55%),#E7E5E2;
-  --shell:#EFEDEA; --surface:#F6F5F3; --surface-2:#FBFAF9; --surface-3:#ECEAE7; --surface-inv:#111111;
-  --line:#E2DFDB; --line-2:#D6D2CD;
-  --ink:#111111; --ink-2:#3A3835; --muted:#66625C;/* a11y: reference #77736E is 4.0:1 on --shell; darkened to pass WCAG AA (4.5:1) */ --faint:#A8A39D;
-  --on-inv:#FFFFFF;
+:root {
+  --brand: #2563eb;
+  --brand-600: #1d4ed8;
+  --brand-50: #eef3fe;
+  --brand-100: #dce6fd;
+  --bg: #e7e5e2;
+  --bg-grad:
+    radial-gradient(1200px 600px at 10% -10%, #f3f1ee 0, transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, #edeaf0 0, transparent 55%), #e7e5e2;
+  --shell: #efedea;
+  --surface: #f6f5f3;
+  --surface-2: #fbfaf9;
+  --surface-3: #eceae7;
+  --surface-inv: #111111;
+  --line: #e2dfdb;
+  --line-2: #d6d2cd;
+  --ink: #111111;
+  --ink-2: #3a3835;
+  --muted: #66625c; /* a11y: reference #77736E is 4.0:1 on --shell; darkened to pass WCAG AA (4.5:1) */
+  --faint: #a8a39d;
+  --on-inv: #ffffff;
   /* a11y: text tones darkened from the reference (#16A34A #B45309 #DC2626 #2563EB #0F766E) to reach 4.5:1 on every light surface */
-  --green:#107535; --green-bg:#E3F4E8; --amber:#A44C08; --amber-bg:#FBF0DC; --red:#C32222; --red-bg:#FBE4E2;
-  --violet:#6D28D9; --violet-bg:#EDE7FB; --blue:#225AD6; --blue-bg:#E3EBFD; --gray:#57534E; --gray-bg:#ECEAE7; --teal:#0E6F67; --teal-bg:#DDF2EF;
-  --r-xs:6px; --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:22px; --r-2xl:28px; --r-pill:999px;
-  --sh-1:0 1px 0 rgba(255,255,255,.7) inset,0 1px 2px rgba(17,17,17,.04);
-  --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 6px 18px -8px rgba(17,17,17,.12);
-  --sh-3:0 24px 60px -20px rgba(17,17,17,.28),0 2px 6px rgba(17,17,17,.06);
-  --focus:0 0 0 3px rgba(37,99,235,.35);
-  --font:"Inter","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
-  --fs-xs:11px; --fs-sm:12.5px; --fs:14px; --fs-md:15px; --fs-lg:18px; --fs-xl:22px; --fs-2xl:28px; --fs-3xl:36px;
-  --ease:cubic-bezier(.2,.8,.2,1); --dur:.18s;
-  --sidebar-w:72px; --topbar-h:68px;
-  color-scheme:light;
+  --green: #107535;
+  --green-bg: #e3f4e8;
+  --amber: #a44c08;
+  --amber-bg: #fbf0dc;
+  --red: #c32222;
+  --red-bg: #fbe4e2;
+  --violet: #6d28d9;
+  --violet-bg: #ede7fb;
+  --blue: #225ad6;
+  --blue-bg: #e3ebfd;
+  --gray: #57534e;
+  --gray-bg: #eceae7;
+  --teal: #0e6f67;
+  --teal-bg: #ddf2ef;
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-2xl: 28px;
+  --r-pill: 999px;
+  --sh-1: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(17, 17, 17, 0.04);
+  --sh-2: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 6px 18px -8px rgba(17, 17, 17, 0.12);
+  --sh-3: 0 24px 60px -20px rgba(17, 17, 17, 0.28), 0 2px 6px rgba(17, 17, 17, 0.06);
+  --focus: 0 0 0 3px rgba(37, 99, 235, 0.35);
+  --font: 'Inter', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12.5px;
+  --fs: 14px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 0.18s;
+  --sidebar-w: 72px;
+  --topbar-h: 68px;
+  color-scheme: light;
 }
-[data-theme="dark"]{
+[data-theme='dark'] {
   /* premium black: layered near-blacks, hairline light borders, soft top sheen */
-  --bg:#050505; --bg-grad:radial-gradient(1100px 520px at 12% -15%,rgba(255,255,255,.045) 0,transparent 60%),radial-gradient(900px 500px at 105% -5%,rgba(37,99,235,.07) 0,transparent 55%),#050505;
-  --shell:#0B0B0B; --surface:#111111; --surface-2:#161616; --surface-3:#1C1C1C; --surface-inv:#F5F5F4;
-  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
-  --ink:#F5F5F4; --ink-2:#D4D4D2; --muted:#8F8F8C; --faint:#5C5C5A; --on-inv:#0A0A0A;
-  --green:#4ADE80; --green-bg:#16301F; --amber:#FBBF24; --amber-bg:#33270F; --red:#F87171; --red-bg:#3A1716;
-  --violet:#A78BFA; --violet-bg:#261D3D; --blue:#60A5FA; --blue-bg:#152340; --gray:#B8B3AC; --gray-bg:#262523; --teal:#2DD4BF; --teal-bg:#112C29;
-  --brand:#3B82F6; --brand-50:#152340; --brand-100:#1B2D52;
-  --sh-1:0 1px 0 rgba(255,255,255,.04) inset; --sh-2:0 1px 0 rgba(255,255,255,.06) inset,0 10px 30px -14px rgba(0,0,0,.9);
-  --sh-3:0 1px 0 rgba(255,255,255,.06) inset,0 40px 90px -24px rgba(0,0,0,.95);
-  --focus:0 0 0 3px rgba(59,130,246,.45);
-  color-scheme:dark;
+  --bg: #050505;
+  --bg-grad:
+    radial-gradient(1100px 520px at 12% -15%, rgba(255, 255, 255, 0.045) 0, transparent 60%),
+    radial-gradient(900px 500px at 105% -5%, rgba(37, 99, 235, 0.07) 0, transparent 55%), #050505;
+  --shell: #0b0b0b;
+  --surface: #111111;
+  --surface-2: #161616;
+  --surface-3: #1c1c1c;
+  --surface-inv: #f5f5f4;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
+  --ink: #f5f5f4;
+  --ink-2: #d4d4d2;
+  --muted: #8f8f8c;
+  --faint: #5c5c5a;
+  --on-inv: #0a0a0a;
+  --green: #4ade80;
+  --green-bg: #16301f;
+  --amber: #fbbf24;
+  --amber-bg: #33270f;
+  --red: #f87171;
+  --red-bg: #3a1716;
+  --violet: #a78bfa;
+  --violet-bg: #261d3d;
+  --blue: #60a5fa;
+  --blue-bg: #152340;
+  --gray: #b8b3ac;
+  --gray-bg: #262523;
+  --teal: #2dd4bf;
+  --teal-bg: #112c29;
+  --brand: #3b82f6;
+  --brand-50: #152340;
+  --brand-100: #1b2d52;
+  --sh-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --sh-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 10px 30px -14px rgba(0, 0, 0, 0.9);
+  --sh-3: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 40px 90px -24px rgba(0, 0, 0, 0.95);
+  --focus: 0 0 0 3px rgba(59, 130, 246, 0.45);
+  color-scheme: dark;
 }

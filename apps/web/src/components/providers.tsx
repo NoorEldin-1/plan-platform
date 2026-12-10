@@ -27,7 +27,12 @@ export function Providers({
         <SessionProvider session={session}>
           <ToastProvider>
             <ConfirmProvider
-              labels={{ confirm: t('confirm'), cancel: t('cancel'), close: t('close'), typePrompt: (w) => t('typeToConfirm', { word: w }) }}
+              labels={{
+                confirm: t('confirm'),
+                cancel: t('cancel'),
+                close: t('close'),
+                typePrompt: (w) => t('typeToConfirm', { word: w }),
+              }}
             >
               {children}
             </ConfirmProvider>

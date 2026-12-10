@@ -16,7 +16,17 @@ import { Icon } from '../lib/icon';
 import { useControllable } from '../lib/use-controllable';
 
 const CHECK_SVG = (
-  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 16 16"
+    width="12"
+    height="12"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path className="x-ck" d="M3.5 8.5 6.6 11.5 12.5 4.8" />
     <path className="x-dash" d="M4 8h8" />
   </svg>
@@ -55,7 +65,14 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
   const isInvalid = invalid || Boolean(error);
   return (
     <>
-      <label className={cx('x-tog x-check', disabled && 'is-disabled', isInvalid && 'is-invalid', className)}>
+      <label
+        className={cx(
+          'x-tog x-check',
+          disabled && 'is-disabled',
+          isInvalid && 'is-invalid',
+          className,
+        )}
+      >
         <input
           ref={inner}
           type="checkbox"
@@ -85,7 +102,14 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
   const isInvalid = invalid || Boolean(error);
   return (
     <>
-      <label className={cx('x-tog x-switch', disabled && 'is-disabled', isInvalid && 'is-invalid', className)}>
+      <label
+        className={cx(
+          'x-tog x-switch',
+          disabled && 'is-disabled',
+          isInvalid && 'is-invalid',
+          className,
+        )}
+      >
         <input
           ref={ref}
           type="checkbox"
@@ -140,11 +164,17 @@ export function RadioGroup({
   const auto = useId().replace(/:/g, '');
   const [current, setCurrent] = useControllable<string>(value, defaultValue, onChange);
   return (
-    <RadioCtx.Provider value={{ name: name ?? `rg${auto}`, value: current, onChange: setCurrent, disabled }}>
+    <RadioCtx.Provider
+      value={{ name: name ?? `rg${auto}`, value: current, onChange: setCurrent, disabled }}
+    >
       <div
         role="radiogroup"
         className={cx('col', className)}
-        style={orientation === 'horizontal' ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : undefined}
+        style={
+          orientation === 'horizontal'
+            ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }
+            : undefined
+        }
         {...aria}
       >
         {children}
@@ -169,7 +199,9 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(function Radio(
   const isInvalid = invalid || Boolean(error);
   return (
     <>
-      <label className={cx('x-tog x-radio', off && 'is-disabled', isInvalid && 'is-invalid', className)}>
+      <label
+        className={cx('x-tog x-radio', off && 'is-disabled', isInvalid && 'is-invalid', className)}
+      >
         <input
           ref={ref}
           type="radio"

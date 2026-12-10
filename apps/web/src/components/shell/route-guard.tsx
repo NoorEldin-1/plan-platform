@@ -7,7 +7,13 @@ import type { PermissionRequirement } from '../../lib/permissions';
 import { usePermissions } from '../../lib/session-context';
 
 /** Renders the no-access state instead of children when the session lacks the required permission(s) (any-of). */
-export function RouteGuard({ permission, children }: { permission?: PermissionRequirement; children: ReactNode }) {
+export function RouteGuard({
+  permission,
+  children,
+}: {
+  permission?: PermissionRequirement;
+  children: ReactNode;
+}) {
   const { can } = usePermissions();
   const t = useTranslations('states');
   if (can(permission)) return <>{children}</>;

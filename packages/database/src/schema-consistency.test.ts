@@ -32,9 +32,20 @@ describe('schema/migration consistency', () => {
   it('finds the expected tables', () => {
     expect(models.map((m) => m.table).sort()).toEqual(
       [
-        'audit_logs', 'departments', 'idempotency_keys', 'invitations', 'membership_role_grants',
-        'memberships', 'organizations', 'outbox_events', 'permissions', 'role_permissions',
-        'roles', 'teams', 'users', 'workspaces',
+        'audit_logs',
+        'departments',
+        'idempotency_keys',
+        'invitations',
+        'membership_role_grants',
+        'memberships',
+        'organizations',
+        'outbox_events',
+        'permissions',
+        'role_permissions',
+        'roles',
+        'teams',
+        'users',
+        'workspaces',
       ].sort(),
     );
     expect(globalModels.map((m) => m.table).sort()).toEqual(['permissions', 'users']);
@@ -57,8 +68,8 @@ describe('schema/migration consistency', () => {
   });
 
   it('the uniform loop enables AND forces RLS', () => {
-    expect(migrationSql).toContain("ALTER TABLE %I ENABLE ROW LEVEL SECURITY");
-    expect(migrationSql).toContain("ALTER TABLE %I FORCE ROW LEVEL SECURITY");
+    expect(migrationSql).toContain('ALTER TABLE %I ENABLE ROW LEVEL SECURITY');
+    expect(migrationSql).toContain('ALTER TABLE %I FORCE ROW LEVEL SECURITY');
   });
 
   it.each(tenantModels.filter((m) => !/@@id/.test(m.body)).map((m) => [m.name, m] as const))(
@@ -82,7 +93,11 @@ describe('schema/migration consistency', () => {
   });
 
   it('no tenant FK ever cascades deletes across tenant rows except role_permissions->roles', () => {
-    const cascades = [...migrationSql.matchAll(/ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY[^;]*ON DELETE CASCADE/g)].map((m) => m[2]);
+    const cascades = [
+      ...migrationSql.matchAll(
+        /ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY[^;]*ON DELETE CASCADE/g,
+      ),
+    ].map((m) => m[2]);
     expect(cascades).toEqual(['role_permissions_organization_id_role_id_fkey']);
   });
 

@@ -67,7 +67,12 @@ describe('Avatar', () => {
   });
 
   it('group collapses overflow into +N', () => {
-    render(<AvatarGroup max={2} people={[{ name: 'A One' }, { name: 'B Two' }, { name: 'C Three' }, { name: 'D Four' }]} />);
+    render(
+      <AvatarGroup
+        max={2}
+        people={[{ name: 'A One' }, { name: 'B Two' }, { name: 'C Three' }, { name: 'D Four' }]}
+      />,
+    );
     expect(screen.getAllByRole('img')).toHaveLength(2);
     expect(screen.getByText('+2')).toBeInTheDocument();
   });

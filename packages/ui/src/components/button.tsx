@@ -18,7 +18,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'default', size = 'md', icon, iconOnly, loading, disabled, className, children, type = 'button', ...rest },
+  {
+    variant = 'default',
+    size = 'md',
+    icon,
+    iconOnly,
+    loading,
+    disabled,
+    className,
+    children,
+    type = 'button',
+    ...rest
+  },
   ref,
 ) {
   const iconSize = size === 'lg' ? 18 : 16;
@@ -37,8 +48,18 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <span className="spin" aria-hidden="true" /> : icon ? <Icon name={icon} size={iconSize} /> : null}
-      {children != null && children !== false ? (!iconOnly && (typeof children === 'string' || typeof children === 'number') ? <span>{children}</span> : children) : null}
+      {loading ? (
+        <span className="spin" aria-hidden="true" />
+      ) : icon ? (
+        <Icon name={icon} size={iconSize} />
+      ) : null}
+      {children != null && children !== false ? (
+        !iconOnly && (typeof children === 'string' || typeof children === 'number') ? (
+          <span>{children}</span>
+        ) : (
+          children
+        )
+      ) : null}
     </button>
   );
 });

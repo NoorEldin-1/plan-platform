@@ -8,7 +8,9 @@ async function openSignOut(page: import('@playwright/test').Page) {
 }
 
 test.describe('Confirm dialog flow', () => {
-  test('sign out asks first; Escape cancels and focus returns to the menu trigger', async ({ page }) => {
+  test('sign out asks first; Escape cancels and focus returns to the menu trigger', async ({
+    page,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     const dialog = await openSignOut(page);
@@ -65,7 +67,9 @@ test.describe('Confirm dialog flow', () => {
     expect(await dialog.evaluate((d) => getComputedStyle(d).direction)).toBe('rtl');
   });
 
-  test('type-to-confirm (gallery): confirm stays disabled until the word matches', async ({ page }) => {
+  test('type-to-confirm (gallery): confirm stays disabled until the word matches', async ({
+    page,
+  }) => {
     await page.goto('/components');
     await ready(page);
     await page.getByTestId('confirm-hook').click();

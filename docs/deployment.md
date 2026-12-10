@@ -8,7 +8,7 @@ See README quickstart. Infrastructure via `infrastructure/docker-compose.dev.yml
 ## Staging / production (readiness, task 4.10)
 - Docker Compose: web, api, worker, Postgres, Valkey, Keycloak, private object storage, Nginx, monitoring.
 - Keep DB, cache, and internal ports off the public network; HTTPS through the approved proxy.
-- Runtime DB role `plan_app` (no BYPASSRLS); migrations under `plan_migrator`.
+- Runtime DB role `plan_app` (no BYPASSRLS) for the API, `plan_worker` (no BYPASSRLS, `WORKER_DATABASE_URL`) for the worker, migrations under `plan_migrator`. Production must create the three roles out of band before the first migration (see `infrastructure/postgres/init`).
 - Configuration areas: app/API URLs and allowed origin, OIDC settings, session secret, DB/cache URLs, worker concurrency, object store, email transport, social OAuth, AI gateway, telemetry, backup destination, alert routes.
 
 ## Release procedure

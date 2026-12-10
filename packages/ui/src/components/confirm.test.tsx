@@ -24,7 +24,13 @@ describe('ConfirmDialog', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     const { user } = setup(
-      <ConfirmDialog open title="Archive project?" text="It becomes read-only." onConfirm={onConfirm} onCancel={onCancel} />,
+      <ConfirmDialog
+        open
+        title="Archive project?"
+        text="It becomes read-only."
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
     );
     expect(screen.getByRole('dialog', { name: 'Archive project?' })).toBeInTheDocument();
     expect(screen.getByText('It becomes read-only.')).toBeInTheDocument();
@@ -35,13 +41,30 @@ describe('ConfirmDialog', () => {
   });
 
   it('danger uses the danger button', () => {
-    setup(<ConfirmDialog open title="Delete?" danger confirmLabel="Delete" onConfirm={() => {}} onCancel={() => {}} />);
+    setup(
+      <ConfirmDialog
+        open
+        title="Delete?"
+        danger
+        confirmLabel="Delete"
+        onConfirm={() => {}}
+        onCancel={() => {}}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('btn-danger');
   });
 
   it('typed word keeps confirm disabled until it matches', async () => {
     const onConfirm = vi.fn();
-    const { user } = setup(<ConfirmDialog open title="Delete org" typedWord="DELETE" onConfirm={onConfirm} onCancel={() => {}} />);
+    const { user } = setup(
+      <ConfirmDialog
+        open
+        title="Delete org"
+        typedWord="DELETE"
+        onConfirm={onConfirm}
+        onCancel={() => {}}
+      />,
+    );
     const ok = screen.getByRole('button', { name: 'Confirm' });
     const input = screen.getByLabelText('Type DELETE to confirm');
     expect(ok).toBeDisabled();
@@ -55,7 +78,9 @@ describe('ConfirmDialog', () => {
 
   it('Enter does not confirm while the word is wrong', async () => {
     const onConfirm = vi.fn();
-    const { user } = setup(<ConfirmDialog open title="x" typedWord="OK" onConfirm={onConfirm} onCancel={() => {}} />);
+    const { user } = setup(
+      <ConfirmDialog open title="x" typedWord="OK" onConfirm={onConfirm} onCancel={() => {}} />,
+    );
     await user.type(screen.getByRole('textbox'), 'no{Enter}');
     expect(onConfirm).not.toHaveBeenCalled();
   });

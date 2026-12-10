@@ -10,31 +10,6 @@
   "bruteForceProtected": true,
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
-  "clientScopes": [
-    {
-      "name": "plan-api-audience",
-      "protocol": "openid-connect",
-      "description": "Adds plan-api to the token audience",
-      "attributes": {
-        "include.in.token.scope": "false",
-        "display.on.consent.screen": "false"
-      },
-      "protocolMappers": [
-        {
-          "name": "plan-api-audience",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "consentRequired": false,
-          "config": {
-            "included.client.audience": "plan-api",
-            "id.token.claim": "false",
-            "access.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        }
-      ]
-    }
-  ],
   "clients": [
     {
       "clientId": "plan-web",
@@ -51,26 +26,27 @@
       "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:3000",
       "baseUrl": "http://localhost:3000",
-      "redirectUris": [
-        "http://localhost:3000/*"
-      ],
-      "webOrigins": [
-        "http://localhost:3000"
-      ],
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3000/*"
       },
-      "defaultClientScopes": [
-        "web-origins",
-        "acr",
-        "profile",
-        "roles",
-        "email",
-        "plan-api-audience"
-      ],
-      "optionalClientScopes": [
-        "offline_access"
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
+      "optionalClientScopes": ["offline_access"],
+      "protocolMappers": [
+        {
+          "name": "plan-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "plan-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
       ]
     },
     {
@@ -88,6 +64,7 @@
   ],
   "users": [
     {
+      "id": "d4a7ae63-7275-5b14-9c81-420b929ed018",
       "username": "ownerA@orga.test",
       "email": "ownerA@orga.test",
       "firstName": "Owner",
@@ -103,6 +80,7 @@
       ]
     },
     {
+      "id": "1d58a398-e64a-5873-8583-17216c66b542",
       "username": "memberA@orga.test",
       "email": "memberA@orga.test",
       "firstName": "Member",
@@ -118,6 +96,7 @@
       ]
     },
     {
+      "id": "91811e39-3fe4-53b0-8abe-51d8d644fe05",
       "username": "ownerB@orgb.test",
       "email": "ownerB@orgb.test",
       "firstName": "Owner",

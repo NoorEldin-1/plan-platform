@@ -1,6 +1,15 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Icon, type IconName } from '../lib/icon';
 import { Portal } from '../lib/portal';
 import { cx } from '../lib/cx';
@@ -42,7 +51,11 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: (id: number) => 
   if (!mounted) return null;
   return (
     <div className={cx('toast', leaving && 'is-leaving')} onAnimationEnd={onAnimationEnd}>
-      <Icon name={item.icon ?? 'check'} size={16} style={item.tone ? { color: `var(--${item.tone})` } : undefined} />
+      <Icon
+        name={item.icon ?? 'check'}
+        size={16}
+        style={item.tone ? { color: `var(--${item.tone})` } : undefined}
+      />
       <div style={{ flex: 1 }}>{item.message}</div>
       {item.action}
     </div>

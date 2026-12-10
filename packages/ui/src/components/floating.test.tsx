@@ -206,8 +206,17 @@ describe('Menu', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Org' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Nile' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('menuitemradio', { name: 'Atlas' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('menuitem', { name: 'All' })).toHaveAttribute('href', '/select-organization');
+    expect(screen.getByRole('menuitemradio', { name: 'Nile' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('menuitemradio', { name: 'Atlas' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(screen.getByRole('menuitem', { name: 'All' })).toHaveAttribute(
+      'href',
+      '/select-organization',
+    );
   });
 });

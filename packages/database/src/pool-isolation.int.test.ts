@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { createOrgFixture, createPermission, inTx, makePool, type OrgFixture } from './testing/harness.js';
+import {
+  createOrgFixture,
+  createPermission,
+  inTx,
+  makePool,
+  type OrgFixture,
+} from './testing/harness.js';
 import './testing/provided.js';
 
 const urls = inject('pgUrls');
@@ -23,9 +29,9 @@ afterAll(async () => {
 });
 
 const visibleOrgs = async (c: pg.PoolClient): Promise<string[]> =>
-  (await c.query('SELECT organization_id FROM workspaces UNION SELECT organization_id FROM roles')).rows.map(
-    (r) => r.organization_id as string,
-  );
+  (
+    await c.query('SELECT organization_id FROM workspaces UNION SELECT organization_id FROM roles')
+  ).rows.map((r) => r.organization_id as string);
 
 describe('connection reuse cannot leak tenant context', () => {
   it('SET LOCAL (set_config is_local) does not survive COMMIT', async () => {
@@ -104,7 +110,9 @@ describe('connection reuse cannot leak tenant context', () => {
     const pool = makePool(urls.app, 1);
     try {
       await inTx(pool, { orgId: A.orgId }, async (c) => {
-        expect((await c.query('SELECT count(*)::int AS n FROM workspaces')).rows[0].n).toBeGreaterThan(0);
+        expect(
+          (await c.query('SELECT count(*)::int AS n FROM workspaces')).rows[0].n,
+        ).toBeGreaterThan(0);
       });
       const c = await pool.connect();
       expect((await c.query('SELECT count(*)::int AS n FROM workspaces')).rows[0].n).toBe(0);
@@ -127,7 +135,9 @@ describe('connection reuse cannot leak tenant context', () => {
             // yield so transactions from both tenants interleave on the pool
             await c.query('SELECT pg_sleep($1)', [Math.random() * 0.01]);
             const seen = new Set(await visibleOrgs(c));
-            const names = (await c.query('SELECT organization_id FROM memberships')).rows.map((r) => r.organization_id);
+            const names = (await c.query('SELECT organization_id FROM memberships')).rows.map(
+              (r) => r.organization_id,
+            );
             return { me: me.orgId, seen: [...seen], members: new Set(names) };
           });
         }),
@@ -144,7 +154,10 @@ describe('connection reuse cannot leak tenant context', () => {
   it('concurrent writers in two tenants only ever write their own organization', async () => {
     const pool = makePool(urls.app, 4);
     try {
-      const names = new Map<string, string[]>([[A.orgId, []], [B.orgId, []]]);
+      const names = new Map<string, string[]>([
+        [A.orgId, []],
+        [B.orgId, []],
+      ]);
       await Promise.all(
         Array.from({ length: 60 }, (_, i) => {
           const me = i % 2 === 0 ? A : B;
@@ -160,11 +173,15 @@ describe('connection reuse cannot leak tenant context', () => {
         }),
       );
       for (const [org, list] of names) {
-        const rows = await inTx(pool, { orgId: org }, async (c) =>
-          (await c.query(`SELECT name, organization_id FROM workspaces WHERE name LIKE 'race-%'`)).rows as {
-            name: string;
-            organization_id: string;
-          }[],
+        const rows = await inTx(
+          pool,
+          { orgId: org },
+          async (c) =>
+            (await c.query(`SELECT name, organization_id FROM workspaces WHERE name LIKE 'race-%'`))
+              .rows as {
+              name: string;
+              organization_id: string;
+            }[],
         );
         expect(rows.map((r) => r.name).sort()).toEqual([...list].sort());
         expect(rows.every((r) => r.organization_id === org)).toBe(true);

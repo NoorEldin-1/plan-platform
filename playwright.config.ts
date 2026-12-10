@@ -1,21 +1,73 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type Project } from '@playwright/test';
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
+/**
+ * Real-stack mode (`node scripts/e2e-stack.mjs`, and the CI e2e job): Postgres, Valkey, Keycloak, API and web are
+ * running, so the real sign-in specs exist. Without it they are simply not part of the run (never "skipped").
+ */
+const STACK = process.env.E2E_STACK === '1';
+/** A production web build made WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (see tests/e2e/shell/dev-tools-prod.spec.ts). */
+const PROD_BASE_URL = process.env.E2E_PROD_BASE_URL;
+
+const STACK_ONLY = /[\\/](auth|acceptance|invitations)[\\/]/;
+const PROD_ONLY = /dev-tools-prod\.spec\.ts$/;
+
+/**
+ * By-design exclusions, expressed as tags instead of runtime `test.skip` so the report never contains skipped tests:
+ *  - `@desktop`: needs the desktop layout (collapsible sidebar, its toggle, the role label in the top bar).
+ *    On a phone the sidebar is a fixed bottom bar with no toggle and no group headings.
+ *  - `@mobile`: asserts that bottom-bar layout, so it only exists for the phone viewport.
+ */
+const projects: Project[] = [
+  {
+    name: 'chromium',
+    use: { ...devices['Desktop Chrome'] },
+    testIgnore: [STACK_ONLY, PROD_ONLY],
+    grepInvert: /@mobile/,
+  },
+  {
+    name: 'mobile',
+    use: { ...devices['Pixel 7'] },
+    testIgnore: [STACK_ONLY, PROD_ONLY],
+    grepInvert: /@desktop/,
+  },
+];
+
+if (STACK) {
+  // One real Keycloak login flow is enough (and the suite mutates shared DB state), so desktop only.
+  projects.push({
+    name: 'auth',
+    use: { ...devices['Desktop Chrome'] },
+    testMatch: STACK_ONLY,
+  });
+}
+
+if (PROD_BASE_URL) {
+  projects.push({
+    name: 'prod-no-devtools',
+    use: { ...devices['Desktop Chrome'], baseURL: PROD_BASE_URL },
+    testMatch: PROD_ONLY,
+  });
+}
+
 export default defineConfig({
   testDir: 'tests/e2e',
+  outputDir: process.env.E2E_OUTPUT_DIR ?? 'test-results',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // No retries anywhere: a flaky test must fail the gate, not be masked (PLAN §1.3).
+  retries: 0,
+  reporter: [
+    process.env.CI ? ['github'] : ['list'],
+    ['html', { open: 'never' }],
+    ...(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ? ([['json']] as const) : []),
+  ],
   use: {
     baseURL,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
-  projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-  ],
+  projects,
   webServer: process.env.E2E_NO_SERVER
     ? undefined
     : {

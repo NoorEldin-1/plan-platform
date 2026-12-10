@@ -9,12 +9,23 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "devDependencies": {
+    "@plan/testing": "workspace:^",
     "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@plan/database": "workspace:^",
+    "@plan/notifications": "workspace:^",
+    "bullmq": "^6.7.13",
+    "ioredis": "^6.1.1"
   }
 }

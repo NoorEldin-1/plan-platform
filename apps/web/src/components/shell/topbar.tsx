@@ -7,6 +7,7 @@ import { Avatar, Button, Icon, Kbd, Menu, useConfirm, useToast, type MenuEntry }
 import { isDevToolsEnabled } from '../../lib/dev-tools';
 import { COOKIES, writeCookie } from '../../lib/prefs';
 import { usePrefs } from '../../lib/prefs-context';
+import { useSignOut } from '../sign-out';
 import { useSession } from '../../lib/session-context';
 import { TransitionLink, useViewTransition } from '../../lib/view-transitions';
 
@@ -22,6 +23,7 @@ export function Topbar() {
   const themeBtn = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const devTools = isDevToolsEnabled();
+  const signOut = useSignOut(session.csrfToken);
 
   const switchOrg = (id: string) => {
     if (id === session.organization.id) return;
@@ -106,7 +108,9 @@ export function Topbar() {
           confirmLabel: t('signOut'),
           danger: true,
         });
-        if (ok) push('/login');
+        if (!ok) return;
+        if (signOut.submit) signOut.submit();
+        else push('/login');
       },
     },
   ];
@@ -119,6 +123,7 @@ export function Topbar() {
 
   return (
     <header className="topbar">
+      {signOut.form}
       <TransitionLink className="brandmark" href="/dashboard" aria-label="PLAN">
         <span className="logo">
           <Icon name="layers" size={17} />

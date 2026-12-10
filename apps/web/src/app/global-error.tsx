@@ -3,7 +3,12 @@
 import './globals.css';
 
 /** Last-resort boundary: replaces the root layout, so it cannot rely on providers or the message catalog. */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   return (
     <html lang="en" data-theme="light">
       <body>

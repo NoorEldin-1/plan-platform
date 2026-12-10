@@ -42,14 +42,75 @@ export const SEED = {
   /** System roles created in every organization (editable copies are custom roles). */
   defaultRoles: [
     { key: 'owner', name: 'Owner', permissions: ALL },
-    { key: 'executive', name: 'CEO / Executive', permissions: ['project.read', 'task.read', 'report.read', 'report.export', 'approval.decide', 'audit.read'] },
-    { key: 'department_manager', name: 'Department Manager', permissions: ['project.read', 'task.read', 'task.assign', 'approval.decide', 'report.read', 'member.invite'] },
-    { key: 'project_manager', name: 'Project Manager', permissions: ['project.read', 'project.create', 'project.manage', 'task.read', 'task.create', 'task.update', 'task.assign', 'report.read'] },
-    { key: 'team_lead', name: 'Team Lead / QA Reviewer', permissions: ['project.read', 'task.read', 'task.update', 'task.assign', 'approval.decide'] },
-    { key: 'employee', name: 'Employee', permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'] },
-    { key: 'marketing_manager', name: 'Marketing Manager', permissions: ['project.read', 'task.read', 'approval.decide', 'social.publish', 'report.read'] },
-    { key: 'creator', name: 'Creator / Designer', permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'] },
-    { key: 'publisher', name: 'Publisher', permissions: ['project.read', 'task.read', 'social.publish'] },
+    {
+      key: 'executive',
+      name: 'CEO / Executive',
+      permissions: [
+        'project.read',
+        'task.read',
+        'report.read',
+        'report.export',
+        'approval.decide',
+        'audit.read',
+      ],
+    },
+    {
+      key: 'department_manager',
+      name: 'Department Manager',
+      permissions: [
+        'project.read',
+        'task.read',
+        'task.assign',
+        'approval.decide',
+        'report.read',
+        'member.invite',
+      ],
+    },
+    {
+      key: 'project_manager',
+      name: 'Project Manager',
+      permissions: [
+        'project.read',
+        'project.create',
+        'project.manage',
+        'task.read',
+        'task.create',
+        'task.update',
+        'task.assign',
+        'report.read',
+      ],
+    },
+    {
+      key: 'team_lead',
+      name: 'Team Lead / QA Reviewer',
+      permissions: ['project.read', 'task.read', 'task.update', 'task.assign', 'approval.decide'],
+    },
+    {
+      key: 'employee',
+      name: 'Employee',
+      permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'],
+    },
+    {
+      key: 'marketing_manager',
+      name: 'Marketing Manager',
+      permissions: [
+        'project.read',
+        'task.read',
+        'approval.decide',
+        'social.publish',
+        'report.read',
+      ],
+    },
+    {
+      key: 'creator',
+      name: 'Creator / Designer',
+      permissions: ['project.read', 'task.read', 'task.update', 'task.submit', 'time.log'],
+    },
+    {
+      key: 'publisher',
+      name: 'Publisher',
+      permissions: ['project.read', 'task.read', 'social.publish'],
+    },
     { key: 'client', name: 'Client / Guest', permissions: ['project.read'] },
   ] as { key: string; name: string; permissions: string[] }[],
   orgs: [
@@ -59,9 +120,27 @@ export const SEED = {
   // ids double as Keycloak subjects: give the realm users these ids (or the
   // identity layer links by email on first login).
   users: [
-    { id: deterministicUuid('user:ownerA'), email: 'ownera@orga.test', displayName: 'Owner A', org: 'a', role: 'owner' },
-    { id: deterministicUuid('user:memberA'), email: 'membera@orga.test', displayName: 'Member A', org: 'a', role: 'employee' },
-    { id: deterministicUuid('user:ownerB'), email: 'ownerb@orgb.test', displayName: 'Owner B', org: 'b', role: 'owner' },
+    {
+      id: deterministicUuid('user:ownerA'),
+      email: 'ownera@orga.test',
+      displayName: 'Owner A',
+      org: 'a',
+      role: 'owner',
+    },
+    {
+      id: deterministicUuid('user:memberA'),
+      email: 'membera@orga.test',
+      displayName: 'Member A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:ownerB'),
+      email: 'ownerb@orgb.test',
+      displayName: 'Owner B',
+      org: 'b',
+      role: 'owner',
+    },
   ],
 } as const;
 

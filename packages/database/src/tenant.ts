@@ -62,7 +62,10 @@ async function run<T>(
       for (const stmt of statements) await applySetting(tx, stmt);
       return fn(tx);
     },
-    { timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, maxWait: opts.maxWaitMs ?? DEFAULT_MAX_WAIT_MS },
+    {
+      timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      maxWait: opts.maxWaitMs ?? DEFAULT_MAX_WAIT_MS,
+    },
   );
 }
 
@@ -85,7 +88,11 @@ export async function withTenant<T>(
  * Identity-only context (no organization chosen yet): lets a signed-in user read
  * their own memberships and the organizations they belong to, nothing else.
  */
-export async function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, opts: TxOptions = {}): Promise<T> {
+export async function withUser<T>(
+  userId: string,
+  fn: (tx: Tx) => Promise<T>,
+  opts: TxOptions = {},
+): Promise<T> {
   return run(opts.db ?? getDb(), { userId: assertUuid(userId, 'userId') }, fn, opts);
 }
 
@@ -127,7 +134,9 @@ export async function withSystem<T>(
     async (tx) => {
       const rows = await tx.$queryRaw<{ current_user: string }[]>`SELECT current_user`;
       if (rows[0]?.current_user !== SYSTEM_ROLE) {
-        throw new Error(`withSystem requires the ${SYSTEM_ROLE} role, connected as ${rows[0]?.current_user}`);
+        throw new Error(
+          `withSystem requires the ${SYSTEM_ROLE} role, connected as ${rows[0]?.current_user}`,
+        );
       }
       if (opts.context) await setTenantContext(tx, opts.context);
       return fn(tx);

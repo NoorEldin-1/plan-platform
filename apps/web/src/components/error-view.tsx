@@ -5,7 +5,13 @@ import { useEffect } from 'react';
 import { ErrorState } from '@plan/ui';
 
 /** Shared body of error.tsx boundaries: the reference error state with retry. */
-export function ErrorView({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export function ErrorView({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   const t = useTranslations('states');
   useEffect(() => {
     console.error(error);

@@ -6,7 +6,10 @@ import { EmptyState, ErrorState, LoadingState, NoAccessState, Skeleton } from '.
 describe('States', () => {
   it('LoadingState is a busy, labelled region with skeleton rows', () => {
     const { container } = render(<LoadingState rows={3} label="Loading projects" />);
-    expect(screen.getByRole('status', { name: 'Loading projects' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status', { name: 'Loading projects' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
   });
 
@@ -16,7 +19,13 @@ describe('States', () => {
   });
 
   it('EmptyState shows title, description and action', () => {
-    render(<EmptyState title="Nothing here yet" description="Items appear here." action={<button>Create</button>} />);
+    render(
+      <EmptyState
+        title="Nothing here yet"
+        description="Items appear here."
+        action={<button>Create</button>}
+      />,
+    );
     expect(screen.getByRole('heading', { name: 'Nothing here yet' })).toBeInTheDocument();
     expect(screen.getByText('Items appear here.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
@@ -25,7 +34,14 @@ describe('States', () => {
   it('ErrorState is an alert and retry works with the keyboard', async () => {
     const onRetry = vi.fn();
     const user = userEvent.setup();
-    render(<ErrorState title="Could not load" description="Network error" onRetry={onRetry} retryLabel="Try again" />);
+    render(
+      <ErrorState
+        title="Could not load"
+        description="Network error"
+        onRetry={onRetry}
+        retryLabel="Try again"
+      />,
+    );
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load');
     await user.tab();
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();

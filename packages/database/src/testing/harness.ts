@@ -17,15 +17,21 @@ export interface Ctx {
 
 /** Applies transaction-local context with plain SQL (independent of the Prisma helpers). */
 export async function applyCtx(c: Queryable, ctx: Ctx): Promise<void> {
-  if (ctx.orgId !== undefined) await c.query("SELECT set_config('app.org_id', $1, true)", [ctx.orgId]);
-  if (ctx.userId !== undefined) await c.query("SELECT set_config('app.user_id', $1, true)", [ctx.userId]);
+  if (ctx.orgId !== undefined)
+    await c.query("SELECT set_config('app.org_id', $1, true)", [ctx.orgId]);
+  if (ctx.userId !== undefined)
+    await c.query("SELECT set_config('app.user_id', $1, true)", [ctx.userId]);
   if (ctx.inviteTokenHash !== undefined) {
     await c.query("SELECT set_config('app.invite_token_hash', $1, true)", [ctx.inviteTokenHash]);
   }
 }
 
 /** One transaction with the given context; COMMIT on success, ROLLBACK on throw. */
-export async function inTx<T>(pool: pg.Pool, ctx: Ctx, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function inTx<T>(
+  pool: pg.Pool,
+  ctx: Ctx,
+  fn: (c: pg.PoolClient) => Promise<T>,
+): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -47,7 +53,9 @@ export async function probe(
   ctx: Ctx,
   sql: string,
   params: unknown[] = [],
-): Promise<{ rowCount: number | null; rows: Record<string, unknown>[] } | { error: pg.DatabaseError }> {
+): Promise<
+  { rowCount: number | null; rows: Record<string, unknown>[] } | { error: pg.DatabaseError }
+> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -139,17 +147,22 @@ export async function createOrgFixture(
       `Org ${label}`,
       `org-${label}-${f.orgId.slice(0, 8)}`,
     ]);
-    await c.query(`INSERT INTO workspaces (id, organization_id, name) VALUES ($1, $2, 'WS')`, [f.workspaceId, f.orgId]);
-    await c.query(`INSERT INTO departments (id, organization_id, name) VALUES ($1, $2, 'Dept')`, [f.departmentId, f.orgId]);
+    await c.query(`INSERT INTO workspaces (id, organization_id, name) VALUES ($1, $2, 'WS')`, [
+      f.workspaceId,
+      f.orgId,
+    ]);
+    await c.query(`INSERT INTO departments (id, organization_id, name) VALUES ($1, $2, 'Dept')`, [
+      f.departmentId,
+      f.orgId,
+    ]);
     await c.query(
       `INSERT INTO departments (id, organization_id, parent_id, name) VALUES ($1, $2, $3, 'Child')`,
       [f.childDepartmentId, f.orgId, f.departmentId],
     );
-    await c.query(`INSERT INTO teams (id, organization_id, department_id, name) VALUES ($1, $2, $3, 'Team')`, [
-      f.teamId,
-      f.orgId,
-      f.departmentId,
-    ]);
+    await c.query(
+      `INSERT INTO teams (id, organization_id, department_id, name) VALUES ($1, $2, $3, 'Team')`,
+      [f.teamId, f.orgId, f.departmentId],
+    );
     await c.query(
       `INSERT INTO memberships (id, organization_id, user_id, department_id) VALUES ($1, $2, $3, $4)`,
       [f.membershipId, f.orgId, f.userId, f.departmentId],
@@ -158,15 +171,14 @@ export async function createOrgFixture(
       `INSERT INTO memberships (id, organization_id, user_id, reports_to_membership_id) VALUES ($1, $2, $3, $4)`,
       [f.otherMembershipId, f.orgId, f.otherUserId, f.membershipId],
     );
-    await c.query(`INSERT INTO roles (id, organization_id, key, name, is_system) VALUES ($1, $2, 'owner', 'Owner', true)`, [
-      f.roleId,
-      f.orgId,
-    ]);
-    await c.query(`INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`, [
-      f.orgId,
-      f.roleId,
-      f.permissionId,
-    ]);
+    await c.query(
+      `INSERT INTO roles (id, organization_id, key, name, is_system) VALUES ($1, $2, 'owner', 'Owner', true)`,
+      [f.roleId, f.orgId],
+    );
+    await c.query(
+      `INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`,
+      [f.orgId, f.roleId, f.permissionId],
+    );
     await c.query(
       `INSERT INTO membership_role_grants (id, organization_id, membership_id, role_id, scope_type)
        VALUES ($1, $2, $3, $4, 'organization')`,
@@ -175,7 +187,14 @@ export async function createOrgFixture(
     await c.query(
       `INSERT INTO invitations (id, organization_id, email, role_id, token_hash, expires_at, invited_by_membership_id)
        VALUES ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
-      [f.invitationId, f.orgId, `invitee-${label}@${label}.test`, f.roleId, f.inviteHash, f.membershipId],
+      [
+        f.invitationId,
+        f.orgId,
+        `invitee-${label}@${label}.test`,
+        f.roleId,
+        f.inviteHash,
+        f.membershipId,
+      ],
     );
     await c.query(
       `INSERT INTO audit_logs (id, organization_id, actor_user_id, operation, resource_type, resource_id)
@@ -198,9 +217,9 @@ export async function createOrgFixture(
 /** Creates a global catalogue permission as the migrator (plan_app has SELECT only). */
 export async function createPermission(migratorPool: pg.Pool): Promise<string> {
   const id = randomUUID();
-  await migratorPool.query(`INSERT INTO permissions (id, key, description) VALUES ($1, $2, 'test')`, [
-    id,
-    `test.perm.${id}`,
-  ]);
+  await migratorPool.query(
+    `INSERT INTO permissions (id, key, description) VALUES ($1, $2, 'test')`,
+    [id, `test.perm.${id}`],
+  );
   return id;
 }

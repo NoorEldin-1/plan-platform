@@ -12,7 +12,17 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 }
 
 /** Reference `ui.card`: optional head (title, sub, actions) + body. */
-export function Card({ title, sub, actions, inset, flat, headingLevel = 2, className, children, ...rest }: CardProps) {
+export function Card({
+  title,
+  sub,
+  actions,
+  inset,
+  flat,
+  headingLevel = 2,
+  className,
+  children,
+  ...rest
+}: CardProps) {
   const H = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
   return (
     <section className={cx('card', inset && 'inset', flat && 'flat', className)} {...rest}>

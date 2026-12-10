@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test';
 import { cookieValue, ready, seedPrefs } from './helpers';
 
 test.describe('English (LTR)', () => {
-  test('html lang/dir and sidebar on the inline-start (left) side', async ({ page, context, baseURL }) => {
+  test('html lang/dir and sidebar on the inline-start (left) side', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await seedPrefs(context, baseURL!, { locale: 'en' });
     await page.goto('/dashboard');
     await ready(page);
@@ -20,7 +24,11 @@ test.describe('English (LTR)', () => {
 });
 
 test.describe('Arabic (RTL)', () => {
-  test('html lang=ar dir=rtl, Arabic copy, Arabic-Indic digits, mirrored layout', async ({ page, context, baseURL }) => {
+  test('html lang=ar dir=rtl, Arabic copy, Arabic-Indic digits, mirrored layout', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await seedPrefs(context, baseURL!, { locale: 'ar' });
     await page.goto('/dashboard');
     await ready(page);
@@ -40,19 +48,27 @@ test.describe('Arabic (RTL)', () => {
     expect(brand.x).toBeGreaterThan(vp.width / 2);
   });
 
-  test('directional icons are mirrored', async ({ page, context, baseURL }) => {
-    await seedPrefs(context, baseURL!, { locale: 'ar', sidebar: 'expanded' });
-    await page.goto('/dashboard');
-    await ready(page);
-    const vp = page.viewportSize()!;
-    test.skip(vp.width <= 760, 'sidebar toggle is hidden on mobile');
-    const transform = await page.locator('#sidebar-toggle svg').evaluate((el) => getComputedStyle(el).transform);
-    expect(transform).toBe('matrix(-1, 0, 0, 1, 0, 0)');
-  });
+  test(
+    'directional icons are mirrored',
+    { tag: '@desktop' },
+    async ({ page, context, baseURL }) => {
+      await seedPrefs(context, baseURL!, { locale: 'ar', sidebar: 'expanded' });
+      await page.goto('/dashboard');
+      await ready(page);
+      const transform = await page
+        .locator('#sidebar-toggle svg')
+        .evaluate((el) => getComputedStyle(el).transform);
+      expect(transform).toBe('matrix(-1, 0, 0, 1, 0, 0)');
+    },
+  );
 });
 
 test.describe('Locale switch', () => {
-  test('toggle swaps language, flips direction and persists in a cookie across reloads', async ({ page, context, baseURL }) => {
+  test('toggle swaps language, flips direction and persists in a cookie across reloads', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await seedPrefs(context, baseURL!, { locale: 'en' });
     await page.goto('/dashboard');
     await ready(page);
@@ -79,8 +95,13 @@ test.describe('Locale switch', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('تسجيل الدخول إلى PLAN');
   });
 
-  test('server-rendered HTML already carries the locale (no flash)', async ({ request, baseURL }) => {
-    const res = await request.get(`${baseURL}/dashboard`, { headers: { cookie: 'plan-locale=ar' } });
+  test('server-rendered HTML already carries the locale (no flash)', async ({
+    request,
+    baseURL,
+  }) => {
+    const res = await request.get(`${baseURL}/dashboard`, {
+      headers: { cookie: 'plan-locale=ar' },
+    });
     const html = await res.text();
     expect(html).toMatch(/<html[^>]*lang="ar"[^>]*dir="rtl"/);
   });

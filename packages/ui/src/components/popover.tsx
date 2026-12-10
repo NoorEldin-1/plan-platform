@@ -30,7 +30,16 @@ export interface PopoverProps {
 }
 
 /** Generic anchored dialog panel (reference `.popover`). Outside press and Escape close and return focus to the trigger. */
-export function Popover({ children, trigger, open, defaultOpen = false, onOpenChange, label, width, className }: PopoverProps) {
+export function Popover({
+  children,
+  trigger,
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  label,
+  width,
+  className,
+}: PopoverProps) {
   const [isOpen, setOpen] = useControllable<boolean>(open, defaultOpen, onOpenChange);
   const id = `pop${useId().replace(/:/g, '')}`;
   const anchorRef = useRef<HTMLElement | null>(null);

@@ -102,7 +102,13 @@ export function Select({
     clearTimeout(t.timer);
     t.buf += ch.toLowerCase();
     t.timer = setTimeout(() => (t.buf = ''), 700);
-    const start = t.buf.length === 1 ? Math.max(active, options.findIndex((o) => o.value === current)) + 1 : Math.max(active, 0);
+    const start =
+      t.buf.length === 1
+        ? Math.max(
+            active,
+            options.findIndex((o) => o.value === current),
+          ) + 1
+        : Math.max(active, 0);
     for (let k = 0; k < options.length; k++) {
       const i = (start + k) % options.length;
       const o = options[i]!;
@@ -186,7 +192,16 @@ export function Select({
   }, [aria, field?.labelId, valueId]);
 
   return (
-    <div ref={anchorRef} className={cx('x-ctl', 'x-select', isInvalid && 'is-invalid', isOff && 'is-disabled', className)}>
+    <div
+      ref={anchorRef}
+      className={cx(
+        'x-ctl',
+        'x-select',
+        isInvalid && 'is-invalid',
+        isOff && 'is-disabled',
+        className,
+      )}
+    >
       <button
         ref={triggerRef}
         id={triggerId}
@@ -232,7 +247,9 @@ export function Select({
               role="listbox"
               className="x-list"
               aria-label={aria['aria-label']}
-              aria-labelledby={aria['aria-label'] ? undefined : (aria['aria-labelledby'] ?? field?.labelId)}
+              aria-labelledby={
+                aria['aria-label'] ? undefined : (aria['aria-labelledby'] ?? field?.labelId)
+              }
               onMouseDown={(e) => e.preventDefault()}
             >
               {options.length ? (

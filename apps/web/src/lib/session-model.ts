@@ -20,7 +20,8 @@ export interface SessionOrganization {
   members: number;
   status: 'active' | 'suspended';
   roleLabel: string;
-  lastUsed: string;
+  /** ISO timestamp; unknown for real organizations until last-used tracking exists. */
+  lastUsed?: string;
   suspendedReason?: string;
 }
 
@@ -36,6 +37,19 @@ export interface Session {
   roles: { id: RoleId; label: string }[];
   /** Permission keys granted in the current organization ('*' = everything). */
   permissions: string[];
+  /** Per-session token for state-changing requests (real sessions only; see lib/auth/csrf.ts). */
+  csrfToken?: string;
+}
+
+/** Who is signed in and which organizations they can pick from (no organization chosen yet). */
+export interface IdentityContext {
+  mock: boolean;
+  user: SessionUser;
+  organizations: SessionOrganization[];
+  /** Organization the user last chose, when still valid. */
+  currentId: string | null;
+  isOwner: boolean;
+  csrfToken?: string;
 }
 
 type Pair = { en: string; ar: string };

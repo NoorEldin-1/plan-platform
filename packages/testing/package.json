@@ -18,11 +18,21 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@plan/database": "workspace:^",
+    "@plan/permissions": "workspace:^",
+    "@testcontainers/postgresql": "^12.2.2",
+    "jose": "^6.1.0",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }

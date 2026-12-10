@@ -16,6 +16,7 @@
     "test": "turbo run test",
     "test:int": "turbo run test:int",
     "test:e2e": "playwright test",
+    "test:acceptance": "turbo run build --filter=@plan/acceptance^... && pnpm --filter @plan/acceptance test:acceptance",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky || true",

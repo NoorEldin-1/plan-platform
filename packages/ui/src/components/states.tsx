@@ -3,8 +3,24 @@ import { cx } from '../lib/cx';
 import { Icon, type IconName } from '../lib/icon';
 import { Button } from './button';
 
-export function Skeleton({ width = '100%', height = 14, className, style }: { width?: string | number; height?: string | number; className?: string; style?: CSSProperties }) {
-  return <div className={cx('skeleton', className)} style={{ width, height, ...style }} aria-hidden="true" />;
+export function Skeleton({
+  width = '100%',
+  height = 14,
+  className,
+  style,
+}: {
+  width?: string | number;
+  height?: string | number;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <div
+      className={cx('skeleton', className)}
+      style={{ width, height, ...style }}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** Reference `ui.loading`: stacked skeleton lines. */
@@ -26,7 +42,15 @@ export interface StateProps {
   className?: string;
 }
 
-function StateBase({ title, description, action, icon, tone, role, className }: StateProps & { tone?: string; role?: 'alert' }) {
+function StateBase({
+  title,
+  description,
+  action,
+  icon,
+  tone,
+  role,
+  className,
+}: StateProps & { tone?: string; role?: 'alert' }) {
   return (
     <div className={cx('state', className)} role={role}>
       <div className="ico" style={tone ? { color: `var(--${tone})` } : undefined}>
@@ -48,7 +72,14 @@ export interface ErrorStateProps extends Omit<StateProps, 'icon'> {
   retryLabel?: string;
 }
 
-export function ErrorState({ title = 'Something went wrong', description, onRetry, retryLabel = 'Retry', action, className }: ErrorStateProps) {
+export function ErrorState({
+  title = 'Something went wrong',
+  description,
+  onRetry,
+  retryLabel = 'Retry',
+  action,
+  className,
+}: ErrorStateProps) {
   return (
     <StateBase
       icon="alert"
@@ -75,5 +106,13 @@ export function NoAccessState({
   action,
   className,
 }: Partial<Omit<StateProps, 'icon'>>) {
-  return <StateBase icon="lock" title={title} description={description} action={action} className={className} />;
+  return (
+    <StateBase
+      icon="lock"
+      title={title}
+      description={description}
+      action={action}
+      className={className}
+    />
+  );
 }

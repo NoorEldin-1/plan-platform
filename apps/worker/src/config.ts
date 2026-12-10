@@ -1,0 +1,83 @@
+export class WorkerConfigError extends Error {
+  override readonly name = 'WorkerConfigError';
+}
+
+export interface WorkerConfig {
+  production: boolean;
+  /** Worker role (plan_worker): the only role that may call plan_outbox_claim. Never the API's role or the migration role. */
+  databaseUrl: string;
+  valkeyUrl: string;
+  queueName: string;
+  queuePrefix: string;
+  /** BullMQ consumer concurrency. */
+  concurrency: number;
+  /** Delivery attempts per outbox event before it is dead-lettered. */
+  maxAttempts: number;
+  backoffBaseMs: number;
+  backoffMaxMs: number;
+  /** Pause between polls when the outbox is drained. */
+  pollIntervalMs: number;
+  /** Events claimed per poll. */
+  batchSize: number;
+  /** A claimed event that yields no result becomes due again after this long (crash recovery). */
+  leaseSeconds: number;
+  healthPort: number;
+  /** Upper bound for a graceful shutdown before in-flight jobs are abandoned (they are re-delivered later). */
+  shutdownTimeoutMs: number;
+  dbPoolSize: number;
+}
+
+type Env = Record<string, string | undefined>;
+
+function int(env: Env, name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name]?.trim();
+  if (raw === undefined || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new WorkerConfigError(`${name} must be an integer between ${min} and ${max}`);
+  }
+  return n;
+}
+
+function required(env: Env, name: string): string {
+  const v = env[name]?.trim();
+  if (!v) throw new WorkerConfigError(`${name} is required`);
+  return v;
+}
+
+/**
+ * Worker settings from the environment (spec p.18 "Persistence and queue"). Unknown or out-of-range values
+ * fail at startup rather than at the first job.
+ */
+export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
+  const databaseUrl = required(env, 'WORKER_DATABASE_URL');
+  const valkeyUrl = required(env, 'VALKEY_URL');
+  try {
+    const url = new URL(valkeyUrl);
+    if (url.protocol !== 'redis:' && url.protocol !== 'rediss:') throw new Error('protocol');
+  } catch {
+    throw new WorkerConfigError('VALKEY_URL must be a redis:// or rediss:// URL');
+  }
+  const backoffBaseMs = int(env, 'JOB_BACKOFF_MS', 2000, 1, 3_600_000);
+  const backoffMaxMs = int(env, 'JOB_BACKOFF_MAX_MS', 15 * 60_000, backoffBaseMs, 86_400_000);
+  const queuePrefix = env.QUEUE_PREFIX?.trim() || 'plan';
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(queuePrefix))
+    throw new WorkerConfigError('QUEUE_PREFIX must be 1-40 letters, digits, - or _');
+  return {
+    production: env.NODE_ENV === 'production',
+    databaseUrl,
+    valkeyUrl,
+    queueName: 'plan-outbox',
+    queuePrefix,
+    concurrency: int(env, 'WORKER_CONCURRENCY', 5, 1, 200),
+    maxAttempts: int(env, 'JOB_MAX_ATTEMPTS', 5, 1, 100),
+    backoffBaseMs,
+    backoffMaxMs,
+    pollIntervalMs: int(env, 'OUTBOX_POLL_INTERVAL_MS', 1000, 50, 600_000),
+    batchSize: int(env, 'OUTBOX_BATCH_SIZE', 50, 1, 500),
+    leaseSeconds: int(env, 'OUTBOX_LEASE_SECONDS', 120, 1, 86_400),
+    healthPort: int(env, 'WORKER_HEALTH_PORT', int(env, 'WORKER_PORT', 4100, 0, 65535), 0, 65535),
+    shutdownTimeoutMs: int(env, 'WORKER_SHUTDOWN_TIMEOUT_MS', 30_000, 100, 600_000),
+    dbPoolSize: int(env, 'WORKER_DB_POOL_SIZE', 10, 1, 100),
+  };
+}

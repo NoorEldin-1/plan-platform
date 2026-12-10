@@ -10,9 +10,10 @@ const DB = 'plan_test';
 const SUPER = { user: 'postgres', password: 'postgres' };
 const MIGRATOR_PASSWORD = 'migrator-test-pw';
 const APP_PASSWORD = 'app-test-pw';
+const WORKER_PASSWORD = 'worker-test-pw';
 
 /**
- * Starts one postgres:16 container for the whole run, creates the two roles the
+ * Starts one postgres:16 container for the whole run, creates the three roles the
  * same way the dev bootstrap does, then applies the REAL migrations with
  * `prisma migrate deploy` as plan_migrator (exactly what `pnpm migrate` does).
  */
@@ -35,6 +36,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
       database: DB,
       migratorPassword: MIGRATOR_PASSWORD,
       appPassword: APP_PASSWORD,
+      workerPassword: WORKER_PASSWORD,
     })) {
       await admin.query(sql);
     }
@@ -46,6 +48,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     superuser: url(SUPER.user, SUPER.password),
     migrator: url('plan_migrator', MIGRATOR_PASSWORD),
     app: url('plan_app', APP_PASSWORD),
+    worker: url('plan_worker', WORKER_PASSWORD),
   };
 
   const prismaBin = createRequire(import.meta.url).resolve('prisma/build/index.js');

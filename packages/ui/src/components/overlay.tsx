@@ -33,7 +33,16 @@ function useOverlay(props: OverlayBaseProps) {
 
 /** Centered dialog (reference `.overlay > .modal`). */
 export function Modal(props: OverlayBaseProps) {
-  const { onClose, title, children, footer, closeLabel = 'Close', dismissible = true, className, width } = props;
+  const {
+    onClose,
+    title,
+    children,
+    footer,
+    closeLabel = 'Close',
+    dismissible = true,
+    className,
+    width,
+  } = props;
   const { panelRef, mounted, leaving, onAnimationEnd } = useOverlay(props);
   const titleId = `mt${useId().replace(/:/g, '')}`;
   if (!mounted) return null;
@@ -58,7 +67,14 @@ export function Modal(props: OverlayBaseProps) {
             <h2 className="h2" id={titleId}>
               {title}
             </h2>
-            <button type="button" className="btn btn-ghost btn-icon" aria-label={closeLabel} title={closeLabel} data-close onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              aria-label={closeLabel}
+              title={closeLabel}
+              data-close
+              onClick={onClose}
+            >
               <Icon name="x" />
             </button>
           </div>
@@ -72,7 +88,15 @@ export function Modal(props: OverlayBaseProps) {
 
 /** Side sheet (reference `.drawer-overlay > .drawer`); slides from the inline-end edge. */
 export function Drawer(props: OverlayBaseProps) {
-  const { onClose, title, children, footer, closeLabel = 'Close', dismissible = true, className } = props;
+  const {
+    onClose,
+    title,
+    children,
+    footer,
+    closeLabel = 'Close',
+    dismissible = true,
+    className,
+  } = props;
   const { panelRef, mounted, leaving, onAnimationEnd } = useOverlay(props);
   const titleId = `dt${useId().replace(/:/g, '')}`;
   if (!mounted) return null;
@@ -85,18 +109,43 @@ export function Drawer(props: OverlayBaseProps) {
         }}
         onAnimationEnd={(e) => e.target === e.currentTarget && onAnimationEnd()}
       >
-        <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cx('drawer', className)}>
-          <div className="modal-head" style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 2, borderBottom: '1px solid var(--line)' }}>
+        <aside
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          className={cx('drawer', className)}
+        >
+          <div
+            className="modal-head"
+            style={{
+              position: 'sticky',
+              top: 0,
+              background: 'var(--surface)',
+              zIndex: 2,
+              borderBottom: '1px solid var(--line)',
+            }}
+          >
             <h2 className="h2" id={titleId}>
               {title}
             </h2>
-            <button type="button" className="btn btn-ghost btn-icon" aria-label={closeLabel} title={closeLabel} data-close onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              aria-label={closeLabel}
+              title={closeLabel}
+              data-close
+              onClick={onClose}
+            >
               <Icon name="x" />
             </button>
           </div>
           <div style={{ padding: '18px 20px' }}>{children}</div>
           {footer ? (
-            <div className="modal-foot" style={{ position: 'sticky', bottom: 0, background: 'var(--surface)' }}>
+            <div
+              className="modal-foot"
+              style={{ position: 'sticky', bottom: 0, background: 'var(--surface)' }}
+            >
               {footer}
             </div>
           ) : null}

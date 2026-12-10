@@ -8,7 +8,7 @@ Organizations are tenants sharing one database. Application-level checks alone a
 ## Decision
 - Every tenant-owned table has `organization_id` and organization-aware composite foreign keys.
 - RLS enabled with `FORCE ROW LEVEL SECURITY`; policies compare `organization_id` to `current_setting('app.org_id', true)`; missing context yields no rows.
-- Two roles: `plan_migrator` (owner, migrations/admin) and `plan_app` (runtime, no BYPASSRLS, no table ownership).
+- Three roles: `plan_migrator` (owner, migrations/admin), `plan_app` (API runtime, no BYPASSRLS, no table ownership) and `plan_worker` (background worker, same attributes, DML limited to what delivery needs; the only role that may call `plan_outbox_claim`).
 - Context set per transaction with `SET LOCAL app.org_id` (and `app.user_id`) by a Prisma extension, so pooled connections cannot carry context.
 - The API still verifies membership and scoped permissions; RLS is defense in depth, not the only control.
 - Global tables (`users`, `permissions`) are kept separate from tenant tables.

@@ -69,7 +69,16 @@ export function Tooltip({ content, side = 'top', delay = 0, children }: TooltipP
     const gap = 8;
     let top: number;
     let left: number;
-    const physical = side === 'start' ? (rtl ? 'right' : 'left') : side === 'end' ? (rtl ? 'left' : 'right') : side;
+    const physical =
+      side === 'start'
+        ? rtl
+          ? 'right'
+          : 'left'
+        : side === 'end'
+          ? rtl
+            ? 'left'
+            : 'right'
+          : side;
     if (physical === 'top') {
       top = r.top - t.offsetHeight - gap;
       left = r.left + r.width / 2 - t.offsetWidth / 2;
@@ -103,7 +112,9 @@ export function Tooltip({ content, side = 'top', delay = 0, children }: TooltipP
         ref: (el: HTMLElement | null) => {
           anchor.current = el;
         },
-        'aria-describedby': open ? [props['aria-describedby'], id].filter(Boolean).join(' ') : props['aria-describedby'],
+        'aria-describedby': open
+          ? [props['aria-describedby'], id].filter(Boolean).join(' ')
+          : props['aria-describedby'],
         onMouseEnter: (e: MouseEvent) => {
           props.onMouseEnter?.(e);
           show(false);

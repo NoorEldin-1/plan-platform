@@ -37,11 +37,50 @@ import {
   type BadgeTone,
 } from '@plan/ui';
 
-const SECTIONS = ['tokens', 'buttons', 'badges', 'avatars', 'progress', 'cards', 'forms', 'select', 'toggles', 'navigation', 'floating', 'overlays', 'states'] as const;
+const SECTIONS = [
+  'tokens',
+  'buttons',
+  'badges',
+  'avatars',
+  'progress',
+  'cards',
+  'forms',
+  'select',
+  'toggles',
+  'navigation',
+  'floating',
+  'overlays',
+  'states',
+] as const;
 
-const SWATCHES = ['bg', 'shell', 'surface', 'surface-2', 'surface-3', 'ink', 'muted', 'line', 'brand', 'green', 'amber', 'red', 'violet', 'teal'] as const;
+const SWATCHES = [
+  'bg',
+  'shell',
+  'surface',
+  'surface-2',
+  'surface-3',
+  'ink',
+  'muted',
+  'line',
+  'brand',
+  'green',
+  'amber',
+  'red',
+  'violet',
+  'teal',
+] as const;
 
-function Section({ id, title, desc, children }: { id: string; title: string; desc?: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  desc,
+  children,
+}: {
+  id: string;
+  title: string;
+  desc?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="ds-sec" id={id} aria-labelledby={`${id}-h`}>
       <div className="ds-sec-head">
@@ -209,7 +248,11 @@ export function Gallery() {
 
         <Section id="cards" title={t('sections.cards')} desc={t('desc.cards')}>
           <div className="grid g3">
-            <Card title={t('sample.cardTitle')} sub={t('sample.cardSub')} actions={<Button size="sm">{t('sample.open')}</Button>}>
+            <Card
+              title={t('sample.cardTitle')}
+              sub={t('sample.cardSub')}
+              actions={<Button size="sm">{t('sample.open')}</Button>}
+            >
               <p className="muted" style={{ margin: 0 }}>
                 {t('sample.cardBody')}
               </p>
@@ -250,7 +293,12 @@ export function Gallery() {
         <Section id="select" title={t('sections.select')} desc={t('desc.select')}>
           <div className="form-grid">
             <Field label={t('sample.status')}>
-              <Select options={options} value={status} onChange={setStatus} placeholder={t('sample.choose')} />
+              <Select
+                options={options}
+                value={status}
+                onChange={setStatus}
+                placeholder={t('sample.choose')}
+              />
             </Field>
             <Field label={t('sample.placeholderSelect')}>
               <Select options={options} placeholder={t('sample.choose')} />
@@ -303,9 +351,21 @@ export function Gallery() {
           <Tabs
             aria-label={t('rows.tabs')}
             items={[
-              { id: 'overview', label: t('opt.overview'), content: <p className="muted">{t('sample.tabBody1')}</p> },
-              { id: 'tasks', label: t('opt.tasks'), content: <p className="muted">{t('sample.tabBody2')}</p> },
-              { id: 'files', label: t('opt.files'), content: <p className="muted">{t('sample.tabBody3')}</p> },
+              {
+                id: 'overview',
+                label: t('opt.overview'),
+                content: <p className="muted">{t('sample.tabBody1')}</p>,
+              },
+              {
+                id: 'tasks',
+                label: t('opt.tasks'),
+                content: <p className="muted">{t('sample.tabBody2')}</p>,
+              },
+              {
+                id: 'files',
+                label: t('opt.files'),
+                content: <p className="muted">{t('sample.tabBody3')}</p>,
+              },
             ]}
           />
         </Section>
@@ -315,7 +375,11 @@ export function Gallery() {
             <Tooltip content={t('sample.tooltip')}>
               <Button>{t('sample.hover')}</Button>
             </Tooltip>
-            <Popover label={t('sample.popover')} trigger={<Button>{t('sample.popover')}</Button>} width={260}>
+            <Popover
+              label={t('sample.popover')}
+              trigger={<Button>{t('sample.popover')}</Button>}
+              width={260}
+            >
               <div className="col" style={{ padding: 8 }}>
                 <b>{t('sample.popoverTitle')}</b>
                 <span className="muted">{t('sample.popoverBody')}</span>
@@ -346,8 +410,12 @@ export function Gallery() {
           <Row label={t('rows.overlays')}>
             <Button onClick={() => setModal(true)}>{t('sample.openModal')}</Button>
             <Button onClick={() => setDrawer(true)}>{t('sample.openDrawer')}</Button>
-            <Button onClick={() => toast(t('sample.toastText'), { tone: 'green' })}>{t('sample.showToast')}</Button>
-            <Button onClick={() => toast(t('sample.toastError'), { tone: 'red', icon: 'alert' })}>{t('sample.showToastError')}</Button>
+            <Button onClick={() => toast(t('sample.toastText'), { tone: 'green' })}>
+              {t('sample.showToast')}
+            </Button>
+            <Button onClick={() => toast(t('sample.toastError'), { tone: 'red', icon: 'alert' })}>
+              {t('sample.showToastError')}
+            </Button>
           </Row>
           <Row label={t('rows.confirm')}>
             <Button onClick={() => setConfirmOpen(true)} data-testid="confirm-basic">
@@ -357,7 +425,13 @@ export function Gallery() {
               variant="danger"
               data-testid="confirm-hook"
               onClick={async () => {
-                const ok = await confirm({ title: t('sample.confirmTypedTitle'), text: t('sample.confirmTypedText'), danger: true, typedWord: 'DELETE', confirmLabel: t('sample.delete') });
+                const ok = await confirm({
+                  title: t('sample.confirmTypedTitle'),
+                  text: t('sample.confirmTypedText'),
+                  danger: true,
+                  typedWord: 'DELETE',
+                  confirmLabel: t('sample.delete'),
+                });
                 setConfirmResult(ok ? t('sample.confirmed') : t('sample.cancelled'));
               }}
             >
@@ -385,19 +459,35 @@ export function Gallery() {
             <div className="ds-st">
               <div className="ds-st-l">{t('states.empty')}</div>
               <Card>
-                <EmptyState title={t('states.emptyTitle')} description={t('states.emptyText')} action={<Button variant="dark" size="sm">{t('sample.create')}</Button>} />
+                <EmptyState
+                  title={t('states.emptyTitle')}
+                  description={t('states.emptyText')}
+                  action={
+                    <Button variant="dark" size="sm">
+                      {t('sample.create')}
+                    </Button>
+                  }
+                />
               </Card>
             </div>
             <div className="ds-st">
               <div className="ds-st-l">{t('states.error')}</div>
               <Card>
-                <ErrorState title={t('states.errorTitle')} description={t('states.errorText')} onRetry={() => toast(t('states.retrying'))} retryLabel={t('states.retry')} />
+                <ErrorState
+                  title={t('states.errorTitle')}
+                  description={t('states.errorText')}
+                  onRetry={() => toast(t('states.retrying'))}
+                  retryLabel={t('states.retry')}
+                />
               </Card>
             </div>
             <div className="ds-st">
               <div className="ds-st-l">{t('states.noAccess')}</div>
               <Card>
-                <NoAccessState title={t('states.noAccessTitle')} description={t('states.noAccessText')} />
+                <NoAccessState
+                  title={t('states.noAccessTitle')}
+                  description={t('states.noAccessText')}
+                />
               </Card>
             </div>
           </div>
@@ -429,7 +519,17 @@ export function Gallery() {
         </Field>
       </Modal>
 
-      <Drawer open={drawer} onClose={() => setDrawer(false)} title={t('sample.drawerTitle')} closeLabel={t('close')} footer={<Button variant="dark" onClick={() => setDrawer(false)}>{t('sample.save')}</Button>}>
+      <Drawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        title={t('sample.drawerTitle')}
+        closeLabel={t('close')}
+        footer={
+          <Button variant="dark" onClick={() => setDrawer(false)}>
+            {t('sample.save')}
+          </Button>
+        }
+      >
         <Field label={t('sample.notes')}>
           <Textarea placeholder={t('sample.placeholder')} />
         </Field>

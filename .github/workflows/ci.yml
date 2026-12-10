@@ -132,12 +132,15 @@ jobs:
     env:
       DATABASE_URL: postgresql://plan_app:plan_app_dev@localhost:5432/plan
       DATABASE_MIGRATION_URL: postgresql://plan_migrator:plan_migrator_dev@localhost:5432/plan
+      WORKER_DATABASE_URL: postgresql://plan_worker:plan_worker_dev@localhost:5432/plan
       VALKEY_URL: redis://localhost:6379
       SESSION_SECRET: ci-session-secret-ci-session-secret-0123
       APP_URL: http://localhost:3000
       API_URL: http://localhost:4000
     steps:
       - uses: actions/checkout@v4
+      # Creates plan_migrator, plan_app and plan_worker (the worker's own role, the only one that may call
+      # plan_outbox_claim) exactly as the local compose stack does.
       - name: Bootstrap database roles (same SQL as local dev)
         run: PGPASSWORD=plan psql -h localhost -U plan -d plan -v ON_ERROR_STOP=1 -f infrastructure/postgres/init/01-roles-and-db.sql
       - uses: pnpm/action-setup@v4
@@ -178,41 +181,9 @@ jobs:
     name: Playwright E2E
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: plan
-          POSTGRES_PASSWORD: plan
-          POSTGRES_DB: plan
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U plan -d plan"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      valkey:
-        image: valkey/valkey:8
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://plan_app:plan_app_dev@localhost:5432/plan
-      DATABASE_MIGRATION_URL: postgresql://plan_migrator:plan_migrator_dev@localhost:5432/plan
-      VALKEY_URL: redis://localhost:6379
-      SESSION_SECRET: ci-session-secret-ci-session-secret-0123
-      APP_URL: http://localhost:3000
-      API_URL: http://localhost:4000
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Bootstrap database roles (same SQL as local dev)
-        run: PGPASSWORD=plan psql -h localhost -U plan -d plan -v ON_ERROR_STOP=1 -f infrastructure/postgres/init/01-roles-and-db.sql
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -225,9 +196,15 @@ jobs:
           key: turbo-e2e-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-e2e-${{ runner.os }}-
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --project=chromium
+      # Same entry point as local runs. It starts the full dev stack (postgres, valkey, keycloak with the realm
+      # import, mailpit, seaweedfs) via infrastructure/docker-compose.dev.yml, waits for health, runs db:migrate and
+      # db:seed, builds and starts the API plus the web app (production build with NEXT_PUBLIC_ENABLE_DEV_TOOLS=true
+      # for the dev-tools specs, a second production build without it for dev-tools-prod.spec.ts, and `next dev` for
+      # the real Keycloak sign-in specs), runs ALL Playwright projects, and fails on any failure or skipped test.
+      - name: Run all E2E projects against the full stack
+        run: node scripts/e2e-stack.mjs
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: playwright-report
           path: |

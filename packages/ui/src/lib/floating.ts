@@ -40,7 +40,12 @@ export function useFloatingPosition(
       let maxHeight: number | undefined;
       if (top + ph > vh - 8 && r.top - ph - gap > 8) top = r.top - ph - gap;
       else if (top + ph > vh - 8) maxHeight = Math.max(160, vh - top - 10);
-      setPos({ top: Math.max(8, top), left, minWidth: matchWidth ? r.width : undefined, maxHeight });
+      setPos({
+        top: Math.max(8, top),
+        left,
+        minWidth: matchWidth ? r.width : undefined,
+        maxHeight,
+      });
     };
     place();
     // second pass once the panel has real dimensions
@@ -58,7 +63,11 @@ export function useFloatingPosition(
 }
 
 /** Calls `onOutside` for pointer presses outside every given element. */
-export function useOutsidePress(refs: RefObject<HTMLElement | null>[], active: boolean, onOutside: () => void) {
+export function useOutsidePress(
+  refs: RefObject<HTMLElement | null>[],
+  active: boolean,
+  onOutside: () => void,
+) {
   useLayoutEffect(() => {
     if (!active) return;
     const handler = (e: PointerEvent) => {

@@ -10,7 +10,10 @@ test.describe('Dashboard', () => {
     await expect(page.locator('header.topbar')).toBeVisible();
     await expect(page.locator('nav.sidebar')).toBeVisible();
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   test('root redirects to the dashboard', async ({ page }) => {
@@ -39,24 +42,37 @@ test.describe('Login placeholder', () => {
     await expect(email).not.toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('SSO shows the redirecting state, can be cancelled, then continues to the organization picker', async ({ page }) => {
+  test('SSO shows the redirecting state, can be cancelled, then hands over to the identity provider', async ({
+    page,
+  }) => {
     await page.goto('/login');
     await ready(page);
     await page.getByRole('button', { name: /Continue with SSO/ }).click();
     await expect(page.getByRole('heading', { name: 'Redirecting to Keycloak…' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    // This page's job is the hand-over: the browser must ask the web app's /auth/login (which then redirects to the
+    // identity provider). How fast the real Keycloak answers is not a property of this page and varies with the load
+    // of this phase (parallel browsers on one machine), so it is not asserted here; arriving at Keycloak is asserted by
+    // tests/e2e/auth/login.spec.ts, which runs alone against the real stack.
+    const handOver = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === '/auth/login',
+    );
     await page.getByRole('button', { name: /Continue with SSO/ }).click();
-    await expect(page).toHaveURL(/\/select-organization$/, { timeout: 8000 });
+    await handOver;
   });
 
   test('preview states: invalid session and suspended membership banners', async ({ page }) => {
     await page.goto('/login');
     await ready(page);
     await page.getByRole('button', { name: 'Invalid session' }).click();
-    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText('Your session is invalid or has expired');
+    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText(
+      'Your session is invalid or has expired',
+    );
     await page.getByRole('button', { name: 'Suspended' }).click();
-    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText('Your membership is suspended');
+    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText(
+      'Your membership is suspended',
+    );
   });
 });
 
@@ -67,7 +83,9 @@ test.describe('Select organization', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choose an organization');
     await expect(page.locator('[data-org="org-a"]')).toHaveAttribute('aria-current', 'true');
     await expect(page.locator('[data-org="org-x"]')).toBeDisabled();
-    await expect(page.getByText('Your membership was suspended by an owner on Dec 2, 2026.')).toBeVisible();
+    await expect(
+      page.getByText('Your membership was suspended by an owner on Dec 2, 2026.'),
+    ).toBeVisible();
     await expect(page.getByText('Only owners can create organizations.')).toBeVisible();
   });
 
@@ -80,7 +98,11 @@ test.describe('Select organization', () => {
     await expect(page.locator('#org-switch')).toContainText('Atlas Retail Group');
   });
 
-  test('owners can create organizations; state previews render', async ({ page, context, baseURL }) => {
+  test('owners can create organizations; state previews render', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await seedPrefs(context, baseURL!, { role: 'owner' });
     await page.goto('/select-organization');
     await ready(page);
@@ -90,7 +112,9 @@ test.describe('Select organization', () => {
     await page.getByRole('button', { name: 'Empty' }).click();
     await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
     await page.getByRole('button', { name: 'Error' }).click();
-    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText('Something went wrong');
+    await expect(page.locator('[role=alert]:not(#__next-route-announcer__)')).toContainText(
+      'Something went wrong',
+    );
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.locator('[data-org="org-a"]')).toBeVisible();
     await page.getByRole('button', { name: 'No access' }).click();
@@ -120,10 +144,15 @@ test.describe('Not found, placeholder, error states', () => {
     await page.goto('/projects');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
-  test('sidebar navigation moves between pages and highlights the active item', async ({ page }) => {
+  test('sidebar navigation moves between pages and highlights the active item', async ({
+    page,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     await page.locator('a[data-nav="projects"]').click();

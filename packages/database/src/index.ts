@@ -1,6 +1,13 @@
 export const packageName = '@plan/database' as const;
 
-export { createDb, createSystemDb, getDb, getSystemDb, closeDb, type CreateDbOptions } from './client.js';
+export {
+  createDb,
+  createSystemDb,
+  getDb,
+  getSystemDb,
+  closeDb,
+  type CreateDbOptions,
+} from './client.js';
 export {
   withTenant,
   withUser,

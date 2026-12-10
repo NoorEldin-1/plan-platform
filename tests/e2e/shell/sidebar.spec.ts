@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { cookieValue, isMobile, ready, seedPrefs } from './helpers';
+import { cookieValue, ready, seedPrefs } from './helpers';
 
-test.describe('Sidebar (desktop)', () => {
-  test.beforeEach(({ page }) => {
-    test.skip(isMobile(page), 'desktop sidebar behaviour');
-  });
+// Tags (not test.skip) decide where each group runs: see the project definitions in playwright.config.ts.
+// On a phone the sidebar is a fixed bottom bar, so the collapse/expand behaviour only exists on desktop and the
+// bottom-bar layout only on mobile.
 
-  test('expanded by default with group headings, org card and collapse toggle', async ({ page }) => {
+test.describe('Sidebar (desktop)', { tag: '@desktop' }, () => {
+  test('expanded by default with group headings, org card and collapse toggle', async ({
+    page,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     const sb = page.locator('nav.sidebar');
@@ -47,7 +49,12 @@ test.describe('Sidebar (desktop)', () => {
     await expect(page.locator('#global-search')).toHaveValue('[');
   });
 
-  test('state persists across reload and navigation (cookie, no flash)', async ({ page, context, request, baseURL }) => {
+  test('state persists across reload and navigation (cookie, no flash)', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     await page.locator('#sidebar-toggle').click();
@@ -58,12 +65,18 @@ test.describe('Sidebar (desktop)', () => {
     await page.locator('a[data-nav="components"]').click();
     await expect(page).toHaveURL(/\/components$/);
     await expect(page.locator('nav.sidebar')).not.toHaveClass(/expanded/);
-    const html = await (await request.get(`${baseURL}/dashboard`, { headers: { cookie: 'plan-sidebar=collapsed' } })).text();
+    const html = await (
+      await request.get(`${baseURL}/dashboard`, { headers: { cookie: 'plan-sidebar=collapsed' } })
+    ).text();
     expect(html).toMatch(/class="frame"/);
     expect(html).not.toMatch(/class="frame is-expanded"/);
   });
 
-  test('collapsed items show a tooltip chip on hover and keep accessible names', async ({ page, context, baseURL }) => {
+  test('collapsed items show a tooltip chip on hover and keep accessible names', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await seedPrefs(context, baseURL!, { sidebar: 'collapsed' });
     await page.goto('/dashboard');
     await ready(page);
@@ -73,7 +86,9 @@ test.describe('Sidebar (desktop)', () => {
     await expect(link.locator('.tip')).toHaveCSS('opacity', '1');
   });
 
-  test('sidebar and topbar stay put while only the main area scrolls (sticky shell)', async ({ page }) => {
+  test('sidebar and topbar stay put while only the main area scrolls (sticky shell)', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await page.goto('/components');
     await ready(page);
@@ -86,11 +101,7 @@ test.describe('Sidebar (desktop)', () => {
   });
 });
 
-test.describe('Mobile bottom bar', () => {
-  test.beforeEach(({ page }) => {
-    test.skip(!isMobile(page), 'mobile only');
-  });
-
+test.describe('Mobile bottom bar', { tag: '@mobile' }, () => {
   test('sidebar becomes a bottom bar; toggle and group headings are hidden', async ({ page }) => {
     await page.goto('/dashboard');
     await ready(page);
@@ -101,7 +112,9 @@ test.describe('Mobile bottom bar', () => {
     await expect(page.locator('#sidebar-toggle')).toBeHidden();
     await expect(page.locator('.side-group').first()).toBeHidden();
     await expect(page.locator('main#main')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      vp.width,
+    );
   });
 
   test('bottom bar links navigate', async ({ page }) => {

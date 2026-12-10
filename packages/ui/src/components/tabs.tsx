@@ -23,12 +23,18 @@ export interface TabsProps {
 /** Reference `.tabs`: WAI-ARIA tabs with automatic activation, roving tabindex, RTL-aware arrows. */
 export function Tabs({ items, value, defaultValue, onChange, className, ...aria }: TabsProps) {
   const uid = useId().replace(/:/g, '');
-  const [current, setCurrent] = useControllable<string>(value, defaultValue ?? items[0]?.id ?? '', onChange);
+  const [current, setCurrent] = useControllable<string>(
+    value,
+    defaultValue ?? items[0]?.id ?? '',
+    onChange,
+  );
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const enabled = items.filter((i) => !i.disabled);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl' || document.documentElement.dir === 'rtl';
+    const rtl =
+      getComputedStyle(e.currentTarget).direction === 'rtl' ||
+      document.documentElement.dir === 'rtl';
     const idx = enabled.findIndex((i) => i.id === current);
     let next: number;
     if (e.key === 'ArrowRight') next = idx + (rtl ? -1 : 1);
@@ -72,7 +78,12 @@ export function Tabs({ items, value, defaultValue, onChange, className, ...aria 
         })}
       </div>
       {active ? (
-        <div role="tabpanel" id={`${uid}-panel-${active.id}`} aria-labelledby={`${uid}-tab-${active.id}`} tabIndex={0}>
+        <div
+          role="tabpanel"
+          id={`${uid}-panel-${active.id}`}
+          aria-labelledby={`${uid}-tab-${active.id}`}
+          tabIndex={0}
+        >
           {active.content}
         </div>
       ) : null}

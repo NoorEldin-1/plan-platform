@@ -12,3 +12,5 @@ docs
 README.md
 CHANGELOG.md
 PLAN.md
+.vitest
+packages/database/src/generated

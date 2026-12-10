@@ -13,16 +13,22 @@ test.describe('Keyboard navigation', () => {
     await expect(page).toHaveURL(/#main$/);
   });
 
-  test('Tab walks through every sidebar link in order, each gets a visible focus ring, Enter navigates', async ({ page }) => {
+  test('Tab walks through every sidebar link in order, each gets a visible focus ring, Enter navigates', async ({
+    page,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
-    const expected = await page.locator('nav.sidebar a.side-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    const expected = await page
+      .locator('nav.sidebar a.side-btn')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     expect(expected.length).toBeGreaterThan(8);
     // focus the first sidebar link directly, then tab through
     await page.locator('nav.sidebar a.side-btn').first().focus();
     const seen: (string | null)[] = [];
     for (let i = 0; i < expected.length; i++) {
-      const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null);
+      const label = await page.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') ?? null,
+      );
       seen.push(label);
       const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
       expect(ring, `focus ring on ${label}`).not.toBe('none');
@@ -30,17 +36,20 @@ test.describe('Keyboard navigation', () => {
     }
     expect(seen).toEqual(expected);
     // after the last link the toggle button is next
-    if ((page.viewportSize()?.width ?? 1280) > 760) await expect(page.locator('#sidebar-toggle')).toBeFocused();
+    if ((page.viewportSize()?.width ?? 1280) > 760)
+      await expect(page.locator('#sidebar-toggle')).toBeFocused();
 
     await page.getByRole('link', { name: 'Design system', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/components$/);
-    await expect(page.getByRole('link', { name: 'Design system', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'Design system', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Design system');
   });
 
-  test('sidebar toggle is operable with Enter and Space', async ({ page }) => {
-    test.skip((page.viewportSize()?.width ?? 1280) <= 760, 'toggle hidden on mobile');
+  test('sidebar toggle is operable with Enter and Space', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard');
     await ready(page);
     const toggle = page.locator('#sidebar-toggle');
@@ -52,7 +61,9 @@ test.describe('Keyboard navigation', () => {
     await expect(page.locator('nav.sidebar')).toHaveClass(/expanded/);
   });
 
-  test('org switcher menu: open with Enter, arrows move, Escape closes and returns focus', async ({ page }) => {
+  test('org switcher menu: open with Enter, arrows move, Escape closes and returns focus', async ({
+    page,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     const trigger = page.locator('#org-switch');
@@ -68,7 +79,10 @@ test.describe('Keyboard navigation', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('switching organization from the menu updates the shell and persists', async ({ page, context }) => {
+  test('switching organization from the menu updates the shell and persists', async ({
+    page,
+    context,
+  }) => {
     await page.goto('/dashboard');
     await ready(page);
     await page.locator('#org-switch').click();

@@ -60,7 +60,10 @@ const TABLES: TableSpec[] = [
     set: "name = 'renamed'",
     canDelete: false,
     insert: (c, _f, org) =>
-      c.query(`INSERT INTO organizations (id, name, slug) VALUES ($1, 'n', $2)`, [org, `slug-${uniq()}`]),
+      c.query(`INSERT INTO organizations (id, name, slug) VALUES ($1, 'n', $2)`, [
+        org,
+        `slug-${uniq()}`,
+      ]),
   },
   {
     table: 'workspaces',
@@ -69,7 +72,10 @@ const TABLES: TableSpec[] = [
     set: "name = 'renamed'",
     canDelete: true,
     insert: (c, _f, org) =>
-      c.query(`INSERT INTO workspaces (organization_id, name) VALUES ($1, $2)`, [org, `ws-${uniq()}`]),
+      c.query(`INSERT INTO workspaces (organization_id, name) VALUES ($1, $2)`, [
+        org,
+        `ws-${uniq()}`,
+      ]),
   },
   {
     table: 'departments',
@@ -77,7 +83,8 @@ const TABLES: TableSpec[] = [
     pk: (f) => ['id = $1', [f.childDepartmentId]],
     set: "name = 'renamed'",
     canDelete: true,
-    insert: (c, _f, org) => c.query(`INSERT INTO departments (organization_id, name) VALUES ($1, 'd')`, [org]),
+    insert: (c, _f, org) =>
+      c.query(`INSERT INTO departments (organization_id, name) VALUES ($1, 'd')`, [org]),
   },
   {
     table: 'teams',
@@ -85,7 +92,8 @@ const TABLES: TableSpec[] = [
     pk: (f) => ['id = $1', [f.teamId]],
     set: "name = 'renamed'",
     canDelete: true,
-    insert: (c, _f, org) => c.query(`INSERT INTO teams (organization_id, name) VALUES ($1, 't')`, [org]),
+    insert: (c, _f, org) =>
+      c.query(`INSERT INTO teams (organization_id, name) VALUES ($1, 't')`, [org]),
   },
   {
     table: 'memberships',
@@ -100,7 +108,10 @@ const TABLES: TableSpec[] = [
          VALUES ($1, 'http://issuer.test', $2, $3, 'x')`,
         [userId, userId, `u-${uniq()}@x.test`],
       );
-      return c.query(`INSERT INTO memberships (organization_id, user_id) VALUES ($1, $2)`, [org, userId]);
+      return c.query(`INSERT INTO memberships (organization_id, user_id) VALUES ($1, $2)`, [
+        org,
+        userId,
+      ]);
     },
   },
   {
@@ -110,7 +121,10 @@ const TABLES: TableSpec[] = [
     set: "name = 'renamed'",
     canDelete: true,
     insert: (c, _f, org) =>
-      c.query(`INSERT INTO roles (organization_id, key, name) VALUES ($1, $2, 'r')`, [org, `k-${uniq()}`]),
+      c.query(`INSERT INTO roles (organization_id, key, name) VALUES ($1, $2, 'r')`, [
+        org,
+        `k-${uniq()}`,
+      ]),
   },
   {
     table: 'role_permissions',
@@ -120,12 +134,15 @@ const TABLES: TableSpec[] = [
     canDelete: true,
     insert: async (c, f, org) => {
       const roleId = randomUUID();
-      await c.query(`INSERT INTO roles (id, organization_id, key, name) VALUES ($1, $2, $3, 'r')`, [roleId, org, `k-${uniq()}`]);
-      return c.query(`INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`, [
-        org,
+      await c.query(`INSERT INTO roles (id, organization_id, key, name) VALUES ($1, $2, $3, 'r')`, [
         roleId,
-        f.permissionId,
+        org,
+        `k-${uniq()}`,
       ]);
+      return c.query(
+        `INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`,
+        [org, roleId, f.permissionId],
+      );
     },
   },
   {
@@ -161,7 +178,10 @@ const TABLES: TableSpec[] = [
     set: "operation = 'tampered'",
     canDelete: false,
     insert: (c, _f, org) =>
-      c.query(`INSERT INTO audit_logs (organization_id, operation, resource_type) VALUES ($1, 'op', 'x')`, [org]),
+      c.query(
+        `INSERT INTO audit_logs (organization_id, operation, resource_type) VALUES ($1, 'op', 'x')`,
+        [org],
+      ),
   },
   {
     table: 'outbox_events',
@@ -212,8 +232,13 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
       [A, B],
       [B, A],
     ] as const) {
-      const rows = await inTx(app, { orgId: me.orgId, userId: me.userId }, async (c) =>
-        (await c.query(`SELECT ${spec.orgCol} AS org FROM ${spec.table}`)).rows as { org: string }[],
+      const rows = await inTx(
+        app,
+        { orgId: me.orgId, userId: me.userId },
+        async (c) =>
+          (await c.query(`SELECT ${spec.orgCol} AS org FROM ${spec.table}`)).rows as {
+            org: string;
+          }[],
       );
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every((r) => r.org === me.orgId)).toBe(true);
@@ -223,11 +248,21 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
 
   it('a tenant cannot read the other tenant row by primary key', async () => {
     const [where, params] = ownRows(B);
-    const res = await probe(app, { orgId: A.orgId, userId: A.userId }, `SELECT 1 FROM ${spec.table} WHERE ${where}`, params);
+    const res = await probe(
+      app,
+      { orgId: A.orgId, userId: A.userId },
+      `SELECT 1 FROM ${spec.table} WHERE ${where}`,
+      params,
+    );
     expect(isError(res)).toBe(false);
     expect(!isError(res) && res.rowCount).toBe(0);
     // sanity: its owner can
-    const own = await probe(app, { orgId: B.orgId }, `SELECT 1 FROM ${spec.table} WHERE ${where}`, params);
+    const own = await probe(
+      app,
+      { orgId: B.orgId },
+      `SELECT 1 FROM ${spec.table} WHERE ${where}`,
+      params,
+    );
     expect(!isError(own) && own.rowCount).toBe(1);
   });
 
@@ -239,7 +274,11 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
 
   it('user-only context (no org) exposes no tenant rows of other tables', async () => {
     if (spec.table === 'organizations' || spec.table === 'memberships') return; // covered by dedicated tests
-    const res = await probe(app, { userId: A.userId }, `SELECT count(*)::int AS n FROM ${spec.table}`);
+    const res = await probe(
+      app,
+      { userId: A.userId },
+      `SELECT count(*)::int AS n FROM ${spec.table}`,
+    );
     expect(!isError(res) && res.rows[0]).toEqual({ n: 0 });
   });
 
@@ -254,7 +293,9 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
       // garbage fails closed (error), it is never interpreted as "all tenants"
       await c.query('BEGIN');
       await c.query("SELECT set_config('app.org_id', 'not-a-uuid', true)");
-      await expect(c.query(`SELECT count(*) FROM ${spec.table}`)).rejects.toMatchObject({ code: '22P02' });
+      await expect(c.query(`SELECT count(*) FROM ${spec.table}`)).rejects.toMatchObject({
+        code: '22P02',
+      });
     } finally {
       await c.query('ROLLBACK').catch(() => undefined);
       c.release();
@@ -275,7 +316,9 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
   });
 
   it('insert claiming another organization is denied (WITH CHECK)', async () => {
-    const res = await attempt({ orgId: A.orgId, userId: A.userId }, (c) => spec.insert(c, A, B.orgId));
+    const res = await attempt({ orgId: A.orgId, userId: A.userId }, (c) =>
+      spec.insert(c, A, B.orgId),
+    );
     expect(res.ok).toBe(false);
     expect(!res.ok && res.error.code).toBe('42501');
     expect(!res.ok && res.error.message).toMatch(/row-level security/);
@@ -284,7 +327,12 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
   if (!isAudit) {
     it('cannot update the other tenant row (0 rows) and it stays unchanged', async () => {
       const [where, params] = ownRows(B);
-      const res = await probe(app, { orgId: A.orgId }, `UPDATE ${spec.table} SET ${spec.set} WHERE ${where}`, params);
+      const res = await probe(
+        app,
+        { orgId: A.orgId },
+        `UPDATE ${spec.table} SET ${spec.set} WHERE ${where}`,
+        params,
+      );
       expect(!isError(res) && res.rowCount).toBe(0);
     });
 
@@ -302,14 +350,24 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
 
     it('can update its own row', async () => {
       const [where, params] = ownRows(A);
-      const res = await probe(app, { orgId: A.orgId }, `UPDATE ${spec.table} SET ${spec.set} WHERE ${where}`, params);
+      const res = await probe(
+        app,
+        { orgId: A.orgId },
+        `UPDATE ${spec.table} SET ${spec.set} WHERE ${where}`,
+        params,
+      );
       expect(isError(res) ? String(res.error) : 'ok').toBe('ok');
       expect(!isError(res) && res.rowCount).toBe(1);
     });
   } else {
     it('audit_logs is append-only: UPDATE is denied even in its own tenant', async () => {
       const [where, params] = ownRows(A);
-      const res = await probe(app, { orgId: A.orgId }, `UPDATE audit_logs SET operation = 'x' WHERE ${where}`, params);
+      const res = await probe(
+        app,
+        { orgId: A.orgId },
+        `UPDATE audit_logs SET operation = 'x' WHERE ${where}`,
+        params,
+      );
       expect(isError(res) && res.error.code).toBe('42501');
     });
   }
@@ -317,15 +375,30 @@ describe.each(TABLES)('RLS isolation: $table', (spec) => {
   if (spec.canDelete) {
     it('cannot delete the other tenant row (0 rows)', async () => {
       const [where, params] = ownRows(B);
-      const res = await probe(app, { orgId: A.orgId }, `DELETE FROM ${spec.table} WHERE ${where}`, params);
+      const res = await probe(
+        app,
+        { orgId: A.orgId },
+        `DELETE FROM ${spec.table} WHERE ${where}`,
+        params,
+      );
       expect(!isError(res) && res.rowCount).toBe(0);
-      const still = await probe(app, { orgId: B.orgId }, `SELECT 1 FROM ${spec.table} WHERE ${where}`, params);
+      const still = await probe(
+        app,
+        { orgId: B.orgId },
+        `SELECT 1 FROM ${spec.table} WHERE ${where}`,
+        params,
+      );
       expect(!isError(still) && still.rowCount).toBe(1);
     });
   } else {
     it('DELETE is not permitted for the runtime role', async () => {
       const [where, params] = ownRows(A);
-      const res = await probe(app, { orgId: A.orgId }, `DELETE FROM ${spec.table} WHERE ${where}`, params);
+      const res = await probe(
+        app,
+        { orgId: A.orgId },
+        `DELETE FROM ${spec.table} WHERE ${where}`,
+        params,
+      );
       expect(isError(res) && res.error.code).toBe('42501');
     });
   }
@@ -341,7 +414,10 @@ describe('cross-tenant foreign keys are impossible', () => {
   it('department.parent in another org', async () => {
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`INSERT INTO departments (organization_id, parent_id, name) VALUES ($1, $2, 'x')`, [A.orgId, B.departmentId]),
+        c.query(`INSERT INTO departments (organization_id, parent_id, name) VALUES ($1, $2, 'x')`, [
+          A.orgId,
+          B.departmentId,
+        ]),
       ),
     );
   });
@@ -349,7 +425,10 @@ describe('cross-tenant foreign keys are impossible', () => {
   it('department.manager membership in another org', async () => {
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`UPDATE departments SET manager_membership_id = $1 WHERE id = $2`, [B.membershipId, A.departmentId]),
+        c.query(`UPDATE departments SET manager_membership_id = $1 WHERE id = $2`, [
+          B.membershipId,
+          A.departmentId,
+        ]),
       ),
     );
   });
@@ -357,23 +436,34 @@ describe('cross-tenant foreign keys are impossible', () => {
   it('team.department in another org (insert and re-link)', async () => {
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`INSERT INTO teams (organization_id, department_id, name) VALUES ($1, $2, 't')`, [A.orgId, B.departmentId]),
+        c.query(`INSERT INTO teams (organization_id, department_id, name) VALUES ($1, $2, 't')`, [
+          A.orgId,
+          B.departmentId,
+        ]),
       ),
     );
     fkViolation(
-      await attempt(ctxA(), (c) => c.query(`UPDATE teams SET department_id = $1 WHERE id = $2`, [B.departmentId, A.teamId])),
+      await attempt(ctxA(), (c) =>
+        c.query(`UPDATE teams SET department_id = $1 WHERE id = $2`, [B.departmentId, A.teamId]),
+      ),
     );
   });
 
   it('membership.department and reports_to in another org', async () => {
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`UPDATE memberships SET department_id = $1 WHERE id = $2`, [B.departmentId, A.membershipId]),
+        c.query(`UPDATE memberships SET department_id = $1 WHERE id = $2`, [
+          B.departmentId,
+          A.membershipId,
+        ]),
       ),
     );
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`UPDATE memberships SET reports_to_membership_id = $1 WHERE id = $2`, [B.membershipId, A.otherMembershipId]),
+        c.query(`UPDATE memberships SET reports_to_membership_id = $1 WHERE id = $2`, [
+          B.membershipId,
+          A.otherMembershipId,
+        ]),
       ),
     );
   });
@@ -381,11 +471,10 @@ describe('cross-tenant foreign keys are impossible', () => {
   it('role_permissions.role in another org', async () => {
     fkViolation(
       await attempt(ctxA(), (c) =>
-        c.query(`INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`, [
-          A.orgId,
-          B.roleId,
-          A.permissionId,
-        ]),
+        c.query(
+          `INSERT INTO role_permissions (organization_id, role_id, permission_id) VALUES ($1, $2, $3)`,
+          [A.orgId, B.roleId, A.permissionId],
+        ),
       ),
     );
   });
@@ -412,17 +501,20 @@ describe('cross-tenant foreign keys are impossible', () => {
     ['workspace', () => B.workspaceId],
     ['department', () => B.departmentId],
     ['workspace', () => randomUUID()],
-  ] as const)('grant scope %s pointing at a foreign or missing row is rejected', async (scope, id) => {
-    fkViolation(
-      await attempt(ctxA(), (c) =>
-        c.query(
-          `INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type, scope_id)
+  ] as const)(
+    'grant scope %s pointing at a foreign or missing row is rejected',
+    async (scope, id) => {
+      fkViolation(
+        await attempt(ctxA(), (c) =>
+          c.query(
+            `INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type, scope_id)
            VALUES ($1, $2, $3, $4, $5)`,
-          [A.orgId, A.otherMembershipId, A.roleId, scope, id()],
+            [A.orgId, A.otherMembershipId, A.roleId, scope, id()],
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   it('invitation.role / invited_by in another org', async () => {
     fkViolation(
@@ -448,10 +540,12 @@ describe('cross-tenant foreign keys are impossible', () => {
   it('holds even for a superuser that bypasses RLS: the constraint is structural', async () => {
     const su = makePool(urls.superuser, 1);
     try {
-      const res = await probe(su, {}, `INSERT INTO teams (organization_id, department_id, name) VALUES ($1, $2, 't')`, [
-        A.orgId,
-        B.departmentId,
-      ]);
+      const res = await probe(
+        su,
+        {},
+        `INSERT INTO teams (organization_id, department_id, name) VALUES ($1, $2, 't')`,
+        [A.orgId, B.departmentId],
+      );
       expect(isError(res) && res.error.code).toBe('23503');
     } finally {
       await su.end();
@@ -464,7 +558,11 @@ describe('own-membership / organization switcher policies', () => {
     // make A's owner also a member of B (inserted under B context)
     const extraMembership = randomUUID();
     await inTx(app, { orgId: B.orgId, userId: B.userId }, (c) =>
-      c.query(`INSERT INTO memberships (id, organization_id, user_id) VALUES ($1, $2, $3)`, [extraMembership, B.orgId, A.userId]),
+      c.query(`INSERT INTO memberships (id, organization_id, user_id) VALUES ($1, $2, $3)`, [
+        extraMembership,
+        B.orgId,
+        A.userId,
+      ]),
     );
     const rows = await inTx(app, { userId: A.userId }, async (c) => ({
       memberships: (await c.query('SELECT id, organization_id, user_id FROM memberships')).rows as {
@@ -475,11 +573,15 @@ describe('own-membership / organization switcher policies', () => {
       orgs: (await c.query('SELECT id FROM organizations ORDER BY id')).rows as { id: string }[],
     }));
     expect(rows.memberships.every((m) => m.user_id === A.userId)).toBe(true);
-    expect(rows.memberships.map((m) => m.organization_id).sort()).toEqual([A.orgId, B.orgId].sort());
+    expect(rows.memberships.map((m) => m.organization_id).sort()).toEqual(
+      [A.orgId, B.orgId].sort(),
+    );
     expect(rows.orgs.map((o) => o.id).sort()).toEqual([A.orgId, B.orgId].sort());
 
     // suspended membership: the row stays visible to its owner, the organization does not
-    await inTx(app, { orgId: B.orgId }, (c) => c.query(`UPDATE memberships SET status = 'suspended' WHERE id = $1`, [extraMembership]));
+    await inTx(app, { orgId: B.orgId }, (c) =>
+      c.query(`UPDATE memberships SET status = 'suspended' WHERE id = $1`, [extraMembership]),
+    );
     const after = await inTx(app, { userId: A.userId }, async (c) => ({
       memberships: (await c.query('SELECT organization_id FROM memberships')).rowCount,
       orgs: (await c.query('SELECT id FROM organizations')).rows as { id: string }[],
@@ -489,38 +591,80 @@ describe('own-membership / organization switcher policies', () => {
   });
 
   it('a user-only context cannot write anything', async () => {
-    const res = await probe(app, { userId: A.userId }, `UPDATE memberships SET status = 'suspended' WHERE user_id = $1`, [A.userId]);
+    const res = await probe(
+      app,
+      { userId: A.userId },
+      `UPDATE memberships SET status = 'suspended' WHERE user_id = $1`,
+      [A.userId],
+    );
     expect(!isError(res) && res.rowCount).toBe(0);
-    const ins = await probe(app, { userId: A.userId }, `UPDATE organizations SET name = 'pwn' WHERE id = $1`, [A.orgId]);
+    const ins = await probe(
+      app,
+      { userId: A.userId },
+      `UPDATE organizations SET name = 'pwn' WHERE id = $1`,
+      [A.orgId],
+    );
     expect(!isError(ins) && ins.rowCount).toBe(0);
   });
 
   it('another users id grants nothing', async () => {
-    const res = await probe(app, { userId: randomUUID() }, `SELECT count(*)::int AS n FROM memberships`);
+    const res = await probe(
+      app,
+      { userId: randomUUID() },
+      `SELECT count(*)::int AS n FROM memberships`,
+    );
     expect(!isError(res) && res.rows[0]).toEqual({ n: 0 });
   });
 });
 
 describe('invitation token lookup policy', () => {
   it('exposes exactly the invitation whose hash is presented, read-only', async () => {
-    const found = await probe(app, { inviteTokenHash: A.inviteHash }, `SELECT id, organization_id FROM invitations`);
-    expect(!isError(found) && found.rows).toEqual([{ id: A.invitationId, organization_id: A.orgId }]);
+    const found = await probe(
+      app,
+      { inviteTokenHash: A.inviteHash },
+      `SELECT id, organization_id FROM invitations`,
+    );
+    expect(!isError(found) && found.rows).toEqual([
+      { id: A.invitationId, organization_id: A.orgId },
+    ]);
 
-    const upd = await probe(app, { inviteTokenHash: A.inviteHash }, `UPDATE invitations SET accepted_at = now() WHERE id = $1`, [A.invitationId]);
+    const upd = await probe(
+      app,
+      { inviteTokenHash: A.inviteHash },
+      `UPDATE invitations SET accepted_at = now() WHERE id = $1`,
+      [A.invitationId],
+    );
     expect(!isError(upd) && upd.rowCount).toBe(0);
-    const del = await probe(app, { inviteTokenHash: A.inviteHash }, `DELETE FROM invitations WHERE id = $1`, [A.invitationId]);
+    const del = await probe(
+      app,
+      { inviteTokenHash: A.inviteHash },
+      `DELETE FROM invitations WHERE id = $1`,
+      [A.invitationId],
+    );
     expect(!isError(del) && del.rowCount).toBe(0);
   });
 
   it('an unknown hash or a non-token context matches nothing', async () => {
-    const none = await probe(app, { inviteTokenHash: sha256('nope') }, `SELECT count(*)::int AS n FROM invitations`);
+    const none = await probe(
+      app,
+      { inviteTokenHash: sha256('nope') },
+      `SELECT count(*)::int AS n FROM invitations`,
+    );
     expect(!isError(none) && none.rows[0]).toEqual({ n: 0 });
-    const tables = await probe(app, { inviteTokenHash: A.inviteHash }, `SELECT (SELECT count(*) FROM memberships) + (SELECT count(*) FROM roles) + (SELECT count(*) FROM organizations) AS n`);
+    const tables = await probe(
+      app,
+      { inviteTokenHash: A.inviteHash },
+      `SELECT (SELECT count(*) FROM memberships) + (SELECT count(*) FROM roles) + (SELECT count(*) FROM organizations) AS n`,
+    );
     expect(!isError(tables) && Number(tables.rows[0]?.n)).toBe(0);
   });
 
   it('with an org context, a foreign token reveals only that single invitation', async () => {
-    const res = await probe(app, { orgId: A.orgId, inviteTokenHash: B.inviteHash }, `SELECT organization_id FROM invitations`);
+    const res = await probe(
+      app,
+      { orgId: A.orgId, inviteTokenHash: B.inviteHash },
+      `SELECT organization_id FROM invitations`,
+    );
     const orgs = !isError(res) ? res.rows.map((r) => r.organization_id) : [];
     expect(orgs.filter((o) => o === B.orgId)).toHaveLength(1);
     expect(orgs.filter((o) => o !== A.orgId && o !== B.orgId)).toHaveLength(0);

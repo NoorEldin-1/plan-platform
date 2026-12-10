@@ -15,7 +15,13 @@ const sessionOverride = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('server-only', () => ({}));
 vi.mock('./session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./session')>();
-  return { ...actual, getSession: (...args: []) => (sessionOverride.current ? Promise.resolve(sessionOverride.current as Session) : actual.getSession(...args)) };
+  return {
+    ...actual,
+    getSession: (...args: []) =>
+      sessionOverride.current
+        ? Promise.resolve(sessionOverride.current as Session)
+        : actual.getSession(...args),
+  };
 });
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -33,7 +39,14 @@ vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));
 vi.mock('./prefs-context', () => ({
-  usePrefs: () => ({ theme: 'light', locale: 'en', sidebar: 'expanded', toggleTheme: vi.fn(), toggleLocale: vi.fn(), toggleSidebar: vi.fn() }),
+  usePrefs: () => ({
+    theme: 'light',
+    locale: 'en',
+    sidebar: 'expanded',
+    toggleTheme: vi.fn(),
+    toggleLocale: vi.fn(),
+    toggleSidebar: vi.fn(),
+  }),
 }));
 vi.mock('./view-transitions', () => ({
   useViewTransition: () => ({ push: vi.fn(), run: (_t: string, fn: () => void) => fn() }),
@@ -58,9 +71,34 @@ afterEach(() => {
 const owner = MOCK_ROLES.find((r) => r.id === 'owner')!;
 const session: Session = {
   mock: true,
-  user: { id: 'u1', name: 'Roger Mansour', email: 'r@example.com', title: 'Owner', initials: 'RM', color: '#2563EB' },
-  organization: { id: 'org-a', name: 'Nile Digital', initials: 'ND', color: '#111', members: 12, status: 'active', roleLabel: 'Owner', lastUsed: '2026-12-01' },
-  organizations: MOCK_ORGS.map((o) => ({ id: o.id, name: o.name.en, initials: o.initials, color: o.color, members: o.members, status: o.status, roleLabel: o.roleLabel.en, lastUsed: o.lastUsed })),
+  user: {
+    id: 'u1',
+    name: 'Roger Mansour',
+    email: 'r@example.com',
+    title: 'Owner',
+    initials: 'RM',
+    color: '#2563EB',
+  },
+  organization: {
+    id: 'org-a',
+    name: 'Nile Digital',
+    initials: 'ND',
+    color: '#111',
+    members: 12,
+    status: 'active',
+    roleLabel: 'Owner',
+    lastUsed: '2026-12-01',
+  },
+  organizations: MOCK_ORGS.map((o) => ({
+    id: o.id,
+    name: o.name.en,
+    initials: o.initials,
+    color: o.color,
+    members: o.members,
+    status: o.status,
+    roleLabel: o.roleLabel.en,
+    lastUsed: o.lastUsed,
+  })),
   role: 'owner',
   roleLabel: 'Owner',
   roles: MOCK_ROLES.map((r) => ({ id: r.id, label: r.label.en })),
@@ -136,8 +174,11 @@ const checks: Record<DevOnlyItemId, () => Promise<void>> = {
     expect(screen.getByRole('button', { name: /Continue with SSO/ })).toBeInTheDocument(); // the real page still renders
   },
   'org-state-preview': async () => {
-    const { SelectOrganizationView } = await import('../app/(bare)/select-organization/select-organization-view');
-    renderApp(<SelectOrganizationView organizations={session.organizations} currentId="org-a" isOwner />);
+    const { SelectOrganizationView } =
+      await import('../app/(bare)/select-organization/select-organization-view');
+    renderApp(
+      <SelectOrganizationView organizations={session.organizations} currentId="org-a" isOwner />,
+    );
     expect(screen.queryByLabelText('Preview state')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Choose an organization' })).toBeInTheDocument();
   },

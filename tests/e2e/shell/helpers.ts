@@ -15,7 +15,12 @@ export interface Prefs {
 /** Seeds the same cookies the app writes itself, so a test starts in a known state (before first paint). */
 export async function seedPrefs(context: BrowserContext, baseURL: string, prefs: Prefs = {}) {
   const url = new URL(baseURL);
-  const cookie = (name: string, value: string) => ({ name, value, domain: url.hostname, path: '/' });
+  const cookie = (name: string, value: string) => ({
+    name,
+    value,
+    domain: url.hostname,
+    path: '/',
+  });
   const list = [
     cookie('plan-locale', prefs.locale ?? 'en'),
     cookie('plan-theme', prefs.theme ?? 'light'),
@@ -26,7 +31,10 @@ export async function seedPrefs(context: BrowserContext, baseURL: string, prefs:
   await context.addCookies(list);
 }
 
-export async function cookieValue(context: BrowserContext, name: string): Promise<string | undefined> {
+export async function cookieValue(
+  context: BrowserContext,
+  name: string,
+): Promise<string | undefined> {
   return (await context.cookies()).find((c) => c.name === name)?.value;
 }
 
@@ -36,7 +44,9 @@ export async function ready(page: Page) {
   // hydration marker: React attaches fiber keys to DOM nodes
   await page.waitForFunction(() => {
     const els = [...document.querySelectorAll('body button, body input')];
-    return els.length > 0 && els.every((el) => Object.keys(el).some((k) => k.startsWith('__react')));
+    return (
+      els.length > 0 && els.every((el) => Object.keys(el).some((k) => k.startsWith('__react')))
+    );
   });
 }
 
@@ -47,7 +57,15 @@ export async function expectNoSeriousA11yViolations(page: Page) {
     .exclude('nextjs-portal')
     .analyze();
   const bad = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  const summary = bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} ${(n.any[0]?.message ?? '').slice(0, 140)}`).join(' | ')}`).join('\n');
+  const summary = bad
+    .map(
+      (v) =>
+        `${v.id} (${v.impact}): ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target.join(' ')} ${(n.any[0]?.message ?? '').slice(0, 140)}`)
+          .join(' | ')}`,
+    )
+    .join('\n');
   expect(bad, summary).toEqual([]);
 }
 

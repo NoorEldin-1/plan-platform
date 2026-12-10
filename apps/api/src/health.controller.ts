@@ -1,31 +1,36 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { SkipPermissionCheck } from '@plan/permissions/nest';
+import { Public } from './auth/decorators.js';
+import { READINESS_PROBES } from './readiness/readiness.module.js';
+import { runReadiness, type ReadinessProbe, type ReadinessReport } from './readiness/readiness.js';
 
-export interface ReadinessCheck {
-  name: string;
-  status: 'ok' | 'fail';
+export type { ReadinessCheck, ReadinessReport } from './readiness/readiness.js';
+
+interface StatusSetter {
+  status(code: number): unknown;
 }
 
-export interface ReadinessResponse {
-  status: 'ready';
-  checks: ReadinessCheck[];
-}
-
+/** Liveness/readiness probes: public by design, no tenant data. */
 @Controller()
+@Public()
+@SkipPermissionCheck()
 export class HealthController {
+  constructor(@Inject(READINESS_PROBES) private readonly probes: readonly ReadinessProbe[]) {}
+
+  /** Liveness: the process is up. Touches no dependency. */
   @Get('health')
   health(): { status: 'ok' } {
     return { status: 'ok' };
   }
 
-  // Stub checks; real dependency checks (db, valkey) arrive with later tasks.
+  /**
+   * Readiness: the dependencies this API needs answer right now (PostgreSQL always; Valkey when VALKEY_URL is
+   * configured). 200 when all do, 503 with the failing checks otherwise, so a load balancer stops routing here.
+   */
   @Get('ready')
-  ready(): ReadinessResponse {
-    return {
-      status: 'ready',
-      checks: [
-        { name: 'database', status: 'ok' },
-        { name: 'cache', status: 'ok' },
-      ],
-    };
+  async ready(@Res({ passthrough: true }) res: StatusSetter): Promise<ReadinessReport> {
+    const report = await runReadiness(this.probes);
+    if (report.status !== 'ready') res.status(503);
+    return report;
   }
 }

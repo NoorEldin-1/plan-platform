@@ -43,10 +43,23 @@ async function http(url, { okStatuses } = {}) {
 }
 
 function psql(user, password, sql) {
-  const r = docker(
-    ['exec', '-T', '-e', `PGPASSWORD=${password}`, 'postgres',
-      'psql', '-h', '127.0.0.1', '-U', user, '-d', 'plan', '-At', '-c', sql],
-  );
+  const r = docker([
+    'exec',
+    '-T',
+    '-e',
+    `PGPASSWORD=${password}`,
+    'postgres',
+    'psql',
+    '-h',
+    '127.0.0.1',
+    '-U',
+    user,
+    '-d',
+    'plan',
+    '-At',
+    '-c',
+    sql,
+  ]);
   if (r.status !== 0) throw new Error((r.stderr || r.stdout || 'psql failed').trim());
   return r.stdout.trim();
 }
@@ -60,7 +73,10 @@ if (up.status !== 0) {
 
 await check('compose: all services healthy', () => {
   const r = docker(['ps', '--all', '--format', 'json']);
-  const rows = r.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const rows = r.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
   const bad = [];
   for (const svc of REQUIRED) {
     const row = rows.find((x) => x.Service === svc);
@@ -75,27 +91,42 @@ await check('compose: all services healthy', () => {
 });
 
 await check('postgres: database plan and roles exist', () => {
-  const roles = psql('postgres', 'postgres_dev',
-    "SELECT rolname || ':' || rolbypassrls || ':' || rolsuper FROM pg_roles WHERE rolname IN ('plan_app','plan_migrator') ORDER BY 1");
+  const roles = psql(
+    'postgres',
+    'postgres_dev',
+    "SELECT rolname || ':' || rolbypassrls || ':' || rolsuper FROM pg_roles WHERE rolname IN ('plan_app','plan_worker','plan_migrator') ORDER BY 1",
+  );
   const lines = roles.split('\n');
-  if (!lines.includes('plan_app:false:false')) throw new Error(`plan_app missing or bypasses RLS/superuser (${roles})`);
-  if (!lines.includes('plan_migrator:false:false')) throw new Error(`plan_migrator missing (${roles})`);
-  return 'plan_app rolbypassrls=false, plan_migrator present';
+  if (!lines.includes('plan_app:false:false'))
+    throw new Error(`plan_app missing or bypasses RLS/superuser (${roles})`);
+  if (!lines.includes('plan_worker:false:false'))
+    throw new Error(`plan_worker missing or bypasses RLS/superuser (${roles})`);
+  if (!lines.includes('plan_migrator:false:false'))
+    throw new Error(`plan_migrator missing (${roles})`);
+  return 'plan_app and plan_worker rolbypassrls=false, plan_migrator present';
 });
 
 await check('postgres: plan_migrator owns db, plan_app does not', () => {
-  const owner = psql('postgres', 'postgres_dev',
-    "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='plan'");
+  const owner = psql(
+    'postgres',
+    'postgres_dev',
+    "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='plan'",
+  );
   if (owner !== 'plan_migrator') throw new Error(`database owner is ${owner}`);
-  const canCreate = psql('plan_app', 'plan_app_dev', "SELECT has_schema_privilege('plan_app','public','CREATE')");
+  const canCreate = psql(
+    'plan_app',
+    'plan_app_dev',
+    "SELECT has_schema_privilege('plan_app','public','CREATE')",
+  );
   if (canCreate !== 'f') throw new Error('plan_app can create objects in schema public');
   return 'owner=plan_migrator, plan_app cannot CREATE';
 });
 
 await check('postgres: runtime and migration logins work', () => {
   psql('plan_app', 'plan_app_dev', 'SELECT 1');
+  psql('plan_worker', 'plan_worker_dev', 'SELECT 1');
   psql('plan_migrator', 'plan_migrator_dev', 'SELECT 1');
-  return 'both roles can log in';
+  return 'all three roles can log in';
 });
 
 await check('valkey: PING', () => {
@@ -107,17 +138,29 @@ await check('valkey: PING', () => {
 await check('keycloak: realm discovery URL', async () => {
   const url = `${KEYCLOAK}/realms/plan/.well-known/openid-configuration`;
   const doc = await (await http(url)).json();
-  if (!String(doc.issuer).endsWith('/realms/plan')) throw new Error(`unexpected issuer ${doc.issuer}`);
+  if (!String(doc.issuer).endsWith('/realms/plan'))
+    throw new Error(`unexpected issuer ${doc.issuer}`);
   return doc.issuer;
 });
 
 await check('keycloak: plan-web client is registered', async () => {
-  const body = new URLSearchParams({ grant_type: 'password', client_id: 'plan-web', client_secret: 'plan-web-dev-secret', username: 'ownerA@orga.test', password: 'Passw0rd!' });
-  const res = await fetch(`${KEYCLOAK}/realms/plan/protocol/openid-connect/token`, { method: 'POST', body, signal: AbortSignal.timeout(10_000) });
+  const body = new URLSearchParams({
+    grant_type: 'password',
+    client_id: 'plan-web',
+    client_secret: 'plan-web-dev-secret',
+    username: 'ownerA@orga.test',
+    password: 'Passw0rd!',
+  });
+  const res = await fetch(`${KEYCLOAK}/realms/plan/protocol/openid-connect/token`, {
+    method: 'POST',
+    body,
+    signal: AbortSignal.timeout(10_000),
+  });
   // Direct grants are disabled for plan-web on purpose: a 401/400 "unauthorized_client" still proves the client exists.
   const json = await res.json();
   if (res.ok) return 'token issued';
-  if (json.error === 'unauthorized_client') return 'plan-web exists (direct grant disabled, as designed)';
+  if (json.error === 'unauthorized_client')
+    return 'plan-web exists (direct grant disabled, as designed)';
   throw new Error(`${res.status} ${JSON.stringify(json)}`);
 });
 
@@ -135,8 +178,16 @@ await check('s3 (SeaweedFS): endpoint responds', async () => {
 
 await check('s3: dev bucket exists', () => {
   const bucket = env.S3_BUCKET || 'plan-dev';
-  const r = docker(['exec', '-T', 'seaweedfs', 'sh', '-c', `echo "s3.bucket.list" | weed shell -master=localhost:9333`]);
-  if (!r.stdout.includes(bucket)) throw new Error(`bucket ${bucket} not found: ${r.stdout}${r.stderr}`);
+  const r = docker([
+    'exec',
+    '-T',
+    'seaweedfs',
+    'sh',
+    '-c',
+    `echo "s3.bucket.list" | weed shell -master=localhost:9333`,
+  ]);
+  if (!r.stdout.includes(bucket))
+    throw new Error(`bucket ${bucket} not found: ${r.stdout}${r.stderr}`);
   return bucket;
 });
 

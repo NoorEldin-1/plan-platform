@@ -6,7 +6,13 @@ import { RouteGuard } from '../../../components/shell/route-guard';
 import type { PermissionRequirement } from '../../../lib/permissions';
 import { TransitionLink } from '../../../lib/view-transitions';
 
-export function ComingSoon({ path, permission }: { path: string; permission: PermissionRequirement }) {
+export function ComingSoon({
+  path,
+  permission,
+}: {
+  path: string;
+  permission: PermissionRequirement;
+}) {
   const t = useTranslations('states');
   return (
     <RouteGuard permission={permission}>

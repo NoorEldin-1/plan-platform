@@ -5,32 +5,48 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Badge, Button, Field, Icon, Input, Progress, Segmented } from '@plan/ui';
 import { PrefButtons } from '../../../components/bare-frame';
 import { isDevToolsEnabled } from '../../../lib/dev-tools';
-import { useViewTransition } from '../../../lib/view-transitions';
 
-type LoginState = 'default' | 'redirecting' | 'invalid' | 'suspended';
+type LoginState = 'default' | 'redirecting' | 'invalid' | 'suspended' | 'unavailable' | 'failed';
+
+/** `?error=` values written by the /auth routes (see lib/auth/handlers.ts). */
+export type LoginErrorParam = 'expired' | 'state' | 'denied' | 'failed' | 'unavailable';
+
+const STATE_FOR_ERROR: Record<LoginErrorParam, LoginState> = {
+  expired: 'invalid',
+  state: 'invalid',
+  denied: 'failed',
+  failed: 'failed',
+  unavailable: 'unavailable',
+};
+
+/** The hand-over to Keycloak is cancellable for a moment so a mis-click does not strand the user. */
+const REDIRECT_DELAY_MS = 900;
 
 /**
- * Login placeholder (reference `/login`): UI only. Real OIDC redirect arrives with task 1.7; the SSO button
- * currently simulates the redirect and continues to the organization picker.
+ * Login (reference `/login`). Single sign-on is Keycloak: both the SSO button and the e-mail form hand over to
+ * `/auth/login` (authorization code + PKCE); the e-mail only pre-fills the Keycloak form (`login_hint`).
  */
-export function LoginView() {
+export function LoginView({ error }: { error?: LoginErrorParam }) {
   const t = useTranslations('login');
-  const { push } = useViewTransition();
-  const [state, setState] = useState<LoginState>('default');
+  const [state, setState] = useState<LoginState>(error ? STATE_FOR_ERROR[error] : 'default');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState(false);
+  const [target, setTarget] = useState('/auth/login');
 
   useEffect(() => {
     if (state !== 'redirecting') return;
-    const timer = setTimeout(() => push('/select-organization'), 1400);
+    const timer = setTimeout(() => window.location.assign(target), REDIRECT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [state, push]);
+  }, [state, target]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    const value = email.trim();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
     setEmailError(!ok);
-    if (ok) setState('redirecting');
+    if (!ok) return;
+    setTarget(`/auth/login?login_hint=${encodeURIComponent(value)}`);
+    setState('redirecting');
   };
 
   const taglines = [t('tag1'), t('tag2'), t('tag3'), t('tag4')];
@@ -45,9 +61,20 @@ export function LoginView() {
           <span>PLAN</span>
         </div>
         <div className="hm-tagline">
-          <p style={{ fontSize: 'clamp(34px,4.4vw,58px)', lineHeight: 1.05, letterSpacing: '-.035em', margin: '0 0 18px', fontWeight: 600 }}>
+          <p
+            style={{
+              fontSize: 'clamp(34px,4.4vw,58px)',
+              lineHeight: 1.05,
+              letterSpacing: '-.035em',
+              margin: '0 0 18px',
+              fontWeight: 600,
+            }}
+          >
             {taglines.map((x, i) => (
-              <span key={x} style={{ display: 'block', opacity: i === taglines.length - 1 ? 0.55 : 1 }}>
+              <span
+                key={x}
+                style={{ display: 'block', opacity: i === taglines.length - 1 ? 0.55 : 1 }}
+              >
                 {x}
               </span>
             ))}
@@ -106,6 +133,17 @@ export function LoginView() {
                   </div>
                 </div>
               ) : null}
+              {state === 'unavailable' || state === 'failed' ? (
+                <div className="banner danger" role="alert">
+                  <Icon name="alert" size={18} />
+                  <div>
+                    <b>{t(state === 'unavailable' ? 'unavailableTitle' : 'failedTitle')}</b>
+                    <div style={{ marginTop: 2 }}>
+                      {t(state === 'unavailable' ? 'unavailableText' : 'failedText')}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               {state === 'suspended' ? (
                 <div className="banner danger" role="alert">
                   <Icon name="ban" size={18} />
@@ -115,21 +153,35 @@ export function LoginView() {
                   </div>
                 </div>
               ) : null}
-              <div className="hm-ico" style={{ marginTop: state === 'invalid' || state === 'suspended' ? 16 : 0 }}>
+              <div className="hm-ico" style={{ marginTop: state !== 'default' ? 16 : 0 }}>
                 <Icon name="key" size={24} />
               </div>
               <h1 className="hm-h">{t('heading')}</h1>
               <p className="muted" style={{ margin: '6px 0 20px' }}>
                 {t('sub')}
               </p>
-              <Button variant="dark" size="lg" icon="shield" className="hm-block" onClick={() => setState('redirecting')} id="sso">
+              <Button
+                variant="dark"
+                size="lg"
+                icon="shield"
+                className="hm-block"
+                onClick={() => {
+                  setTarget('/auth/login');
+                  setState('redirecting');
+                }}
+                id="sso"
+              >
                 {t('sso')}
               </Button>
               <div className="hm-or">
                 <span>{t('or')}</span>
               </div>
               <form onSubmit={submit} noValidate>
-                <Field label={t('email')} hint={t('emailHint')} error={emailError ? t('emailError') : undefined}>
+                <Field
+                  label={t('email')}
+                  hint={t('emailHint')}
+                  error={emailError ? t('emailError') : undefined}
+                >
                   <Input
                     type="email"
                     autoComplete="username"
@@ -162,25 +214,25 @@ export function LoginView() {
           )}
         </div>
         {isDevToolsEnabled() ? (
-        <div className="hm-demo">
-          <span className="muted" aria-hidden="true">
-            {t('previewState')}
-          </span>
-          <Segmented
-            aria-label={t('previewState')}
-            value={state}
-            onChange={(v) => {
-              setEmailError(false);
-              setState(v as LoginState);
-            }}
-            items={[
-              { value: 'default', label: t('stateDefault') },
-              { value: 'redirecting', label: t('stateRedirecting') },
-              { value: 'invalid', label: t('stateInvalid') },
-              { value: 'suspended', label: t('stateSuspended') },
-            ]}
-          />
-        </div>
+          <div className="hm-demo">
+            <span className="muted" aria-hidden="true">
+              {t('previewState')}
+            </span>
+            <Segmented
+              aria-label={t('previewState')}
+              value={state}
+              onChange={(v) => {
+                setEmailError(false);
+                setState(v as LoginState);
+              }}
+              items={[
+                { value: 'default', label: t('stateDefault') },
+                { value: 'redirecting', label: t('stateRedirecting') },
+                { value: 'invalid', label: t('stateInvalid') },
+                { value: 'suspended', label: t('stateSuspended') },
+              ]}
+            />
+          </div>
         ) : null}
       </main>
     </div>

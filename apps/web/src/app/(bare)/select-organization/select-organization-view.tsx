@@ -3,13 +3,25 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Avatar, Badge, Button, EmptyState, ErrorState, Icon, LoadingState, NoAccessState, Segmented, useToast } from '@plan/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  LoadingState,
+  NoAccessState,
+  Segmented,
+  useToast,
+} from '@plan/ui';
 import { BareFrame } from '../../../components/bare-frame';
 import { COOKIES, writeCookie } from '../../../lib/prefs';
 import type { SessionOrganization } from '../../../lib/session-model';
 import { useFormat } from '../../../lib/use-format';
 import { isDevToolsEnabled } from '../../../lib/dev-tools';
 import { useViewTransition } from '../../../lib/view-transitions';
+import { useSignOut } from '../../../components/sign-out';
 
 type Preview = 'ready' | 'loading' | 'empty' | 'error' | 'noaccess';
 
@@ -18,10 +30,13 @@ export function SelectOrganizationView({
   organizations,
   currentId,
   isOwner,
+  csrfToken,
 }: {
   organizations: SessionOrganization[];
-  currentId: string;
+  currentId: string | null;
   isOwner: boolean;
+  /** Present for real sessions: sign-out is then a CSRF-protected POST. */
+  csrfToken?: string;
 }) {
   const t = useTranslations('orgs');
   const ts = useTranslations('states');
@@ -30,6 +45,7 @@ export function SelectOrganizationView({
   const router = useRouter();
   const { push } = useViewTransition();
   const [preview, setPreview] = useState<Preview>('ready');
+  const signOut = useSignOut(csrfToken);
 
   const choose = (o: SessionOrganization) => {
     writeCookie(COOKIES.org, o.id);
@@ -41,9 +57,16 @@ export function SelectOrganizationView({
   return (
     <BareFrame
       actions={
-        <Button size="sm" icon="logout" onClick={() => push('/login')}>
-          {t('signOut')}
-        </Button>
+        <>
+          {signOut.form}
+          <Button
+            size="sm"
+            icon="logout"
+            onClick={() => (signOut.submit ? signOut.submit() : push('/login'))}
+          >
+            {t('signOut')}
+          </Button>
+        </>
       }
     >
       <div className="hm-orgs card">
@@ -71,7 +94,9 @@ export function SelectOrganizationView({
         </div>
 
         <div className="hm-orglist" role="list">
-          {preview === 'ready' ? (
+          {preview === 'ready' && organizations.length === 0 ? (
+            <EmptyState title={t('noOrgsTitle')} description={t('noOrgsText')} />
+          ) : preview === 'ready' ? (
             organizations.map((o) => {
               const suspended = o.status === 'suspended';
               return (
@@ -84,7 +109,13 @@ export function SelectOrganizationView({
                     onClick={() => choose(o)}
                     data-org={o.id}
                   >
-                    <Avatar decorative size="lg" name={o.name} initials={o.initials} color={o.color} />
+                    <Avatar
+                      decorative
+                      size="lg"
+                      name={o.name}
+                      initials={o.initials}
+                      color={o.color}
+                    />
                     <span className="hm-org-main">
                       <b>{o.name}</b>
                       <span className="muted">
@@ -95,11 +126,11 @@ export function SelectOrganizationView({
                           <Icon name="ban" size={13} />
                           {o.suspendedReason}
                         </span>
-                      ) : (
+                      ) : o.lastUsed ? (
                         <span className="muted" style={{ fontSize: 12 }}>
                           {t('lastUsed')} {f.rel(o.lastUsed, new Date('2026-12-10T09:30:00Z'))}
                         </span>
-                      )}
+                      ) : null}
                     </span>
                     {suspended ? (
                       <Badge tone="red">{t('suspended')}</Badge>
@@ -117,7 +148,12 @@ export function SelectOrganizationView({
           ) : preview === 'empty' ? (
             <EmptyState title={ts('emptyTitle')} description={ts('emptyText')} />
           ) : preview === 'error' ? (
-            <ErrorState title={ts('errorTitle')} description={ts('errorText')} onRetry={() => setPreview('ready')} retryLabel={ts('retry')} />
+            <ErrorState
+              title={ts('errorTitle')}
+              description={ts('errorText')}
+              onRetry={() => setPreview('ready')}
+              retryLabel={ts('retry')}
+            />
           ) : (
             <NoAccessState title={ts('noAccessTitle')} description={ts('noAccessText')} />
           )}

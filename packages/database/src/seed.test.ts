@@ -25,6 +25,7 @@ describe('seed data', () => {
 
   it('only references catalogue permissions from default roles', () => {
     const catalog = new Set(SEED.permissions.map((p) => p.key));
-    for (const r of SEED.defaultRoles) for (const p of r.permissions) expect(catalog.has(p)).toBe(true);
+    for (const r of SEED.defaultRoles)
+      for (const p of r.permissions) expect(catalog.has(p)).toBe(true);
   });
 });

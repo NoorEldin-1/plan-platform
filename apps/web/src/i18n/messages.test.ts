@@ -23,7 +23,8 @@ describe('message catalogs', () => {
   });
 
   it('no message is empty', () => {
-    for (const [k, v] of [...Object.entries(E), ...Object.entries(A)]) expect(v.trim(), k).not.toBe('');
+    for (const [k, v] of [...Object.entries(E), ...Object.entries(A)])
+      expect(v.trim(), k).not.toBe('');
   });
 
   it('ICU placeholders match between languages', () => {

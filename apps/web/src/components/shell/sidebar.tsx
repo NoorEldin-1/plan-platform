@@ -58,7 +58,13 @@ export function Sidebar() {
       {expanded ? (
         <div className="side-foot">
           <div className="side-org">
-            <Avatar decorative name={organization.name} initials={organization.initials} color={organization.color} size="sm" />
+            <Avatar
+              decorative
+              name={organization.name}
+              initials={organization.initials}
+              color={organization.color}
+              size="sm"
+            />
             <span>
               <b>{organization.name}</b>
               <br />

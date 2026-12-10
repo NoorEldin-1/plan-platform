@@ -20,8 +20,19 @@ export interface SegmentedProps {
 }
 
 /** Reference `.seg`: pill group of toggle buttons (aria-pressed). */
-export function Segmented({ items, value, defaultValue, onChange, className, ...aria }: SegmentedProps) {
-  const [current, setCurrent] = useControllable<string>(value, defaultValue ?? items[0]?.value ?? '', onChange);
+export function Segmented({
+  items,
+  value,
+  defaultValue,
+  onChange,
+  className,
+  ...aria
+}: SegmentedProps) {
+  const [current, setCurrent] = useControllable<string>(
+    value,
+    defaultValue ?? items[0]?.value ?? '',
+    onChange,
+  );
   return (
     <div role="group" className={cx('seg', className)} {...aria}>
       {items.map((it) => (

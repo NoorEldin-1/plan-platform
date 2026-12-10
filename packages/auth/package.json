@@ -24,5 +24,8 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "jose": "^6.1.0"
   }
 }
