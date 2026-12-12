@@ -1620,7 +1620,6 @@ model Objective {
   parentObjectiveId     String?   @map("parent_objective_id") @db.Uuid
   periodStart           DateTime  @map("period_start") @db.Date
   periodEnd             DateTime  @map("period_end") @db.Date
-  periodKind            String    @default("weekly") @map("period_kind")
   status                String    @default("draft")
   closedAt              DateTime? @map("closed_at") @db.Timestamptz(3)
   version               Int       @default(1)
