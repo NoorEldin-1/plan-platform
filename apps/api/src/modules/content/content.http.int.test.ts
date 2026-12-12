@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { withSystem, withTenant } from '@plan/database';
+import { createDb, withSystem, withTenant, type PrismaClient } from '@plan/database';
 import {
   crossTenantMatrix,
   expectForbidden,
@@ -22,11 +22,17 @@ import { PostsService } from './posts.service.js';
 // against the real module stack and PostgreSQL.
 
 let h: OrgAccessHarness;
+let workerDb: PrismaClient;
 let posts: PostsService;
 let media: MediaService;
 const edits: MaterialEdit[] = [];
 beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
+  workerDb = createDb({
+    connectionString: inject('infra').workerUrl,
+    max: 2,
+    applicationName: 'content-test-worker',
+  });
   posts = h.app.get(PostsService, { strict: false });
   media = h.app.get(MediaService, { strict: false });
   h.app.get(ContentHooks, { strict: false }).register({
@@ -36,6 +42,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
+  await workerDb?.$disconnect();
   await h?.close();
 });
 const k = makeKit(() => h);
@@ -593,7 +600,7 @@ describe('submit and frozen versions', () => {
     );
     expect(JSON.stringify(e2.details)).toContain('MEDIA_NOT_READY');
 
-    const revoked = await mkAccount(brandId, { status: 'revoked' });
+    const revoked = await mkAccount(brandId, { status: 'disconnected' });
     const p3 = await mkPost(brandId, { variants: [{ socialAccountId: revoked }] });
     const e3 = await expectErr(
       await mm().post(`content/posts/${p3.id}/submit`, {}),
@@ -908,7 +915,7 @@ describe('lifecycle rules', () => {
     const actor = actorOf('owner');
     for (const [to, opts] of [
       ['scheduled', { revision: 1 }],
-      ['publishing', {}],
+      ['publishing', { revision: 1 }],
       ['published', {}],
     ] as const) {
       await withTenant(
@@ -935,6 +942,148 @@ describe('lifecycle rules', () => {
         (tx) =>
           tx.$executeRaw`UPDATE content_posts SET caption = 'tampered' WHERE id = ${post.id}::uuid`,
         { db: h.db },
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe('publisher binding, limits and the worker path', () => {
+  it('claiming a post for publishing needs the revision the schedule was made for', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const post = await mkPost(brandId, { variants: [{ socialAccountId: acct }] });
+    const sub = await mm().post<PostDetailDto>(`content/posts/${post.id}/submit`, {});
+    await approve(sub.body);
+    const actor = actorOf('owner');
+    const step = (to: 'scheduled' | 'publishing', revision?: number) =>
+      withTenant(
+        A(),
+        actor.userId,
+        (tx) =>
+          posts.engineTransition(tx, actor, post.id, to, 'publisher', {
+            ...(revision !== undefined ? { revision } : {}),
+          }),
+        { db: h.db },
+      );
+    await step('scheduled', 1);
+    await expect(step('publishing', 2)).rejects.toMatchObject({
+      response: { code: 'CONTENT_VERSION_STALE' },
+    });
+    await expect(step('publishing')).rejects.toMatchObject({
+      response: { code: 'CONTENT_VERSION_STALE' },
+    });
+    await step('publishing', 1);
+  });
+
+  it('a failed post is rescheduled only for its current revision', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const post = await mkPost(brandId, { variants: [{ socialAccountId: acct }] });
+    const sub = await mm().post<PostDetailDto>(`content/posts/${post.id}/submit`, {});
+    await approve(sub.body);
+    const actor = actorOf('owner');
+    const go = (to: 'scheduled' | 'publishing' | 'failed', revision?: number) =>
+      withTenant(
+        A(),
+        actor.userId,
+        (tx) =>
+          posts.engineTransition(tx, actor, post.id, to, 'publisher', {
+            ...(revision !== undefined ? { revision } : {}),
+          }),
+        { db: h.db },
+      );
+    await go('scheduled', 1);
+    await go('publishing', 1);
+    await go('failed');
+    await expect(go('scheduled', 5)).rejects.toMatchObject({
+      response: { code: 'CONTENT_VERSION_STALE' },
+    });
+    await go('scheduled', 1);
+  });
+
+  it('refuses text over the channel limit before it can be frozen', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const post = await mkPost(brandId, {
+      caption: 'a'.repeat(5001),
+      variants: [{ socialAccountId: acct }],
+    });
+    const e = await expectErr(
+      await mm().post(`content/posts/${post.id}/submit`, {}),
+      422,
+      'CONTENT_VALIDATION_BLOCKED',
+    );
+    expect(JSON.stringify(e.details)).toContain('TEXT_TOO_LONG');
+    const short = await mm().patch<PostDetailDto>(`content/posts/${post.id}`, {
+      expectedVersion: post.version,
+      variants: [{ socialAccountId: acct, copy: 'short' }],
+    });
+    expect((await mm().post(`content/posts/${short.body.id}/submit`, {})).status).toBe(200);
+  });
+
+  it('two versions of the same asset in one scope are a 422, not a server error', async () => {
+    const brandId = await mkBrand();
+    const a = await mkAsset(brandId);
+    const v2 = randomUUID();
+    const f2 = randomUUID();
+    await withSystem(
+      async (tx) => {
+        await tx.$executeRaw`INSERT INTO files (id, organization_id, uploaded_by_membership_id, resource_type, resource_id, file_name, declared_mime, detected_mime, size_bytes, sha256, storage_key, status, scanned_at, expires_at, completed_at)
+          VALUES (${f2}::uuid, ${A()}::uuid, ${h.fx.orgA.memberships.marketing_manager.id}::uuid, 'media_asset', ${a.assetId}::uuid, 'p2.bin', 'image/png', 'image/png', 10, ${'c'.repeat(64)}, ${`k/${f2}`}, 'clean', now(), now(), now())`;
+        await tx.$executeRaw`INSERT INTO media_asset_versions (id, organization_id, asset_id, version_no, file_id, created_by_membership_id)
+          VALUES (${v2}::uuid, ${A()}::uuid, ${a.assetId}::uuid, 2, ${f2}::uuid, ${h.fx.orgA.memberships.marketing_manager.id}::uuid)`;
+      },
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    await expectErr(
+      await mm().post('content/posts', {
+        brandId,
+        title: 'dup',
+        media: [{ assetVersionId: a.versionId }, { assetVersionId: v2 }],
+      }),
+      422,
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('the worker moves status as a system actor, audited as system, and cannot touch content', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const post = await mkPost(brandId, { variants: [{ socialAccountId: acct }] });
+    const sub = await mm().post<PostDetailDto>(`content/posts/${post.id}/submit`, {});
+    await approve(sub.body);
+    const owner = actorOf('owner');
+    await withTenant(
+      A(),
+      owner.userId,
+      (tx) => posts.engineTransition(tx, owner, post.id, 'scheduled', 'publisher', { revision: 1 }),
+      { db: h.db },
+    );
+    const system = { system: true as const, organizationId: A(), correlationId: 'job-1' };
+    await withTenant(
+      A(),
+      owner.userId,
+      (tx) =>
+        posts.engineTransition(tx, system, post.id, 'publishing', 'publisher', { revision: 1 }),
+      { db: workerDb },
+    );
+    const cur = await mm().get<PostDetailDto>(`content/posts/${post.id}`);
+    expect(cur.body.status).toBe('publishing');
+    const logged = (await audit(A(), 'content.post.status')).filter(
+      (r) => r.resourceId === post.id && r.actorUserId === null,
+    );
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.summary).toMatchObject({
+      from: 'scheduled',
+      to: 'publishing',
+      actor: 'system',
+    });
+    await expect(
+      withTenant(
+        A(),
+        owner.userId,
+        (tx) => tx.$executeRaw`UPDATE content_posts SET caption = 'x' WHERE id = ${post.id}::uuid`,
+        { db: workerDb },
       ),
     ).rejects.toThrow();
   });

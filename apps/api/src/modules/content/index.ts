@@ -1,7 +1,9 @@
 export { ContentModule } from './content.module.js';
 export {
   ContentHooks,
+  type ContentActor,
   type ContentHook,
+  type SystemActor,
   type MaterialEdit,
   type StatusChange,
   type VersionFrozen,

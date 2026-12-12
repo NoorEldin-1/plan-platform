@@ -2,8 +2,6 @@ import { capabilitiesFor, type ProviderId } from '@plan/social-connectors';
 
 export type MediaKind = 'image' | 'video' | 'document';
 
-export const MAX_MEDIA_PER_VARIANT = 10;
-
 /** `image/*` is an image, `video/*` a video, anything else is a document (never publishable). */
 export function kindOfMime(mime: string): MediaKind {
   const m = mime.toLowerCase();
@@ -22,6 +20,8 @@ export type IssueCode =
   | 'MEDIA_TYPE_NOT_ALLOWED'
   | 'MEDIA_REQUIRED'
   | 'TOO_MANY_MEDIA'
+  | 'TEXT_TOO_LONG'
+  | 'MEDIA_TOO_LARGE'
   | 'MEDIA_NOT_READY'
   | 'MEDIA_ARCHIVED'
   | 'CAPABILITY_NOT_VERIFIED'
@@ -48,6 +48,7 @@ export interface ValidationAccount {
 export interface ValidationMedia {
   assetId: string;
   kind: MediaKind;
+  sizeBytes: number;
   /** Status of the file behind the pinned asset version. */
   fileStatus: string;
   assetArchived: boolean;
@@ -98,7 +99,11 @@ export function validateForChannels(input: ValidationInput): ValidationIssue[] {
     }
     if (caps.capabilities.publish === 'not_verified') add('CAPABILITY_NOT_VERIFIED', 'warning');
 
-    if (v.media.length > MAX_MEDIA_PER_VARIANT) add('TOO_MANY_MEDIA', 'error');
+    const lim = caps.limits;
+    if (v.media.length > lim.maxMedia) add('TOO_MANY_MEDIA', 'error');
+    if (lim.maxTextLength !== null && [...v.copy].length > lim.maxTextLength) {
+      add('TEXT_TOO_LONG', 'error');
+    }
     const hasText = v.copy.trim().length > 0;
     if (!hasText && v.media.length === 0) add('EMPTY_CONTENT', 'error');
     if (v.media.length === 0 && !caps.allowedMedia.includes('text') && hasText) {
@@ -108,6 +113,9 @@ export function validateForChannels(input: ValidationInput): ValidationIssue[] {
       if (m.kind === 'document' || !caps.allowedMedia.includes(m.kind)) {
         add('MEDIA_TYPE_NOT_ALLOWED', 'error', m.assetId);
       }
+      const cap =
+        m.kind === 'image' ? lim.maxImageBytes : m.kind === 'video' ? lim.maxVideoBytes : null;
+      if (cap !== null && m.sizeBytes > cap) add('MEDIA_TOO_LARGE', 'error', m.assetId);
       if (m.fileStatus !== 'clean') add('MEDIA_NOT_READY', 'error', m.assetId);
       if (m.assetArchived) add('MEDIA_ARCHIVED', 'error', m.assetId);
     }

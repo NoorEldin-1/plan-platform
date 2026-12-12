@@ -119,7 +119,7 @@ describe('channel validation', () => {
   const run = (
     a: ValidationAccount,
     copy: string,
-    media: { kind: 'image' | 'video' | 'document'; fileStatus?: string }[] = [],
+    media: { kind: 'image' | 'video' | 'document'; fileStatus?: string; sizeBytes?: number }[] = [],
   ) =>
     validateForChannels({
       brandId: 'b1',
@@ -131,6 +131,7 @@ describe('channel validation', () => {
           media: media.map((m, i) => ({
             assetId: `m${i}`,
             kind: m.kind,
+            sizeBytes: m.sizeBytes ?? 1,
             fileStatus: m.fileStatus ?? 'clean',
             assetArchived: false,
           })),
@@ -175,5 +176,18 @@ describe('channel validation', () => {
     expect(codes(run(acc(), 'x', [{ kind: 'image', fileStatus: 'uploaded' }]))).toContain(
       'MEDIA_NOT_READY',
     );
+  });
+
+  it('enforces the channel text, media-count and media-size limits', () => {
+    const x = acc({ provider: 'x', accountType: 'profile', testMode: false });
+    expect(codes(run(x, 'a'.repeat(281)))).toContain('TEXT_TOO_LONG');
+    expect(codes(run(x, 'a'.repeat(280)))).not.toContain('TEXT_TOO_LONG');
+    expect(codes(run(x, '\u{1F600}'.repeat(280)))).not.toContain('TEXT_TOO_LONG');
+    const five = Array.from({ length: 5 }, () => ({ kind: 'image' as const }));
+    expect(codes(run(x, 'x', five))).toContain('TOO_MANY_MEDIA');
+    expect(codes(run(x, 'x', [{ kind: 'image', sizeBytes: 6 * 1024 * 1024 }]))).toContain(
+      'MEDIA_TOO_LARGE',
+    );
+    expect(codes(run(acc(), 'a'.repeat(5001)))).toContain('TEXT_TOO_LONG');
   });
 });

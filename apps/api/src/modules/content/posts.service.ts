@@ -19,7 +19,7 @@ import {
   postLocked,
   validationBlocked,
 } from './content.errors.js';
-import { ContentHooks } from './content.hooks.js';
+import { ContentHooks, type ContentActor } from './content.hooks.js';
 import {
   canSubmit,
   canTransition,
@@ -221,7 +221,7 @@ export class PostsService {
     return row;
   }
 
-  private async lock(tx: Tx, actor: Actor, id: string): Promise<void> {
+  private async lock(tx: Tx, actor: ContentActor, id: string): Promise<void> {
     await tx.$queryRaw`SELECT id FROM content_posts WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid FOR UPDATE`;
   }
 
@@ -350,6 +350,7 @@ export class PostsService {
         media: v.effectiveMedia.map((m) => ({
           assetId: m.assetId,
           kind: m.kind,
+          sizeBytes: m.sizeBytes,
           fileStatus: m.fileStatus,
           assetArchived: m.assetArchived,
         })),
@@ -497,9 +498,14 @@ export class PostsService {
 
   // ---- writes -------------------------------------------------------------------------------------------
 
-  /** Checks the pinned asset versions: they exist, belong to the brand and their asset is active. */
-  private async checkMedia(tx: Tx, actor: Actor, brandId: string, ids: string[]): Promise<void> {
-    const unique = [...new Set(ids)];
+  /**
+   * Checks the pinned asset versions of every scope (the common media and each custom variant): they exist, belong
+   * to the brand, their asset is active, and no asset appears twice in one scope (any two versions of the same asset
+   * count as a duplicate; the unique index would otherwise surface as a 500).
+   */
+  private async checkMedia(tx: Tx, actor: Actor, brandId: string, t: Target): Promise<void> {
+    const scopes = [t.media, ...t.variants.map((v) => v.media)];
+    const unique = [...new Set(scopes.flat())];
     if (unique.length === 0) return;
     const versions = await tx.mediaAssetVersion.findMany({
       where: { organizationId: actor.organizationId, id: { in: unique } },
@@ -509,8 +515,17 @@ export class PostsService {
         field: 'media',
       });
     }
+    const assetOf = new Map(versions.map((v) => [v.id, v.assetId]));
+    for (const scope of scopes) {
+      const assets = scope.map((id) => assetOf.get(id));
+      if (new Set(assets).size !== assets.length) {
+        throw unprocessable(ORG_ERROR.VALIDATION_FAILED, 'An asset is listed twice', {
+          fields: { media: ['An asset can be used once per target'] },
+        });
+      }
+    }
     const assets = await tx.mediaAsset.findMany({
-      where: { organizationId: actor.organizationId, id: { in: versions.map((v) => v.assetId) } },
+      where: { organizationId: actor.organizationId, id: { in: [...new Set(assetOf.values())] } },
     });
     for (const a of assets) {
       if (a.brandId !== brandId) throw assetNotInBrand();
@@ -567,15 +582,6 @@ export class PostsService {
       custom: x.media != null,
       media: (x.media ?? []).map((m) => m.assetVersionId),
     }));
-  }
-
-  private assertNoDuplicates(t: Target): void {
-    const dup = (a: string[]): boolean => new Set(a).size !== a.length;
-    if (dup(t.media) || t.variants.some((v) => dup(v.media))) {
-      throw unprocessable(ORG_ERROR.VALIDATION_FAILED, 'A media version is listed twice', {
-        fields: { media: ['A media version is listed twice'] },
-      });
-    }
   }
 
   /** Replaces the post's variants and media references with `t`. */
@@ -637,7 +643,7 @@ export class PostsService {
 
   private async emitStatus(
     tx: Tx,
-    actor: Actor,
+    actor: ContentActor,
     p: { id: string; brandId: string; revision: number },
     from: ContentStatus,
     to: ContentStatus,
@@ -652,6 +658,11 @@ export class PostsService {
       to,
       versionId,
     });
+    if ('system' in actor) {
+      // the worker cannot write audit_logs/outbox_events itself: one narrow SECURITY DEFINER function does both
+      await tx.$queryRaw`SELECT plan_content_system_audit(${actor.organizationId}::uuid, ${p.id}::uuid, ${from}, ${to}, ${p.revision}::int, ${actor.correlationId ?? null})`;
+      return;
+    }
     await recordChange(tx, actor, {
       operation: 'content.post.status',
       resourceType: 'content_post',
@@ -686,11 +697,7 @@ export class PostsService {
         media: (body.media ?? []).map((m) => m.assetVersionId),
         variants: this.normalizeVariants(body.variants ?? []),
       };
-      this.assertNoDuplicates(target);
-      await this.checkMedia(tx, actor, body.brandId, [
-        ...target.media,
-        ...target.variants.flatMap((v) => v.media),
-      ]);
+      await this.checkMedia(tx, actor, body.brandId, target);
       await this.checkAccounts(
         tx,
         actor,
@@ -763,11 +770,7 @@ export class PostsService {
       const material =
         this.signature(caption, target) !== this.signature(before.caption, oldTarget);
       if (material) {
-        this.assertNoDuplicates(target);
-        await this.checkMedia(tx, actor, before.brandId, [
-          ...target.media,
-          ...target.variants.flatMap((v) => v.media),
-        ]);
+        await this.checkMedia(tx, actor, before.brandId, target);
         await this.checkAccounts(
           tx,
           actor,
@@ -971,11 +974,13 @@ export class PostsService {
   /**
    * For the approval engine (`approval`) and the publisher (`publisher`): moves a post along the state machine
    * inside the caller's transaction. Approving binds to the frozen version of the current revision; scheduling binds
-   * to the revision. A stale binding is a 409 (the content changed since), never a silent transition.
+   * (and the publishing claim) to the revision. A stale binding is a 409, never a silent transition. The publisher
+   * worker passes a {@link SystemActor}: it holds only column-level UPDATE(status) and its audit row is written by
+   * `plan_content_system_audit`, as `system`.
    */
   async engineTransition(
     tx: Tx,
-    actor: Actor,
+    actor: ContentActor,
     id: string,
     to: ContentStatus,
     by: Extract<TransitionActor, 'approval' | 'publisher'>,
@@ -996,7 +1001,12 @@ export class PostsService {
       if (!opts.versionId || opts.versionId !== post.currentVersionId) stale();
       approvedVersionId = opts.versionId as string;
     }
-    if (to === 'scheduled' && (opts.revision !== post.revision || !post.approvedVersionId)) stale();
+    // schedules and the publishing claim bind to the revision they were created for (a stale job is a 409)
+    if (
+      (to === 'scheduled' || to === 'publishing') &&
+      (opts.revision !== post.revision || !post.approvedVersionId)
+    )
+      stale();
     if (to === 'in_production') approvedVersionId = null;
     await tx.contentPost.update({
       where: { organizationId_id: { organizationId: actor.organizationId, id } },

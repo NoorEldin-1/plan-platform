@@ -273,10 +273,51 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
--- 8. Grants: explicit, nothing by default (the publishing worker's grants come with task 3.6)
+-- 8. Grants: explicit, nothing by default
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON "media_assets", "media_asset_versions", "content_ideas", "content_posts", "content_variants", "content_media_refs", "content_versions" FROM PUBLIC, plan_app, plan_worker;
 GRANT SELECT, INSERT, UPDATE ON "media_assets", "content_ideas", "content_posts" TO plan_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "content_variants" TO plan_app;
 GRANT SELECT, INSERT, DELETE ON "content_media_refs" TO plan_app;
 GRANT SELECT, INSERT ON "media_asset_versions", "content_versions" TO plan_app;
+
+-- The trigger functions are callable by nobody directly.
+REVOKE ALL ON FUNCTION "plan_content_immutable"(), "plan_content_post_guard"() FROM PUBLIC, plan_app, plan_worker;
+
+-- The publisher (task 3.6, plan_worker) reads what it publishes and moves the post status; it can change nothing else
+-- of a post (column-level UPDATE; updated_at because the ORM stamps it). Everything it reads is already frozen in content_versions.snapshot.
+GRANT SELECT ON "content_posts", "content_versions", "content_variants", "content_media_refs", "media_assets", "media_asset_versions" TO plan_worker;
+GRANT UPDATE ("status", "updated_at") ON "content_posts" TO plan_worker;
+
+-- The worker has no membership and no direct access to audit_logs / outbox_events. This one function writes the
+-- audit row (actor NULL = system) and the status-changed event for a post of the given organization, nothing else.
+CREATE FUNCTION "plan_content_system_audit"(p_org uuid, p_post uuid, p_from text, p_to text, p_revision integer, p_correlation text)
+  RETURNS void
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_old text := current_setting('app.org_id', true);
+  v_brand uuid;
+BEGIN
+  IF p_org IS NULL OR p_post IS NULL OR p_from IS NULL OR p_to IS NULL THEN
+    RAISE EXCEPTION 'organization, post and statuses are required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM set_config('app.org_id', p_org::text, true);
+  SELECT "brand_id" INTO v_brand FROM public."content_posts" WHERE "organization_id" = p_org AND "id" = p_post;
+  IF NOT FOUND THEN
+    PERFORM set_config('app.org_id', coalesce(v_old, ''), true);
+    RAISE EXCEPTION 'post not found' USING ERRCODE = 'P0002';
+  END IF;
+  INSERT INTO public."audit_logs" ("organization_id", "actor_user_id", "operation", "resource_type", "resource_id", "summary", "outcome", "correlation_id")
+  VALUES (p_org, NULL, 'content.post.status', 'content_post', p_post,
+          jsonb_build_object('from', p_from, 'to', p_to, 'revision', p_revision, 'actor', 'system'), 'success', p_correlation);
+  INSERT INTO public."outbox_events" ("organization_id", "event_type", "resource_id", "payload", "correlation_id")
+  VALUES (p_org, 'content.post.status_changed', p_post,
+          jsonb_build_object('postId', p_post, 'brandId', v_brand, 'revision', p_revision, 'from', p_from, 'to', p_to, 'versionId', NULL, 'system', true), p_correlation);
+  PERFORM set_config('app.org_id', coalesce(v_old, ''), true);
+END
+$$;
+REVOKE ALL ON FUNCTION "plan_content_system_audit"(uuid, uuid, text, text, integer, text) FROM PUBLIC, plan_app;
+GRANT EXECUTE ON FUNCTION "plan_content_system_audit"(uuid, uuid, text, text, integer, text) TO plan_worker;

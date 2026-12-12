@@ -40,11 +40,19 @@ export interface VersionFrozen {
   contentHash: string;
 }
 
+/** The background worker (publisher): no membership, audited as `system`. */
+export interface SystemActor {
+  system: true;
+  organizationId: string;
+  correlationId?: string;
+}
+export type ContentActor = Actor | SystemActor;
+
 export interface ContentHook {
   /** Runs inside the editing transaction. A throw rolls the edit back. */
   onMaterialEdit?(tx: Tx, actor: Actor, edit: MaterialEdit): Promise<void>;
   /** Runs inside the transaction that changes the status. */
-  onStatusChange?(tx: Tx, actor: Actor, change: StatusChange): Promise<void>;
+  onStatusChange?(tx: Tx, actor: ContentActor, change: StatusChange): Promise<void>;
   /** Runs inside the submitting transaction, after the version row exists. */
   onVersionFrozen?(tx: Tx, actor: Actor, frozen: VersionFrozen): Promise<void>;
 }
@@ -65,7 +73,7 @@ export class ContentHooks {
   async materialEdit(tx: Tx, actor: Actor, edit: MaterialEdit): Promise<void> {
     for (const h of this.hooks) await h.onMaterialEdit?.(tx, actor, edit);
   }
-  async statusChange(tx: Tx, actor: Actor, change: StatusChange): Promise<void> {
+  async statusChange(tx: Tx, actor: ContentActor, change: StatusChange): Promise<void> {
     for (const h of this.hooks) await h.onStatusChange?.(tx, actor, change);
   }
   async versionFrozen(tx: Tx, actor: Actor, frozen: VersionFrozen): Promise<void> {

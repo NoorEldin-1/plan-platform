@@ -17,11 +17,28 @@ export const CAPABILITY_KEYS = [
 ] as const;
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 
+/**
+ * Platform limits for one post. `null` means "no documented limit known". Values come from the providers' public
+ * documentation and are NOT verified against the live API (`verified` is true only for the in-repo test double);
+ * they are checked before a post is submitted or scheduled so a known violation never reaches the provider.
+ */
+export interface ChannelLimits {
+  /** Maximum characters of the post text (counted in Unicode code points). */
+  maxTextLength: number | null;
+  /** Maximum media files in one post. */
+  maxMedia: number;
+  maxImageBytes: number | null;
+  maxVideoBytes: number | null;
+  maxVideoSeconds: number | null;
+  verified: boolean;
+}
+
 export interface AccountTypeCapabilities {
   accountType: string;
   capabilities: Record<CapabilityKey, CapabilityState>;
   /** Allowed media for publishing; empty when publishing is unsupported. */
   allowedMedia: ('image' | 'video' | 'text')[];
+  limits: ChannelLimits;
 }
 
 export interface ProviderCapabilities {
@@ -33,16 +50,72 @@ export interface ProviderCapabilities {
 
 type Caps = Partial<Record<CapabilityKey, CapabilityState>>;
 
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+function limits(
+  maxTextLength: number | null,
+  maxMedia: number,
+  rest: Partial<Omit<ChannelLimits, 'maxTextLength' | 'maxMedia' | 'verified'>> = {},
+  verified = false,
+): ChannelLimits {
+  return {
+    maxTextLength,
+    maxMedia,
+    maxImageBytes: rest.maxImageBytes ?? null,
+    maxVideoBytes: rest.maxVideoBytes ?? null,
+    maxVideoSeconds: rest.maxVideoSeconds ?? null,
+    verified,
+  };
+}
+
 function entry(
   accountType: string,
   media: AccountTypeCapabilities['allowedMedia'],
   planned: Caps,
+  lim: ChannelLimits,
   base: CapabilityState = 'not_verified',
 ): AccountTypeCapabilities {
   const capabilities = {} as Record<CapabilityKey, CapabilityState>;
   for (const k of CAPABILITY_KEYS) capabilities[k] = planned[k] ?? base;
-  return { accountType, capabilities, allowedMedia: media };
+  return { accountType, capabilities, allowedMedia: media, limits: lim };
 }
+
+// Public-documentation values (not verified live). Where a provider documents no hard number, the field is null.
+const L_FACEBOOK = limits(63206, 10, {
+  maxImageBytes: 4 * MB,
+  maxVideoBytes: 10 * GB,
+  maxVideoSeconds: 14400,
+});
+const L_INSTAGRAM = limits(2200, 10, {
+  maxImageBytes: 8 * MB,
+  maxVideoBytes: 1 * GB,
+  maxVideoSeconds: 900,
+});
+const L_LINKEDIN = limits(3000, 9, {
+  maxImageBytes: 10 * MB,
+  maxVideoBytes: 5 * GB,
+  maxVideoSeconds: 600,
+});
+const L_TIKTOK = limits(2200, 1, { maxVideoBytes: 4 * GB, maxVideoSeconds: 600 });
+const L_X = limits(280, 4, {
+  maxImageBytes: 5 * MB,
+  maxVideoBytes: 512 * MB,
+  maxVideoSeconds: 140,
+});
+const L_YOUTUBE = limits(5000, 1, { maxVideoBytes: 256 * GB });
+const L_THREADS = limits(500, 10, {
+  maxImageBytes: 8 * MB,
+  maxVideoBytes: 1 * GB,
+  maxVideoSeconds: 300,
+});
+const L_PINTEREST = limits(500, 1, {
+  maxImageBytes: 20 * MB,
+  maxVideoBytes: 2 * GB,
+  maxVideoSeconds: 900,
+});
+const L_GBP = limits(1500, 1, { maxImageBytes: 5 * MB });
+const L_NONE = limits(null, 1);
 
 const U: Caps = { messages: 'unsupported', comments: 'unsupported' };
 
@@ -55,74 +128,85 @@ const REAL: ProviderCapabilities[] = [
     provider: 'facebook',
     testMode: false,
     accountTypes: [
-      entry('page', ['text', 'image', 'video'], {}),
-      entry('profile', [], {
-        publish: 'unsupported',
-        media: 'unsupported',
-        analytics: 'unsupported',
-        messages: 'unsupported',
-        comments: 'unsupported',
-      }),
+      entry('page', ['text', 'image', 'video'], {}, L_FACEBOOK),
+      entry(
+        'profile',
+        [],
+        {
+          publish: 'unsupported',
+          media: 'unsupported',
+          analytics: 'unsupported',
+          messages: 'unsupported',
+          comments: 'unsupported',
+        },
+        L_NONE,
+      ),
     ],
   },
   {
     provider: 'instagram',
     testMode: false,
     accountTypes: [
-      entry('business', ['image', 'video'], {}),
-      entry('creator', ['image', 'video'], {}),
+      entry('business', ['image', 'video'], {}, L_INSTAGRAM),
+      entry('creator', ['image', 'video'], {}, L_INSTAGRAM),
     ],
   },
   {
     provider: 'linkedin',
     testMode: false,
     accountTypes: [
-      entry('organization', ['text', 'image', 'video'], { messages: 'unsupported' }),
-      entry('member', ['text', 'image', 'video'], {
-        analytics: 'unsupported',
-        messages: 'unsupported',
-      }),
+      entry('organization', ['text', 'image', 'video'], { messages: 'unsupported' }, L_LINKEDIN),
+      entry(
+        'member',
+        ['text', 'image', 'video'],
+        { analytics: 'unsupported', messages: 'unsupported' },
+        L_LINKEDIN,
+      ),
     ],
   },
   {
     provider: 'tiktok',
     testMode: false,
     accountTypes: [
-      entry('creator', ['video'], { messages: 'unsupported' }),
-      entry('business', ['video'], {}),
+      entry('creator', ['video'], { messages: 'unsupported' }, L_TIKTOK),
+      entry('business', ['video'], {}, L_TIKTOK),
     ],
   },
   {
     provider: 'x',
     testMode: false,
-    accountTypes: [entry('profile', ['text', 'image', 'video'], { messages: 'unsupported' })],
+    accountTypes: [entry('profile', ['text', 'image', 'video'], { messages: 'unsupported' }, L_X)],
   },
   {
     provider: 'youtube',
     testMode: false,
-    accountTypes: [entry('channel', ['video'], { messages: 'unsupported' })],
+    accountTypes: [entry('channel', ['video'], { messages: 'unsupported' }, L_YOUTUBE)],
   },
   {
     provider: 'threads',
     testMode: false,
-    accountTypes: [entry('profile', ['text', 'image', 'video'], { messages: 'unsupported' })],
+    accountTypes: [
+      entry('profile', ['text', 'image', 'video'], { messages: 'unsupported' }, L_THREADS),
+    ],
   },
   {
     provider: 'pinterest',
     testMode: false,
-    accountTypes: [entry('business', ['image', 'video'], { ...U })],
+    accountTypes: [entry('business', ['image', 'video'], { ...U }, L_PINTEREST)],
   },
   {
     provider: 'google_business',
     testMode: false,
-    accountTypes: [entry('location', ['text', 'image'], { messages: 'unsupported' })],
+    accountTypes: [entry('location', ['text', 'image'], { messages: 'unsupported' }, L_GBP)],
   },
 ];
 
 const MOCK: ProviderCapabilities = {
   provider: 'mock',
   testMode: true,
-  accountTypes: [entry('test', ['text', 'image', 'video'], {}, 'verified')],
+  accountTypes: [
+    entry('test', ['text', 'image', 'video'], {}, limits(5000, 10, {}, true), 'verified'),
+  ],
 };
 
 export const CAPABILITY_MATRIX: readonly ProviderCapabilities[] = Object.freeze([...REAL, MOCK]);
