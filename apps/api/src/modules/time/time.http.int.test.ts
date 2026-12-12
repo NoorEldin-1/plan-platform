@@ -782,3 +782,89 @@ describe('a timer past 24 hours is flagged, never truncated', () => {
     ).toBe(480);
   });
 });
+
+describe('roll-up hardening and void gate', () => {
+  const task = async (id: string): Promise<{ actualMinutes: number; version: number }> =>
+    (await as('owner').get<{ actualMinutes: number; version: number }>(`tasks/${id}`)).body;
+
+  it('racing manual entries by different members on one task neither deadlock nor lose minutes', async () => {
+    const p = await mkProject();
+    const t = await mkTask(p.id);
+    const apis = [as('employee'), as('team_lead'), as('project_manager'), as('owner')];
+    for (const round of [0, 1, 2]) {
+      const res = await Promise.all(
+        apis.map((a, i) =>
+          a.post<TimeEntryDto>('time/entries', {
+            taskId: t.id,
+            workDate: `2026-01-0${round + 1}`,
+            durationMinutes: 10 * (i + 1),
+          }),
+        ),
+      );
+      for (const r of res) expect(r.status, r.text).toBe(201);
+    }
+    expect((await task(t.id)).actualMinutes).toBe(3 * (10 + 20 + 30 + 40));
+  });
+
+  it('a note-only correction leaves the task untouched (version and total)', async () => {
+    const p = await mkProject();
+    const t = await mkTask(p.id);
+    const api = emp();
+    const e = (
+      await api.post<TimeEntryDto>('time/entries', {
+        taskId: t.id,
+        workDate: '2026-01-10',
+        durationMinutes: 25,
+      })
+    ).body;
+    const before = await task(t.id);
+    const c = await api.patch<TimeEntryDto>(`time/entries/${e.id}`, {
+      expectedVersion: e.version,
+      note: 'only a note',
+      reason: 'typo',
+    });
+    expect(c.status, c.text).toBe(200);
+    expect(await task(t.id)).toEqual(before);
+  });
+
+  it('void is refused once the project is archived, and for a member removed from the project', async () => {
+    const p = await mkProject();
+    const t = await mkTask(p.id);
+    const api = emp();
+    const e = (
+      await api.post<TimeEntryDto>('time/entries', {
+        taskId: t.id,
+        workDate: '2026-01-11',
+        durationMinutes: 15,
+      })
+    ).body;
+    await k.archive(p.id);
+    await expectErr(
+      await api.post(`time/entries/${e.id}/void`, { expectedVersion: e.version, reason: 'late' }),
+      409,
+      'PROJECT_ARCHIVED',
+    );
+    expect((await task(t.id)).actualMinutes).toBe(15);
+
+    const q = await mkProject({ visibility: 'members' });
+    const t2 = await mkTask(q.id);
+    const e2 = (
+      await api.post<TimeEntryDto>('time/entries', {
+        taskId: t2.id,
+        workDate: '2026-01-12',
+        durationMinutes: 5,
+      })
+    ).body;
+    await withSystem(
+      (tx) =>
+        tx.$executeRaw`DELETE FROM project_members WHERE project_id = ${q.id}::uuid AND membership_id = ${h.fx.orgA.memberships.employee.id}::uuid`,
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    const res = await api.post(`time/entries/${e2.id}/void`, {
+      expectedVersion: e2.version,
+      reason: 'gone',
+    });
+    expect([403, 404], res.text).toContain(res.status);
+    expect((await task(t2.id)).actualMinutes).toBe(5);
+  });
+});

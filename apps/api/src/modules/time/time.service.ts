@@ -156,12 +156,16 @@ export class TimeService {
   private async syncTaskMinutes(tx: Tx, actor: Actor, ids: (string | null)[]): Promise<void> {
     const unique = [...new Set(ids.filter((x): x is string => x !== null))].sort();
     for (const taskId of unique) {
-      await tx.$executeRaw`SELECT 1 FROM tasks WHERE id = ${taskId}::uuid AND organization_id = ${actor.organizationId}::uuid FOR UPDATE`;
+      // NO KEY UPDATE: the foreign-key check of a time entry insert holds FOR KEY SHARE on the task, and two such
+      // transactions taking FOR UPDATE would deadlock on each other. NO KEY UPDATE still serializes the roll-ups.
+      await tx.$executeRaw`SELECT 1 FROM tasks WHERE id = ${taskId}::uuid AND organization_id = ${actor.organizationId}::uuid FOR NO KEY UPDATE`;
+      // Only write when the total changed: an unchanged roll-up must not touch the row (no needless lock or write).
       await tx.$executeRaw`
-        UPDATE tasks SET actual_minutes = (
-          SELECT COALESCE(SUM(duration_minutes), 0)::int FROM time_entries
-          WHERE organization_id = ${actor.organizationId}::uuid AND task_id = ${taskId}::uuid AND status = 'recorded')
-        WHERE id = ${taskId}::uuid AND organization_id = ${actor.organizationId}::uuid`;
+        UPDATE tasks SET actual_minutes = s.total
+        FROM (SELECT COALESCE(SUM(duration_minutes), 0)::int AS total FROM time_entries
+              WHERE organization_id = ${actor.organizationId}::uuid AND task_id = ${taskId}::uuid AND status = 'recorded') s
+        WHERE tasks.id = ${taskId}::uuid AND tasks.organization_id = ${actor.organizationId}::uuid
+          AND tasks.actual_minutes IS DISTINCT FROM s.total`;
     }
   }
 
@@ -595,6 +599,8 @@ export class TimeService {
       await this.lockMember(tx, actor);
       const row = await this.loadOwn(tx, actor, id);
       this.assertEditable(row);
+      // Same gate as a correction: the project must still be visible, writable (not archived) and loggable by the caller.
+      await this.projects.loadWritable(tx, actor, row.projectId, 'timesheet.log');
       const before = snapshot(row);
       const res = await tx.timeEntry.updateMany({
         where: { id, organizationId: actor.organizationId, version: body.expectedVersion },
