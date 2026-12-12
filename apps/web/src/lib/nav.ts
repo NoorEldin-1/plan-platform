@@ -76,6 +76,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'report.read',
   },
   {
+    id: 'workload',
+    icon: 'users',
+    labelKey: 'workload',
+    href: '/workload',
+    group: 'work',
+    order: 45,
+    permission: ['workload.read', 'timesheet.log'],
+  },
+  {
     id: 'reports',
     icon: 'chart',
     labelKey: 'reports',

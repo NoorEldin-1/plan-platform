@@ -7,8 +7,8 @@ import { expectNoSeriousA11yViolations as axe, ready } from '../shell/helpers';
  * /approvals/* against the REAL stack (Keycloak sign-in, web server actions, API with RLS, worker, Postgres,
  * Valkey): nothing is mocked. Runs in the `auth` project; started by `node scripts/e2e-2-10.mjs` on its own ports.
  *
- * Seed: Org A has Owner A (owner: every permission) and Member A (employee: no approval.request/decide).
- * Member A is given the Team Lead role by SQL (what an owner does on the roles screen) to act as the approver, and
+ * Seed: Org A has Owner A (owner: every permission) and Lead A (employee: no approval.request/decide).
+ * Lead A is given the Team Lead role by SQL (what an owner does on the roles screen) to act as the approver, and
  * the grant is removed again at the end. Resources are random UUIDs: no resource module is wired to the engine yet,
  * so the engine accepts any resource id (task completion through the engine belongs to 2.3).
  */
@@ -18,7 +18,7 @@ const MARK = `e2e${Date.now().toString(36)}`;
 const TEMPLATE_KEY = `purchase-${MARK}`;
 const RESOURCE_TYPE = `purchase-${MARK}`;
 const OWNER = 'ownerA@orga.test';
-const MEMBER = 'memberA@orga.test';
+const MEMBER = 'leadA@orga.test'; // dedicated login: this spec toggles its Team Lead role, which must not leak into other specs
 
 test.describe.configure({ mode: 'serial' });
 
@@ -211,13 +211,13 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     await page.getByTestId('template-key').fill(TEMPLATE_KEY);
     await page.getByTestId('template-resource-type').fill(RESOURCE_TYPE);
     await page.getByTestId('step-0-name').fill('QA review');
-    await page.getByTestId('step-0-approver-0-value').selectOption({ label: 'Member A' });
+    await page.getByTestId('step-0-approver-0-value').selectOption({ label: 'Lead A' });
     await page.getByTestId('step-0-due').fill('48');
 
     // Step 2: conditional (only large amounts), parallel, any one of two.
     await page.getByTestId('add-step').click();
     await page.getByTestId('step-1-name').fill('Budget sign-off');
-    await page.getByTestId('step-1-approver-0-value').selectOption({ label: 'Member A' });
+    await page.getByTestId('step-1-approver-0-value').selectOption({ label: 'Lead A' });
     await page.getByTestId('step-1-add-approver').click();
     await page.getByTestId('step-1-approver-1-type').selectOption('role');
     await page.getByTestId('step-1-approver-1-value').selectOption({ label: 'Owner' });
@@ -286,7 +286,7 @@ test.describe('Approvals UI with a real Keycloak session', () => {
   test('flow 2/4: approver requests changes (reason mandatory, keyboard)', async ({ browser }) => {
     const member = await signedIn(browser, MEMBER);
 
-    // 2. Member A sees it in the inbox and requests changes. A reason is mandatory.
+    // 2. Lead A sees it in the inbox and requests changes. A reason is mandatory.
     await member.page.goto('/approvals/inbox');
     await ready(member.page);
     const item = member.page.getByTestId('inbox-item').filter({ hasText: SHORT(resourceA) });
@@ -372,7 +372,7 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     const owner = await signedIn(browser, OWNER);
     const member = await signedIn(browser, MEMBER);
 
-    // 4. Member A approves revision 2 from the request page.
+    // 4. Lead A approves revision 2 from the request page.
     await member.page.goto(`/approvals/requests/${secondRequestId}`);
     await ready(member.page);
     await expect(member.page.getByTestId('decision-panel')).toBeVisible();
@@ -495,13 +495,13 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     // Required fields are checked before anything is sent.
     await dialog.getByRole('button', { name: 'Create delegation' }).click();
     await expect(dialog.getByText('Choose who will act for you.')).toBeVisible();
-    await dialog.getByTestId('delegation-delegate').selectOption({ label: 'Member A' });
+    await dialog.getByTestId('delegation-delegate').selectOption({ label: 'Lead A' });
     const ends = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16);
     await dialog.getByTestId('delegation-ends').fill(ends);
     await dialog.getByRole('button', { name: 'Create delegation' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const row = page.getByTestId('delegation-row').first();
-    await expect(row).toContainText('Member A');
+    await expect(row).toContainText('Lead A');
     await expect(row).toContainText('Active');
     await expectNoSeriousA11yViolations(page);
     await row.getByTestId('revoke-delegation').click();

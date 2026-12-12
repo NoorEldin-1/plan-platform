@@ -1,0 +1,80 @@
+/* Workload (task 3.10). */
+@layer components {
+  .wl-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .wl-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .wl-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin: 0 0 8px;
+  }
+  .wl-summary dt {
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
+  .wl-summary dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .wl-table-wrap {
+    overflow-x: auto;
+  }
+  .wl-table th,
+  .wl-table td {
+    vertical-align: top;
+    text-align: start;
+  }
+  .wl-flags {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .wl-detail {
+    font-weight: 400;
+    margin-block-start: 6px;
+  }
+  .wl-detail summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+}
+@layer components {
+  .wl-list {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .wl-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-inline-size: 420px;
+  }
+  .wl-form fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .wl-check {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+}

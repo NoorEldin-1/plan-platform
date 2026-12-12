@@ -2171,3 +2171,95 @@ model ClientShareRecipient {
   @@index([organizationId, membershipId])
   @@map("client_share_recipients")
 }
+
+// Task 3.10: capacity and workload.
+/// Weekly working pattern in an IANA zone. `days` is validated by the API: [{ weekday, startMinute, endMinute, breakMinutes }].
+model WorkSchedule {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  timeZone       String   @map("time_zone")
+  days           Json     @default("[]")
+  isDefault      Boolean  @default(false) @map("is_default")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("work_schedules")
+}
+
+/// A member works to `scheduleId` from `effectiveFrom` until the next assignment.
+model ScheduleAssignment {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  membershipId          String   @map("membership_id") @db.Uuid
+  scheduleId            String   @map("schedule_id") @db.Uuid
+  effectiveFrom         DateTime @map("effective_from") @db.Date
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, membershipId, effectiveFrom], map: "schedule_assignments_member_from_key")
+  @@index([organizationId, scheduleId], map: "schedule_assignments_schedule_idx")
+  @@map("schedule_assignments")
+}
+
+model Holiday {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  scheduleId            String?  @map("schedule_id") @db.Uuid
+  holidayDate           DateTime @map("holiday_date") @db.Date
+  name                  String
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, holidayDate], map: "holidays_date_idx")
+  @@map("holidays")
+}
+
+model LeaveEntry {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  membershipId          String    @map("membership_id") @db.Uuid
+  startDate             DateTime  @map("start_date") @db.Date
+  endDate               DateTime  @map("end_date") @db.Date
+  kind                  String
+  minutesPerDay         Int?      @map("minutes_per_day")
+  note                  String?
+  status                String    @default("approved")
+  source                String    @default("recorded")
+  approvalRequestId     String?   @map("approval_request_id") @db.Uuid
+  decidedAt             DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote          String?   @map("decision_note")
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, membershipId, startDate, endDate], map: "leave_entries_member_range_idx")
+  @@map("leave_entries")
+}
+
+model Allocation {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  membershipId          String   @map("membership_id") @db.Uuid
+  projectId             String   @map("project_id") @db.Uuid
+  startDate             DateTime @map("start_date") @db.Date
+  endDate               DateTime @map("end_date") @db.Date
+  unit                  String
+  amount                Int
+  note                  String?
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, membershipId, startDate, endDate], map: "allocations_member_range_idx")
+  @@index([organizationId, projectId], map: "allocations_project_idx")
+  @@map("allocations")
+}

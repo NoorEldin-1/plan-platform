@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { TransitionLink } from '../../lib/view-transitions';
 
-export type MyTab = 'tasks' | 'calendar' | 'approvals' | 'time' | 'timesheets';
+export type MyTab = 'tasks' | 'calendar' | 'approvals' | 'time' | 'timesheets' | 'leave';
 
 /** Section tabs of "My workspace" (reference `.subnav`). */
 export function MyTabs({ tabs }: { tabs: MyTab[] }) {

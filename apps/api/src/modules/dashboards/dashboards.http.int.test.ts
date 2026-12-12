@@ -185,6 +185,7 @@ describe('access', () => {
     expect(dash.metrics.workload).toMatchObject({
       assignedMinutes: 0,
       availableMinutes: null,
+      utilizationBp: null,
       capacity: 'unavailable',
     });
     expect(dash.metrics.marketing).toEqual({ available: false, reason: 'studio_not_enabled' });
@@ -515,15 +516,62 @@ describe('metrics over a seeded portfolio [p.10, p.4]', () => {
     });
   });
 
-  it('reports assigned effort and states that capacity is unavailable', async () => {
-    const dash = await get(w.exec);
-    // Open leaf tasks with an assignee: t2 (120) and t3 (60).
-    expect(dash.metrics.workload).toEqual({
-      assignedMinutes: 180,
-      assignedTasks: 2,
-      unestimatedTasks: 0,
-      availableMinutes: null,
+  it('reports assigned effort against available time, and zero capacity as unavailable', async () => {
+    // Open leaf tasks with an assignee: t2 (120) and t3 (60), both held by the project manager.
+    const assigned = { assignedMinutes: 180, assignedTasks: 2, unestimatedTasks: 0 };
+    // No work schedule yet: nothing is available, the state is explicit and there is no ratio.
+    expect((await get(w.exec)).metrics.workload).toEqual({
+      ...assigned,
+      availableMinutes: 0,
+      utilizationBp: null,
       capacity: 'unavailable',
+    });
+    // Monday-Friday 09:00-17:00 with a 60 minute break (UTC) = 420 minutes a working day, over the 30 day period.
+    const sched = await w.owner.post('capacity/schedules', {
+      name: 'Dashboard office',
+      timeZone: 'UTC',
+      isDefault: true,
+      days: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        startMinute: 540,
+        endMinute: 1020,
+        breakMinutes: 60,
+      })),
+    });
+    expect(sched.status, sched.text).toBe(201);
+    const days = Array.from({ length: 30 }, (_, i) => d(i - 29));
+    const weekday = (day: string): boolean => {
+      const n = new Date(`${day}T00:00:00Z`).getUTCDay();
+      return n >= 1 && n <= 5;
+    };
+    const working = days.filter(weekday);
+    expect((await get(w.exec)).metrics.workload).toEqual({
+      ...assigned,
+      availableMinutes: working.length * 420,
+      utilizationBp: Math.floor(
+        (2 * 180 * 10_000 + working.length * 420) / (2 * working.length * 420),
+      ),
+      capacity: 'available',
+    });
+    // A holiday on the latest working day and a leave day for the project manager both come off the total.
+    const last = working.at(-1) as string;
+    const prev = working.at(-2) as string;
+    expect((await w.owner.post('capacity/holidays', { date: last, name: 'Holiday' })).status).toBe(
+      201,
+    );
+    const leave = await w.owner.post('capacity/leave', {
+      membershipId: w.pmMember.membershipId,
+      startDate: prev,
+      endDate: prev,
+      kind: 'annual',
+    });
+    expect(leave.status, leave.text).toBe(201);
+    const available = (working.length - 2) * 420;
+    expect((await get(w.exec)).metrics.workload).toEqual({
+      ...assigned,
+      availableMinutes: available,
+      utilizationBp: Math.floor((2 * 180 * 10_000 + available) / (2 * available)),
+      capacity: 'available',
     });
   });
 

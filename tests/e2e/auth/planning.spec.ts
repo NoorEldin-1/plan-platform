@@ -14,7 +14,7 @@ const POSTGRES_CONTAINER = process.env.E2E_POSTGRES_CONTAINER ?? 'plan-postgres-
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const PASSWORD = 'Passw0rd!';
 const OWNER = 'ownerA@orga.test';
-const MEMBER = 'memberA@orga.test';
+const MEMBER = 'approverA@orga.test'; // dedicated login: this spec grants it roles, which must not leak into other specs
 const MARK = Date.now().toString(36).toUpperCase().slice(-4);
 const PROJECT_CODE = `P${MARK}`;
 
@@ -163,7 +163,7 @@ test.beforeAll(() => {
   for (const title of ['Design homepage', 'Build homepage', 'Write copy', 'Launch checklist']) {
     insertTask(title, owner);
   }
-  // Member A acts as the change-request approver (the seeded template routes to the executive role).
+  // Approver A acts as the change-request approver (the seeded template routes to the executive role).
   setRole(MEMBER, 'executive', true);
 });
 
@@ -429,7 +429,7 @@ test.describe('Change requests and budget', () => {
     expect(href).toMatch(/^\/approvals\/requests\/[0-9a-f-]{36}$/);
     requestIds.push(href!.split('/').pop()!);
 
-    // The requester cannot approve their own request; Member A (executive) does.
+    // The requester cannot approve their own request; Approver A (executive) does.
     const member = await session(browser, MEMBER);
     await member.page.goto(href!);
     await ready(member.page);

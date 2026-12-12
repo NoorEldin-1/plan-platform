@@ -1275,6 +1275,75 @@ erDiagram
   }
 ```
 
+## Capacity and workload (3.10)
+
+```mermaid
+erDiagram
+  work_schedules {
+    uuid id PK
+    uuid organization_id
+    text name
+    text time_zone
+    jsonb days
+    boolean is_default
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  schedule_assignments {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    uuid schedule_id
+    date effective_from
+    uuid created_by_membership_id
+    timestamptz created_at
+  }
+  holidays {
+    uuid id PK
+    uuid organization_id
+    uuid schedule_id "nullable"
+    date holiday_date
+    text name
+    uuid created_by_membership_id
+    timestamptz created_at
+  }
+  leave_entries {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    date start_date
+    date end_date
+    text kind
+    int minutes_per_day "nullable"
+    text note "nullable"
+    text status
+    text source
+    uuid approval_request_id "nullable"
+    timestamptz decided_at "nullable"
+    text decision_note "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  allocations {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    uuid project_id
+    date start_date
+    date end_date
+    text unit
+    int amount
+    text note "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

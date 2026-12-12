@@ -289,7 +289,22 @@ export async function ExecutiveDashboardView({
               {t('metrics.workload.unestimated', { count: f.num(m.workload.unestimatedTasks) })}
             </Badge>
           ) : null}
-          <span className="muted">{t('metrics.workload.capacityUnavailable')}</span>
+          {m.workload.capacity === 'available' && m.workload.availableMinutes !== null ? (
+            <span className="muted" data-testid="workload-capacity">
+              {t('metrics.workload.capacityAvailable', {
+                h: f.num(Math.floor(m.workload.availableMinutes / 60)),
+                m: f.num(m.workload.availableMinutes % 60),
+                pct: f.num((m.workload.utilizationBp ?? 0) / 100, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              })}
+            </span>
+          ) : (
+            <span className="muted" data-testid="workload-capacity">
+              {t('metrics.workload.capacityUnavailable')}
+            </span>
+          )}
         </Metric>
       </div>
 
