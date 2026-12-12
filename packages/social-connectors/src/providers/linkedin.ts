@@ -18,7 +18,8 @@ import {
 } from './common.js';
 
 const API = 'https://api.linkedin.com';
-const VERSION = '202411';
+/** LinkedIn supports each monthly version for about a year: override with SOCIAL_LINKEDIN_API_VERSION. */
+export const DEFAULT_LINKEDIN_VERSION = '202601';
 
 /** LinkedIn text uses a reserved-character markup; unescaped characters truncate the post. */
 export function escapeLinkedInText(s: string): string {
@@ -44,7 +45,7 @@ export class LinkedInAdapter extends RealAdapter {
 
   private rest(token: string, extra: Record<string, string> = {}): Record<string, string> {
     return this.bearer(token, {
-      'linkedin-version': VERSION,
+      'linkedin-version': this.opts.extra?.apiVersion ?? DEFAULT_LINKEDIN_VERSION,
       'x-restli-protocol-version': '2.0.0',
       ...extra,
     });
@@ -105,54 +106,69 @@ export class LinkedInAdapter extends RealAdapter {
     const url = str(init.json?.value?.uploadUrl);
     const urn = str(init.json?.value?.image);
     if (!url || !urn) throw new Error('bad upload init');
-    const bytes = await ctx.http.download(m.url);
-    await ctx.step(url, {
-      method: 'PUT',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
-      body: asBody(bytes),
-    });
+    const bytes = await ctx.http.download(m.url, m.sizeBytes);
+    await ctx.step(
+      url,
+      {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
+        body: asBody(bytes),
+      },
+      undefined,
+      true,
+    );
     return urn;
   }
 
   private async uploadVideo(ctx: PublishCtx, token: string, owner: string, m: MediaRef) {
-    const bytes = await ctx.http.download(m.url);
-    const init = await ctx.step(`${API}/rest/videos?action=initializeUpload`, {
-      method: 'POST',
-      headers: this.rest(token, { 'content-type': 'application/json' }),
-      body: JSON.stringify({
-        initializeUploadRequest: {
-          owner,
-          fileSizeBytes: bytes.byteLength,
-          uploadCaptions: false,
-          uploadThumbnail: false,
-        },
-      }),
-    });
-    const urn = str(init.json?.value?.video);
-    const token2 =
-      typeof init.json?.value?.uploadToken === 'string' ? init.json.value.uploadToken : '';
-    const parts: { uploadUrl: string; firstByte: number; lastByte: number }[] =
-      init.json?.value?.uploadInstructions ?? [];
-    if (!urn || parts.length === 0) throw new Error('bad upload init');
-    const etags: string[] = [];
-    for (const p of parts) {
-      const up = await ctx.step(p.uploadUrl, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/octet-stream' },
-        body: asBody(bytes.subarray(p.firstByte, p.lastByte + 1)),
+    const source = await ctx.http.open(m.url, m.sizeBytes);
+    try {
+      const init = await ctx.step(`${API}/rest/videos?action=initializeUpload`, {
+        method: 'POST',
+        headers: this.rest(token, { 'content-type': 'application/json' }),
+        body: JSON.stringify({
+          initializeUploadRequest: {
+            owner,
+            fileSizeBytes: source.size,
+            uploadCaptions: false,
+            uploadThumbnail: false,
+          },
+        }),
       });
-      const etag = up.headers.get('etag');
-      if (!etag) throw new Error('missing etag');
-      etags.push(etag);
+      const urn = str(init.json?.value?.video);
+      const uploadToken =
+        typeof init.json?.value?.uploadToken === 'string' ? init.json.value.uploadToken : '';
+      const parts: { uploadUrl: string; firstByte: number; lastByte: number }[] =
+        init.json?.value?.uploadInstructions ?? [];
+      if (!urn || parts.length === 0) throw new Error('bad upload init');
+      const etags: string[] = [];
+      for (const p of parts) {
+        const chunk = await source.take(p.lastByte - p.firstByte + 1);
+        const up = await ctx.step(
+          p.uploadUrl,
+          {
+            method: 'PUT',
+            headers: { 'content-type': 'application/octet-stream' },
+            body: asBody(chunk),
+          },
+          undefined,
+          true,
+        );
+        const etag = up.headers.get('etag');
+        if (!etag) throw new Error('missing etag');
+        etags.push(etag);
+      }
+      await ctx.step(`${API}/rest/videos?action=finalizeUpload`, {
+        method: 'POST',
+        headers: this.rest(token, { 'content-type': 'application/json' }),
+        body: JSON.stringify({
+          finalizeUploadRequest: { video: urn, uploadToken, uploadedPartIds: etags },
+        }),
+      });
+      return urn;
+    } finally {
+      await source.close();
     }
-    await ctx.step(`${API}/rest/videos?action=finalizeUpload`, {
-      method: 'POST',
-      headers: this.rest(token, { 'content-type': 'application/json' }),
-      body: JSON.stringify({
-        finalizeUploadRequest: { video: urn, uploadToken: token2, uploadedPartIds: etags },
-      }),
-    });
-    return urn;
   }
 
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {

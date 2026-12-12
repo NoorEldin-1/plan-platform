@@ -48,6 +48,7 @@ export class FakeNet {
     if (reply.network) throw new TypeError('fetch failed');
     const h = new Headers(reply.headers);
     if (reply.json !== undefined) h.set('content-type', 'application/json');
+    if (reply.bytes) h.set('content-length', String(reply.bytes.byteLength));
     const body = reply.bytes ?? (reply.json !== undefined ? JSON.stringify(reply.json) : null);
     return new Response(body as ConstructorParameters<typeof Response>[0], {
       status: reply.status ?? 200,

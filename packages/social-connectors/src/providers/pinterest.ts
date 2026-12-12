@@ -9,7 +9,14 @@ import type {
   TokenSet,
   ValidationResult,
 } from '../types.js';
-import { RealAdapter, baseValidation, result, str, type OAuthSpec } from './common.js';
+import {
+  TargetSelectionError,
+  RealAdapter,
+  baseValidation,
+  result,
+  str,
+  type OAuthSpec,
+} from './common.js';
 
 /**
  * Pinterest API v5. New apps start with Trial access, which only works against the sandbox host: set
@@ -49,6 +56,10 @@ export class PinterestAdapter extends RealAdapter {
     const r = await this.api(`${this.base}/user_account`, {
       headers: this.bearer(tokens.accessToken),
     });
+    const boardId = await this.boardId((u) =>
+      this.api(u, { headers: this.bearer(tokens.accessToken) }),
+    );
+    if (!boardId) throw new ProviderError('invalid', 'The account has no board to pin to');
     const username = str(r.json?.username);
     if (!username) throw new ProviderError('invalid', 'The provider identity could not be read');
     return {
@@ -88,15 +99,24 @@ export class PinterestAdapter extends RealAdapter {
     return result(issues);
   }
 
+  /** The one board of the account, or the configured one. Several boards and no configured one is an error. */
+  private async boardId(
+    get: (url: string) => Promise<{ json?: { items?: { id?: string }[]; bookmark?: string } }>,
+  ): Promise<string | undefined> {
+    const fixed = this.opts.extra?.boardId;
+    if (fixed) return fixed;
+    const boards = await get(`${this.base}/boards?page_size=2`);
+    const items: { id?: string }[] = boards.json?.items ?? [];
+    if (items.length > 1 || str(boards.json?.bookmark)) throw new TargetSelectionError('board');
+    return str(items[0]?.id);
+  }
+
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {
     return this.publishRun(async (ctx) => {
       const m = req.media[0];
       if (!m) throw new Error('no media');
-      // The pin goes to the account's first board (board selection is a follow-up).
-      const boards = await ctx.step(`${this.base}/boards?page_size=1`, {
-        headers: this.bearer(accessToken),
-      });
-      const boardId = str(boards.json?.items?.[0]?.id);
+      // A single board, or the one fixed by SOCIAL_PINTEREST_BOARD_ID: never a guess.
+      const boardId = await this.boardId((u) => ctx.step(u, { headers: this.bearer(accessToken) }));
       if (!boardId)
         return { status: 'invalid_content', code: 'no_board', message: 'The account has no board' };
       const title = (req.text.split('\n')[0] ?? '').slice(0, 100);
@@ -104,6 +124,12 @@ export class PinterestAdapter extends RealAdapter {
       if (m.kind === 'image') {
         source = { source_type: 'image_url', url: m.url };
       } else {
+        if (!this.opts.extra?.videoCoverUrl)
+          return {
+            status: 'invalid_content',
+            code: 'video_cover_required',
+            message: 'Video pins need a cover image',
+          };
         const reg = await ctx.step(
           `${this.base}/media`,
           this.json(accessToken, { media_type: 'video' }),
@@ -111,12 +137,12 @@ export class PinterestAdapter extends RealAdapter {
         const mediaId = str(reg.json?.media_id);
         const url = str(reg.json?.upload_url);
         if (!mediaId || !url) throw new Error('bad media registration');
-        const bytes = await ctx.http.download(m.url);
+        const bytes = await ctx.http.download(m.url, m.sizeBytes);
         const form = new FormData();
         for (const [k, v] of Object.entries(reg.json?.upload_parameters ?? {}))
           form.set(k, String(v));
         form.set('file', asBlob(bytes));
-        await ctx.step(url, { method: 'POST', body: form });
+        await ctx.step(url, { method: 'POST', body: form }, undefined, true);
         let status = 'registered';
         for (let i = 0; i < 5 && status !== 'succeeded'; i += 1) {
           const st = await ctx.step(`${this.base}/media/${mediaId}`, {
@@ -165,7 +191,11 @@ export class PinterestAdapter extends RealAdapter {
   }
 
   override async fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>> {
-    const q = new URLSearchParams({ page_size: '25', ...(cursor ? { bookmark: cursor } : {}) });
+    const q = new URLSearchParams({
+      page_size: '25',
+      pin_metrics: 'true',
+      ...(cursor ? { bookmark: cursor } : {}),
+    });
     const r = await this.api(`${this.base}/pins?${q}`, { headers: this.bearer(accessToken) });
     const at = new Date().toISOString();
     const items: MetricPoint[] = [];

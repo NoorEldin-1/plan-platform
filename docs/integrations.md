@@ -36,14 +36,24 @@ Error classes: 401 or the provider's invalid-token code maps to revoked, 429 or 
 
 Verified so far for every provider below: request shapes and error mapping against the test double only. Not verified: everything against the live provider, app review, and real media limits.
 
-- Facebook: Graph API v21.0, Pages only. Extra config none. Needs app review for `pages_manage_posts`, `pages_read_engagement`, `pages_messaging`, `read_insights`. Connects the first Page granted. Publishes text, photo(s), one video by URL. Metrics and comments read implemented.
+- Facebook: Graph API v21.0, Pages only. Extra config none. Needs app review for `pages_manage_posts`, `pages_read_engagement`, `pages_messaging`, `read_insights`. Connect requires exactly one Page. Publishes text, photo(s), one video by URL. Metrics and comments read implemented.
 - Instagram: Instagram API with Instagram Login, business and creator accounts. Needs `instagram_business_*` scopes approved. Single image or Reel per post (no carousel). Videos return pending and are published by reconcile once the container is FINISHED. Metrics and comments read implemented. Token is a 60-day token refreshed with itself.
 - LinkedIn: Posts API (`Linkedin-Version 202411`), member profiles only. Needs the "Share on LinkedIn" product (`w_member_social`). Organization pages need Community Management access and an org picker (not built). Text, images (multi-image), video (multi-part upload). Refresh tokens exist only for approved partners.
 - TikTok: Content Posting API, Direct Post by URL, video only. Needs `video.publish` approved and the media domain verified. Until the app is audited posts must be private: `SOCIAL_TIKTOK_PRIVACY_LEVEL` defaults to `SELF_ONLY`. Publish returns pending, reconcile reads the status endpoint.
 - X: API v2, OAuth 2.0 PKCE with rotating refresh tokens. Needs a paid API tier with write access (402 is mapped to rate_limited). Text, up to 4 images, one video (chunked, bounded processing wait). Metrics read implemented.
 - YouTube: Data API v3 resumable upload, video only. The API project must pass the audit, otherwise uploads are locked private: `SOCIAL_YOUTUBE_PRIVACY_STATUS` defaults to `private`. One upload costs 1600 quota units of the daily 10000. The first line of the text is the title. Metrics and comments read implemented.
 - Threads: Threads API, text, one image or video. Media posts return pending and are published by reconcile. Needs `threads_content_publish` approved. Metrics read implemented.
-- Pinterest: API v5, one image or video pin to the account's first board. New apps have Trial access, which only works on the sandbox: set `SOCIAL_PINTEREST_BASE_URL=https://api-sandbox.pinterest.com/v5`. Video pins also need `SOCIAL_PINTEREST_VIDEO_COVER_URL`. Pinterest has no revoke endpoint, so disconnect is local. Metrics read implemented.
-- Google Business Profile: local posts (text, optional photo) on the first location of the Google account. Requires an approved Business Profile API project. `SOCIAL_GOOGLE_BUSINESS_LANGUAGE_CODE` sets the post language (default `en`).
+- Pinterest: API v5, one image or video pin to the account's single board. New apps have Trial access, which only works on the sandbox: set `SOCIAL_PINTEREST_BASE_URL=https://api-sandbox.pinterest.com/v5`. Video pins also need `SOCIAL_PINTEREST_VIDEO_COVER_URL`. Pinterest has no revoke endpoint, so disconnect is local. Metrics read implemented.
+- Google Business Profile: local posts (text, optional photo) on the single location of the Google account. Requires an approved Business Profile API project. `SOCIAL_GOOGLE_BUSINESS_LANGUAGE_CODE` sets the post language (default `en`).
 
-Known gaps, deliberately left for the live-check phase: Facebook Page and Google location selection, LinkedIn organizations, Instagram carousels, inbox/messages for providers other than Facebook, Instagram and YouTube, webhooks (R9).
+Common optional settings for every provider: `SOCIAL_<PROVIDER>_MAX_MEDIA_BYTES` (default 1 GiB) and `SOCIAL_<PROVIDER>_UPLOAD_TIMEOUT_MS` (default 10 minutes per upload call; ordinary calls use 15 s). Large videos are streamed (never fully buffered) for YouTube, LinkedIn, TikTok and X. Pinterest video and all images are buffered in memory.
+
+API versions are configurable: `SOCIAL_FACEBOOK_API_VERSION` and `SOCIAL_INSTAGRAM_API_VERSION` (default `v24.0`), `SOCIAL_THREADS_API_VERSION` (`v1.0`), `SOCIAL_LINKEDIN_API_VERSION` (monthly `YYYYMM`, default `202601`; LinkedIn drops versions after about a year). Check these defaults at activation time, they were not checked against the live providers.
+
+Target selection: a grant must cover exactly one Facebook Page, Google Business account and location, or Pinterest board (or set `SOCIAL_PINTEREST_BOARD_ID`). Otherwise connect fails with `target_selection_required`. The full picker UI is out of scope.
+
+TikTok: the file is uploaded in 10 MB chunks (FILE_UPLOAD) by default. `PULL_FROM_URL` is used only when the media URL starts with `SOCIAL_TIKTOK_VERIFIED_URL_PREFIX` (a URL prefix verified with TikTok). YouTube: `SOCIAL_YOUTUBE_UPLOAD_CHUNK_BYTES` sets the resumable chunk size (default 8 MiB, multiple of 256 KiB); after a failed chunk the upload session is queried before the result is called uncertain.
+
+A 5xx after the create call is always `uncertain`, never retried blindly. When an Instagram or Threads container is found already published, reconcile returns published with the container id as the post id (the media id cannot be recovered from the container).
+
+Known gaps, deliberately left for the live-check phase: LinkedIn organizations, Instagram carousels, inbox/messages for providers other than Facebook, Instagram and YouTube, webhooks (R9).

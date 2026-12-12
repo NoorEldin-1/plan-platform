@@ -24,6 +24,10 @@ export interface RealProviderOptions {
   fetchImpl?: typeof fetch;
   /** Per-request timeout. A timeout after the final publish call left is an uncertain result. */
   timeoutMs?: number;
+  /** Timeout for one upload call (a media chunk or whole-file PUT). Defaults to 10 minutes. */
+  uploadTimeoutMs?: number;
+  /** Largest media file the adapter will transfer. Defaults to 1 GiB. */
+  maxMediaBytes?: number;
   /** Test double hook for polling waits. */
   sleep?: (ms: number) => Promise<void>;
   /** Provider specific, e.g. TikTok `privacyLevel`, YouTube `privacyStatus`, Pinterest sandbox base URL. */
@@ -46,16 +50,74 @@ export interface HttpResult {
   json: any;
 }
 
+export class MediaReadError extends ProviderError {
+  constructor() {
+    super('transient', 'The media could not be read from its source');
+  }
+}
+
+/** Forward-only reader over a media download: bytes are never buffered beyond what `take` asks for. */
+export class ByteSource {
+  private pending: Uint8Array[] = [];
+  private pendingLen = 0;
+  constructor(
+    readonly size: number,
+    private readonly reader: ReadableStreamDefaultReader<Uint8Array>,
+  ) {}
+
+  /** Up to `n` bytes (fewer only at the end of the file). */
+  async take(n: number): Promise<Uint8Array> {
+    while (this.pendingLen < n) {
+      let r: Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>['read']>>;
+      try {
+        r = await this.reader.read();
+      } catch {
+        throw new MediaReadError();
+      }
+      if (r.done) break;
+      this.pending.push(r.value);
+      this.pendingLen += r.value.byteLength;
+    }
+    const out = new Uint8Array(Math.min(n, this.pendingLen));
+    let off = 0;
+    while (off < out.byteLength) {
+      const head = this.pending[0]!;
+      const need = out.byteLength - off;
+      if (head.byteLength <= need) {
+        out.set(head, off);
+        off += head.byteLength;
+        this.pending.shift();
+      } else {
+        out.set(head.subarray(0, need), off);
+        this.pending[0] = head.subarray(need);
+        off += need;
+      }
+    }
+    this.pendingLen -= out.byteLength;
+    return out;
+  }
+
+  async close(): Promise<void> {
+    await this.reader.cancel().catch(() => undefined);
+  }
+}
+
 export class Http {
   constructor(
     private readonly doFetch: typeof fetch,
     private readonly timeoutMs: number,
+    private readonly uploadTimeoutMs = 600_000,
+    readonly maxMediaBytes = 1024 ** 3,
   ) {}
 
-  async send(url: string, init: RequestInit = {}): Promise<HttpResult> {
+  /** `timeoutMs` overrides the default for uploads. */
+  async send(url: string, init: RequestInit = {}, timeoutMs?: number): Promise<HttpResult> {
     let res: Response;
     try {
-      res = await this.doFetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
+      res = await this.doFetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs ?? this.timeoutMs),
+      });
     } catch {
       throw new NetworkError();
     }
@@ -74,7 +136,15 @@ export class Http {
     return { status: res.status, ok: res.ok, headers: res.headers, text, json };
   }
 
-  async download(url: string): Promise<Uint8Array> {
+  /** Upload call with the (long) upload timeout. */
+  upload(url: string, init: RequestInit = {}): Promise<HttpResult> {
+    return this.send(url, init, this.uploadTimeoutMs);
+  }
+
+  private async fetchMedia(
+    url: string,
+    sizeHint?: number,
+  ): Promise<{ res: Response; size: number }> {
     let u: URL;
     try {
       u = new URL(url);
@@ -85,18 +155,44 @@ export class Http {
       throw new ProviderError('invalid', 'The media URL must be http(s)');
     let res: Response;
     try {
-      res = await this.doFetch(url, { signal: AbortSignal.timeout(this.timeoutMs * 6) });
+      res = await this.doFetch(url, { signal: AbortSignal.timeout(this.uploadTimeoutMs) });
     } catch {
-      throw new NetworkError();
+      throw new MediaReadError();
     }
     if (res.status >= 500 || res.status === 408 || res.status === 429)
       throw new ProviderError('transient', `The media host answered ${res.status}`);
     if (!res.ok) throw new ProviderError('invalid', `The media could not be read (${res.status})`);
-    try {
-      return new Uint8Array(await res.arrayBuffer());
-    } catch {
-      throw new NetworkError();
+    const len = Number(res.headers.get('content-length'));
+    const size = Number.isFinite(len) && len > 0 ? len : (sizeHint ?? 0);
+    if (size > this.maxMediaBytes) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new ProviderError('invalid', `The media exceeds the ${this.maxMediaBytes} byte limit`);
     }
+    return { res, size };
+  }
+
+  /** Small media (images) held in memory. */
+  async download(url: string, sizeHint?: number): Promise<Uint8Array> {
+    const { res } = await this.fetchMedia(url, sizeHint);
+    try {
+      const b = new Uint8Array(await res.arrayBuffer());
+      if (b.byteLength > this.maxMediaBytes)
+        throw new ProviderError('invalid', 'The media exceeds the size limit');
+      return b;
+    } catch (e) {
+      if (e instanceof ProviderError) throw e;
+      throw new MediaReadError();
+    }
+  }
+
+  /** Large media streamed through {@link ByteSource}. Needs a known size (Content-Length or the media record). */
+  async open(url: string, sizeHint?: number): Promise<ByteSource> {
+    const { res, size } = await this.fetchMedia(url, sizeHint);
+    if (!res.body || size <= 0) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new ProviderError('invalid', 'The media size is unknown');
+    }
+    return new ByteSource(size, res.body.getReader());
   }
 }
 
@@ -142,6 +238,16 @@ export function errorMessage(r: HttpResult): string {
   return typeof m === 'string' && m ? m.slice(0, 300) : 'Rejected by the provider';
 }
 
+/** The grant covers several Pages/locations/boards and nothing says which one the connection is for. */
+export class TargetSelectionError extends ProviderError {
+  constructor(what: string) {
+    super(
+      'invalid',
+      `target_selection_required: the grant covers more than one ${what}; grant exactly one`,
+    );
+  }
+}
+
 /** Thrown inside a publish flow to stop it with a classified outcome. */
 class Abort extends Error {
   constructor(readonly outcome: PublishOutcome) {
@@ -182,6 +288,8 @@ export class PublishCtx {
           ? { status: 'uncertain' }
           : { status: 'transient_failure', code: `http_${r.status}` };
       default: {
+        // A 5xx after the create call left may still have created the post: never retry blindly.
+        if (isFinal) return { status: 'uncertain' };
         const hintMs = retryAfterMs(r, 0);
         return {
           status: 'transient_failure',
@@ -192,18 +300,33 @@ export class PublishCtx {
     }
   }
 
+  /** Stops the flow with the classified outcome of a failed final-phase response. */
+  fail(r: HttpResult, hint?: FailureHint): never {
+    throw new Abort(this.outcome(r, true, hint));
+  }
+
   /** A repeatable call. Non-2xx stops the flow. */
-  async step(url: string, init: RequestInit = {}, hint?: FailureHint): Promise<HttpResult> {
-    const r = await this.http.send(url, init);
+  async step(
+    url: string,
+    init: RequestInit = {},
+    hint?: FailureHint,
+    upload = false,
+  ): Promise<HttpResult> {
+    const r = await (upload ? this.http.upload(url, init) : this.http.send(url, init));
     if (!r.ok) throw new Abort(this.outcome(r, false, hint));
     return r;
   }
 
   /** The call that creates the post (or the job that will). */
-  async final(url: string, init: RequestInit = {}, hint?: FailureHint): Promise<HttpResult> {
+  async final(
+    url: string,
+    init: RequestInit = {},
+    hint?: FailureHint,
+    opts: { upload?: boolean; okStatuses?: number[] } = {},
+  ): Promise<HttpResult> {
     this.sent = true;
-    const r = await this.http.send(url, init);
-    if (!r.ok) throw new Abort(this.outcome(r, true, hint));
+    const r = await (opts.upload ? this.http.upload(url, init) : this.http.send(url, init));
+    if (!r.ok && !opts.okStatuses?.includes(r.status)) throw new Abort(this.outcome(r, true, hint));
     return r;
   }
 
@@ -222,6 +345,8 @@ export class PublishCtx {
         return ctx.sent
           ? { status: 'uncertain' }
           : { status: 'transient_failure', code: 'network' };
+      if (e instanceof TargetSelectionError)
+        return { status: 'invalid_content', code: 'target_selection_required', message: e.message };
       if (e instanceof ProviderError) {
         if (e.kind === 'invalid')
           return { status: 'invalid_content', code: 'media_unreadable', message: e.message };
@@ -265,7 +390,12 @@ export abstract class RealAdapter implements ProviderAdapter {
   constructor(protected readonly opts: RealProviderOptions) {
     if (!opts.clientId || !opts.clientSecret)
       throw new Error('clientId and clientSecret are required');
-    this.http = new Http(opts.fetchImpl ?? fetch, opts.timeoutMs ?? 15_000);
+    this.http = new Http(
+      opts.fetchImpl ?? fetch,
+      opts.timeoutMs ?? 15_000,
+      opts.uploadTimeoutMs,
+      opts.maxMediaBytes,
+    );
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 

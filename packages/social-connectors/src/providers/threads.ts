@@ -11,7 +11,8 @@ import type {
 import { baseValidation, result, str, type OAuthSpec } from './common.js';
 import { LongLivedGraphAdapter } from './meta.js';
 
-const G = 'https://graph.threads.net/v1.0';
+/** Override with SOCIAL_THREADS_API_VERSION. */
+export const DEFAULT_THREADS_VERSION = 'v1.0';
 
 /** Threads profiles via the Threads API (create container, then publish). */
 export class ThreadsAdapter extends LongLivedGraphAdapter {
@@ -36,8 +37,14 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
   protected readonly exchangeGrant = 'th_exchange_token';
   protected readonly refreshGrant = 'th_refresh_token';
 
+  private get g(): string {
+    return `https://graph.threads.net/${this.opts.extra?.apiVersion ?? DEFAULT_THREADS_VERSION}`;
+  }
+
   protected async identityOf(token: string): Promise<ProviderIdentity> {
-    const r = await this.api(`${G}/me?fields=id,username,name`, { headers: this.bearer(token) });
+    const r = await this.api(`${this.g}/me?fields=id,username,name`, {
+      headers: this.bearer(token),
+    });
     const id = r.json?.id ? String(r.json.id) : undefined;
     if (!id) throw new ProviderError('invalid', 'The provider identity could not be read');
     return {
@@ -60,7 +67,7 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
 
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {
     return this.publishRun(async (ctx) => {
-      const me = await ctx.step(`${G}/me?fields=id`, { headers: this.bearer(accessToken) });
+      const me = await ctx.step(`${this.g}/me?fields=id`, { headers: this.bearer(accessToken) });
       const user = str(me.json?.id);
       if (!user) throw new Error('no user id');
       const m = req.media[0];
@@ -69,13 +76,13 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
           ? { media_type: 'VIDEO', video_url: m.url, text: req.text }
           : { media_type: 'IMAGE', image_url: m.url, text: req.text }
         : { media_type: 'TEXT', text: req.text };
-      const c = await ctx.step(`${G}/${user}/threads`, this.json(accessToken, body));
+      const c = await ctx.step(`${this.g}/${user}/threads`, this.json(accessToken, body));
       const cid = str(c.json?.id);
       if (!cid) throw new Error('no container id');
       // Media containers need processing time; publishing then happens from reconcile.
       if (m) return { status: 'pending', providerJobId: cid };
       const done = await ctx.final(
-        `${G}/${user}/threads_publish`,
+        `${this.g}/${user}/threads_publish`,
         this.json(accessToken, { creation_id: cid }),
       );
       const id = str(done.json?.id);
@@ -91,7 +98,7 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
     if (!input.providerJobId) return { status: 'unknown' };
     const jobId = input.providerJobId;
     try {
-      const st = await this.http.send(`${G}/${encodeURIComponent(jobId)}?fields=status`, {
+      const st = await this.http.send(`${this.g}/${encodeURIComponent(jobId)}?fields=status`, {
         headers: this.bearer(accessToken),
       });
       if (st.status === 401) return { status: 'revoked' };
@@ -99,12 +106,15 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
       const s = st.json?.status;
       if (s === 'IN_PROGRESS') return { status: 'pending', providerJobId: jobId };
       if (s === 'ERROR' || s === 'EXPIRED') return { status: 'not_found' };
+      if (s === 'PUBLISHED') return { status: 'published', providerPostId: jobId };
       if (s !== 'FINISHED') return { status: 'unknown' };
-      const me = await this.http.send(`${G}/me?fields=id`, { headers: this.bearer(accessToken) });
+      const me = await this.http.send(`${this.g}/me?fields=id`, {
+        headers: this.bearer(accessToken),
+      });
       const user = str(me.json?.id);
       if (!me.ok || !user) return { status: 'unknown' };
       const pub = await this.http.send(
-        `${G}/${user}/threads_publish`,
+        `${this.g}/${user}/threads_publish`,
         this.json(accessToken, { creation_id: jobId }),
       );
       if (pub.status === 401) return { status: 'revoked' };
@@ -121,12 +131,12 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
       limit: '25',
       ...(cursor ? { after: cursor } : {}),
     });
-    const list = await this.api(`${G}/me/threads?${q}`, { headers: this.bearer(accessToken) });
+    const list = await this.api(`${this.g}/me/threads?${q}`, { headers: this.bearer(accessToken) });
     const at = new Date().toISOString();
     const items: MetricPoint[] = [];
     for (const p of list.json?.data ?? []) {
       const ins = await this.api(
-        `${G}/${p.id}/insights?metric=views,likes,replies,reposts,quotes`,
+        `${this.g}/${p.id}/insights?metric=views,likes,replies,reposts,quotes`,
         { headers: this.bearer(accessToken) },
       );
       for (const m of ins.json?.data ?? []) {

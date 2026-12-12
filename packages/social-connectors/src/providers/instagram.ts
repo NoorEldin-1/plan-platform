@@ -12,7 +12,8 @@ import type {
 import { baseValidation, result, str, type OAuthSpec, PublishCtx } from './common.js';
 import { LongLivedGraphAdapter } from './meta.js';
 
-const G = 'https://graph.instagram.com/v21.0';
+/** Meta retires Graph versions after about two years: override with SOCIAL_INSTAGRAM_API_VERSION. */
+export const DEFAULT_INSTAGRAM_VERSION = 'v24.0';
 
 /** Instagram professional accounts via Instagram API with Instagram Login (content publishing flow). */
 export class InstagramAdapter extends LongLivedGraphAdapter {
@@ -37,8 +38,12 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
   protected readonly exchangeGrant = 'ig_exchange_token';
   protected readonly refreshGrant = 'ig_refresh_token';
 
+  private get g(): string {
+    return `https://graph.instagram.com/${this.opts.extra?.apiVersion ?? DEFAULT_INSTAGRAM_VERSION}`;
+  }
+
   protected async identityOf(token: string): Promise<ProviderIdentity> {
-    const r = await this.api(`${G}/me?fields=user_id,username,name,account_type`, {
+    const r = await this.api(`${this.g}/me?fields=user_id,username,name,account_type`, {
       headers: this.bearer(token),
     });
     const id = str(r.json?.user_id) ?? (r.json?.user_id ? String(r.json.user_id) : undefined);
@@ -65,7 +70,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
   }
 
   private async userId(ctx: PublishCtx, token: string): Promise<string> {
-    const me = await ctx.step(`${G}/me?fields=user_id`, { headers: this.bearer(token) });
+    const me = await ctx.step(`${this.g}/me?fields=user_id`, { headers: this.bearer(token) });
     const id = me.json?.user_id ? String(me.json.user_id) : undefined;
     if (!id) throw new Error('no user id');
     return id;
@@ -77,7 +82,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       if (!m) throw new Error('no media');
       const ig = await this.userId(ctx, accessToken);
       const container = await ctx.step(
-        `${G}/${ig}/media`,
+        `${this.g}/${ig}/media`,
         this.json(
           accessToken,
           m.kind === 'video'
@@ -90,7 +95,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       // Videos are processed asynchronously; publishing happens from reconcile once FINISHED.
       if (m.kind === 'video') return { status: 'pending', providerJobId: cid };
       const done = await ctx.final(
-        `${G}/${ig}/media_publish`,
+        `${this.g}/${ig}/media_publish`,
         this.json(accessToken, { creation_id: cid }),
       );
       const id = str(done.json?.id);
@@ -107,7 +112,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
     if (!input.providerJobId) return { status: 'unknown' };
     const jobId = input.providerJobId;
     try {
-      const st = await this.http.send(`${G}/${encodeURIComponent(jobId)}?fields=status_code`, {
+      const st = await this.http.send(`${this.g}/${encodeURIComponent(jobId)}?fields=status_code`, {
         headers: this.bearer(accessToken),
       });
       if (st.status === 401) return { status: 'revoked' };
@@ -115,15 +120,17 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       const code = st.json?.status_code;
       if (code === 'IN_PROGRESS') return { status: 'pending', providerJobId: jobId };
       if (code === 'ERROR' || code === 'EXPIRED') return { status: 'not_found' };
-      if (code === 'PUBLISHED') return { status: 'unknown' }; // published; the media id is not recoverable here
+      // A lost publish response: the container is live. The media id is not recoverable from the container,
+      // so the container id stands in as the provider post id (terminal, no further reconciliation).
+      if (code === 'PUBLISHED') return { status: 'published', providerPostId: jobId };
       if (code !== 'FINISHED') return { status: 'unknown' };
-      const me = await this.http.send(`${G}/me?fields=user_id`, {
+      const me = await this.http.send(`${this.g}/me?fields=user_id`, {
         headers: this.bearer(accessToken),
       });
       const ig = me.json?.user_id ? String(me.json.user_id) : undefined;
       if (!me.ok || !ig) return { status: 'unknown' };
       const pub = await this.http.send(
-        `${G}/${ig}/media_publish`,
+        `${this.g}/${ig}/media_publish`,
         this.json(accessToken, { creation_id: jobId }),
       );
       if (pub.status === 401) return { status: 'revoked' };
@@ -140,7 +147,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       limit: '25',
       ...(cursor ? { after: cursor } : {}),
     });
-    const r = await this.api(`${G}/me/media?${q}`, { headers: this.bearer(accessToken) });
+    const r = await this.api(`${this.g}/me/media?${q}`, { headers: this.bearer(accessToken) });
     const at = new Date().toISOString();
     const items: MetricPoint[] = [];
     for (const p of r.json?.data ?? []) {
@@ -164,7 +171,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       limit: '10',
       ...(cursor ? { after: cursor } : {}),
     });
-    const r = await this.api(`${G}/me/media?${q}`, { headers: this.bearer(accessToken) });
+    const r = await this.api(`${this.g}/me/media?${q}`, { headers: this.bearer(accessToken) });
     const items: InboxEvent[] = [];
     for (const p of r.json?.data ?? [])
       for (const c of p.comments?.data ?? [])

@@ -31,9 +31,17 @@ export const envPrefix = (id: RealProviderId): string => `SOCIAL_${id.toUpperCas
 
 /** Provider specific optional settings read from env, passed to the adapter as `extra`. */
 const EXTRA_ENV: Partial<Record<RealProviderId, Record<string, string>>> = {
-  tiktok: { privacyLevel: 'PRIVACY_LEVEL' },
-  youtube: { privacyStatus: 'PRIVACY_STATUS' },
-  pinterest: { baseUrl: 'BASE_URL', videoCoverUrl: 'VIDEO_COVER_URL' },
+  facebook: { apiVersion: 'API_VERSION' },
+  instagram: { apiVersion: 'API_VERSION' },
+  threads: { apiVersion: 'API_VERSION' },
+  linkedin: { apiVersion: 'API_VERSION' },
+  tiktok: { privacyLevel: 'PRIVACY_LEVEL', verifiedUrlPrefix: 'VERIFIED_URL_PREFIX' },
+  youtube: { privacyStatus: 'PRIVACY_STATUS', uploadChunkBytes: 'UPLOAD_CHUNK_BYTES' },
+  pinterest: {
+    baseUrl: 'BASE_URL',
+    videoCoverUrl: 'VIDEO_COVER_URL',
+    boardId: 'BOARD_ID',
+  },
   google_business: { languageCode: 'LANGUAGE_CODE' },
 };
 
@@ -66,7 +74,27 @@ export function loadRealAdapters(
       const v = env[`${prefix}_${suffix}`]?.trim();
       if (v) extra[key] = v;
     }
-    out.set(id, REAL_PROVIDERS[id]({ clientId, clientSecret, extra, ...overrides }));
+    const num = (suffix: string): number | undefined => {
+      const raw = env[`${prefix}_${suffix}`]?.trim();
+      if (!raw) return undefined;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n <= 0)
+        throw new Error(`${prefix}_${suffix} must be a positive integer`);
+      return n;
+    };
+    const maxMediaBytes = num('MAX_MEDIA_BYTES');
+    const uploadTimeoutMs = num('UPLOAD_TIMEOUT_MS');
+    out.set(
+      id,
+      REAL_PROVIDERS[id]({
+        clientId,
+        clientSecret,
+        extra,
+        ...(maxMediaBytes ? { maxMediaBytes } : {}),
+        ...(uploadTimeoutMs ? { uploadTimeoutMs } : {}),
+        ...overrides,
+      }),
+    );
   }
   return out;
 }

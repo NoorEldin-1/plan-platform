@@ -9,6 +9,7 @@ import type {
 } from '../types.js';
 import {
   RealAdapter,
+  asBody,
   baseValidation,
   result,
   str,
@@ -17,20 +18,14 @@ import {
 } from './common.js';
 
 const API = 'https://open.tiktokapis.com';
+const CHUNK = 10 * 1024 * 1024; // TikTok accepts chunks of 5 to 64 MB; the last one may be larger
 
 /** TikTok error.code values (Content Posting API) mapped onto the contract's classes. */
 const tiktokHint: FailureHint = (r) => {
   const code = r.json?.error?.code;
   if (typeof code !== 'string' || code === 'ok') return undefined;
   if (['access_token_invalid', 'access_token_expired'].includes(code)) return 'revoked';
-  if (
-    [
-      'rate_limit_exceeded',
-      'spam_risk_too_many_posts',
-      'spam_risk_user_banned_from_posting',
-    ].includes(code)
-  )
-    return 'rate_limited';
+  if (['rate_limit_exceeded', 'spam_risk_too_many_posts'].includes(code)) return 'rate_limited';
   if (['internal_error', 'service_unavailable'].includes(code)) return 'transient';
   return 'invalid';
 };
@@ -124,23 +119,64 @@ export class TikTokAdapter extends RealAdapter {
           code: 'privacy_level_unavailable',
           message: `The account does not allow ${wanted} posts`,
         };
-      const r = await ctx.final(
-        `${API}/v2/post/publish/video/init/`,
-        this.json(accessToken, {
-          post_info: { title: req.text, privacy_level: wanted },
-          source_info: { source: 'PULL_FROM_URL', video_url: m.url },
-        }),
-      );
-      const code = r.json?.error?.code;
-      if (typeof code === 'string' && code !== 'ok')
-        return {
-          status: 'invalid_content',
-          code,
-          message: str(r.json?.error?.message) ?? 'Rejected by the provider',
-        };
-      const id = str(r.json?.data?.publish_id);
-      if (!id) throw new Error('no publish id');
-      return { status: 'pending', providerJobId: id };
+      // PULL_FROM_URL only works for URLs under a prefix verified with TikTok; everything else is uploaded.
+      const prefix = this.opts.extra?.verifiedUrlPrefix;
+      const pull = Boolean(prefix) && m.url.startsWith(prefix as string);
+      const source = pull ? undefined : await ctx.http.open(m.url, m.sizeBytes);
+      try {
+        const size = source?.size ?? 0;
+        const chunkSize = size > CHUNK ? CHUNK : size;
+        const count = source ? Math.max(1, Math.floor(size / chunkSize)) : 0;
+        const r = await ctx.final(
+          `${API}/v2/post/publish/video/init/`,
+          this.json(accessToken, {
+            post_info: { title: req.text, privacy_level: wanted },
+            source_info: source
+              ? {
+                  source: 'FILE_UPLOAD',
+                  video_size: size,
+                  chunk_size: chunkSize,
+                  total_chunk_count: count,
+                }
+              : { source: 'PULL_FROM_URL', video_url: m.url },
+          }),
+        );
+        const code = r.json?.error?.code;
+        if (typeof code === 'string' && code !== 'ok')
+          return {
+            status: 'invalid_content',
+            code,
+            message: str(r.json?.error?.message) ?? 'Rejected by the provider',
+          };
+        const id = str(r.json?.data?.publish_id);
+        if (!id) throw new Error('no publish id');
+        const uploadUrl = str(r.json?.data?.upload_url);
+        if (source && uploadUrl) {
+          try {
+            let offset = 0;
+            for (let i = 0; i < count; i += 1) {
+              const chunk = await source.take(i === count - 1 ? size - offset : chunkSize);
+              const up = await ctx.http.upload(uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  'content-type': m.mimeType,
+                  'content-length': String(chunk.byteLength),
+                  'content-range': `bytes ${offset}-${offset + chunk.byteLength - 1}/${size}`,
+                },
+                body: asBody(chunk),
+              });
+              if (!up.ok) throw new Error(`chunk ${i} answered ${up.status}`);
+              offset += chunk.byteLength;
+            }
+          } catch {
+            // The job exists; reconcile reads its status and a stalled upload ends as FAILED (retryable).
+            return { status: 'pending', providerJobId: id };
+          }
+        }
+        return { status: 'pending', providerJobId: id };
+      } finally {
+        await source?.close();
+      }
     });
   }
 

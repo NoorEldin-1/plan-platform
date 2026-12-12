@@ -9,11 +9,18 @@ import type {
   TokenSet,
   ValidationResult,
 } from '../types.js';
-import { RealAdapter, baseValidation, result, str, type OAuthSpec } from './common.js';
+import {
+  TargetSelectionError,
+  RealAdapter,
+  baseValidation,
+  result,
+  str,
+  type OAuthSpec,
+} from './common.js';
 import { graphHint } from './meta.js';
 
-const V = 'v21.0';
-const GRAPH = `https://graph.facebook.com/${V}`;
+/** Meta retires Graph versions after about two years: override with SOCIAL_FACEBOOK_API_VERSION. */
+export const DEFAULT_FACEBOOK_VERSION = 'v24.0';
 
 /** Facebook Pages via the Graph API. Personal profiles cannot be published to through the API. */
 export class FacebookAdapter extends RealAdapter {
@@ -29,13 +36,21 @@ export class FacebookAdapter extends RealAdapter {
     'read_insights',
   ] as const;
   protected readonly oauth: OAuthSpec = {
-    authorizeUrl: `https://www.facebook.com/${V}/dialog/oauth`,
-    tokenUrl: `${GRAPH}/oauth/access_token`,
+    authorizeUrl: `https://www.facebook.com/${this.ver}/dialog/oauth`,
+    tokenUrl: `${this.graph}/oauth/access_token`,
     scopeSeparator: ',',
     clientIdParam: 'client_id',
     clientAuth: 'body',
   };
   protected override hint = graphHint;
+
+  private get ver(): string {
+    return this.opts.extra?.apiVersion ?? DEFAULT_FACEBOOK_VERSION;
+  }
+
+  private get graph(): string {
+    return `https://graph.facebook.com/${this.ver}`;
+  }
 
   private longLived(token: string): Promise<{ tokens: TokenSet; raw: unknown }> {
     return this.tokenCall(
@@ -58,12 +73,14 @@ export class FacebookAdapter extends RealAdapter {
     const long = await this.longLived(short.tokens.accessToken);
     const user = long.tokens.accessToken;
     const [pages, perms] = await Promise.all([
-      this.api(`${GRAPH}/me/accounts?fields=id,name,username,access_token`, {
+      this.api(`${this.graph}/me/accounts?fields=id,name,username,access_token`, {
         headers: this.bearer(user),
       }),
-      this.api(`${GRAPH}/me/permissions`, { headers: this.bearer(user) }),
+      this.api(`${this.graph}/me/permissions`, { headers: this.bearer(user) }),
     ]);
     // One connection is one Page: the first Page the user granted. Page selection is a UI follow-up.
+    const list: unknown[] = pages.json?.data ?? [];
+    if (list.length > 1) throw new TargetSelectionError('Facebook Page');
     const page = pages.json?.data?.[0];
     const token = str(page?.access_token);
     if (!page || !token || !str(page.id))
@@ -89,7 +106,7 @@ export class FacebookAdapter extends RealAdapter {
 
   override async revoke(token: string): Promise<void> {
     await this.http
-      .send(`${GRAPH}/me/permissions`, { method: 'DELETE', headers: this.bearer(token) })
+      .send(`${this.graph}/me/permissions`, { method: 'DELETE', headers: this.bearer(token) })
       .catch(() => undefined);
   }
 
@@ -108,7 +125,9 @@ export class FacebookAdapter extends RealAdapter {
 
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {
     return this.publishRun(async (ctx) => {
-      const me = await ctx.step(`${GRAPH}/me?fields=id`, { headers: this.bearer(accessToken) });
+      const me = await ctx.step(`${this.graph}/me?fields=id`, {
+        headers: this.bearer(accessToken),
+      });
       const pageId = str(me.json?.id);
       if (!pageId) throw new Error('no page id');
       const post = (id: string): PublishOutcome => ({
@@ -122,11 +141,11 @@ export class FacebookAdapter extends RealAdapter {
         const r =
           m.kind === 'video'
             ? await ctx.final(
-                `${GRAPH}/${pageId}/videos`,
+                `${this.graph}/${pageId}/videos`,
                 this.json(accessToken, { file_url: m.url, description: req.text }),
               )
             : await ctx.final(
-                `${GRAPH}/${pageId}/photos`,
+                `${this.graph}/${pageId}/photos`,
                 this.json(accessToken, { url: m.url, caption: req.text, published: true }),
               );
         const id = str(r.json?.post_id) ?? str(r.json?.id);
@@ -136,7 +155,7 @@ export class FacebookAdapter extends RealAdapter {
       const attached: { media_fbid: string }[] = [];
       for (const m of media) {
         const r = await ctx.step(
-          `${GRAPH}/${pageId}/photos`,
+          `${this.graph}/${pageId}/photos`,
           this.json(accessToken, { url: m.url, published: false }),
         );
         const id = str(r.json?.id);
@@ -144,7 +163,7 @@ export class FacebookAdapter extends RealAdapter {
         attached.push({ media_fbid: id });
       }
       const r = await ctx.final(
-        `${GRAPH}/${pageId}/feed`,
+        `${this.graph}/${pageId}/feed`,
         this.json(accessToken, {
           message: req.text,
           ...(attached.length ? { attached_media: attached } : {}),
@@ -162,7 +181,7 @@ export class FacebookAdapter extends RealAdapter {
       limit: '25',
       ...(cursor ? { after: cursor } : {}),
     });
-    const r = await this.api(`${GRAPH}/me/posts?${q}`, { headers: this.bearer(accessToken) });
+    const r = await this.api(`${this.graph}/me/posts?${q}`, { headers: this.bearer(accessToken) });
     const at = new Date().toISOString();
     const items: MetricPoint[] = [];
     for (const p of r.json?.data ?? []) {
@@ -184,7 +203,7 @@ export class FacebookAdapter extends RealAdapter {
       limit: '10',
       ...(cursor ? { after: cursor } : {}),
     });
-    const r = await this.api(`${GRAPH}/me/posts?${q}`, { headers: this.bearer(accessToken) });
+    const r = await this.api(`${this.graph}/me/posts?${q}`, { headers: this.bearer(accessToken) });
     const items: InboxEvent[] = [];
     for (const p of r.json?.data ?? [])
       for (const c of p.comments?.data ?? [])

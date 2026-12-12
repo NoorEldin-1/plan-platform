@@ -69,7 +69,7 @@ export const SPECS: Spec[] = [
     routes: [
       {
         name: 'token',
-        match: /^POST https:\/\/graph\.facebook\.com\/v21\.0\/oauth\/access_token/,
+        match: /^POST https:\/\/graph\.facebook\.com\/v24\.0\/oauth\/access_token/,
         reply: { json: { access_token: 'UT', expires_in: 5000 } },
       },
       {
@@ -208,8 +208,15 @@ export const SPECS: Spec[] = [
       {
         name: 'init',
         match: /^POST .*video\/init/,
-        reply: { json: { data: { publish_id: 'v_pub_1' }, error: { code: 'ok' } } },
+        reply: {
+          json: {
+            data: { publish_id: 'v_pub_1', upload_url: 'https://upload.example.test/tt' },
+            error: { code: 'ok' },
+          },
+        },
       },
+      dl('/v.mp4'),
+      { name: 'upload', match: /^PUT https:\/\/upload\.example\.test\/tt/, reply: { status: 201 } },
       {
         name: 'status',
         match: /^POST .*status\/fetch/,

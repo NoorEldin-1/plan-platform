@@ -102,7 +102,7 @@ describe('Instagram and Threads video flow', () => {
     const net = new FakeNet([
       { name: 'me', match: /^GET .*\/me\?fields=user_id$/, reply: { json: { user_id: 'u1' } } },
       { name: 'container', match: /^POST .*\/u1\/media$/, reply: { json: { id: 'c1' } } },
-      ...finished('graph.instagram.com', 'v21.0', 'status_code', 'user_id'),
+      ...finished('graph.instagram.com', 'v24.0', 'status_code', 'user_id'),
     ]);
     const a = new InstagramAdapter({ ...O, fetchImpl: net.fetch });
     const req = {

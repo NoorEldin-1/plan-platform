@@ -118,46 +118,64 @@ export class XAdapter extends RealAdapter {
   }
 
   private async uploadMedia(ctx: PublishCtx, token: string, m: MediaRef): Promise<string> {
-    const bytes = await ctx.http.download(m.url);
     const auth = { headers: this.bearer(token) };
     if (m.kind === 'image') {
-      const r = await ctx.step(`${API}/media/upload`, {
-        method: 'POST',
-        ...auth,
-        body: this.form(bytes, { media_category: 'tweet_image', media_type: m.mimeType }),
-      });
+      const bytes = await ctx.http.download(m.url, m.sizeBytes);
+      const r = await ctx.step(
+        `${API}/media/upload`,
+        {
+          method: 'POST',
+          ...auth,
+          body: this.form(bytes, { media_category: 'tweet_image', media_type: m.mimeType }),
+        },
+        undefined,
+        true,
+      );
       const id = str(r.json?.data?.id);
       if (!id) throw new Error('no media id');
       return id;
     }
-    const init = await ctx.step(
-      `${API}/media/upload/initialize`,
-      this.json(token, {
-        media_type: m.mimeType,
-        total_bytes: bytes.byteLength,
-        media_category: 'tweet_video',
-      }),
-    );
-    const id = str(init.json?.data?.id);
-    if (!id) throw new Error('no media id');
-    for (let i = 0, off = 0; off < bytes.byteLength; i += 1, off += CHUNK) {
-      await ctx.step(`${API}/media/upload/${id}/append`, {
-        method: 'POST',
-        ...auth,
-        body: this.form(bytes.subarray(off, off + CHUNK), { segment_index: String(i) }),
-      });
+    const source = await ctx.http.open(m.url, m.sizeBytes);
+    try {
+      const init = await ctx.step(
+        `${API}/media/upload/initialize`,
+        this.json(token, {
+          media_type: m.mimeType,
+          total_bytes: source.size,
+          media_category: 'tweet_video',
+        }),
+      );
+      const id = str(init.json?.data?.id);
+      if (!id) throw new Error('no media id');
+      for (let i = 0, off = 0; off < source.size; i += 1) {
+        const chunk = await source.take(CHUNK);
+        if (chunk.byteLength === 0) break;
+        await ctx.step(
+          `${API}/media/upload/${id}/append`,
+          {
+            method: 'POST',
+            ...auth,
+            body: this.form(chunk, { segment_index: String(i) }),
+          },
+          undefined,
+          true,
+        );
+        off += chunk.byteLength;
+      }
+      let fin = await ctx.step(`${API}/media/upload/${id}/finalize`, { method: 'POST', ...auth });
+      for (let polls = 0; polls < 5; polls += 1) {
+        const p = fin.json?.data?.processing_info;
+        if (!p || p.state === 'succeeded') return id;
+        if (p.state === 'failed')
+          throw new ProviderError('invalid', str(p.error?.message) ?? 'Video processing failed');
+        await this.sleep(Math.min(Number(p.check_after_secs) || 2, 10) * 1000);
+        fin = await ctx.step(`${API}/media/upload?command=STATUS&media_id=${id}`, auth);
+      }
+      // Nothing is posted yet, so a later attempt is safe.
+      throw new ProviderError('transient', 'The video is still processing');
+    } finally {
+      await source.close();
     }
-    let fin = await ctx.step(`${API}/media/upload/${id}/finalize`, { method: 'POST', ...auth });
-    for (let polls = 0; polls < 5; polls += 1) {
-      const p = fin.json?.data?.processing_info;
-      if (!p || p.state === 'succeeded') return id;
-      if (p.state === 'failed')
-        throw new ProviderError('invalid', str(p.error?.message) ?? 'Video processing failed');
-      await this.sleep(Math.min(Number(p.check_after_secs) || 2, 10) * 1000);
-      fin = await ctx.step(`${API}/media/upload?command=STATUS&media_id=${id}`, auth);
-    }
-    // Nothing is posted yet, so a later attempt is safe.
-    throw new ProviderError('transient', 'The video is still processing');
   }
 
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {

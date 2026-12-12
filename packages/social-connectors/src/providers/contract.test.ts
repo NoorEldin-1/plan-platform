@@ -136,7 +136,9 @@ describe.each(SPECS)('$id adapter contract', (spec) => {
       { status: 400, json: { error: { code: 'invalid_param', message: 'bad' } } },
       { status: 'invalid_content' },
     ],
-    ['503', { status: 503, json: {} }, { status: 'transient_failure', code: 'http_503' }],
+    ['500', { status: 500, json: {} }, { status: 'uncertain' }],
+    ['502', { status: 502, json: {} }, { status: 'uncertain' }],
+    ['503', { status: 503, json: {} }, { status: 'uncertain' }],
     ['504', { status: 504 }, { status: 'uncertain' }],
     ['dropped connection', { network: true }, { status: 'uncertain' }],
   ];

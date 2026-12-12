@@ -6,7 +6,7 @@ import type {
   TokenSet,
   ValidationResult,
 } from '../types.js';
-import { baseValidation, result, str, type PublishCtx } from './common.js';
+import { TargetSelectionError, baseValidation, result, str, type PublishCtx } from './common.js';
 import { GoogleAdapter } from './google.js';
 
 const ACCOUNTS = 'https://mybusinessaccountmanagement.googleapis.com/v1/accounts';
@@ -26,9 +26,13 @@ export class GoogleBusinessAdapter extends GoogleAdapter {
     get: (url: string) => Promise<{ json: any }>, // eslint-disable-line @typescript-eslint/no-explicit-any
   ): Promise<{ name: string; title: string }> {
     const acc = await get(`${ACCOUNTS}`);
+    if ((acc.json?.accounts?.length ?? 0) > 1)
+      throw new TargetSelectionError('Business Profile account');
     const account = str(acc.json?.accounts?.[0]?.name);
     if (!account) throw new ProviderError('invalid', 'No Business Profile account was found');
-    const loc = await get(`${INFO}/${account}/locations?readMask=name,title&pageSize=1`);
+    const loc = await get(`${INFO}/${account}/locations?readMask=name,title&pageSize=2`);
+    if ((loc.json?.locations?.length ?? 0) > 1 || str(loc.json?.nextPageToken))
+      throw new TargetSelectionError('Business Profile location');
     const l = loc.json?.locations?.[0];
     const name = str(l?.name);
     if (!name) throw new ProviderError('invalid', 'No Business Profile location was found');
