@@ -2051,7 +2051,8 @@
       "tasks": "My tasks",
       "calendar": "Calendar",
       "approvals": "Approvals",
-      "time": "Time"
+      "time": "Time",
+      "timesheets": "Timesheets"
     },
     "tasks": {
       "title": "My tasks",
@@ -2735,6 +2736,102 @@
         "pinterest": "Pinterest",
         "google_business": "Google Business Profile"
       }
+    }
+  },
+  "timesheets": {
+    "title": "My timesheets",
+    "sub": "Submit each period (week or month) for approval once it has ended. A submitted or approved period is locked.",
+    "status": {
+      "open": "Open",
+      "submitted": "Submitted",
+      "changes_requested": "Changes requested",
+      "rejected": "Rejected",
+      "approved": "Approved",
+      "reopened": "Reopened for correction"
+    },
+    "week": {
+      "prev": "Previous period",
+      "next": "Next period"
+    },
+    "total": "Total: {hours}",
+    "hoursShort": "{hours} h",
+    "lockedSubmitted": "This period is submitted and waiting for approval. Its time cannot be changed.",
+    "lockedApproved": "This period is approved and locked. A manager can reopen it for a correction.",
+    "partial": "Some entries are on projects you cannot review and are not shown.",
+    "entries": {
+      "title": "Entries",
+      "emptyTitle": "No time in this period",
+      "emptyText": "Log time from My time, then submit the week here."
+    },
+    "actions": {
+      "submit": "Submit for approval",
+      "resubmit": "Submit again",
+      "withdraw": "Withdraw"
+    },
+    "submitted": "Timesheet submitted",
+    "withdrawn": "Timesheet withdrawn",
+    "waiting": "Waiting for approval.",
+    "fixAndResubmit": "Fix the time in My time, then submit again.",
+    "reopenedHint": "A manager reopened this week for a correction. Fix the time, then submit again.",
+    "reopen": {
+      "title": "Correction",
+      "help": "Reopen this approved week so the member can correct it. The approved version stays in the history.",
+      "reason": "Reason",
+      "action": "Reopen for correction",
+      "done": "Timesheet reopened"
+    },
+    "history": {
+      "title": "History",
+      "empty": "Nothing yet.",
+      "revision": "Submission {revision}",
+      "kind": {
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Changes requested",
+        "withdrawn": "Withdrawn",
+        "cancelled": "Cancelled",
+        "reopened": "Reopened"
+      }
+    },
+    "review": {
+      "title": "Review timesheets",
+      "sub": "Weeks of the people on projects you review. Decide in Approvals; correct approved weeks here.",
+      "open": "Review timesheets",
+      "filters": "Filter by status",
+      "all": "All",
+      "emptyTitle": "Nothing to review",
+      "emptyText": "Submitted timesheets appear here.",
+      "unknownMember": "Member",
+      "detailTitle": "Timesheet",
+      "detailSub": "The week, its history and the correction action."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "TIMESHEET_ALREADY_SUBMITTED": "This week is already submitted.",
+      "TIMESHEET_NOT_SUBMITTED": "This week is not waiting for approval.",
+      "TIMESHEET_NOT_APPROVED": "Only an approved week can be reopened.",
+      "TIMESHEET_EMPTY": "There is no recorded time this week.",
+      "TIMESHEET_ENTRIES_NEED_REVIEW": "Review the flagged entries first.",
+      "TIMESHEET_TIMER_RUNNING": "Stop your running timer first.",
+      "TIMESHEET_FUTURE_PERIOD": "This week has not started yet.",
+      "TIMESHEET_APPROVAL_POLICY_MISSING": "No approval policy for timesheets exists yet. Ask an administrator.",
+      "TIMESHEET_PERIOD_LOCKED": "This week is locked.",
+      "STALE_VERSION": "Someone changed this week. Reload and try again.",
+      "FORBIDDEN": "You are not allowed to do that.",
+      "TIMESHEET_PERIOD_NOT_ENDED": "This period has not ended yet. You can submit it after its last day.",
+      "TIMESHEET_PERIOD_IN_USE": "The period cannot change after timesheets were submitted."
+    },
+    "settings": {
+      "title": "Timesheet period",
+      "help": "Choose whether people submit a week (Monday to Sunday) or a calendar month. It cannot change after the first submission.",
+      "label": "Period",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "save": "Save",
+      "saved": "Period saved",
+      "inUse": "Timesheets were already submitted, so the period cannot change.",
+      "failed": "Could not save the period."
     }
   }
 }

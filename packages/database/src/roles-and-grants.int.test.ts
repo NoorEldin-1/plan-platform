@@ -386,6 +386,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       knowledge_documents: 'SIU-',
       time_entries: 'SIU-',
       time_entry_revisions: 'SI--',
+      timesheets: 'SIU-',
+      timesheet_events: 'SI--',
+      timesheet_settings: 'SIU-',
       brands: 'SIU-',
       brand_members: 'SI-D',
       campaigns: 'SIU-',
@@ -484,6 +487,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       knowledge_documents: '----',
       time_entries: '----',
       time_entry_revisions: '----',
+      timesheets: '----',
+      timesheet_events: '----',
+      timesheet_settings: '----',
       brands: '----',
       brand_members: '----',
       campaigns: '----',
@@ -585,6 +591,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_task_submission_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_submission_item_guard', app: false, worker: false, public_: false },
       { proname: 'plan_time_entry_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_time_entry_period_lock', app: false, worker: false, public_: false },
+      { proname: 'plan_timesheet_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_timesheet_overlap_guard', app: false, worker: false, public_: false },
     ]);
   });
 

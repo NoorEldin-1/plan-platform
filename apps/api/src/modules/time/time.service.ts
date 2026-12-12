@@ -4,6 +4,7 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { conflict, notFound, staleVersion, unprocessable } from '../organizations/errors.js';
 import { localDate } from './time.zone.js';
+import { assertPeriodsOpen, isPeriodLockedViolation, periodLocked } from './time.locks.js';
 import { ProjectsService } from '../projects/index.js';
 import {
   FUTURE_TOLERANCE_MS,
@@ -25,6 +26,7 @@ export const TIME_ERROR = {
   NOT_TIMER: 'TIME_ENTRY_NOT_A_TIMER',
   VOIDED: 'TIME_ENTRY_VOIDED',
   TARGET: 'TIME_TARGET_INVALID',
+  PERIOD_LOCKED: 'TIMESHEET_PERIOD_LOCKED',
 } as const;
 
 type Row = Awaited<ReturnType<Tx['timeEntry']['findMany']>>[number];
@@ -95,13 +97,29 @@ function snapshot(r: Row): Prisma.InputJsonObject {
  * - the original capture stays in `original*`; every correction / void is an append-only revision with a mandatory reason;
  * - overlap policy: a member's own non-voided intervals may not overlap (409 TIME_OVERLAP); date-only entries have no interval;
  * - timestamps are UTC, the entry also stores the IANA zone and the calendar `workDate` in that zone;
- * - an entry linked to a timesheet (3.9) is locked for standard edits.
+ * - an entry linked to a timesheet (3.9) is locked for standard edits, and no entry can be written in a submitted or
+ *   approved period (checked here for a clean 409; the `time_entries_period_lock` trigger is the authority).
  */
 @Injectable()
 export class TimeService {
   constructor(private readonly projects: ProjectsService) {}
 
   // ---- helpers ----------------------------------------------------------------------------------
+
+  /** The tenant transaction; the period-lock trigger of a submitted / approved timesheet becomes a clean 409. */
+  private async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await this.projects.run(actor, fn);
+    } catch (e) {
+      if (isPeriodLockedViolation(e)) throw periodLocked();
+      throw e;
+    }
+  }
+
+  /** Time of this member on any of these calendar dates is frozen by a submitted or approved timesheet. */
+  private assertOpenPeriods(tx: Tx, actor: Actor, dates: readonly string[]): Promise<void> {
+    return assertPeriodsOpen(tx, actor.organizationId, actor.membershipId, dates);
+  }
 
   private async lockMember(tx: Tx, actor: Actor): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:time:${actor.organizationId}:${actor.membershipId}`}, 0))`;
@@ -278,14 +296,14 @@ export class TimeService {
   // ---- reads ------------------------------------------------------------------------------------
 
   async current(actor: Actor): Promise<{ entry: TimeEntryDto | null }> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       const row = await this.runningOf(tx, actor);
       return { entry: row ? this.toDto(row) : null };
     });
   }
 
   async list(actor: Actor, q: ListEntriesQuery): Promise<{ items: TimeEntryDto[] }> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       const rows = await tx.timeEntry.findMany({
         where: {
           organizationId: actor.organizationId,
@@ -312,7 +330,7 @@ export class TimeService {
     actor: Actor,
     id: string,
   ): Promise<{ entry: TimeEntryDto; revisions: TimeEntryRevisionDto[] }> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       const row = await this.loadOwn(tx, actor, id);
       const revs = await tx.timeEntryRevision.findMany({
         where: { organizationId: actor.organizationId, entryId: id },
@@ -337,7 +355,7 @@ export class TimeService {
 
   async start(actor: Actor, body: StartTimerBody): Promise<TimeEntryDto> {
     try {
-      return await this.projects.run(actor, async (tx) => {
+      return await this.run(actor, async (tx) => {
         const target = await this.resolveTarget(tx, actor, body);
         await this.lockMember(tx, actor);
         const running = await this.runningOf(tx, actor);
@@ -345,6 +363,7 @@ export class TimeService {
         const now = await this.now(tx);
         await this.assertNoOverlap(tx, actor, now, now, now, null);
         const timeZone = await this.zoneOf(tx, actor, body.timeZone);
+        await this.assertOpenPeriods(tx, actor, [localDate(now, timeZone)]);
         const row = await tx.timeEntry.create({
           data: {
             organizationId: actor.organizationId,
@@ -371,7 +390,7 @@ export class TimeService {
     } catch (e) {
       // The partial unique index is the authority: a racing start that slipped past the lock lands here.
       if ((e as { code?: string }).code === 'P2002') {
-        const running = await this.projects.run(actor, (tx) => this.runningOf(tx, actor));
+        const running = await this.run(actor, (tx) => this.runningOf(tx, actor));
         if (running) throw this.alreadyRunning(running);
       }
       throw e;
@@ -392,7 +411,7 @@ export class TimeService {
     actor: Actor,
     body: StopTimerBody,
   ): Promise<{ entry: TimeEntryDto; alreadyStopped: boolean }> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       await this.lockMember(tx, actor);
       let row: Row | null;
       if (body.entryId) {
@@ -408,6 +427,7 @@ export class TimeService {
           throw notFound('Running timer');
         }
       }
+      await this.assertOpenPeriods(tx, actor, [dateOnly(row.workDate)]);
       const now = await this.now(tx);
       const start = row.startedAt as Date;
       const end = now.getTime() > start.getTime() ? now : new Date(start.getTime() + 1);
@@ -443,7 +463,7 @@ export class TimeService {
   // ---- manual entries ---------------------------------------------------------------------------
 
   async createManual(actor: Actor, body: ManualEntryBody): Promise<TimeEntryDto> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       const target = await this.resolveTarget(tx, actor, body);
       await this.lockMember(tx, actor);
       const now = await this.now(tx);
@@ -470,6 +490,7 @@ export class TimeService {
         workDate = body.workDate as string;
         this.assertNotFuture(new Date(`${workDate}T00:00:00Z`), now);
       }
+      await this.assertOpenPeriods(tx, actor, [workDate]);
       const row = await tx.timeEntry.create({
         data: {
           organizationId: actor.organizationId,
@@ -513,7 +534,7 @@ export class TimeService {
   }
 
   async correct(actor: Actor, id: string, body: CorrectEntryBody): Promise<TimeEntryDto> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       await this.lockMember(tx, actor);
       const row = await this.loadOwn(tx, actor, id);
       this.assertEditable(row);
@@ -566,6 +587,7 @@ export class TimeService {
       } else {
         this.assertNotFuture(new Date(`${workDate}T00:00:00Z`), now);
       }
+      await this.assertOpenPeriods(tx, actor, [dateOnly(row.workDate), workDate]);
       const before = snapshot(row);
       const res = await tx.timeEntry.updateMany({
         where: { id, organizationId: actor.organizationId, version: body.expectedVersion },
@@ -595,12 +617,13 @@ export class TimeService {
   }
 
   async voidEntry(actor: Actor, id: string, body: VoidEntryBody): Promise<TimeEntryDto> {
-    return this.projects.run(actor, async (tx) => {
+    return this.run(actor, async (tx) => {
       await this.lockMember(tx, actor);
       const row = await this.loadOwn(tx, actor, id);
       this.assertEditable(row);
       // Same gate as a correction: the project must still be visible, writable (not archived) and loggable by the caller.
       await this.projects.loadWritable(tx, actor, row.projectId, 'timesheet.log');
+      await this.assertOpenPeriods(tx, actor, [dateOnly(row.workDate)]);
       const before = snapshot(row);
       const res = await tx.timeEntry.updateMany({
         where: { id, organizationId: actor.organizationId, version: body.expectedVersion },

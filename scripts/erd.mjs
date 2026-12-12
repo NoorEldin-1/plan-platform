@@ -71,6 +71,7 @@ const SECTIONS = [
   ],
   ['Notifications (2.11)', ['Notification', 'NotificationPreference', 'NotificationDelivery']],
   ['Time tracking (3.8)', ['TimeEntry', 'TimeEntryRevision']],
+  ['Timesheets (3.9)', ['Timesheet', 'TimesheetEvent', 'TimesheetSettings']],
   [
     'Planning: sprints, risks, change requests, budget, saved views (2.5, 2.6)',
     [

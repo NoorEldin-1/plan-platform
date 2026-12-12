@@ -55,7 +55,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/me/timesheets',
     group: 'work',
     order: 40,
-    permission: 'time.log',
+    permission: 'timesheet.submit',
   },
   {
     id: 'studio',

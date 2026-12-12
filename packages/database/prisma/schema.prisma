@@ -1712,7 +1712,7 @@ model KnowledgeDocument {
 }
 
 /// Time entry (task 3.8): a timer or manual interval of one member. The original capture stays in original_*; corrections
-/// are revisions. `timesheetId` is filled by task 3.9.
+/// are revisions. `timesheetId` is filled by task 3.9 when its week is submitted.
 model TimeEntry {
   id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId          String    @map("organization_id") @db.Uuid
@@ -1967,4 +1967,64 @@ model ContentVersion {
   @@unique([organizationId, id])
   @@unique([organizationId, postId, versionNo])
   @@map("content_versions")
+}
+
+/// Weekly timesheet of one member (task 3.9). Submitting freezes the covered time entries and opens an approval request
+/// (resource type `timesheet`, revision = `revision`). A submitted or approved period is locked in the database.
+model Timesheet {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  membershipId          String    @map("membership_id") @db.Uuid
+  periodStart           DateTime  @map("period_start") @db.Date
+  periodEnd             DateTime  @map("period_end") @db.Date
+  periodKind            String    @default("weekly") @map("period_kind")
+  status                String    @default("open")
+  revision              Int       @default(0)
+  totalMinutes          Int       @default(0) @map("total_minutes")
+  entryCount            Int       @default(0) @map("entry_count")
+  submittedAt           DateTime? @map("submitted_at") @db.Timestamptz(3)
+  decidedAt             DateTime? @map("decided_at") @db.Timestamptz(3)
+  decidedByMembershipId String?   @map("decided_by_membership_id") @db.Uuid
+  approvalRequestId     String?   @map("approval_request_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, membershipId, periodStart], map: "timesheets_member_period_key")
+  @@index([organizationId, status, periodStart], map: "timesheets_status_idx")
+  @@map("timesheets")
+}
+
+/// Append-only history of a timesheet: each submission (with the frozen entries), decision, withdrawal and correction reopen.
+model TimesheetEvent {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  timesheetId       String   @map("timesheet_id") @db.Uuid
+  revision          Int
+  kind              String
+  actorMembershipId String?  @map("actor_membership_id") @db.Uuid
+  reason            String?
+  approvalRequestId String?  @map("approval_request_id") @db.Uuid
+  snapshot          Json?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, timesheetId, createdAt], map: "timesheet_events_timesheet_idx")
+  @@map("timesheet_events")
+}
+
+/// Organization choice of the timesheet period: weekly (Monday to Sunday, default) or calendar monthly (task 3.9).
+model TimesheetSettings {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  periodKind            String   @default("weekly") @map("period_kind")
+  updatedByMembershipId String?  @map("updated_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId])
+  @@map("timesheet_settings")
 }

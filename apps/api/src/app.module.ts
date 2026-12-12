@@ -26,6 +26,7 @@ import { SocialAccountsModule } from './modules/social-accounts/index.js';
 import { GoalsModule } from './modules/goals/index.js';
 import { KnowledgeModule } from './modules/knowledge/index.js';
 import { TimeModule } from './modules/time/index.js';
+import { TimesheetsModule } from './modules/timesheets/index.js';
 import { BrandsModule } from './modules/brands/index.js';
 import { CampaignsModule } from './modules/campaigns/index.js';
 import { ContentModule } from './modules/content/index.js';
@@ -62,6 +63,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     GoalsModule,
     KnowledgeModule,
     TimeModule,
+    TimesheetsModule,
     BrandsModule,
     CampaignsModule,
     ContentModule,

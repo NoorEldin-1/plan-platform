@@ -713,6 +713,52 @@ erDiagram
   }
 ```
 
+## Timesheets (3.9)
+
+```mermaid
+erDiagram
+  timesheets {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    date period_start
+    date period_end
+    text period_kind
+    text status
+    int revision
+    int total_minutes
+    int entry_count
+    timestamptz submitted_at "nullable"
+    timestamptz decided_at "nullable"
+    uuid decided_by_membership_id "nullable"
+    uuid approval_request_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  timesheet_events {
+    uuid id PK
+    uuid organization_id
+    uuid timesheet_id
+    int revision
+    text kind
+    uuid actor_membership_id "nullable"
+    text reason "nullable"
+    uuid approval_request_id "nullable"
+    jsonb snapshot "nullable"
+    timestamptz created_at
+  }
+  timesheet_settings {
+    uuid id PK
+    uuid organization_id
+    text period_kind
+    uuid updated_by_membership_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Planning: sprints, risks, change requests, budget, saved views (2.5, 2.6)
 
 ```mermaid
