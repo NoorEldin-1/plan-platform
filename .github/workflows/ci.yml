@@ -8,6 +8,8 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+    # Draft PRs run FAST mode, every other trigger runs FULL mode; ready_for_review flips a draft to the full gate.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       runs:
@@ -27,7 +29,6 @@ env:
   HUSKY: '0'
   CI: 'true'
   TURBO_TELEMETRY_DISABLED: '1'
-  E2E_SHARDS: 4
 
 jobs:
   changes:
@@ -35,17 +36,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.diff.outputs.code }}
-      runs: ${{ steps.diff.outputs.runs }}
+      mode: ${{ steps.plan.outputs.mode }}
+      code: ${{ steps.plan.outputs.code }}
+      runs: ${{ steps.plan.outputs.runs }}
+      integ_matrix: ${{ steps.plan.outputs.integ_matrix }}
+      integ_count: ${{ steps.plan.outputs.integ_count }}
+      e2e_run: ${{ steps.plan.outputs.e2e_run }}
+      e2e_specs: ${{ steps.plan.outputs.e2e_specs }}
+      e2e_shards: ${{ steps.plan.outputs.e2e_shards }}
+      e2e_shard_count: ${{ steps.plan.outputs.e2e_shard_count }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # E2E and the build are skipped only when EVERY changed file is documentation. Anything else, including the
-      # workflow itself, scripts and tests, counts as code. When the range cannot be determined, assume code.
-      - id: diff
+      # FAST mode only for a draft pull request; every other trigger (non-draft PR, ready_for_review, push to main,
+      # tags, manual dispatch) is FULL mode: all suites, 4 E2E shards, no narrowing. In full mode E2E and the build are
+      # skipped only when EVERY changed file is documentation. See scripts/ci-plan.mjs and docs/testing.md.
+      - id: plan
         env:
           EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
           BEFORE: ${{ github.event.before }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           INPUT_RUNS: ${{ inputs.runs }}
@@ -55,15 +65,12 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then range="$BASE_SHA...HEAD"
           elif [ "$EVENT" = "push" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then range="$BEFORE..HEAD"
           fi
-          code=true
-          if [ -n "$range" ] && files=$(git diff --name-only "$range" 2>/dev/null) && [ -n "$files" ]; then
-            if ! echo "$files" | grep -qvE '^(docs/|design/|\.superpowers/)|\.md$|^LICENSE'; then code=false; fi
-          fi
-          n="${INPUT_RUNS:-1}"
-          runs=$(seq -s, 1 "$n" | sed 's/^/[/;s/$/]/')
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "runs=$runs" >> "$GITHUB_OUTPUT"
-          echo "changed range: ${range:-unknown}; code=$code; runs=$runs"
+          mode=full
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ]; then mode=fast; fi
+          files=""
+          if [ -n "$range" ]; then files=$(git diff --name-only "$range" 2>/dev/null || true); fi
+          echo "changed range: ${range:-unknown}; mode=$mode"
+          printf '%s\n' "$files" | node scripts/ci-plan.mjs "$mode" "${INPUT_RUNS:-1}"
 
   static:
     name: Lint, format, typecheck, unit
@@ -91,22 +98,15 @@ jobs:
 
   integration:
     name: Integration (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.integ_count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: database, cmd: 'pnpm exec turbo run test:int --filter=@plan/database' }
-          - { name: api 1/3, cmd: 'pnpm exec turbo run test:int --filter=@plan/api -- --shard=1/3' }
-          - { name: api 2/3, cmd: 'pnpm exec turbo run test:int --filter=@plan/api -- --shard=2/3' }
-          - { name: api 3/3, cmd: 'pnpm exec turbo run test:int --filter=@plan/api -- --shard=3/3' }
-          - { name: worker, cmd: 'pnpm exec turbo run test:int --filter=@plan/worker' }
-          - {
-              name: packages,
-              cmd: 'pnpm exec turbo run test:int --filter=@plan/notifications --filter=@plan/storage --filter=@plan/testing',
-            }
-          - { name: acceptance, cmd: 'pnpm test:acceptance' }
+        # Full mode: database, api 1-3/3, worker, packages, acceptance. Fast mode: only the affected ones.
+        include: ${{ fromJSON(needs.changes.outputs.integ_matrix).include }}
     services:
       postgres:
         image: postgres:16
@@ -152,7 +152,7 @@ jobs:
   build:
     name: Build (api, worker, web x2)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.e2e_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -201,14 +201,14 @@ jobs:
   e2e:
     name: E2E run ${{ matrix.run }} shard ${{ matrix.shard }}
     needs: [changes, build]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.e2e_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         run: ${{ fromJSON(needs.changes.outputs.runs) }}
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.e2e_shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -265,7 +265,14 @@ jobs:
         env:
           E2E_PREBUILT: '1'
           E2E_SHARD_NAME: r${{ matrix.run }}-s${{ matrix.shard }}
-        run: node scripts/e2e-stack.mjs -- --shard=${{ matrix.shard }}/${{ env.E2E_SHARDS }}
+          E2E_SHARD_COUNT: ${{ needs.changes.outputs.e2e_shard_count }}
+          # Empty in full mode (every spec). In fast mode: only the planned spec files.
+          E2E_SPECS: ${{ needs.changes.outputs.e2e_specs }}
+        run: |
+          # Split the planned spec list on spaces only (no globbing) into an argument array.
+          set -f
+          read -r -a specs <<< "$E2E_SPECS"
+          node scripts/e2e-stack.mjs -- "--shard=${{ matrix.shard }}/$E2E_SHARD_COUNT" "${specs[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -286,7 +293,7 @@ jobs:
   e2e-report:
     name: Merge E2E reports
     needs: [changes, e2e]
-    if: always() && needs.changes.outputs.code == 'true' && needs.e2e.result != 'skipped'
+    if: always() && needs.changes.outputs.e2e_run == 'true' && needs.e2e.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -306,22 +313,69 @@ jobs:
           path: playwright-report
           retention-days: 14
 
-  # Single required check for branch protection: green only when every job above passed (E2E and build may be
-  # skipped only when the change is documentation-only).
+  # Single required check for branch protection. It is green ONLY in full mode with every job passed (E2E and build
+  # may be skipped only when the change is documentation-only). In fast mode (draft PR) it ALWAYS fails with a
+  # message that says so, so a draft can never satisfy branch protection. The fast verdict is `fast-result`.
   gate:
     name: CI gate
     needs: [changes, static, integration, build, e2e, e2e-report]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Require every job to have succeeded
+      - name: Require full mode, a non-draft PR and every job to have succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
+          MODE: ${{ needs.changes.outputs.mode }}
           CODE: ${{ needs.changes.outputs.code }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if [ "$(echo "$NEEDS" | jq -r .changes.result)" != "success" ]; then
+            echo "::error title=CI gate NOT satisfied::the change detection job did not succeed"; exit 1
+          fi
+          if [ "$MODE" != "full" ]; then
+            echo "::error title=CI gate NOT satisfied::This is a DRAFT pull request run in FAST mode (affected tests only). The gate never passes in fast mode: mark the PR ready for review to run the full gate."
+            exit 1
+          fi
+          # The event payload is frozen: ask the API for the CURRENT state so a re-run of an old full run cannot
+          # turn a PR that was converted back to draft green.
+          if [ "$EVENT" = "pull_request" ]; then
+            draft=$(gh api "repos/$REPO/pulls/$PR" --jq .draft)
+            if [ "$draft" != "false" ]; then
+              echo "::error title=CI gate NOT satisfied::the pull request is currently a draft (draft=$draft)"; exit 1
+            fi
+          fi
+          # static and integration must always have succeeded (never skipped). Build, e2e and e2e-report must have
+          # succeeded on a code change and may be skipped only on a documentation-only change.
+          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select((.key=="static" or .key=="integration") and .value.result != "success") | .key')
+          if [ "$CODE" = "true" ]; then
+            more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')
+          else
+            more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
+          fi
+          bad="$bad $more"
+          if [ -n "$(echo $bad)" ]; then echo "FAILED: $bad"; exit 1; fi
+
+  # Informational fast-mode verdict for DRAFT pull requests: NOT a merge gate and not meant to be a required check.
+  # It is skipped in full mode. It reports on the affected tests only.
+  fast-result:
+    name: Draft FAST checks (affected tests only, NOT the merge gate)
+    needs: [changes, static, integration, build, e2e, e2e-report]
+    if: always() && needs.changes.outputs.mode == 'fast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
-          if [ "$CODE" = "true" ]; then
-            bad="$bad $(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result == "skipped") | .key')"
-          fi
-          if [ -n "$(echo $bad)" ]; then echo "FAILED: $bad"; exit 1; fi
+          if [ -n "$(echo $bad)" ]; then echo "FAST CHECKS FAILED: $bad"; exit 1; fi
+          echo "Fast checks passed. This is NOT the merge gate: mark the PR ready for review to run the full suite."
