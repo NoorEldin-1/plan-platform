@@ -1167,6 +1167,14 @@ erDiagram
     text content_hash
     uuid frozen_by_membership_id
     timestamptz created_at
+  }
+```
+
+## Reports and exports (3.12)
+
+```mermaid
+erDiagram
+  export_jobs {
     uuid id PK
     uuid organization_id
     uuid requested_by_membership_id
@@ -1189,12 +1197,6 @@ erDiagram
     int version
     timestamptz updated_at
   }
-```
-
-## Reports and exports (3.12)
-
-```mermaid
-erDiagram
   report_schedules {
     uuid id PK
     uuid organization_id

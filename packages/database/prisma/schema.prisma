@@ -1967,6 +1967,8 @@ model ContentVersion {
   @@unique([organizationId, id])
   @@unique([organizationId, postId, versionNo])
   @@map("content_versions")
+}
+
 // Task 3.12: reports and exports.
 /// One asynchronous export (spec: export_jobs). The file is in the object store under `storageKey`; access is
 /// re-checked on every download against the scope recorded here.
