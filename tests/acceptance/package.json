@@ -15,6 +15,7 @@
     "@plan/notifications": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/social-connectors": "workspace:^",
+    "@plan/storage": "workspace:^",
     "@plan/testing": "workspace:^",
     "@swc/core": "^1.16.30",
     "@testcontainers/postgresql": "^12.2.2",

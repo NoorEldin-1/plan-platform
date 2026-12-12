@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { withSystem, withTenant } from '@plan/database';
+import { withSystem, withTenant, type Prisma } from '@plan/database';
 import { expectForbidden, expectNotFound, expectUnauthorized } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
@@ -129,15 +129,52 @@ const postStatus = async (id: string): Promise<string> =>
   (await mm().get<PostDetailDto>(`content/posts/${id}`)).body.status;
 
 /** Fixture-only: a job state the worker would produce (the worker itself runs in the acceptance suite). */
-async function forceJob(jobId: string, data: string): Promise<void> {
+async function forceJob(jobId: string, data: Prisma.PublishingJobUpdateInput): Promise<void> {
   await withSystem(
-    (tx) => tx.$executeRawUnsafe(`UPDATE publishing_jobs SET ${data} WHERE id = '${jobId}'`),
-    {
-      db: h.systemDb,
-      context: { orgId: A() },
-    },
+    (tx) =>
+      tx.publishingJob.update({
+        where: { organizationId_id: { organizationId: A(), id: jobId } },
+        data,
+      }),
+    { db: h.systemDb, context: { orgId: A() } },
   );
 }
+
+/** Fixture-only: the send ledger row a worker leaves for a job's current key. */
+async function forceAttempt(
+  job: { id: string; socialAccountId: string },
+  data: Partial<Prisma.SocialPublishAttemptUncheckedCreateInput>,
+): Promise<void> {
+  await withSystem(
+    async (tx) => {
+      const { idempotencyKey } = await tx.publishingJob.findFirstOrThrow({ where: { id: job.id } });
+      await tx.socialPublishAttempt.create({
+        data: {
+          organizationId: A(),
+          socialAccountId: job.socialAccountId,
+          idempotencyKey,
+          payloadHash: 'f'.repeat(64),
+          ...data,
+        },
+      });
+    },
+    { db: h.systemDb, context: { orgId: A() } },
+  );
+}
+
+const running = (): Prisma.PublishingJobUpdateInput => ({
+  status: 'running',
+  claimToken: randomUUID(),
+  claimedAt: new Date(),
+  runAt: null,
+});
+const failedWith = (code: string): Prisma.PublishingJobUpdateInput => ({
+  status: 'failed',
+  runAt: null,
+  lastErrorCode: code,
+  finishedAt: new Date(),
+  attemptCount: 1,
+});
 
 describe('401 / 400 / 403 / 404', () => {
   it.each([
@@ -512,10 +549,7 @@ describe('cancel and reschedule (locked, pending work only)', () => {
     const { post } = await approvedPost(2);
     const s = await schedule(post);
     const [a, b] = s.jobs as [JobDto, JobDto];
-    await forceJob(
-      a.id,
-      `status = 'running', claim_token = gen_random_uuid(), claimed_at = now(), run_at = NULL`,
-    );
+    await forceJob(a.id, running());
     const r = await pub().post<ScheduleDto>(`publishing/schedules/${s.id}/reschedule`, {
       expectedVersion: s.version,
       localTime: '2027-10-01T08:00',
@@ -611,6 +645,18 @@ describe('material edits invalidate pending schedules', () => {
     for (const j of after.body.jobs) {
       expect(j).toMatchObject({ status: 'cancelled', lastErrorCode: 'material_edit' });
     }
+    // the settle function counts only the current revision: an edit must leave no open job of the older one
+    const open = await withSystem(
+      (tx) =>
+        tx.publishingJob.count({
+          where: {
+            postId: post.id,
+            status: { notIn: ['published', 'failed', 'cancelled'] },
+          },
+        }),
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    expect(open).toBe(0);
   });
 
   it('cancelling the post cancels its pending jobs', async () => {
@@ -632,10 +678,7 @@ describe('recovery actions', () => {
     const s = await schedule(post);
     const job = s.jobs[0] as JobDto;
     // what the worker leaves after a definitive failure (invalid content) of the only target
-    await forceJob(
-      job.id,
-      `status = 'failed', run_at = NULL, last_error_code = 'invalid_content', finished_at = now(), attempt_count = 1`,
-    );
+    await forceJob(job.id, failedWith('invalid_content'));
     await withSystem(
       async (tx) => {
         await tx.$executeRaw`SELECT plan_publishing_settle_post(${A()}::uuid, ${post.id}::uuid, NULL)`;
@@ -668,10 +711,7 @@ describe('recovery actions', () => {
     const { post, accounts } = await approvedPost(1);
     const s = await schedule(post);
     const job = s.jobs[0] as JobDto;
-    await forceJob(
-      job.id,
-      `status = 'failed', run_at = NULL, last_error_code = 'revoked', finished_at = now()`,
-    );
+    await forceJob(job.id, failedWith('revoked'));
     await withTenant(
       A(),
       h.fx.orgA.users.owner.id,
@@ -707,6 +747,160 @@ describe('recovery actions', () => {
       409,
       'PUBLISHING_JOB_STATE',
     );
+  });
+});
+
+describe('retry decides against the send ledger (no double post)', () => {
+  async function failedJob() {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    await forceJob(job.id, failedWith('reauthorization_required'));
+    return { post, job };
+  }
+  const keyOf = (id: string) =>
+    withSystem((tx) => tx.publishingJob.findFirstOrThrow({ where: { id } }), {
+      db: h.systemDb,
+      context: { orgId: A() },
+    });
+
+  it.each([
+    ['in_flight', {}],
+    ['reconciliation_required', { lastErrorCode: 'uncertain_result' }],
+    ['pending', { providerJobId: 'job_1' }],
+    ['published', { providerPostId: 'p-1' }],
+  ])(
+    'a %s send under the current key: 409 PUBLISHING_RECONCILE_FIRST, the job is looked up, the key is kept',
+    async (status, extra) => {
+      const { job } = await failedJob();
+      await forceAttempt(job, { status, ...extra });
+      const before = await keyOf(job.id);
+      const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+      const e = await expectErr(
+        await pub().post(`publishing/jobs/${job.id}/retry`, { expectedVersion: v }),
+        409,
+        'PUBLISHING_RECONCILE_FIRST',
+      );
+      expect(e.details).toMatchObject({ attemptStatus: status });
+      const after = await keyOf(job.id);
+      expect(after.idempotencyKey).toBe(before.idempotencyKey);
+      expect(after).toMatchObject({
+        status: 'reconciliation_required',
+        lastErrorCode: 'reconcile_before_retry',
+      });
+      expect(after.runAt).not.toBeNull();
+    },
+  );
+
+  it('a retryable send (nothing went out): re-armed with the SAME key', async () => {
+    const { job } = await failedJob();
+    await forceAttempt(job, {
+      status: 'retryable',
+      lastErrorCode: 'transient_failure',
+      retryAfter: new Date(),
+    });
+    const before = await keyOf(job.id);
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    const r = await pub().post<JobDto>(`publishing/jobs/${job.id}/retry`, { expectedVersion: v });
+    expect(r.status, r.text).toBe(200);
+    expect((await keyOf(job.id)).idempotencyKey).toBe(before.idempotencyKey);
+  });
+
+  it('a definitively failed send: a fresh key; the database refuses a key change on any other state', async () => {
+    const { job } = await failedJob();
+    await forceAttempt(job, { status: 'failed', lastErrorCode: 'invalid_content' });
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    const r = await pub().post<JobDto>(`publishing/jobs/${job.id}/retry`, { expectedVersion: v });
+    expect(r.status, r.text).toBe(200);
+    expect((await keyOf(job.id)).idempotencyKey).toBe(`pj:${job.id}:1`);
+    // the job is scheduled now: its key is frozen
+    await expect(
+      withTenant(
+        A(),
+        h.fx.orgA.users.owner.id,
+        (tx) =>
+          tx.publishingJob.update({
+            where: { organizationId_id: { organizationId: A(), id: job.id } },
+            data: { idempotencyKey: `pj:${job.id}:9` },
+          }),
+        { db: h.db },
+      ),
+    ).rejects.toThrow(/idempotency key/);
+  });
+});
+
+describe('manual resolution is fenced on the send ledger', () => {
+  async function uncertainJob() {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    await forceJob(job.id, {
+      status: 'reconciliation_required',
+      runAt: new Date(Date.now() + 3_600_000),
+      lastErrorCode: 'uncertain_result',
+    });
+    await forceAttempt(job, {
+      status: 'reconciliation_required',
+      lastErrorCode: 'uncertain_result',
+    });
+    return { post, job };
+  }
+
+  it('resolves as published when the ledger is still uncertain', async () => {
+    const { post, job } = await uncertainJob();
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    const r = await pub().post<JobDto>(`publishing/jobs/${job.id}/resolve`, {
+      expectedVersion: v,
+      outcome: 'published',
+      providerPostId: 'seen-1',
+    });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ status: 'published', providerPostId: 'seen-1' });
+    expect(await postStatus(post.id)).toBe('published');
+    const d = await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`);
+    expect(d.body.attempt).toMatchObject({ status: 'published', providerPostId: 'seen-1' });
+  });
+
+  it('409 when a lookup settled the ledger after the person read the job; the worker maps the ledger next', async () => {
+    const { job } = await uncertainJob();
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    // a worker lookup found the real post meanwhile
+    await withSystem(
+      (tx) =>
+        tx.socialPublishAttempt.updateMany({
+          where: { socialAccountId: job.socialAccountId },
+          data: { status: 'published', providerPostId: 'real-1', lastErrorCode: null },
+        }),
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/resolve`, {
+        expectedVersion: v,
+        outcome: 'not_published',
+      }),
+      409,
+      'PUBLISHING_JOB_STATE',
+    );
+    const after = await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`);
+    // the person's outcome was not written; the job waits for the (immediate) lookup
+    expect(after.body.status).toBe('reconciliation_required');
+    expect(after.body.attempt).toMatchObject({ status: 'published', providerPostId: 'real-1' });
+    expect(new Date(after.body.runAt as string).getTime()).toBeLessThanOrEqual(Date.now() + 5_000);
+  });
+
+  it('a stale job version is refused before anything changes', async () => {
+    const { job } = await uncertainJob();
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/resolve`, {
+        expectedVersion: v + 1,
+        outcome: 'not_published',
+      }),
+      409,
+      'STALE_VERSION',
+    );
+    const d = await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`);
+    expect(d.body.attempt?.status).toBe('reconciliation_required');
   });
 });
 
@@ -756,10 +950,12 @@ describe('tenant isolation', () => {
         { db: h.db },
       ),
     ).rejects.toThrow();
-    await forceJob(
-      a.id,
-      `status = 'published', published_at = now(), provider_post_id = 'p1', run_at = NULL`,
-    );
+    await forceJob(a.id, {
+      status: 'published',
+      publishedAt: new Date(),
+      providerPostId: 'p1',
+      runAt: null,
+    });
     await expect(
       withTenant(
         A(),

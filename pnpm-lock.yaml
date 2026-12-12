@@ -591,6 +591,9 @@ importers:
       '@plan/social-connectors':
         specifier: workspace:^
         version: link:../../packages/social-connectors
+      '@plan/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       '@plan/testing':
         specifier: workspace:^
         version: link:../../packages/testing

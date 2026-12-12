@@ -194,8 +194,13 @@ BEGIN
     OR NEW."revision" IS DISTINCT FROM OLD."revision"
     OR NEW."version_id" IS DISTINCT FROM OLD."version_id"
     OR NEW."social_account_id" IS DISTINCT FROM OLD."social_account_id"
-    OR NEW."test_mode" IS DISTINCT FROM OLD."test_mode" THEN
+    OR NEW."test_mode" IS DISTINCT FROM OLD."test_mode"
+    OR NEW."scheduled_by_membership_id" IS DISTINCT FROM OLD."scheduled_by_membership_id" THEN
     RAISE EXCEPTION 'the target of a publishing job cannot change' USING ERRCODE = '23514';
+  END IF;
+  -- a new idempotency key (retry generation) only for a job that failed; never under a send that may be in flight
+  IF NEW."idempotency_key" IS DISTINCT FROM OLD."idempotency_key" AND OLD."status" <> 'failed' THEN
+    RAISE EXCEPTION 'the idempotency key of a % publishing job cannot change', OLD."status" USING ERRCODE = '23514';
   END IF;
   IF OLD."status" IN ('published', 'cancelled') AND NEW IS DISTINCT FROM OLD THEN
     RAISE EXCEPTION 'a % publishing job is final', OLD."status" USING ERRCODE = '23514';
@@ -306,6 +311,10 @@ GRANT EXECUTE ON FUNCTION "plan_publishing_lock_post"(uuid, uuid) TO plan_worker
 -- Moves only through plan_content_system_transition (audit + event, publisher state machine). Called by the API and
 -- by the worker after every job change, with the post already locked by the caller. Returns the new status, or NULL
 -- when nothing changed.
+-- Only jobs of the post's CURRENT revision count. That is sound because a new revision exists only after a material
+-- edit, which the post state machine allows only while the post is not scheduled/publishing, and the edit hook
+-- (invalidateForPost) cancels every pending job of the older revision in the same transaction; running or uncertain
+-- jobs cannot exist then. The integration tests assert that an edit leaves no open job of the old revision.
 CREATE FUNCTION "plan_publishing_settle_post"(p_org uuid, p_post uuid, p_correlation text)
   RETURNS text
   LANGUAGE plpgsql
@@ -493,7 +502,7 @@ GRANT SELECT, INSERT ON "publishing_job_events" TO plan_app;
 -- The worker: reads schedules, reads and advances jobs (never their target: see the guard), appends job events.
 GRANT SELECT ON "publishing_schedules" TO plan_worker;
 GRANT SELECT ON "publishing_jobs" TO plan_worker;
-GRANT UPDATE ("status", "run_at", "idempotency_key", "attempt_count", "reconcile_count", "claim_token", "claimed_at",
+GRANT UPDATE ("status", "run_at", "attempt_count", "reconcile_count", "claim_token", "claimed_at",
               "provider_post_id", "provider_url", "last_error_code", "last_error_message", "published_at",
               "finished_at", "updated_at")
   ON "publishing_jobs" TO plan_worker;

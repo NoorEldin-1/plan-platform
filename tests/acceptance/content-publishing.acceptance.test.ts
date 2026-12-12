@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { withTenant } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { startMockProvider, type MockProvider } from '@plan/social-connectors/mock-server';
@@ -12,6 +12,8 @@ import type {
   ScheduleDto,
 } from '../../apps/api/src/modules/publishing/publishing.service.js';
 import { loadPublishingConfig, PublishingRunner } from '../../apps/worker/src/publishing/index.js';
+import type { ProviderAdapter } from '@plan/social-connectors';
+import type { ObjectStore } from '@plan/storage';
 import { bootWorld, expectError, expectOk, type World } from './support/harness.js';
 
 // Acceptance scenario "Content and publishing": a brand and a post are created, the version is approved, account-
@@ -27,13 +29,26 @@ let posts: PostsService;
 const savedEnv = { ...process.env };
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-function makeRunner(): PublishingRunner {
+/** Signs a DIFFERENT download URL on every call, like real SigV4 presigning (date + signature change). */
+let signed = 0;
+const objectStore = {
+  presignGet: (key: string) => ({
+    url: `https://files.invalid/${key}?X-Amz-Date=${Date.now()}&X-Amz-Signature=${++signed}`,
+    expiresAt: new Date(Date.now() + 300_000),
+  }),
+} as unknown as ObjectStore;
+
+function makeRunner(wrap?: (a: ProviderAdapter) => ProviderAdapter): PublishingRunner {
   const config = loadPublishingConfig(process.env);
   if (!config) throw new Error('publishing config missing');
+  const adapters = wrap
+    ? new Map([...config.adapters].map(([id, a]) => [id, wrap(a)] as const))
+    : config.adapters;
   return new PublishingRunner({
     db: w.workerDb,
     logger: quiet,
-    config,
+    config: { ...config, adapters },
+    objectStore,
     retryPolicy: { maxAttempts: 5, baseDelayMs: 1_000, maxDelayMs: 60_000, random: () => 0 },
   });
 }
@@ -63,8 +78,20 @@ afterAll(async () => {
 beforeEach(() => mock.reset());
 
 const A = (): string => w.fx.orgA.id;
-const as = (role: 'owner' | 'publisher' | 'marketing_manager'): ActingClient =>
-  w.as(w.fx.orgA.users[role], A());
+/** The acting client with every path under the versioned API prefix (`social/accounts` -> `/api/v1/social/accounts`). */
+const as = (role: 'owner' | 'publisher' | 'marketing_manager'): ActingClient => {
+  const client = w.as(w.fx.orgA.users[role], A());
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver) as unknown;
+      if (typeof value !== 'function') return value;
+      if (!['get', 'post', 'patch', 'put', 'delete'].includes(String(prop)))
+        return value.bind(target);
+      return (path: string, ...rest: unknown[]) =>
+        (value as (...a: unknown[]) => unknown).call(target, `/api/v1/${path}`, ...rest);
+    },
+  });
+};
 const pub = () => as('publisher');
 const mm = () => as('marketing_manager');
 let seq = 0;
@@ -101,7 +128,29 @@ interface World3 {
 }
 
 /** Brand + accounts + post; the version is approved the way the 3.3 approval engine does it. */
-async function approvedPost(n = 1, caption = 'Launch day'): Promise<World3> {
+/** An image asset with one clean version (fixture rows: the upload and scan flow belongs to the media library). */
+async function mkImage(brandId: string): Promise<string> {
+  const asset = expectOk(
+    await mm().post('content/media', { brandId, name: `Image ${uniq()}`, kind: 'image' }),
+    201,
+  );
+  const fileId = randomUUID();
+  const versionId = randomUUID();
+  const memId = w.fx.orgA.memberships.marketing_manager.id;
+  await w.inOrg(A(), async (tx) => {
+    await tx.$executeRaw`INSERT INTO files (id, organization_id, uploaded_by_membership_id, resource_type, resource_id, file_name, declared_mime, detected_mime, size_bytes, sha256, storage_key, status, scanned_at, expires_at, completed_at)
+      VALUES (${fileId}::uuid, ${A()}::uuid, ${memId}::uuid, 'media_asset', ${asset.id}::uuid, 'launch.png', 'image/png', 'image/png', 10, ${'b'.repeat(64)}, ${`k/${fileId}`}, 'clean', now(), now(), now())`;
+    await tx.$executeRaw`INSERT INTO media_asset_versions (id, organization_id, asset_id, version_no, file_id, created_by_membership_id)
+      VALUES (${versionId}::uuid, ${A()}::uuid, ${asset.id}::uuid, 1, ${fileId}::uuid, ${memId}::uuid)`;
+  });
+  return versionId;
+}
+
+async function approvedPost(
+  n = 1,
+  caption = 'Launch day',
+  opts: { media?: boolean } = {},
+): Promise<World3> {
   const brand = expectOk(
     await mm().post('brands', { name: `Acceptance brand ${uniq()}`, timezone: 'Africa/Cairo' }),
     201,
@@ -114,12 +163,14 @@ async function approvedPost(n = 1, caption = 'Launch day'): Promise<World3> {
   );
   const accounts = [];
   for (let i = 0; i < n; i++) accounts.push(await connect(brand.id));
+  const media = opts.media ? [{ assetVersionId: await mkImage(brand.id) }] : undefined;
   const created = expectOk(
     await mm().post('content/posts', {
       brandId: brand.id,
       title: `Post ${uniq()}`,
       caption,
       variants: accounts.map((a) => ({ socialAccountId: a.id })),
+      ...(media ? { media } : {}),
     }),
     201,
   ) as PostDetailDto;
@@ -175,6 +226,11 @@ const postStatus = async (id: string) =>
 const keyOf = async (id: string) =>
   (await w.inOrg(A(), (tx) => tx.publishingJob.findFirstOrThrow({ where: { id } }))).idempotencyKey;
 const sent = async (id: string) => mock.state().creations[await keyOf(id)] ?? 0;
+/** Provider-side posts for a job across EVERY key it ever used (all retry generations). */
+const sentAll = (id: string): number =>
+  Object.entries(mock.state().creations)
+    .filter(([k]) => k.startsWith(`pj:${id}:`))
+    .reduce((n, [, c]) => n + c, 0);
 
 async function runDue(jobId: string): Promise<void> {
   await due(jobId);
@@ -306,11 +362,12 @@ describe('Content and publishing', () => {
     await expect(runner.reconcileJob(A(), id)).resolves.toBe(false);
   });
 
-  it('uncertain result resolved as not published → failed, then retried with a fresh key', async () => {
+  it('uncertain result resolved as not published: resent under the SAME key, published once', async () => {
     const { post } = await approvedPost(1);
     const id = (await schedule(post)).jobs[0]!.id;
     mock.script(['uncertain_lost']);
     await runDue(id);
+    const firstKey = await keyOf(id);
     const d = await job(id);
     const r = expectOk(
       await pub().post(`publishing/jobs/${id}/resolve`, {
@@ -319,17 +376,16 @@ describe('Content and publishing', () => {
         note: 'nothing on the account',
       }),
     ) as JobDto;
-    expect(r.status).toBe('failed');
-    expect(await postStatus(post.id)).toBe('failed');
-    const firstKey = await keyOf(id);
-    const retried = expectOk(
-      await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: r.version }),
-    ) as JobDto;
-    expect(retried.status).toBe('scheduled');
-    expect(await keyOf(id)).not.toBe(firstKey);
-    expect(await postStatus(post.id)).toBe('scheduled');
+    // the post is still at the job's revision: a resend under the same key is safe (the ledger dedupes)
+    expect(r).toMatchObject({
+      status: 'retry_wait',
+      lastErrorCode: 'manually_resolved_not_published',
+    });
+    expect(await postStatus(post.id)).toBe('publishing');
     await runDue(id);
     expect((await job(id)).status).toBe('published');
+    expect(await keyOf(id)).toBe(firstKey);
+    expect(sentAll(id)).toBe(1);
     expect(await postStatus(post.id)).toBe('published');
   });
 
@@ -343,8 +399,11 @@ describe('Content and publishing', () => {
     expect(d.actions.canRetry).toBe(true);
     expect(await postStatus(post.id)).toBe('failed');
     expectOk(await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: d.version }));
+    expect(await keyOf(id)).toBe(`pj:${id}:1`);
     await runDue(id);
     expect((await job(id)).status).toBe('published');
+    // one provider post across both keys (the refused send created nothing)
+    expect(sentAll(id)).toBe(1);
   });
 
   it('revocation: the job fails, the account needs reauthorization, retry is refused until then', async () => {
@@ -537,5 +596,149 @@ describe('crash after claim', () => {
     await lookupDue(id);
     expect((await job(id)).status).toBe('published');
     expect(await sent(id)).toBe(1);
+  });
+});
+
+describe('posts with media (signed URLs change on every run)', () => {
+  it('a transient failure is retried under the same key and published once', async () => {
+    const { post } = await approvedPost(1, 'With a picture', { media: true });
+    const id = (await schedule(post)).jobs[0]!.id;
+    mock.script(['transient', 'success']);
+    await runDue(id);
+    expect((await job(id)).status).toBe('retry_wait');
+    const key = await keyOf(id);
+    await runDue(id);
+    const d = await job(id);
+    expect(d.status).toBe('published');
+    expect(await keyOf(id)).toBe(key);
+    expect(mock.state().requests[key]).toBe(2);
+    expect(sentAll(id)).toBe(1);
+  });
+
+  it('recovery after a crash before the send re-sends the media post with the same key', async () => {
+    const { post } = await approvedPost(1, 'With a picture', { media: true });
+    const id = (await schedule(post)).jobs[0]!.id;
+    mock.script(['transient']);
+    await runDue(id);
+    // the next run claims, then the process dies before the send (job left running, ledger retryable)
+    await w.inOrg(A(), async (tx) => {
+      await tx.$executeRaw`UPDATE publishing_jobs SET status = 'running', run_at = NULL,
+        claim_token = gen_random_uuid(), claimed_at = now() - interval '1 hour' WHERE id = ${id}::uuid`;
+    });
+    expect(await runner.recoverStuck(A(), id)).toBe(true);
+    await runDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
+  });
+
+  it('a key reused for a different payload ends the job (failed + alert), it does not loop', async () => {
+    const { post } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    mock.script(['transient']);
+    await runDue(id);
+    // the ledger holds this key for other content (what a changed payload looks like to the store)
+    await w.inOrg(A(), (tx) =>
+      tx.socialPublishAttempt.updateMany({
+        where: { idempotencyKey: `pj:${id}:0` },
+        data: { payloadHash: '0'.repeat(64) },
+      }),
+    );
+    await runDue(id);
+    const d = await job(id);
+    expect(d).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'idempotency_conflict',
+      runAt: null,
+    });
+    await expect(runner.runJob(A(), id)).resolves.toBe(false);
+    const alerts = await w.inOrg(A(), (tx) =>
+      tx.outboxEvent.findMany({ where: { eventType: 'notification.requested' } }),
+    );
+    expect(JSON.stringify(alerts)).toContain(id);
+    expect(sentAll(id)).toBe(0);
+  });
+});
+
+describe('retry never double-posts', () => {
+  it('send succeeded but its save failed, the account was reauthorized, then Retry: looked up, exactly one post', async () => {
+    const { post } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    // the provider created the post; the worker's ledger write was lost (the row is still in flight)
+    mock.script(['uncertain_applied']);
+    await runDue(id);
+    await w.inOrg(A(), async (tx) => {
+      await tx.socialPublishAttempt.updateMany({
+        where: { idempotencyKey: `pj:${id}:0` },
+        data: {
+          status: 'in_flight',
+          claimedAt: new Date(Date.now() - 10 * 60_000),
+          lastErrorCode: null,
+        },
+      });
+      // ... and the next claim failed its recheck (the account needed reauthorization, since fixed)
+      await tx.publishingJob.update({
+        where: { organizationId_id: { organizationId: A(), id } },
+        data: {
+          status: 'failed',
+          runAt: null,
+          lastErrorCode: 'reauthorization_required',
+          finishedAt: new Date(),
+        },
+      });
+    });
+    const d = await job(id);
+    expect(d.actions.canRetry).toBe(true);
+    expectError(
+      await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: d.version }),
+      409,
+      'PUBLISHING_RECONCILE_FIRST',
+    );
+    expect(await keyOf(id)).toBe(`pj:${id}:0`);
+    expect((await job(id)).status).toBe('reconciliation_required');
+    // the worker looks the key up: the lease is long gone, the provider has the post
+    await lookupDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
+    expect(await postStatus(post.id)).toBe('published');
+  });
+});
+
+describe('a slow but live worker taken over by stuck recovery', () => {
+  it('the late finish is fenced out; the lookup settles it; exactly one post', async () => {
+    const { post } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let markSent!: () => void;
+    const sentSignal = new Promise<void>((r) => (markSent = r));
+    const slow = makeRunner((a) => {
+      const wrapped = Object.create(a) as ProviderAdapter;
+      wrapped.publish = async (token, req) => {
+        const out = await a.publish(token, req);
+        markSent();
+        await gate; // the worker stalls after the provider answered, before it records anything
+        return out;
+      };
+      return wrapped;
+    });
+    await due(id);
+    const slowRun = slow.runJob(A(), id);
+    await sentSignal;
+    // time passes: both the job claim and the send lease look abandoned
+    await w.inOrg(A(), async (tx) => {
+      await tx.$executeRaw`UPDATE publishing_jobs SET claimed_at = now() - interval '1 hour' WHERE id = ${id}::uuid`;
+      await tx.$executeRaw`UPDATE social_publish_attempts SET claimed_at = now() - interval '1 hour' WHERE idempotency_key = ${`pj:${id}:0`}`;
+    });
+    expect(await runner.recoverStuck(A(), id)).toBe(true);
+    expect((await job(id)).status).toBe('reconciliation_required');
+    release();
+    await slowRun;
+    // the slow worker's outcome did not overwrite the recovered job
+    expect((await job(id)).status).toBe('reconciliation_required');
+    await lookupDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
+    expect(mock.state().requests[`pj:${id}:0`]).toBe(1);
+    expect(await postStatus(post.id)).toBe('published');
   });
 });

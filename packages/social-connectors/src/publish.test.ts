@@ -4,6 +4,7 @@ import {
   IdempotencyKeyReuseError,
   InMemoryAttemptStore,
   backoffMs,
+  payloadHash,
   publishIdempotent,
   reconcileAttempt,
   resolveManually,
@@ -249,7 +250,7 @@ describe('claim lease (crash after claim)', () => {
       [{ status: 'published', providerPostId: 'p-found' }],
     );
     // The worker claimed the key and died before any result was stored.
-    await r.store.claim('a1', 'k1', (await import('./publish.js')).payloadHash(req), NOW);
+    await r.store.claim('a1', 'k1', payloadHash(req), NOW);
     return r;
   };
 
@@ -403,5 +404,48 @@ describe('fenced writes (a late worker never overwrites a newer state)', () => {
       kind: 'published',
       record: { status: 'published', lastErrorCode: 'metrics_link_pending' },
     });
+  });
+});
+
+describe('payload hash and media identity', () => {
+  const img = (url: string, identity?: string): PublishRequest['media'][number] => ({
+    kind: 'image',
+    url,
+    mimeType: 'image/png',
+    sizeBytes: 10,
+    ...(identity !== undefined ? { identity } : {}),
+  });
+  const req = (media: PublishRequest['media']): PublishRequest => ({
+    idempotencyKey: 'k',
+    text: 'hi',
+    media,
+  });
+
+  it('ignores the (signed, per-run) URL when the media carry a stable identity', () => {
+    const a = payloadHash(req([img('https://s3/x?X-Amz-Signature=1', 'v1:aaa')]));
+    const b = payloadHash(req([img('https://s3/x?X-Amz-Signature=2', 'v1:aaa')]));
+    expect(a).toBe(b);
+  });
+
+  it('different bytes (identity) are a different payload', () => {
+    const a = payloadHash(req([img('https://s3/x', 'v1:aaa')]));
+    const b = payloadHash(req([img('https://s3/x', 'v1:bbb')]));
+    expect(a).not.toBe(b);
+  });
+
+  it('without an identity the URL still counts', () => {
+    expect(payloadHash(req([img('https://a')]))).not.toBe(payloadHash(req([img('https://b')])));
+  });
+
+  it('a retried media send with a fresh signed URL is not refused as a key reuse', async () => {
+    const store = new InMemoryAttemptStore();
+    const first = req([img('https://s3/x?sig=1', 'v1:aaa')]);
+    const again = req([img('https://s3/x?sig=2', 'v1:aaa')]);
+    await store.claim('a1', 'k', payloadHash(first), NOW);
+    await store.update('a1', 'k', { status: 'retryable', retryAfter: NOW });
+    const second = await store.claim('a1', 'k', payloadHash(again), NOW);
+    expect(second.claimed).toBe(true);
+    // what publishIdempotent compares before it claims: the stored hash equals the hash of the resend
+    expect(second.record.payloadHash).toBe(payloadHash(again));
   });
 });

@@ -96,8 +96,17 @@ export class IdempotencyKeyReuseError extends Error {
   }
 }
 
+/**
+ * Hash of what is sent under one key. Media count by their stable identity when they have one (a signed download URL
+ * changes on every run and must never make a resend of the same content look like a different payload).
+ */
 export function payloadHash(req: PublishRequest): string {
-  const media = req.media.map((m) => [m.kind, m.url, m.mimeType, m.sizeBytes ?? null]);
+  const media = req.media.map((m) => [
+    m.kind,
+    m.identity !== undefined ? `id:${m.identity}` : m.url,
+    m.mimeType,
+    m.sizeBytes ?? null,
+  ]);
   return createHash('sha256')
     .update(JSON.stringify([req.idempotencyKey, req.text, media]))
     .digest('hex');

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
 import {
@@ -45,6 +45,7 @@ export const PUBLISHING_ERROR = {
   SCHEDULE_NOT_ACTIVE: 'PUBLISHING_SCHEDULE_NOT_ACTIVE',
   NOTHING_PENDING: 'PUBLISHING_NOTHING_PENDING',
   JOB_STATE: 'PUBLISHING_JOB_STATE',
+  RECONCILE_FIRST: 'PUBLISHING_RECONCILE_FIRST',
 } as const;
 
 /** How far in the past a requested time may lie (the minute being picked). */
@@ -816,9 +817,17 @@ export class PublishingService {
    * Re-arms a FAILED job (a definitive failure: nothing was created, so a fresh idempotency key is safe). The post must
    * still be at the job's revision; a failed post goes back to scheduled.
    */
+  /**
+   * Re-arms a failed job. The attempt ledger of the current key decides how:
+   *  - no send was ever claimed, or the provider definitively refused it: a NEW key (fresh generation);
+   *  - the last send is retryable (nothing went out): the SAME key again;
+   *  - the last send may have gone out (in flight, uncertain, pending) or did go out: no resend at all. The job moves
+   *    to Reconciliation Required so the worker looks the key up first, and the call answers 409
+   *    `PUBLISHING_RECONCILE_FIRST` (a resend under a new key could post twice).
+   */
   async retry(actor: Actor, jobId: string, body: JobActionBody): Promise<JobDto> {
     authorize(actor.principal, 'social.publish', orgResource(actor.organizationId));
-    return this.run(actor, async (tx) => {
+    const out = await this.run(actor, async (tx): Promise<JobDto | { reconcile: string }> => {
       const { post, job } = await this.loadJobLocked(tx, actor, jobId);
       if (job.version !== body.expectedVersion) throw staleVersion('Publishing job');
       if (job.status !== 'failed') {
@@ -850,12 +859,64 @@ export class PublishingService {
           },
         );
       }
-      const generation = job.retryGeneration + 1;
+      const attempt = await tx.socialPublishAttempt.findFirst({
+        where: {
+          organizationId: actor.organizationId,
+          socialAccountId: job.socialAccountId,
+          idempotencyKey: job.idempotencyKey,
+        },
+        select: { status: true },
+      });
+      const dbNow = await this.dbNow(tx);
+      if (attempt && attempt.status !== 'failed' && attempt.status !== 'retryable') {
+        // the provider may hold (or holds) a post for this key: look it up, never resend under a new key
+        await tx.publishingJob.update({
+          where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
+          data: {
+            status: 'reconciliation_required',
+            runAt: dbNow,
+            finishedAt: null,
+            claimToken: null,
+            claimedAt: null,
+            reconcileCount: 0,
+            lastErrorCode: 'reconcile_before_retry',
+            lastErrorMessage: 'The last send may have reached the provider: it is looked up first',
+          },
+        });
+        await this.event(
+          tx,
+          actor,
+          job,
+          'reconciliation_required',
+          'failed',
+          'reconciliation_required',
+          'reconcile_before_retry',
+        );
+        if (status === 'failed') {
+          await this.posts.engineTransition(tx, actor, post.id, 'scheduled', 'publisher', {
+            revision: post.revision,
+          });
+        }
+        await recordChange(tx, actor, {
+          operation: 'publishing.job.retry',
+          resourceType: 'publishing_job',
+          resourceId: jobId,
+          summary: {
+            postId: post.id,
+            accountId: job.socialAccountId,
+            attempt: attempt.status,
+            outcome: 'reconcile_first',
+          },
+        });
+        return { reconcile: attempt.status };
+      }
+      const fresh = !attempt || attempt.status === 'failed';
+      const generation = fresh ? job.retryGeneration + 1 : job.retryGeneration;
       await tx.publishingJob.update({
         where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
         data: {
           status: 'scheduled',
-          runAt: new Date(),
+          runAt: dbNow,
           retryGeneration: generation,
           idempotencyKey: jobIdempotencyKey(jobId, generation),
           lastErrorCode: null,
@@ -879,6 +940,7 @@ export class PublishingService {
           postId: post.id,
           accountId: job.socialAccountId,
           previousError: job.lastErrorCode,
+          newKey: fresh,
         },
       });
       return this.toJob(
@@ -888,6 +950,20 @@ export class PublishingService {
         }),
       );
     });
+    if ('reconcile' in out) {
+      throw conflict(
+        PUBLISHING_ERROR.RECONCILE_FIRST,
+        'The last send may have reached the provider; it is being looked up before any retry',
+        { attemptStatus: out.reconcile, status: 'reconciliation_required' },
+      );
+    }
+    return out;
+  }
+
+  /** The database clock: every run time is compared with `now()` in SQL, so it is also set from it. */
+  private async dbNow(tx: Tx): Promise<Date> {
+    const [row] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS "now"`;
+    return row?.now ?? new Date();
   }
 
   /** Asks the worker for a provider lookup now (an uncertain or async send). */
@@ -903,7 +979,7 @@ export class PublishingService {
       }
       const updated = await tx.publishingJob.update({
         where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
-        data: { runAt: new Date() },
+        data: { runAt: await this.dbNow(tx) },
       });
       await recordChange(tx, actor, {
         operation: 'publishing.job.lookup',
@@ -922,43 +998,70 @@ export class PublishingService {
    */
   async resolve(actor: Actor, jobId: string, body: ResolveJobBody): Promise<JobDto> {
     authorize(actor.principal, 'social.publish', orgResource(actor.organizationId));
-    const peek = await this.run(actor, async (tx) => {
-      const job = await tx.publishingJob.findFirst({
-        where: { id: jobId, organizationId: actor.organizationId },
+    // 1. under the post lock: the person decided on THIS version of the job; reserve the decision. Bumping the lookup
+    //    counter fences out a worker lookup in flight (its finish compares the counter), and run_at NULL stops new ones.
+    const reserved = await this.run(actor, async (tx) => {
+      const { job } = await this.loadJobLocked(tx, actor, jobId);
+      if (job.version !== body.expectedVersion) throw staleVersion('Publishing job');
+      if (job.status !== 'reconciliation_required') {
+        throw conflict(
+          PUBLISHING_ERROR.JOB_STATE,
+          `A ${job.status} job is not awaiting reconciliation`,
+          { status: job.status },
+        );
+      }
+      return tx.publishingJob.update({
+        where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
+        data: { runAt: null, reconcileCount: { increment: 1 } },
       });
-      if (!job) throw notFound('Publishing job');
-      await this.posts.loadReadable(tx, actor, job.postId);
-      return job;
     });
-    if (peek.version !== body.expectedVersion) throw staleVersion('Publishing job');
-    if (peek.status !== 'reconciliation_required') {
-      throw conflict(
-        PUBLISHING_ERROR.JOB_STATE,
-        `A ${peek.status} job is not awaiting reconciliation`,
-        {
-          status: peek.status,
-        },
+    // 2. the attempt ledger, fenced on reconciliation_required: when a lookup changed it since the person looked, the
+    //    decision is refused (409) and the worker maps what the ledger holds onto the job right away.
+    try {
+      await this.publisher.resolveManually(
+        actor,
+        reserved.socialAccountId,
+        reserved.idempotencyKey,
+        body.outcome === 'published'
+          ? {
+              outcome: 'published',
+              providerPostId: body.providerPostId,
+              ...(body.url ? { url: body.url } : {}),
+            }
+          : { outcome: 'not_published' },
       );
+    } catch (e) {
+      await this.run(actor, async (tx) => {
+        await this.loadJobLocked(tx, actor, jobId);
+        await tx.publishingJob.updateMany({
+          where: {
+            organizationId: actor.organizationId,
+            id: jobId,
+            status: 'reconciliation_required',
+            reconcileCount: reserved.reconcileCount,
+          },
+          data: { runAt: await this.dbNow(tx) },
+        });
+      });
+      if (e instanceof HttpException && e.getStatus() === 409) {
+        throw conflict(
+          PUBLISHING_ERROR.JOB_STATE,
+          'The send record changed since it was read (a lookup settled it); reload the job',
+          { status: 'reconciliation_required' },
+        );
+      }
+      throw e;
     }
-    // 1. the attempt ledger (fenced on reconciliation_required: a concurrent lookup or resolution wins)
-    await this.publisher.resolveManually(
-      actor,
-      peek.socialAccountId,
-      peek.idempotencyKey,
-      body.outcome === 'published'
-        ? {
-            outcome: 'published',
-            providerPostId: body.providerPostId,
-            ...(body.url ? { url: body.url } : {}),
-          }
-        : { outcome: 'not_published' },
-    );
-    // 2. the job, under the post lock. Should this step fail, the worker's next lookup maps the ledger onto the job.
+    // 3. the job, under the post lock, only if nothing moved since the reservation.
     return this.run(actor, async (tx) => {
       const { post, job } = await this.loadJobLocked(tx, actor, jobId);
-      if (job.status !== 'reconciliation_required' || job.version !== peek.version) {
+      if (
+        job.status !== 'reconciliation_required' ||
+        job.reconcileCount !== reserved.reconcileCount
+      ) {
         throw staleVersion('Publishing job');
       }
+      const dbNow = await this.dbNow(tx);
       if (body.outcome === 'published') {
         await tx.publishingJob.update({
           where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
@@ -967,8 +1070,8 @@ export class PublishingService {
             runAt: null,
             providerPostId: body.providerPostId,
             providerUrl: body.url ?? null,
-            publishedAt: new Date(),
-            finishedAt: new Date(),
+            publishedAt: dbNow,
+            finishedAt: dbNow,
             lastErrorCode: 'manually_resolved',
             lastErrorMessage: sanitizeMessage(body.note),
           },
@@ -991,14 +1094,14 @@ export class PublishingService {
           data: resend
             ? {
                 status: 'retry_wait',
-                runAt: new Date(),
+                runAt: dbNow,
                 lastErrorCode: 'manually_resolved_not_published',
                 lastErrorMessage: sanitizeMessage(body.note),
               }
             : {
                 status: 'cancelled',
                 runAt: null,
-                finishedAt: new Date(),
+                finishedAt: dbNow,
                 lastErrorCode: 'stale_revision',
                 lastErrorMessage: sanitizeMessage(body.note),
               },

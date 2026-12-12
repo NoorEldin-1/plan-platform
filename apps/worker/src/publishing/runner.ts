@@ -81,7 +81,9 @@ interface LockedPost {
 type JobRow = Awaited<ReturnType<Tx['publishingJob']['findFirstOrThrow']>>;
 
 interface SnapshotMedia {
+  assetVersionId: string;
   fileId: string;
+  sha256: string;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
@@ -105,6 +107,9 @@ interface JobChange {
   resetReconcile?: boolean;
   event: JobEventKind;
 }
+
+/** Runs of one job that may end in an error on our side before the job fails (and alerts) instead of looping. */
+export const MAX_WORKER_ERROR_RUNS = 10;
 
 class RecheckFailure extends Error {
   constructor(
@@ -367,11 +372,12 @@ export class PublishingRunner {
       throw new RecheckFailure('failed', 'media_unavailable', 'Media storage is not configured');
     const files = await tx.storedFile.findMany({
       where: { organizationId: org, id: { in: media.map((m) => m.fileId) } },
-      select: { id: true, storageKey: true, status: true },
+      select: { id: true, storageKey: true, status: true, sha256: true },
     });
     return media.map((m) => {
       const f = files.find((x) => x.id === m.fileId);
-      if (!f || f.status !== 'clean') {
+      // the bytes must still be exactly the approved ones (the checksum frozen in the version)
+      if (!f || f.status !== 'clean' || f.sha256 !== m.sha256) {
         throw new RecheckFailure(
           'failed',
           'media_unavailable',
@@ -385,7 +391,14 @@ export class PublishingRunner {
         fileName: m.fileName,
         contentType: m.mimeType,
       });
-      return { kind: m.kind, url: signed.url, mimeType: m.mimeType, sizeBytes: m.sizeBytes };
+      return {
+        kind: m.kind,
+        url: signed.url,
+        mimeType: m.mimeType,
+        sizeBytes: m.sizeBytes,
+        // the signed URL changes on every run; the payload hash uses this stable identity of the approved bytes
+        identity: `${m.assetVersionId}:${m.sha256}`,
+      };
     });
   }
 
@@ -570,7 +583,7 @@ export class PublishingRunner {
         });
         return;
       }
-      await this.apply(tx, job, this.changeFromPublish(result, now), now);
+      await this.apply(tx, job, this.changeFromPublish(result, now, job), now);
     });
     return true;
   }
@@ -578,6 +591,7 @@ export class PublishingRunner {
   private changeFromPublish(
     r: PublishResult | { kind: 'error'; message: string; code: string },
     now: Date,
+    job: JobRow,
   ): JobChange {
     switch (r.kind) {
       case 'published':
@@ -642,6 +656,27 @@ export class PublishingRunner {
       case 'superseded':
         return { ...this.changeFromAttempt(r.record, now), event: 'superseded' };
       case 'error':
+        if (r.code === 'idempotency_conflict') {
+          // the key was used for a different payload: running it again can never succeed. Terminal: the publisher is
+          // alerted; a retry is decided against the attempt ledger (the earlier send may have gone out).
+          return {
+            status: 'failed',
+            runAt: null,
+            code: r.code,
+            message: 'The content sent under this job no longer matches its earlier send',
+            event: 'failed',
+          };
+        }
+        if (job.attemptCount >= MAX_WORKER_ERROR_RUNS) {
+          // a fault that keeps recurring is surfaced instead of looping; the ledger still guards a retry
+          return {
+            status: 'failed',
+            runAt: null,
+            code: r.code,
+            message: r.message,
+            event: 'failed',
+          };
+        }
         // a fault on our side (database, configuration): the attempt ledger keeps the truth; look again later
         return {
           status: 'retry_wait',

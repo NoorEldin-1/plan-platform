@@ -650,7 +650,6 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         'claim_token',
         'claimed_at',
         'finished_at',
-        'idempotency_key',
         'last_error_code',
         'last_error_message',
         'provider_post_id',
