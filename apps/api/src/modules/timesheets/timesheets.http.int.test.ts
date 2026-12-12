@@ -58,7 +58,7 @@ const addDays = (d: string, n: number): string =>
   new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 let weekSeq = 0;
 /** A Monday in the past nobody has used yet. */
-const freshWeek = (): string => addDays('2025-03-03', 35 * weekSeq++);
+const freshWeek = (): string => addDays('2020-01-06', 35 * weekSeq++);
 
 async function log(
   api: ActingClient,
@@ -778,14 +778,15 @@ describe('submit only after the period has ended (organization time zone)', () =
 
 describe('reviewers only see what their projects show', () => {
   it('counts, minutes and entries cover visible projects only; hidden-only weeks are absent', async () => {
-    const visible = await mkProject();
+    const dept = h.fx.orgA.department.id;
+    const visible = await mkProject({ departmentId: dept });
     const hidden = await mkProject();
     const owner = as('owner');
     const reviewer = h.fx.orgA.memberships.team_lead.id;
     const grant = await owner.post(`memberships/${reviewer}/grants`, {
-      roleId: h.fx.orgA.roles.project_manager.id,
-      scopeType: 'project',
-      scopeId: visible.id,
+      roleId: h.fx.orgA.roles.department_manager.id,
+      scopeType: 'department',
+      scopeId: dept,
     });
     expect(grant.status, grant.text).toBe(201);
 
