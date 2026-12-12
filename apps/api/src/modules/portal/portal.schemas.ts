@@ -1,0 +1,49 @@
+import { z } from 'zod';
+import { SHAREABLE_TYPES } from './portal.constants.js';
+
+const id = z.guid().transform((s) => s.toLowerCase());
+
+export const grantBody = z.strictObject({
+  membershipId: id,
+  expiresAt: z.iso
+    .datetime({ offset: true })
+    .transform((s) => new Date(s))
+    .refine((d) => d.getTime() > Date.now(), { message: 'must be in the future' })
+    .optional(),
+});
+export type GrantBody = z.output<typeof grantBody>;
+
+export const shareBody = z
+  .strictObject({
+    resourceType: z.enum(SHAREABLE_TYPES),
+    resourceId: id,
+    /** Deliverables only: the version number to share (default: the latest). */
+    revision: z.number().int().min(1).max(2_147_483_647).optional(),
+    /** Who sees it: every client with access to the project (default) or only the named clients. */
+    audience: z.enum(['all', 'named']).default('all'),
+    membershipIds: z.array(id).max(50).optional(),
+  })
+  .refine(
+    (v) =>
+      (v.audience === 'named') === (v.membershipIds !== undefined && v.membershipIds.length > 0),
+    {
+      message: 'name at least one client for a named share, and none for an all-clients share',
+      path: ['membershipIds'],
+    },
+  )
+  .refine((v) => v.revision === undefined || v.resourceType === 'deliverable', {
+    message: 'only a deliverable has revisions',
+    path: ['revision'],
+  });
+export type ShareBody = z.output<typeof shareBody>;
+
+export const requestApprovalBody = z.strictObject({ deliverableId: id });
+export type RequestApprovalBody = z.output<typeof requestApprovalBody>;
+
+export const clientDecisionBody = z.strictObject({
+  decision: z.enum(['approve', 'reject', 'request_changes']),
+  reason: z.string().trim().max(2000).optional(),
+  /** The revision the client reviewed (what the portal showed). */
+  resourceRevision: z.number().int().min(1).max(2_147_483_647),
+});
+export type ClientDecisionBody = z.output<typeof clientDecisionBody>;

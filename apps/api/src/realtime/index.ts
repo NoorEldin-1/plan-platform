@@ -1,6 +1,7 @@
 export { RealtimeModule } from './realtime.module.js';
 export { RealtimeService } from './realtime.service.js';
 export {
+  CLIENT_SUBSCRIBABLE_TYPES,
   ResourceAuthorizers,
   type ResourceAuthorizer,
   type ResourceSubscriptionContext,

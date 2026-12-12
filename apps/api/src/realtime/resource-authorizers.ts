@@ -48,3 +48,9 @@ export class ResourceAuthorizers {
     return [...this.byType.keys()].sort();
   }
 }
+
+/**
+ * The ONLY resource types an external client socket may subscribe to (the client portal). Every other type is
+ * refused for a client before its authorizer runs, so a new internal type can never leak to a client by default.
+ */
+export const CLIENT_SUBSCRIBABLE_TYPES: ReadonlySet<string> = new Set(['portal_project']);

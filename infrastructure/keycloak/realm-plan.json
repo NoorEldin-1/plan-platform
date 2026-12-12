@@ -96,6 +96,22 @@
       ]
     },
     {
+      "id": "6f1c2b7e-3a54-5d0e-9b64-2f0a8c1d7e35",
+      "username": "clientA@orga.test",
+      "email": "clientA@orga.test",
+      "firstName": "Client",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "91811e39-3fe4-53b0-8abe-51d8d644fe05",
       "username": "ownerB@orgb.test",
       "email": "ownerB@orgb.test",

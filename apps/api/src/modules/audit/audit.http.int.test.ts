@@ -84,7 +84,10 @@ describe('GET /audit-logs: authentication and authorization', () => {
         expect(res.status, key).toBe(200);
       } else {
         expect(res.status, key).toBe(403);
-        expect((res.body as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+        // A client account never reaches an internal route at all (task 3.11): the lockout answers first.
+        expect((res.body as { error: { code: string } }).error.code).toBe(
+          key === 'client' ? 'PORTAL_ONLY' : 'FORBIDDEN',
+        );
       }
     }
     // the matrix says exactly one role reads audit logs by default

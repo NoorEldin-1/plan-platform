@@ -83,6 +83,9 @@
       "name": "permissions"
     },
     {
+      "name": "portal"
+    },
+    {
       "name": "project-templates"
     },
     {
@@ -8995,6 +8998,233 @@
         }
       }
     },
+    "/portal/approvals/{requestId}/decisions": {
+      "post": {
+        "operationId": "post_portal_approvals_requestId_decisions",
+        "summary": "decide",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject",
+                      "request_changes"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "resourceRevision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "decision",
+                  "resourceRevision"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "clientDecisionBody"
+            }
+          }
+        }
+      }
+    },
+    "/portal/approvals": {
+      "get": {
+        "operationId": "get_portal_approvals",
+        "summary": "approvals",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/projects/{projectId}/deliverables/{deliverableId}/download": {
+      "get": {
+        "operationId": "get_portal_projects_projectId_deliverables_deliverableId_download",
+        "summary": "download",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deliverableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/projects/{projectId}": {
+      "get": {
+        "operationId": "get_portal_projects_projectId",
+        "summary": "project",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/projects": {
+      "get": {
+        "operationId": "get_portal_projects",
+        "summary": "projects",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/project-templates/{id}": {
       "delete": {
         "operationId": "delete_project_templates_id",
@@ -11105,6 +11335,402 @@
               },
               "x-zod-schema": "createChangeRequestBody"
             }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access/approvals": {
+      "post": {
+        "operationId": "post_projects_projectId_client_access_approvals",
+        "summary": "requestApproval",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deliverableId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  }
+                },
+                "required": [
+                  "deliverableId"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "requestApprovalBody"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access/grants/{grantId}": {
+      "delete": {
+        "operationId": "delete_projects_projectId_client_access_grants_grantId",
+        "summary": "revoke",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access/grants": {
+      "post": {
+        "operationId": "post_projects_projectId_client_access_grants",
+        "summary": "grant",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "membershipId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  }
+                },
+                "required": [
+                  "membershipId"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "grantBody"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access/shares/{shareId}": {
+      "delete": {
+        "operationId": "delete_projects_projectId_client_access_shares_shareId",
+        "summary": "unshare",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access/shares": {
+      "put": {
+        "operationId": "put_projects_projectId_client_access_shares",
+        "summary": "share",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "milestone",
+                      "deliverable",
+                      "comment"
+                    ]
+                  },
+                  "resourceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "audience": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "named"
+                    ]
+                  },
+                  "membershipIds": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
+                  }
+                },
+                "required": [
+                  "resourceType",
+                  "resourceId"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "shareBody"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/client-access": {
+      "get": {
+        "operationId": "get_projects_projectId_client_access",
+        "summary": "overview",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

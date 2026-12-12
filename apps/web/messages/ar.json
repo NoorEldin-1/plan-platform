@@ -2833,5 +2833,125 @@
       "inUse": "تم تسليم جداول بالفعل، فلا يمكن تغيير الفترة.",
       "failed": "تعذّر حفظ الفترة."
     }
+  },
+  "portal": {
+    "nav": {
+      "label": "البوابة",
+      "projects": "المشاريع",
+      "approvals": "الموافقات",
+      "signOut": "تسجيل الخروج"
+    },
+    "status": {
+      "draft": "مسودة",
+      "active": "نشط",
+      "on_hold": "معلق",
+      "delivered": "تم التسليم",
+      "archived": "مؤرشف"
+    },
+    "projects": {
+      "title": "مشاريعك",
+      "sub": "يظهر هنا فقط ما شاركه فريقك معك.",
+      "listLabel": "المشاريع",
+      "emptyTitle": "لا توجد مشاريع بعد",
+      "emptyText": "عندما يشارك فريقك مشروعا معك سيظهر هنا.",
+      "dates": "من {start} إلى {end}",
+      "pending": "{count, plural, one {موافقة واحدة بانتظارك} two {موافقتان بانتظارك} few {# موافقات بانتظارك} many {# موافقة بانتظارك} other {# موافقة بانتظارك}}"
+    },
+    "project": {
+      "back": "العودة إلى المشاريع",
+      "dates": "من {start} إلى {end}",
+      "nothingTitle": "لم تتم مشاركة شيء بعد",
+      "nothingText": "لم يشارك فريقك أي مراحل أو مخرجات أو تعليقات بعد.",
+      "milestones": "المراحل",
+      "deliverables": "المخرجات",
+      "comments": "التعليقات",
+      "due": "الاستحقاق {date}",
+      "revision": "النسخة {n}",
+      "milestoneStatus": {
+        "open": "مفتوحة",
+        "achieved": "تم إنجازها"
+      },
+      "download": "تنزيل {name}",
+      "downloadLabel": "تنزيل",
+      "notReady": "غير جاهز",
+      "approvalStatus": {
+        "pending": "بانتظار قرارك",
+        "approved": "تمت الموافقة",
+        "rejected": "مرفوض",
+        "changes_requested": "مطلوب تعديلات",
+        "cancelled": "ملغي",
+        "superseded": "تم استبداله"
+      },
+      "outdated": "تمت مشاركة نسخة أحدث.",
+      "notFoundTitle": "المشروع غير موجود",
+      "notFoundText": "هذا المشروع غير موجود أو لم تتم مشاركته معك."
+    },
+    "approvals": {
+      "title": "الموافقات",
+      "sub": "اتخذ قرارك على النسخة المحددة التي شاركها فريقك.",
+      "emptyTitle": "لا توجد موافقات",
+      "emptyText": "لا شيء ينتظر قرارك.",
+      "waiting": "بانتظارك",
+      "history": "السجل"
+    },
+    "decision": {
+      "approve": "موافقة",
+      "requestChanges": "طلب تعديلات",
+      "reject": "رفض",
+      "submit": "إرسال القرار",
+      "reason": "السبب",
+      "sent": "تم إرسال قرارك",
+      "group": "القرار بشأن {name}",
+      "decided": "قرارك: {decision}",
+      "kind": {
+        "approve": "موافقة",
+        "reject": "رفض",
+        "request_changes": "طلب تعديلات"
+      },
+      "ask": {
+        "request_changes": "ما الذي يجب تغييره؟",
+        "reject": "لماذا ترفض؟"
+      }
+    },
+    "errors": {
+      "generic": "حدث خطأ ما. حاول مرة أخرى.",
+      "STALE_REVISION": "تمت مشاركة نسخة أحدث. تم تحديث الصفحة.",
+      "NOT_SHARED": "لم يعد هذا مشاركا معك.",
+      "NOT_FOUND": "لم يعد هذا متاحا.",
+      "FORBIDDEN": "ليس لديك صلاحية الوصول إلى هذا.",
+      "UNAVAILABLE": "الخدمة غير متاحة. حاول مرة أخرى."
+    }
+  },
+  "clientAccess": {
+    "title": "وصول العملاء",
+    "sub": "اختر من يمكنه فتح هذا المشروع في بوابة العملاء وما الذي يراه بالضبط. لا يتم مشاركة أي شيء افتراضيا.",
+    "clients": "العملاء أصحاب الوصول",
+    "noClients": "لا يوجد عميل لديه وصول بعد.",
+    "since": "الوصول منذ {date}",
+    "revoke": "سحب الوصول",
+    "addClient": "إضافة عميل",
+    "choose": "اختر عميلا",
+    "grant": "منح الوصول",
+    "milestones": "المراحل",
+    "deliverables": "المخرجات",
+    "comments": "التعليقات",
+    "none": "لا شيء للمشاركة بعد.",
+    "share": "مشاركة",
+    "unshare": "إيقاف المشاركة",
+    "shared": "مشارك",
+    "notShared": "غير مشارك",
+    "sharedRevision": "مشارك، النسخة {n}",
+    "noVersion": "ارفع نسخة من ملف قبل مشاركة هذا المخرج.",
+    "requestApproval": "طلب موافقة العميل",
+    "approval": "الموافقة {status}، النسخة {n}",
+    "grantedToast": "تم منح الوصول",
+    "revokedToast": "تم سحب الوصول",
+    "sharedToast": "تمت المشاركة مع العميل",
+    "unsharedToast": "لم يعد مشاركا",
+    "approvalRequested": "تم طلب الموافقة",
+    "audience": "المشاركة مع",
+    "audienceHint": "حدد عملاء بعينهم لتوجيه المشاركة التالية لهم فقط. اترك الكل غير محدد للمشاركة مع كل عميل لديه وصول إلى هذا المشروع.",
+    "sharedWith": "لـ {names}",
+    "sharedWithAll": "لكل العملاء"
   }
 }

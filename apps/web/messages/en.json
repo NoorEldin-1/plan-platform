@@ -2833,5 +2833,125 @@
       "inUse": "Timesheets were already submitted, so the period cannot change.",
       "failed": "Could not save the period."
     }
+  },
+  "portal": {
+    "nav": {
+      "label": "Portal",
+      "projects": "Projects",
+      "approvals": "Approvals",
+      "signOut": "Sign out"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "on_hold": "On hold",
+      "delivered": "Delivered",
+      "archived": "Archived"
+    },
+    "projects": {
+      "title": "Your projects",
+      "sub": "Only what your team has shared with you appears here.",
+      "listLabel": "Projects",
+      "emptyTitle": "No projects yet",
+      "emptyText": "When your team shares a project with you it will appear here.",
+      "dates": "{start} to {end}",
+      "pending": "{count, plural, one {# approval waiting} other {# approvals waiting}}"
+    },
+    "project": {
+      "back": "Back to projects",
+      "dates": "{start} to {end}",
+      "nothingTitle": "Nothing shared yet",
+      "nothingText": "Your team has not shared any milestones, deliverables or comments yet.",
+      "milestones": "Milestones",
+      "deliverables": "Deliverables",
+      "comments": "Comments",
+      "due": "Due {date}",
+      "revision": "Revision {n}",
+      "milestoneStatus": {
+        "open": "Open",
+        "achieved": "Achieved"
+      },
+      "download": "Download {name}",
+      "downloadLabel": "Download",
+      "notReady": "Not ready",
+      "approvalStatus": {
+        "pending": "Waiting for your decision",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Changes requested",
+        "cancelled": "Cancelled",
+        "superseded": "Replaced"
+      },
+      "outdated": "A newer revision was shared.",
+      "notFoundTitle": "Project not found",
+      "notFoundText": "This project does not exist or has not been shared with you."
+    },
+    "approvals": {
+      "title": "Approvals",
+      "sub": "Decide on the exact revision your team shared.",
+      "emptyTitle": "No approvals",
+      "emptyText": "Nothing is waiting for your decision.",
+      "waiting": "Waiting for you",
+      "history": "History"
+    },
+    "decision": {
+      "approve": "Approve",
+      "requestChanges": "Request changes",
+      "reject": "Reject",
+      "submit": "Send decision",
+      "reason": "Reason",
+      "sent": "Your decision was sent",
+      "group": "Decision for {name}",
+      "decided": "You decided: {decision}",
+      "kind": {
+        "approve": "Approved",
+        "reject": "Rejected",
+        "request_changes": "Changes requested"
+      },
+      "ask": {
+        "request_changes": "What should change?",
+        "reject": "Why are you rejecting?"
+      }
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "STALE_REVISION": "A newer revision was shared. The page was refreshed.",
+      "NOT_SHARED": "This is no longer shared with you.",
+      "NOT_FOUND": "This is no longer available.",
+      "FORBIDDEN": "You do not have access to this.",
+      "UNAVAILABLE": "The service is unavailable. Please try again."
+    }
+  },
+  "clientAccess": {
+    "title": "Client access",
+    "sub": "Choose who can open this project in the client portal and exactly what they can see. Nothing is shared by default.",
+    "clients": "Clients with access",
+    "noClients": "No client has access yet.",
+    "since": "Access since {date}",
+    "revoke": "Revoke access",
+    "addClient": "Add a client",
+    "choose": "Choose a client",
+    "grant": "Grant access",
+    "milestones": "Milestones",
+    "deliverables": "Deliverables",
+    "comments": "Comments",
+    "none": "Nothing to share yet.",
+    "share": "Share",
+    "unshare": "Stop sharing",
+    "shared": "Shared",
+    "notShared": "Not shared",
+    "sharedRevision": "Shared, revision {n}",
+    "noVersion": "Upload a file version before sharing this deliverable.",
+    "requestApproval": "Request client approval",
+    "approval": "Approval {status}, revision {n}",
+    "grantedToast": "Access granted",
+    "revokedToast": "Access revoked",
+    "sharedToast": "Shared with the client",
+    "unsharedToast": "No longer shared",
+    "approvalRequested": "Approval requested",
+    "audience": "Share with",
+    "audienceHint": "Tick specific clients to address the next share to them only. Leave all unticked to share with every client who has access to this project.",
+    "sharedWith": "For {names}",
+    "sharedWithAll": "For all clients"
   }
 }

@@ -4,6 +4,7 @@ import { createJwtVerifier } from '@plan/auth';
 import { PermissionsGuard, PermissionsModule } from '@plan/permissions/nest';
 import { AUTH_CONFIG, loadAuthConfig, type AuthConfig } from './auth.config.js';
 import { AuthGuard, JWT_VERIFIER } from './auth.guard.js';
+import { ClientLockoutGuard } from './client-lockout.guard.js';
 import { IdentityService } from './identity.service.js';
 import { MeController } from './me.controller.js';
 import { MembershipService } from './membership.service.js';
@@ -13,7 +14,7 @@ import { RequestPrincipalResolver } from './request-principal.resolver.js';
  * Identity (Keycloak OIDC) and organization membership.
  *
  * Global guards, in order: `AuthGuard` (authenticate, select organization, build the
- * principal) then `PermissionsGuard` (deny by default: a route needs `@RequirePermission`
+ * principal), `ClientLockoutGuard` (external client accounts reach the client portal only) then `PermissionsGuard` (deny by default: a route needs `@RequirePermission`
  * or an explicit `@SkipPermissionCheck()`).
  */
 @Module({
@@ -34,6 +35,7 @@ import { RequestPrincipalResolver } from './request-principal.resolver.js';
     IdentityService,
     MembershipService,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: ClientLockoutGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
   exports: [IdentityService, MembershipService, JWT_VERIFIER],
