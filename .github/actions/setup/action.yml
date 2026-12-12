@@ -1,0 +1,23 @@
+name: Setup workspace
+description: Node (from .nvmrc), pnpm with a cached store, frozen-lockfile install and a restored Turborepo cache.
+inputs:
+  turbo-key:
+    description: Name part of the Turborepo cache key (one cache per job family).
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - uses: actions/cache@v4
+      with:
+        path: .turbo
+        key: turbo-${{ inputs.turbo-key }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ inputs.turbo-key }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          turbo-${{ inputs.turbo-key }}-${{ runner.os }}-

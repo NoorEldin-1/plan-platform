@@ -4,7 +4,7 @@
 //   node scripts/e2e-stack.mjs [--keep] [--only=shell,prod-no-devtools,auth] [-- <extra playwright args>]
 //
 // What it does:
-//   1. Starts the dev compose stack (postgres, valkey, keycloak with realm import, seaweedfs, mailpit) under its own
+//   1. Starts the dev compose stack (postgres, valkey, keycloak with realm import, seaweedfs, clamav, mailpit) under its own
 //      compose project (`plan-e2e`, fresh volumes), waits for health, runs db:migrate + db:seed.
 //   2. Builds and starts the API (:4000) and the worker (health :4100) from dist. The worker runs as its own
 //      database role (plan_worker) and delivers outbox events (invitation e-mails) to Mailpit for real.
@@ -23,7 +23,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, rmSync, createWriteStream } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, openSync, closeSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -38,6 +38,12 @@ const KEEP = flags.includes('--keep');
 const onlyFlag = flags.find((f) => f.startsWith('--only='));
 const only = onlyFlag ? onlyFlag.slice('--only='.length).split(',') : null;
 const want = (phase) => !only || only.includes(phase);
+// CI split (see .github/workflows/ci.yml): --build-only compiles everything once (packages, API, worker and the two
+// web variants into separate dist dirs) and exits. E2E_PREBUILT=1 then starts the stack from those build outputs
+// without building anything, so every E2E shard only pays for starting the stack and running its share of specs.
+const BUILD_ONLY = flags.includes('--build-only');
+const PREBUILT = process.env.E2E_PREBUILT === '1';
+const WEB_DIST = { devtools: '.next-devtools', prod: '.next-prod' };
 
 const isWin = process.platform === 'win32';
 const COMPOSE_PROJECT = 'plan-e2e';
@@ -50,6 +56,7 @@ const PORTS = {
   valkey: port('VALKEY_PORT', 6379),
   keycloak: port('KEYCLOAK_PORT', 8080),
   s3: port('S3_PORT', 8333),
+  clamav: port('CLAMAV_PORT', 3310),
   smtp: port('SMTP_PORT', 1025),
   mailpit: port('MAILPIT_UI_PORT', 8025),
   web: 3000,
@@ -84,6 +91,15 @@ const appEnv = {
   API_PORT: String(PORTS.api),
   ALLOWED_ORIGINS: WEB,
   S3_ENDPOINT: `http://localhost:${PORTS.s3}`,
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'plan-dev',
+  S3_ACCESS_KEY: 'plan-dev-access-key',
+  S3_SECRET_KEY: 'plan-dev-secret-key',
+  S3_FORCE_PATH_STYLE: 'true',
+  S3_SIGNED_URL_TTL_SECONDS: '300',
+  // The virus scanner the worker (and the API's upload completion) talk to: a real clamd from the compose stack.
+  CLAMAV_HOST: 'localhost',
+  CLAMAV_PORT: String(PORTS.clamav),
   SMTP_HOST: 'localhost',
   SMTP_PORT: String(PORTS.smtp),
   WORKER_HEALTH_PORT: String(PORTS.worker),
@@ -117,6 +133,7 @@ const composeEnv = () => ({
   VALKEY_PORT: String(PORTS.valkey),
   KEYCLOAK_PORT: String(PORTS.keycloak),
   S3_PORT: String(PORTS.s3),
+  CLAMAV_PORT: String(PORTS.clamav),
   SMTP_PORT: String(PORTS.smtp),
   MAILPIT_UI_PORT: String(PORTS.mailpit),
 });
@@ -148,11 +165,12 @@ async function startServer(name, cmd, args, { cwd, env, port }) {
     throw new Error(`${name}: port ${port} is already in use by another process`);
   mkdirSync(logDir, { recursive: true });
   const file = join(logDir, `${name}.log`);
-  const out = createWriteStream(file);
+  // The child writes straight into its log file. A pipe would stop being drained while this process sits in a
+  // synchronous Playwright run, and a full pipe blocks the child's logging (and with it the whole worker) for good.
+  const fd = openSync(file, 'w');
   log(`start ${name}: ${cmd} ${args.join(' ')} (log: ${file})`);
-  const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !isWin });
-  child.stdout.pipe(out);
-  child.stderr.pipe(out);
+  const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', fd, fd], detached: !isWin });
+  closeSync(fd);
   const server = { name, child, file, exited: false };
   child.once('exit', (code) => {
     server.exited = true;
@@ -213,8 +231,9 @@ const turboBin = () => require.resolve('turbo/bin/turbo');
 const playwrightCli = () =>
   join(dirname(require.resolve('@playwright/test/package.json')), 'cli.js');
 
-function webEnv(extra) {
-  return { ...appEnv, ...extra };
+function webEnv(extra, variant) {
+  const dist = BUILD_ONLY || PREBUILT ? { NEXT_DIST_DIR: WEB_DIST[variant] } : {};
+  return { ...appEnv, ...dist, ...extra };
 }
 
 /** Runs Playwright for one phase and returns its stats from the JSON report. */
@@ -231,6 +250,8 @@ function playwright(phase, projects, extraEnv, extraArgs = []) {
     E2E_OUTPUT_DIR: `test-results/${phase}`,
     PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/${phase}`,
     PLAYWRIGHT_JSON_OUTPUT_NAME: json,
+    PLAYWRIGHT_BLOB_OUTPUT_DIR: join(root, 'blob-report'),
+    PLAYWRIGHT_BLOB_OUTPUT_NAME: `${phase}-${process.env.E2E_SHARD_NAME ?? 'local'}.zip`,
     ...extraEnv,
   };
   const args = [
@@ -239,6 +260,8 @@ function playwright(phase, projects, extraEnv, extraArgs = []) {
     ...projects.map((p) => `--project=${p}`),
     ...extraArgs,
     ...playwrightExtra,
+    // A shard can legitimately own no spec of a small phase (e.g. the single prod-no-devtools spec).
+    ...(playwrightExtra.some((a) => a.startsWith('--shard')) ? ['--pass-with-no-tests'] : []),
   ];
   log(`playwright phase "${phase}": projects ${projects.join(', ')}`);
   const r = spawnSync(process.execPath, args, { cwd: root, env, stdio: 'inherit' });
@@ -297,13 +320,12 @@ async function main() {
 
   // 2. API and worker from dist (they run as development: the worker's SMTP relay (Mailpit) is plain, and production
   // demands TLS for it; the web servers below are production builds).
-  run(
-    process.execPath,
-    [turboBin(), 'run', 'build', '--filter=@plan/api', '--filter=@plan/worker'],
-    {
-      label: 'turbo',
-    },
-  );
+  if (!PREBUILT)
+    run(
+      process.execPath,
+      [turboBin(), 'run', 'build', '--filter=@plan/api', '--filter=@plan/worker'],
+      { label: 'turbo' },
+    );
   const api = await startServer('api', process.execPath, ['dist/main.js'], {
     cwd: join(root, 'apps/api'),
     port: PORTS.api,
@@ -317,12 +339,19 @@ async function main() {
   });
   // /ready answers 503 until PostgreSQL and Valkey are reachable and the dispatcher is polling.
   await waitFor('worker', `${WORKER}/ready`, { server: worker, timeoutMs: 60_000, ready: true });
+  // The worker must be ready WITH its file pipeline: the object store (SeaweedFS S3) and the virus scanner (ClamAV).
+  const readiness = await (await fetch(`${WORKER}/ready`)).json();
+  const probed = readiness.checks.map((c) => c.name).sort();
+  for (const need of ['database', 'object-store', 'valkey', 'virus-scanner'])
+    if (!probed.includes(need)) throw new Error(`worker /ready does not probe ${need}: ${probed}`);
+  log(`worker /ready: ${readiness.checks.map((c) => `${c.name}=${c.status}`).join(' ')}`);
 
   // 3. Web. Its workspace dependencies are built once, up front (no shell involved: `^` is special in cmd.exe); the
   // web app itself once per NEXT_PUBLIC_ENABLE_DEV_TOOLS value (the flag is inlined at build time).
-  const buildWeb = (extra) =>
-    run('pnpm', ['--filter', '@plan/web', 'build'], { env: webEnv(extra) });
-  const startWeb = async (name, port, extra) => {
+  const buildWeb = (extra, variant) => {
+    if (!PREBUILT) run('pnpm', ['--filter', '@plan/web', 'build'], { env: webEnv(extra, variant) });
+  };
+  const startWeb = async (name, port, extra, variant) => {
     const web = await startServer(
       name,
       process.execPath,
@@ -330,7 +359,7 @@ async function main() {
       {
         cwd: join(root, 'apps/web'),
         port,
-        env: webEnv(extra),
+        env: webEnv(extra, variant),
       },
     );
     await waitFor(name, `http://localhost:${port}/health`, { server: web });
@@ -340,12 +369,20 @@ async function main() {
     killTree(web);
     await waitPortFree(port);
   };
-  run(process.execPath, [turboBin(), 'run', 'build', '--filter=@plan/web^...'], { label: 'turbo' });
+  if (!PREBUILT)
+    run(process.execPath, [turboBin(), 'run', 'build', '--filter=@plan/web^...'], {
+      label: 'turbo',
+    });
 
   // 3a. Production web WITH dev tools: every non-auth spec (chromium + mobile).
   if (want('shell')) {
-    buildWeb({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: 'true' });
-    const web = await startWeb('web', PORTS.web, { NEXT_PUBLIC_ENABLE_DEV_TOOLS: 'true' });
+    buildWeb({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: 'true' }, 'devtools');
+    const web = await startWeb(
+      'web',
+      PORTS.web,
+      { NEXT_PUBLIC_ENABLE_DEV_TOOLS: 'true' },
+      'devtools',
+    );
     results.push(playwright('shell', ['chromium', 'mobile']));
     await stopWeb(web, PORTS.web);
   }
@@ -354,19 +391,27 @@ async function main() {
   // serves, so it carries both the "no dev surfaces in production" spec (:3101) and the real sign-in specs (:3000,
   // the port the Keycloak realm redirects to), against the real Keycloak, API, worker and Mailpit.
   if (want('prod-no-devtools') || want('auth')) {
-    buildWeb({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined });
+    buildWeb({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined }, 'prod');
   }
   if (want('prod-no-devtools')) {
-    const web = await startWeb('web-no-dev-tools', PORTS.webNoDevTools, {
-      NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined,
-    });
+    const web = await startWeb(
+      'web-no-dev-tools',
+      PORTS.webNoDevTools,
+      { NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined },
+      'prod',
+    );
     results.push(
       playwright('prod-no-devtools', ['prod-no-devtools'], { E2E_PROD_BASE_URL: WEB_NO_DEV_TOOLS }),
     );
     await stopWeb(web, PORTS.webNoDevTools);
   }
   if (want('auth')) {
-    const web = await startWeb('web-auth', PORTS.web, { NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined });
+    const web = await startWeb(
+      'web-auth',
+      PORTS.web,
+      { NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined },
+      'prod',
+    );
     // One worker: these specs share one Keycloak, one database and the same users.
     results.push(playwright('auth', ['auth'], {}, ['--workers=1']));
     await stopWeb(web, PORTS.web);
@@ -391,6 +436,35 @@ async function teardown() {
   }
 }
 
+if (BUILD_ONLY) {
+  // CI build job: compile everything once; the E2E shards reuse the outputs (E2E_PREBUILT=1).
+  try {
+    run(
+      process.execPath,
+      [
+        turboBin(),
+        'run',
+        'build',
+        '--filter=@plan/api',
+        '--filter=@plan/worker',
+        '--filter=@plan/web^...',
+      ],
+      { label: 'turbo' },
+    );
+    for (const [variant, flag] of [
+      ['devtools', 'true'],
+      ['prod', undefined],
+    ])
+      run('pnpm', ['--filter', '@plan/web', 'build'], {
+        env: webEnv({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: flag }, variant),
+      });
+    process.exit(0);
+  } catch (err) {
+    console.error(`[e2e-stack] build failed: ${err instanceof Error ? err.message : err}`);
+    process.exit(1);
+  }
+}
+
 let exitCode = 1;
 let interrupted = false;
 for (const sig of ['SIGINT', 'SIGTERM']) {
@@ -404,7 +478,9 @@ try {
   console.log('\n[e2e-stack] summary');
   let failed = false;
   for (const r of results) {
-    const bad = !r.ok || r.unexpected > 0 || r.skipped > 0 || r.expected === 0;
+    const sharded = playwrightExtra.some((a) => a.startsWith('--shard'));
+    const bad =
+      !r.ok || r.unexpected > 0 || r.flaky > 0 || r.skipped > 0 || (r.expected === 0 && !sharded);
     if (bad) failed = true;
     console.log(
       `  ${bad ? 'FAIL' : 'ok  '} ${r.phase}: passed=${r.expected} failed=${r.unexpected} flaky=${r.flaky} skipped=${r.skipped}${r.note ? ` (${r.note})` : ''}`,

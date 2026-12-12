@@ -61,6 +61,8 @@ export default defineConfig({
   reporter: [
     process.env.CI ? ['github'] : ['list'],
     ['html', { open: 'never' }],
+    // CI shards write blob reports; the e2e-report job merges them into one HTML report.
+    ...(process.env.CI && process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR ? ([['blob']] as const) : []),
     ...(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ? ([['json']] as const) : []),
   ],
   use: {
