@@ -292,10 +292,9 @@ GRANT SELECT, INSERT ON "media_asset_versions", "content_versions" TO plan_app;
 -- The trigger functions are callable by nobody directly.
 REVOKE ALL ON FUNCTION "plan_content_immutable"(), "plan_content_post_guard"() FROM PUBLIC, plan_app, plan_worker;
 
--- The publisher (task 3.6, plan_worker) reads what it publishes and moves the post status; it can change nothing else
--- of a post (column-level UPDATE; updated_at because the ORM stamps it). Everything it reads is already frozen in content_versions.snapshot.
+-- The publisher (task 3.6, plan_worker) only READS what it publishes; its one write path is plan_content_system_transition
+-- below (no direct UPDATE on any content table). Everything it reads is already frozen in content_versions.snapshot.
 GRANT SELECT ON "content_posts", "content_versions", "content_variants", "content_media_refs", "media_assets", "media_asset_versions" TO plan_worker;
-GRANT UPDATE ("status", "updated_at") ON "content_posts" TO plan_worker;
 
 -- The worker has no membership and no direct access to audit_logs / outbox_events. This one function performs a
 -- publisher status move itself: it locks the post, derives the from-status and revision from the row, checks the

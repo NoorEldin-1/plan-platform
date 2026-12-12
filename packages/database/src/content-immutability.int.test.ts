@@ -156,38 +156,18 @@ async function postIn(status: string): Promise<string> {
 }
 
 describe('plan_worker (the publisher)', () => {
-  it('reads the frozen version and may make the publishing moves directly (column grant + guard)', async () => {
+  it('reads the frozen version but cannot UPDATE a post directly, not even its status', async () => {
     const r = await asRole(worker, `SELECT snapshot FROM content_versions WHERE id = $1`, [
       ids.version,
     ]);
     expect(r.rowCount).toBe(1);
     const sched = await postIn('scheduled');
-    const u = await asRole(worker, `UPDATE content_posts SET status = 'publishing' WHERE id = $1`, [
-      sched,
-    ]);
-    expect(u.rowCount).toBe(1);
-  });
-
-  it('the guard refuses every other status move by the worker (draft to approved, review to published, ...)', async () => {
-    const moves: [string, string][] = [
-      ['draft', 'approved'],
-      ['draft', 'scheduled'],
-      ['in_review', 'published'],
-      ['in_review', 'approved'],
-      ['approved', 'published'],
-      ['publishing', 'scheduled'],
-      ['failed', 'approved'],
-    ];
-    for (const [from, to] of moves) {
-      const id = await postIn(from);
-      await expect(
-        asRole(worker, `UPDATE content_posts SET status = '${to}' WHERE id = $1`, [id]),
-        `${from} -> ${to}`,
-      ).rejects.toMatchObject({
-        code: '23514',
-        message: expect.stringContaining('publisher cannot'),
-      });
-    }
+    await expect(
+      asRole(worker, `UPDATE content_posts SET status = 'publishing' WHERE id = $1`, [sched]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      asRole(worker, `UPDATE content_posts SET updated_at = now() WHERE id = $1`, [sched]),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('cannot change the content, the revision or the approved version, nor create or delete anything', async () => {

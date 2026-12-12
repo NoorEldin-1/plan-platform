@@ -222,6 +222,8 @@ export class PostsService {
   }
 
   private async lock(tx: Tx, actor: ContentActor, id: string): Promise<void> {
+    // the worker holds no UPDATE privilege (FOR UPDATE needs one); plan_content_system_transition locks and re-checks
+    if ('system' in actor) return;
     await tx.$queryRaw`SELECT id FROM content_posts WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid FOR UPDATE`;
   }
 

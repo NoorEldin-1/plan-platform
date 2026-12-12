@@ -537,7 +537,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     expect(cols('departments', 's')).toEqual(['id', 'manager_membership_id', 'organization_id']);
   });
 
-  it('plan_worker may change only the status of a post (the publisher), nothing else of the content', async () => {
+  it('plan_worker has no direct UPDATE on any column of a post (its only write path is plan_content_system_transition)', async () => {
     const { rows } = await su.query(
       `SELECT c.column_name AS col,
               has_column_privilege('plan_worker', 'public.content_posts', c.column_name, 'UPDATE') AS u
