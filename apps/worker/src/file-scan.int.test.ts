@@ -160,6 +160,34 @@ describe('file scan through the real worker', () => {
       await h.waitForEvent(orgId, e, (r) => r.deadLetteredAt !== null, 30_000);
   });
 
+  it("tenant isolation: an event of organization B naming a file of organization A reads, scans and changes nothing of A's", async () => {
+    const orgA = await h.newOrg();
+    const orgB = await h.newOrg();
+    const foreign = await seedFile(orgA, PNG, 'image/png', 'secret.png');
+    let scans = 0;
+    const real = createClamavScanner(av.config);
+    await launch(h.config(), {
+      logger: silentLogger,
+      transport: h.smtp(),
+      invitationConfig: h.invitationConfig,
+      files: {
+        store,
+        scanner: {
+          ping: () => real.ping(),
+          scan: (b: Buffer) => (scans++, real.scan(b)),
+        },
+        policy,
+      },
+    });
+    const ev = await h.rawEvent(orgB, FILE_SCAN_EVENT, { fileId: foreign });
+    await h.waitForEvent(orgB, ev, (r) => r.deadLetteredAt !== null, 30_000);
+    expect(scans).toBe(0); // the bytes of the other tenant were never even fetched for scanning
+    expect((await status(orgA, foreign)).status).toBe('uploaded'); // untouched
+    expect(await store.head(incomingKey(orgA, foreign))).not.toBeNull();
+    expect(await store.head(finalKey(orgA, foreign))).toBeNull();
+    expect(await store.head(finalKey(orgB, foreign))).toBeNull();
+  });
+
   it('createFileScanHandler registers exactly the scan event', () => {
     const handler = createFileScanHandler({
       db: h.workerDb,

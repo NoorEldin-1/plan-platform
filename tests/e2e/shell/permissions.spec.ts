@@ -68,7 +68,7 @@ test.describe('Permission-aware navigation and route guards', () => {
     },
   );
 
-  test('dashboard actions are permission-aware (employee cannot create projects)', async ({
+  test('dashboard blocks are permission-aware (employee has no approvals block)', async ({
     page,
     context,
     baseURL,
@@ -76,9 +76,10 @@ test.describe('Permission-aware navigation and route guards', () => {
     await seedPrefs(context, baseURL!, { role: 'employee' });
     await page.goto('/dashboard');
     await ready(page);
-    await expect(page.getByRole('button', { name: 'Create Project' })).toHaveCount(0);
+    await expect(page.getByTestId('kpi-open')).toBeVisible();
+    await expect(page.getByTestId('kpi-approvals')).toHaveCount(0);
     await seedPrefs(context, baseURL!, { role: 'manager' });
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Create Project' })).toBeVisible();
+    await expect(page.getByTestId('kpi-approvals')).toBeVisible();
   });
 });

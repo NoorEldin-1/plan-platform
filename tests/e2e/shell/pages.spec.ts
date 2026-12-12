@@ -9,7 +9,7 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome back, Roger');
     await expect(page.locator('header.topbar')).toBeVisible();
     await expect(page.locator('nav.sidebar')).toBeVisible();
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByTestId('kpi-open')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
@@ -141,10 +141,10 @@ test.describe('Not found, placeholder, error states', () => {
   });
 
   test('known but unbuilt routes show a coming-soon state inside the shell', async ({ page }) => {
-    await page.goto('/projects');
+    await page.goto('/goals');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Goals', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );

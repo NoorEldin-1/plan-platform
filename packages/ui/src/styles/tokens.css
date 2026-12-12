@@ -22,10 +22,10 @@
   --line-2: #d6d2cd;
   --ink: #111111;
   --ink-2: #3a3835;
-  --muted: #66625c; /* a11y: reference #77736E is 4.0:1 on --shell; darkened to pass WCAG AA (4.5:1) */
+  --muted: #66625c; /* a11y: 4.82:1 on --bg, 4.84:1 on the brand tint: passes AA on every surface and tint */
   --faint: #a8a39d;
   --on-inv: #ffffff;
-  /* a11y: text tones darkened from the reference (#16A34A #B45309 #DC2626 #2563EB #0F766E) to reach 4.5:1 on every light surface */
+  /* a11y: text tones meet 4.5:1 on every light surface AND tint (verified by tokens.contrast.test.ts); the reference carries the same values */
   --green: #107535;
   --green-bg: #e3f4e8;
   --amber: #a44c08;
@@ -82,7 +82,7 @@
   --line-2: rgba(255, 255, 255, 0.12);
   --ink: #f5f5f4;
   --ink-2: #d4d4d2;
-  --muted: #8f8f8c;
+  --muted: #9a9a97; /* a11y: reference-era #8F8F8C is 4.19:1 on --brand-100 and 4.39:1 on --green-bg; lightened to pass AA on every tint */
   --faint: #5c5c5a;
   --on-inv: #0a0a0a;
   --green: #4ade80;

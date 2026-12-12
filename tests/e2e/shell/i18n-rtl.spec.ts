@@ -36,7 +36,7 @@ test.describe('Arabic (RTL)', () => {
     await expect(html).toHaveAttribute('lang', 'ar');
     await expect(html).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('أهلًا بعودتك');
-    await expect(page.locator('.hm-kv').first()).toHaveText(/[٠-٩]/);
+    await expect(page.getByTestId('kpi-open').locator('b')).toHaveText(/[٠-٩]/);
     const vp = page.viewportSize()!;
     if (vp.width > 760) {
       const sb = (await page.locator('nav.sidebar').boundingBox())!;

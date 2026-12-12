@@ -52,6 +52,14 @@ export async function ready(page: Page) {
 
 /** Fails on any serious/critical axe violation (WCAG 2.2 AA tag set). */
 export async function expectNoSeriousA11yViolations(page: Page) {
+  // entrance animations blend colours mid-flight and would randomise contrast: measure the settled page
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .exclude('nextjs-portal')

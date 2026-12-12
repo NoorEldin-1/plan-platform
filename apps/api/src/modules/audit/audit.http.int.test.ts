@@ -144,6 +144,7 @@ describe('GET /audit-logs: content and tenant isolation', () => {
       resourceId: uuid(2),
       resourceRevision: null,
       actorUserId: a.owner.user.id,
+      actorName: a.owner.user.displayName,
       summary: {},
       organizationId: a.org.id,
       correlationId: null,
@@ -155,6 +156,35 @@ describe('GET /audit-logs: content and tenant isolation', () => {
 
     const other = await h.api.as(b.owner.user, b.org.id).get<Page>('audit-logs');
     expect(other.body.items.map((i) => i.operation)).toEqual(['b.secret']);
+  });
+
+  it('names actors who are members of this organization only; a foreign or removed actor stays an id', async () => {
+    const a = await h.freshOrg('NameA');
+    const b = await h.freshOrg('NameB');
+    // An audit row in org A whose actor is a person with no membership in A.
+    await withTenant(
+      a.org.id,
+      a.owner.user.id,
+      (tx) =>
+        tx.auditLog.create({
+          data: {
+            organizationId: a.org.id,
+            actorUserId: b.owner.user.id,
+            operation: 'foreign.actor',
+            resourceType: 'thing',
+          },
+        }),
+      { db: h.db },
+    );
+    await seedAudit(a.org.id, a.owner.user.id, [{ operation: 'own.actor' }]);
+    const res = await h.api.as(a.owner.user, a.org.id).get<Page>('audit-logs');
+    const own = res.body.items.find((i) => i.operation === 'own.actor');
+    const foreign = res.body.items.find((i) => i.operation === 'foreign.actor');
+    expect((own as { actorName?: string }).actorName).toBe(a.owner.user.displayName);
+    expect((foreign as { actorName?: string | null }).actorName).toBeNull();
+    expect(foreign?.actorUserId).toBe(b.owner.user.id);
+    expect(res.text).not.toContain(b.owner.user.displayName);
+    expect(res.text).not.toContain(b.owner.user.email);
   });
 
   it('cannot be steered into another tenant through filters or a forged cursor', async () => {

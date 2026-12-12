@@ -148,7 +148,7 @@ export async function AuditView({
                       </Badge>
                     </td>
                     <td className="au-op" title={e.actorUserId ?? undefined}>
-                      {e.actorUserId ? e.actorUserId.slice(0, 8) : t('system')}
+                      {e.actorUserId ? (e.actorName ?? e.actorUserId.slice(0, 8)) : t('system')}
                     </td>
                     <td className="au-op">
                       {e.resourceType}
