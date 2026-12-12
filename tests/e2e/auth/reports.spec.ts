@@ -27,7 +27,7 @@ const MARK = Date.now().toString(36).toUpperCase().slice(-4);
 const CHF = `RC${MARK}`;
 const JPY = `RJ${MARK}`;
 // A currency code of its own for the campaign fixtures (3 letters, so the totals are exactly this file's).
-const CAMP_CUR = `Q${MARK.slice(0, 2)}`;
+const CAMP_CUR = `Q${[...MARK.slice(0, 2)].map((c) => String.fromCharCode(65 + (c.charCodeAt(0) % 26))).join('')}`; // letters only (currency shape)
 
 test.describe.configure({ mode: 'serial' });
 

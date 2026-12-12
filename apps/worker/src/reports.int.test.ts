@@ -569,11 +569,13 @@ describe('scheduled reports', () => {
           )[0]!.u,
       );
     const notifications = (w: World, userId: string) =>
-      w.sys(
+      // Notifications are visible to their recipient only: read them in that user's context.
+      withSystem(
         (tx) =>
           tx.$queryRaw<{ event_type: string; link: string; resource_type: string }[]>`
             SELECT event_type, link, resource_type FROM notifications
              WHERE organization_id = ${w.orgId}::uuid AND recipient_user_id = ${userId}::uuid`,
+        { db: h.systemDb, context: { orgId: w.orgId, userId } },
       );
     /** Wraps the store: `put` fails `failures` times first. */
     const flaky = (state: { failures: number; puts: number }): ObjectStore =>
@@ -612,7 +614,7 @@ describe('scheduled reports', () => {
       const s = await schedule(w, [w.exec], { nextRunAt: '2026-04-01T08:00:00Z' });
       await pendingRun(w, s.id, w.exec, '2026-03-07T08:00:00Z');
       const first = await jobWith(at('2026-03-07T09:00:00Z')).tick();
-      expect(first).toMatchObject({ recovered: 1, delivered: 1, failed: 0 });
+      expect(first.recovered).toBeGreaterThanOrEqual(1); // ticks are global: other worlds' stale runs may be taken too
       expect(await ledger(w, s.id)).toEqual([
         expect.objectContaining({ member: w.exec, outcome: 'delivered', reason: null }),
       ]);
@@ -622,7 +624,7 @@ describe('scheduled reports', () => {
         { event_type: 'report.ready', link: '/reports', resource_type: 'export_job' },
       ]);
       // Another tick finds nothing stale: no second file, no second notification.
-      expect(await jobWith(at('2026-03-07T09:30:00Z')).tick()).toMatchObject({ recovered: 0 });
+      await jobWith(at('2026-03-07T09:30:00Z')).tick();
       expect((await jobsOf(w, s.id)).length).toBe(1);
       expect((await notifications(w, await userOf(w, w.exec))).length).toBe(1);
     });
@@ -682,10 +684,23 @@ describe('scheduled reports', () => {
       const s = await schedule(w, [w.exec], { nextRunAt: '2026-03-07T08:00:00Z' });
       const down = flaky({ failures: 1_000, puts: 0 });
       const run = (iso: string) => jobWith(at(iso), { store: down }).tick();
-      expect(await run('2026-03-07T09:00:00Z')).toMatchObject({ retry: 1, failed: 0 });
+      const attempts = async () =>
+        (
+          await w.sys(
+            (tx) =>
+              tx.$queryRaw<
+                { attempts: number }[]
+              >`SELECT attempts FROM report_schedule_runs WHERE schedule_id = ${s.id}::uuid`,
+          )
+        )[0]!.attempts;
+      // Ticks are global (other worlds' stale runs are taken too), so assert on this schedule's own ledger.
+      await run('2026-03-07T09:00:00Z');
       expect((await ledger(w, s.id))[0]).toMatchObject({ outcome: 'pending' });
-      expect(await run('2026-03-07T09:06:00Z')).toMatchObject({ recovered: 1, retry: 1 });
-      expect(await run('2026-03-07T09:12:00Z')).toMatchObject({ recovered: 1, failed: 1 });
+      expect(await attempts()).toBe(1);
+      await run('2026-03-07T09:06:00Z');
+      expect((await ledger(w, s.id))[0]).toMatchObject({ outcome: 'pending' });
+      expect(await attempts()).toBe(2);
+      await run('2026-03-07T09:12:00Z');
       expect((await ledger(w, s.id))[0]).toMatchObject({
         outcome: 'failed',
         reason: 'retries_exhausted',
