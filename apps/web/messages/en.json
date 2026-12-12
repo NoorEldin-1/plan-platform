@@ -1626,7 +1626,11 @@
       "clean": "Clean",
       "quarantined": "Infected",
       "rejected": "Rejected"
-    }
+    },
+    "pageTitle": "Files",
+    "pageSub": "Attachments of the knowledge documents you can read.",
+    "pageEmptyTitle": "No files yet",
+    "pageEmptyText": "Attach files to a knowledge document and they will be listed here."
   },
   "timeline": {
     "title": "Timeline",
@@ -2453,6 +2457,130 @@
       "unscheduled": "No due date",
       "unscheduledHint": "These tasks are not on the calendar yet.",
       "noneUnscheduled": "Every task has a due date."
+    }
+  },
+  "goals": {
+    "title": "Goals",
+    "sub": "Objectives and key results, rolled up from check-ins.",
+    "newObjective": "New objective",
+    "create": "Create objective",
+    "add": "Add",
+    "addKeyResult": "Add a key result",
+    "emptyTitle": "No objectives yet",
+    "emptyText": "Objectives you may read appear here.",
+    "wholeOrganization": "Whole organization",
+    "back": "Back to goals",
+    "keyResults": "Key results",
+    "children": "Supporting objectives",
+    "noKeyResults": "No key results yet",
+    "progressOf": "Progress of {title}",
+    "valueOf": "{current} of {target}",
+    "activate": "Activate",
+    "close": "Close objective",
+    "checkIn": "Check in",
+    "history": "History",
+    "noCheckIns": "No check-ins yet.",
+    "checkedIn": "Check-in recorded",
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "periodStart": "Starts",
+      "periodEnd": "Ends",
+      "department": "Department",
+      "start": "Start value",
+      "target": "Target value",
+      "unit": "Unit",
+      "value": "Current value",
+      "confidence": "Confidence",
+      "note": "Note"
+    },
+    "units": {
+      "number": "Number",
+      "percent": "Percent",
+      "currency": "Currency"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "closed": "Closed"
+    },
+    "confidence": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "STALE_VERSION": "Someone else changed this. Reload and retry.",
+      "OBJECTIVE_CLOSED": "A closed objective can no longer be changed.",
+      "OBJECTIVE_NOT_ACTIVE": "Check-ins are recorded on active objectives only.",
+      "OBJECTIVE_NEEDS_KEY_RESULT": "Add a key result before activating.",
+      "OBJECTIVE_CYCLE": "An objective cannot sit under itself.",
+      "FORBIDDEN": "You do not have access to do this.",
+      "REFERENCE_INVALID": "One of the selected values is not valid.",
+      "VALIDATION_FAILED": "Check the values and try again."
+    }
+  },
+  "knowledge": {
+    "title": "Knowledge",
+    "sub": "Documents and articles, searchable and permission-aware.",
+    "search": "Search",
+    "searchPlaceholder": "Search documents and articles",
+    "results": "Search results",
+    "noResultsTitle": "No results",
+    "noResultsText": "Nothing you can read matches \"{q}\".",
+    "emptyTitle": "No documents here",
+    "emptyText": "Documents you may read appear here.",
+    "folders": "Folders",
+    "allDocuments": "All documents",
+    "newFolder": "New folder",
+    "newDocument": "New document",
+    "create": "Create",
+    "wholeOrganization": "Whole organization",
+    "back": "Back",
+    "save": "Save",
+    "saved": "Saved",
+    "attachments": "Attachments",
+    "noAttachments": "No attachments.",
+    "noBody": "This document has no text.",
+    "submit": "Submit for review",
+    "approve": "Approve and publish",
+    "reject": "Send back",
+    "revise": "Revise",
+    "archive": "Archive",
+    "reviewNote": "Reviewer note",
+    "fields": {
+      "name": "Name",
+      "department": "Department",
+      "title": "Title",
+      "kind": "Type",
+      "body": "Text (a blank line starts a new paragraph)",
+      "reviewNote": "Note for the author (optional)"
+    },
+    "kind": {
+      "document": "Document",
+      "article": "Article"
+    },
+    "status": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "STALE_VERSION": "Someone else changed this. Reload and retry.",
+      "FORBIDDEN": "You do not have access to do this.",
+      "NOT_FOUND": "This item no longer exists.",
+      "REFERENCE_INVALID": "One of the selected values is not valid.",
+      "KNOWLEDGE_INVALID_BODY": "The text could not be saved.",
+      "KNOWLEDGE_INVALID_STATE": "This step is not possible in the current state.",
+      "KNOWLEDGE_SELF_REVIEW_FORBIDDEN": "You cannot review your own article.",
+      "KNOWLEDGE_NOT_REVIEWER": "Another member was asked to review this article.",
+      "KNOWLEDGE_EMPTY_ARTICLE": "Write the article before submitting it.",
+      "KNOWLEDGE_FOLDER_NAME_TAKEN": "A folder with this name already exists here.",
+      "KNOWLEDGE_FOLDER_NOT_EMPTY": "Only an empty folder can be deleted.",
+      "KNOWLEDGE_REVIEWER_NOT_ELIGIBLE": "The chosen reviewer cannot review articles in this scope."
     }
   }
 }

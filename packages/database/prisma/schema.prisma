@@ -1605,3 +1605,108 @@ model SocialAccountLock {
   @@id([organizationId, socialAccountId])
   @@map("social_account_locks")
 }
+
+// Task 3.13 — goals / OKRs and the knowledge base. Composite foreign keys, checks, the generated `search_vector`
+// tsvector columns (objectives, knowledge_documents) and RLS live in the migration only.
+
+/// Objective of the OKR tree: owned, optionally scoped to a department, optionally nested under a parent objective.
+model Objective {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  title                 String
+  description           String?
+  ownerMembershipId     String    @map("owner_membership_id") @db.Uuid
+  departmentId          String?   @map("department_id") @db.Uuid
+  parentObjectiveId     String?   @map("parent_objective_id") @db.Uuid
+  periodStart           DateTime  @map("period_start") @db.Date
+  periodEnd             DateTime  @map("period_end") @db.Date
+  status                String    @default("draft")
+  closedAt              DateTime? @map("closed_at") @db.Timestamptz(3)
+  version               Int       @default(1)
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, parentObjectiveId])
+  @@map("objectives")
+}
+
+model KeyResult {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  objectiveId       String   @map("objective_id") @db.Uuid
+  title             String
+  unit              String   @default("number")
+  startValue        Decimal  @default(0) @map("start_value") @db.Decimal(18, 4)
+  targetValue       Decimal  @map("target_value") @db.Decimal(18, 4)
+  currentValue      Decimal  @default(0) @map("current_value") @db.Decimal(18, 4)
+  confidence        String   @default("on_track")
+  ownerMembershipId String   @map("owner_membership_id") @db.Uuid
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, objectiveId])
+  @@map("key_results")
+}
+
+/// Append-only history of a key result's value.
+model KeyResultCheckIn {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String   @map("organization_id") @db.Uuid
+  keyResultId        String   @map("key_result_id") @db.Uuid
+  authorMembershipId String   @map("author_membership_id") @db.Uuid
+  value              Decimal  @db.Decimal(18, 4)
+  confidence         String
+  note               String?
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, keyResultId, createdAt], map: "key_result_check_ins_key_result_idx")
+  @@map("key_result_check_ins")
+}
+
+model KnowledgeFolder {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  parentId              String?  @map("parent_id") @db.Uuid
+  name                  String
+  departmentId          String?  @map("department_id") @db.Uuid
+  version               Int      @default(1)
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("knowledge_folders")
+}
+
+/// Document (file-backed notes) or article (rich text with a review step). Inherits the department of its folder.
+model KnowledgeDocument {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  folderId             String?   @map("folder_id") @db.Uuid
+  departmentId         String?   @map("department_id") @db.Uuid
+  kind                 String    @default("document")
+  title                String
+  body                 Json?
+  bodyText             String    @default("") @map("body_text")
+  status               String    @default("draft")
+  authorMembershipId   String    @map("author_membership_id") @db.Uuid
+  reviewerMembershipId String?   @map("reviewer_membership_id") @db.Uuid
+  reviewNote           String?   @map("review_note")
+  submittedAt          DateTime? @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt           DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  publishedAt          DateTime? @map("published_at") @db.Timestamptz(3)
+  version              Int       @default(1)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, folderId], map: "knowledge_documents_folder_idx")
+  @@index([organizationId, departmentId], map: "knowledge_documents_department_idx")
+  @@map("knowledge_documents")
+}

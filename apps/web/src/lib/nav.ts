@@ -91,7 +91,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/goals',
     group: 'insight',
     order: 62,
-    permission: 'project.read',
+    permission: 'goal.read',
   },
   {
     id: 'knowledge',
@@ -100,7 +100,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/knowledge',
     group: 'insight',
     order: 70,
-    permission: 'project.read',
+    permission: 'knowledge.read',
   },
   {
     id: 'files',
@@ -109,7 +109,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/files',
     group: 'insight',
     order: 71,
-    permission: 'project.read',
+    permission: 'knowledge.read',
   },
   {
     id: 'automation',

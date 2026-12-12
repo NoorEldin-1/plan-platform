@@ -867,6 +867,85 @@ erDiagram
   }
 ```
 
+## Goals and knowledge base (3.13)
+
+```mermaid
+erDiagram
+  objectives {
+    uuid id PK
+    uuid organization_id
+    text title
+    text description "nullable"
+    uuid owner_membership_id
+    uuid department_id "nullable"
+    uuid parent_objective_id "nullable"
+    date period_start
+    date period_end
+    text status
+    timestamptz closed_at "nullable"
+    int version
+    uuid created_by_membership_id
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  key_results {
+    uuid id PK
+    uuid organization_id
+    uuid objective_id
+    text title
+    text unit
+    numeric start_value
+    numeric target_value
+    numeric current_value
+    text confidence
+    uuid owner_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  key_result_check_ins {
+    uuid id PK
+    uuid organization_id
+    uuid key_result_id
+    uuid author_membership_id
+    numeric value
+    text confidence
+    text note "nullable"
+    timestamptz created_at
+  }
+  knowledge_folders {
+    uuid id PK
+    uuid organization_id
+    uuid parent_id "nullable"
+    text name
+    uuid department_id "nullable"
+    int version
+    uuid created_by_membership_id
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  knowledge_documents {
+    uuid id PK
+    uuid organization_id
+    uuid folder_id "nullable"
+    uuid department_id "nullable"
+    text kind
+    text title
+    jsonb body "nullable"
+    text body_text
+    text status
+    uuid author_membership_id
+    uuid reviewer_membership_id "nullable"
+    text review_note "nullable"
+    timestamptz submitted_at "nullable"
+    timestamptz reviewed_at "nullable"
+    timestamptz published_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

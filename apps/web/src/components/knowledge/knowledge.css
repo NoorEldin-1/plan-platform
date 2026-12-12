@@ -1,0 +1,56 @@
+/* Knowledge base and files (task 3.13). Logical properties only: the layout mirrors in RTL. */
+@layer components {
+  .kb-layout {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: minmax(200px, 260px) 1fr;
+  }
+  .kb-folders {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .kb-folders a[aria-current='page'] {
+    font-weight: 600;
+  }
+  .kb-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .kb-hit mark {
+    background: var(--brand-soft, #e8f0ff);
+    color: inherit;
+    border-radius: 3px;
+    padding-inline: 2px;
+  }
+  .kb-body p {
+    margin-block: 0 12px;
+    white-space: pre-wrap;
+  }
+  .kb-form {
+    display: grid;
+    gap: 10px;
+    max-inline-size: 560px;
+  }
+  .kb-search {
+    display: flex;
+    gap: 8px;
+    margin-block-end: 16px;
+  }
+  .kb-search .input {
+    flex: 1;
+  }
+  @media (max-width: 760px) {
+    .kb-layout {
+      grid-template-columns: 1fr;
+    }
+    .kb-form {
+      max-inline-size: none;
+    }
+  }
+}

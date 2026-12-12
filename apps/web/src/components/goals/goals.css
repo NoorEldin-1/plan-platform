@@ -1,0 +1,47 @@
+/* Goals / OKRs (task 3.13). Logical properties only: the layout mirrors in RTL. */
+@layer components {
+  .gl-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .gl-card {
+    display: grid;
+    gap: 8px;
+  }
+  .gl-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+  }
+  .gl-kr {
+    display: grid;
+    gap: 8px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line);
+  }
+  .gl-form {
+    display: grid;
+    gap: 10px;
+    max-inline-size: 560px;
+  }
+  .gl-grid2 {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+  .gl-check {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    align-items: end;
+  }
+  @media (max-width: 640px) {
+    .gl-form {
+      max-inline-size: none;
+    }
+  }
+}
