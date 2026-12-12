@@ -246,7 +246,7 @@ GRANT SELECT ("organization_id", "role_id", "permission_id") ON "role_permission
 GRANT SELECT ("id", "key") ON "permissions" TO plan_worker;
 GRANT SELECT ("id", "organization_id", "code", "title", "title_ar", "status", "workspace_id", "department_id",
               "owner_membership_id", "visibility", "target_date") ON "projects" TO plan_worker;
-GRANT SELECT ("organization_id", "project_id", "membership_id") ON "project_members" TO plan_worker;
+GRANT SELECT ("id", "organization_id", "project_id", "membership_id") ON "project_members" TO plan_worker;
 GRANT SELECT ("id", "organization_id", "project_id", "status", "due_date", "completed_at", "created_at",
               "deleted_at", "estimate_minutes", "actual_minutes") ON "tasks" TO plan_worker;
 GRANT SELECT ("organization_id", "project_id", "task_id", "to_status", "created_at") ON "task_status_history" TO plan_worker;
