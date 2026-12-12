@@ -37,20 +37,31 @@ export class PrismaDirectory implements DirectoryPort {
     departmentId: string | null,
     scope: ResourceScope = {},
   ): Promise<string[]> {
+    // The external `client` role only ever counts where it was granted on the resource's own project: an
+    // organization-wide marker grant must never make every client an approver of everything.
+    const clientRole = roleKey === 'client';
     const grants = await this.tx.membershipRoleGrant.findMany({
       where: {
         organizationId: this.organizationId,
         revokedAt: null,
         role: { key: roleKey },
         membership: { status: 'active' },
-        OR: [
-          { scopeType: 'organization' },
-          ...(departmentId ? [{ scopeType: 'department' as const, scopeId: departmentId }] : []),
-          ...(scope.workspaceId
-            ? [{ scopeType: 'workspace' as const, scopeId: scope.workspaceId }]
-            : []),
-          ...(scope.projectId ? [{ scopeType: 'project' as const, scopeId: scope.projectId }] : []),
-        ],
+        OR: clientRole
+          ? scope.projectId
+            ? [{ scopeType: 'project' as const, scopeId: scope.projectId }]
+            : []
+          : [
+              { scopeType: 'organization' },
+              ...(departmentId
+                ? [{ scopeType: 'department' as const, scopeId: departmentId }]
+                : []),
+              ...(scope.workspaceId
+                ? [{ scopeType: 'workspace' as const, scopeId: scope.workspaceId }]
+                : []),
+              ...(scope.projectId
+                ? [{ scopeType: 'project' as const, scopeId: scope.projectId }]
+                : []),
+            ],
       },
       select: { membershipId: true },
     });

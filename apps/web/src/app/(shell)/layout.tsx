@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '../../components/shell/app-shell';
 import { NotificationsProvider } from '../../components/notifications/notifications-provider';
@@ -15,6 +16,8 @@ async function initialUnread(): Promise<number> {
 
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const session = await getSession(); // signed-out visitors go to /login
+  // Clients live in the portal only: the staff shell is never rendered for them.
+  if (!session.mock && session.role === 'client') redirect('/portal');
   const unread = await initialUnread();
   return (
     <NotificationsProvider initialUnread={unread} realtime={!session.mock}>

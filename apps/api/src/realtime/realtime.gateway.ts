@@ -17,7 +17,7 @@ import { IdentityService } from '../auth/identity.service.js';
 import { MembershipService } from '../auth/membership.service.js';
 import { REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
 import { RealtimeService } from './realtime.service.js';
-import { ResourceAuthorizers } from './resource-authorizers.js';
+import { CLIENT_SUBSCRIBABLE_TYPES, ResourceAuthorizers } from './resource-authorizers.js';
 
 /** Per-socket facts, all derived on the server from the verified token and the membership. */
 interface SocketIdentity {
@@ -145,10 +145,17 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
 
   private async onConnection(socket: Socket): Promise<void> {
     const who = socket.data as SocketIdentity & { exp?: number };
-    await socket.join([
-      realtimeRooms.org(who.organizationId),
-      realtimeRooms.user(who.organizationId, who.userId),
-    ]);
+    // An external client never joins the organization-wide room: whatever is broadcast there is staff business.
+    const client = who.principal.membershipType === 'client';
+    await socket.join(
+      client
+        ? [realtimeRooms.user(who.organizationId, who.userId)]
+        : [
+            realtimeRooms.org(who.organizationId),
+            realtimeRooms.user(who.organizationId, who.userId),
+          ],
+    );
+    socket.data.subscriptions = new Map<string, { type: string; id: string }>();
     await this.enforceSocketLimit(who, socket);
 
     // End the socket when its token expires; the client reconnects with a fresh token.
@@ -162,6 +169,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       setInterval(() => {
         this.memberships
           .loadActiveOrganization(who.userId, who.organizationId)
+          .then((org) => (client ? this.revalidateSubscriptions(socket, who, org) : undefined))
           .catch((error: unknown) => {
             if (error instanceof HttpException && error.getStatus() === 403)
               socket.disconnect(true);
@@ -206,10 +214,20 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     ) {
       return { ok: false, code: 'INVALID_REQUEST' };
     }
+    // An external client may only listen to the portal, whatever the authorizers of other types would say.
+    if (
+      join &&
+      who.principal.membershipType === 'client' &&
+      !CLIENT_SUBSCRIBABLE_TYPES.has(r.type)
+    ) {
+      return { ok: false, code: 'FORBIDDEN' };
+    }
     // ALWAYS the socket's own organization: there is no way to ask for another one.
     const room = realtimeRooms.resource(who.organizationId, r.type, r.id);
+    const subscriptions = socket.data.subscriptions as Map<string, { type: string; id: string }>;
     if (!join) {
       await socket.leave(room);
+      subscriptions.delete(room);
       return { ok: true };
     }
     const authorizer = this.authorizers.get(r.type);
@@ -236,7 +254,41 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     }
     if (!allowed) return { ok: false, code: 'FORBIDDEN' };
     await socket.join(room);
+    subscriptions.set(room, { type: r.type, id: r.id.toLowerCase() });
     return { ok: true };
+  }
+
+  /**
+   * A client's subscriptions are re-authorized on every membership check: revoking a portal access (done on
+   * another API instance, or by an administrator editing grants directly) ends the live feed within one interval.
+   */
+  private async revalidateSubscriptions(
+    socket: Socket,
+    who: SocketIdentity,
+    org: ActiveOrganization,
+  ): Promise<void> {
+    const subscriptions = socket.data.subscriptions as Map<string, { type: string; id: string }>;
+    for (const [room, sub] of [...subscriptions]) {
+      const authorizer = this.authorizers.get(sub.type);
+      let allowed: boolean;
+      try {
+        allowed =
+          (await authorizer?.({
+            userId: who.userId,
+            organizationId: who.organizationId,
+            membershipId: org.membershipId,
+            principal: org.principal,
+            type: sub.type,
+            resourceId: sub.id,
+          })) ?? false;
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) {
+        await socket.leave(room);
+        subscriptions.delete(room);
+      }
+    }
   }
 
   async onApplicationShutdown(): Promise<void> {

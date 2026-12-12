@@ -31,7 +31,7 @@ Imported from `keycloak/realm-plan.json` on first start (the import is skipped i
 
 - Client `plan-web`: confidential, secret `plan-web-dev-secret`, authorization code flow with PKCE (S256), redirect `http://localhost:3000/*` (the app uses `/auth/callback`; post-logout returns to `/login`). An audience mapper on the client itself adds `aud: plan-api` to access tokens. The realm defines no `clientScopes` on purpose: that key replaces Keycloak's built-in scopes (`basic` carries `sub`), so default scopes are referenced by name only.
 - Client `plan-api`: bearer-only, target audience for token verification.
-- Demo users (password `Passw0rd!`): `ownerA@orga.test`, `memberA@orga.test`, `ownerB@orgb.test`. They exist only as identities; org membership comes from the PLAN database seed.
+- Demo users (password `Passw0rd!`): `ownerA@orga.test`, `memberA@orga.test`, `clientA@orga.test` (a client-portal e2e identity, provisioned by that spec), `ownerB@orgb.test`. They exist only as identities; org membership comes from the PLAN database seed.
   Their Keycloak ids are fixed UUIDs (see `realm-plan.json`) so `sub` is stable across resets. The PLAN database seed links them by verified email on first sign-in (ADR-004).
 - Issuer: `http://localhost:8080/realms/plan`.
 

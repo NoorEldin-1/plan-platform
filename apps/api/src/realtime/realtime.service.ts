@@ -3,11 +3,21 @@ import {
   REALTIME_CHANNEL,
   createRealtimePublisher,
   parseEnvelope,
+  realtimeRooms,
   type RealtimePublisher,
 } from '@plan/notifications';
 import { Redis } from 'ioredis';
 import type { Server } from 'socket.io';
 import { REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
+
+/** Internal control event on the bus: sockets of the addressed room leave `data.room`. Never emitted to clients. */
+const EVICT_EVENT = 'realtime.evict';
+
+function evictionOf(envelope: { event: string; data: unknown }): string | null {
+  if (envelope.event !== EVICT_EVENT) return null;
+  const room = (envelope.data as { room?: unknown } | null)?.room;
+  return typeof room === 'string' ? room : null;
+}
 
 /**
  * Realtime fan-out for the whole API. Producers call `publish(room, event, data)`; with Valkey configured the
@@ -42,12 +52,26 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
         this.logger.warn('dropped a malformed realtime envelope');
         return;
       }
-      this.io?.to(envelope.room).emit(envelope.event, envelope.data);
+      this.deliver(envelope);
     });
     // Not awaited: the API must boot even while Valkey is down (ioredis re-subscribes after a reconnect).
     this.subscriber
       .subscribe(REALTIME_CHANNEL)
       .catch((error: Error) => this.logger.warn(`subscribe failed: ${error.message}`));
+  }
+
+  /**
+   * Hands one validated envelope to this instance's sockets. The ONE place both paths (Valkey subscriber and the
+   * in-process path) end in: a control envelope evicts, anything else is emitted to the room.
+   */
+  deliver(envelope: { room: string; event: string; data: unknown }): void {
+    if (envelope.event === EVICT_EVENT) {
+      // A control envelope never reaches a client socket, valid or not.
+      const evict = evictionOf(envelope);
+      if (evict) this.io?.in(envelope.room).socketsLeave(evict);
+      return;
+    }
+    this.io?.to(envelope.room).emit(envelope.event, envelope.data);
   }
 
   async publish(room: string, event: string, data: unknown): Promise<void> {
@@ -59,9 +83,30 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
     await createRealtimePublisher({
       publish: async (_channel, message) => {
         const envelope = parseEnvelope(message);
-        if (envelope) this.io?.to(envelope.room).emit(envelope.event, envelope.data);
+        if (envelope) this.deliver(envelope);
       },
     }).publish(room, event, data);
+  }
+
+  /**
+   * Removes `userId`'s sockets from one resource room, at once, on THIS instance and (through the same Valkey
+   * bus as every event) on every other API instance: a revoked client must not receive another event. The
+   * periodic re-check in the gateway remains the backstop for an instance that was unreachable.
+   */
+  evictFromResource(
+    organizationId: string,
+    userId: string,
+    type: string,
+    resourceId: string,
+  ): void {
+    const userRoom = realtimeRooms.user(organizationId, userId);
+    const resourceRoom = realtimeRooms.resource(organizationId, type, resourceId);
+    this.io?.in(userRoom).socketsLeave(resourceRoom);
+    if (this.viaValkey) {
+      this.viaValkey
+        .publish(userRoom, EVICT_EVENT, { room: resourceRoom })
+        .catch((error: Error) => this.logger.warn(`eviction broadcast failed: ${error.message}`));
+    }
   }
 
   private connect(url: string): Redis {

@@ -27,6 +27,9 @@ const realm = JSON.parse(
   ),
 ) as Realm;
 
+/** Client-portal e2e identity (task 3.11): the spec creates its provisional user and membership. */
+const E2E_ONLY_IDENTITIES = ['clienta@orga.test'];
+
 describe('Keycloak realm import vs. seed data', () => {
   it('gives every seeded user the fixed seed UUID as Keycloak id (= token subject)', () => {
     for (const seeded of SEED.users) {
@@ -36,10 +39,17 @@ describe('Keycloak realm import vs. seed data', () => {
     }
   });
 
-  it('has no realm user without a seeded counterpart (and vice versa)', () => {
-    expect(realm.users.map((u) => u.email.toLowerCase()).sort()).toEqual(
-      SEED.users.map((u) => u.email).sort(),
-    );
+  it('has no realm user without a seeded counterpart (and vice versa), except the declared e2e-only identities', () => {
+    const seeded: string[] = SEED.users.map((u) => u.email);
+    const extra = realm.users.map((u) => u.email.toLowerCase()).filter((e) => !seeded.includes(e));
+    // Identities that a Playwright spec provisions itself (user + membership rows), so they must stay out of the seed.
+    expect(extra.sort()).toEqual([...E2E_ONLY_IDENTITIES].sort());
+    for (const email of seeded) {
+      expect(
+        realm.users.some((u) => u.email.toLowerCase() === email),
+        email,
+      ).toBe(true);
+    }
   });
 
   it('issues verified e-mail addresses, which the API requires for account linking', () => {

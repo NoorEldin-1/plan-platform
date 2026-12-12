@@ -11,4 +11,18 @@ export type ApprovalResourceHook = ResourceTransitionHook<Tx>;
  * transaction: see `ResourceTransitionHook` in `@plan/workflow-engine`.
  */
 @Injectable()
-export class ApprovalHooks extends ResourceHookRegistry<Tx> {}
+export class ApprovalHooks extends ResourceHookRegistry<Tx> {
+  private readonly trustedOnly = new Set<string>();
+
+  /**
+   * Resource types whose requests only their owning module may open (it chooses the approvers itself): the public
+   * approvals API refuses to submit them.
+   */
+  reserveForOwner(resourceType: string): void {
+    this.trustedOnly.add(resourceType);
+  }
+
+  isReservedForOwner(resourceType: string): boolean {
+    return this.trustedOnly.has(resourceType);
+  }
+}

@@ -129,8 +129,9 @@ describe('distinct roles', () => {
       call: (c) => c.get(routes.permissions),
     },
     {
-      name: 'GET /organizations/:id (any active member)',
-      allowed: ROLE_KEYS,
+      // A client account is portal-only (task 3.11): the global lockout refuses it here with PORTAL_ONLY.
+      name: 'GET /organizations/:id (any active internal member)',
+      allowed: ROLE_KEYS.filter((key) => key !== 'client'),
       kind: 'read',
       call: (c, orgId) => c.get(routes.organization(orgId)),
     },

@@ -2028,3 +2028,57 @@ model TimesheetSettings {
   @@unique([organizationId])
   @@map("timesheet_settings")
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Task 3.11 - client portal. Foreign keys exist in the SQL migration only (plain scalar columns here).
+// A client sees a project through an active grant, and only what is explicitly shared (client_shares).
+// ---------------------------------------------------------------------------------------------------------------
+model ClientAccessGrant {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  projectId             String    @map("project_id") @db.Uuid
+  membershipId          String    @map("membership_id") @db.Uuid
+  roleGrantId           String?   @map("role_grant_id") @db.Uuid
+  grantedByMembershipId String    @map("granted_by_membership_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt             DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt             DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedByMembershipId String?   @map("revoked_by_membership_id") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@index([organizationId, membershipId])
+  @@index([organizationId, projectId])
+  @@map("client_access_grants")
+}
+
+model ClientShare {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  projectId              String    @map("project_id") @db.Uuid
+  resourceType           String    @map("resource_type")
+  resourceId             String    @map("resource_id") @db.Uuid
+  revision               Int?
+  audience               String    @default("all")
+  sharedByMembershipId   String    @map("shared_by_membership_id") @db.Uuid
+  sharedAt               DateTime  @default(now()) @map("shared_at") @db.Timestamptz(3)
+  unsharedAt             DateTime? @map("unshared_at") @db.Timestamptz(3)
+  unsharedByMembershipId String?   @map("unshared_by_membership_id") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId])
+  @@map("client_shares")
+}
+
+/// Who a 'named' share is addressed to (task 3.11). Composite foreign keys live in the migration only.
+model ClientShareRecipient {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  shareId        String   @map("share_id") @db.Uuid
+  membershipId   String   @map("membership_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, shareId, membershipId])
+  @@index([organizationId, membershipId])
+  @@map("client_share_recipients")
+}

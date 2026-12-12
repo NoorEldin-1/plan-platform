@@ -1,4 +1,10 @@
-import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
+import {
+  applyDecorators,
+  createParamDecorator,
+  type ExecutionContext,
+  SetMetadata,
+} from '@nestjs/common';
+import { SkipPermissionCheck } from '@plan/permissions/nest';
 import type { AuthContext, AuthenticatedRequest } from './auth.types.js';
 
 export const ACCESS_MODE_KEY = 'plan:access-mode';
@@ -24,3 +30,14 @@ export const CurrentAuth = createParamDecorator(
     return auth;
   },
 );
+
+export const PORTAL_ROUTE_KEY = 'plan:portal-route';
+
+/**
+ * Marks a route as part of the client portal (`/portal/*`). Client (external) accounts may call ONLY these routes
+ * (see `ClientLockoutGuard`); staff accounts may not call them. The portal services authorize every request
+ * against the client's access grant and the explicit shares, so the engine's permission check is skipped here.
+ */
+export const PortalRoute = (): MethodDecorator & ClassDecorator =>
+  applyDecorators(SetMetadata(PORTAL_ROUTE_KEY, true), SkipPermissionCheck()) as MethodDecorator &
+    ClassDecorator;

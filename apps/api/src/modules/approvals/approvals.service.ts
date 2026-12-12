@@ -175,6 +175,13 @@ export interface InboxItemDto {
   };
 }
 
+export interface SubmitOptions {
+  /** Public API entry: reserved resource types are refused. */
+  viaApi?: boolean;
+  /** Trusted modules only: the exact approval definition of this request (validated like a template's). */
+  definition?: unknown;
+}
+
 export interface SubmitInput {
   templateId?: string | undefined;
   templateKey?: string | undefined;
@@ -230,9 +237,22 @@ export class ApprovalsService {
   /** HTTP/API entry: own transaction. */
   async submit(actor: Actor, body: SubmitBody | SubmitInput): Promise<RequestDto> {
     if (!holdsAnywhere(actor.principal, 'approval.request')) throw forbidden();
+    return this.submitTrusted(actor, body, { viaApi: true });
+  }
+
+  /**
+   * Submission for a caller that authorized the action on the resource itself (the client portal: a project
+   * manager with `client.manage_access` asks the client to decide on a shared deliverable revision). The engine
+   * rules (revision match against the resource hook, duplicates, supersession, template) still apply.
+   */
+  async submitTrusted(
+    actor: Actor,
+    body: SubmitBody | SubmitInput,
+    opts: SubmitOptions = {},
+  ): Promise<RequestDto> {
     try {
       return await this.tx(actor, async (tx) => {
-        const id = await this.submitInTx(tx, actor, body);
+        const id = await this.submitInTx(tx, actor, body, opts);
         return this.detail(tx, actor, id, { enforceVisibility: false });
       });
     } catch (e) {
@@ -248,8 +268,14 @@ export class ApprovalsService {
    * The caller is responsible for its own authorization on the resource (e.g. `task.submit`);
    * this method enforces the engine rules (revision, duplicates, supersession, template, hook).
    */
-  async submitInTx(tx: Tx, actor: Actor, input: SubmitInput): Promise<string> {
+  async submitInTx(
+    tx: Tx,
+    actor: Actor,
+    input: SubmitInput,
+    opts: SubmitOptions = {},
+  ): Promise<string> {
     const template = await this.resolveTemplate(tx, actor, input);
+    if (opts.viaApi && this.hooks.isReservedForOwner(template.resourceType)) throw forbidden();
     const version = await tx.approvalTemplateVersion.findFirst({
       where: {
         organizationId: actor.organizationId,
@@ -258,7 +284,8 @@ export class ApprovalsService {
       },
     });
     if (!version) throw templateNotFound();
-    const definition = parseTemplateDefinition(version.definition);
+    // The owning module may route this ONE request to specific approvers instead of the template's own.
+    const definition = parseTemplateDefinition(opts.definition ?? version.definition);
 
     // Serialize submissions per resource (supersede + duplicate checks are read-then-write).
     const lockKey = `${actor.organizationId}:${template.resourceType}:${input.resourceId}`;
@@ -440,10 +467,27 @@ export class ApprovalsService {
 
   async decide(actor: Actor, requestId: string, body: DecideBody): Promise<RequestDto> {
     if (!holdsAnywhere(actor.principal, 'approval.decide')) throw forbidden();
+    return this.decideTrusted(actor, requestId, body);
+  }
+
+  /**
+   * The decision itself, for a caller whose right to decide on THIS request was established by its own module
+   * (the client portal: external identities hold no internal permission, so `holdsAnywhere` can never pass for them).
+   * The engine still enforces that the actor is an assigned approver, one decision per step, separation of duties
+   * and stale-revision protection. `guard` runs inside the decision's transaction, after the request is locked and
+   * before the engine decides: it must throw to refuse (e.g. the client's access was revoked a moment ago).
+   */
+  async decideTrusted(
+    actor: Actor,
+    requestId: string,
+    body: DecideBody,
+    guard?: (tx: Tx) => Promise<void>,
+  ): Promise<RequestDto> {
     try {
       const outcome = await this.tx(actor, async (tx) => {
         const loaded = await loadRequest(tx, actor.organizationId, requestId, { lock: true });
         if (!loaded) throw notFound('Approval request');
+        if (guard) await guard(tx);
 
         // Stale-revision protection against the LIVE resource: if it moved past the frozen revision,
         // the request is superseded and nothing is released, whatever the approver decided.

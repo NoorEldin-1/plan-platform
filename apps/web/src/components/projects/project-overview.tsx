@@ -18,16 +18,20 @@ export function ProjectOverview({
   project: p,
   departmentName,
   canViewBudget,
+  canManageClientAccess = false,
 }: {
   project: ProjectDetail;
   departmentName: string | null;
   /** The budget tab needs project.manage_budget or report.read; without either the link is not offered. */
   canViewBudget: boolean;
+  /** client.manage_access: offers the client-portal sharing page. */
+  canManageClientAccess?: boolean;
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
   const tl = useTranslations('timeline');
   const tpn = useTranslations('planning.nav');
+  const tca = useTranslations('clientAccess');
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const { exec } = useProjectActions();
@@ -82,6 +86,15 @@ export function ProjectOverview({
               {tpn(tab)}
             </Link>
           ))}
+          {canManageClientAccess ? (
+            <Link
+              href={`/projects/${encodeURIComponent(p.id)}/client-access`}
+              className="btn"
+              data-testid="open-client-access"
+            >
+              {tca('title')}
+            </Link>
+          ) : null}
           {p.transitions.map((next) => (
             <Button
               key={next}

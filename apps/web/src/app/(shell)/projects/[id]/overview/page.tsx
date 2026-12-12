@@ -58,6 +58,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         project={result.data.detail}
         departmentName={result.data.departmentName}
         canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
+        canManageClientAccess={hasPermission(session.permissions, 'client.manage_access')}
       />
       <ProjectFiles
         deliverables={result.data.detail.deliverables.map((d) => ({ id: d.id, name: d.name }))}

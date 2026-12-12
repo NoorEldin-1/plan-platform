@@ -10,6 +10,9 @@ interface Context {
   actorMembershipId?: string | null | undefined;
 }
 
+/** Resource type of a client's decision (task 3.11). */
+const CLIENT_RESOURCE_TYPE = 'client_deliverable';
+
 type Payload = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const strings = (v: unknown): string[] =>
@@ -66,6 +69,8 @@ export class ApprovalNotifier {
     const recipients = await this.userIds(tx, ctx, strings(p.approverMembershipIds));
     if (recipients.length === 0) return;
     const b = this.base(ctx, p);
+    // A client decides in the portal: the staff approval screens are closed to them.
+    if (str(p.resourceType) === CLIENT_RESOURCE_TYPE) b.link = '/portal/approvals';
     await this.notifications.notify(tx, b.notifyCtx, {
       eventType: 'approval.requested',
       recipients,

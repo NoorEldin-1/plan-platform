@@ -378,6 +378,48 @@ export class FilesService {
   }
 
   /**
+   * Download for a caller whose right to THIS file was established by another module (the client portal: the file
+   * is the exact version of a deliverable that staff shared). The file must hang off the stated resource and be
+   * clean; anything else is a plain 404 (a client is never told a file exists in another state).
+   */
+  async downloadShared(
+    actor: Actor,
+    fileId: string,
+    target: { resourceType: string; resourceId: string },
+  ): Promise<DownloadDto> {
+    const rt = this.rt();
+    const row = await this.projects.run(actor, async (tx) => {
+      const file = await tx.storedFile.findFirst({
+        where: {
+          id: fileId,
+          organizationId: actor.organizationId,
+          resourceType: target.resourceType,
+          resourceId: target.resourceId,
+        },
+      });
+      if (!file || file.status !== 'clean') throw notFound('File');
+      await recordChange(tx, actor, {
+        operation: 'file.download',
+        resourceType: 'file',
+        resourceId: file.id,
+        summary: { target: { type: file.resourceType, id: file.resourceId }, via: 'client_portal' },
+      });
+      return file;
+    });
+    const { url, expiresAt } = rt.store.presignGet(finalKey(actor.organizationId, row.id), {
+      fileName: row.fileName,
+      contentType: row.detectedMime ?? row.declaredMime,
+    });
+    return {
+      url,
+      expiresAt: expiresAt.toISOString(),
+      fileName: row.fileName,
+      mimeType: row.detectedMime ?? row.declaredMime,
+      sizeBytes: Number(row.sizeBytes),
+    };
+  }
+
+  /**
    * 404 for: unknown id, another organization's id (RLS + explicit org filter), a target the caller cannot see,
    * and a not-yet-clean (or refused, or quarantined) file that is not the caller's own.
    */
