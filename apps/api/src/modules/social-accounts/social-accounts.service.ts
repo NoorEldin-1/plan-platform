@@ -245,6 +245,7 @@ export class SocialAccountsService {
     const txId = randomUUID();
     const expiresAt = new Date(Date.now() + runtime.oauthTtlMs);
     await this.run(actor, async (tx) => {
+      await this.assertBrand(tx, actor, brandId);
       const pending = await tx.socialOauthTransaction.count({
         where: {
           organizationId: actor.organizationId,
@@ -488,10 +489,23 @@ export class SocialAccountsService {
 
   // ---- update / disconnect ------------------------------------------------------------------------
 
-  /** Assigns (or clears) the brand. Without a foreign key until brands exist, the value is format-checked only. */
+  /** A brand reference must name a brand of this organization (the foreign key would otherwise answer 500). */
+  private async assertBrand(tx: Tx, actor: Actor, brandId: string | null): Promise<void> {
+    if (brandId === null) return;
+    const brand = await tx.brand.findFirst({
+      where: { id: brandId, organizationId: actor.organizationId },
+      select: { id: true },
+    });
+    if (!brand) {
+      throw unprocessable('REFERENCE_INVALID', 'The brand does not exist', { field: 'brandId' });
+    }
+  }
+
+  /** Assigns (or clears) the brand; the brand must exist in this organization. */
   async update(actor: Actor, id: string, body: UpdateAccountBody): Promise<SocialAccountDto> {
     authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
     return this.run(actor, async (tx) => {
+      await this.assertBrand(tx, actor, body.brandId);
       const res = await tx.socialAccount.updateMany({
         where: { id, organizationId: actor.organizationId, version: body.expectedVersion },
         data: { brandId: body.brandId },

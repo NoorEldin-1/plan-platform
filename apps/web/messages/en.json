@@ -2646,5 +2646,95 @@
         "void": "Voided"
       }
     }
+  },
+  "studioAdmin": {
+    "common": {
+      "name": "Name",
+      "description": "Description",
+      "status": "Status",
+      "statusFilter": "Filter by status",
+      "edit": "Edit",
+      "save": "Save",
+      "create": "Create"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "FORBIDDEN": "You do not have permission to do that.",
+      "NOT_FOUND": "This item no longer exists.",
+      "STALE_VERSION": "Someone else changed this item. It was reloaded; please try again.",
+      "VALIDATION_FAILED": "Some fields are not valid. Check the values and try again.",
+      "BRAND_NAME_TAKEN": "A brand with this name already exists.",
+      "REFERENCE_INVALID": "A selected brand or person is not available.",
+      "INVALID_STATE": "An archived brand cannot get new campaigns."
+    },
+    "brands": {
+      "title": "Brands",
+      "sub": "The brands your studio publishes for, each with its own time zone, members and accounts.",
+      "new": "New brand",
+      "newTitle": "New brand",
+      "editTitle": "Edit brand",
+      "searchPlaceholder": "Search brands",
+      "listLabel": "Brands",
+      "emptyTitle": "No brands yet",
+      "emptyText": "Create a brand to start planning campaigns and content.",
+      "timezone": "Time zone",
+      "timezoneHint": "An IANA zone such as Africa/Cairo. Posts are shown in this zone.",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "accounts": "{count, plural, one {# account} other {# accounts}}",
+      "archive": "Archive",
+      "restore": "Restore",
+      "createdToast": "Brand created",
+      "savedToast": "Brand saved",
+      "archivedToast": "Brand archived",
+      "restoredToast": "Brand restored",
+      "status": {
+        "active": "Active",
+        "archived": "Archived"
+      }
+    },
+    "campaigns": {
+      "title": "Campaigns",
+      "sub": "Plan campaigns with an objective, dates, budget, channels and KPIs.",
+      "new": "New campaign",
+      "newTitle": "New campaign",
+      "editTitle": "Edit campaign",
+      "searchPlaceholder": "Search campaigns",
+      "listLabel": "Campaigns",
+      "emptyTitle": "No campaigns yet",
+      "emptyText": "Create a campaign for one of your brands.",
+      "allStatuses": "All statuses",
+      "brand": "Brand",
+      "objective": "Objective",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "endBeforeStart": "The end date is before the start date.",
+      "budget": "Budget",
+      "currency": "Currency",
+      "currencyHint": "3-letter code, for example USD",
+      "channels": "Target channels",
+      "kpis": "Key metrics",
+      "kpisHint": "Comma-separated, for example Reach, Clicks",
+      "createdToast": "Campaign created",
+      "savedToast": "Campaign saved",
+      "status": {
+        "draft": "Draft",
+        "planned": "Planned",
+        "active": "Active",
+        "paused": "Paused",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      },
+      "channel": {
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "linkedin": "LinkedIn",
+        "tiktok": "TikTok",
+        "x": "X",
+        "youtube": "YouTube",
+        "threads": "Threads",
+        "pinterest": "Pinterest",
+        "google_business": "Google Business Profile"
+      }
+    }
   }
 }

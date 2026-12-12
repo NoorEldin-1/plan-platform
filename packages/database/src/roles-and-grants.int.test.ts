@@ -386,6 +386,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       knowledge_documents: 'SIU-',
       time_entries: 'SIU-',
       time_entry_revisions: 'SI--',
+      brands: 'SIU-',
+      brand_members: 'SI-D',
+      campaigns: 'SIU-',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -474,6 +477,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       knowledge_documents: '----',
       time_entries: '----',
       time_entry_revisions: '----',
+      brands: '----',
+      brand_members: '----',
+      campaigns: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {

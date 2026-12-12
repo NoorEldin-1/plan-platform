@@ -89,3 +89,34 @@ describe('correlation ids', () => {
     expect(called).toBe(true);
   });
 });
+
+describe('unique violations', () => {
+  it('maps a Prisma P2002 on the brand name index to 409 BRAND_NAME_TAKEN', () => {
+    const e = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+      meta: {
+        driverAdapterError: { cause: { constraint: 'brands_organization_id_lower_name_key' } },
+      },
+    });
+    const { status, body } = toErrorResponse(e, 'c');
+    expect(status).toBe(409);
+    expect(body.error.code).toBe('BRAND_NAME_TAKEN');
+  });
+
+  it('maps a raw 23505 reported on the cause', () => {
+    const e = Object.assign(new Error('duplicate key'), {
+      cause: { code: '23505', constraint: 'brands_organization_id_lower_name_key' },
+    });
+    expect(toErrorResponse(e, 'c').body.error.code).toBe('BRAND_NAME_TAKEN');
+  });
+
+  it('any other unique violation is a generic 409 CONFLICT; other errors stay 500', () => {
+    const other = Object.assign(new Error('x'), { code: 'P2002', meta: { target: ['a'] } });
+    expect(toErrorResponse(other, 'c')).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CONFLICT' } },
+    });
+    expect(toErrorResponse(new Error('boom'), 'c').status).toBe(500);
+    expect(toErrorResponse(Object.assign(new Error('x'), { code: 'P2025' }), 'c').status).toBe(500);
+  });
+});
