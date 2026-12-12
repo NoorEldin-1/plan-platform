@@ -1836,3 +1836,135 @@ model Campaign {
   @@index([organizationId, brandId, status])
   @@map("campaigns")
 }
+
+// Task 3.2 — content studio. Composite foreign keys, checks, immutability triggers, the expression unique index on
+// content_media_refs and RLS live in the migration only.
+
+/// A logical media asset of a brand; every upload of it is a MediaAssetVersion (a scanned file).
+model MediaAsset {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  brandId               String   @map("brand_id") @db.Uuid
+  name                  String
+  kind                  String
+  status                String   @default("active")
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status])
+  @@map("media_assets")
+}
+
+/// Immutable: one row per completed upload of an asset.
+model MediaAssetVersion {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  assetId               String   @map("asset_id") @db.Uuid
+  versionNo             Int      @map("version_no")
+  fileId                String   @map("file_id") @db.Uuid
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, assetId], map: "media_asset_versions_org_id_asset_key")
+  @@unique([organizationId, assetId, versionNo], map: "media_asset_versions_number_key")
+  @@unique([organizationId, fileId], map: "media_asset_versions_file_key")
+  @@map("media_asset_versions")
+}
+
+model ContentIdea {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  brandId               String    @map("brand_id") @db.Uuid
+  campaignId            String?   @map("campaign_id") @db.Uuid
+  title                 String
+  description           String?
+  status                String    @default("open")
+  ownerMembershipId     String    @map("owner_membership_id") @db.Uuid
+  targetDate            DateTime? @map("target_date") @db.Date
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status])
+  @@map("content_ideas")
+}
+
+/// A post of the content lifecycle. `revision` counts material edits; schedules bind to (post, revision).
+model ContentPost {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  brandId               String    @map("brand_id") @db.Uuid
+  campaignId            String?   @map("campaign_id") @db.Uuid
+  ideaId                String?   @map("idea_id") @db.Uuid
+  title                 String
+  brief                 String?
+  caption               String    @default("")
+  status                String    @default("draft")
+  ownerMembershipId     String    @map("owner_membership_id") @db.Uuid
+  dueAt                 DateTime? @map("due_at") @db.Timestamptz(3)
+  revision              Int       @default(1)
+  currentVersionId      String?   @map("current_version_id") @db.Uuid
+  approvedVersionId     String?   @map("approved_version_id") @db.Uuid
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status])
+  @@index([organizationId, campaignId])
+  @@map("content_posts")
+}
+
+model ContentVariant {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  postId          String   @map("post_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  copy            String?
+  mediaMode       String   @default("inherit") @map("media_mode")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, postId, socialAccountId], map: "content_variants_post_account_key")
+  @@index([organizationId, socialAccountId])
+  @@map("content_variants")
+}
+
+model ContentMediaRef {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  postId         String  @map("post_id") @db.Uuid
+  variantId      String? @map("variant_id") @db.Uuid
+  assetId        String  @map("asset_id") @db.Uuid
+  assetVersionId String  @map("asset_version_id") @db.Uuid
+  position       Int
+
+  @@unique([organizationId, id])
+  @@index([organizationId, assetId])
+  @@map("content_media_refs")
+}
+
+/// Immutable frozen submission of a post (the exact copy and media reviewers see; approvals bind to its id).
+model ContentVersion {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  postId               String   @map("post_id") @db.Uuid
+  versionNo            Int      @map("version_no")
+  revision             Int
+  snapshot             Json
+  contentHash          String   @map("content_hash")
+  frozenByMembershipId String   @map("frozen_by_membership_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, postId, versionNo])
+  @@map("content_versions")
+}

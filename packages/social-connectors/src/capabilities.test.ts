@@ -25,4 +25,14 @@ describe('capability matrix', () => {
     expect(capabilitiesFor('facebook', 'page')?.capabilities.publish).toBe('not_verified');
     expect(capabilitiesFor('facebook', 'nope')).toBeUndefined();
   });
+  it('every account type documents its limits; only the test double has verified ones', () => {
+    for (const p of CAPABILITY_MATRIX) {
+      for (const a of p.accountTypes) {
+        expect(a.limits.maxMedia, `${p.provider}/${a.accountType}`).toBeGreaterThanOrEqual(1);
+        expect(a.limits.verified).toBe(p.testMode);
+      }
+    }
+    expect(capabilitiesFor('x', 'profile')?.limits.maxTextLength).toBe(280);
+    expect(capabilitiesFor('mock', 'test')?.limits.maxTextLength).toBe(5000);
+  });
 });

@@ -389,6 +389,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       brands: 'SIU-',
       brand_members: 'SI-D',
       campaigns: 'SIU-',
+      media_assets: 'SIU-',
+      media_asset_versions: 'SI--',
+      content_ideas: 'SIU-',
+      content_posts: 'SIU-',
+      content_variants: 'SIUD',
+      content_media_refs: 'SI-D',
+      content_versions: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -480,6 +487,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       brands: '----',
       brand_members: '----',
       campaigns: '----',
+      media_assets: 'S---',
+      media_asset_versions: 'S---',
+      content_ideas: '----',
+      content_posts: 'S---',
+      content_variants: 'S---',
+      content_media_refs: 'S---',
+      content_versions: 'S---',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -523,6 +537,21 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     expect(cols('departments', 's')).toEqual(['id', 'manager_membership_id', 'organization_id']);
   });
 
+  it('plan_worker has no direct UPDATE on any column of a post (its only write path is plan_content_system_transition)', async () => {
+    const { rows } = await su.query(
+      `SELECT c.column_name AS col,
+              has_column_privilege('plan_worker', 'public.content_posts', c.column_name, 'UPDATE') AS u
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.table_name = 'content_posts'`,
+    );
+    expect(
+      rows
+        .filter((r) => r.u)
+        .map((r) => r.col as string)
+        .sort(),
+    ).toEqual([]);
+  });
+
   it('function privileges: plan_outbox_claim belongs to plan_worker alone, the trigger function to nobody', async () => {
     const { rows } = await su.query(
       `SELECT p.proname,
@@ -539,6 +568,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_assert_project_writable', app: true, worker: false, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
+      { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
+      { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },

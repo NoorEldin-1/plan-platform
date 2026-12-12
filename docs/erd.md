@@ -1032,6 +1032,98 @@ erDiagram
   }
 ```
 
+## Studio: content and media library (3.2)
+
+```mermaid
+erDiagram
+  media_assets {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    text name
+    text kind
+    text status
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  media_asset_versions {
+    uuid id PK
+    uuid organization_id
+    uuid asset_id
+    int version_no
+    uuid file_id
+    uuid created_by_membership_id
+    timestamptz created_at
+  }
+  content_ideas {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    uuid campaign_id "nullable"
+    text title
+    text description "nullable"
+    text status
+    uuid owner_membership_id
+    date target_date "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_posts {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    uuid campaign_id "nullable"
+    uuid idea_id "nullable"
+    text title
+    text brief "nullable"
+    text caption
+    text status
+    uuid owner_membership_id
+    timestamptz due_at "nullable"
+    int revision
+    uuid current_version_id "nullable"
+    uuid approved_version_id "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_variants {
+    uuid id PK
+    uuid organization_id
+    uuid post_id
+    uuid social_account_id
+    text copy "nullable"
+    text media_mode
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_media_refs {
+    uuid id PK
+    uuid organization_id
+    uuid post_id
+    uuid variant_id "nullable"
+    uuid asset_id
+    uuid asset_version_id
+    int position
+  }
+  content_versions {
+    uuid id PK
+    uuid organization_id
+    uuid post_id
+    int version_no
+    int revision
+    jsonb snapshot
+    text content_hash
+    uuid frozen_by_membership_id
+    timestamptz created_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

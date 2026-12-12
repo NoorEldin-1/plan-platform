@@ -93,6 +93,18 @@ const SECTIONS = [
     ['Objective', 'KeyResult', 'KeyResultCheckIn', 'KnowledgeFolder', 'KnowledgeDocument'],
   ],
   ['Studio: brands and campaigns (3.1)', ['Brand', 'BrandMember', 'Campaign']],
+  [
+    'Studio: content and media library (3.2)',
+    [
+      'MediaAsset',
+      'MediaAssetVersion',
+      'ContentIdea',
+      'ContentPost',
+      'ContentVariant',
+      'ContentMediaRef',
+      'ContentVersion',
+    ],
+  ],
 ];
 
 const SCALAR = {

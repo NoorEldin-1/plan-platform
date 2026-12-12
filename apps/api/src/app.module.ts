@@ -28,6 +28,7 @@ import { KnowledgeModule } from './modules/knowledge/index.js';
 import { TimeModule } from './modules/time/index.js';
 import { BrandsModule } from './modules/brands/index.js';
 import { CampaignsModule } from './modules/campaigns/index.js';
+import { ContentModule } from './modules/content/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -63,6 +64,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     TimeModule,
     BrandsModule,
     CampaignsModule,
+    ContentModule,
   ],
   controllers: [HealthController],
 })
