@@ -139,7 +139,13 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       expect(ps.length, t).toBeGreaterThan(0);
     }
     for (const p of rows.filter(
-      (r) => !['outbox_dispatcher', 'approval_timers_scan'].includes(r.policyname),
+      (r) =>
+        ![
+          'outbox_dispatcher',
+          'approval_timers_scan',
+          'report_schedules_scan',
+          'report_schedule_runs_scan',
+        ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
       expect(expr, `${p.tablename}.${p.policyname}`).toMatch(
@@ -168,6 +174,20 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.approval_timers'::text, true\) = 'on'::text/);
     }
+  });
+
+  it('report schedule scans: SELECT-only, plan_migrator-only, open only while their discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, policyname, cmd, roles, qual FROM pg_policies WHERE policyname IN ('report_schedules_scan', 'report_schedule_runs_scan') ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.policyname, r.cmd, r.roles])).toEqual([
+      ['report_schedule_runs', 'report_schedule_runs_scan', 'SELECT', '{plan_migrator}'],
+      ['report_schedules', 'report_schedules_scan', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(/current_setting\('app\.report_runs'::text, true\) = 'on'::text/);
+    expect(rows[1].qual).toMatch(
+      /current_setting\('app\.report_schedules'::text, true\) = 'on'::text/,
+    );
   });
 
   it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
@@ -402,6 +422,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       client_access_grants: 'SIU-',
       client_shares: 'SIU-',
       client_share_recipients: 'SI--',
+      export_jobs: 'SI--',
+      report_schedules: 'SIU-',
+      report_schedule_recipients: 'SI-D',
+      report_schedule_runs: 'S---',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -506,6 +530,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       client_access_grants: '----',
       client_shares: '----',
       client_share_recipients: '----',
+      export_jobs: 'SIU-',
+      report_schedules: 'S---',
+      report_schedule_recipients: 'S---',
+      report_schedule_runs: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -532,9 +560,16 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     expect(cols('approval_requests', 'u')).toEqual(['updated_at', 'version']);
     expect(cols('approval_request_steps', 'u')).toEqual(['escalated_at', 'reminded_at']);
     expect(cols('memberships', 's')).toEqual(
-      ['department_id', 'id', 'organization_id', 'reports_to_membership_id', 'status'].sort(),
+      [
+        'department_id',
+        'id',
+        'organization_id',
+        'reports_to_membership_id',
+        'status',
+        'user_id',
+      ].sort(),
     );
-    expect(cols('roles', 's')).toEqual(['id', 'key', 'organization_id']);
+    expect(cols('roles', 's')).toEqual(['id', 'is_system', 'key', 'name', 'organization_id']);
     expect(cols('membership_role_grants', 's')).toEqual(
       [
         'id',
@@ -588,6 +623,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
+      { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },

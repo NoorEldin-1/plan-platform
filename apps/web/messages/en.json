@@ -2953,5 +2953,166 @@
     "audienceHint": "Tick specific clients to address the next share to them only. Leave all unticked to share with every client who has access to this project.",
     "sharedWith": "For {names}",
     "sharedWithAll": "For all clients"
+  },
+  "reports": {
+    "title": "Reports",
+    "sub": "Filter, review and export figures for the projects you are authorized to report on. Days and weeks are cut in your organization's time zone.",
+    "types": {
+      "label": "Report",
+      "projects_overview": "Projects overview",
+      "task_throughput": "Task throughput",
+      "budget_variance": "Budget variance",
+      "time_by_period": "Time by period",
+      "campaigns_overview": "Campaigns overview"
+    },
+    "typeHelp": {
+      "projects_overview": "Open, overdue and completed tasks per project. Overdue means open with a due day before today in the organization time zone.",
+      "task_throughput": "Tasks created and completed per period. A task counts as completed on the day of its latest completion event, if it is still completed.",
+      "budget_variance": "Planned, actual and variance per project, grouped by currency. Amounts in different currencies are never added together.",
+      "time_by_period": "Recorded time per period and project, never per person. Hours are minutes divided by 60, rounded half up to two decimals.",
+      "campaigns_overview": "Campaigns of the brands you can see whose dates overlap the period, with their budgets per currency. Budgets in different currencies are never added together."
+    },
+    "filters": {
+      "label": "Report filters",
+      "from": "From",
+      "to": "To",
+      "granularity": "Group by",
+      "project": "Project",
+      "currency": "Currency",
+      "all": "All",
+      "apply": "Apply filters",
+      "reset": "Reset",
+      "presets": "Quick periods",
+      "lastDays": "Last {days} days",
+      "brand": "Brand"
+    },
+    "granularity": {
+      "day": "Day",
+      "week": "Week (Monday start)",
+      "month": "Month"
+    },
+    "refreshed": "Data refreshed {at} ({zone})",
+    "period": "Period {from} to {to}",
+    "table": {
+      "caption": "Report results",
+      "total": "Total",
+      "totalCurrency": "Total ({currency})",
+      "noGrandTotal": "Totals are shown per currency; currencies are never combined.",
+      "open": "Open {name}"
+    },
+    "truncated": "Only the first {count} rows are shown. Export the report to get every row.",
+    "emptyTitle": "No data for this report",
+    "emptyText": "Nothing matches these filters, or there are no projects you are authorized to report on.",
+    "columns": {
+      "code": "Code",
+      "title": "Project",
+      "titleAr": "Project (Arabic)",
+      "status": "Status",
+      "targetDate": "Target date",
+      "tasksTotal": "Tasks",
+      "tasksOpen": "Open",
+      "tasksOverdue": "Overdue",
+      "tasksCompletedInPeriod": "Completed in period",
+      "bucket": "Period starting",
+      "created": "Created",
+      "completed": "Completed",
+      "currency": "Currency",
+      "planned": "Planned",
+      "actual": "Actual to date",
+      "actualInPeriod": "Actual in period",
+      "variance": "Variance",
+      "utilization": "Used",
+      "minutes": "Minutes",
+      "hours": "Hours",
+      "brand": "Brand",
+      "name": "Campaign",
+      "startDate": "Start",
+      "endDate": "End",
+      "budget": "Budget"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "on_hold": "On hold",
+      "delivered": "Delivered",
+      "archived": "Archived",
+      "planned": "Planned",
+      "paused": "Paused",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "exports": {
+      "title": "Exports",
+      "sub": "Files are generated in the background. Access is checked again every time you download.",
+      "request": "Export as CSV",
+      "requested": "Export requested. It will appear below when it is ready.",
+      "empty": "No exports yet.",
+      "list": "Your recent exports",
+      "download": "Download",
+      "downloadFailed": "You can no longer download this file.",
+      "expires": "Available until {at}",
+      "rows": "{count} rows",
+      "scheduled": "Scheduled",
+      "status": {
+        "queued": "Queued",
+        "running": "Generating",
+        "completed": "Ready",
+        "failed": "Failed",
+        "denied": "Not allowed",
+        "expired": "Expired"
+      },
+      "errors": {
+        "TOO_MANY_EXPORTS": "Too many exports are still being generated. Wait for one to finish.",
+        "EXPORT_STORAGE_UNAVAILABLE": "Export storage is not available right now.",
+        "default": "The export could not be requested."
+      }
+    },
+    "schedules": {
+      "title": "Scheduled reports",
+      "sub": "Each run checks every recipient's access again. A recipient who lost access receives nothing.",
+      "empty": "No scheduled reports.",
+      "list": "Your scheduled reports",
+      "create": "Schedule this report",
+      "name": "Name",
+      "window": "Period covered",
+      "cadence": "Repeats",
+      "hour": "Hour (organization time zone)",
+      "weekday": "Day of the week",
+      "dayOfMonth": "Day of the month",
+      "recipients": "Recipients",
+      "recipientsHelp": "Choose at least one member.",
+      "nextRun": "Next run {at}",
+      "pause": "Pause",
+      "resume": "Resume",
+      "paused": "Paused",
+      "active": "Active",
+      "created": "Schedule created.",
+      "updated": "Schedule updated.",
+      "windows": {
+        "last_7_days": "Last 7 days",
+        "last_30_days": "Last 30 days",
+        "month_to_date": "Month to date",
+        "previous_month": "Previous month"
+      },
+      "cadences": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "weekdays": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "errors": {
+        "REPORT_RECIPIENT_INVALID": "Every recipient must be an active member.",
+        "default": "The schedule could not be saved."
+      },
+      "brand": "Brand (optional)"
+    }
   }
 }

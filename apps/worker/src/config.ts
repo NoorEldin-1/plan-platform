@@ -29,6 +29,9 @@ export interface WorkerConfig {
   approvalTimersIntervalMs: number;
   /** Requests examined per scan. */
   approvalTimersBatchSize: number;
+  /** Pause between scans for due report schedules, and schedules examined per scan. */
+  reportSchedulesIntervalMs: number;
+  reportSchedulesBatchSize: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -85,5 +88,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     dbPoolSize: int(env, 'WORKER_DB_POOL_SIZE', 10, 1, 100),
     approvalTimersIntervalMs: int(env, 'APPROVAL_TIMERS_INTERVAL_MS', 60_000, 1000, 3_600_000),
     approvalTimersBatchSize: int(env, 'APPROVAL_TIMERS_BATCH_SIZE', 100, 1, 500),
+    reportSchedulesIntervalMs: int(env, 'REPORT_SCHEDULES_INTERVAL_MS', 60_000, 1000, 3_600_000),
+    reportSchedulesBatchSize: int(env, 'REPORT_SCHEDULES_BATCH_SIZE', 50, 1, 500),
   };
 }

@@ -1208,6 +1208,73 @@ erDiagram
   }
 ```
 
+## Reports and exports (3.12)
+
+```mermaid
+erDiagram
+  export_jobs {
+    uuid id PK
+    uuid organization_id
+    uuid requested_by_membership_id
+    text report_type
+    text format
+    jsonb params
+    text status
+    int row_count "nullable"
+    bigint size_bytes "nullable"
+    text sha256 "nullable"
+    text storage_key "nullable"
+    text file_name "nullable"
+    text error_code "nullable"
+    uuid schedule_id "nullable"
+    int attempts
+    timestamptz requested_at
+    timestamptz started_at "nullable"
+    timestamptz completed_at "nullable"
+    timestamptz expires_at "nullable"
+    int version
+    timestamptz updated_at
+  }
+  report_schedules {
+    uuid id PK
+    uuid organization_id
+    uuid owner_membership_id
+    text name
+    text report_type
+    jsonb params
+    text cadence
+    int hour
+    int weekday "nullable"
+    int day_of_month "nullable"
+    boolean active
+    timestamptz next_run_at
+    timestamptz last_run_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  report_schedule_recipients {
+    uuid id PK
+    uuid organization_id
+    uuid schedule_id
+    uuid membership_id
+    timestamptz created_at
+  }
+  report_schedule_runs {
+    uuid id PK
+    uuid organization_id
+    uuid schedule_id
+    uuid recipient_membership_id
+    timestamptz run_at
+    text outcome
+    text reason "nullable"
+    uuid export_job_id "nullable"
+    timestamptz claimed_at
+    int attempts
+    timestamptz created_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.
