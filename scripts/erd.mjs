@@ -70,6 +70,7 @@ const SECTIONS = [
     ['StoredFile', 'DeliverableVersion', 'Comment', 'CommentRevision', 'CommentMention'],
   ],
   ['Notifications (2.11)', ['Notification', 'NotificationPreference', 'NotificationDelivery']],
+  ['Time tracking (3.8)', ['TimeEntry', 'TimeEntryRevision']],
   [
     'Planning: sprints, risks, change requests, budget, saved views (2.5, 2.6)',
     [

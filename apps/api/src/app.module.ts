@@ -25,6 +25,7 @@ import { SavedViewsModule } from './modules/saved-views/index.js';
 import { SocialAccountsModule } from './modules/social-accounts/index.js';
 import { GoalsModule } from './modules/goals/index.js';
 import { KnowledgeModule } from './modules/knowledge/index.js';
+import { TimeModule } from './modules/time/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -57,6 +58,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     SocialAccountsModule,
     GoalsModule,
     KnowledgeModule,
+    TimeModule,
   ],
   controllers: [HealthController],
 })
