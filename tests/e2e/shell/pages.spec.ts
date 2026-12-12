@@ -141,10 +141,10 @@ test.describe('Not found, placeholder, error states', () => {
   });
 
   test('known but unbuilt routes show a coming-soon state inside the shell', async ({ page }) => {
-    await page.goto('/goals');
+    await page.goto('/ai');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'Goals', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'PLAN AI', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );

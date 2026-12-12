@@ -87,6 +87,10 @@ const SECTIONS = [
     'Social accounts and connectors (task 3.4)',
     ['SocialAccount', 'SocialOauthTransaction', 'SocialPublishAttempt', 'SocialAccountLock'],
   ],
+  [
+    'Goals and knowledge base (3.13)',
+    ['Objective', 'KeyResult', 'KeyResultCheckIn', 'KnowledgeFolder', 'KnowledgeDocument'],
+  ],
 ];
 
 const SCALAR = {

@@ -34,6 +34,16 @@ describe('visibleNav', () => {
   });
 });
 
+describe('goals and knowledge nav (task 3.13)', () => {
+  it('each item needs its own permission, not just project.read', () => {
+    const only = (permission: string) => visibleNav(NAV_ITEMS, [permission]).map((i) => i.id);
+    expect(only('project.read')).not.toContain('goals');
+    expect(only('project.read')).not.toContain('knowledge');
+    expect(only('goal.read')).toContain('goals');
+    expect(only('knowledge.read')).toEqual(expect.arrayContaining(['knowledge', 'files']));
+  });
+});
+
 describe('activeNavId / placeholders', () => {
   it('matches the section of a nested path', () => {
     expect(activeNavId(NAV_ITEMS, '/dashboard')).toBe('home');

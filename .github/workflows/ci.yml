@@ -169,6 +169,15 @@ jobs:
       # Production builds, done ONCE: the packages, the API, the worker and the web app in its two variants
       # (with and without NEXT_PUBLIC_ENABLE_DEV_TOOLS, which is inlined at build time) into separate dist dirs.
       - run: node scripts/e2e-stack.mjs --build-only
+      # docs/api/openapi.json is generated from the controllers and their zod schemas (needs the build above).
+      # A stale file fails the job; the regenerated file is uploaded so it can be committed as is.
+      - run: node scripts/openapi.mjs && git diff --exit-code -- docs/api/openapi.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: openapi-generated
+          retention-days: 2
+          path: docs/api/openapi.json
       - uses: actions/cache/save@v4
         if: always() && steps.next-cache.outputs.cache-hit != 'true'
         with:

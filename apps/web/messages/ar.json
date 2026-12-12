@@ -1626,7 +1626,11 @@
       "clean": "سليم",
       "quarantined": "مصاب",
       "rejected": "مرفوض"
-    }
+    },
+    "pageTitle": "الملفات",
+    "pageSub": "مرفقات مستندات قاعدة المعرفة التي يمكنك الاطلاع عليها.",
+    "pageEmptyTitle": "لا توجد ملفات بعد",
+    "pageEmptyText": "أرفق ملفات بأحد مستندات المعرفة وستظهر هنا."
   },
   "timeline": {
     "title": "الجدول الزمني",
@@ -2453,6 +2457,130 @@
       "unscheduled": "بلا موعد",
       "unscheduledHint": "هذه المهام ليست على التقويم بعد.",
       "noneUnscheduled": "لكل المهام موعد استحقاق."
+    }
+  },
+  "goals": {
+    "title": "الأهداف",
+    "sub": "الأهداف والنتائج الرئيسية، محسوبة من المتابعات.",
+    "newObjective": "هدف جديد",
+    "create": "إنشاء الهدف",
+    "add": "إضافة",
+    "addKeyResult": "إضافة نتيجة رئيسية",
+    "emptyTitle": "لا توجد أهداف بعد",
+    "emptyText": "الأهداف التي يمكنك الاطلاع عليها تظهر هنا.",
+    "wholeOrganization": "المؤسسة بالكامل",
+    "back": "العودة إلى الأهداف",
+    "keyResults": "النتائج الرئيسية",
+    "children": "الأهداف الداعمة",
+    "noKeyResults": "لا توجد نتائج رئيسية بعد",
+    "progressOf": "تقدم {title}",
+    "valueOf": "{current} من {target}",
+    "activate": "تفعيل",
+    "close": "إغلاق الهدف",
+    "checkIn": "تسجيل متابعة",
+    "history": "السجل",
+    "noCheckIns": "لا توجد متابعات بعد.",
+    "checkedIn": "تم تسجيل المتابعة",
+    "fields": {
+      "title": "العنوان",
+      "description": "الوصف",
+      "periodStart": "البداية",
+      "periodEnd": "النهاية",
+      "department": "القسم",
+      "start": "القيمة الابتدائية",
+      "target": "القيمة المستهدفة",
+      "unit": "الوحدة",
+      "value": "القيمة الحالية",
+      "confidence": "مستوى الثقة",
+      "note": "ملاحظة"
+    },
+    "units": {
+      "number": "رقم",
+      "percent": "نسبة مئوية",
+      "currency": "عملة"
+    },
+    "status": {
+      "draft": "مسودة",
+      "active": "نشط",
+      "closed": "مغلق"
+    },
+    "confidence": {
+      "on_track": "على المسار",
+      "at_risk": "معرّض للخطر",
+      "off_track": "خارج المسار"
+    },
+    "errors": {
+      "generic": "حدث خطأ. حاول مرة أخرى.",
+      "STALE_VERSION": "قام شخص آخر بتغيير هذا. أعد التحميل وحاول مجددًا.",
+      "OBJECTIVE_CLOSED": "لا يمكن تعديل هدف مغلق.",
+      "OBJECTIVE_NOT_ACTIVE": "تُسجَّل المتابعات على الأهداف النشطة فقط.",
+      "OBJECTIVE_NEEDS_KEY_RESULT": "أضف نتيجة رئيسية قبل التفعيل.",
+      "OBJECTIVE_CYCLE": "لا يمكن وضع هدف تحت نفسه.",
+      "FORBIDDEN": "ليست لديك صلاحية لتنفيذ هذا.",
+      "REFERENCE_INVALID": "إحدى القيم المختارة غير صالحة.",
+      "VALIDATION_FAILED": "راجع القيم وحاول مرة أخرى."
+    }
+  },
+  "knowledge": {
+    "title": "المعرفة",
+    "sub": "مستندات ومقالات قابلة للبحث وتراعي الصلاحيات.",
+    "search": "بحث",
+    "searchPlaceholder": "ابحث في المستندات والمقالات",
+    "results": "نتائج البحث",
+    "noResultsTitle": "لا توجد نتائج",
+    "noResultsText": "لا شيء مما يمكنك الاطلاع عليه يطابق \"{q}\".",
+    "emptyTitle": "لا توجد مستندات هنا",
+    "emptyText": "المستندات التي يمكنك الاطلاع عليها تظهر هنا.",
+    "folders": "المجلدات",
+    "allDocuments": "كل المستندات",
+    "newFolder": "مجلد جديد",
+    "newDocument": "مستند جديد",
+    "create": "إنشاء",
+    "wholeOrganization": "المؤسسة بالكامل",
+    "back": "رجوع",
+    "save": "حفظ",
+    "saved": "تم الحفظ",
+    "attachments": "المرفقات",
+    "noAttachments": "لا توجد مرفقات.",
+    "noBody": "لا يحتوي هذا المستند على نص.",
+    "submit": "إرسال للمراجعة",
+    "approve": "اعتماد ونشر",
+    "reject": "إعادة للكاتب",
+    "revise": "مراجعة جديدة",
+    "archive": "أرشفة",
+    "reviewNote": "ملاحظة المراجع",
+    "fields": {
+      "name": "الاسم",
+      "department": "القسم",
+      "title": "العنوان",
+      "kind": "النوع",
+      "body": "النص (سطر فارغ يبدأ فقرة جديدة)",
+      "reviewNote": "ملاحظة للكاتب (اختياري)"
+    },
+    "kind": {
+      "document": "مستند",
+      "article": "مقال"
+    },
+    "status": {
+      "draft": "مسودة",
+      "in_review": "قيد المراجعة",
+      "published": "منشور",
+      "archived": "مؤرشف"
+    },
+    "errors": {
+      "generic": "حدث خطأ. حاول مرة أخرى.",
+      "STALE_VERSION": "قام شخص آخر بتغيير هذا. أعد التحميل وحاول مجددًا.",
+      "FORBIDDEN": "ليست لديك صلاحية لتنفيذ هذا.",
+      "NOT_FOUND": "هذا العنصر لم يعد موجودًا.",
+      "REFERENCE_INVALID": "إحدى القيم المختارة غير صالحة.",
+      "KNOWLEDGE_INVALID_BODY": "تعذر حفظ النص.",
+      "KNOWLEDGE_INVALID_STATE": "هذه الخطوة غير ممكنة في الحالة الحالية.",
+      "KNOWLEDGE_SELF_REVIEW_FORBIDDEN": "لا يمكنك مراجعة مقالك بنفسك.",
+      "KNOWLEDGE_NOT_REVIEWER": "طُلب من عضو آخر مراجعة هذا المقال.",
+      "KNOWLEDGE_EMPTY_ARTICLE": "اكتب المقال قبل إرساله.",
+      "KNOWLEDGE_FOLDER_NAME_TAKEN": "يوجد مجلد بهذا الاسم هنا.",
+      "KNOWLEDGE_FOLDER_NOT_EMPTY": "لا يمكن حذف إلا مجلد فارغ.",
+      "KNOWLEDGE_REVIEWER_NOT_ELIGIBLE": "لا يمكن للمراجع المختار مراجعة المقالات في هذا النطاق."
     }
   }
 }

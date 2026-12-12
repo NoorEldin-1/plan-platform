@@ -23,6 +23,8 @@ import { SprintsModule } from './modules/sprints/index.js';
 import { DashboardsModule } from './modules/dashboards/index.js';
 import { SavedViewsModule } from './modules/saved-views/index.js';
 import { SocialAccountsModule } from './modules/social-accounts/index.js';
+import { GoalsModule } from './modules/goals/index.js';
+import { KnowledgeModule } from './modules/knowledge/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -53,6 +55,8 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     DashboardsModule,
     SavedViewsModule,
     SocialAccountsModule,
+    GoalsModule,
+    KnowledgeModule,
   ],
   controllers: [HealthController],
 })
