@@ -42,3 +42,19 @@ Phase gate: start the workflow manually (`gh workflow run ci.yml --ref <branch> 
 Caches: pnpm store, Turborepo (`.turbo`), Next build cache, the Playwright browser, and the Docker images of the dev stack (including the ClamAV image with its signature database).
 
 The old local lock file (`C:/tmp/plan-e2e.lock`) is retired: there is no local full E2E run to guard.
+
+## Draft fast mode vs the full gate
+
+The same workflow runs in two modes, chosen by the `changes` job (`mode` output):
+
+- **Fast mode**: only for a pull request that is still a draft. `static` always runs. Integration jobs run only for the affected areas, the build and E2E run only when specs are selected, and E2E uses 2 shards instead of 4. `scripts/ci-plan.mjs` makes the choice from the changed files.
+- **Full mode**: everything else: non-draft PRs, the `ready_for_review` event, pushes to main, tags and `workflow_dispatch` (with the `runs` input). All suites, 4 E2E shards, no narrowing. Nothing about it changed: no retries, no raised timeouts, no skipped tests.
+
+Fast-mode selection rules (anything unclear runs everything):
+
+- `apps/api` runs the 3 api shards. `packages/*` runs api, worker and `packages` (plus `database` for `packages/database`). `apps/worker` runs worker. `tests/acceptance` runs acceptance.
+- Schema, migrations, `.github/`, `scripts/`, `infrastructure/`, any `package.json`, the lockfile, turbo, tsconfig, vitest, playwright and eslint config, or an unknown path: all integration suites and all E2E specs.
+- E2E runs the changed `*.spec.ts` files plus the specs of every touched route folder under `apps/web/src/app` (matched by spec file name, spec folder, or a quoted `/route` in the spec). Layouts, nav, messages, components, ui, lib, shared test helpers, a route with no matching spec, and `packages/ui|validation|types|permissions` run ALL specs.
+- Documentation-only changes run `static` only. API, worker or package changes without any web or spec change do not run E2E in fast mode (the full gate does).
+
+The `CI gate` job is the only required check and it can never be green in fast mode: it fails with the message "DRAFT pull request run in FAST mode". Draft results are reported by a separate job, `Draft FAST checks (affected tests only, NOT the merge gate)`, which must not be made required. Marking the PR ready for review triggers a full run that cancels the draft run; merging needs that full run to be green.
