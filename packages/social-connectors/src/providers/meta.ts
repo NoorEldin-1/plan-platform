@@ -113,6 +113,9 @@ export abstract class LongLivedGraphAdapter extends RealAdapter {
   }
 }
 
+/** How long after the attempt a matching post may appear (override: SOCIAL_<P>_RECONCILE_WINDOW_MS). */
+export const DEFAULT_MATCH_WINDOW_MS = 3_600_000;
+
 /**
  * Finds the one recent post that matches an attempt: published inside the attempt's time window and, when the
  * caller still has the text, carrying exactly that text. Zero or several candidates return undefined: the caller
@@ -121,15 +124,17 @@ export abstract class LongLivedGraphAdapter extends RealAdapter {
 export function matchRecentPost(
   items: { id: string; text?: string; timestamp?: string }[],
   input: { text?: string; attemptedAt?: Date },
+  windowMs = DEFAULT_MATCH_WINDOW_MS,
 ): string | undefined {
-  if (!input.attemptedAt) return undefined;
+  // Time alone never links: a post the customer published by hand would match. The text is required.
+  if (!input.attemptedAt || input.text === undefined) return undefined;
   const from = input.attemptedAt.getTime() - 60_000;
-  const to = input.attemptedAt.getTime() + 24 * 3_600_000;
+  const to = input.attemptedAt.getTime() + windowMs;
   const norm = (s: string): string => s.replace(/\r\n/g, '\n').trim();
   const hits = items.filter((i) => {
     const t = i.timestamp ? Date.parse(i.timestamp) : NaN;
     if (!Number.isFinite(t) || t < from || t > to) return false;
-    return input.text === undefined || norm(i.text ?? '') === norm(input.text);
+    return norm(i.text ?? '') === norm(input.text as string);
   });
   return hits.length === 1 ? hits[0]!.id : undefined;
 }

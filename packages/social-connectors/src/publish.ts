@@ -310,7 +310,10 @@ export async function reconcileAttempt(
   deps: Pick<PublishDeps, 'store' | 'tokens' | 'adapter' | 'now' | 'leaseMs'>,
   accountId: string,
   idempotencyKey: string,
-  /** The text that was sent, when the caller still has it: lets adapters match a post they cannot look up. */
+  /**
+   * The text that was sent. The scheduling job (3.6) MUST pass it: Instagram and Threads can only link a
+   * published container to its media id by exact text, and without it the attempt is marked metrics_link_pending.
+   */
   sent?: { text?: string },
 ): Promise<ReconcileResult> {
   await deps.store.expireLease(

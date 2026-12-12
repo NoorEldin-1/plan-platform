@@ -110,7 +110,11 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
           ...(p.text ? { text: p.text } : {}),
           ...(p.timestamp ? { timestamp: p.timestamp } : {}),
         }));
-        const id = matchRecentPost(items, input);
+        const id = matchRecentPost(
+          items,
+          input,
+          Number(this.opts.extra?.reconcileWindowMs) || undefined,
+        );
         if (id) return { status: 'published', providerPostId: id };
       }
     } catch {

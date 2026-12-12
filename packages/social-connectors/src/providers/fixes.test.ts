@@ -105,6 +105,30 @@ describe('reconcile of an already published container (I2)', () => {
       metricsLinkPending: true,
     });
   });
+  it('time alone never links, even with a single post in the window', async () => {
+    const only = [
+      { id: 'manual', caption: 'Manual', text: 'Manual', timestamp: '2026-12-01T10:00:20Z' },
+    ];
+    for (const A of [InstagramAdapter, ThreadsAdapter]) {
+      const a = new A({ ...O, fetchImpl: new FakeNet(listing('c', only)).fetch });
+      expect(
+        await a.reconcile('AT', { idempotencyKey: 'k', providerJobId: 'c1', attemptedAt: at }),
+      ).toEqual({ status: 'published', metricsLinkPending: true });
+      // different text: also no link
+      expect(await a.reconcile('AT', q)).toEqual({ status: 'published', metricsLinkPending: true });
+    }
+  });
+  it('a post outside the window does not link, and the window is configurable', async () => {
+    const late = [{ id: 'm', caption: 'Hello', text: 'Hello', timestamp: '2026-12-01T12:00:00Z' }];
+    const a = new InstagramAdapter({ ...O, fetchImpl: new FakeNet(listing('c', late)).fetch });
+    expect(await a.reconcile('AT', q)).toEqual({ status: 'published', metricsLinkPending: true });
+    const wide = new InstagramAdapter({
+      ...O,
+      extra: { reconcileWindowMs: String(3 * 3_600_000) },
+      fetchImpl: new FakeNet(listing('c', late)).fetch,
+    });
+    expect(await wide.reconcile('AT', q)).toEqual({ status: 'published', providerPostId: 'm' });
+  });
   it('a failing listing still reports published without an id', async () => {
     const net = new FakeNet(listing('c', [])).override('list', { status: 500 });
     const ig = new InstagramAdapter({ ...O, fetchImpl: net.fetch });

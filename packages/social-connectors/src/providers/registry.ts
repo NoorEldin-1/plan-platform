@@ -32,8 +32,8 @@ export const envPrefix = (id: RealProviderId): string => `SOCIAL_${id.toUpperCas
 /** Provider specific optional settings read from env, passed to the adapter as `extra`. */
 const EXTRA_ENV: Partial<Record<RealProviderId, Record<string, string>>> = {
   facebook: { apiVersion: 'API_VERSION' },
-  instagram: { apiVersion: 'API_VERSION' },
-  threads: { apiVersion: 'API_VERSION' },
+  instagram: { apiVersion: 'API_VERSION', reconcileWindowMs: 'RECONCILE_WINDOW_MS' },
+  threads: { apiVersion: 'API_VERSION', reconcileWindowMs: 'RECONCILE_WINDOW_MS' },
   linkedin: { apiVersion: 'API_VERSION' },
   tiktok: { privacyLevel: 'PRIVACY_LEVEL', verifiedUrlPrefix: 'VERIFIED_URL_PREFIX' },
   youtube: { privacyStatus: 'PRIVACY_STATUS', uploadChunkBytes: 'UPLOAD_CHUNK_BYTES' },

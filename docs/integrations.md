@@ -54,7 +54,7 @@ Target selection: a grant must cover exactly one Facebook Page, Google Business 
 
 TikTok: the file is uploaded in 10 MB chunks (FILE_UPLOAD) by default. `PULL_FROM_URL` is used only when the media URL starts with `SOCIAL_TIKTOK_VERIFIED_URL_PREFIX` (a URL prefix verified with TikTok). YouTube: `SOCIAL_YOUTUBE_UPLOAD_CHUNK_BYTES` sets the resumable chunk size (default 8 MiB, multiple of 256 KiB); after a failed chunk the upload session is queried before the result is called uncertain.
 
-A 5xx after the create call is always `uncertain`, never retried blindly. When an Instagram or Threads container is found already published, reconcile matches the post in the recent `/me/media` (`/me/threads`) list by attempt time window and, when the caller passes the sent text, by exact text. Exactly one match gives the real media id. Zero or several matches return published without an id and the attempt is marked `metrics_link_pending`: the id is never guessed.
+A 5xx after the create call is always `uncertain`, never retried blindly. When an Instagram or Threads container is found already published, reconcile matches the post in the recent `/me/media` (`/me/threads`) list by exact sent text inside a window of 1 minute before to 1 hour after the attempt (`SOCIAL_INSTAGRAM_RECONCILE_WINDOW_MS`, same for Threads). The caller (3.6) must pass the sent text: time alone never links, so a hand-made post is never claimed. Exactly one match gives the real media id. Zero or several matches return published without an id and the attempt is marked `metrics_link_pending`: the id is never guessed.
 
 In-memory (buffered) media is capped separately by `SOCIAL_<PROVIDER>_MAX_BUFFERED_BYTES` (default 100 MiB): images and Pinterest video.
 
