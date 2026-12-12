@@ -73,12 +73,18 @@ describe('real SeaweedFS + ClamAV', () => {
     });
     expect(tooBig.ok).toBe(false);
     expect(await store.head('t/presigned-big')).toBeNull();
-    // a tampered signature is refused
-    const forged = await fetch(put.url.replace(/X-Amz-Signature=./, 'X-Amz-Signature=0'), {
-      method: 'PUT',
-      headers: put.headers,
-      body: new Uint8Array(PNG),
-    });
+    // a tampered signature is refused (the first hex digit is always changed, never replaced by itself)
+    const forged = await fetch(
+      put.url.replace(
+        /X-Amz-Signature=(.)/,
+        (_m, c: string) => `X-Amz-Signature=${c === '0' ? '1' : '0'}`,
+      ),
+      {
+        method: 'PUT',
+        headers: put.headers,
+        body: new Uint8Array(PNG),
+      },
+    );
     expect(forged.status).toBe(403);
   });
 
