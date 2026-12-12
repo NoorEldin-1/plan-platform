@@ -708,7 +708,7 @@ describe('no transaction is held across provider calls (fix round 1)', () => {
   const longIdleTx = () =>
     h.db.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_stat_activity
-       WHERE state LIKE 'idle in transaction%' AND xact_start < now() - interval '300 milliseconds'`;
+       WHERE state LIKE 'idle in transaction%' AND xact_start < now() - interval '200 milliseconds'`;
 
   it('a slow provider refresh serializes concurrent callers with one refresh and pins no transaction', async () => {
     const acct = await connectMock();
@@ -716,11 +716,11 @@ describe('no transaction is held across provider calls (fix round 1)', () => {
       (tx) =>
         tx.$executeRaw`UPDATE social_accounts SET token_expires_at = now() - interval '1 minute' WHERE id = ${acct.id}::uuid`,
     );
-    mock.setTokenDelayMs(1500);
+    mock.setTokenDelayMs(800);
     const pending = Promise.all(
       Array.from({ length: 4 }, (_, i) => publisher.publish(ctxA(), acct.id, req(`slow-${i}`))),
     );
-    await new Promise((r) => setTimeout(r, 900)); // the refresh is now in flight at the provider
+    await new Promise((r) => setTimeout(r, 400)); // the refresh is now in flight at the provider
     expect((await longIdleTx())[0]?.n).toBe(0);
     // the API stays responsive while the refresh is outstanding
     expect((await owner().get('social/accounts')).status).toBe(200);
