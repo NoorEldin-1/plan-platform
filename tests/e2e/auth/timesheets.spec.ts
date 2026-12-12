@@ -116,12 +116,16 @@ test.beforeAll(() => {
   insertEntry(member, addDays(WEEK_OPEN, 1), 90, null);
   timesheetId = psql(`
     INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, status, revision, total_minutes,
-                            entry_count, submitted_at, decided_at, decided_by_membership_id)
-    SELECT organization_id, ${q(member)}, ${q(WEEK_APPROVED)}::date, ${q(addDays(WEEK_APPROVED, 6))}::date, 'approved',
-           1, 120, 1, now(), now(), ${q(owner)}
+                            entry_count, submitted_at)
+    SELECT organization_id, ${q(member)}, ${q(WEEK_APPROVED)}::date, ${q(addDays(WEEK_APPROVED, 6))}::date, 'submitted',
+           1, 120, 1, now()
       FROM projects WHERE id = ${q(projectId)}
     RETURNING id`).split('\n')[0]!;
+  // the entry is linked while the week is still submitted; the database refuses writes once it is approved
   insertEntry(member, addDays(WEEK_APPROVED, 2), 120, timesheetId);
+  psql(`
+    UPDATE timesheets SET status = 'approved', decided_at = now(), decided_by_membership_id = ${q(owner)}
+     WHERE id = ${q(timesheetId)}`);
   psql(`
     INSERT INTO timesheet_events (organization_id, timesheet_id, revision, kind, actor_membership_id, snapshot)
     SELECT organization_id, id, 1, 'submitted', membership_id, '{"totalMinutes":120,"entries":[]}'::jsonb
