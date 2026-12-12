@@ -192,7 +192,7 @@ test.describe('Reports with a real Keycloak session', () => {
       'href',
       '/studio/campaigns',
     );
-    await page.getByTestId('filters').getByLabel('Brand').selectOption(brandIds[0]!);
+    await page.locator('select[name="brandId"]').selectOption(brandIds[0]!);
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(new RegExp(`brandId=${brandIds[0]}`));
     await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
