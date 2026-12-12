@@ -799,6 +799,67 @@ erDiagram
   }
 ```
 
+## Social accounts and connectors (task 3.4)
+
+```mermaid
+erDiagram
+  social_accounts {
+    uuid id PK
+    uuid organization_id
+    text provider
+    text account_type
+    text provider_account_id
+    text display_name
+    text handle "nullable"
+    text status
+    text access_token_enc "nullable"
+    text refresh_token_enc "nullable"
+    timestamptz token_expires_at "nullable"
+    boolean test_mode
+    uuid brand_id "nullable"
+    uuid connected_by_membership_id
+    timestamptz connected_at
+    timestamptz disconnected_at "nullable"
+    text last_error_code "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  social_oauth_transactions {
+    uuid id PK
+    uuid organization_id
+    uuid initiated_by_user_id
+    uuid initiated_by_membership_id
+    text provider
+    text state_hash
+    text code_verifier_enc
+    text redirect_uri
+    uuid brand_id "nullable"
+    uuid reauthorize_account_id "nullable"
+    timestamptz expires_at
+    timestamptz consumed_at "nullable"
+    timestamptz created_at
+  }
+  social_publish_attempts {
+    uuid id PK
+    uuid organization_id
+    uuid social_account_id
+    text idempotency_key
+    text payload_hash
+    text status
+    int attempt_count
+    text provider_post_id "nullable"
+    text provider_job_id "nullable"
+    text provider_url "nullable"
+    timestamptz retry_after "nullable"
+    text last_error_code "nullable"
+    uuid resolved_by_membership_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

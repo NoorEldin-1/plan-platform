@@ -83,6 +83,10 @@ const SECTIONS = [
       'SavedView',
     ],
   ],
+  [
+    'Social accounts and connectors (task 3.4)',
+    ['SocialAccount', 'SocialOauthTransaction', 'SocialPublishAttempt'],
+  ],
 ];
 
 const SCALAR = {
