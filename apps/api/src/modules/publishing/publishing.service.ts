@@ -32,6 +32,9 @@ import type {
 import { offsetLabel, resolveLocalTime, type ResolvedTime } from './schedule-time.js';
 
 /** Stable machine-readable codes of the publishing API (part of the contract). */
+/** How long a manual resolution holds a job before the worker's lookups resume (a crash between its steps). */
+export const RESOLVE_LEASE_MS = 10 * 60_000;
+
 export const PUBLISHING_ERROR = {
   VERSION_STALE: 'CONTENT_VERSION_STALE',
   NOT_SCHEDULABLE: 'PUBLISHING_POST_NOT_SCHEDULABLE',
@@ -271,7 +274,7 @@ export class PublishingService {
 
   /** Derives the post status from its jobs (database function; moves through the publisher state machine). */
   private async settle(tx: Tx, actor: Actor, postId: string): Promise<void> {
-    await tx.$queryRaw`SELECT plan_publishing_settle_post(${actor.organizationId}::uuid, ${postId}::uuid, ${actor.correlationId ?? null}::text)`;
+    await tx.$executeRaw`SELECT plan_publishing_settle_post(${actor.organizationId}::uuid, ${postId}::uuid, ${actor.correlationId ?? null}::text)`;
   }
 
   private resolveTime(
@@ -819,8 +822,9 @@ export class PublishingService {
    */
   /**
    * Re-arms a failed job. The attempt ledger of the current key decides how:
-   *  - no send was ever claimed, or the provider definitively refused it: a NEW key (fresh generation);
-   *  - the last send is retryable (nothing went out): the SAME key again;
+   *  - the provider definitively refused the last send: a NEW key (fresh generation);
+   *  - no send was claimed yet, or the last one is retryable (nothing went out): the SAME key again (the ledger dedupes
+   *    a late send of a stalled worker under it);
    *  - the last send may have gone out (in flight, uncertain, pending) or did go out: no resend at all. The job moves
    *    to Reconciliation Required so the worker looks the key up first, and the call answers 409
    *    `PUBLISHING_RECONCILE_FIRST` (a resend under a new key could post twice).
@@ -910,7 +914,9 @@ export class PublishingService {
         });
         return { reconcile: attempt.status };
       }
-      const fresh = !attempt || attempt.status === 'failed';
+      // A fresh key ONLY when the provider definitively refused the last send. With no ledger row the same key is kept:
+      // a worker that stalled after its claim may still send under it, and the ledger dedupes that key, never two.
+      const fresh = attempt?.status === 'failed';
       const generation = fresh ? job.retryGeneration + 1 : job.retryGeneration;
       await tx.publishingJob.update({
         where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
@@ -999,7 +1005,8 @@ export class PublishingService {
   async resolve(actor: Actor, jobId: string, body: ResolveJobBody): Promise<JobDto> {
     authorize(actor.principal, 'social.publish', orgResource(actor.organizationId));
     // 1. under the post lock: the person decided on THIS version of the job; reserve the decision. Bumping the lookup
-    //    counter fences out a worker lookup in flight (its finish compares the counter), and run_at NULL stops new ones.
+    //    counter fences out a worker lookup in flight (its finish compares the counter). run_at moves a lease ahead
+    //    instead of NULL: should this process die before step 3, the worker's lookup resumes once the lease passes.
     const reserved = await this.run(actor, async (tx) => {
       const { job } = await this.loadJobLocked(tx, actor, jobId);
       if (job.version !== body.expectedVersion) throw staleVersion('Publishing job');
@@ -1010,9 +1017,13 @@ export class PublishingService {
           { status: job.status },
         );
       }
+      const dbNow = await this.dbNow(tx);
       return tx.publishingJob.update({
         where: { organizationId_id: { organizationId: actor.organizationId, id: jobId } },
-        data: { runAt: null, reconcileCount: { increment: 1 } },
+        data: {
+          runAt: new Date(dbNow.getTime() + RESOLVE_LEASE_MS),
+          reconcileCount: { increment: 1 },
+        },
       });
     });
     // 2. the attempt ledger, fenced on reconciliation_required: when a lookup changed it since the person looked, the

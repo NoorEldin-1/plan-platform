@@ -8,7 +8,13 @@ import type { PostDetailDto } from '../content/posts.service.js';
 import { PostsService } from '../content/posts.service.js';
 import type { Actor } from '../organizations/actor.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
-import type { JobDetailDto, JobDto, ScheduleDto } from './publishing.service.js';
+import {
+  RESOLVE_LEASE_MS,
+  type JobDetailDto,
+  type JobDto,
+  type ScheduleDto,
+} from './publishing.service.js';
+import { SocialPublishService } from '../social-accounts/social-publish.service.js';
 
 // Task 3.6: the scheduling API against the real module stack and PostgreSQL (RLS, grants, partial unique indexes,
 // the settle function). The worker side (claim, send, retry, reconcile, recovery) is exercised end to end with the
@@ -168,6 +174,20 @@ const running = (): Prisma.PublishingJobUpdateInput => ({
   claimedAt: new Date(),
   runAt: null,
 });
+/**
+ * What a definitive failure (or a failed recheck) leaves: the job failed AND the post settled the way the worker
+ * settles it (plan_publishing_settle_post), so the post states match what the real path produces.
+ */
+async function failJob(job: { id: string; postId: string }, code: string): Promise<void> {
+  await forceJob(job.id, failedWith(code));
+  await withSystem(
+    async (tx) => {
+      await tx.$executeRaw`SELECT plan_publishing_settle_post(${A()}::uuid, ${job.postId}::uuid, NULL)`;
+    },
+    { db: h.systemDb, context: { orgId: A() } },
+  );
+}
+
 const failedWith = (code: string): Prisma.PublishingJobUpdateInput => ({
   status: 'failed',
   runAt: null,
@@ -673,18 +693,12 @@ describe('material edits invalidate pending schedules', () => {
 });
 
 describe('recovery actions', () => {
-  it('retry re-arms a failed job with a fresh idempotency key and reschedules a failed post', async () => {
+  it('retry re-arms a failed job (no send claimed yet: the SAME key) and reschedules a failed post', async () => {
     const { post } = await approvedPost(1);
     const s = await schedule(post);
     const job = s.jobs[0] as JobDto;
-    // what the worker leaves after a definitive failure (invalid content) of the only target
-    await forceJob(job.id, failedWith('invalid_content'));
-    await withSystem(
-      async (tx) => {
-        await tx.$executeRaw`SELECT plan_publishing_settle_post(${A()}::uuid, ${post.id}::uuid, NULL)`;
-      },
-      { db: h.systemDb, context: { orgId: A() } },
-    );
+    // the only target failed its run-time recheck before any send was claimed
+    await failJob(job, 'brand_assignment_changed');
     expect(await postStatus(post.id)).toBe('failed');
     const before = (await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`)).body;
     expect(before.actions.canRetry).toBe(true);
@@ -698,7 +712,8 @@ describe('recovery actions', () => {
       (tx) => tx.publishingJob.findFirstOrThrow({ where: { id: job.id } }),
       { db: h.systemDb, context: { orgId: A() } },
     );
-    expect(keys.idempotencyKey).toBe(`pj:${job.id}:1`);
+    // no ledger row is no proof: a stalled worker may still send under the old key, so it is kept
+    expect(keys.idempotencyKey).toBe(`pj:${job.id}:0`);
     // only a failed job can be retried
     await expectErr(
       await pub().post(`publishing/jobs/${job.id}/retry`, { expectedVersion: r.body.version }),
@@ -711,7 +726,7 @@ describe('recovery actions', () => {
     const { post, accounts } = await approvedPost(1);
     const s = await schedule(post);
     const job = s.jobs[0] as JobDto;
-    await forceJob(job.id, failedWith('revoked'));
+    await failJob(job, 'revoked');
     await withTenant(
       A(),
       h.fx.orgA.users.owner.id,
@@ -755,7 +770,8 @@ describe('retry decides against the send ledger (no double post)', () => {
     const { post } = await approvedPost(1);
     const s = await schedule(post);
     const job = s.jobs[0] as JobDto;
-    await forceJob(job.id, failedWith('reauthorization_required'));
+    await failJob(job, 'reauthorization_required');
+    expect(await postStatus(post.id)).toBe('failed');
     return { post, job };
   }
   const keyOf = (id: string) =>
@@ -789,6 +805,8 @@ describe('retry decides against the send ledger (no double post)', () => {
         lastErrorCode: 'reconcile_before_retry',
       });
       expect(after.runAt).not.toBeNull();
+      // the failed post is back in the publishing flow while the key is looked up
+      expect(await postStatus(job.postId)).toBe('scheduled');
     },
   );
 
@@ -868,7 +886,7 @@ describe('manual resolution is fenced on the send ledger', () => {
     await withSystem(
       (tx) =>
         tx.socialPublishAttempt.updateMany({
-          where: { socialAccountId: job.socialAccountId },
+          where: { socialAccountId: job.socialAccountId, idempotencyKey: `pj:${job.id}:0` },
           data: { status: 'published', providerPostId: 'real-1', lastErrorCode: null },
         }),
       { db: h.systemDb, context: { orgId: A() } },
@@ -886,6 +904,43 @@ describe('manual resolution is fenced on the send ledger', () => {
     expect(after.body.status).toBe('reconciliation_required');
     expect(after.body.attempt).toMatchObject({ status: 'published', providerPostId: 'real-1' });
     expect(new Date(after.body.runAt as string).getTime()).toBeLessThanOrEqual(Date.now() + 5_000);
+  });
+
+  it('a resolution that dies between its steps never strands the job: the reservation is a lease', async () => {
+    const { job } = await uncertainJob();
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    const svc = h.app.get(SocialPublishService, { strict: false });
+    const original = svc.resolveManually.bind(svc);
+    let seenRunAt: Date | null | undefined;
+    // the process "dies" at step 2: observe what step 1 committed, then fail
+    svc.resolveManually = async () => {
+      seenRunAt = (
+        await withSystem((tx) => tx.publishingJob.findFirstOrThrow({ where: { id: job.id } }), {
+          db: h.systemDb,
+          context: { orgId: A() },
+        })
+      ).runAt;
+      throw new Error('process died');
+    };
+    try {
+      const res = await pub().post(`publishing/jobs/${job.id}/resolve`, {
+        expectedVersion: v,
+        outcome: 'not_published',
+      });
+      expect(res.status).toBe(500);
+    } finally {
+      svc.resolveManually = original;
+    }
+    // step 1 left a bounded lease (never NULL): the worker's lookups resume on their own after it
+    expect(seenRunAt).toBeInstanceOf(Date);
+    const lease = (seenRunAt as Date).getTime() - Date.now();
+    expect(lease).toBeGreaterThan(60_000);
+    expect(lease).toBeLessThanOrEqual(RESOLVE_LEASE_MS + 5_000);
+    // and when the failure is observed (not a hard crash), the lookup is re-armed at once
+    const after = await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`);
+    expect(after.body.status).toBe('reconciliation_required');
+    expect(new Date(after.body.runAt as string).getTime()).toBeLessThanOrEqual(Date.now() + 5_000);
+    expect(after.body.attempt?.status).toBe('reconciliation_required');
   });
 
   it('a stale job version is refused before anything changes', async () => {

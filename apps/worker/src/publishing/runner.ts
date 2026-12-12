@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient, Tx } from '@plan/database';
 import { validateNotifyContent } from '@plan/notifications';
 import {
+  AttemptSupersededError,
   IdempotencyKeyReuseError,
   MAX_AUTO_LOOKUPS,
   MAX_PENDING_POLLS,
@@ -110,6 +111,7 @@ interface JobChange {
 
 /** Runs of one job that may end in an error on our side before the job fails (and alerts) instead of looping. */
 export const MAX_WORKER_ERROR_RUNS = 10;
+const WORKER_ERROR_CODES = new Set(['worker_error']);
 
 class RecheckFailure extends Error {
   constructor(
@@ -274,7 +276,7 @@ export class PublishingRunner {
   }
 
   private async settle(tx: Tx, org: string, postId: string, jobId: string): Promise<void> {
-    await tx.$queryRaw`SELECT plan_publishing_settle_post(${org}::uuid, ${postId}::uuid, ${this.correlation(jobId)}::text)`;
+    await tx.$executeRaw`SELECT plan_publishing_settle_post(${org}::uuid, ${postId}::uuid, ${this.correlation(jobId)}::text)`;
   }
 
   private async event(
@@ -352,7 +354,7 @@ export class PublishingRunner {
       },
       dedupKey: `publishing:${job.id}:${status}:${job.attemptCount}:${job.reconcileCount}`,
     });
-    await tx.$queryRaw`SELECT plan_publishing_alert(${job.organizationId}::uuid, ${job.id}::uuid, ${JSON.stringify(content)}::jsonb)`;
+    await tx.$executeRaw`SELECT plan_publishing_alert(${job.organizationId}::uuid, ${job.id}::uuid, ${JSON.stringify(content)}::jsonb)`;
   }
 
   /** The job's frozen copy and media for its account (from the approved version). */
@@ -517,7 +519,7 @@ export class PublishingRunner {
         });
         await this.event(tx, { ...claimed, status: job.status }, 'claimed', 'running', null);
         if (post.status === 'scheduled') {
-          await tx.$queryRaw`SELECT plan_content_system_transition(${org}::uuid, ${job.postId}::uuid, 'publishing', ${job.revision}::int, ${this.correlation(jobId)})`;
+          await tx.$executeRaw`SELECT plan_content_system_transition(${org}::uuid, ${job.postId}::uuid, 'publishing', ${job.revision}::int, ${this.correlation(jobId)})`;
         }
         return {
           job: claimed,
@@ -564,10 +566,20 @@ export class PublishingRunner {
         { idempotencyKey: claim.job.idempotencyKey, text: claim.text, media: claim.media },
       );
     } catch (e) {
-      result =
-        e instanceof IdempotencyKeyReuseError
-          ? { kind: 'error', code: 'idempotency_conflict', message: e.message }
-          : { kind: 'error', code: 'worker_error', message: describeError(e) };
+      if (e instanceof IdempotencyKeyReuseError) {
+        // The key is spent for other content. When its send provably created nothing (retryable), close the ledger row
+        // as failed: no later run can claim it any more, and a publisher's Retry may then mint a fresh key safely.
+        await this.closeConflictingAttempt(org, claim.job).catch((err: unknown) =>
+          this.deps.logger.warn('could not close the conflicting attempt', {
+            organizationId: org,
+            jobId,
+            error: describeError(err),
+          }),
+        );
+        result = { kind: 'error', code: 'idempotency_conflict', message: e.message };
+      } else {
+        result = { kind: 'error', code: 'worker_error', message: describeError(e) };
+      }
     }
 
     // ---- finish (fenced on our claim) ----
@@ -583,15 +595,56 @@ export class PublishingRunner {
         });
         return;
       }
-      await this.apply(tx, job, this.changeFromPublish(result, now, job), now);
+      const errorsInARow = result.kind === 'error' ? await this.workerErrorsInARow(tx, job) : 0;
+      await this.apply(tx, job, this.changeFromPublish(result, now, errorsInARow), now);
     });
     return true;
+  }
+
+  /** A retryable (nothing sent) ledger row whose key now conflicts becomes `failed` (fenced: only from retryable). */
+  private async closeConflictingAttempt(org: string, job: JobRow): Promise<void> {
+    try {
+      await this.attempts(org).update(
+        job.socialAccountId,
+        job.idempotencyKey,
+        { status: 'failed', lastErrorCode: 'idempotency_conflict' },
+        { status: 'retryable' },
+      );
+    } catch (e) {
+      // in flight / uncertain / published: the row keeps guarding the key (retry() reconciles first)
+      if (!(e instanceof AttemptSupersededError)) throw e;
+    }
+  }
+
+  /**
+   * Consecutive worker-side errors of the job since its last change of course (a Retry, a send outcome, a lookup):
+   * the newest events are walked back, `claimed` events are skipped, and only `retry_scheduled` with an error code of
+   * ours counts. Lifetime run counts (transient, rate-limit runs) never cap a job.
+   */
+  private async workerErrorsInARow(tx: Tx, job: JobRow): Promise<number> {
+    const events = await tx.publishingJobEvent.findMany({
+      where: { organizationId: job.organizationId, jobId: job.id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: MAX_WORKER_ERROR_RUNS * 2 + 2,
+      select: { kind: true, code: true },
+    });
+    let n = 0;
+    for (const e of events) {
+      if (e.kind === 'claimed') continue;
+      if (e.kind === 'retry_scheduled' && e.code !== null && WORKER_ERROR_CODES.has(e.code)) {
+        n += 1;
+        continue;
+      }
+      break;
+    }
+    return n;
   }
 
   private changeFromPublish(
     r: PublishResult | { kind: 'error'; message: string; code: string },
     now: Date,
-    job: JobRow,
+    /** Worker-side errors in a row BEFORE this one. */
+    errorsInARow: number,
   ): JobChange {
     switch (r.kind) {
       case 'published':
@@ -667,7 +720,7 @@ export class PublishingRunner {
             event: 'failed',
           };
         }
-        if (job.attemptCount >= MAX_WORKER_ERROR_RUNS) {
+        if (errorsInARow + 1 >= MAX_WORKER_ERROR_RUNS) {
           // a fault that keeps recurring is surfaced instead of looping; the ledger still guards a retry
           return {
             status: 'failed',

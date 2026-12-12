@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { withTenant } from '@plan/database';
+import { withSystem, withTenant } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { startMockProvider, type MockProvider } from '@plan/social-connectors/mock-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,11 @@ import type {
   JobDto,
   ScheduleDto,
 } from '../../apps/api/src/modules/publishing/publishing.service.js';
-import { loadPublishingConfig, PublishingRunner } from '../../apps/worker/src/publishing/index.js';
+import {
+  loadPublishingConfig,
+  MAX_WORKER_ERROR_RUNS,
+  PublishingRunner,
+} from '../../apps/worker/src/publishing/index.js';
 import type { ProviderAdapter } from '@plan/social-connectors';
 import type { ObjectStore } from '@plan/storage';
 import { bootWorld, expectError, expectOk, type World } from './support/harness.js';
@@ -656,6 +660,16 @@ describe('posts with media (signed URLs change on every run)', () => {
     );
     expect(JSON.stringify(alerts)).toContain(id);
     expect(sentAll(id)).toBe(0);
+    // no dead end: the conflicting row (nothing was sent under it) is closed as failed, so Retry mints a fresh key
+    const row = await w.inOrg(A(), (tx) =>
+      tx.socialPublishAttempt.findFirstOrThrow({ where: { idempotencyKey: `pj:${id}:0` } }),
+    );
+    expect(row).toMatchObject({ status: 'failed', lastErrorCode: 'idempotency_conflict' });
+    expectOk(await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: d.version }));
+    expect(await keyOf(id)).toBe(`pj:${id}:1`);
+    await runDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
   });
 });
 
@@ -685,7 +699,10 @@ describe('retry never double-posts', () => {
           finishedAt: new Date(),
         },
       });
+      // ... and the post settled the way the worker settles it
+      await tx.$executeRaw`SELECT plan_publishing_settle_post(${A()}::uuid, ${post.id}::uuid, NULL)`;
     });
+    expect(await postStatus(post.id)).toBe('failed');
     const d = await job(id);
     expect(d.actions.canRetry).toBe(true);
     expectError(
@@ -695,6 +712,7 @@ describe('retry never double-posts', () => {
     );
     expect(await keyOf(id)).toBe(`pj:${id}:0`);
     expect((await job(id)).status).toBe('reconciliation_required');
+    expect(await postStatus(post.id)).toBe('scheduled');
     // the worker looks the key up: the lease is long gone, the provider has the post
     await lookupDue(id);
     expect((await job(id)).status).toBe('published');
@@ -740,5 +758,130 @@ describe('a slow but live worker taken over by stuck recovery', () => {
     expect(sentAll(id)).toBe(1);
     expect(mock.state().requests[`pj:${id}:0`]).toBe(1);
     expect(await postStatus(post.id)).toBe('published');
+  });
+});
+
+describe('a worker that stalls right after its claim (before the send ledger)', () => {
+  it('stuck recovery, a failed recheck and a Retry still give exactly one post (the key is kept)', async () => {
+    const { post, accounts } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    const key = `pj:${id}:0`;
+    const acctId = accounts[0]!.id;
+    // The stall: an uncommitted ledger row for the key makes the worker's ledger INSERT wait right after its job
+    // claim (a pool wait / GC pause in real life). Rolled back later, so the ledger never sees it.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let blocking!: () => void;
+    const blockerReady = new Promise<void>((r) => (blocking = r));
+    const blocker = withSystem(
+      async (tx) => {
+        await tx.socialPublishAttempt.create({
+          data: {
+            organizationId: A(),
+            socialAccountId: acctId,
+            idempotencyKey: key,
+            payloadHash: '0'.repeat(64),
+          },
+        });
+        blocking();
+        await gate;
+        throw new Error('rollback');
+      },
+      { db: w.systemDb, context: { orgId: A() }, timeoutMs: 120_000 },
+    ).catch(() => undefined);
+    await blockerReady;
+    await due(id);
+    const slowRun = runner.runJob(A(), id);
+    // wait until the worker is parked on the ledger insert (a lock it cannot get)
+    for (let i = 0; i < 200; i++) {
+      const [row] = await w.systemDb.$queryRaw<{ n: bigint }[]>`
+        SELECT count(*) AS n FROM pg_locks WHERE NOT granted`;
+      if (Number(row?.n ?? 0) > 0) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect((await job(id)).status).toBe('running');
+    // the claim looks abandoned: recovery finds no ledger row and re-arms the job
+    await w.inOrg(A(), async (tx) => {
+      await tx.$executeRaw`UPDATE publishing_jobs SET claimed_at = now() - interval '1 hour' WHERE id = ${id}::uuid`;
+    });
+    expect(await runner.recoverStuck(A(), id)).toBe(true);
+    // the next run fails its recheck (the account left the brand) -> failed, post settled
+    const acct = expectOk(await as('owner').get(`social/accounts/${acctId}`));
+    const moved = expectOk(
+      await as('owner').patch(`social/accounts/${acct.id}`, {
+        expectedVersion: acct.version,
+        brandId: null,
+      }),
+    );
+    await runDue(id);
+    const failed = await job(id);
+    expect(failed).toMatchObject({ status: 'failed', lastErrorCode: 'brand_assignment_changed' });
+    expect(await postStatus(post.id)).toBe('failed');
+    // the account comes back; a publisher retries: no ledger row is no proof, the SAME key is kept
+    expectOk(
+      await as('owner').patch(`social/accounts/${acct.id}`, {
+        expectedVersion: moved.version,
+        brandId: acct.brandId,
+      }),
+    );
+    expectOk(await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: failed.version }));
+    expect(await keyOf(id)).toBe(`pj:${id}:0`);
+    // the stalled worker wakes up and sends under the old key; its finish is fenced out
+    release();
+    await blocker;
+    await slowRun;
+    // the regular run replays the ledger instead of sending again
+    await runDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
+    expect(mock.state().requests[`pj:${id}:0`]).toBe(1);
+    expect(await postStatus(post.id)).toBe('published');
+  });
+});
+
+describe('worker-side errors are capped per course, not per lifetime', () => {
+  it('earlier transient runs do not count; errors in a row fail the job; a Retry starts a new count', async () => {
+    const { post } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    let broken = false;
+    const flaky = makeRunner((a) => {
+      const wrapped = Object.create(a) as ProviderAdapter;
+      wrapped.validate = (...args) => {
+        if (broken) throw new Error('configuration fault');
+        return a.validate(...args);
+      };
+      return wrapped;
+    });
+    mock.script(['transient', 'transient', 'transient']);
+    for (let i = 0; i < 3; i++) {
+      await due(id);
+      expect(await flaky.runJob(A(), id)).toBe(true);
+    }
+    broken = true;
+    for (let i = 1; i < MAX_WORKER_ERROR_RUNS; i++) {
+      await due(id);
+      await flaky.runJob(A(), id);
+      expect(await job(id)).toMatchObject({ status: 'retry_wait', lastErrorCode: 'worker_error' });
+    }
+    await due(id);
+    await flaky.runJob(A(), id);
+    const d = await job(id);
+    expect(d).toMatchObject({ status: 'failed', lastErrorCode: 'worker_error' });
+    expect(d.attemptCount).toBe(3 + MAX_WORKER_ERROR_RUNS);
+    // a Retry re-arms (the ledger row is retryable: same key) and the count starts over
+    expectOk(await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: d.version }));
+    await due(id);
+    await flaky.runJob(A(), id);
+    expect((await job(id)).status).toBe('retry_wait');
+    broken = false;
+    await w.inOrg(A(), (tx) =>
+      tx.socialPublishAttempt.updateMany({
+        where: { idempotencyKey: `pj:${id}:0` },
+        data: { retryAfter: new Date(Date.now() - 1_000) },
+      }),
+    );
+    await runDue(id);
+    expect((await job(id)).status).toBe('published');
+    expect(sentAll(id)).toBe(1);
   });
 });
