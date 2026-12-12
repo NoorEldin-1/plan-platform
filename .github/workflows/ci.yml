@@ -75,7 +75,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
-      - run: pnpm test -- --coverage
+      - run: pnpm test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -200,6 +200,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: build-output
+      # db:seed runs from TypeScript source and needs the generated Prisma client (gitignored, not in the artifact).
+      - run: pnpm --filter @plan/database exec prisma generate
       - name: Resolve versions for cache keys
         id: ver
         run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
