@@ -38,6 +38,7 @@ export function parseReportFilters(
   if ((GRANULARITIES as readonly string[]).includes(g)) out.granularity = g as never;
   if (UUID.test(one('projectId'))) out.projectId = one('projectId').toLowerCase();
   if (/^[A-Za-z]{3}$/.test(one('currency'))) out.currency = one('currency').toUpperCase();
+  if (UUID.test(one('brandId'))) out.brandId = one('brandId').toLowerCase();
   return out;
 }
 
@@ -45,7 +46,15 @@ export function parseReportFilters(
 export function filterQuery(filters: ReportFilters, extra: Partial<ReportFilters> = {}): string {
   const merged = { ...filters, ...extra };
   const p = new URLSearchParams();
-  for (const k of ['type', 'from', 'to', 'granularity', 'projectId', 'currency'] as const)
+  for (const k of [
+    'type',
+    'from',
+    'to',
+    'granularity',
+    'projectId',
+    'currency',
+    'brandId',
+  ] as const)
     if (merged[k]) p.set(k, merged[k] as string);
   const s = p.toString();
   return s ? `?${s}` : '';
@@ -102,6 +111,10 @@ export function formatCell(
       return String(cell);
   }
 }
+
+/** Where a drill-down link goes (the pages enforce their own authorization). */
+export const refHref = (ref: { kind: 'project' | 'campaign'; id: string }): string =>
+  ref.kind === 'project' ? `/projects/${ref.id}` : '/studio/campaigns';
 
 /** The Arabic title column is merged into the title cell (shown instead of the English one in Arabic). */
 export const hiddenColumn = (key: string): boolean => key === 'titleAr';

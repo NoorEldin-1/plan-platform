@@ -1,5 +1,6 @@
 import { ReportError, type ReportTypeDefinition } from './types.js';
 import { budgetVariance } from './types/budget.js';
+import { campaignsOverview } from './types/campaigns.js';
 import { projectsOverview } from './types/projects.js';
 import { taskThroughput } from './types/throughput.js';
 import { timeByPeriod } from './types/time.js';
@@ -20,5 +21,15 @@ export function getReportType(id: string): ReportTypeDefinition {
   return def;
 }
 
-for (const def of [projectsOverview, taskThroughput, budgetVariance, timeByPeriod])
+/** The extra org permission a type needs (undefined for unknown types and types without one). */
+export const reportTypeRequires = (id: string): ReportTypeDefinition['requires'] =>
+  registry.get(id)?.requires;
+
+for (const def of [
+  projectsOverview,
+  taskThroughput,
+  budgetVariance,
+  timeByPeriod,
+  campaignsOverview,
+])
   registerReportType(def);

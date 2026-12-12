@@ -1,6 +1,12 @@
 import { Prisma } from '@plan/database';
 import { formatMoney, money, ratio, sumMoney, type Money } from '../money.js';
-import type { ReportContext, ReportRow, ReportTotal, ReportTypeDefinition } from '../types.js';
+import type {
+  ReportContext,
+  ReportRow,
+  RowRef,
+  ReportTotal,
+  ReportTypeDefinition,
+} from '../types.js';
 
 interface Row {
   project_id: string;
@@ -44,6 +50,7 @@ export const budgetVariance: ReportTypeDefinition = {
       .sort((a, b) => a.r.currency.localeCompare(b.r.currency) || a.p.code.localeCompare(b.p.code));
 
     const rows: ReportRow[] = [];
+    const refs: (RowRef | null)[] = [];
     const perCurrency = new Map<
       string,
       { planned: Money[]; actual: Money[]; period: Money[]; n: number }
@@ -52,6 +59,7 @@ export const budgetVariance: ReportTypeDefinition = {
       const planned = money(r.planned ?? 0);
       const actual = money(r.actual ?? 0);
       const inPeriod = money(r.actual_in_period ?? 0);
+      refs.push(p.readable ? { kind: 'project', id: p.id } : null);
       rows.push({
         code: p.code,
         title: p.title,
@@ -100,6 +108,7 @@ export const budgetVariance: ReportTypeDefinition = {
         { key: 'utilization', kind: 'ratio' },
       ],
       rows,
+      refs,
       totals,
     };
   },

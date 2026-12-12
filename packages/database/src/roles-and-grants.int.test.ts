@@ -139,7 +139,13 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       expect(ps.length, t).toBeGreaterThan(0);
     }
     for (const p of rows.filter(
-      (r) => !['outbox_dispatcher', 'approval_timers_scan'].includes(r.policyname),
+      (r) =>
+        ![
+          'outbox_dispatcher',
+          'approval_timers_scan',
+          'report_schedules_scan',
+          'report_schedule_runs_scan',
+        ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
       expect(expr, `${p.tablename}.${p.policyname}`).toMatch(
@@ -168,6 +174,20 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.approval_timers'::text, true\) = 'on'::text/);
     }
+  });
+
+  it('report schedule scans: SELECT-only, plan_migrator-only, open only while their discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, policyname, cmd, roles, qual FROM pg_policies WHERE policyname IN ('report_schedules_scan', 'report_schedule_runs_scan') ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.policyname, r.cmd, r.roles])).toEqual([
+      ['report_schedule_runs', 'report_schedule_runs_scan', 'SELECT', '{plan_migrator}'],
+      ['report_schedules', 'report_schedules_scan', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(/current_setting\('app\.report_runs'::text, true\) = 'on'::text/);
+    expect(rows[1].qual).toMatch(
+      /current_setting\('app\.report_schedules'::text, true\) = 'on'::text/,
+    );
   });
 
   it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
@@ -603,6 +623,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },

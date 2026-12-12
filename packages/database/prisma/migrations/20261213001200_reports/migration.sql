@@ -25,6 +25,7 @@ CREATE TABLE "export_jobs" (
     "completed_at" TIMESTAMPTZ(3),
     "expires_at" TIMESTAMPTZ(3),
     "version" INTEGER NOT NULL DEFAULT 1,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "export_jobs_pkey" PRIMARY KEY ("id")
 );
@@ -70,6 +71,9 @@ CREATE TABLE "report_schedule_runs" (
     "outcome" TEXT NOT NULL,
     "reason" TEXT,
     "export_job_id" UUID,
+    -- Lease: set when a worker takes the run (first claim or recovery); a pending run whose lease is old is stale.
+    "claimed_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "attempts" INTEGER NOT NULL DEFAULT 1,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "report_schedule_runs_pkey" PRIMARY KEY ("id")
@@ -164,7 +168,39 @@ GRANT SELECT ON "report_schedules", "report_schedule_recipients" TO plan_worker;
 GRANT UPDATE ("next_run_at", "last_run_at", "version", "updated_at") ON "report_schedules" TO plan_worker;
 -- A run first records every recipient as pending (the claim), then settles each one.
 GRANT SELECT, INSERT ON "report_schedule_runs" TO plan_worker;
-GRANT UPDATE ("outcome", "reason", "export_job_id") ON "report_schedule_runs" TO plan_worker;
+GRANT UPDATE ("outcome", "reason", "export_job_id", "claimed_at", "attempts") ON "report_schedule_runs" TO plan_worker;
+
+-- Cross-tenant discovery of STALE runs (pending, lease older than p_before): same device as the due scan.
+CREATE POLICY report_schedule_runs_scan ON "report_schedule_runs"
+  AS PERMISSIVE FOR SELECT
+  TO plan_migrator
+  USING (current_setting('app.report_runs', true) = 'on');
+
+CREATE FUNCTION "plan_report_runs_stale"(p_before timestamptz, p_limit integer)
+  RETURNS TABLE ("organization_id" uuid, "run_id" uuid)
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF p_before IS NULL THEN
+    RAISE EXCEPTION 'p_before is required' USING ERRCODE = '22023';
+  END IF;
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 500 THEN
+    RAISE EXCEPTION 'p_limit must be between 1 and 500' USING ERRCODE = '22023';
+  END IF;
+  PERFORM set_config('app.report_runs', 'on', true);
+  RETURN QUERY
+  SELECT r."organization_id", r."id"
+    FROM public."report_schedule_runs" r
+   WHERE r."outcome" = 'pending' AND r."claimed_at" < p_before
+   ORDER BY r."claimed_at", r."id"
+   LIMIT p_limit;
+  PERFORM set_config('app.report_runs', 'off', true);
+END
+$$;
+REVOKE ALL ON FUNCTION "plan_report_runs_stale"(timestamptz, integer) FROM PUBLIC, plan_app;
+GRANT EXECUTE ON FUNCTION "plan_report_runs_stale"(timestamptz, integer) TO plan_worker;
 
 -- Cross-tenant discovery of schedules that are due (ids only). Same device as plan_approval_timers_due: a SELECT-only
 -- policy for the table owner that is open only while the function has raised a transaction-local flag.
@@ -218,3 +254,9 @@ GRANT SELECT ("organization_id", "project_id", "currency") ON "project_budget_se
 GRANT SELECT ("organization_id", "project_id", "planned") ON "budget_lines" TO plan_worker;
 GRANT SELECT ("organization_id", "project_id", "amount", "incurred_on") ON "budget_expenses" TO plan_worker;
 GRANT SELECT ("organization_id", "project_id", "status", "started_at", "work_date", "duration_minutes") ON "time_entries" TO plan_worker;
+
+-- Campaign reports (brand filter): the worker evaluates the studio's own visibility rule for the recipient.
+GRANT SELECT ("id", "organization_id", "name") ON "brands" TO plan_worker;
+GRANT SELECT ("id", "organization_id", "brand_id", "name", "status", "start_date", "end_date", "currency", "budget")
+  ON "campaigns" TO plan_worker;
+GRANT SELECT ("organization_id", "brand_id", "membership_id") ON "brand_members" TO plan_worker;

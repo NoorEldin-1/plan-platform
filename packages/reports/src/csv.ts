@@ -2,10 +2,10 @@ import type { ReportResult } from './types.js';
 
 /**
  * CSV encoding (RFC 4180 plus spreadsheet formula-injection defence): a cell a spreadsheet would read as a formula
- * (`=`, `+`, `-`, `@`, TAB, CR) is prefixed with a single quote. Plain numbers (including negative money such as
+ * (first non-whitespace character `=`, `+`, `-` or `@`, or a leading TAB or CR) is prefixed with a single quote. Plain numbers (including negative money such as
  * `-150.50`) are data, not formulas, and stay untouched.
  */
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^(?:\s*[=+\-@]|[\t\r])/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const NEEDS_QUOTES = /[",\r\n]/;
 

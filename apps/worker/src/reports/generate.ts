@@ -52,6 +52,8 @@ export async function generateReportFile(
   } catch (e) {
     if (e instanceof ReportError && e.code === 'project_not_found')
       return { kind: 'denied', reason: 'scope_not_visible' };
+    if (e instanceof ReportError && e.code === 'type_forbidden')
+      return { kind: 'denied', reason: 'access_revoked' };
     throw e;
   }
   return {

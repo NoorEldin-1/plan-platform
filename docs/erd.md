@@ -1187,6 +1187,7 @@ erDiagram
     timestamptz completed_at "nullable"
     timestamptz expires_at "nullable"
     int version
+    timestamptz updated_at
   }
 ```
 
@@ -1228,6 +1229,8 @@ erDiagram
     text outcome
     text reason "nullable"
     uuid export_job_id "nullable"
+    timestamptz claimed_at
+    int attempts
     timestamptz created_at
   }
 ```

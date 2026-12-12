@@ -10,6 +10,7 @@ export const REPORT_TYPES = [
   'task_throughput',
   'budget_variance',
   'time_by_period',
+  'campaigns_overview',
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
 export const isReportType = (v: string): v is ReportType =>
@@ -31,6 +32,14 @@ export interface ReportFilters {
   granularity?: Granularity;
   projectId?: string;
   currency?: string;
+  /** Campaign reports only. */
+  brandId?: string;
+}
+
+/** Where a row drills down to (only records the caller may open). */
+export interface RowRef {
+  kind: 'project' | 'campaign';
+  id: string;
 }
 
 export interface ReportResult {
@@ -43,6 +52,8 @@ export interface ReportResult {
   rows: Record<string, Cell>[];
   totals: { currency: string | null; values: Record<string, Cell> }[];
   scopeProjectIds: string[];
+  /** Parallel to `rows`. */
+  refs: (RowRef | null)[];
   rowCount: number;
   truncated: boolean;
 }

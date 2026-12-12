@@ -9,6 +9,7 @@ export async function ReportsFilterBar({
   filters,
   today,
   projects,
+  brands,
   generatedAt,
   timeZone,
   period,
@@ -16,6 +17,7 @@ export async function ReportsFilterBar({
   filters: ReportFilters;
   today: string;
   projects: { id: string; label: string }[];
+  brands: { id: string; label: string }[];
   generatedAt: string;
   timeZone: string;
   period: { from: string; to: string };
@@ -67,7 +69,20 @@ export async function ReportsFilterBar({
             </select>
           </label>
         ) : null}
-        {filters.type === 'budget_variance' ? (
+        {filters.type === 'campaigns_overview' && brands.length ? (
+          <label>
+            <span>{t('filters.brand')}</span>
+            <select name="brandId" defaultValue={filters.brandId ?? ''}>
+              <option value="">{t('filters.all')}</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {filters.type === 'budget_variance' || filters.type === 'campaigns_overview' ? (
           <label>
             <span>{t('filters.currency')}</span>
             <input

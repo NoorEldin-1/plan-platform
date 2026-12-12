@@ -26,6 +26,8 @@ const MARK = Date.now().toString(36).toUpperCase().slice(-4);
 // CHF and JPY are not used by any other spec, so their totals are exactly this file's fixtures.
 const CHF = `RC${MARK}`;
 const JPY = `RJ${MARK}`;
+// A currency code of its own for the campaign fixtures (3 letters, so the totals are exactly this file's).
+const CAMP_CUR = `Q${MARK.slice(0, 2)}`;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -107,6 +109,11 @@ test.describe('Reports with a real Keycloak session', () => {
     await expect(chfRow).toContainText('850.00');
     await expect(chfRow).toContainText('150.50');
     await expect(chfRow).toContainText('84.96%');
+    // Drill-down: the row links to the project it reports on.
+    await expect(chfRow.getByTestId('drill-link')).toHaveAttribute(
+      'href',
+      `/projects/${projectIds[0]}`,
+    );
 
     // One total row per currency, each from that currency's projects only.
     const chf = page.getByTestId('report-total-CHF');
@@ -156,6 +163,40 @@ test.describe('Reports with a real Keycloak session', () => {
     await page.goto('/reports?projectId=00000000-0000-4000-8000-000000000000');
     await ready(page);
     await expect(page.getByRole('heading', { name: /access/i }).first()).toBeVisible();
+    await context.close();
+  });
+
+  test('campaign report: brand filter, per-currency budget and drill-down', async ({ browser }) => {
+    const owner = membershipOf(OWNER);
+    const brandIds = [`Alpha ${MARK}`, `Beta ${MARK}`].map(
+      (name) =>
+        psql(`
+          INSERT INTO brands (organization_id, name, timezone, created_by_membership_id)
+          SELECT organization_id, ${q(name)}, 'UTC', id FROM memberships WHERE id = ${q(owner)}
+          RETURNING id`).split('\n')[0]!,
+    );
+    brandIds.forEach((brandId, i) =>
+      psql(`
+        INSERT INTO campaigns (organization_id, brand_id, name, status, start_date, end_date, owner_membership_id, budget, currency, created_by_membership_id)
+        SELECT organization_id, ${q(brandId)}::uuid, ${q(`Camp ${i} ${MARK}`)}, 'active', '2026-01-01', '2027-12-31', id, ${i === 0 ? '0.10' : '0.20'}, ${q(CAMP_CUR)}, id
+          FROM memberships WHERE id = ${q(owner)}`),
+    );
+    const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+    const page = await context.newPage();
+    await open(page, '?type=campaigns_overview&from=2026-06-01&to=2026-06-30');
+    const rows = page.getByTestId('report-row').filter({ hasText: MARK });
+    await expect(rows).toHaveCount(2);
+    // 0.10 + 0.20 is exactly 0.30 in its own currency.
+    await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.30');
+    await expect(rows.first().getByTestId('drill-link')).toHaveAttribute(
+      'href',
+      '/studio/campaigns',
+    );
+    await page.getByLabel('Brand').selectOption(brandIds[0]!);
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).toHaveURL(new RegExp(`brandId=${brandIds[0]}`));
+    await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
+    await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.10');
     await context.close();
   });
 

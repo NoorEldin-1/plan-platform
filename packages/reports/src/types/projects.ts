@@ -76,6 +76,7 @@ export const projectsOverview: ReportTypeDefinition = {
         { key: 'tasksCompletedInPeriod', kind: 'integer' },
       ],
       rows,
+      refs: ctx.projects.map((p) => (p.readable ? { kind: 'project' as const, id: p.id } : null)),
       totals: [
         {
           currency: null,

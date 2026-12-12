@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { PermanentDeliveryError, TransientDeliveryError } from './errors.js';
 import { silentLogger } from './logger.js';
 import { createExportJobHandler, processExportJob, ReportSchedulesJob } from './reports/index.js';
+import { deterministicId, MAX_RUN_ATTEMPTS } from './reports/schedules.js';
 import { createHarness, type Harness } from './testing/harness.js';
 import './testing/provided.js';
 
@@ -127,7 +128,7 @@ async function task(
         RETURNING last_number
       )
       INSERT INTO tasks (organization_id, project_id, number, code, title, status, priority, created_by_membership_id, created_at)
-      SELECT ${w.orgId}::uuid, ${projectId}::uuid, c.last_number, 'T-' || c.last_number, 'Task', ${status}::task_status, 'normal', ${w.exec}::uuid, ${createdAt}::timestamptz FROM c
+      SELECT ${w.orgId}::uuid, ${projectId}::uuid, c.last_number, 'TK-' || c.last_number, 'Task', ${status}::task_status, 'normal', ${w.exec}::uuid, ${createdAt}::timestamptz FROM c
       RETURNING id::text AS id`;
     return r[0]!.id;
   });
@@ -540,5 +541,278 @@ describe('scheduled reports', () => {
     );
     expect(Number(cross[0]!.n)).toBe(0);
     expect((await jobsOf(b, sb.id)).length).toBe(1);
+  });
+  describe('crash recovery, retries and notifications', () => {
+    const pendingRun = async (
+      w: World,
+      scheduleId: string,
+      member: string,
+      claimedAt: string,
+      attempts = 1,
+    ): Promise<string> => {
+      const id = randomUUID();
+      await w.sys(
+        (
+          tx,
+        ) => tx.$executeRaw`INSERT INTO report_schedule_runs (id, organization_id, schedule_id, recipient_membership_id, run_at, outcome, claimed_at, attempts)
+          VALUES (${id}::uuid, ${w.orgId}::uuid, ${scheduleId}::uuid, ${member}::uuid, '2026-03-07T07:00:00Z', 'pending', ${claimedAt}::timestamptz, ${attempts})`,
+      );
+      return id;
+    };
+    const userOf = (w: World, member: string) =>
+      w.sys(
+        async (tx) =>
+          (
+            await tx.$queryRaw<
+              { u: string }[]
+            >`SELECT user_id::text AS u FROM memberships WHERE id = ${member}::uuid`
+          )[0]!.u,
+      );
+    const notifications = (w: World, userId: string) =>
+      w.sys(
+        (tx) =>
+          tx.$queryRaw<{ event_type: string; link: string; resource_type: string }[]>`
+            SELECT event_type, link, resource_type FROM notifications
+             WHERE organization_id = ${w.orgId}::uuid AND recipient_user_id = ${userId}::uuid`,
+      );
+    /** Wraps the store: `put` fails `failures` times first. */
+    const flaky = (state: { failures: number; puts: number }): ObjectStore =>
+      new Proxy(store, {
+        get(target, prop) {
+          if (prop === 'put')
+            return async (...args: Parameters<ObjectStore['put']>) => {
+              state.puts += 1;
+              if (state.failures > 0) {
+                state.failures -= 1;
+                throw new Error('object store timeout');
+              }
+              return target.put(...args);
+            };
+          const v = (target as never as Record<string | symbol, unknown>)[prop];
+          return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+        },
+      });
+    const jobWith = (
+      clock: () => Date,
+      over: Partial<ConstructorParameters<typeof ReportSchedulesJob>[0]> = {},
+    ) =>
+      new ReportSchedulesJob({
+        db: h.workerDb,
+        store,
+        logger: silentLogger,
+        options: { intervalMs: 60_000, batchSize: 50 },
+        clock,
+        sleep: async () => undefined,
+        ...over,
+      });
+
+    it('takes over a run a dead worker left pending, delivers it once, and notifies the recipient', async () => {
+      const w = await world();
+      await budget(w, w.p1, 'USD', ['100.00'], ['25.00']);
+      const s = await schedule(w, [w.exec], { nextRunAt: '2026-04-01T08:00:00Z' });
+      await pendingRun(w, s.id, w.exec, '2026-03-07T08:00:00Z');
+      const first = await jobWith(at('2026-03-07T09:00:00Z')).tick();
+      expect(first).toMatchObject({ recovered: 1, delivered: 1, failed: 0 });
+      expect(await ledger(w, s.id)).toEqual([
+        expect.objectContaining({ member: w.exec, outcome: 'delivered', reason: null }),
+      ]);
+      expect((await jobsOf(w, s.id)).length).toBe(1);
+      const mine = await notifications(w, await userOf(w, w.exec));
+      expect(mine).toEqual([
+        { event_type: 'report.ready', link: '/reports', resource_type: 'export_job' },
+      ]);
+      // Another tick finds nothing stale: no second file, no second notification.
+      expect(await jobWith(at('2026-03-07T09:30:00Z')).tick()).toMatchObject({ recovered: 0 });
+      expect((await jobsOf(w, s.id)).length).toBe(1);
+      expect((await notifications(w, await userOf(w, w.exec))).length).toBe(1);
+    });
+
+    it('leaves a run alone while its lease is fresh, and abandons one that was tried too often', async () => {
+      const w = await world();
+      const s = await schedule(w, [w.exec, w.scoped], { nextRunAt: '2026-04-01T08:00:00Z' });
+      await pendingRun(w, s.id, w.exec, '2026-03-07T08:58:00Z');
+      await pendingRun(w, s.id, w.scoped, '2026-03-07T08:00:00Z', MAX_RUN_ATTEMPTS);
+      const r = await jobWith(at('2026-03-07T09:00:00Z')).tick();
+      expect(r).toMatchObject({ recovered: 0, failed: 1 });
+      const by = new Map((await ledger(w, s.id)).map((x) => [x.member, x]));
+      expect(by.get(w.exec)).toMatchObject({ outcome: 'pending' });
+      expect(by.get(w.scoped)).toMatchObject({ outcome: 'failed', reason: 'abandoned' });
+      expect((await jobsOf(w, s.id)).length).toBe(0);
+    });
+
+    it('a run whose file and record already exist is only marked delivered (no duplicate)', async () => {
+      const w = await world();
+      const s = await schedule(w, [w.exec], { nextRunAt: '2026-04-01T08:00:00Z' });
+      const runId = await pendingRun(w, s.id, w.exec, '2026-03-07T08:00:00Z');
+      const jobId = deterministicId(`report-run:${runId}`);
+      await w.sys(
+        (
+          tx,
+        ) => tx.$executeRaw`INSERT INTO export_jobs (id, organization_id, requested_by_membership_id, report_type, format, params, status, schedule_id)
+          VALUES (${jobId}::uuid, ${w.orgId}::uuid, ${w.exec}::uuid, 'budget_variance', 'csv', '{}'::jsonb, 'completed', ${s.id}::uuid)`,
+      );
+      const r = await jobWith(at('2026-03-07T09:00:00Z')).tick();
+      expect(r).toMatchObject({ recovered: 1, delivered: 1 });
+      expect((await jobsOf(w, s.id)).length).toBe(1);
+      expect((await ledger(w, s.id))[0]).toMatchObject({ outcome: 'delivered', job: jobId });
+    });
+
+    it('retries a transient storage error with backoff and jitter, then delivers exactly once', async () => {
+      const w = await world();
+      await budget(w, w.p1, 'USD', ['100.00'], ['25.00']);
+      const s = await schedule(w, [w.exec], { nextRunAt: '2026-03-07T08:00:00Z' });
+      const state = { failures: 2, puts: 0 };
+      const waits: number[] = [];
+      const r = await jobWith(at('2026-03-07T09:00:00Z'), {
+        store: flaky(state),
+        sleep: async (ms) => void waits.push(ms),
+        random: () => 0.5,
+      }).tick();
+      expect(r).toMatchObject({ ran: 1, delivered: 1, failed: 0, retry: 0 });
+      expect(state.puts).toBe(3);
+      // base 200ms doubling, "equal jitter" with random = 0.5: 150 then 300
+      expect(waits).toEqual([150, 300]);
+      expect((await jobsOf(w, s.id)).length).toBe(1);
+      expect((await ledger(w, s.id))[0]).toMatchObject({ outcome: 'delivered' });
+    });
+
+    it('keeps retrying across leases, then fails with retries_exhausted (never forever)', async () => {
+      const w = await world();
+      await budget(w, w.p1, 'USD', ['100.00'], ['25.00']);
+      const s = await schedule(w, [w.exec], { nextRunAt: '2026-03-07T08:00:00Z' });
+      const down = flaky({ failures: 1_000, puts: 0 });
+      const run = (iso: string) => jobWith(at(iso), { store: down }).tick();
+      expect(await run('2026-03-07T09:00:00Z')).toMatchObject({ retry: 1, failed: 0 });
+      expect((await ledger(w, s.id))[0]).toMatchObject({ outcome: 'pending' });
+      expect(await run('2026-03-07T09:06:00Z')).toMatchObject({ recovered: 1, retry: 1 });
+      expect(await run('2026-03-07T09:12:00Z')).toMatchObject({ recovered: 1, failed: 1 });
+      expect((await ledger(w, s.id))[0]).toMatchObject({
+        outcome: 'failed',
+        reason: 'retries_exhausted',
+      });
+      expect((await jobsOf(w, s.id)).length).toBe(0);
+    });
+
+    it('a permanent error (unknown report type) fails at once without retrying', async () => {
+      const w = await world();
+      const id = randomUUID();
+      await w.sys(async (tx) => {
+        await tx.$executeRaw`INSERT INTO report_schedules (id, organization_id, owner_membership_id, name, report_type, params, cadence, hour, active, next_run_at)
+          VALUES (${id}::uuid, ${w.orgId}::uuid, ${w.exec}::uuid, 'Bad', 'no_such_report', '{"window":"last_7_days"}'::jsonb, 'daily', 8, true, '2026-03-07T08:00:00Z')`;
+        await tx.$executeRaw`INSERT INTO report_schedule_recipients (organization_id, schedule_id, membership_id) VALUES (${w.orgId}::uuid, ${id}::uuid, ${w.exec}::uuid)`;
+      });
+      const waits: number[] = [];
+      const r = await jobWith(at('2026-03-07T09:00:00Z'), {
+        sleep: async (ms) => void waits.push(ms),
+      }).tick();
+      expect(r).toMatchObject({ failed: 1, retry: 0 });
+      expect(waits).toEqual([]);
+      expect((await ledger(w, id))[0]).toMatchObject({
+        outcome: 'failed',
+        reason: 'generation_failed',
+      });
+    });
+
+    it('removes the stored file when its record cannot be written, and a later try succeeds', async () => {
+      const w = await world();
+      await budget(w, w.p1, 'USD', ['100.00'], ['25.00']);
+      const s = await schedule(w, [w.exec], { nextRunAt: '2026-03-07T08:00:00Z' });
+      const trigger = `reports_fail_${w.orgId.replace(/-/g, '')}`;
+      await w.sys(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `CREATE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated database outage'; END $$`,
+        );
+        await tx.$executeRawUnsafe(
+          `CREATE TRIGGER ${trigger} BEFORE INSERT ON export_jobs FOR EACH ROW WHEN (NEW.organization_id = '${w.orgId}') EXECUTE FUNCTION ${trigger}()`,
+        );
+      });
+      const keys: string[] = [];
+      const spy = new Proxy(store, {
+        get(target, prop) {
+          if (prop === 'put')
+            return async (...a: Parameters<ObjectStore['put']>) => {
+              keys.push(a[0]);
+              return target.put(...a);
+            };
+          const v = (target as never as Record<string | symbol, unknown>)[prop];
+          return typeof v === 'function' ? (v as (...x: unknown[]) => unknown).bind(target) : v;
+        },
+      });
+      const r = await jobWith(at('2026-03-07T09:00:00Z'), { store: spy }).tick();
+      expect(r).toMatchObject({ retry: 1, delivered: 0 });
+      expect(keys.length).toBe(3); // three inline tries, every one rewrote the same key
+      expect(new Set(keys).size).toBe(1);
+      expect(await store.head(keys[0]!)).toBeNull(); // no file without its record
+      expect((await jobsOf(w, s.id)).length).toBe(0);
+      await w.sys(async (tx) => {
+        await tx.$executeRawUnsafe(`DROP TRIGGER ${trigger} ON export_jobs`);
+        await tx.$executeRawUnsafe(`DROP FUNCTION ${trigger}()`);
+      });
+      const again = await jobWith(at('2026-03-07T09:10:00Z')).tick();
+      expect(again).toMatchObject({ recovered: 1, delivered: 1 });
+      expect(await store.head(keys[0]!)).not.toBeNull();
+      expect((await jobsOf(w, s.id)).length).toBe(1);
+    });
+  });
+});
+
+describe('campaign reports (brand filter)', () => {
+  async function brandWithCampaign(
+    w: World,
+    brandName: string,
+    campaign: string,
+    budgetAmount: string,
+    currency: string,
+    memberOf: string[],
+  ): Promise<string> {
+    return w.sys(async (tx) => {
+      const b = await tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO brands (organization_id, name, timezone, created_by_membership_id)
+        VALUES (${w.orgId}::uuid, ${brandName}, 'UTC', ${w.exec}::uuid) RETURNING id::text AS id`;
+      const brandId = b[0]!.id;
+      await tx.$executeRaw`
+        INSERT INTO campaigns (organization_id, brand_id, name, status, start_date, end_date, owner_membership_id, budget, currency, created_by_membership_id)
+        VALUES (${w.orgId}::uuid, ${brandId}::uuid, ${campaign}, 'active', '2026-03-01', '2026-03-31', ${w.exec}::uuid, ${budgetAmount}::numeric, ${currency}, ${w.exec}::uuid)`;
+      for (const m of memberOf)
+        await tx.$executeRaw`INSERT INTO brand_members (organization_id, brand_id, membership_id, added_by_membership_id) VALUES (${w.orgId}::uuid, ${brandId}::uuid, ${m}::uuid, ${w.exec}::uuid)`;
+      return brandId;
+    });
+  }
+
+  it("lists only the recipient's brands, filters by brand, totals per currency and neutralises formulas", async () => {
+    const w = await world();
+    const a = await brandWithCampaign(w, 'Alpha', '=HYPERLINK("x")', '100.10', 'USD', [w.exec]);
+    await brandWithCampaign(w, 'Beta', 'Beta launch', '0.20', 'USD', [w.exec]);
+    await brandWithCampaign(w, 'Hidden', 'Secret', '999.00', 'USD', []); // exec is not a member
+    const all = await exportJob(w, w.exec, 'campaigns_overview', {
+      from: '2026-03-01',
+      to: '2026-03-31',
+    });
+    expect(await processExportJob(deps(), w.orgId, all)).toBe('completed');
+    const csv = await read((await job(w, all)).storage_key!);
+    expect(csv).toContain('Alpha,"\'=HYPERLINK(""x"")"');
+    expect(csv).toContain('Beta,Beta launch');
+    expect(csv).not.toContain('Secret');
+    expect(csv).toContain('TOTAL,,,,,USD,100.30'); // 100.10 + 0.20, exact
+    const one = await exportJob(w, w.exec, 'campaigns_overview', {
+      from: '2026-03-01',
+      to: '2026-03-31',
+      brandId: a,
+    });
+    await processExportJob(deps(), w.orgId, one);
+    const filtered = await read((await job(w, one)).storage_key!);
+    expect(filtered).toContain('Alpha');
+    expect(filtered).not.toContain('Beta launch');
+    expect(filtered).toContain('TOTAL,,,,,USD,100.10');
+  });
+
+  it('a requester without social.read gets a refusal and no file', async () => {
+    const w = await world();
+    await brandWithCampaign(w, 'Alpha', 'Spring', '10.00', 'USD', [w.reader]);
+    const id = await exportJob(w, w.scoped, 'campaigns_overview', {});
+    await processExportJob(deps(), w.orgId, id);
+    const row = await job(w, id);
+    expect(row.storage_key).toBeNull();
+    expect(row.status).not.toBe('completed');
   });
 });

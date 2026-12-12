@@ -73,6 +73,8 @@ export async function processExportJob(
     }
     const key = exportKey(organizationId, jobId);
     await store.put(key, generated.csv, 'text/csv; charset=utf-8');
+    // The record is written after the file: if it cannot be, the file must not stay behind without one.
+    const removeOrphan = (): Promise<void> => store.delete(key).catch(() => undefined);
     await settle({
       status: 'completed',
       storageKey: key,
@@ -83,6 +85,9 @@ export async function processExportJob(
       scopeProjectIds: generated.result.scopeProjectIds,
       completedAt: now,
       expiresAt: new Date(now.getTime() + EXPORT_TTL_MS),
+    }).catch(async (e: unknown) => {
+      await removeOrphan();
+      throw e;
     });
     logger?.info('export completed', { organizationId, jobId, rows: generated.result.rowCount });
     return 'completed';

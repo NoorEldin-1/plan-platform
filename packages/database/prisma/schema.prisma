@@ -1992,6 +1992,7 @@ model ExportJob {
   completedAt             DateTime? @map("completed_at") @db.Timestamptz(3)
   expiresAt               DateTime? @map("expires_at") @db.Timestamptz(3)
   version                 Int       @default(1)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([organizationId, id])
   @@index([organizationId, requestedByMembershipId, requestedAt(sort: Desc)], map: "export_jobs_requester_idx")
@@ -2045,6 +2046,8 @@ model ReportScheduleRun {
   outcome               String
   reason                String?
   exportJobId           String?  @map("export_job_id") @db.Uuid
+  claimedAt             DateTime @default(now()) @map("claimed_at") @db.Timestamptz(3)
+  attempts              Int      @default(1)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([organizationId, id])

@@ -1,8 +1,9 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Badge, EmptyState } from '@plan/ui';
 import type { Cell, ReportResult } from '../../lib/api/reports';
 import { getFormat } from '../../lib/server-format';
-import { formatCell, hiddenColumn, rowTitle } from './reports-logic';
+import { formatCell, hiddenColumn, refHref, rowTitle } from './reports-logic';
 
 /**
  * The report as a table. Money cells use their row's currency, and the totals are one row per currency: a figure in
@@ -55,9 +56,20 @@ export async function ReportTable({ result, locale }: { result: ReportResult; lo
                     c.kind === 'money' ||
                     c.kind === 'decimal' ||
                     c.kind === 'ratio';
+                  const ref = ci === 0 ? (result.refs[i] ?? null) : null;
                   return ci === 0 ? (
                     <th key={c.key} scope="row" data-label={label(c.key)} data-col={c.key}>
-                      {value}
+                      {ref ? (
+                        <Link
+                          href={refHref(ref)}
+                          data-testid="drill-link"
+                          aria-label={t('table.open', { name: String(value) })}
+                        >
+                          {value}
+                        </Link>
+                      ) : (
+                        value
+                      )}
                     </th>
                   ) : (
                     <td

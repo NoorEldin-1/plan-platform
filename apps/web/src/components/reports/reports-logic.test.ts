@@ -5,6 +5,7 @@ import {
   formatCell,
   parseReportFilters,
   presetRange,
+  refHref,
   rowTitle,
 } from './reports-logic';
 
@@ -87,5 +88,28 @@ describe('rowTitle', () => {
     expect(rowTitle({ title: 'Site', titleAr: 'موقع' }, true)).toBe('موقع');
     expect(rowTitle({ title: 'Site', titleAr: null }, true)).toBe('Site');
     expect(rowTitle({ title: 'Site', titleAr: 'موقع' }, false)).toBe('Site');
+  });
+});
+
+describe('brand filter and drill-down', () => {
+  const brand = '22222222-2222-4222-8222-222222222222';
+  it('keeps a valid brand id, drops a malformed one, and carries it in links', () => {
+    expect(
+      parseReportFilters({ type: 'campaigns_overview', brandId: brand.toUpperCase() }),
+    ).toEqual({
+      type: 'campaigns_overview',
+      brandId: brand,
+    });
+    expect(parseReportFilters({ type: 'campaigns_overview', brandId: 'nope' })).toEqual({
+      type: 'campaigns_overview',
+    });
+    expect(filterQuery({ type: 'campaigns_overview', brandId: brand })).toBe(
+      `?type=campaigns_overview&brandId=${brand}`,
+    );
+  });
+
+  it('links a project row to its page and a campaign row to the studio campaigns', () => {
+    expect(refHref({ kind: 'project', id: 'abc' })).toBe('/projects/abc');
+    expect(refHref({ kind: 'campaign', id: 'abc' })).toBe('/studio/campaigns');
   });
 });

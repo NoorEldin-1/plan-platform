@@ -19,6 +19,14 @@ describe('csv', () => {
     expect(csvCell('-cmd')).toBe(`"'-cmd"`);
   });
 
+  it('neutralises formulas hidden behind leading whitespace or a newline', () => {
+    expect(csvCell(' =1+1')).toBe(`"' =1+1"`);
+    expect(csvCell('\n=cmd')).toBe(`"'\n=cmd"`);
+    expect(csvCell('  @SUM(A1)')).toBe(`"'  @SUM(A1)"`);
+    expect(csvCell('\t-x')).toBe(`"'\t-x"`);
+    expect(csvCell(' note = fine')).toBe(' note = fine');
+  });
+
   it('writes a BOM, a header, the rows and one TOTAL row per currency', () => {
     const result = {
       columns: [

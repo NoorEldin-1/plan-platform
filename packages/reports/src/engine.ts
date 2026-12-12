@@ -1,3 +1,4 @@
+import { can, orgResource } from '@plan/permissions';
 import {
   MAX_PERIOD_DAYS,
   dayInZone,
@@ -61,7 +62,10 @@ export async function runReport(input: RunReportInput): Promise<ReportResult> {
     ...(input.params.departmentId ? { departmentId: input.params.departmentId } : {}),
     ...(input.params.projectId ? { projectId: input.params.projectId } : {}),
     ...(input.params.currency ? { currency: input.params.currency } : {}),
+    ...(input.params.brandId ? { brandId: input.params.brandId } : {}),
   };
+  if (def.requires && !can(input.principal, def.requires, orgResource(input.organizationId)))
+    throw new ReportError('type_forbidden', 'This report is not available to you');
   const projects = await resolveScope(
     input.tx,
     input.organizationId,
@@ -71,6 +75,7 @@ export async function runReport(input: RunReportInput): Promise<ReportResult> {
   );
   const ctx: ReportContext = {
     tx: input.tx,
+    principal: input.principal,
     organizationId: input.organizationId,
     timeZone,
     now,
@@ -83,6 +88,7 @@ export async function runReport(input: RunReportInput): Promise<ReportResult> {
   const body = await def.run(ctx);
   const truncated = input.maxRows !== undefined && body.rows.length > input.maxRows;
   const rows = truncated ? body.rows.slice(0, input.maxRows) : body.rows;
+  const refs = rows.map((_, i) => body.refs?.[i] ?? null);
   return {
     type: def.id,
     generatedAt: now.toISOString(),
@@ -94,6 +100,7 @@ export async function runReport(input: RunReportInput): Promise<ReportResult> {
     rows,
     totals: body.totals,
     scopeProjectIds: projects.map((p) => p.id),
+    refs,
     rowCount: rows.length,
     truncated,
   };

@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { can, orgResource } from '@plan/permissions';
 import {
   dayInZone,
   getReportType,
   nextRunAfter,
   reportTypeIds,
+  reportTypeRequires,
   resolveParams,
   resolveScope,
   runReport,
@@ -92,6 +94,7 @@ const toParams = (p: CreateExportBody | RunReportQuery): ReportParams => ({
   departmentId: p.departmentId,
   projectId: p.projectId,
   currency: p.currency,
+  brandId: p.brandId,
 });
 
 function jobDto(j: JobRow, now = new Date()): ExportJobDto {
@@ -206,6 +209,7 @@ export class ReportsService {
           ...(body.departmentId ? { departmentId: body.departmentId } : {}),
           ...(body.projectId ? { projectId: body.projectId } : {}),
           ...(body.currency ? { currency: body.currency } : {}),
+          ...(body.brandId ? { brandId: body.brandId } : {}),
         };
         const row = await tx.exportJob.create({
           data: {
@@ -289,7 +293,11 @@ export class ReportsService {
             (p) => p.id,
           ),
         );
-        if (row.scopeProjectIds.some((p) => !current.has(p))) {
+        const requires = reportTypeRequires(row.reportType);
+        if (
+          row.scopeProjectIds.some((p) => !current.has(p)) ||
+          (requires && !can(actor.principal, requires, orgResource(actor.organizationId)))
+        ) {
           denied = true;
           throw exportAccessRevoked();
         }
@@ -376,6 +384,7 @@ export class ReportsService {
         ...(body.departmentId ? { departmentId: body.departmentId } : {}),
         ...(body.projectId ? { projectId: body.projectId } : {}),
         ...(body.currency ? { currency: body.currency } : {}),
+        ...(body.brandId ? { brandId: body.brandId } : {}),
       };
       const row = await tx.reportSchedule.create({
         data: {

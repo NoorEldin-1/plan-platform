@@ -54,6 +54,7 @@ export async function resolveScope(
       status: r.status,
       targetDate: r.targetDate,
       taskReadable: can(principal, 'task.read', resource),
+      readable: can(principal, 'project.read', resource),
     });
   }
   if (filters.projectId && projects.length === 0)

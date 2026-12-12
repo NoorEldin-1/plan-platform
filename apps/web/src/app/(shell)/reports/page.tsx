@@ -11,6 +11,7 @@ import { SchedulesPanel } from '../../../components/reports/schedules-panel';
 import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
 import { getOrgApi } from '../../../lib/api/org.server';
 import { getProjectsApi } from '../../../lib/api/projects.server';
+import { getStudioApi } from '../../../lib/api/studio.server';
 import { getReportsApi } from '../../../lib/api/reports.server';
 import { hasPermission } from '../../../lib/permissions';
 import { getSession } from '../../../lib/session';
@@ -45,13 +46,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   }
   const filters = parseReportFilters(sp);
   const canExport = hasPermission(session.permissions, 'report.export');
-  const [result, projects, exports, schedules, members] = await Promise.all([
+  const [result, projects, exports, schedules, members, brands] = await Promise.all([
     load(async () => (await getReportsApi()).run(filters)),
     load(async () => (await getProjectsApi()).listProjects({ limit: 100, status: 'all' })),
     canExport ? load(async () => (await getReportsApi()).listExports()) : Promise.resolve(null),
     canExport ? load(async () => (await getReportsApi()).listSchedules()) : Promise.resolve(null),
     canExport
       ? load(async () => (await getOrgApi()).listMembers({ limit: 100 }))
+      : Promise.resolve(null),
+    filters.type === 'campaigns_overview'
+      ? load(async () => (await getStudioApi()).listBrands({}))
       : Promise.resolve(null),
   ]);
   if (result.kind === 'noAccess' || result.kind === 'notFound') {
@@ -91,6 +95,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                 label: `${p.code} · ${ar && p.titleAr ? p.titleAr : p.title}`,
               }))
             : []
+        }
+        brands={
+          brands?.kind === 'ok' ? brands.data.items.map((b) => ({ id: b.id, label: b.name })) : []
         }
         generatedAt={result.data.generatedAt}
         timeZone={result.data.timeZone}

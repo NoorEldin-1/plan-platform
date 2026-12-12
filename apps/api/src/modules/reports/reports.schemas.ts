@@ -17,6 +17,7 @@ const params = {
   departmentId: id.optional(),
   projectId: id.optional(),
   currency: currency.optional(),
+  brandId: id.optional(),
 };
 
 export const runReportQuery = z.strictObject({ type: z.string().trim().min(1).max(64), ...params });
@@ -37,6 +38,7 @@ const scheduleParams = {
   departmentId: id.optional(),
   projectId: id.optional(),
   currency: currency.optional(),
+  brandId: id.optional(),
 };
 
 const timing = {

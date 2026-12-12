@@ -25,6 +25,8 @@ export function fromReportError(e: unknown): unknown {
   switch (e.code) {
     case 'project_not_found':
       return notFound('Project');
+    case 'type_forbidden':
+      return new ForbiddenException({ code: 'REPORT_TYPE_FORBIDDEN', message: e.message });
     case 'unknown_report_type':
       return unprocessable(REPORT_ERROR.UNKNOWN_TYPE, e.message, { field: 'type' });
     default:

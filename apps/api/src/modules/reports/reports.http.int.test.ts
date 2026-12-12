@@ -67,6 +67,7 @@ interface World {
   /** A member whose report access is a custom role granted on specific projects only. */
   scopedTo(
     projectIds: string[],
+    permissions?: string[],
   ): Promise<{ api: ActingClient; membershipId: string; grantIds: string[] }>;
 }
 
@@ -140,12 +141,15 @@ async function world(label: string): Promise<World> {
           tx.$executeRaw`UPDATE organizations SET time_zone = ${zone} WHERE id = ${orgId}::uuid`,
       );
     },
-    async scopedTo(projectIds) {
+    async scopedTo(projectIds, permissions) {
       const m = await mk('employee'); // its own grant has no report access
+      const custom = permissions
+        ? await h.factories.role(orgId, { key: `scoped_custom_${++seq}`, permissions })
+        : role;
       const grantIds: string[] = [];
       for (const id of projectIds)
         grantIds.push(
-          (await h.factories.grantRole(orgId, m.membershipId, role.key, { type: 'project', id }))
+          (await h.factories.grantRole(orgId, m.membershipId, custom.key, { type: 'project', id }))
             .id,
         );
       return { api: api(m), membershipId: m.membershipId, grantIds };
@@ -162,6 +166,7 @@ interface RunBody {
   rows: Record<string, string | number | null>[];
   totals: { currency: string | null; values: Record<string, string | number | null> }[];
   scopeProjectIds: string[];
+  refs: ({ kind: string; id: string } | null)[];
   rowCount: number;
   truncated: boolean;
 }
@@ -221,6 +226,7 @@ describe('access', () => {
     const res = await w.exec.get<{ items: { id: string }[] }>('reports/types');
     expect(res.body.items.map((i) => i.id).sort()).toEqual([
       'budget_variance',
+      'campaigns_overview',
       'projects_overview',
       'task_throughput',
       'time_by_period',
@@ -397,6 +403,70 @@ describe('figures', () => {
     ]);
   });
 
+  it('offers drill-down only to records the caller may read', async () => {
+    const w = await world('Drill');
+    const p1 = await w.project({});
+    const p2 = await w.project({});
+    await w.budget(p1.id, 'USD', ['10.00'], ['1.00']);
+    const ov = await run(w.exec, 'type=projects_overview');
+    expect(ov.refs).toHaveLength(ov.rows.length);
+    expect(ov.refs.map((r) => r!.id).sort()).toEqual([p1.id, p2.id].sort());
+    expect(ov.refs.every((r) => r?.kind === 'project')).toBe(true);
+    const bv = await run(w.exec, 'type=budget_variance');
+    expect(bv.refs).toEqual([{ kind: 'project', id: p1.id }]);
+    // report.read without project.read: the figures show, but no link to the project is offered.
+    const reportOnly = await w.scopedTo([p1.id], ['report.read', 'report.export']);
+    const noLinks = await run(reportOnly.api, 'type=projects_overview');
+    expect(noLinks.rows).toHaveLength(1);
+    expect(noLinks.refs).toEqual([null]);
+  });
+
+  it('campaign reports: brand filter, studio visibility rule, per-currency totals, forbidden without social.read', async () => {
+    const w = await world('Brands');
+    const mkBrand = (name: string, members: string[], camp: string, amount: string, cur: string) =>
+      w.sys(async (tx) => {
+        const b = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO brands (organization_id, name, timezone, created_by_membership_id)
+          VALUES (${w.orgId}::uuid, ${name}, 'UTC', ${w.execId}::uuid) RETURNING id::text AS id`;
+        await tx.$executeRaw`
+          INSERT INTO campaigns (organization_id, brand_id, name, status, start_date, end_date, owner_membership_id, budget, currency, created_by_membership_id)
+          VALUES (${w.orgId}::uuid, ${b[0]!.id}::uuid, ${camp}, 'active', '2026-03-01', '2026-03-31', ${w.execId}::uuid, ${amount}::numeric, ${cur}, ${w.execId}::uuid)`;
+        for (const m of members)
+          await tx.$executeRaw`INSERT INTO brand_members (organization_id, brand_id, membership_id, added_by_membership_id) VALUES (${w.orgId}::uuid, ${b[0]!.id}::uuid, ${m}::uuid, ${w.execId}::uuid)`;
+        return b[0]!.id;
+      });
+    const a = await mkBrand('Alpha', [w.execId], 'Spring', '0.10', 'USD');
+    await mkBrand('Beta', [w.execId], 'Summer', '0.20', 'USD');
+    await mkBrand('Gamma', [w.execId], 'Autumn', '5.00', 'EGP');
+    await mkBrand('Hidden', [], 'Secret', '9.00', 'USD');
+    const q = 'type=campaigns_overview&from=2026-03-01&to=2026-03-31';
+    const all = await run(w.exec, q);
+    expect(all.rows.map((r) => r.name)).toEqual(['Spring', 'Summer', 'Autumn']);
+    expect(all.totals).toEqual([
+      { currency: 'EGP', values: { budget: '5.00', campaigns: 1 } },
+      { currency: 'USD', values: { budget: '0.30', campaigns: 2 } },
+    ]);
+    expect(all.refs.every((r) => r?.kind === 'campaign')).toBe(true);
+    const one = await run(w.exec, `${q}&brandId=${a}`);
+    expect(one.rows.map((r) => r.name)).toEqual(['Spring']);
+    // Managers see every brand; the period filters out campaigns that do not overlap it.
+    expect((await run(w.owner, q)).rows).toHaveLength(4);
+    expect(
+      (await run(w.exec, 'type=campaigns_overview&from=2027-01-01&to=2027-01-31')).rows,
+    ).toEqual([]);
+    // No social.read: 403, whatever the report permission.
+    const anyProject = await w.project({});
+    const noSocial = await w.scopedTo(
+      [anyProject.id],
+      ['report.read', 'report.export', 'project.read'],
+    );
+    const denied = await noSocial.api.get(`reports/run?${q}`);
+    expect(denied.status).toBe(403);
+    expect(code(denied)).toBe('REPORT_TYPE_FORBIDDEN');
+    // A malformed brand id is a 400/422 validation error, never a query.
+    expect((await w.exec.get(`reports/run?${q}&brandId=nope`)).status).toBeGreaterThanOrEqual(400);
+  });
+
   it('is empty (not an error) when there is nothing to report on', async () => {
     const w = await world('Empty');
     const r = await run(w.exec, 'type=projects_overview');
@@ -449,7 +519,7 @@ describe('export requests', () => {
     expect(res.body.params).toMatchObject({
       from: '2026-03-01',
       to: '2026-03-31',
-      granularity: 'week',
+      granularity: 'day', // 31 days: up to a month is cut in days
     });
     const events = await w.sys((tx) =>
       tx.outboxEvent.findMany({ where: { eventType: 'report.export_requested' } }),
@@ -516,7 +586,8 @@ describe('download re-checks access when the file is fetched', () => {
     const file = await fetch(res.body.url);
     expect(file.status).toBe(200);
     expect(file.headers.get('content-disposition')).toContain('attachment');
-    expect(await file.text()).toBe('\uFEFFcode\r\nR1\r\n');
+    // Response.text() strips a BOM, so compare the bytes.
+    expect(Buffer.from(await file.arrayBuffer()).toString('utf8')).toBe('\uFEFFcode\r\nR1\r\n');
     const audit = await w.sys((tx) =>
       tx.auditLog.findMany({ where: { operation: 'report.export.download' } }),
     );
