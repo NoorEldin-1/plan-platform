@@ -41,6 +41,28 @@ describe('loadWorkerConfig', () => {
     });
   });
 
+  it('reads the approval timer settings, with defaults', () => {
+    expect(loadWorkerConfig(base)).toMatchObject({
+      approvalTimersIntervalMs: 60_000,
+      approvalTimersBatchSize: 100,
+    });
+    expect(
+      loadWorkerConfig({
+        ...base,
+        APPROVAL_TIMERS_INTERVAL_MS: '5000',
+        APPROVAL_TIMERS_BATCH_SIZE: '20',
+      }),
+    ).toMatchObject({ approvalTimersIntervalMs: 5000, approvalTimersBatchSize: 20 });
+  });
+
+  it.each([
+    [{ APPROVAL_TIMERS_INTERVAL_MS: '10' }, /APPROVAL_TIMERS_INTERVAL_MS/],
+    [{ APPROVAL_TIMERS_BATCH_SIZE: '501' }, /APPROVAL_TIMERS_BATCH_SIZE/],
+    [{ APPROVAL_TIMERS_BATCH_SIZE: 'lots' }, /APPROVAL_TIMERS_BATCH_SIZE/],
+  ])('rejects invalid approval timer settings %j', (override, message) => {
+    expect(() => loadWorkerConfig({ ...base, ...override })).toThrowError(message);
+  });
+
   it('falls back to WORKER_PORT for the health port', () => {
     expect(loadWorkerConfig({ ...base, WORKER_PORT: '4300' }).healthPort).toBe(4300);
   });

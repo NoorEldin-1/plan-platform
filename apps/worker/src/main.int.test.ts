@@ -33,6 +33,7 @@ const freePort = (): Promise<number> =>
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+let dbg = (): string => '';
 function launch(env: Record<string, string>): { proc: ChildProcess; output: () => string } {
   let out = '';
   const proc = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
@@ -43,11 +44,14 @@ function launch(env: Record<string, string>): { proc: ChildProcess; output: () =
   proc.stdout?.on('data', (d: Buffer) => (out += d.toString()));
   proc.stderr?.on('data', (d: Buffer) => (out += d.toString()));
   child = proc;
+  dbg = () => out;
   return { proc, output: () => out };
 }
 
 const baseEnv = (healthPort: number): Record<string, string> => ({
   NODE_ENV: 'development',
+  // Hermetic: never pick up a developer's repository .env (it may point at services these tests do not start).
+  PLAN_SKIP_DOTENV: '1',
   WORKER_DATABASE_URL: h.infra.workerUrl,
   VALKEY_URL: h.infra.valkeyUrl,
   QUEUE_PREFIX: `m${Date.now().toString(36)}`,
@@ -69,7 +73,7 @@ async function waitReady(port: number, timeoutMs = 60_000): Promise<Response> {
     } catch {
       /* not listening yet */
     }
-    if (Date.now() > deadline) throw new Error('worker did not become ready');
+    if (Date.now() > deadline) throw new Error('worker did not become ready: ' + dbg());
     await sleep(200);
   }
 }

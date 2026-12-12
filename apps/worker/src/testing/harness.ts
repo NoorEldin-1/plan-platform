@@ -149,15 +149,21 @@ export async function createHarness(infra: WorkerTestInfra): Promise<Harness> {
       const row = await withTenant(
         orgId,
         randomUUID(),
-        (tx) =>
-          tx.outboxEvent.create({
+        async (tx) => {
+          const created = await tx.outboxEvent.create({
             data: {
               organizationId: orgId,
               eventType,
               payload: payload as never,
               correlationId: `corr-${randomUUID().slice(0, 8)}`,
             },
-          }),
+          });
+          // Prisma fills available_at from the CLIENT clock; the claim compares it with the DATABASE clock. Make the
+          // event due by the database's own clock so a test never depends on the two clocks agreeing to the
+          // millisecond (an event stamped "in the future" is invisible to the claim and the test sees an empty claim).
+          await tx.$executeRaw`UPDATE outbox_events SET available_at = clock_timestamp() - interval '1 second' WHERE id = ${created.id}::uuid`;
+          return created;
+        },
         { db: appDb },
       );
       return row.id;

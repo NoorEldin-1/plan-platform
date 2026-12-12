@@ -7,6 +7,7 @@ import { Avatar, Button, Icon, Kbd, Menu, useConfirm, useToast, type MenuEntry }
 import { isDevToolsEnabled } from '../../lib/dev-tools';
 import { COOKIES, writeCookie } from '../../lib/prefs';
 import { usePrefs } from '../../lib/prefs-context';
+import { NotificationBell } from '../notifications/bell';
 import { useSignOut } from '../sign-out';
 import { useSession } from '../../lib/session-context';
 import { TransitionLink, useViewTransition } from '../../lib/view-transitions';
@@ -199,26 +200,7 @@ export function Topbar() {
       >
         <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
       </Button>
-      <TransitionLink
-        className="btn btn-ghost btn-icon"
-        href="/notifications"
-        aria-label={t('notifications')}
-        style={{ position: 'relative' }}
-      >
-        <Icon name="bell" />
-        <span
-          style={{
-            position: 'absolute',
-            top: 8,
-            insetInlineEnd: 9,
-            width: 7,
-            height: 7,
-            borderRadius: '50%',
-            background: 'var(--red)',
-          }}
-          aria-hidden="true"
-        />
-      </TransitionLink>
+      <NotificationBell />
       <Menu
         label={t('accountMenu')}
         trigger={

@@ -123,8 +123,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # Task 2.7: virus scanner for uploaded files (clamd over TCP, INSTREAM). The first start loads the signature
+  # database into memory (up to a couple of minutes); the healthcheck turns green when clamd answers PING.
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    environment:
+      # DEV: do not fetch signature updates at boot (the image ships a database; production runs freshclam).
+      CLAMAV_NO_FRESHCLAMD: 'true'
+    ports:
+      - '127.0.0.1:${CLAMAV_PORT:-3310}:3310'
+    volumes:
+      - plan_clamavdata:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 120s
+
 volumes:
   plan_pgdata:
   plan_valkeydata:
   plan_keycloakdata:
   plan_seaweeddata:
+  plan_clamavdata:

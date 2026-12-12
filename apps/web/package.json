@@ -28,10 +28,16 @@
     "@plan/permissions": "workspace:^",
     "@plan/ui": "workspace:^",
     "@plan/validation": "workspace:^",
+    "@tiptap/extension-mention": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "next": "^16.5.1",
     "next-intl": "^4.17.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "socket.io-client": "^4.8.4"
   }
 }

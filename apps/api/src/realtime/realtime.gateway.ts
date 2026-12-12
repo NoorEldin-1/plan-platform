@@ -1,0 +1,245 @@
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import { TokenVerificationError, type JwtVerifier } from '@plan/auth';
+import { assertUuid } from '@plan/database';
+import { realtimeRooms } from '@plan/notifications';
+import { Server, type Socket } from 'socket.io';
+import { JWT_VERIFIER } from '../auth/auth.guard.js';
+import type { ActiveOrganization } from '../auth/auth.types.js';
+import { IdentityService } from '../auth/identity.service.js';
+import { MembershipService } from '../auth/membership.service.js';
+import { REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
+import { RealtimeService } from './realtime.service.js';
+import { ResourceAuthorizers } from './resource-authorizers.js';
+
+/** Per-socket facts, all derived on the server from the verified token and the membership. */
+interface SocketIdentity {
+  userId: string;
+  organizationId: string;
+  membershipId: string;
+  principal: ActiveOrganization['principal'];
+}
+
+export type SubscribeAck =
+  | { ok: true }
+  | {
+      ok: false;
+      code: 'INVALID_REQUEST' | 'UNKNOWN_RESOURCE_TYPE' | 'FORBIDDEN' | 'UNAUTHENTICATED';
+    };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TYPE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** Handshake rejection: `connect_error` on the client with `message` = code and `data.code` = code. */
+function handshakeError(
+  code: 'UNAUTHENTICATED' | 'ORG_REQUIRED' | 'FORBIDDEN' | 'UNAVAILABLE',
+): Error {
+  return Object.assign(new Error(code), { data: { code } });
+}
+
+/**
+ * Socket.IO gateway on the API's HTTP server (path `/realtime`).
+ *
+ * Authentication: the SAME bearer access token the REST API verifies (`auth: { token, orgId }` in the
+ * handshake; never in the URL). The verified identity is mapped to a user and its ACTIVE membership of `orgId`
+ * is loaded exactly as `AuthGuard` does for a request, so a token that cannot call the REST API cannot open a
+ * socket either.
+ *
+ * Isolation: a socket belongs to exactly ONE organization. The server joins it to `org:<id>` and
+ * `org:<id>:user:<userId>`; clients never name rooms. `subscribe` takes a typed resource of the socket's own
+ * organization and is answered by a registered authorizer (deny by default). Membership is re-checked on every
+ * subscribe and periodically; the socket also ends when its token expires (the client reconnects with a fresh
+ * one).
+ */
+@Injectable()
+export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(RealtimeGateway.name);
+  private io: Server | undefined;
+
+  constructor(
+    private readonly adapterHost: HttpAdapterHost,
+    private readonly realtime: RealtimeService,
+    private readonly authorizers: ResourceAuthorizers,
+    private readonly identities: IdentityService,
+    private readonly memberships: MembershipService,
+    @Inject(JWT_VERIFIER) private readonly verifier: JwtVerifier,
+    @Inject(REALTIME_CONFIG) private readonly config: RealtimeConfig,
+  ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    const httpServer = this.adapterHost.httpAdapter?.getHttpServer();
+    if (!httpServer) {
+      this.logger.warn('no HTTP server: realtime gateway disabled');
+      return;
+    }
+    const io = new Server(httpServer, {
+      path: this.config.path,
+      serveClient: false,
+      cors: { origin: this.config.allowedOrigins, credentials: false },
+      // The handshake carries a token: refuse oversized frames and anything but our two transports.
+      maxHttpBufferSize: 16 * 1024,
+      transports: ['websocket', 'polling'],
+    });
+    this.io = io;
+    io.use((socket, next) => {
+      this.authenticate(socket).then(
+        () => next(),
+        (error: unknown) => next(error instanceof Error ? error : handshakeError('UNAVAILABLE')),
+      );
+    });
+    io.on('connection', (socket) => void this.onConnection(socket));
+    await this.realtime.bind(io);
+  }
+
+  private async authenticate(socket: Socket): Promise<void> {
+    const auth = (socket.handshake.auth ?? {}) as Record<string, unknown>;
+    const token = typeof auth.token === 'string' ? auth.token : '';
+    if (!token || token.length > 8192) throw handshakeError('UNAUTHENTICATED');
+    if (typeof auth.orgId !== 'string') throw handshakeError('ORG_REQUIRED');
+    let orgId: string;
+    try {
+      orgId = assertUuid(auth.orgId.trim(), 'orgId');
+    } catch {
+      throw handshakeError('ORG_REQUIRED');
+    }
+
+    let identity;
+    try {
+      identity = await this.verifier.verify(token);
+    } catch (error) {
+      if (error instanceof TokenVerificationError) {
+        throw handshakeError(
+          error.code === 'provider_unavailable' ? 'UNAVAILABLE' : 'UNAUTHENTICATED',
+        );
+      }
+      throw handshakeError('UNAVAILABLE');
+    }
+    const user = await this.identities.resolveUser(identity);
+    let org: ActiveOrganization;
+    try {
+      org = await this.memberships.loadActiveOrganization(user.id, orgId);
+    } catch (error) {
+      // 403 for "not a member", "suspended" and "organization unavailable" alike.
+      throw error instanceof HttpException && error.getStatus() === 403
+        ? handshakeError('FORBIDDEN')
+        : handshakeError('UNAVAILABLE');
+    }
+    const who: SocketIdentity = {
+      userId: user.id,
+      organizationId: org.organizationId,
+      membershipId: org.membershipId,
+      principal: org.principal,
+    };
+    socket.data = {
+      ...who,
+      exp: typeof identity.claims.exp === 'number' ? identity.claims.exp : undefined,
+    };
+  }
+
+  private async onConnection(socket: Socket): Promise<void> {
+    const who = socket.data as SocketIdentity & { exp?: number };
+    await socket.join([
+      realtimeRooms.org(who.organizationId),
+      realtimeRooms.user(who.organizationId, who.userId),
+    ]);
+    await this.enforceSocketLimit(who, socket);
+
+    // End the socket when its token expires; the client reconnects with a fresh token.
+    const timers: NodeJS.Timeout[] = [];
+    if (who.exp !== undefined) {
+      const ms = Math.max(0, who.exp * 1000 - Date.now());
+      timers.push(setTimeout(() => socket.disconnect(true), Math.min(ms, 2 ** 31 - 1)).unref());
+    }
+    // Suspension or removal ends the socket within one interval.
+    timers.push(
+      setInterval(() => {
+        this.memberships
+          .loadActiveOrganization(who.userId, who.organizationId)
+          .catch((error: unknown) => {
+            if (error instanceof HttpException && error.getStatus() === 403)
+              socket.disconnect(true);
+          });
+      }, this.config.revalidateSeconds * 1000).unref(),
+    );
+    socket.on('disconnect', () => timers.forEach((t) => clearTimeout(t)));
+
+    socket.on('subscribe', (request: unknown, ack?: (r: SubscribeAck) => void) => {
+      void this.subscribe(socket, who, request, true).then((r) => ack?.(r));
+    });
+    socket.on('unsubscribe', (request: unknown, ack?: (r: SubscribeAck) => void) => {
+      void this.subscribe(socket, who, request, false).then((r) => ack?.(r));
+    });
+  }
+
+  private async enforceSocketLimit(who: SocketIdentity, current: Socket): Promise<void> {
+    const sockets = await this.io!.in(
+      realtimeRooms.user(who.organizationId, who.userId),
+    ).fetchSockets();
+    const extra = sockets.length - this.config.maxSocketsPerUser;
+    if (extra > 0) {
+      for (const s of sockets.filter((s) => s.id !== current.id).slice(0, extra))
+        s.disconnect(true);
+    }
+  }
+
+  private async subscribe(
+    socket: Socket,
+    who: SocketIdentity,
+    request: unknown,
+    join: boolean,
+  ): Promise<SubscribeAck> {
+    const r = request as { type?: unknown; id?: unknown } | null;
+    if (
+      typeof r !== 'object' ||
+      r === null ||
+      typeof r.type !== 'string' ||
+      !TYPE.test(r.type) ||
+      typeof r.id !== 'string' ||
+      !UUID.test(r.id)
+    ) {
+      return { ok: false, code: 'INVALID_REQUEST' };
+    }
+    // ALWAYS the socket's own organization: there is no way to ask for another one.
+    const room = realtimeRooms.resource(who.organizationId, r.type, r.id);
+    if (!join) {
+      await socket.leave(room);
+      return { ok: true };
+    }
+    const authorizer = this.authorizers.get(r.type);
+    if (!authorizer) return { ok: false, code: 'UNKNOWN_RESOURCE_TYPE' };
+    let org: ActiveOrganization;
+    try {
+      org = await this.memberships.loadActiveOrganization(who.userId, who.organizationId);
+    } catch {
+      socket.disconnect(true);
+      return { ok: false, code: 'UNAUTHENTICATED' };
+    }
+    let allowed = false;
+    try {
+      allowed = await authorizer({
+        userId: who.userId,
+        organizationId: who.organizationId,
+        membershipId: org.membershipId,
+        principal: org.principal,
+        type: r.type,
+        resourceId: r.id.toLowerCase(),
+      });
+    } catch (error) {
+      this.logger.warn(`authorizer for ${r.type} failed: ${(error as Error).message}`);
+    }
+    if (!allowed) return { ok: false, code: 'FORBIDDEN' };
+    await socket.join(room);
+    return { ok: true };
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.io?.close();
+  }
+}

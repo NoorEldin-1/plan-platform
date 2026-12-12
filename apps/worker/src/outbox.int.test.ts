@@ -353,12 +353,17 @@ describe('readiness and shutdown', () => {
     const ev = await h.invitationEvent(org);
     const slow = flakyTransport(h.smtp(), 0);
     const send = slow.send.bind(slow);
+    // "Claimed" (attempts >= 1) only means the dispatcher took the row; the job may still be queued. The stop must
+    // happen while the e-mail send is genuinely IN FLIGHT, so wait for the send itself to begin.
+    let sendStarted!: () => void;
+    const inFlight = new Promise<void>((resolve) => (sendStarted = resolve));
     slow.send = async (m) => {
+      sendStarted();
       await sleep(600);
       return send(m);
     };
     const rt = await h.start(h.config(), slow);
-    await h.waitForEvent(org, ev.id, (r) => r.attempts >= 1); // claimed, being delivered
+    await inFlight;
     await rt.stop();
     expect((await h.eventRow(org, ev.id))?.dispatchedAt).not.toBeNull();
     expect(await h.mailTo(ev.email)).toHaveLength(1);

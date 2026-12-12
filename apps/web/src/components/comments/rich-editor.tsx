@@ -1,0 +1,396 @@
+'use client';
+
+import Mention from '@tiptap/extension-mention';
+import Placeholder from '@tiptap/extension-placeholder';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '@plan/ui';
+import { safeHref, type RichDoc } from '@plan/validation';
+import type { MentionCandidate } from '../../lib/api/comments';
+
+/** The structural slice of Tiptap's suggestion props this component uses. */
+interface SuggestionLike {
+  items: MentionCandidate[];
+  command(item: { id: string; label: string }): void;
+  clientRect?: (() => DOMRect | null) | null;
+}
+
+interface MentionState {
+  items: MentionCandidate[];
+  index: number;
+  rect: { left: number; right: number; bottom: number } | null;
+  command: SuggestionLike['command'];
+}
+
+export interface RichEditorHandle {
+  clear(): void;
+  focus(): void;
+}
+
+export interface RichEditorProps {
+  label: string;
+  placeholder?: string;
+  initial?: RichDoc | null;
+  /** Looks up people for the @-picker (already limited to readers of the resource by the API). */
+  searchPeople(query: string): Promise<MentionCandidate[]>;
+  onChange?(state: { doc: RichDoc; empty: boolean }): void;
+  /** Ctrl/Cmd+Enter. */
+  onSubmit?(): void;
+  /** Escape (outside the mention picker). */
+  onCancel?(): void;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  /** Receives imperative helpers once the editor exists. */
+  handleRef?: { current: RichEditorHandle | null };
+}
+
+const isEmpty = (editor: Editor): boolean => {
+  if (editor.getText().trim().length > 0) return false;
+  let mention = false;
+  editor.state.doc.descendants((n) => {
+    if (n.type.name === 'mention') mention = true;
+    return !mention;
+  });
+  return !mention;
+};
+
+export function RichEditor({
+  label,
+  placeholder,
+  initial,
+  searchPeople,
+  onChange,
+  onSubmit,
+  onCancel,
+  autoFocus,
+  disabled,
+  handleRef,
+}: RichEditorProps) {
+  const t = useTranslations('comments.editor');
+  const uid = useId();
+  const [mention, setMention] = useState<MentionState | null>(null);
+  const mentionRef = useRef<MentionState | null>(null);
+  mentionRef.current = mention;
+  const callbacks = useRef({ onChange, onSubmit, onCancel, searchPeople });
+  callbacks.current = { onChange, onSubmit, onCancel, searchPeople };
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkValue, setLinkValue] = useState('');
+  const [linkError, setLinkError] = useState(false);
+  const linkInput = useRef<HTMLInputElement>(null);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
+    editable: !disabled,
+    autofocus: autoFocus ? 'end' : false,
+    content: initial ?? undefined,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        horizontalRule: false,
+        underline: false,
+        link: {
+          openOnClick: false,
+          autolink: false,
+          protocols: ['http', 'https', 'mailto'],
+          isAllowedUri: (url) => safeHref(url) !== undefined,
+          HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
+        },
+      }),
+      Placeholder.configure({ placeholder: placeholder ?? '' }),
+      Mention.configure({
+        HTMLAttributes: { class: 'x-mention' },
+        renderText: ({ node }) => `@${String(node.attrs.label ?? node.attrs.id)}`,
+        suggestion: {
+          char: '@',
+          items: async ({ query }: { query: string }) => callbacks.current.searchPeople(query),
+          render: () => ({
+            onStart: (props: SuggestionLike) =>
+              setMention({
+                items: props.items,
+                index: 0,
+                rect: props.clientRect?.() ?? null,
+                command: props.command,
+              }),
+            onUpdate: (props: SuggestionLike) =>
+              setMention({
+                items: props.items,
+                index: 0,
+                rect: props.clientRect?.() ?? null,
+                command: props.command,
+              }),
+            onKeyDown: ({ event }: { event: KeyboardEvent }) => {
+              const m = mentionRef.current;
+              if (!m) return false;
+              if (event.key === 'Escape') {
+                setMention(null);
+                return true;
+              }
+              if (m.items.length === 0) return false;
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                setMention({ ...m, index: (m.index + step + m.items.length) % m.items.length });
+                return true;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') {
+                const pick = m.items[m.index];
+                if (pick) m.command({ id: pick.userId, label: pick.displayName });
+                return true;
+              }
+              return false;
+            },
+            onExit: () => setMention(null),
+          }),
+        },
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': label,
+        class: 'x-editor cm-editor',
+        'data-testid': 'comment-editor',
+      },
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          callbacks.current.onSubmit?.();
+          return true;
+        }
+        if (event.key === 'Escape' && !mentionRef.current) {
+          callbacks.current.onCancel?.();
+          return false;
+        }
+        return false;
+      },
+    },
+    onUpdate: ({ editor: ed }) =>
+      callbacks.current.onChange?.({ doc: plainDoc(ed), empty: isEmpty(ed) }),
+  });
+
+  useEffect(() => {
+    editor?.setEditable(!disabled);
+  }, [editor, disabled]);
+
+  useEffect(() => {
+    if (!handleRef || !editor) return;
+    handleRef.current = {
+      clear: () => {
+        editor.commands.clearContent(true);
+        callbacks.current.onChange?.({ doc: plainDoc(editor), empty: true });
+      },
+      focus: () => editor.commands.focus('end'),
+    };
+    return () => {
+      handleRef.current = null;
+    };
+  }, [editor, handleRef]);
+
+  useEffect(() => {
+    if (linkOpen) linkInput.current?.focus();
+  }, [linkOpen]);
+
+  if (!editor) return <div className="x-richbox cm-box" aria-busy="true" />;
+
+  const btn = (
+    name: string,
+    labelText: string,
+    active: boolean,
+    run: () => void,
+    content: React.ReactNode,
+  ) => (
+    <button
+      type="button"
+      className="x-rbtn"
+      data-testid={`rt-${name}`}
+      aria-label={labelText}
+      title={labelText}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={run}
+    >
+      {content}
+    </button>
+  );
+  const chain = () => editor.chain().focus();
+
+  const applyLink = () => {
+    const href = safeHref(linkValue);
+    if (!href) {
+      setLinkError(true);
+      return;
+    }
+    chain().extendMarkRange('link').setLink({ href }).run();
+    setLinkOpen(false);
+    setLinkValue('');
+    setLinkError(false);
+  };
+
+  return (
+    <div className="x-richbox cm-box">
+      <div className="x-rbar" role="toolbar" aria-label={t('toolbar')} aria-controls={uid}>
+        {btn(
+          'bold',
+          t('bold'),
+          editor.isActive('bold'),
+          () => chain().toggleBold().run(),
+          <b>B</b>,
+        )}
+        {btn(
+          'italic',
+          t('italic'),
+          editor.isActive('italic'),
+          () => chain().toggleItalic().run(),
+          <i>I</i>,
+        )}
+        {btn(
+          'strike',
+          t('strike'),
+          editor.isActive('strike'),
+          () => chain().toggleStrike().run(),
+          <s>S</s>,
+        )}
+        {btn(
+          'code',
+          t('code'),
+          editor.isActive('code'),
+          () => chain().toggleCode().run(),
+          <span aria-hidden="true">{'</>'}</span>,
+        )}
+        {btn(
+          'bullet',
+          t('bulletList'),
+          editor.isActive('bulletList'),
+          () => chain().toggleBulletList().run(),
+          <Icon name="list" size={16} />,
+        )}
+        {btn(
+          'ordered',
+          t('orderedList'),
+          editor.isActive('orderedList'),
+          () => chain().toggleOrderedList().run(),
+          <span aria-hidden="true">1.</span>,
+        )}
+        {btn(
+          'quote',
+          t('quote'),
+          editor.isActive('blockquote'),
+          () => chain().toggleBlockquote().run(),
+          <span aria-hidden="true">&ldquo;</span>,
+        )}
+        {btn(
+          'link',
+          t('link'),
+          editor.isActive('link') || linkOpen,
+          () => {
+            if (editor.isActive('link')) chain().unsetLink().run();
+            else setLinkOpen((v) => !v);
+          },
+          <Icon name="link" size={16} />,
+        )}
+        {btn(
+          'mention',
+          t('mention'),
+          false,
+          () => chain().insertContent('@').run(),
+          <span aria-hidden="true">@</span>,
+        )}
+      </div>
+      {linkOpen ? (
+        <form
+          className="x-linkform cm-linkform"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyLink();
+          }}
+        >
+          <input
+            ref={linkInput}
+            className="input"
+            type="url"
+            inputMode="url"
+            dir="ltr"
+            value={linkValue}
+            placeholder="https://"
+            aria-label={t('linkUrl')}
+            aria-invalid={linkError}
+            aria-describedby={linkError ? `${uid}-link-err` : undefined}
+            onChange={(e) => {
+              setLinkValue(e.target.value);
+              setLinkError(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setLinkOpen(false);
+                editor.commands.focus();
+              }
+            }}
+          />
+          {linkError ? (
+            <span id={`${uid}-link-err`} className="field-error" role="alert">
+              {t('linkInvalid')}
+            </span>
+          ) : null}
+          <button type="submit" className="btn btn-sm">
+            {t('linkApply')}
+          </button>
+        </form>
+      ) : null}
+      <div id={uid}>
+        <EditorContent editor={editor} />
+      </div>
+      <div className="sr-only" role="status" aria-live="polite">
+        {mention ? t('mentionCount', { count: mention.items.length }) : ''}
+      </div>
+      {mention ? (
+        <ul
+          className="cm-mention-list"
+          role="listbox"
+          aria-label={t('mentionList')}
+          data-testid="mention-list"
+          style={
+            mention.rect
+              ? {
+                  position: 'fixed',
+                  insetInlineStart: mention.rect.left,
+                  top: mention.rect.bottom + 4,
+                }
+              : undefined
+          }
+        >
+          {mention.items.length === 0 ? (
+            <li className="cm-mention-empty muted">{t('mentionNone')}</li>
+          ) : (
+            mention.items.map((p, i) => (
+              <li
+                key={p.userId}
+                id={`${uid}-m-${i}`}
+                role="option"
+                aria-selected={i === mention.index}
+                className={i === mention.index ? 'cm-mention-opt is-active' : 'cm-mention-opt'}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  mention.command({ id: p.userId, label: p.displayName });
+                }}
+              >
+                {p.displayName}
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * ProseMirror attrs can be null-prototype objects, which React server actions refuse to serialize (they arrive as
+ * opaque temporary references). A JSON round trip yields plain objects.
+ */
+function plainDoc(editor: Editor): RichDoc {
+  return JSON.parse(JSON.stringify(editor.getJSON())) as RichDoc;
+}

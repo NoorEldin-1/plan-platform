@@ -3,3 +3,11 @@ export {
   createInvitationEmailHandler,
   type InvitationEmailHandlerDeps,
 } from './invitation-email.js';
+export {
+  createNotificationHandler,
+  describeDeliveryError,
+  isPermanentMailError,
+  type NotificationDto,
+  type NotificationHandlerDeps,
+} from './notification.js';
+export { FILE_SCAN_EVENT, createFileScanHandler, type FileScanHandlerDeps } from './file-scan.js';

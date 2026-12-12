@@ -1,0 +1,572 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
+import type { Permission } from '@plan/permissions';
+import {
+  BUILTIN_TEMPLATES,
+  availableTransitions,
+  canTransition,
+  deliveryBlockers,
+  expandTemplate,
+  permissionForTransition,
+  templateDefinition,
+  type CreateProjectInput,
+  type ExpandedPlan,
+  type ProjectListQuery,
+  type TransitionProjectInput,
+  type UpdateProjectInput,
+} from '@plan/validation';
+import { projectTaskProgress } from '../tasks/tasks.progress.js';
+import { DB } from '../../database/database.module.js';
+import type { Actor } from '../organizations/actor.js';
+import { recordChange } from '../organizations/audit.js';
+import { authorize } from '../organizations/authz.js';
+import { notFound, staleVersion } from '../organizations/errors.js';
+import {
+  afterCursor,
+  decodeCursor,
+  encodeCursor,
+  ORDER,
+  toPage,
+  type Page,
+} from '../organizations/pagination.js';
+import {
+  canReadProject,
+  placementResource,
+  projectResource,
+  type ProjectAccessRow,
+} from './projects.access.js';
+import {
+  PROJECT_LIST_INCLUDE,
+  day,
+  toDetailDto,
+  toProjectDto,
+  type ProjectDetailDto,
+  type ProjectDto,
+} from './projects.dto.js';
+import {
+  codeTaken,
+  gatesNotMet,
+  illegalTransition,
+  invalidField,
+  isArchivedViolation,
+  isUniqueViolation,
+  projectArchived,
+  referenceInvalid,
+} from './projects.errors.js';
+
+const DETAIL_INCLUDE = {
+  ...PROJECT_LIST_INCLUDE,
+  members: { include: { membership: { include: { user: true } } } },
+  phases: true,
+  milestones: true,
+  deliverables: true,
+} as const;
+
+export type ProjectDetailRow = Prisma.ProjectGetPayload<{ include: typeof DETAIL_INCLUDE }>;
+
+const SCAN_BATCH = 100;
+const SCAN_MAX_BATCHES = 20;
+
+/**
+ * Projects core (task 2.1). Every method runs in the caller's tenant transaction (RLS) and re-checks
+ * authorization against the project's own ancestry (workspace > department > project).
+ *
+ * Interfaces for other tasks: `loadReadable` / `loadWritable` resolve a project id to a row the caller may
+ * see / change (404 / 403 / 409 PROJECT_ARCHIVED otherwise); the database function
+ * `plan_assert_project_writable(org, project)` is the matching trigger-level guard for new project-owned tables.
+ */
+@Injectable()
+export class ProjectsService {
+  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+
+  /** Runs `fn` in the tenant transaction and turns the archive trigger's error into the API error. */
+  async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
+    } catch (e) {
+      if (isArchivedViolation(e)) throw projectArchived();
+      throw e;
+    }
+  }
+
+  /** 404 when the project does not exist, belongs to another organization, or the caller may not see it. */
+  async loadReadable(tx: Tx, actor: Actor, id: string): Promise<ProjectDetailRow> {
+    const row = await tx.project.findFirst({
+      where: { id, organizationId: actor.organizationId },
+      include: DETAIL_INCLUDE,
+    });
+    if (!row) throw notFound('Project');
+    const isMember = row.members.some((m) => m.membershipId === actor.membershipId);
+    if (!canReadProject(actor.principal, row, isMember)) throw notFound('Project');
+    return row;
+  }
+
+  /** Readable (404), then `permission` on the project (403), then not archived (409 unless allowed). */
+  async loadWritable(
+    tx: Tx,
+    actor: Actor,
+    id: string,
+    permission: Permission,
+    options: { allowArchived?: boolean } = {},
+  ): Promise<ProjectDetailRow> {
+    const row = await this.loadReadable(tx, actor, id);
+    authorize(actor.principal, permission, projectResource(row));
+    if (row.status === 'archived' && !options.allowArchived) throw projectArchived();
+    return row;
+  }
+
+  // ---- reads -------------------------------------------------------------------------------------
+
+  async list(actor: Actor, query: ProjectListQuery): Promise<Page<ProjectDto>> {
+    const cursor = decodeCursor(query.cursor);
+    return this.run(actor, async (tx) => {
+      const where = (
+        after: { createdAt: Date; id: string } | undefined,
+      ): Prisma.ProjectWhereInput => ({
+        organizationId: actor.organizationId,
+        ...(query.status === 'all'
+          ? {}
+          : query.status
+            ? { status: query.status }
+            : { status: { not: 'archived' as const } }),
+        ...(query.ownerMembershipId ? { ownerMembershipId: query.ownerMembershipId } : {}),
+        ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+        ...(query.q
+          ? {
+              OR: [
+                { title: { contains: query.q, mode: 'insensitive' as const } },
+                { titleAr: { contains: query.q, mode: 'insensitive' as const } },
+                { code: { contains: query.q, mode: 'insensitive' as const } },
+                { clientReference: { contains: query.q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+        ...afterCursor(after),
+      });
+
+      // Visibility depends on grants + membership, so rows are filtered after the read; scan in batches until
+      // a full page (plus one, to know whether more follows) has been collected.
+      const visible: Awaited<ReturnType<typeof this.listBatch>> = [];
+      let scanned = cursor;
+      let exhausted = false;
+      for (let i = 0; i < SCAN_MAX_BATCHES && visible.length <= query.limit && !exhausted; i++) {
+        const rows = await this.listBatch(tx, actor, where(scanned));
+        for (const row of rows) {
+          scanned = { createdAt: row.createdAt, id: row.id };
+          const isMember = row.members.length > 0;
+          if (canReadProject(actor.principal, row, isMember)) visible.push(row);
+          if (visible.length > query.limit) break;
+        }
+        exhausted = rows.length < SCAN_BATCH;
+      }
+      const page = toPage(visible, query.limit);
+      const stoppedEarly = visible.length <= query.limit && !exhausted;
+      return {
+        items: page.items.map((r) => toProjectDto(r, actor.principal)),
+        nextCursor: page.nextCursor ?? (stoppedEarly && scanned ? encodeCursor(scanned) : null),
+      };
+    });
+  }
+
+  private listBatch(tx: Tx, actor: Actor, where: Prisma.ProjectWhereInput) {
+    return tx.project.findMany({
+      where,
+      orderBy: ORDER,
+      take: SCAN_BATCH,
+      include: {
+        ...PROJECT_LIST_INCLUDE,
+        members: { where: { membershipId: actor.membershipId }, select: { id: true } },
+      },
+    });
+  }
+
+  async get(actor: Actor, id: string): Promise<ProjectDetailDto> {
+    return this.run(actor, async (tx) => this.detail(tx, actor, id));
+  }
+
+  // ---- create ------------------------------------------------------------------------------------
+
+  async create(actor: Actor, input: CreateProjectInput): Promise<ProjectDetailDto> {
+    authorize(
+      actor.principal,
+      'project.create',
+      placementResource(actor.organizationId, input.workspaceId, input.departmentId),
+    );
+    try {
+      return await this.run(actor, async (tx) => {
+        await this.assertPlacement(tx, actor, input.workspaceId, input.departmentId);
+        const memberIds = [
+          input.ownerMembershipId,
+          ...(input.members ?? []).map((m) => m.membershipId),
+        ];
+        await this.assertActiveMembers(tx, actor, memberIds, input.ownerMembershipId);
+        const plan = await this.resolvePlan(tx, actor, input);
+
+        const taken = await tx.project.findFirst({
+          where: { organizationId: actor.organizationId, code: input.code },
+          select: { id: true },
+        });
+        if (taken) throw codeTaken(input.code);
+
+        const created = await tx.project.create({
+          data: {
+            organizationId: actor.organizationId,
+            code: input.code,
+            title: input.title,
+            titleAr: input.titleAr ?? null,
+            ownerMembershipId: input.ownerMembershipId,
+            workspaceId: input.workspaceId ?? null,
+            departmentId: input.departmentId ?? null,
+            clientReference: input.clientReference ?? null,
+            objective: input.objective ?? null,
+            scope: input.scope ?? null,
+            startDate: new Date(input.startDate),
+            targetDate: new Date(input.targetDate),
+            visibility: input.visibility,
+            budget: input.budget ?? null,
+            currency: input.currency ?? null,
+            createdFromTemplate: input.templateKey ?? input.templateId ?? null,
+            createdByMembershipId: actor.membershipId,
+          },
+        });
+
+        const org = actor.organizationId;
+        const others = (input.members ?? []).filter(
+          (m) => m.membershipId !== input.ownerMembershipId,
+        );
+        await tx.projectMember.createMany({
+          data: [
+            {
+              organizationId: org,
+              projectId: created.id,
+              membershipId: input.ownerMembershipId,
+              role: 'manager' as const,
+            },
+            ...others.map((m) => ({
+              organizationId: org,
+              projectId: created.id,
+              membershipId: m.membershipId,
+              role: m.role,
+            })),
+          ],
+        });
+        const phases = await Promise.all(
+          plan.phases.map((p, position) =>
+            tx.projectPhase.create({
+              data: {
+                organizationId: org,
+                projectId: created.id,
+                name: p.name,
+                nameAr: p.nameAr ?? null,
+                position,
+              },
+            }),
+          ),
+        );
+        for (const m of plan.milestones) {
+          await tx.milestone.create({
+            data: {
+              organizationId: org,
+              projectId: created.id,
+              phaseId: m.phaseIndex !== undefined ? (phases[m.phaseIndex]?.id ?? null) : null,
+              name: m.name,
+              nameAr: m.nameAr ?? null,
+              dueDate: new Date(m.dueDate),
+            },
+          });
+        }
+        if (plan.deliverables.length) {
+          await tx.deliverable.createMany({
+            data: plan.deliverables.map((d) => ({
+              organizationId: org,
+              projectId: created.id,
+              name: d.name,
+              nameAr: d.nameAr ?? null,
+              required: d.required,
+            })),
+          });
+        }
+
+        await recordChange(tx, actor, {
+          operation: 'project.create',
+          resourceType: 'project',
+          resourceId: created.id,
+          summary: {
+            after: {
+              code: created.code,
+              title: created.title,
+              ownerMembershipId: created.ownerMembershipId,
+              departmentId: created.departmentId,
+              visibility: created.visibility,
+              template: created.createdFromTemplate,
+              phases: plan.phases.length,
+              milestones: plan.milestones.length,
+              deliverables: plan.deliverables.length,
+            },
+          },
+          eventType: 'project.created',
+        });
+        return this.detail(tx, actor, created.id);
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw codeTaken(input.code);
+      throw e;
+    }
+  }
+
+  private async resolvePlan(
+    tx: Tx,
+    actor: Actor,
+    input: CreateProjectInput,
+  ): Promise<ExpandedPlan> {
+    let fromTemplate: ExpandedPlan = { phases: [], milestones: [], deliverables: [] };
+    if (input.templateKey !== undefined) {
+      const t = BUILTIN_TEMPLATES.find((b) => b.key === input.templateKey);
+      if (!t) throw referenceInvalid('templateKey', 'Unknown template');
+      fromTemplate = expandTemplate(t.definition, input.startDate, input.targetDate);
+    } else if (input.templateId !== undefined) {
+      const row = await tx.projectTemplate.findFirst({
+        where: { id: input.templateId, organizationId: actor.organizationId },
+      });
+      if (!row) throw referenceInvalid('templateId', 'The template does not exist');
+      const parsed = templateDefinition.safeParse(row.definition);
+      if (!parsed.success)
+        throw referenceInvalid('templateId', 'The template definition is damaged');
+      fromTemplate = expandTemplate(parsed.data, input.startDate, input.targetDate);
+    }
+    return {
+      phases: input.phases ?? fromTemplate.phases,
+      milestones: input.milestones ?? fromTemplate.milestones,
+      deliverables: input.deliverables ?? fromTemplate.deliverables,
+    };
+  }
+
+  private async assertPlacement(
+    tx: Tx,
+    actor: Actor,
+    workspaceId: string | null | undefined,
+    departmentId: string | null | undefined,
+  ): Promise<void> {
+    if (workspaceId) {
+      const ws = await tx.workspace.findFirst({
+        where: { id: workspaceId, organizationId: actor.organizationId, status: 'active' },
+        select: { id: true },
+      });
+      if (!ws) throw referenceInvalid('workspaceId', 'The workspace does not exist');
+    }
+    if (departmentId) {
+      const d = await tx.department.findFirst({
+        where: { id: departmentId, organizationId: actor.organizationId },
+        select: { id: true },
+      });
+      if (!d) throw referenceInvalid('departmentId', 'The department does not exist');
+    }
+  }
+
+  /** Every listed membership must be an ACTIVE member of this organization (foreign ids look like missing ones). */
+  async assertActiveMembers(
+    tx: Tx,
+    actor: Actor,
+    ids: readonly string[],
+    ownerId?: string,
+  ): Promise<void> {
+    const unique = [...new Set(ids)];
+    const found = await tx.membership.findMany({
+      where: { id: { in: unique }, organizationId: actor.organizationId, status: 'active' },
+      select: { id: true },
+    });
+    const have = new Set(found.map((m) => m.id));
+    for (const id of unique) {
+      if (!have.has(id)) {
+        throw referenceInvalid(
+          id === ownerId ? 'ownerMembershipId' : 'members',
+          id === ownerId
+            ? 'The owner must be an active member'
+            : 'Every project member must be an active member',
+        );
+      }
+    }
+  }
+
+  // ---- update ------------------------------------------------------------------------------------
+
+  async update(actor: Actor, id: string, input: UpdateProjectInput): Promise<ProjectDetailDto> {
+    return this.run(actor, async (tx) => {
+      const before = await this.loadWritable(tx, actor, id, 'project.update');
+      if (input.departmentId !== undefined && input.departmentId !== before.departmentId) {
+        authorize(
+          actor.principal,
+          'project.update',
+          placementResource(
+            actor.organizationId,
+            input.workspaceId ?? before.workspaceId,
+            input.departmentId,
+          ),
+        );
+      }
+      if (input.workspaceId !== undefined && input.workspaceId !== before.workspaceId) {
+        authorize(
+          actor.principal,
+          'project.update',
+          placementResource(
+            actor.organizationId,
+            input.workspaceId,
+            input.departmentId ?? before.departmentId,
+          ),
+        );
+      }
+      if (before.version !== input.expectedVersion) throw staleVersion('Project');
+
+      const startDate = input.startDate ?? day(before.startDate);
+      const targetDate = input.targetDate ?? day(before.targetDate);
+      if (targetDate < startDate) {
+        throw invalidField('targetDate', 'target date must be on or after the start date');
+      }
+      const budget =
+        input.budget !== undefined ? input.budget : (before.budget?.toFixed(2) ?? null);
+      const currency = input.currency !== undefined ? input.currency : before.currency;
+      if ((budget === null) !== (currency === null)) {
+        throw invalidField('currency', 'budget and currency must be set (or cleared) together');
+      }
+      await this.assertPlacement(
+        tx,
+        actor,
+        input.workspaceId !== before.workspaceId ? input.workspaceId : undefined,
+        input.departmentId !== before.departmentId ? input.departmentId : undefined,
+      );
+
+      const { expectedVersion, ...changes } = input;
+      const data: Prisma.ProjectUncheckedUpdateManyInput = {
+        ...(changes.title !== undefined ? { title: changes.title } : {}),
+        ...(changes.titleAr !== undefined ? { titleAr: changes.titleAr } : {}),
+        ...(changes.workspaceId !== undefined ? { workspaceId: changes.workspaceId } : {}),
+        ...(changes.departmentId !== undefined ? { departmentId: changes.departmentId } : {}),
+        ...(changes.clientReference !== undefined
+          ? { clientReference: changes.clientReference }
+          : {}),
+        ...(changes.objective !== undefined ? { objective: changes.objective } : {}),
+        ...(changes.scope !== undefined ? { scope: changes.scope } : {}),
+        ...(changes.startDate !== undefined ? { startDate: new Date(changes.startDate) } : {}),
+        ...(changes.targetDate !== undefined ? { targetDate: new Date(changes.targetDate) } : {}),
+        ...(changes.visibility !== undefined ? { visibility: changes.visibility } : {}),
+        ...(changes.budget !== undefined ? { budget: changes.budget } : {}),
+        ...(changes.currency !== undefined ? { currency: changes.currency } : {}),
+      };
+      const result = await tx.project.updateMany({
+        where: {
+          id,
+          organizationId: actor.organizationId,
+          version: expectedVersion,
+          status: before.status,
+        },
+        data: { ...data, version: { increment: 1 }, updatedAt: new Date() },
+      });
+      if (result.count === 0) throw staleVersion('Project');
+
+      const changed = Object.keys(changes).filter(
+        (k) => (changes as Record<string, unknown>)[k] !== undefined,
+      );
+      await recordChange(tx, actor, {
+        operation: 'project.update',
+        resourceType: 'project',
+        resourceId: id,
+        summary: {
+          fields: changed,
+          before: Object.fromEntries(
+            changed.map((k) => [k, serial((before as Record<string, unknown>)[k])]),
+          ),
+          after: Object.fromEntries(
+            changed.map((k) => [k, serial((changes as Record<string, unknown>)[k])]),
+          ),
+        } as Prisma.InputJsonValue,
+        eventType: 'project.updated',
+      });
+      return this.detail(tx, actor, id);
+    });
+  }
+
+  // ---- lifecycle ---------------------------------------------------------------------------------
+
+  async transition(
+    actor: Actor,
+    id: string,
+    input: TransitionProjectInput,
+  ): Promise<ProjectDetailDto> {
+    return this.run(actor, async (tx) => {
+      const before = await this.loadReadable(tx, actor, id);
+      const from = before.status;
+      const to = input.to;
+      authorize(actor.principal, permissionForTransition(from, to), projectResource(before));
+      if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) {
+        throw staleVersion('Project');
+      }
+      if (!canTransition(from, to)) throw illegalTransition(from, to, availableTransitions(from));
+      if (to === 'delivered') {
+        const [requiredPending, optionalPending] = await Promise.all([
+          tx.deliverable.count({
+            where: {
+              projectId: id,
+              organizationId: actor.organizationId,
+              required: true,
+              status: 'pending',
+            },
+          }),
+          tx.deliverable.count({
+            where: {
+              projectId: id,
+              organizationId: actor.organizationId,
+              required: false,
+              status: 'pending',
+            },
+          }),
+        ]);
+        const blockers = deliveryBlockers({ requiredPending, optionalPending });
+        if (blockers.length) throw gatesNotMet(blockers);
+      }
+      const result = await tx.project.updateMany({
+        where: { id, organizationId: actor.organizationId, status: from, version: before.version },
+        data: {
+          status: to,
+          archivedAt: to === 'archived' ? new Date() : null,
+          version: { increment: 1 },
+          updatedAt: new Date(),
+        },
+      });
+      if (result.count === 0) throw staleVersion('Project');
+      await recordChange(tx, actor, {
+        operation: `project.${to === 'archived' ? 'archive' : from === 'archived' ? 'restore' : 'transition'}`,
+        resourceType: 'project',
+        resourceId: id,
+        summary: {
+          before: { status: from },
+          after: { status: to },
+          ...(input.reason ? { reason: input.reason } : {}),
+        },
+        eventType: 'project.status_changed',
+        payload: { from, to, ...(input.reason ? { reason: input.reason } : {}) },
+      });
+      return this.detail(tx, actor, id);
+    });
+  }
+
+  /** Detail DTO for a project the caller may read (used by the item endpoints after a change). */
+  async detail(tx: Tx, actor: Actor, id: string): Promise<ProjectDetailDto> {
+    const row = await this.loadReadable(tx, actor, id);
+    return {
+      ...toDetailDto(row, actor.principal),
+      // Progress follows the tasks (task 2.2): completed leaf tasks / eligible leaf tasks.
+      progress: await projectTaskProgress(tx, row.organizationId, row.id),
+    };
+  }
+}
+
+/** JSON-safe value for audit summaries (dates and decimals become strings). */
+function serial(v: unknown): Prisma.InputJsonValue | null {
+  if (v === undefined || v === null) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'object' && v !== null && 'toFixed' in v)
+    return (v as { toFixed(n: number): string }).toFixed(2);
+  return v as Prisma.InputJsonValue;
+}
+
+export type { ProjectAccessRow };

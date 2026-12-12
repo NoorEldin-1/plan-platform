@@ -1,0 +1,121 @@
+/* Ported from design/reference/parts/20-home.css (notifications, prefix hm-). */
+@layer components {
+  .hm-nlist {
+    padding: 8px 16px;
+  }
+  .hm-ng {
+    padding: 14px 4px 6px;
+  }
+  .hm-note-i {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--r);
+    padding: 4px 0;
+  }
+  .hm-note-i:last-child {
+    border-bottom: 0;
+  }
+  .hm-ni-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 6px;
+    border-radius: var(--r);
+    text-align: start;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .hm-ni-main:hover {
+    background: var(--surface-2);
+  }
+  .hm-ni-t {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .hm-note-i.unread .hm-ni-t > span:first-child {
+    font-weight: 600;
+  }
+  .hm-unread {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--brand);
+    flex: none;
+  }
+  .hm-dot {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    background: var(--gray-bg);
+    color: var(--gray);
+  }
+  .hm-dot.blue {
+    background: var(--blue-bg);
+    color: var(--blue);
+  }
+  .hm-dot.violet {
+    background: var(--violet-bg);
+    color: var(--violet);
+  }
+  .hm-dot.teal {
+    background: var(--teal-bg);
+    color: var(--teal);
+  }
+  .hm-dot.amber {
+    background: var(--amber-bg);
+    color: var(--amber);
+  }
+  .hm-dot.red {
+    background: var(--red-bg);
+    color: var(--red);
+  }
+  .hm-dot.green {
+    background: var(--green-bg);
+    color: var(--green);
+  }
+  .hm-prefs th.c,
+  .hm-prefs td.c {
+    text-align: center;
+    width: 120px;
+  }
+  .hm-prefs td:first-child {
+    min-width: 220px;
+  }
+  .hm-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-sm);
+  }
+  .hm-live i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .hm-live.on i {
+    background: var(--green);
+  }
+  @media (max-width: 560px) {
+    .hm-note-i {
+      flex-wrap: wrap;
+    }
+    .hm-note-i > .btn {
+      margin-inline-start: 50px;
+    }
+  }
+}

@@ -16,3 +16,10 @@ Validate migrations in staging, back up before production changes, deploy compat
 
 ## Operations
 Health/readiness probes (`/health`, `/ready`), alerts (errors, queue age, stalled publish jobs, token failures, backup age), correlated logs, backups of DB, object storage metadata, and identity state. RTO/RPO to be agreed (R8). Server and domain are pending (R1).
+
+## File storage and virus scanning (task 2.7)
+
+- Object storage: private bucket (no public ACL). Set `S3_ENDPOINT`, `S3_BUCKET`, credentials and `S3_PUBLIC_ENDPOINT` (the https origin browsers use).
+- **Bucket CORS (required):** browsers upload with a presigned PUT directly to the bucket. Allow exactly the web origin(s), methods `PUT, GET, HEAD`, allowed headers `*`, expose `ETag`. Apply with your provider, or `node infrastructure/seaweedfs/configure-cors.mjs https://app.example.com`. Never use `*` as the origin in production.
+- ClamAV: a clamd reachable at `CLAMAV_HOST`:`CLAMAV_PORT` with signature updates enabled (freshclam). The worker refuses to start in production without storage and scanner settings; files stay unusable while the scanner is down (fail closed).
+- Limits: `UPLOAD_MAX_BYTES` (max 100 MB), `UPLOAD_ALLOWED_MIME_TYPES` (only types whose content can be verified).

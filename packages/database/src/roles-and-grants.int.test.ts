@@ -138,7 +138,9 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       const ps = rows.filter((r) => r.tablename === t);
       expect(ps.length, t).toBeGreaterThan(0);
     }
-    for (const p of rows.filter((r) => r.policyname !== 'outbox_dispatcher')) {
+    for (const p of rows.filter(
+      (r) => !['outbox_dispatcher', 'approval_timers_scan'].includes(r.policyname),
+    )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
       expect(expr, `${p.tablename}.${p.policyname}`).toMatch(
         /current_setting\('app\.(org_id|user_id|invite_token_hash)'::text, true\)/,
@@ -153,6 +155,19 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(`${dispatcher[0].qual} ${dispatcher[0].with_check}`).toMatch(
       /current_setting\('app\.outbox_dispatch'::text, true\) = 'on'::text/,
     );
+  });
+
+  it('approval_timers_scan: SELECT-only, plan_migrator-only, open only while the timer discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'approval_timers_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['approval_request_steps', 'SELECT', '{plan_migrator}'],
+      ['approval_requests', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows) {
+      expect(r.qual).toMatch(/current_setting\('app\.approval_timers'::text, true\) = 'on'::text/);
+    }
   });
 
   it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
@@ -308,6 +323,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     const got = Object.fromEntries(rows.map((r) => [r.t, dml(r)]));
     expect(got).toEqual({
       _prisma_migrations: '----',
+      approval_templates: 'SIU-',
+      approval_template_versions: 'SI--',
+      approval_requests: 'SIU-',
+      approval_request_steps: 'SIU-',
+      approval_step_approvers: 'SIU-',
+      approval_decisions: 'SI--',
+      approval_delegations: 'SIU-',
       users: 'SIU-',
       permissions: 'S---',
       organizations: 'SIU-',
@@ -321,7 +343,26 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       invitations: 'SIUD',
       audit_logs: 'SI--',
       outbox_events: 'SIUD',
+      projects: 'SIU-',
+      project_members: 'SIUD',
+      project_phases: 'SIUD',
+      milestones: 'SIUD',
+      deliverables: 'SIUD',
+      project_templates: 'SIUD',
       idempotency_keys: 'SIUD',
+      project_task_counters: 'SIU-',
+      tasks: 'SIU-',
+      task_checklist_items: 'SIUD',
+      task_assignees: 'SI-D',
+      custom_field_definitions: 'SIU-',
+      notifications: 'S---',
+      notification_preferences: 'SIUD',
+      notification_deliveries: 'S---',
+      comments: 'SI--',
+      comment_revisions: 'SI--',
+      comment_mentions: 'SI--',
+      files: 'SI--',
+      deliverable_versions: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -347,6 +388,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     const got = Object.fromEntries(rows.map((r) => [r.t, dml(r)]));
     expect(got).toEqual({
       _prisma_migrations: '----',
+      approval_templates: '----',
+      approval_template_versions: '----',
+      approval_requests: 'S---',
+      approval_request_steps: 'S---',
+      approval_step_approvers: 'SI--',
+      approval_decisions: 'S---',
+      approval_delegations: '----',
       users: '----',
       permissions: '----',
       organizations: '----',
@@ -359,14 +407,68 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       membership_role_grants: '----',
       invitations: '----',
       audit_logs: '----',
+      projects: '----',
+      project_task_counters: '----',
+      tasks: '----',
+      task_checklist_items: '----',
+      task_assignees: '----',
+      custom_field_definitions: '----',
+      project_members: '----',
+      project_phases: '----',
+      milestones: '----',
+      deliverables: '----',
+      project_templates: '----',
       outbox_events: 'S-U-',
       idempotency_keys: 'SIUD',
+      notifications: 'SI--',
+      notification_preferences: 'S---',
+      notification_deliveries: 'SIU-',
+      comments: '----',
+      comment_revisions: '----',
+      comment_mentions: '----',
+      files: 'S---',
+      deliverable_versions: '----',
     });
+    // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
       expect(r.r, `${r.t} REFERENCES`).toBe(false);
       expect(r.tg, `${r.t} TRIGGER`).toBe(false);
     }
+  });
+
+  it('plan_worker column-level privileges for the approval timers (the narrowest that fire reminders and escalations)', async () => {
+    const { rows } = await su.query(
+      `SELECT c.table_name AS t, c.column_name AS col,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS u,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'SELECT') AS s
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public'
+          AND c.table_name IN ('approval_requests', 'approval_request_steps', 'memberships', 'roles', 'membership_role_grants', 'departments')`,
+    );
+    const cols = (table: string, key: 'u' | 's') =>
+      rows
+        .filter((r) => r.t === table && r[key])
+        .map((r) => r.col as string)
+        .sort();
+    expect(cols('approval_requests', 'u')).toEqual(['updated_at', 'version']);
+    expect(cols('approval_request_steps', 'u')).toEqual(['escalated_at', 'reminded_at']);
+    expect(cols('memberships', 's')).toEqual(
+      ['department_id', 'id', 'organization_id', 'reports_to_membership_id', 'status'].sort(),
+    );
+    expect(cols('roles', 's')).toEqual(['id', 'key', 'organization_id']);
+    expect(cols('membership_role_grants', 's')).toEqual(
+      [
+        'id',
+        'membership_id',
+        'organization_id',
+        'revoked_at',
+        'role_id',
+        'scope_id',
+        'scope_type',
+      ].sort(),
+    );
+    expect(cols('departments', 's')).toEqual(['id', 'manager_membership_id', 'organization_id']);
   });
 
   it('function privileges: plan_outbox_claim belongs to plan_worker alone, the trigger function to nobody', async () => {
@@ -378,8 +480,18 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_approval_request_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_approval_timer_emit', app: false, worker: true, public_: false },
+      { proname: 'plan_approval_timers_due', app: false, worker: true, public_: false },
+      { proname: 'plan_assert_project_writable', app: true, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
+      { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
+      { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_task_guard', app: false, worker: false, public_: false },
     ]);
   });
 
@@ -490,7 +602,9 @@ describe('integrity constraints', () => {
       );
     expect(code(await mk('organization', randomUUID()))).toBe('23514');
     expect(code(await mk('project', null))).toBe('23514');
-    const ok = await mk('project', randomUUID());
+    // project scopes must point at a real project (trigger, see projects.int.test.ts); resource scopes are polymorphic
+    expect(code(await mk('project', randomUUID()))).toBe('23503');
+    const ok = await mk('resource', randomUUID());
     expect(isError(ok) ? String(ok.error) : 'ok').toBe('ok');
   });
 

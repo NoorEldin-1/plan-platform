@@ -34,3 +34,11 @@ UUID PKs; `organization_id` on all tenant rows; organization-aware composite FKs
 - API errors: `{ error: { code, message, details?, correlationId } }`.
 - Ports: web 3000, api 4000, worker health 4100.
 - Local substitutes: Mailpit, mock social provider, mock LLM gateway, local Keycloak, local S3.
+
+## Notifications and realtime
+- A feature calls `NotificationsService.notify(tx, ctx, input)` inside its own transaction. That writes one `notification.requested` outbox event carrying the resolved recipients (active members only, with email and locale).
+- The worker handler, per recipient and under that recipient's tenant context: applies preferences, inserts the in-app notification (unique on organization, recipient, dedup key), publishes `notification.created` on Valkey (`plan:realtime`), then sends the email.
+- Email idempotency: the `notification_deliveries` row (unique on organization, recipient, dedup key, channel) is the claim. It is written as `pending` before the send, so two workers never send the same email. A `failed` row is re-claimed by the retry; a `pending` row whose worker died is re-claimed after 5 minutes.
+- Send-then-crash guard: SMTP cannot be exactly-once, so if a worker dies after the relay accepted a message but before the row says `sent`, the re-claimed attempt resends. To make that repeat recognisable, each (organization, recipient, dedup key) has one deterministic `Message-ID` (`<notification.<sha256>@plan.local>`). It is stored in `notification_deliveries.message_id` as part of the claim, before sending, and every retry sends the same value. Relays and mail clients that deduplicate on Message-ID drop the repeat; others show at most one extra copy in this narrow window.
+- SMTP 5xx replies are permanent (recorded `failed`, not retried); anything else is transient (the event is retried with backoff, and a `failed` delivery row stays visible to organization admins when retries run out).
+- Realtime: Socket.IO at `/realtime`, handshake `auth: { token, orgId }` verified with the same OIDC verifier and membership check as the REST API. A socket belongs to exactly one organization; clients never name rooms, and resource subscriptions go through the deny-by-default `ResourceAuthorizers` registry.

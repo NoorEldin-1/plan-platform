@@ -1,15 +1,30 @@
 import { createDb, type PrismaClient } from '@plan/database';
 import {
+  createRealtimePublisher,
   createSmtpTransport,
   loadInvitationDeliveryConfig,
   loadSmtpConfig,
   type EmailTransport,
   type InvitationDeliveryConfig,
 } from '@plan/notifications';
+import {
+  createClamavScanner,
+  createObjectStore,
+  loadScannerConfig,
+  loadStorageConfig,
+  loadUploadPolicy,
+} from '@plan/storage';
 import type { Redis } from 'ioredis';
 import { type WorkerConfig } from './config.js';
-import { createInvitationEmailHandler, HandlerRegistry } from './handlers/index.js';
+import {
+  createFileScanHandler,
+  createInvitationEmailHandler,
+  createNotificationHandler,
+  HandlerRegistry,
+  type FileScanHandlerDeps,
+} from './handlers/index.js';
 import { createLogger, describeError, type Logger } from './logger.js';
+import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { OutboxDispatcher } from './outbox/dispatcher.js';
 import { createOutboxProcessor } from './outbox/processor.js';
 import { createPrismaOutboxStore } from './outbox/store.js';
@@ -22,6 +37,8 @@ export interface ReadinessCheck {
 
 export interface WorkerRuntime {
   readonly dispatcher: OutboxDispatcher;
+  /** Fires due approval reminders and escalations. */
+  readonly approvalTimers: ApprovalTimerJob;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Graceful stop: no new claims, in-flight jobs finish (bounded), connections closed. Idempotent. */
@@ -33,6 +50,8 @@ export interface RuntimeDeps {
   /** The e-mail relay. Production uses SMTP only; test doubles are injected by tests, never created here. */
   transport: EmailTransport;
   invitationConfig: InvitationDeliveryConfig;
+  /** File scanning (object store + ClamAV). Absent: `file.scan_requested` events have no consumer and stay unscanned. */
+  files?: Omit<FileScanHandlerDeps, 'db' | 'logger'>;
   /** Injected for tests; otherwise created from the config. */
   db?: PrismaClient;
   connection?: Redis;
@@ -44,9 +63,23 @@ export interface RuntimeDeps {
 export function loadProductionDeps(
   env: Record<string, string | undefined> = process.env,
 ): RuntimeDeps {
+  // Validated first: a bad relay is reported before any optional subsystem's configuration.
+  const transport = createSmtpTransport(loadSmtpConfig(env));
+  const invitationConfig = loadInvitationDeliveryConfig(env);
+  const production = env.NODE_ENV === 'production';
+  // Outside production the scanner is optional (no S3_ENDPOINT = no file handling); in production it is required.
+  const files =
+    production || env.S3_ENDPOINT?.trim()
+      ? {
+          store: createObjectStore(loadStorageConfig(env)),
+          scanner: createClamavScanner(loadScannerConfig(env)),
+          policy: loadUploadPolicy(env),
+        }
+      : undefined;
   return {
-    transport: createSmtpTransport(loadSmtpConfig(env)),
-    invitationConfig: loadInvitationDeliveryConfig(env),
+    transport,
+    invitationConfig,
+    ...(files ? { files } : {}),
   };
 }
 
@@ -78,9 +111,28 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const connection = deps.connection ?? createValkeyConnection({ valkeyUrl: config.valkeyUrl });
   const ownsConnection = !deps.connection;
 
-  const registry = new HandlerRegistry().register(
-    createInvitationEmailHandler({ db, transport: deps.transport, config: deps.invitationConfig }),
-  );
+  const registry = new HandlerRegistry()
+    .register(
+      createInvitationEmailHandler({
+        db,
+        transport: deps.transport,
+        config: deps.invitationConfig,
+      }),
+    )
+    .register(
+      createNotificationHandler({
+        db,
+        transport: deps.transport,
+        appUrl: deps.invitationConfig.appUrl,
+        realtime: createRealtimePublisher(connection),
+        logger,
+      }),
+    );
+  if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
+  else
+    logger.warn(
+      'file scanning is not configured (no S3_ENDPOINT): the API refuses uploads in this setup',
+    );
   const store = createPrismaOutboxStore(db);
   const outboxQueue = createOutboxQueue({
     connection,
@@ -100,6 +152,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     prefix: config.queuePrefix,
     concurrency: config.concurrency,
     process,
+  });
+  const approvalTimers = new ApprovalTimerJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.approvalTimersIntervalMs,
+      batchSize: config.approvalTimersBatchSize,
+    },
   });
   const dispatcher = new OutboxDispatcher({
     store,
@@ -123,7 +183,10 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     if (ownsDb) await db.$disconnect().catch(() => undefined);
     throw error;
   }
-  if (deps.autoStart !== false) dispatcher.start();
+  if (deps.autoStart !== false) {
+    dispatcher.start();
+    approvalTimers.start();
+  }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
     concurrency: config.concurrency,
@@ -144,10 +207,24 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       },
     },
   ];
+  if (deps.files) {
+    const { store: objectStore, scanner } = deps.files;
+    checks.push(
+      {
+        name: 'object-store',
+        check: () => withTimeout(objectStore.ping(), 3000, 'object store check'),
+      },
+      {
+        name: 'virus-scanner',
+        check: () => withTimeout(scanner.ping(), 3000, 'virus scanner check'),
+      },
+    );
+  }
 
   let stopping: Promise<void> | undefined;
   return {
     dispatcher,
+    approvalTimers,
     registry,
     checks,
     stop() {
@@ -161,6 +238,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
           }
         };
         await step('dispatcher', () => dispatcher.stop());
+        await step('approval-timers', () => approvalTimers.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');

@@ -1,0 +1,79 @@
+/* Task detail: ported from design/reference/parts/30-projects.css (pj-task layout). Shared pj-* bits live in projects.css. */
+@layer components {
+  .pj-task {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 20px;
+    align-items: start;
+  }
+  .pj-main {
+    min-width: 0;
+  }
+  .pj-tabbody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .pj-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    inset-block-start: 0;
+    min-width: 0;
+  }
+  .pj-props {
+    padding: 6px 16px;
+  }
+  .pj-srow {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) 28px;
+    gap: 8px;
+    align-items: center;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+    min-height: 48px;
+  }
+  .pj-srow:last-child {
+    border-bottom: 0;
+  }
+  .pj-title {
+    font-size: var(--fs-2xl);
+    letter-spacing: -0.025em;
+    margin: 0;
+    font-weight: 600;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    line-height: 1.2;
+  }
+  .pj-inline-add {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .pj-inline-add .input {
+    height: 36px;
+  }
+  .pj-rich {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  @media (max-width: 1100px) {
+    .pj-task {
+      grid-template-columns: 1fr;
+    }
+    .pj-side {
+      position: static;
+    }
+  }
+  @media (max-width: 760px) {
+    .pj-title {
+      font-size: var(--fs-xl);
+    }
+    .pj-srow {
+      grid-template-columns: 78px minmax(0, 1fr) 28px;
+    }
+  }
+}

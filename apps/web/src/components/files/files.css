@@ -1,0 +1,45 @@
+/* Files, uploads and deliverable versions (task 2.7). Ports design/reference pj-vers; drop zone = x-upload. */
+@layer components {
+  .fl-versions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fl-versions li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .fl-dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--line-2);
+    flex: none;
+  }
+  .fl-dot.is-cur {
+    background: var(--brand);
+  }
+  .fl-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .fl-sub {
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+  }
+  .fl-actions {
+    margin-top: 6px;
+    align-items: center;
+  }
+  .fl-new {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}

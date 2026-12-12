@@ -112,17 +112,31 @@ model Organization {
   createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  workspaces      Workspace[]
-  departments     Department[]
-  teams           Team[]
-  memberships     Membership[]
-  roles           Role[]
-  rolePermissions RolePermission[]
-  grants          MembershipRoleGrant[]
-  invitations     Invitation[]
-  auditLogs       AuditLog[]
-  outboxEvents    OutboxEvent[]
-  idempotencyKeys IdempotencyKey[]
+  workspaces       Workspace[]
+  departments      Department[]
+  teams            Team[]
+  memberships      Membership[]
+  roles            Role[]
+  rolePermissions  RolePermission[]
+  grants           MembershipRoleGrant[]
+  invitations      Invitation[]
+  auditLogs        AuditLog[]
+  outboxEvents     OutboxEvent[]
+  idempotencyKeys  IdempotencyKey[]
+  projects         Project[]
+  projectMembers   ProjectMember[]
+  projectPhases    ProjectPhase[]
+  milestones       Milestone[]
+  deliverables     Deliverable[]
+  projectTemplates ProjectTemplate[]
+
+  approvalTemplates        ApprovalTemplate[]
+  approvalTemplateVersions ApprovalTemplateVersion[]
+  approvalRequests         ApprovalRequest[]
+  approvalSteps            ApprovalRequestStep[]
+  approvalStepApprovers    ApprovalStepApprover[]
+  approvalDecisions        ApprovalDecision[]
+  approvalDelegations      ApprovalDelegation[]
 
   @@map("organizations")
 }
@@ -140,6 +154,8 @@ model Workspace {
   updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  projects Project[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, name])
@@ -160,8 +176,9 @@ model Department {
   children     Department[] @relation("DepartmentTree")
   manager      Membership?  @relation("DepartmentManager", fields: [organizationId, managerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  teams   Team[]
-  members Membership[] @relation("MembershipDepartment")
+  teams    Team[]
+  members  Membership[] @relation("MembershipDepartment")
+  projects Project[]
 
   @@unique([organizationId, id])
   @@index([organizationId, parentId])
@@ -204,6 +221,20 @@ model Membership {
   grants             MembershipRoleGrant[] @relation("GrantHolder")
   grantsGiven        MembershipRoleGrant[] @relation("GrantGiver")
   invitationsSent    Invitation[]          @relation("InvitationSender")
+  ownedProjects      Project[]             @relation("ProjectOwner")
+  createdProjects    Project[]             @relation("ProjectCreator")
+  projectMemberships ProjectMember[]       @relation("ProjectMemberHolder")
+
+  approvalTemplatesCreated        ApprovalTemplate[]        @relation("ApprovalTemplateCreator")
+  approvalTemplateVersionsCreated ApprovalTemplateVersion[] @relation("ApprovalTemplateVersionCreator")
+  approvalRequestsSubmitted       ApprovalRequest[]         @relation("ApprovalRequestSubmitter")
+  approvalRequestsClosed          ApprovalRequest[]         @relation("ApprovalRequestCloser")
+  approvalAssignments             ApprovalStepApprover[]    @relation("ApprovalApprover")
+  approvalDecisionsActed          ApprovalDecision[]        @relation("ApprovalDecisionActor")
+  delegationsGiven                ApprovalDelegation[]      @relation("ApprovalDelegator")
+  delegationsReceived             ApprovalDelegation[]      @relation("ApprovalDelegate")
+  delegationsCreated              ApprovalDelegation[]      @relation("ApprovalDelegationCreator")
+  delegationsRevoked              ApprovalDelegation[]      @relation("ApprovalDelegationRevoker")
 
   @@unique([organizationId, id])
   @@unique([organizationId, userId])
@@ -366,4 +397,812 @@ model IdempotencyKey {
   @@unique([organizationId, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+// ---------------------------------------------------------------------------
+// Projects core (task 2.1). RLS, CHECK constraints, the archive read-only
+// triggers and grants live in migration 20261212000100_projects.
+// ---------------------------------------------------------------------------
+
+enum ProjectStatus {
+  draft
+  active
+  on_hold
+  delivered
+  archived
+
+  @@map("project_status")
+}
+
+enum ProjectVisibility {
+  members
+  org
+  portal
+
+  @@map("project_visibility")
+}
+
+enum ProjectMemberRole {
+  manager
+  contributor
+  reviewer
+  approver
+  viewer
+  client_guest
+
+  @@map("project_member_role")
+}
+
+enum MilestoneStatus {
+  open
+  achieved
+
+  @@map("milestone_status")
+}
+
+enum DeliverableStatus {
+  pending
+  done
+
+  @@map("deliverable_status")
+}
+
+model Project {
+  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String            @map("organization_id") @db.Uuid
+  // Unique per organization, upper-case (CHECK in the raw migration), immutable after creation.
+  code                  String
+  title                 String
+  titleAr               String?           @map("title_ar")
+  ownerMembershipId     String            @map("owner_membership_id") @db.Uuid
+  workspaceId           String?           @map("workspace_id") @db.Uuid
+  departmentId          String?           @map("department_id") @db.Uuid
+  clientReference       String?           @map("client_reference")
+  objective             String?
+  scope                 String?
+  startDate             DateTime          @map("start_date") @db.Date
+  targetDate            DateTime          @map("target_date") @db.Date
+  status                ProjectStatus     @default(draft)
+  visibility            ProjectVisibility @default(members)
+  // Exact decimal money; currency is required iff a budget is set (CHECK).
+  budget                Decimal?          @db.Decimal(18, 2)
+  currency              String?           @db.Char(3)
+  // Built-in template key or custom template id the project was created from (informational).
+  createdFromTemplate   String?           @map("created_from_template")
+  createdByMembershipId String?           @map("created_by_membership_id") @db.Uuid
+  // Optimistic concurrency token: +1 on every change.
+  version               Int               @default(1)
+  archivedAt            DateTime?         @map("archived_at") @db.Timestamptz(3)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner        Membership   @relation("ProjectOwner", fields: [organizationId, ownerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    Membership?  @relation("ProjectCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  workspace    Workspace?   @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  department   Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  members      ProjectMember[]
+  phases       ProjectPhase[]
+  milestones   Milestone[]
+  deliverables Deliverable[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([organizationId, ownerMembershipId])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, createdAt, id])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  membershipId   String            @map("membership_id") @db.Uuid
+  role           ProjectMemberRole @default(contributor)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project      Project      @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  membership   Membership   @relation("ProjectMemberHolder", fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, membershipId])
+  @@index([organizationId, membershipId])
+  @@map("project_members")
+}
+
+model ProjectPhase {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  name           String
+  nameAr         String?  @map("name_ar")
+  // 0-based order inside the project; the service keeps it dense.
+  position       Int
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project      Project      @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  milestones   Milestone[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, position])
+  @@map("project_phases")
+}
+
+model Milestone {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  projectId      String          @map("project_id") @db.Uuid
+  phaseId        String?         @map("phase_id") @db.Uuid
+  name           String
+  nameAr         String?         @map("name_ar")
+  dueDate        DateTime        @map("due_date") @db.Date
+  status         MilestoneStatus @default(open)
+  achievedAt     DateTime?       @map("achieved_at") @db.Timestamptz(3)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project      Project       @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  phase        ProjectPhase? @relation(fields: [organizationId, phaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deliverables Deliverable[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, dueDate])
+  @@map("milestones")
+}
+
+model Deliverable {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  milestoneId    String?           @map("milestone_id") @db.Uuid
+  name           String
+  nameAr         String?           @map("name_ar")
+  // A required deliverable that is not done blocks delivery of the project.
+  required       Boolean           @default(true)
+  status         DeliverableStatus @default(pending)
+  dueDate        DateTime?         @map("due_date") @db.Date
+  completedAt    DateTime?         @map("completed_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project      Project      @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  milestone    Milestone?   @relation(fields: [organizationId, milestoneId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId])
+  @@map("deliverables")
+}
+
+// Organization-defined templates; the built-in ones live in code (see apps/api modules/projects/templates.ts).
+model ProjectTemplate {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  name                  String
+  nameAr                String?  @map("name_ar")
+  description           String?
+  // { phases:[{name,nameAr?}], milestones:[{name,nameAr?,offsetDays,phaseIndex?}], deliverables:[{name,nameAr?,required}] }
+  definition            Json     @default("{}") @db.JsonB
+  createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@map("project_templates")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications & realtime (task 2.11). RLS, CHECK constraints, org-aware FKs
+// and least-privilege grants live in migration 20261212000300_notifications.
+// The foreign keys to memberships / notifications are declared in SQL only
+// (no Prisma relations), so this task never edits another task's models.
+// ---------------------------------------------------------------------------
+
+// One row per (recipient, event). Visible to the recipient only: the policy
+// keys on app.user_id as well as app.org_id. Dedup is the unique
+// (organization_id, recipient_user_id, dedup_key).
+model Notification {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  eventType       String    @map("event_type")
+  category        String
+  dedupKey        String    @map("dedup_key")
+  // {"en": "...", "ar": "..."}; "ar" optional (falls back to "en")
+  title           Json      @db.JsonB
+  body            Json?     @db.JsonB
+  // app-relative path ("/tasks/..."), never an absolute URL
+  link            String?
+  resourceType    String?   @map("resource_type")
+  resourceId      String?   @map("resource_id") @db.Uuid
+  data            Json      @default("{}") @db.JsonB
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt          DateTime? @map("read_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, recipientUserId, dedupKey])
+  @@index([organizationId, recipientUserId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("notifications")
+}
+
+// Per-user opt in/out per category and channel. No row means the category default.
+model NotificationPreference {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  category       String
+  channel        String
+  enabled        Boolean
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId, category, channel])
+  @@map("notification_preferences")
+}
+
+// Outcome of delivering a notification over an external channel (e-mail).
+// Failures stay here, visible to organization administrators.
+model NotificationDelivery {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  recipientEmail  String    @map("recipient_email")
+  // null when the recipient turned the in-app channel off
+  notificationId  String?   @map("notification_id") @db.Uuid
+  eventType       String    @map("event_type")
+  dedupKey        String    @map("dedup_key")
+  channel         String
+  status          String
+  attempts        Int       @default(0)
+  lastError       String?   @map("last_error")
+  lastAttemptAt   DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  sentAt          DateTime? @map("sent_at") @db.Timestamptz(3)
+  messageId       String?   @map("message_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, recipientUserId, dedupKey, channel])
+  @@index([organizationId, status, updatedAt(sort: Desc)])
+  @@map("notification_deliveries")
+}
+
+// ---------------------------------------------------------------------------
+// Approval engine (task 2.9). RLS, CHECK constraints, partial unique indexes,
+// guard triggers and grants live in migration 20261212000200_approvals.
+// ---------------------------------------------------------------------------
+
+enum ApprovalRequestStatus {
+  pending
+  approved
+  rejected
+  changes_requested
+  cancelled
+  superseded
+
+  @@map("approval_request_status")
+}
+
+enum ApprovalStepStatus {
+  waiting
+  active
+  approved
+  rejected
+  changes_requested
+  skipped
+  closed
+
+  @@map("approval_step_status")
+}
+
+enum ApprovalDecisionKind {
+  approve
+  reject
+  request_changes
+
+  @@map("approval_decision_kind")
+}
+
+enum ApprovalApproverSource {
+  resolved
+  exception_owner
+  escalation
+
+  @@map("approval_approver_source")
+}
+
+enum ApprovalApproverStatus {
+  pending
+  decided
+  closed
+
+  @@map("approval_approver_status")
+}
+
+// A logical template. Its rules live in immutable, numbered versions.
+model ApprovalTemplate {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  key                   String
+  name                  String
+  resourceType          String    @map("resource_type")
+  latestVersion         Int       @default(1) @map("latest_version")
+  archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdByMembershipId String?   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    Membership?  @relation("ApprovalTemplateCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  versions ApprovalTemplateVersion[]
+  requests ApprovalRequest[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, key])
+  @@index([organizationId, resourceType])
+  @@map("approval_templates")
+}
+
+// Append-only (plan_app has no UPDATE/DELETE): a published version never changes.
+model ApprovalTemplateVersion {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  templateId            String   @map("template_id") @db.Uuid
+  version               Int
+  definition            Json     @db.JsonB
+  createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  template     ApprovalTemplate @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    Membership?      @relation("ApprovalTemplateVersionCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  requests ApprovalRequest[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, templateId, version])
+  @@map("approval_template_versions")
+}
+
+model ApprovalRequest {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String                @map("organization_id") @db.Uuid
+  templateId            String                @map("template_id") @db.Uuid
+  templateVersionId     String                @map("template_version_id") @db.Uuid
+  // Frozen with the request together with the resource revision [p.6].
+  templateVersion       Int                   @map("template_version")
+  templateKey           String                @map("template_key")
+  resourceType          String                @map("resource_type")
+  resourceId            String                @map("resource_id") @db.Uuid
+  resourceRevision      Int                   @map("resource_revision")
+  submitterMembershipId String                @map("submitter_membership_id") @db.Uuid
+  status                ApprovalRequestStatus @default(pending)
+  // Recorded request data the conditional steps are evaluated on (frozen).
+  data                  Json                  @default("{}") @db.JsonB
+  // The template definition as it was at submission (frozen copy of the version's rules).
+  definition            Json                  @db.JsonB
+  supersedesRequestId   String?               @map("supersedes_request_id") @db.Uuid
+  currentStepIndex      Int?                  @map("current_step_index")
+  // Optimistic version, +1 on every state change.
+  version               Int                   @default(1)
+  finalReason           String?               @map("final_reason")
+  closedByMembershipId  String?               @map("closed_by_membership_id") @db.Uuid
+  correlationId         String?               @map("correlation_id")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closedAt              DateTime?             @map("closed_at") @db.Timestamptz(3)
+
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  template           ApprovalTemplate        @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  templateVersionRow ApprovalTemplateVersion @relation(fields: [organizationId, templateVersionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  submitter          Membership              @relation("ApprovalRequestSubmitter", fields: [organizationId, submitterMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  closedBy           Membership?             @relation("ApprovalRequestCloser", fields: [organizationId, closedByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  supersedes         ApprovalRequest?        @relation("ApprovalSupersedes", fields: [organizationId, supersedesRequestId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  supersededBy       ApprovalRequest[]       @relation("ApprovalSupersedes")
+
+  steps     ApprovalRequestStep[]
+  approvers ApprovalStepApprover[]
+  decisions ApprovalDecision[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+  @@index([organizationId, resourceType, resourceId])
+  @@index([organizationId, submitterMembershipId])
+  @@map("approval_requests")
+}
+
+model ApprovalRequestStep {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String             @map("organization_id") @db.Uuid
+  requestId        String             @map("request_id") @db.Uuid
+  stepIndex        Int                @map("step_index")
+  stepKey          String             @map("step_key")
+  name             String
+  status           ApprovalStepStatus @default(waiting)
+  // 'all' | 'any' | 'quorum' (CHECK in the raw migration); stored with the request [p.6].
+  ruleMode         String             @map("rule_mode")
+  quorumRequired   Int?               @map("quorum_required")
+  // Recorded decision to activate or skip, with the condition trace.
+  activationResult Json?              @map("activation_result") @db.JsonB
+  // Final group outcome.
+  ruleResult       Json?              @map("rule_result") @db.JsonB
+  exceptionRouted  Boolean            @default(false) @map("exception_routed")
+  unroutable       Boolean            @default(false)
+  activatedAt      DateTime?          @map("activated_at") @db.Timestamptz(3)
+  dueAt            DateTime?          @map("due_at") @db.Timestamptz(3)
+  reminderAt       DateTime?          @map("reminder_at") @db.Timestamptz(3)
+  escalationAt     DateTime?          @map("escalation_at") @db.Timestamptz(3)
+  remindedAt       DateTime?          @map("reminded_at") @db.Timestamptz(3)
+  escalatedAt      DateTime?          @map("escalated_at") @db.Timestamptz(3)
+  completedAt      DateTime?          @map("completed_at") @db.Timestamptz(3)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  request      ApprovalRequest @relation(fields: [organizationId, requestId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  approvers ApprovalStepApprover[]
+  decisions ApprovalDecision[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, requestId, id])
+  @@unique([organizationId, requestId, stepIndex])
+  @@index([organizationId, status, dueAt])
+  @@map("approval_request_steps")
+}
+
+// Eligible approvers recorded at step activation [p.6].
+model ApprovalStepApprover {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                 @map("organization_id") @db.Uuid
+  requestId      String                 @map("request_id") @db.Uuid
+  stepId         String                 @map("step_id") @db.Uuid
+  membershipId   String                 @map("membership_id") @db.Uuid
+  source         ApprovalApproverSource @default(resolved)
+  status         ApprovalApproverStatus @default(pending)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  request      ApprovalRequest     @relation(fields: [organizationId, requestId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  step         ApprovalRequestStep @relation(fields: [organizationId, requestId, stepId], references: [organizationId, requestId, id], onDelete: Restrict, onUpdate: Restrict)
+  membership   Membership          @relation("ApprovalApprover", fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  decisions ApprovalDecision[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, stepId, membershipId])
+  @@index([organizationId, membershipId, status])
+  @@map("approval_step_approvers")
+}
+
+// Append-only (plan_app has INSERT + SELECT only). One decision per assigned approver AND one per
+// acting member in a step, enforced by two unique constraints.
+model ApprovalDecision {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String               @map("organization_id") @db.Uuid
+  requestId            String               @map("request_id") @db.Uuid
+  stepId               String               @map("step_id") @db.Uuid
+  approverMembershipId String               @map("approver_membership_id") @db.Uuid
+  actorMembershipId    String               @map("actor_membership_id") @db.Uuid
+  delegationId         String?              @map("delegation_id") @db.Uuid
+  decision             ApprovalDecisionKind
+  reason               String?
+  resourceRevision     Int                  @map("resource_revision")
+  requestVersion       Int                  @map("request_version")
+  ruleResult           Json                 @map("rule_result") @db.JsonB
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  request      ApprovalRequest      @relation(fields: [organizationId, requestId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  step         ApprovalRequestStep  @relation(fields: [organizationId, requestId, stepId], references: [organizationId, requestId, id], onDelete: Restrict, onUpdate: Restrict)
+  approver     ApprovalStepApprover @relation(fields: [organizationId, stepId, approverMembershipId], references: [organizationId, stepId, membershipId], onDelete: Restrict, onUpdate: Restrict)
+  actor        Membership           @relation("ApprovalDecisionActor", fields: [organizationId, actorMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  delegation   ApprovalDelegation?  @relation(fields: [organizationId, delegationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, stepId, approverMembershipId])
+  @@unique([organizationId, stepId, actorMembershipId])
+  @@index([organizationId, requestId, createdAt])
+  @@map("approval_decisions")
+}
+
+// Time-boxed delegation of the delegator's approval work. Never deleted: revoked_at ends it early.
+model ApprovalDelegation {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  delegatorMembershipId String    @map("delegator_membership_id") @db.Uuid
+  delegateMembershipId  String    @map("delegate_membership_id") @db.Uuid
+  startsAt              DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt                DateTime  @map("ends_at") @db.Timestamptz(3)
+  // Empty = every resource type.
+  resourceTypes         String[]  @default([]) @map("resource_types")
+  reason                String?
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  revokedAt             DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedByMembershipId String?   @map("revoked_by_membership_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  delegator    Membership   @relation("ApprovalDelegator", fields: [organizationId, delegatorMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  delegate     Membership   @relation("ApprovalDelegate", fields: [organizationId, delegateMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    Membership   @relation("ApprovalDelegationCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  revokedBy    Membership?  @relation("ApprovalDelegationRevoker", fields: [organizationId, revokedByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  decisions ApprovalDecision[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, delegateMembershipId, startsAt, endsAt])
+  @@index([organizationId, delegatorMembershipId])
+  @@map("approval_delegations")
+}
+
+// ---------------------------------------------------------------------------
+// Files & attachments (task 2.7). Relations to organizations / memberships / deliverables exist as composite
+// foreign keys in the migration only (no back-relations here, so other tasks' models stay untouched).
+// ---------------------------------------------------------------------------
+
+// One uploaded object and its attachment target (polymorphic). pending -> uploaded -> clean | quarantined.
+model StoredFile {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  uploadedByMembershipId String    @map("uploaded_by_membership_id") @db.Uuid
+  resourceType           String    @map("resource_type")
+  resourceId             String    @map("resource_id") @db.Uuid
+  fileName               String    @map("file_name")
+  declaredMime           String    @map("declared_mime")
+  detectedMime           String?   @map("detected_mime")
+  sizeBytes              BigInt    @map("size_bytes")
+  sha256                 String
+  storageKey             String    @unique @map("storage_key")
+  status                 String    @default("pending")
+  scanSignature          String?   @map("scan_signature")
+  scannedAt              DateTime? @map("scanned_at") @db.Timestamptz(3)
+  expiresAt              DateTime  @map("expires_at") @db.Timestamptz(3)
+  completedAt            DateTime? @map("completed_at") @db.Timestamptz(3)
+  rejectReason           String?   @map("reject_reason")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version DeliverableVersion?
+
+  @@unique([organizationId, id])
+  @@index([organizationId, resourceType, resourceId, createdAt(sort: Desc)])
+  @@map("files")
+}
+
+// Immutable (database-enforced): one row per completed upload of a deliverable.
+model DeliverableVersion {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String   @map("organization_id") @db.Uuid
+  deliverableId          String   @map("deliverable_id") @db.Uuid
+  versionNo              Int      @map("version_no")
+  fileId                 String   @map("file_id") @db.Uuid
+  note                   String?
+  createdByMembershipId  String   @map("created_by_membership_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file StoredFile @relation(fields: [organizationId, fileId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, deliverableId, versionNo])
+  @@unique([organizationId, fileId])
+  @@map("deliverable_versions")
+}
+
+// ---------------------------------------------------------------------------
+// Task 2.8 — comments, edit history, mentions. Relations to Organization / Project / Membership exist as
+// composite foreign keys in the migration only (kept out of Prisma so the shared models stay untouched).
+// ---------------------------------------------------------------------------
+model Comment {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  resourceType    String    @map("resource_type")
+  resourceId      String    @map("resource_id") @db.Uuid
+  parentId        String?   @map("parent_id") @db.Uuid
+  authorUserId    String    @map("author_user_id") @db.Uuid
+  body            Json      @db.JsonB
+  bodyText        String    @map("body_text")
+  version         Int       @default(1)
+  editedAt        DateTime? @map("edited_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedByUserId String?   @map("deleted_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, resourceType, resourceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, projectId])
+  @@map("comments")
+}
+
+model CommentRevision {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  commentId      String   @map("comment_id") @db.Uuid
+  revision       Int
+  body           Json     @db.JsonB
+  editedByUserId String   @map("edited_by_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, commentId, revision])
+  @@map("comment_revisions")
+}
+
+model CommentMention {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  commentId       String   @map("comment_id") @db.Uuid
+  mentionedUserId String   @map("mentioned_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, commentId, mentionedUserId])
+  @@map("comment_mentions")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tasks core (task 2.2). Status is a column with an initial value only; transitions belong to task 2.3.
+// Foreign keys to projects, memberships, departments and phases exist in the SQL migration; they are plain
+// scalar columns here so the shared Project/Membership models stay untouched.
+// ---------------------------------------------------------------------------------------------------------------
+
+enum TaskStatus {
+  backlog
+  todo
+  in_progress
+  submitted
+  in_review
+  pending_approval
+  changes_requested
+  completed
+  blocked
+  cancelled
+
+  @@map("task_status")
+}
+
+enum TaskPriority {
+  low
+  normal
+  high
+  urgent
+
+  @@map("task_priority")
+}
+
+enum CustomFieldType {
+  text
+  number
+  date
+  boolean
+  select
+
+  @@map("custom_field_type")
+}
+
+model ProjectTaskCounter {
+  organizationId String @map("organization_id") @db.Uuid
+  projectId      String @map("project_id") @db.Uuid
+  lastNumber     Int    @default(0) @map("last_number")
+
+  @@id([organizationId, projectId])
+  @@map("project_task_counters")
+}
+
+model Task {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String       @map("organization_id") @db.Uuid
+  projectId             String       @map("project_id") @db.Uuid
+  // Per-project sequence; `code` is `<project code>-<number>` and never changes.
+  number                Int
+  code                  String
+  title                 String
+  description           String?
+  status                TaskStatus   @default(backlog)
+  priority              TaskPriority @default(normal)
+  parentId              String?      @map("parent_id") @db.Uuid
+  departmentId          String?      @map("department_id") @db.Uuid
+  phaseId               String?      @map("phase_id") @db.Uuid
+  reviewerMembershipId  String?      @map("reviewer_membership_id") @db.Uuid
+  approverMembershipId  String?      @map("approver_membership_id") @db.Uuid
+  startDate             DateTime?    @map("start_date") @db.Date
+  dueDate               DateTime?    @map("due_date") @db.Date
+  estimateMinutes       Int?         @map("estimate_minutes")
+  actualMinutes         Int          @default(0) @map("actual_minutes")
+  // [{ id, text, done }]
+  acceptanceCriteria    Json         @default("[]") @map("acceptance_criteria")
+  tags                  String[]     @default([])
+  // { <custom field key>: value }, validated against the project's definitions.
+  customFields          Json         @default("{}") @map("custom_fields")
+  completedAt           DateTime?    @map("completed_at") @db.Timestamptz(3)
+  createdByMembershipId String       @map("created_by_membership_id") @db.Uuid
+  updatedByMembershipId String?      @map("updated_by_membership_id") @db.Uuid
+  // Optimistic concurrency token: the database trigger adds 1 on every UPDATE.
+  version               Int          @default(1)
+  deletedAt             DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent         Task?               @relation("TaskTree", fields: [organizationId, projectId, parentId], references: [organizationId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  children       Task[]              @relation("TaskTree")
+  checklistItems TaskChecklistItem[]
+  assignees      TaskAssignee[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, id])
+  @@unique([organizationId, projectId, number])
+  @@unique([organizationId, projectId, code])
+  @@index([organizationId, projectId, status])
+  @@index([organizationId, projectId, parentId])
+  @@index([organizationId, projectId, createdAt, id])
+  @@index([organizationId, dueDate])
+  @@map("tasks")
+}
+
+model TaskChecklistItem {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  taskId         String    @map("task_id") @db.Uuid
+  position       Int
+  text           String
+  done           Boolean   @default(false)
+  doneAt         DateTime? @map("done_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  task Task @relation(fields: [organizationId, projectId, taskId], references: [organizationId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, taskId, position])
+  @@map("task_checklist_items")
+}
+
+model TaskAssignee {
+  organizationId         String   @map("organization_id") @db.Uuid
+  projectId              String   @map("project_id") @db.Uuid
+  taskId                 String   @map("task_id") @db.Uuid
+  membershipId           String   @map("membership_id") @db.Uuid
+  assignedByMembershipId String?  @map("assigned_by_membership_id") @db.Uuid
+  assignedAt             DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+
+  task Task @relation(fields: [organizationId, projectId, taskId], references: [organizationId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, taskId, membershipId])
+  @@index([organizationId, membershipId])
+  @@map("task_assignees")
+}
+
+model CustomFieldDefinition {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  projectId      String          @map("project_id") @db.Uuid
+  // Immutable machine name (lower snake case): the key in `tasks.custom_fields`.
+  key            String
+  label          String
+  labelAr        String?         @map("label_ar")
+  // Immutable after creation.
+  type           CustomFieldType
+  // select: [{ value, label, labelAr? }]
+  options        Json            @default("[]")
+  required       Boolean         @default(false)
+  position       Int             @default(0)
+  archivedAt     DateTime?       @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, key])
+  @@map("custom_field_definitions")
 }

@@ -45,3 +45,16 @@ Override host ports through the shell environment or `infrastructure/.env` (comp
 - Editing `realm-plan.json`? The import is skipped when the realm exists: `pnpm dev:reset`, then `pnpm db:migrate && pnpm db:seed`.
 - Changed `postgres/init/*.sql`? They only run on an empty volume: `pnpm dev:reset`.
 - Logs: `docker compose -f infrastructure/docker-compose.dev.yml logs -f <service>`.
+
+## Files: ClamAV and bucket CORS (task 2.7)
+
+- `clamav` (clamd on `127.0.0.1:${CLAMAV_PORT:-3310}`) scans every upload before it can be used. It needs roughly
+  1.2 GB of RAM to hold the signature database and takes 1-3 minutes to answer `PING` after a cold start; the image
+  ships a database, so dev runs with `CLAMAV_NO_FRESHCLAMD=true` (production must run freshclam). Do not run it
+  next to other heavy stacks on a small Docker VM.
+- Browsers upload with a presigned PUT straight to the object store, from the web origin, so the bucket needs a CORS
+  rule for that origin. Locally: `node infrastructure/seaweedfs/configure-cors.mjs http://localhost:3000` after
+  `pnpm dev:up` (needs `pnpm --filter @plan/storage build`; `scripts/e2e-2-7.mjs` does it automatically).
+  Production: apply the same rule once per bucket with the exact web origin, methods `PUT, GET, HEAD`, allowed
+  headers `*` (the signed `content-type`), never a wildcard origin. Set `S3_PUBLIC_ENDPOINT` when browsers reach the
+  store under another hostname than the API does.

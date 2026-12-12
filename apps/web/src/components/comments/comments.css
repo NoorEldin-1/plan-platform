@@ -1,0 +1,149 @@
+/* Comments, editor and activity (task 2.8). Builds on the reference classes pj-compose / pj-cmt / x-richbox. */
+@layer components {
+  .cm-item {
+    display: flex;
+    gap: 12px;
+  }
+  .cm-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .cm-thread {
+    list-style: none;
+  }
+  .cm-thread-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cm-reply {
+    margin-inline-start: 36px;
+    border-inline-start: 2px solid var(--line);
+    padding-inline-start: 12px;
+  }
+  .cm-reply-box {
+    margin-inline-start: 36px;
+    padding: 8px 0 12px;
+  }
+  .cm-actions {
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .cm-deleted {
+    font-style: italic;
+    margin: 4px 0 0;
+  }
+  .cm-rich p {
+    margin: 0 0 0.5em;
+  }
+  .cm-rich p:last-child {
+    margin-bottom: 0;
+  }
+  .cm-rich ul,
+  .cm-rich ol {
+    margin: 0.3em 0;
+    padding-inline-start: 1.4em;
+  }
+  .cm-rich blockquote {
+    margin: 0.4em 0;
+    padding-inline-start: 12px;
+    border-inline-start: 3px solid var(--line-2);
+    color: var(--ink-2);
+  }
+  .cm-rich code {
+    font-family: var(--font-mono, monospace);
+    background: var(--surface-3);
+    border-radius: 4px;
+    padding: 0 4px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .cm-rich pre {
+    background: var(--surface-3);
+    border-radius: var(--r);
+    padding: 8px 10px;
+    overflow: auto;
+    direction: ltr;
+    text-align: left;
+  }
+  .cm-rich a {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .cm-history {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    list-style: none;
+    border: 1px dashed var(--line-2);
+    border-radius: var(--r);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cm-composer-row {
+    margin-top: 8px;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .cm-box .ProseMirror {
+    min-height: 90px;
+    outline: none;
+  }
+  .cm-box .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--faint);
+    float: inline-start;
+    height: 0;
+    pointer-events: none;
+  }
+  .cm-box .ProseMirror:focus-visible {
+    box-shadow: none;
+  }
+  .cm-mention-list {
+    z-index: 60;
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+    min-width: 200px;
+    max-height: 240px;
+    overflow: auto;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
+  }
+  .cm-mention-opt,
+  .cm-mention-empty {
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .cm-mention-empty {
+    cursor: default;
+  }
+  .cm-mention-opt.is-active,
+  .cm-mention-opt:hover {
+    background: var(--surface-inv);
+    color: var(--on-inv);
+  }
+  .cm-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+  }
+  .cm-activity li {
+    align-items: flex-start;
+  }
+  .field-error {
+    color: var(--red);
+    font-size: 0.875rem;
+    margin: 6px 0 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cm-mention-list {
+      scroll-behavior: auto;
+    }
+  }
+}

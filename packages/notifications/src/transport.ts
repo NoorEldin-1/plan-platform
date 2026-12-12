@@ -8,6 +8,11 @@ export interface EmailMessage {
   text: string;
   /** Extra headers (for example `X-PLAN-Event-Id`). Values must be single-line. */
   headers?: Record<string, string>;
+  /**
+   * A stable RFC 5322 Message-ID (`<local@domain>`). A retry of the same logical message passes the same value, so
+   * a relay or mail client can recognise the repeat of a send whose outcome was never recorded.
+   */
+  messageId?: string;
 }
 
 export interface SentEmail {
@@ -27,6 +32,9 @@ const hasLineBreak = (v: string): boolean => /[\r\n]/.test(v);
 export function assertSafeMessage(message: EmailMessage): void {
   if (hasLineBreak(message.to) || hasLineBreak(message.subject)) {
     throw new Error('E-mail recipient and subject must be single-line values');
+  }
+  if (message.messageId !== undefined && !/^<[^\s<>@]+@[^\s<>@]+>$/.test(message.messageId)) {
+    throw new Error('E-mail Message-ID must look like <local@domain>');
   }
   for (const [name, value] of Object.entries(message.headers ?? {})) {
     if (hasLineBreak(name) || hasLineBreak(value))
@@ -57,6 +65,7 @@ export function createSmtpTransport(config: SmtpConfig): EmailTransport {
         html: message.html,
         text: message.text,
         ...(message.headers ? { headers: message.headers } : {}),
+        ...(message.messageId ? { messageId: message.messageId } : {}),
       })) as { messageId: string };
       return { messageId: info.messageId };
     },

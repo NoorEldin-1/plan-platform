@@ -11,6 +11,8 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Isolated builds (parallel task E2E runs) must not share, and so clobber, the default `.next` output.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // The dev badge overlaps the sidebar toggle and intercepts pointer events in E2E.
   devIndicators: false,
   // @plan/ui ships TypeScript source (just-in-time package).

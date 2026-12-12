@@ -77,6 +77,11 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     permissions: [
       'project.read',
       'project.manage',
+      'project.create',
+      'project.update',
+      'project.archive',
+      'project.deliver',
+      'project.manage_members',
       'task.read',
       'task.assign',
       'task.update',
@@ -166,7 +171,7 @@ const C = [
   '#B45309',
   '#DB2777',
   '#4B5563',
-  '#16A34A',
+  '#15803D',
 ] as const;
 
 export const MOCK_USERS: Record<

@@ -46,3 +46,18 @@ export type {
   OutboxEvent,
   IdempotencyKey,
 } from './generated/client/client.js';
+export type {
+  Notification,
+  NotificationPreference,
+  NotificationDelivery,
+} from './generated/client/client.js';
+export type {
+  ApprovalTemplate,
+  ApprovalTemplateVersion,
+  ApprovalRequest,
+  ApprovalRequestStep,
+  ApprovalStepApprover,
+  ApprovalDecision,
+  ApprovalDelegation,
+} from './generated/client/client.js';
+export type { StoredFile, DeliverableVersion } from './generated/client/client.js';

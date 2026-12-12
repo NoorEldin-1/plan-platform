@@ -25,6 +25,8 @@
   "dependencies": {
     "@plan/database": "workspace:^",
     "@plan/notifications": "workspace:^",
+    "@plan/storage": "workspace:^",
+    "@plan/workflow-engine": "workspace:^",
     "bullmq": "^6.7.13",
     "ioredis": "^6.1.1"
   }

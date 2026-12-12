@@ -8,7 +8,7 @@ import { createHttpOrgApi, OrgApiError, type OrgApi, type OrgTransport } from '.
 
 const TIMEOUT_MS = 10_000;
 
-function httpTransport(
+export function httpTransport(
   baseUrl: string,
   accessToken: string,
   orgId: string,

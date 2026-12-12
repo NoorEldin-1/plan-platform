@@ -39,3 +39,42 @@ export {
   type OutboxEventLike,
   type SendResult,
 } from './invitation-email.js';
+
+// Task 2.11: generic notifications, preferences catalog, realtime contract.
+export {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_KEYS,
+  NOTIFICATION_CHANNELS,
+  categoryOf,
+  channelEnabled,
+  isNotificationCategory,
+  type CategoryDefinition,
+  type NotificationCategory,
+  type NotificationChannel,
+  type PreferenceRow,
+} from './catalog.js';
+export {
+  InvalidNotificationError,
+  NOTIFICATION_REQUESTED,
+  NOTIFY_LIMITS,
+  parseNotificationRequest,
+  pickText,
+  validateNotifyContent,
+  type LocalizedText,
+  type NotificationRecipient,
+  type NotificationRequest,
+  type NotificationResource,
+  type NotifyInput,
+} from './notify.js';
+export {
+  REALTIME_CHANNEL,
+  REALTIME_EVENTS,
+  createRealtimePublisher,
+  parseEnvelope,
+  realtimeRooms,
+  roomOrganization,
+  type PublishClient,
+  type RealtimeEnvelope,
+  type RealtimePublisher,
+} from './realtime.js';
+export { renderNotificationEmail, type NotificationEmailInput } from './templates/notification.js';

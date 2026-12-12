@@ -25,6 +25,10 @@ export interface WorkerConfig {
   /** Upper bound for a graceful shutdown before in-flight jobs are abandoned (they are re-delivered later). */
   shutdownTimeoutMs: number;
   dbPoolSize: number;
+  /** Pause between scans for due approval reminders / escalations. */
+  approvalTimersIntervalMs: number;
+  /** Requests examined per scan. */
+  approvalTimersBatchSize: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -79,5 +83,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     healthPort: int(env, 'WORKER_HEALTH_PORT', int(env, 'WORKER_PORT', 4100, 0, 65535), 0, 65535),
     shutdownTimeoutMs: int(env, 'WORKER_SHUTDOWN_TIMEOUT_MS', 30_000, 100, 600_000),
     dbPoolSize: int(env, 'WORKER_DB_POOL_SIZE', 10, 1, 100),
+    approvalTimersIntervalMs: int(env, 'APPROVAL_TIMERS_INTERVAL_MS', 60_000, 1000, 3_600_000),
+    approvalTimersBatchSize: int(env, 'APPROVAL_TIMERS_BATCH_SIZE', 100, 1, 500),
   };
 }
