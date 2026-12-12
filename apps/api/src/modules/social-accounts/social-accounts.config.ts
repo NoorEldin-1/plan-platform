@@ -1,0 +1,60 @@
+import { Logger } from '@nestjs/common';
+import {
+  MockProviderAdapter,
+  parseKeyring,
+  type ProviderAdapter,
+  type ProviderId,
+  type TokenKeyring,
+} from '@plan/social-connectors';
+
+export const SOCIAL_RUNTIME = Symbol.for('plan:social-runtime');
+
+export interface SocialRuntime {
+  keyring: TokenKeyring;
+  redirectUri: string;
+  /** Adapters that are configured in this deployment. Real providers arrive with the adapters task. */
+  adapters: ReadonlyMap<ProviderId, ProviderAdapter>;
+  /** OAuth transactions live this long. */
+  oauthTtlMs: number;
+}
+
+/**
+ * Production fails fast when the token keys are missing, and refuses the mock provider outright (a dev/test
+ * surface, never reachable in production). Elsewhere, missing keys leave social accounts OFF (the endpoints answer
+ * 503 SOCIAL_UNAVAILABLE) so a plain `pnpm dev` still boots.
+ */
+export function loadSocialRuntime(
+  env: Record<string, string | undefined> = process.env,
+): SocialRuntime | null {
+  const production = env.NODE_ENV === 'production';
+  const keys = env.SOCIAL_TOKEN_ENCRYPTION_KEYS?.trim();
+  const mockUrl = env.SOCIAL_MOCK_PROVIDER_URL?.trim();
+  if (production && mockUrl) {
+    throw new Error('SOCIAL_MOCK_PROVIDER_URL must not be set in production');
+  }
+  if (!keys) {
+    if (production) throw new Error('SOCIAL_TOKEN_ENCRYPTION_KEYS is required in production');
+    if (env.NODE_ENV !== 'test') {
+      new Logger('SocialAccounts').warn(
+        'SOCIAL_TOKEN_ENCRYPTION_KEYS is not set: social accounts are disabled',
+      );
+    }
+    return null;
+  }
+  const keyring = parseKeyring(keys);
+  const appUrl = (env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const redirectUri = env.SOCIAL_OAUTH_REDIRECT_URI?.trim() || `${appUrl}/studio/accounts/callback`;
+  const adapters = new Map<ProviderId, ProviderAdapter>();
+  if (mockUrl) {
+    adapters.set(
+      'mock',
+      new MockProviderAdapter({
+        baseUrl: mockUrl,
+        ...(env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS
+          ? { timeoutMs: Number(env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS) }
+          : {}),
+      }),
+    );
+  }
+  return { keyring, redirectUri, adapters, oauthTtlMs: 10 * 60_000 };
+}

@@ -1,0 +1,557 @@
+import { randomUUID } from 'node:crypto';
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { orgResource } from '@plan/permissions';
+import {
+  CAPABILITY_MATRIX,
+  ProviderError,
+  capabilitiesFor,
+  codeChallengeS256,
+  createCodeVerifier,
+  createState,
+  hashState,
+  isCapabilityAvailable,
+  openToken,
+  sealToken,
+  type AccountTypeCapabilities,
+  type ProviderAdapter,
+  type ProviderId,
+} from '@plan/social-connectors';
+import { DB } from '../../database/database.module.js';
+import type { Actor } from '../organizations/actor.js';
+import { recordChange } from '../organizations/audit.js';
+import { authorize } from '../organizations/authz.js';
+import { conflict, notFound, staleVersion, unprocessable } from '../organizations/errors.js';
+import { SOCIAL_RUNTIME, type SocialRuntime } from './social-accounts.config.js';
+import {
+  PgAccountLock,
+  accessAad,
+  refreshAad,
+  verifierAad,
+  type TenantCtx,
+} from './social-accounts.tokens.js';
+import type {
+  ConnectAccountBody,
+  DisconnectAccountBody,
+  ListAccountsQuery,
+  OauthCallbackBody,
+  ReauthorizeAccountBody,
+  UpdateAccountBody,
+} from './social-accounts.schemas.js';
+
+export const SOCIAL_ERROR = {
+  UNAVAILABLE: 'SOCIAL_UNAVAILABLE',
+  PROVIDER_NOT_AVAILABLE: 'SOCIAL_PROVIDER_NOT_AVAILABLE',
+  INVALID_OAUTH_STATE: 'SOCIAL_INVALID_OAUTH_STATE',
+  OAUTH_DENIED: 'SOCIAL_OAUTH_DENIED',
+  OAUTH_EXCHANGE_FAILED: 'SOCIAL_OAUTH_EXCHANGE_FAILED',
+  ACCOUNT_TYPE_UNSUPPORTED: 'SOCIAL_ACCOUNT_TYPE_UNSUPPORTED',
+  ACCOUNT_MISMATCH: 'SOCIAL_ACCOUNT_MISMATCH',
+  TOO_MANY_PENDING: 'SOCIAL_TOO_MANY_PENDING',
+  NOT_CONNECTED: 'SOCIAL_ACCOUNT_NOT_CONNECTED',
+  CAPABILITY_NOT_VERIFIED: 'SOCIAL_CAPABILITY_NOT_VERIFIED',
+} as const;
+
+const MAX_PENDING_PER_USER = 10;
+
+export interface SocialAccountDto {
+  id: string;
+  provider: ProviderId;
+  accountType: string;
+  displayName: string;
+  handle: string | null;
+  status: 'connected' | 'reauthorization_required' | 'disconnected';
+  needsReauthorization: boolean;
+  scopes: string[];
+  /** True for the in-repo test double: results are simulated. */
+  testMode: boolean;
+  brandId: string | null;
+  capabilities: AccountTypeCapabilities | null;
+  connectedAt: string;
+  disconnectedAt: string | null;
+  lastErrorCode: string | null;
+  version: number;
+}
+
+export interface ProviderInfoDto {
+  provider: ProviderId;
+  testMode: boolean;
+  /** An adapter is configured in this deployment (otherwise connecting is refused). */
+  available: boolean;
+  accountTypes: AccountTypeCapabilities[];
+}
+
+type AccountRow = Awaited<ReturnType<Tx['socialAccount']['findFirstOrThrow']>>;
+
+/** Never includes token material: tokens exist only as encrypted columns and are read by the token store alone. */
+export function toAccountDto(row: AccountRow): SocialAccountDto {
+  const provider = row.provider as ProviderId;
+  return {
+    id: row.id,
+    provider,
+    accountType: row.accountType,
+    displayName: row.displayName,
+    handle: row.handle,
+    status: row.status as SocialAccountDto['status'],
+    needsReauthorization: row.status === 'reauthorization_required',
+    scopes: row.scopes,
+    testMode: row.testMode,
+    brandId: row.brandId,
+    capabilities: capabilitiesFor(provider, row.accountType) ?? null,
+    connectedAt: row.connectedAt.toISOString(),
+    disconnectedAt: row.disconnectedAt?.toISOString() ?? null,
+    lastErrorCode: row.lastErrorCode,
+    version: row.version,
+  };
+}
+
+/**
+ * Social accounts (task 3.4): OAuth connect with PKCE and a hashed single-use state bound to the initiating user,
+ * encrypted tokens, reauthorization, disconnect. Accounts are organization-level resources: every operation is
+ * checked against the organization scope. Publishing lives in {@link SocialPublishService}.
+ */
+@Injectable()
+export class SocialAccountsService {
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    @Inject(SOCIAL_RUNTIME) private readonly runtime: SocialRuntime | null,
+  ) {}
+
+  private requireRuntime(): SocialRuntime {
+    if (!this.runtime) {
+      throw new ServiceUnavailableException({
+        code: SOCIAL_ERROR.UNAVAILABLE,
+        message: 'Social accounts are not configured on this deployment',
+      });
+    }
+    return this.runtime;
+  }
+
+  /** The adapter, or a clear refusal: a provider with no adapter (or an unverified connect) cannot be connected. */
+  adapterFor(provider: ProviderId): ProviderAdapter {
+    const adapter = this.requireRuntime().adapters.get(provider);
+    if (!adapter) {
+      throw unprocessable(
+        SOCIAL_ERROR.PROVIDER_NOT_AVAILABLE,
+        `Provider ${provider} is not available in this deployment`,
+      );
+    }
+    return adapter;
+  }
+
+  private run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, timeoutMs?: number): Promise<T> {
+    return withTenant(actor.organizationId, actor.userId, fn, {
+      db: this.db,
+      ...(timeoutMs ? { timeoutMs } : {}),
+    });
+  }
+
+  lockFor(ctx: TenantCtx): PgAccountLock {
+    return new PgAccountLock(this.db, ctx, this.requireRuntime().keyring);
+  }
+
+  // ---- read ---------------------------------------------------------------------------------------
+
+  providers(actor: Actor): ProviderInfoDto[] {
+    authorize(actor.principal, 'social.read', orgResource(actor.organizationId));
+    return CAPABILITY_MATRIX.map((p) => ({
+      provider: p.provider,
+      testMode: p.testMode,
+      available: !!this.runtime?.adapters.has(p.provider),
+      accountTypes: p.accountTypes,
+    }));
+  }
+
+  async list(actor: Actor, q: ListAccountsQuery): Promise<{ items: SocialAccountDto[] }> {
+    authorize(actor.principal, 'social.read', orgResource(actor.organizationId));
+    const rows = await this.run(actor, (tx) =>
+      tx.socialAccount.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          ...(q.provider ? { provider: q.provider } : {}),
+          ...(q.status ? { status: q.status } : {}),
+          ...(q.brandId ? { brandId: q.brandId } : {}),
+        },
+        orderBy: [{ connectedAt: 'desc' }, { id: 'asc' }],
+        take: 200,
+      }),
+    );
+    return { items: rows.map(toAccountDto) };
+  }
+
+  async get(actor: Actor, id: string): Promise<SocialAccountDto> {
+    authorize(actor.principal, 'social.read', orgResource(actor.organizationId));
+    const row = await this.run(actor, (tx) =>
+      tx.socialAccount.findFirst({ where: { id, organizationId: actor.organizationId } }),
+    );
+    if (!row) throw notFound('Social account');
+    return toAccountDto(row);
+  }
+
+  // ---- connect / callback ---------------------------------------------------------------------------
+
+  /** Step 1: creates the OAuth transaction and returns the provider's authorization URL. */
+  async connect(
+    actor: Actor,
+    body: ConnectAccountBody,
+  ): Promise<{
+    authorizationUrl: string;
+    transactionId: string;
+    expiresAt: string;
+    testMode: boolean;
+  }> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    return this.startOauth(actor, body.provider, body.brandId ?? null, undefined, body.loginHint);
+  }
+
+  async reauthorize(
+    actor: Actor,
+    id: string,
+    body: ReauthorizeAccountBody,
+  ): Promise<{
+    authorizationUrl: string;
+    transactionId: string;
+    expiresAt: string;
+    testMode: boolean;
+  }> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    const row = await this.run(actor, (tx) =>
+      tx.socialAccount.findFirst({ where: { id, organizationId: actor.organizationId } }),
+    );
+    if (!row) throw notFound('Social account');
+    return this.startOauth(actor, row.provider as ProviderId, row.brandId, row.id, body.loginHint);
+  }
+
+  private async startOauth(
+    actor: Actor,
+    provider: ProviderId,
+    brandId: string | null,
+    reauthorizeAccountId: string | undefined,
+    loginHint: string | undefined,
+  ) {
+    const runtime = this.requireRuntime();
+    const adapter = this.adapterFor(provider);
+    if (loginHint && provider !== 'mock') {
+      throw unprocessable('VALIDATION_FAILED', 'loginHint is only accepted by the test provider');
+    }
+    const state = createState();
+    const verifier = createCodeVerifier();
+    const txId = randomUUID();
+    const expiresAt = new Date(Date.now() + runtime.oauthTtlMs);
+    await this.run(actor, async (tx) => {
+      const pending = await tx.socialOauthTransaction.count({
+        where: {
+          organizationId: actor.organizationId,
+          initiatedByUserId: actor.userId,
+          consumedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+      });
+      if (pending >= MAX_PENDING_PER_USER) {
+        throw new HttpException(
+          { code: SOCIAL_ERROR.TOO_MANY_PENDING, message: 'Too many unfinished connections' },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      // Housekeeping: expired transactions are of no use to anyone.
+      await tx.socialOauthTransaction.deleteMany({
+        where: {
+          organizationId: actor.organizationId,
+          expiresAt: { lt: new Date(Date.now() - 86_400_000) },
+        },
+      });
+      await tx.socialOauthTransaction.create({
+        data: {
+          id: txId,
+          organizationId: actor.organizationId,
+          initiatedByUserId: actor.userId,
+          initiatedByMembershipId: actor.membershipId,
+          provider,
+          stateHash: hashState(state),
+          codeVerifierEnc: sealToken(
+            runtime.keyring,
+            verifier,
+            verifierAad(actor.organizationId, txId),
+          ),
+          redirectUri: runtime.redirectUri,
+          brandId,
+          reauthorizeAccountId: reauthorizeAccountId ?? null,
+          expiresAt,
+        },
+      });
+      await recordChange(tx, actor, {
+        operation: reauthorizeAccountId
+          ? 'social_account.reauthorize_start'
+          : 'social_account.connect_start',
+        resourceType: 'social_account',
+        resourceId: reauthorizeAccountId ?? null,
+        summary: { provider, transactionId: txId },
+      });
+    });
+    const authorizationUrl = adapter.buildAuthorizationUrl({
+      redirectUri: runtime.redirectUri,
+      state,
+      codeChallenge: codeChallengeS256(verifier),
+      scopes: [...adapter.defaultScopes],
+      ...(loginHint ? { loginHint } : {}),
+    });
+    return {
+      authorizationUrl,
+      transactionId: txId,
+      expiresAt: expiresAt.toISOString(),
+      testMode: provider === 'mock',
+    };
+  }
+
+  /**
+   * Step 2: the web callback page posts what the provider returned. The state must belong to a live transaction of
+   * THIS organization started by THIS user, and is consumed before anything else happens (single use, even when the
+   * rest fails). Every state failure answers the same 400 so the endpoint is no oracle.
+   */
+  async callback(actor: Actor, body: OauthCallbackBody): Promise<SocialAccountDto> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    const runtime = this.requireRuntime();
+    const invalid = (): HttpException =>
+      new HttpException(
+        {
+          code: SOCIAL_ERROR.INVALID_OAUTH_STATE,
+          message: 'The authorization is invalid or expired',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+
+    const claimed = await this.run(actor, async (tx) => {
+      const row = await tx.socialOauthTransaction.findFirst({
+        where: { stateHash: hashState(body.state), organizationId: actor.organizationId },
+      });
+      if (
+        !row ||
+        row.initiatedByUserId !== actor.userId ||
+        row.initiatedByMembershipId !== actor.membershipId ||
+        row.expiresAt.getTime() <= Date.now()
+      ) {
+        return null;
+      }
+      const won = await tx.socialOauthTransaction.updateMany({
+        where: { id: row.id, organizationId: actor.organizationId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      return won.count === 1 ? row : null;
+    });
+    if (!claimed) throw invalid();
+
+    if (body.error || !body.code) {
+      throw unprocessable(SOCIAL_ERROR.OAUTH_DENIED, 'The provider did not grant access');
+    }
+
+    const provider = claimed.provider as ProviderId;
+    const adapter = this.adapterFor(provider);
+    const verifier = openToken(
+      runtime.keyring,
+      claimed.codeVerifierEnc,
+      verifierAad(actor.organizationId, claimed.id),
+    );
+
+    let exchanged;
+    try {
+      exchanged = await adapter.exchangeCode({
+        code: body.code,
+        codeVerifier: verifier,
+        redirectUri: claimed.redirectUri,
+      });
+    } catch (e) {
+      if (e instanceof ProviderError && e.kind === 'transient') {
+        throw new ServiceUnavailableException({
+          code: SOCIAL_ERROR.OAUTH_EXCHANGE_FAILED,
+          message: 'The provider could not be reached; start the connection again',
+        });
+      }
+      // Never echo provider messages: they can carry request details.
+      throw unprocessable(
+        SOCIAL_ERROR.OAUTH_EXCHANGE_FAILED,
+        'The provider rejected the authorization',
+      );
+    }
+    const { tokens, identity } = exchanged;
+
+    const caps = capabilitiesFor(provider, identity.accountType);
+    if (!caps || !isCapabilityAvailable(provider, identity.accountType, 'connect')) {
+      throw unprocessable(
+        SOCIAL_ERROR.ACCOUNT_TYPE_UNSUPPORTED,
+        `Account type ${identity.accountType} cannot be connected for ${provider}`,
+      );
+    }
+
+    return this.run(actor, async (tx) => {
+      // Two callbacks for the same provider account must not both create it.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:social-connect:${actor.organizationId}:${provider}:${identity.providerAccountId}`}, 0))`;
+      if (claimed.reauthorizeAccountId) {
+        const target = await tx.socialAccount.findFirst({
+          where: { id: claimed.reauthorizeAccountId, organizationId: actor.organizationId },
+        });
+        if (!target || target.providerAccountId !== identity.providerAccountId) {
+          throw conflict(
+            SOCIAL_ERROR.ACCOUNT_MISMATCH,
+            'The authorized account is not the account being reauthorized',
+          );
+        }
+      }
+      const existing = await tx.socialAccount.findFirst({
+        where: {
+          organizationId: actor.organizationId,
+          provider,
+          providerAccountId: identity.providerAccountId,
+        },
+      });
+      const id = existing?.id ?? randomUUID();
+      const sealedAccess = sealToken(
+        runtime.keyring,
+        tokens.accessToken,
+        accessAad(actor.organizationId, id),
+      );
+      const sealedRefresh = tokens.refreshToken
+        ? sealToken(runtime.keyring, tokens.refreshToken, refreshAad(actor.organizationId, id))
+        : null;
+      const common = {
+        accountType: identity.accountType,
+        displayName: identity.displayName,
+        handle: identity.handle ?? null,
+        status: 'connected',
+        scopes: tokens.scopes,
+        accessTokenEnc: sealedAccess,
+        refreshTokenEnc: sealedRefresh,
+        tokenExpiresAt: tokens.expiresAt ?? null,
+        disconnectedAt: null,
+        lastErrorCode: null,
+      };
+      const row = existing
+        ? await tx.socialAccount.update({
+            where: { id },
+            data: {
+              ...common,
+              connectedByMembershipId: actor.membershipId,
+              connectedAt: new Date(),
+              ...(claimed.brandId ? { brandId: claimed.brandId } : {}),
+            },
+          })
+        : await tx.socialAccount.create({
+            data: {
+              id,
+              organizationId: actor.organizationId,
+              provider,
+              providerAccountId: identity.providerAccountId,
+              testMode: provider === 'mock',
+              brandId: claimed.brandId,
+              connectedByMembershipId: actor.membershipId,
+              ...common,
+            },
+          });
+      await recordChange(tx, actor, {
+        operation: existing ? 'social_account.reconnect' : 'social_account.connect',
+        resourceType: 'social_account',
+        resourceId: row.id,
+        summary: {
+          provider,
+          accountType: row.accountType,
+          scopes: tokens.scopes,
+          testMode: row.testMode,
+        },
+        eventType: 'social_account.connected',
+      });
+      return toAccountDto(row);
+    });
+  }
+
+  // ---- update / disconnect ------------------------------------------------------------------------
+
+  /** Assigns (or clears) the brand. Without a foreign key until brands exist, the value is format-checked only. */
+  async update(actor: Actor, id: string, body: UpdateAccountBody): Promise<SocialAccountDto> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    return this.run(actor, async (tx) => {
+      const res = await tx.socialAccount.updateMany({
+        where: { id, organizationId: actor.organizationId, version: body.expectedVersion },
+        data: { brandId: body.brandId },
+      });
+      const row = await tx.socialAccount.findFirst({
+        where: { id, organizationId: actor.organizationId },
+      });
+      if (!row) throw notFound('Social account');
+      if (res.count === 0) throw staleVersion('Social account');
+      await recordChange(tx, actor, {
+        operation: 'social_account.update',
+        resourceType: 'social_account',
+        resourceId: id,
+        summary: { brandId: body.brandId },
+      });
+      return toAccountDto(row);
+    });
+  }
+
+  /**
+   * Disconnect: stops new posts immediately (publishing refuses non-connected accounts), best-effort revokes at the
+   * provider, and wipes the stored credentials. Idempotent.
+   */
+  async disconnect(
+    actor: Actor,
+    id: string,
+    body: DisconnectAccountBody,
+  ): Promise<SocialAccountDto> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    const runtime = this.requireRuntime();
+    const ctx = { organizationId: actor.organizationId, userId: actor.userId };
+    return this.run(
+      actor,
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:social-account:${id}`}, 0))`;
+        const row = await tx.socialAccount.findFirst({
+          where: { id, organizationId: actor.organizationId },
+        });
+        if (!row) throw notFound('Social account');
+        if (row.status === 'disconnected') return toAccountDto(row);
+        if (body.expectedVersion !== undefined && row.version !== body.expectedVersion) {
+          throw staleVersion('Social account');
+        }
+        const adapter = runtime.adapters.get(row.provider as ProviderId);
+        if (adapter) {
+          for (const [blob, aad] of [
+            [row.accessTokenEnc, accessAad(ctx.organizationId, id)],
+            [row.refreshTokenEnc, refreshAad(ctx.organizationId, id)],
+          ] as const) {
+            if (!blob) continue;
+            try {
+              await adapter.revoke(openToken(runtime.keyring, blob, aad));
+            } catch {
+              // Local disconnect never depends on the provider answering.
+            }
+          }
+        }
+        const updated = await tx.socialAccount.update({
+          where: { id },
+          data: {
+            status: 'disconnected',
+            accessTokenEnc: null,
+            refreshTokenEnc: null,
+            tokenExpiresAt: null,
+            disconnectedAt: new Date(),
+            lastErrorCode: null,
+          },
+        });
+        await recordChange(tx, actor, {
+          operation: 'social_account.disconnect',
+          resourceType: 'social_account',
+          resourceId: id,
+          summary: { provider: row.provider, previousStatus: row.status },
+          eventType: 'social_account.disconnected',
+        });
+        return toAccountDto(updated);
+      },
+      30_000,
+    );
+  }
+}
