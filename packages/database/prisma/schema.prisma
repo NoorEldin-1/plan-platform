@@ -1886,24 +1886,6 @@ model ContentIdea {
   ownerMembershipId     String    @map("owner_membership_id") @db.Uuid
   targetDate            DateTime? @map("target_date") @db.Date
   createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
-
-/// Weekly timesheet of one member (task 3.9). Submitting freezes the covered time entries and opens an approval request
-/// (resource type `timesheet`, revision = `revision`). A submitted or approved period is locked in the database.
-model Timesheet {
-  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String    @map("organization_id") @db.Uuid
-  membershipId          String    @map("membership_id") @db.Uuid
-  periodStart           DateTime  @map("period_start") @db.Date
-  periodEnd             DateTime  @map("period_end") @db.Date
-  periodKind            String    @default("weekly") @map("period_kind")
-  status                String    @default("open")
-  revision              Int       @default(0)
-  totalMinutes          Int       @default(0) @map("total_minutes")
-  entryCount            Int       @default(0) @map("entry_count")
-  submittedAt           DateTime? @map("submitted_at") @db.Timestamptz(3)
-  decidedAt             DateTime? @map("decided_at") @db.Timestamptz(3)
-  decidedByMembershipId String?   @map("decided_by_membership_id") @db.Uuid
-  approvalRequestId     String?   @map("approval_request_id") @db.Uuid
   version               Int       @default(1)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1985,7 +1967,30 @@ model ContentVersion {
   @@unique([organizationId, id])
   @@unique([organizationId, postId, versionNo])
   @@map("content_versions")
+}
 
+/// Weekly timesheet of one member (task 3.9). Submitting freezes the covered time entries and opens an approval request
+/// (resource type `timesheet`, revision = `revision`). A submitted or approved period is locked in the database.
+model Timesheet {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  membershipId          String    @map("membership_id") @db.Uuid
+  periodStart           DateTime  @map("period_start") @db.Date
+  periodEnd             DateTime  @map("period_end") @db.Date
+  periodKind            String    @default("weekly") @map("period_kind")
+  status                String    @default("open")
+  revision              Int       @default(0)
+  totalMinutes          Int       @default(0) @map("total_minutes")
+  entryCount            Int       @default(0) @map("entry_count")
+  submittedAt           DateTime? @map("submitted_at") @db.Timestamptz(3)
+  decidedAt             DateTime? @map("decided_at") @db.Timestamptz(3)
+  decidedByMembershipId String?   @map("decided_by_membership_id") @db.Uuid
+  approvalRequestId     String?   @map("approval_request_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
   @@unique([organizationId, membershipId, periodStart], map: "timesheets_member_period_key")
   @@index([organizationId, status, periodStart], map: "timesheets_status_idx")
   @@map("timesheets")

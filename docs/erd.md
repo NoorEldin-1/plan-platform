@@ -969,7 +969,6 @@ erDiagram
     uuid parent_objective_id "nullable"
     date period_start
     date period_end
-    text period_kind
     text status
     timestamptz closed_at "nullable"
     int version
