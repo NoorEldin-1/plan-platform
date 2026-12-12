@@ -128,6 +128,8 @@ export function matchRecentPost(
 ): string | undefined {
   // Time alone never links: a post the customer published by hand would match. The text is required.
   if (!input.attemptedAt || input.text === undefined) return undefined;
+  // A caption-less (media-only) post would match every other caption-less post: treat it as no text.
+  if (input.text.replace(/\r\n/g, '\n').trim() === '') return undefined;
   const from = input.attemptedAt.getTime() - 60_000;
   const to = input.attemptedAt.getTime() + windowMs;
   const norm = (s: string): string => s.replace(/\r\n/g, '\n').trim();

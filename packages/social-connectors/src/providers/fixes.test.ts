@@ -118,6 +118,18 @@ describe('reconcile of an already published container (I2)', () => {
       expect(await a.reconcile('AT', q)).toEqual({ status: 'published', metricsLinkPending: true });
     }
   });
+  it('an empty caption never links', async () => {
+    const blank = [{ id: 'x', caption: '', text: '', timestamp: '2026-12-01T10:00:20Z' }];
+    for (const A of [InstagramAdapter, ThreadsAdapter]) {
+      const a = new A({ ...O, fetchImpl: new FakeNet(listing('c', blank)).fetch });
+      for (const text of ['', '  \n ']) {
+        expect(await a.reconcile('AT', { ...q, text })).toEqual({
+          status: 'published',
+          metricsLinkPending: true,
+        });
+      }
+    }
+  });
   it('a post outside the window does not link, and the window is configurable', async () => {
     const late = [{ id: 'm', caption: 'Hello', text: 'Hello', timestamp: '2026-12-01T12:00:00Z' }];
     const a = new InstagramAdapter({ ...O, fetchImpl: new FakeNet(listing('c', late)).fetch });
