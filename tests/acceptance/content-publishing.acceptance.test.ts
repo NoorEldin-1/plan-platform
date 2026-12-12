@@ -215,13 +215,16 @@ async function schedule(post: PostDetailDto, over: Record<string, unknown> = {})
   ) as ScheduleDto;
 }
 
-/** Time travel: the job becomes due now (only `run_at` moves; nothing else is touched). */
+/**
+ * Time travel: the job becomes due now. The backoff of a retryable send lives on the same clock in the send ledger
+ * (`retry_after`), so it moves too; nothing else is touched.
+ */
 async function due(jobId: string): Promise<void> {
-  await w.inOrg(
-    A(),
-    (tx) =>
-      tx.$executeRaw`UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${jobId}::uuid`,
-  );
+  await w.inOrg(A(), async (tx) => {
+    await tx.$executeRaw`UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${jobId}::uuid`;
+    await tx.$executeRaw`UPDATE social_publish_attempts SET retry_after = now() - interval '1 second'
+      WHERE idempotency_key LIKE ${`pj:${jobId}:%`} AND status = 'retryable'`;
+  });
 }
 const job = async (id: string) =>
   expectOk(await pub().get(`publishing/jobs/${id}`)) as JobDetailDto;
@@ -290,11 +293,12 @@ describe('Content and publishing', () => {
     // not due yet: nothing happens
     await expect(runner.runJob(A(), id)).resolves.toBe(false);
 
+    const beforeRateLimit = Date.now();
     await runDue(id);
     d = await job(id);
     expect(d).toMatchObject({ status: 'retry_wait', attemptCount: 2 });
-    // the provider's Retry-After (2 s) is honoured as a floor
-    expect(new Date(d.runAt as string).getTime()).toBeGreaterThanOrEqual(Date.now() + 1_000);
+    // the provider's Retry-After (2 s) is honoured as a floor, measured from the send
+    expect(new Date(d.runAt as string).getTime()).toBeGreaterThanOrEqual(beforeRateLimit + 1_900);
 
     await runDue(id);
     d = await job(id);
@@ -880,12 +884,6 @@ describe('worker-side errors are capped per course, not per lifetime', () => {
     await flaky.runJob(A(), id);
     expect((await job(id)).status).toBe('retry_wait');
     broken = false;
-    await w.inOrg(A(), (tx) =>
-      tx.socialPublishAttempt.updateMany({
-        where: { idempotencyKey: `pj:${id}:0` },
-        data: { retryAfter: new Date(Date.now() - 1_000) },
-      }),
-    );
     await runDue(id);
     expect((await job(id)).status).toBe('published');
     expect(sentAll(id)).toBe(1);

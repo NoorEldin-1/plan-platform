@@ -406,7 +406,10 @@ export class PublishingRunner {
 
   // ---- claim + send + finish --------------------------------------------------------------------------------
 
-  /** Runs one due job. Returns false when there was nothing to do (another worker or a person got there first). */
+  /**
+   * Runs one due job. Returns false when there was nothing to do (another worker or a person got there first); true
+   * when it sent, or when the run-time recheck stopped the job.
+   */
   async runJob(org: string, jobId: string): Promise<boolean> {
     const { config } = this.deps;
     const claimToken = randomUUID();
@@ -418,6 +421,8 @@ export class PublishingRunner {
       text: string;
       media: MediaRef[];
     };
+    // a failed recheck is work done too (the job was settled), not "nothing to do"
+    let rechecked = false;
     const claim = await inTenant(this.deps.db, org, async (tx): Promise<Claim | null> => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return null;
@@ -543,10 +548,11 @@ export class PublishingRunner {
           },
           now,
         );
+        rechecked = true;
         return null;
       }
     });
-    if (!claim) return false;
+    if (!claim) return rechecked;
 
     // ---- send (no transaction open) ----
     let result: PublishResult | { kind: 'error'; message: string; code: string };
