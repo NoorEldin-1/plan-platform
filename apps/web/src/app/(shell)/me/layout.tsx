@@ -11,6 +11,7 @@ export default async function MeLayout({ children }: { children: ReactNode }) {
   if (hasPermission(permissions, 'task.read')) tabs.push('tasks', 'calendar');
   if (hasPermission(permissions, 'approval.decide')) tabs.push('approvals');
   if (hasPermission(permissions, 'timesheet.log')) tabs.push('time');
+  if (hasPermission(permissions, 'timesheet.submit')) tabs.push('timesheets');
   return (
     <div className="hm-pg mw-area">
       <MyTabs tabs={tabs} />
