@@ -67,6 +67,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'studio.read',
   },
   {
+    id: 'executive',
+    icon: 'target',
+    labelKey: 'executive',
+    href: '/executive',
+    group: 'insight',
+    order: 59,
+    permission: 'report.read',
+  },
+  {
     id: 'reports',
     icon: 'chart',
     labelKey: 'reports',
@@ -137,6 +146,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     order: 85,
     permission: 'org.settings',
+  },
+  {
+    id: 'audit',
+    icon: 'shield',
+    labelKey: 'audit',
+    href: '/admin/audit',
+    group: 'admin',
+    order: 86,
+    permission: 'audit.read',
   },
   {
     id: 'components',

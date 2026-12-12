@@ -1,0 +1,256 @@
+/* Timeline / Gantt: ported from design/reference/parts/30-projects.css (timeline block), plus the list and mobile
+   layout. Shared pj-* bits (tones, diamonds, conflicts rows) live in projects.css. */
+@layer components {
+  .pj-gantt-card {
+    padding: 0;
+    overflow: hidden;
+  }
+  .pj-gantt {
+    display: flex;
+    overflow: auto;
+    max-height: 68vh;
+    position: relative;
+  }
+  .pj-gantt:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+  .pj-gl {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    flex: none;
+    width: 240px;
+    background: var(--surface);
+    border-inline-end: 1px solid var(--line-2);
+  }
+  .pj-glhead {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding-inline: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .pj-glrow {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    min-width: 0;
+  }
+  .pj-gwarn {
+    color: var(--red);
+    display: inline-flex;
+    margin-inline-start: auto;
+  }
+  .pj-gchart {
+    flex: none;
+  }
+  .pj-gsvg {
+    display: block;
+  }
+  rect.pj-ghead {
+    fill: var(--surface-2);
+  }
+  .pj-gband {
+    fill: transparent;
+  }
+  .pj-gband.alt {
+    fill: var(--surface-2);
+    opacity: 0.55;
+  }
+  .pj-gl-month {
+    stroke: var(--line-2);
+  }
+  .pj-gl-week {
+    stroke: var(--line);
+  }
+  .pj-gmon {
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--ink);
+  }
+  .pj-gday {
+    font-size: 10px;
+    fill: var(--muted);
+  }
+  .pj-gbar {
+    fill: var(--c, var(--gray));
+    opacity: 0.92;
+  }
+  .pj-gbar.late {
+    stroke: var(--red);
+    stroke-width: 2;
+  }
+  .pj-gbar.viol {
+    stroke: var(--red);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+  }
+  .pj-gsvg a {
+    cursor: pointer;
+    outline: none;
+  }
+  .pj-gsvg a:hover .pj-gbar {
+    opacity: 1;
+  }
+  .pj-gsvg a:focus-visible .pj-gbar {
+    stroke: var(--brand);
+    stroke-width: 3;
+    stroke-dasharray: none;
+  }
+  .pj-gbt {
+    fill: var(--on-inv);
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .pj-gms {
+    fill: var(--c, var(--gray));
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .pj-gflag circle {
+    fill: var(--red);
+  }
+  .pj-gflag text {
+    fill: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .pj-garrow {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+  .pj-garrow.bad {
+    stroke: var(--red);
+    stroke-dasharray: 4 3;
+    stroke-width: 2;
+  }
+  .pj-gmk {
+    fill: var(--muted);
+  }
+  .pj-gmk.bad {
+    fill: var(--red);
+  }
+  .pj-gtoday {
+    stroke: var(--brand);
+    stroke-width: 2;
+  }
+  .pj-gtlab {
+    fill: var(--brand);
+  }
+  .pj-gtt {
+    fill: #fff;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .pj-conf {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--red);
+  }
+  .pj-conf:last-child {
+    border-bottom: 0;
+  }
+  .pj-conf .muted {
+    color: var(--muted);
+  }
+  .pj-conf .pj-key {
+    color: var(--ink-2);
+  }
+
+  /* ---------- page extras ---------- */
+  .tl-sub {
+    margin-block: 4px 0;
+    max-width: 62ch;
+  }
+  .tl-form {
+    margin-block-end: 14px;
+  }
+  .tl-hint {
+    margin-block: 8px;
+    font-size: var(--fs-sm);
+  }
+  .tl-actions {
+    justify-content: flex-end;
+    margin-block-start: 10px;
+  }
+  .tl-grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .tl-plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tl-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tl-li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tl-li:last-child {
+    border-bottom: 0;
+  }
+  .tl-viol {
+    margin-inline-start: 6px;
+  }
+  .tl-waits {
+    margin-block-start: 6px;
+  }
+  .tl-wait {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+  }
+  .tl-wait.bad {
+    color: var(--red);
+  }
+
+  /* ---------- mobile: narrower label column, chart scrolls sideways, rows stack ---------- */
+  @media (max-width: 720px) {
+    .pj-gl {
+      width: 120px;
+    }
+    .pj-glrow .pj-clamp1 {
+      display: none;
+    }
+    .pj-gantt {
+      max-height: 56vh;
+    }
+    .tl-li,
+    .pj-conf {
+      flex-wrap: wrap;
+    }
+    .tl .page-head {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pj-gbar {
+      transition: opacity 0.15s ease;
+    }
+  }
+}

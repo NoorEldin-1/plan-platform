@@ -24,6 +24,8 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/utilities": "^3.2.2",
     "@plan/auth": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/ui": "workspace:^",

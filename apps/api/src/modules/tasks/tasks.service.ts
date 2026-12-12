@@ -24,9 +24,11 @@ import {
 import { ProjectsService, projectResource } from '../projects/index.js';
 import type { ProjectDetailRow } from '../projects/projects.service.js';
 import { projectArchived } from '../projects/projects.errors.js';
+import { MATERIAL_FIELDS, TaskEditHooks } from './task-edit-hooks.js';
 import { taskCapabilities, taskResource } from './tasks.access.js';
 import {
   TASK_INCLUDE,
+  criteriaOf,
   day,
   loadCounts,
   loadPeople,
@@ -69,6 +71,7 @@ export class TasksService {
   constructor(
     private readonly projects: ProjectsService,
     private readonly notifications: NotificationsService,
+    private readonly editHooks: TaskEditHooks,
   ) {}
 
   /** Runs `fn` in the tenant transaction; trigger errors that mean "archived" / "cycle" become API errors. */
@@ -635,7 +638,30 @@ export class TasksService {
         ...(input.tags !== undefined ? { tags: input.tags } : {}),
         ...(customFields !== undefined ? { customFields } : {}),
       };
-      await this.updateVersioned(tx, actor, id, input.expectedVersion, data);
+      // A material edit of a task under or after approval reopens the review (task 2.3), before the write.
+      const sameCriteria =
+        input.acceptanceCriteria === undefined ||
+        JSON.stringify(input.acceptanceCriteria.map((c) => [c.text, c.done])) ===
+          JSON.stringify(criteriaOf(task.acceptanceCriteria).map((c) => [c.text, c.done]));
+      const material = MATERIAL_FIELDS.filter((f) =>
+        f === 'title'
+          ? input.title !== undefined && input.title !== task.title
+          : f === 'description'
+            ? input.description !== undefined && input.description !== task.description
+            : !sameCriteria,
+      );
+      let writeVersion = input.expectedVersion;
+      if (
+        material.length > 0 &&
+        (task.status === 'completed' || task.status === 'pending_approval')
+      )
+        writeVersion = await this.editHooks.beforeMaterialEdit(
+          tx,
+          actor,
+          { taskId: id, projectId: task.projectId, fields: [...material] },
+          input.expectedVersion,
+        );
+      await this.updateVersioned(tx, actor, id, writeVersion, data);
 
       let added: string[] = [];
       if (assigneeIds !== undefined) {

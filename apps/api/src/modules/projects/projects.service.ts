@@ -16,6 +16,7 @@ import {
   type UpdateProjectInput,
 } from '@plan/validation';
 import { projectTaskProgress } from '../tasks/tasks.progress.js';
+import { flushAfterCommit } from '../../database/after-commit.js';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -82,7 +83,18 @@ export class ProjectsService {
   /** Runs `fn` in the tenant transaction and turns the archive trigger's error into the API error. */
   async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      return await withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
+      let last: Tx | undefined;
+      const result = await withTenant(
+        actor.organizationId,
+        actor.userId,
+        (tx) => {
+          last = tx;
+          return fn(tx);
+        },
+        { db: this.db },
+      );
+      await flushAfterCommit(last); // only a committed transaction gets here
+      return result;
     } catch (e) {
       if (isArchivedViolation(e)) throw projectArchived();
       throw e;

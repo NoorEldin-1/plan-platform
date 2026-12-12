@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { flushAfterCommit } from '../../database/after-commit.js';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
 import {
@@ -198,8 +199,19 @@ export class ApprovalsService {
     @Inject(APPROVAL_CLOCK) private readonly clock: ApprovalClock,
   ) {}
 
-  private tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
+  private async tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    let last: Tx | undefined;
+    const result = await withTenant(
+      actor.organizationId,
+      actor.userId,
+      (tx) => {
+        last = tx;
+        return fn(tx);
+      },
+      { db: this.db },
+    );
+    await flushAfterCommit(last); // only a committed transaction gets here
+    return result;
   }
 
   private engine(tx: Tx, actor: Actor): ApprovalEngine {
@@ -523,6 +535,28 @@ export class ApprovalsService {
         });
       });
       return await this.get(actor, requestId);
+    } catch (e) {
+      throw this.mapEngineError(e);
+    }
+  }
+
+  /**
+   * Cancels a pending request INSIDE the caller's transaction, for a resource module that closes the resource the
+   * request is about (a cancelled task). The caller has authorized the action on the resource; the resource hook
+   * still sees the `cancelled` outcome. Throws REQUEST_NOT_PENDING when the request was decided meanwhile.
+   */
+  async cancelInTx(tx: Tx, actor: Actor, requestId: string, reason: string | null): Promise<void> {
+    try {
+      const loaded = await loadRequest(tx, actor.organizationId, requestId, { lock: true });
+      if (!loaded) throw notFound('Approval request');
+      const result = this.engine(tx, actor).cancel(loaded.state, {
+        actorId: actor.membershipId,
+        reason,
+      });
+      await this.persist(tx, actor, loaded, result, actor.membershipId, {
+        operation: 'approval.request.cancel',
+        summary: { reason, by: 'resource' },
+      });
     } catch (e) {
       throw this.mapEngineError(e);
     }

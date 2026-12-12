@@ -1,0 +1,28 @@
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
+import { BudgetsModule, BudgetsService } from '../budgets/index.js';
+import { ProjectsModule } from '../projects/index.js';
+import { ChangeRequestsController } from './change-requests.controller.js';
+import { changeRequestHook } from './change-requests.hook.js';
+import { ChangeRequestsService } from './change-requests.service.js';
+
+/**
+ * Change requests (task 2.6). Registers the approval hook for resource type `change_request`; an organization
+ * needs one active approval template of that type (managed in the approvals UI) before requests can be submitted.
+ */
+@Module({
+  imports: [ProjectsModule, ApprovalsModule, BudgetsModule],
+  controllers: [ChangeRequestsController],
+  providers: [ChangeRequestsService],
+  exports: [ChangeRequestsService],
+})
+export class ChangeRequestsModule implements OnModuleInit {
+  constructor(
+    private readonly hooks: ApprovalHooks,
+    private readonly budgets: BudgetsService,
+  ) {}
+
+  onModuleInit(): void {
+    this.hooks.register(changeRequestHook(this.budgets));
+  }
+}

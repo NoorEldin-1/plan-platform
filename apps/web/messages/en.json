@@ -37,7 +37,9 @@
       "ai": "PLAN AI",
       "organization": "Organization",
       "admin": "Admin",
-      "components": "Design system"
+      "components": "Design system",
+      "audit": "Audit log",
+      "executive": "Executive dashboard"
     }
   },
   "shell": {
@@ -1624,6 +1626,833 @@
       "clean": "Clean",
       "quarantined": "Infected",
       "rejected": "Rejected"
+    }
+  },
+  "timeline": {
+    "title": "Timeline",
+    "notFoundTitle": "Project not found",
+    "notFoundText": "It may have been deleted, or you may not have access to it.",
+    "backToProjects": "Back to projects",
+    "back": "Back to project",
+    "sub": "Bars run from start to due date. Arrows are finish-to-start dependencies; red means the schedule breaks one.",
+    "actions": "Timeline actions",
+    "zoom": {
+      "label": "Zoom",
+      "day": "Days",
+      "week": "Weeks",
+      "month": "Months"
+    },
+    "today": "Jump to today",
+    "todayLabel": "Today",
+    "addDependency": "Add dependency",
+    "readOnlyTitle": "Read-only.",
+    "readOnlyText": "This project is archived, so dependencies cannot change until it is restored.",
+    "truncated": "This project has more tasks than the timeline can show, so the chart is partial.",
+    "chartLabel": "Project timeline",
+    "scrollable": "Scrollable timeline",
+    "svgLabel": "Project timeline: bars from start to due date, diamonds for milestones, arrows for dependencies",
+    "taskColumn": "Task",
+    "noDates": "No dates",
+    "flagTitle": "Schedule violation: starts before its blocker finishes",
+    "violationShort": "Schedule violation",
+    "emptyTitle": "Nothing to plot",
+    "emptyText": "Give tasks a start and due date to see them here.",
+    "removeLink": "Remove link",
+    "added": "{from} now blocks {to}",
+    "removed": "Removed {from} → {to}",
+    "form": {
+      "predecessor": "Blocker (must finish first)",
+      "successor": "Blocked task (waits for the blocker)",
+      "choose": "Choose a task",
+      "hint": "The blocked task should not start before the blocker is due.",
+      "bothRequired": "Choose both tasks.",
+      "cancel": "Cancel",
+      "submit": "Add dependency"
+    },
+    "conflicts": {
+      "title": "Schedule conflicts",
+      "sub": "A blocked task starts before its blocker is due.",
+      "none": "All dependencies respect the schedule.",
+      "noneBadge": "None",
+      "text": "{pred} is due {due} but {succ} starts {start} ({days, plural, one {# day} other {# days}} early)."
+    },
+    "unscheduled": {
+      "title": "Unscheduled",
+      "sub": "Missing a start or due date, so not on the chart.",
+      "none": "Every task has dates.",
+      "schedule": "Schedule",
+      "badge": "Unscheduled"
+    },
+    "list": {
+      "title": "Schedule list",
+      "sub": "The same schedule as a list, with every dependency and conflict.",
+      "none": "Nothing is planned yet.",
+      "milestone": "Milestone",
+      "waits": "Waits for {code}",
+      "waitsFor": "Dependencies of {code}",
+      "overlap": "starts {days, plural, one {# day} other {# days}} early",
+      "removeFrom": "Remove link {from} → {to}"
+    },
+    "errors": {
+      "generic": "The dependency could not be saved. Try again.",
+      "TASK_DEPENDENCY_SELF": "A task cannot depend on itself.",
+      "TASK_DEPENDENCY_CYCLE": "That link would create a dependency cycle.",
+      "TASK_DEPENDENCY_CYCLE_PATH": "That link would create a dependency cycle: {path}.",
+      "TASK_DEPENDENCY_EXISTS": "That dependency already exists.",
+      "REFERENCE_INVALID": "The blocker must be an existing task of this project.",
+      "PROJECT_ARCHIVED": "This project is archived, so dependencies cannot change.",
+      "FORBIDDEN": "Your role cannot change dependencies.",
+      "NOT_FOUND": "That task or link no longer exists."
+    }
+  },
+  "taskWorkflow": {
+    "title": "Workflow",
+    "someone": "Someone",
+    "moved": "Moved to {status}",
+    "blocked": "Blocked:",
+    "reviewBy": "Under review by {name}",
+    "reviewDue": "due {date}",
+    "pendingApproval": "Waiting for the approval decision",
+    "feedback": "Changes requested by {name}",
+    "submitForReview": "Submit for review",
+    "moveTo": "Move to",
+    "submissions": "Submissions",
+    "revision": "Revision {n}",
+    "frozen": "Frozen",
+    "history": "Status history",
+    "reason": "Reason",
+    "submitRevision": "Submit revision {n}",
+    "submitted": "Submitted for review",
+    "note": "Note for the reviewer",
+    "criteria": "Acceptance criteria",
+    "criteriaIncomplete": "Every criterion must be done before submitting",
+    "files": "Files to submit",
+    "loading": "Loading",
+    "noFiles": "Attach a clean file to the task first",
+    "action": {
+      "plan": "Plan (to do)",
+      "unplan": "Move back to backlog",
+      "start": "Start work",
+      "resume": "Resume work",
+      "submit": "Submitted for review",
+      "claim_review": "Start review",
+      "request_changes": "Request changes",
+      "pass_review": "Pass review to approval",
+      "complete": "Complete task",
+      "reopen": "Reopen",
+      "block": "Block",
+      "unblock": "Unblock",
+      "cancel": "Cancel task",
+      "restore": "Restore to backlog",
+      "approve": "Approved",
+      "reject": "Rejected",
+      "approval_changes": "Approval asked for changes",
+      "approval_withdrawn": "Approval withdrawn",
+      "revise": "Edited after approval, review reopened"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again",
+      "TASK_ALREADY_IN_STATE": "The task is already in that status",
+      "TASK_TRANSITION_ILLEGAL": "That move is not allowed from the current status",
+      "TASK_USE_SUBMIT": "Use the submit action with deliverables instead",
+      "TASK_APPROVAL_DECIDES": "The approval decision moves the task from this status",
+      "TASK_REASON_REQUIRED": "A reason is required for this move",
+      "TASK_APPROVAL_REQUIRED": "An approval policy applies: pass the review to request approval",
+      "TASK_APPROVAL_NOT_REQUIRED": "No approval policy applies: complete the task instead",
+      "TASK_UNBLOCK_TARGET_INVALID": "The task cannot be unblocked to that status",
+      "TASK_ACCEPTANCE_INCOMPLETE": "Complete every acceptance criterion before submitting",
+      "TASK_DELIVERABLE_REQUIRED": "Attach at least one deliverable before submitting",
+      "TASK_SUBMISSION_ITEM_INVALID": "One of the selected files cannot be submitted",
+      "TASK_APPROVAL_POLICY_MISSING": "An approver is set but no approval policy exists. Ask an admin to configure one",
+      "TASK_NO_SUBMISSION": "This task has no submission yet",
+      "TASK_NOT_PENDING_APPROVAL": "The task is not waiting for approval",
+      "TASK_NOT_DESIGNATED_REVIEWER": "Only the designated reviewer can start this review",
+      "TASK_TRANSITION_REFUSED": "The move was refused by a workflow rule",
+      "STALE_VERSION": "Someone changed the task. Refresh and try again",
+      "FORBIDDEN": "You do not have permission for this move",
+      "NOT_FOUND": "The task was not found",
+      "PROJECT_ARCHIVED": "The project is archived",
+      "VALIDATION_FAILED": "Check the entered values",
+      "TASK_SELF_REVIEW": "You cannot review work you did or submitted"
+    },
+    "openSubtasks": "{count, plural, one {This task has # open subtask} other {This task has # open subtasks}}"
+  },
+  "planning": {
+    "common": {
+      "close": "Close",
+      "cancel": "Cancel",
+      "save": "Save",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "nav": {
+      "label": "Project sections",
+      "overview": "Overview",
+      "board": "Board",
+      "list": "List",
+      "calendar": "Calendar",
+      "timeline": "Timeline",
+      "sprints": "Sprints",
+      "backlog": "Backlog",
+      "risks": "Risks",
+      "budget": "Budget"
+    },
+    "notFoundTitle": "Project not found",
+    "notFoundText": "It may have been deleted, or you may not have access to it.",
+    "backToProjects": "Back to projects",
+    "readOnlyTitle": "Archived project.",
+    "readOnlyText": "Planning data is read-only.",
+    "errors": {
+      "generic": "That did not work. Try again.",
+      "STALE_VERSION": "Someone else changed this. The page was refreshed; try again.",
+      "PROJECT_ARCHIVED": "This project is archived and read-only.",
+      "FORBIDDEN": "You do not have permission to do that.",
+      "VALIDATION_FAILED": "Some values are not valid. Check the form.",
+      "SPRINT_NAME_TAKEN": "A sprint with that name already exists.",
+      "SPRINT_DATES_OVERLAP": "The dates overlap another open sprint.",
+      "SPRINT_INVALID_DATES": "The end date must be on or after the start date.",
+      "SPRINT_ALREADY_ACTIVE": "Another sprint is already active. Close it first.",
+      "SPRINT_NOT_PLANNED": "Only a planned sprint can be started.",
+      "SPRINT_NOT_ACTIVE": "Only an active sprint can be closed.",
+      "SPRINT_CLOSED": "A closed sprint cannot be changed.",
+      "SPRINT_BAD_CLOSE_TARGET": "Choose the backlog or another open sprint.",
+      "TASK_NOT_PLANNABLE": "Finished or cancelled tasks cannot be planned.",
+      "BACKLOG_ANCHOR_INVALID": "The list changed. It was refreshed; try again.",
+      "BUDGET_CURRENCY_REQUIRED": "Set the project currency first.",
+      "BUDGET_CURRENCY_MISMATCH": "That currency does not match the project currency.",
+      "BUDGET_CURRENCY_LOCKED": "The currency cannot change once the budget has lines.",
+      "BUDGET_LINE_HAS_EXPENSES": "A line with expenses cannot be deleted.",
+      "CHANGE_REQUEST_NOT_EDITABLE": "Only a draft or a request that needs changes can be edited.",
+      "CHANGE_REQUEST_NOT_SUBMITTABLE": "This request cannot be submitted now.",
+      "CHANGE_REQUEST_NOT_WITHDRAWABLE": "This request can no longer be withdrawn.",
+      "CHANGE_REQUEST_APPROVAL_NOT_CONFIGURED": "No approval flow is set up for change requests yet."
+    },
+    "sprints": {
+      "title": "Sprints",
+      "sub": "One active sprint at a time. Closing a sprint decides where unfinished work goes.",
+      "new": "New sprint",
+      "create": "Create sprint",
+      "created": "{name} created",
+      "defaultName": "Sprint {n}",
+      "start": "Start",
+      "started": "{name} started",
+      "startBlocked": "{name} is still active. Close it first.",
+      "close": "Close sprint",
+      "closeTitle": "Close {name}",
+      "closeSummary": "{done} of {planned} points are done. {count, plural, =0 {Every task is finished.} one {# task is unfinished.} other {# tasks are unfinished.}}",
+      "moveUnfinished": "Move unfinished work to",
+      "toBacklog": "Backlog",
+      "toBacklogHint": "ready to be planned again",
+      "nothingToMove": "Nothing to move. The sprint will simply be closed.",
+      "closedToast": "{name} closed. {count, plural, =0 {Nothing to move.} one {# task moved.} other {# tasks moved.}}",
+      "carried": "{count, plural, =0 {Closed with no unfinished work.} one {# unfinished task was moved.} other {# unfinished tasks were moved.}}",
+      "status": {
+        "planned": "Planned",
+        "active": "Active",
+        "closed": "Closed"
+      },
+      "points": "{done}/{planned} points",
+      "noTasks": "No tasks in this sprint yet. Plan work from the Backlog.",
+      "more": "+{count} more",
+      "emptyTitle": "No sprints yet",
+      "emptyText": "Create a sprint to plan work in short, dated cycles.",
+      "velocity": "Velocity",
+      "velocitySub": "Planned (grey) vs completed points",
+      "velocityLabel": "Velocity: planned vs completed points per sprint",
+      "velocityEmpty": "Velocity appears once a sprint has started.",
+      "goalPlaceholder": "What should be true at the end?",
+      "fields": {
+        "name": "Name",
+        "goal": "Goal",
+        "start": "Start",
+        "end": "End"
+      },
+      "errors": {
+        "nameRequired": "Name is required."
+      }
+    },
+    "backlog": {
+      "title": "Backlog",
+      "sub": "{count} items, {points} points. The order is the priority: top first.",
+      "orderLabel": "Backlog order",
+      "handleLabel": "Reorder {code}: position {pos} of {total}. Use arrow up and down.",
+      "moved": "{code} moved to position {pos} of {total}",
+      "moveUp": "Move {code} up",
+      "moveDown": "Move {code} down",
+      "pointsLabel": "Story points of {code}",
+      "pointsRange": "Story points are whole numbers from 1 to 21.",
+      "addToSprint": "Add {code} to a sprint",
+      "sprintPlaceholder": "Sprint…",
+      "addedToSprint": "{code} added to {name}",
+      "emptyTitle": "Backlog is clear",
+      "emptyText": "Every open task is planned in a sprint.",
+      "sprintTasks": "{count} tasks, {points} points",
+      "noOpenSprints": "No open sprints."
+    },
+    "risks": {
+      "title": "Risks",
+      "sub": "Likelihood and impact decide the score. Click a cell to filter the register.",
+      "new": "New risk",
+      "edit": "Edit risk",
+      "saved": "Risk saved",
+      "stats": {
+        "open": "Open risks",
+        "blocking": "Blocking",
+        "overdue": "Overdue"
+      },
+      "matrix": "Risk matrix",
+      "matrixSub": "Open risks by probability and impact",
+      "clearFilter": "Clear filter",
+      "cellLabel": "Probability {p}, impact {i}: {count} open risks",
+      "probability": "Probability",
+      "impact": "Impact",
+      "register": "Register",
+      "show": "Show",
+      "showOpen": "Open",
+      "showAll": "All",
+      "blocking": "Blocking",
+      "overdue": "overdue",
+      "cols": {
+        "risk": "Risk",
+        "score": "Score",
+        "owner": "Owner",
+        "response": "Response",
+        "due": "Due",
+        "status": "Status"
+      },
+      "status": {
+        "open": "Open",
+        "mitigated": "Mitigated",
+        "accepted": "Accepted",
+        "closed": "Closed"
+      },
+      "emptyTitle": "No risks here",
+      "emptyText": "Nothing matches this view.",
+      "fields": {
+        "title": "Title",
+        "description": "Description",
+        "owner": "Owner",
+        "due": "Response due",
+        "response": "Response plan",
+        "blocking": "Blocks delivery"
+      },
+      "errors": {
+        "titleRequired": "Title is required.",
+        "ownerRequired": "Choose an owner."
+      }
+    },
+    "changes": {
+      "title": "Change requests",
+      "sub": "Impact on time, cost and deliverables. Each request is decided in Approvals.",
+      "new": "New change request",
+      "edit": "Edit change request",
+      "saved": "Change request saved",
+      "submitted": "Submitted for approval",
+      "withdrawn": "Change request withdrawn",
+      "submit": "Submit for approval",
+      "saveDraft": "Save draft",
+      "withdraw": "Withdraw",
+      "emptyTitle": "No change requests",
+      "emptyText": "Capture a scope change here before it affects the plan.",
+      "requestedBy": "Requested by {name}",
+      "revision": "revision {n}",
+      "time": "Time",
+      "days": "{count} days",
+      "cost": "Cost",
+      "deliverables": "Deliverables",
+      "viewDecision": "View decision record",
+      "note": "Note: {note}",
+      "addedToBudget": "Added to budget",
+      "status": {
+        "draft": "Draft",
+        "pending": "Awaiting decision",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Changes requested",
+        "cancelled": "Withdrawn"
+      },
+      "notConfiguredTitle": "Approvals are not set up for change requests.",
+      "notConfiguredText": "An administrator needs to create an approval template for change requests first.",
+      "notConfiguredLink": "Open approval templates",
+      "fields": {
+        "title": "Title",
+        "description": "Description",
+        "days": "Time impact (days)",
+        "daysHint": "Negative if it saves time.",
+        "cost": "Cost impact {currency}",
+        "costHint": "Exact amount, up to 2 decimals.",
+        "deliverables": "Deliverables",
+        "deliverablesHint": "One per line."
+      },
+      "errors": {
+        "titleRequired": "Title is required.",
+        "days": "Enter a whole number of days.",
+        "cost": "Enter an exact amount with up to 2 decimals."
+      }
+    },
+    "budget": {
+      "title": "Budget",
+      "sub": "Planned vs actual in {currency}. Variance is planned minus actual.",
+      "planned": "Planned",
+      "actual": "Actual",
+      "variance": "Variance",
+      "utilization": "Used",
+      "overBudget": "Over budget",
+      "remaining": "Remaining",
+      "lines": "Budget lines",
+      "threshold": "Alert at",
+      "newLine": "New line",
+      "editLine": "Edit line",
+      "saved": "Budget saved",
+      "deleted": "Line deleted",
+      "thresholdSaved": "Alert threshold saved",
+      "currencySaved": "Currency saved",
+      "expenseLogged": "Expense logged",
+      "logExpense": "Log expense",
+      "logExpenseFor": "Log expense: {name}",
+      "fromChange": "Change request",
+      "emptyTitle": "No budget lines yet",
+      "emptyText": "Add a line to start tracking planned and actual spend.",
+      "chooseCurrency": "Choose the project currency",
+      "chooseCurrencyText": "Every amount in this project uses one currency. It cannot be changed once the budget has lines.",
+      "currencyCode": "Currency code",
+      "cols": {
+        "line": "Line"
+      },
+      "status": {
+        "ok": "On track",
+        "near": "Near limit",
+        "over": "Over budget"
+      },
+      "fields": {
+        "name": "Name",
+        "planned": "Planned amount {currency}",
+        "amount": "Amount {currency}",
+        "amountHint": "Exact amount, up to 2 decimals.",
+        "expenseHint": "Use a negative amount to correct an earlier entry.",
+        "date": "Date",
+        "note": "Note"
+      },
+      "errors": {
+        "nameRequired": "Name is required.",
+        "amount": "Enter an amount of zero or more with up to 2 decimals.",
+        "expenseAmount": "Enter a non-zero amount with up to 2 decimals.",
+        "currency": "Use a 3-letter currency code, such as USD."
+      }
+    }
+  },
+  "myWork": {
+    "tabs": {
+      "label": "My workspace sections",
+      "tasks": "My tasks",
+      "calendar": "Calendar",
+      "approvals": "Approvals"
+    },
+    "tasks": {
+      "title": "My tasks",
+      "sub": "Tasks assigned to you across the projects you can access.",
+      "listLabel": "My tasks",
+      "viewLabel": "Show",
+      "viewOpen": "Open",
+      "viewAll": "All",
+      "count": "{count, plural, one {# task} other {# tasks}}",
+      "emptyTitle": "No tasks assigned to you",
+      "emptyText": "Tasks that are assigned to you will appear here.",
+      "emptyAllTitle": "No tasks at all",
+      "colTask": "Task",
+      "colProject": "Project",
+      "colStatus": "Status",
+      "colPriority": "Priority",
+      "colDue": "Due",
+      "overdue": "Overdue",
+      "noDue": "No due date",
+      "truncated": "Showing the first {count} tasks. Narrow the view to see the rest.",
+      "loadFailed": "Could not load your tasks"
+    },
+    "calendar": {
+      "title": "My calendar",
+      "sub": "Your tasks by due date.",
+      "prev": "Previous month",
+      "next": "Next month",
+      "today": "This month",
+      "gridLabel": "Due dates in {month}",
+      "empty": "No tasks due in {month}.",
+      "more": "+{count} more",
+      "overdue": "overdue",
+      "taskDue": "{code} {title}, due {date}"
+    },
+    "approvals": {
+      "title": "My approvals",
+      "sub": "Approvals waiting for your decision."
+    }
+  },
+  "home": {
+    "greeting": "Welcome back, {name}",
+    "sub": "What needs your attention today.",
+    "kpi": {
+      "label": "Your work at a glance",
+      "open": "Open tasks",
+      "dueWeek": "Due in 7 days",
+      "overdue": "Overdue",
+      "approvals": "Waiting for you"
+    },
+    "tasks": {
+      "title": "Next up",
+      "sub": "Your open tasks by due date",
+      "all": "All my tasks",
+      "emptyTitle": "You are all caught up",
+      "emptyText": "No open tasks are assigned to you."
+    },
+    "approvals": {
+      "title": "Pending approvals",
+      "sub": "Waiting for your decision",
+      "all": "Open approvals",
+      "emptyTitle": "Nothing to approve",
+      "emptyText": "Approvals waiting for you will appear here.",
+      "due": "due {when}",
+      "noDue": "No deadline"
+    },
+    "more": "+{count} more",
+    "loadFailed": "Some of your work could not be loaded. Try again in a moment."
+  },
+  "auditLog": {
+    "title": "Audit log",
+    "sub": "Who did what, when. Entries cannot be edited or deleted.",
+    "filters": {
+      "label": "Filter the audit log",
+      "operation": "Operation",
+      "operationHint": "e.g. role.grant",
+      "resourceType": "Resource type",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply filters",
+      "reset": "Reset"
+    },
+    "cols": {
+      "time": "Time",
+      "operation": "Operation",
+      "outcome": "Outcome",
+      "actor": "Actor",
+      "resource": "Resource",
+      "details": "Details"
+    },
+    "outcome": {
+      "success": "Success",
+      "failure": "Failure",
+      "denied": "Denied"
+    },
+    "export": "Export CSV",
+    "exportHint": "Exports up to {max} entries matching the filters. The export is itself recorded in the audit log.",
+    "count": "{count, plural, one {# entry} other {# entries}} on this page",
+    "tableLabel": "Audit log entries",
+    "emptyTitle": "No audit entries yet",
+    "emptyText": "Actions taken in the organization will be recorded here.",
+    "emptyFilteredTitle": "No entries match",
+    "emptyFilteredText": "Try widening the date range or clearing a filter.",
+    "next": "Older entries",
+    "first": "Back to newest",
+    "details": "View details",
+    "noDetails": "No details",
+    "system": "System",
+    "loadFailed": "Could not load the audit log",
+    "invalidFilter": "One of the filters is not valid."
+  },
+  "executive": {
+    "title": "Executive dashboard",
+    "sub": "Portfolio health, exceptions and key metrics. Only records you are authorized to view are included.",
+    "viewRecords": "View records",
+    "howCalculated": "How this is calculated",
+    "notAvailable": "n/a",
+    "period": "{from} to {to}",
+    "refreshed": "Data refreshed {at} ({zone})",
+    "filters": {
+      "label": "Dashboard filters",
+      "from": "From",
+      "to": "To",
+      "department": "Department",
+      "project": "Project",
+      "all": "All",
+      "apply": "Apply filters",
+      "reset": "Reset",
+      "presets": "Quick periods",
+      "lastDays": "Last {days} days"
+    },
+    "exceptions": {
+      "title": "Needs your attention",
+      "sub": "Exceptions only; each opens the authorized record",
+      "emptyTitle": "No exceptions",
+      "emptyText": "Everything is within tolerance.",
+      "overdue_milestone": "Overdue milestone",
+      "blocking_risks": "Blocking risks",
+      "budget_threshold": "Budget threshold reached",
+      "escalated_approval": "Escalated approval",
+      "overdue_approval": "Overdue approval",
+      "lateDetail": "{project} · {days} days late (due {due})",
+      "blockingDetail": "{count} open blocking risks",
+      "budgetDetail": "Spend reached the alert threshold",
+      "approvalDetail": "Waiting {days} days"
+    },
+    "metrics": {
+      "active": {
+        "label": "Active projects",
+        "atRisk": "{count} at risk",
+        "definition": "Projects in Active status that you may report on. At risk means an overdue milestone, an open blocking risk, or spend at the budget alert threshold."
+      },
+      "overdue": {
+        "label": "Overdue tasks",
+        "note": "Excludes cancelled tasks and tasks without a due date",
+        "definition": "Open tasks (not completed, not cancelled, not deleted) whose due date is before today in the organization's time zone. A task due today is not overdue."
+      },
+      "completed": {
+        "label": "Completed in period",
+        "definition": "Distinct tasks that reached Completed during the selected period (completion events, tenant-local days) and are still completed. A task completed twice counts once; a task reopened afterwards does not count."
+      },
+      "ontime": {
+        "label": "On-time delivery",
+        "sample": "sample size n={n}",
+        "lowSample": "Low sample",
+        "none": "No completed milestones in this period",
+        "definition": "Milestones achieved on or before their baseline due date, divided by all milestones achieved in the period. Shown with the sample size; empty when nothing was achieved."
+      },
+      "approvals": {
+        "label": "Pending approvals",
+        "none": "Nothing waiting",
+        "oldest": "Oldest: {days} days",
+        "escalated": "{count} escalated",
+        "overdue": "{count} overdue",
+        "restricted": "Organization-wide approvals are not available to your role",
+        "definition": "Approval requests waiting for a decision. Age is the days since the request was created; escalated requests have been routed up; overdue requests are past the current step's due date."
+      },
+      "workload": {
+        "label": "Assigned effort",
+        "hours": "{h}h {m}m",
+        "assigned": "{count} assigned open tasks",
+        "unestimated": "{count} without estimate",
+        "capacityUnavailable": "Available capacity is unavailable: no work schedules exist yet",
+        "definition": "Sum of the estimates of open leaf tasks that have an assignee. Tasks without an estimate are counted separately. Available hours need work schedules and leave data, so capacity is shown as unavailable instead of zero."
+      }
+    },
+    "budget": {
+      "title": "Budget variance",
+      "sub": "Planned, actual and the difference, per currency",
+      "planned": "Planned",
+      "actual": "Actual",
+      "remaining": "Remaining",
+      "over": "Over budget",
+      "projects": "{count} projects",
+      "noConversion": "Currencies are never converted or added together. Difference = planned minus actual.",
+      "emptyTitle": "No budgets",
+      "emptyText": "No project in scope has a budget."
+    },
+    "marketing": {
+      "title": "Marketing",
+      "sub": "Social campaign metrics by provider",
+      "unavailableTitle": "Not available yet",
+      "unavailableText": "Social studio is not enabled in this release, so there are no campaign metrics to show."
+    },
+    "projects": {
+      "title": "Projects",
+      "sub": "Progress and health per project; at-risk projects first",
+      "emptyTitle": "No projects in scope",
+      "emptyText": "There are no projects you may report on with these filters.",
+      "project": "Project",
+      "health": "Health",
+      "progress": "Progress",
+      "signals": "Signals",
+      "budget": "Budget (actual / planned)",
+      "noTasks": "No eligible tasks",
+      "leafTasks": "{done} of {total} leaf tasks",
+      "overdueMilestones": "{count} overdue milestones",
+      "blockingRisks": "{count} blocking risks",
+      "pendingChanges": "{count} change requests pending",
+      "sprint": "Sprint {name}: {done}/{total} points",
+      "overThreshold": "Alert threshold reached",
+      "noBudget": "No budget",
+      "truncated": "Showing the 100 projects that need the most attention; the metrics above cover all projects."
+    },
+    "health": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "na": "Not tracked"
+    },
+    "reasons": {
+      "overdue_milestones": "Overdue milestones",
+      "blocking_risks": "Blocking risks",
+      "budget_threshold": "Budget threshold"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "on_hold": "On hold",
+      "delivered": "Delivered",
+      "archived": "Archived"
+    },
+    "drilldown": {
+      "back": "Back to dashboard",
+      "emptyTitle": "No records",
+      "emptyText": "Nothing matches this metric with the current filters.",
+      "total": "{count} records",
+      "showing": "Showing the first {count}",
+      "due": "due {date}",
+      "at": "On {date}",
+      "daysLate": "{days} days late",
+      "waiting": "waiting {days} days",
+      "money": "{actual} of {planned}; difference {variance}",
+      "onTime": "On time",
+      "late": "Late",
+      "escalated": "Escalated",
+      "overdue": "Overdue",
+      "active-projects": {
+        "title": "Active projects",
+        "sub": "Projects in Active status within your scope"
+      },
+      "at-risk-projects": {
+        "title": "At-risk projects",
+        "sub": "Active projects with an overdue milestone, a blocking risk or a budget alert"
+      },
+      "overdue-tasks": {
+        "title": "Overdue tasks",
+        "sub": "Open tasks past their due date, oldest first"
+      },
+      "completed-tasks": {
+        "title": "Completed tasks",
+        "sub": "Tasks completed in the selected period, newest first"
+      },
+      "on-time-milestones": {
+        "title": "Delivered milestones",
+        "sub": "Milestones achieved in the period, with their on-time result"
+      },
+      "pending-approvals": {
+        "title": "Pending approvals",
+        "sub": "Requests waiting for a decision, oldest first"
+      },
+      "budget": {
+        "title": "Project budgets",
+        "sub": "Planned and actual spend per project, in the project currency"
+      }
+    }
+  },
+  "projectViews": {
+    "kinds": {
+      "board": "Board",
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "sub": {
+      "board": "Drag cards between columns, or focus a card and press M to choose where it goes. Both use the same workflow rules.",
+      "list": "Every task of the project, grouped and filtered.",
+      "calendar": "Tasks by due date. Tasks without a due date wait on the side."
+    },
+    "unassigned": "Unassigned",
+    "noDue": "No due date",
+    "overdue": "overdue",
+    "readOnlyTitle": "Archived project.",
+    "readOnlyText": "Tasks are read-only until it is restored.",
+    "truncated": "Showing the first {count} tasks only. Narrow the filters to see the rest.",
+    "empty": {
+      "text": "No tasks match these filters."
+    },
+    "filters": {
+      "group": "Filter tasks",
+      "search": "Search tasks",
+      "searchPlaceholder": "Search tasks…",
+      "assignee": "Assignee",
+      "me": "Me",
+      "status": "Status",
+      "priority": "Priority",
+      "label": "Label",
+      "due": "Due",
+      "dueFrom": "Due from",
+      "dueTo": "Due until",
+      "overdueOnly": "Overdue only",
+      "clear": "Clear filters ({count})",
+      "showing": "{shown} of {total} tasks"
+    },
+    "saved": {
+      "title": "Saved views",
+      "none": "None yet",
+      "save": "Save view",
+      "needFilters": "Set at least one filter to save a view",
+      "deleteTitle": "Delete this saved view?",
+      "deleteText": "The view {name} is removed. The tasks are not affected.",
+      "delete": "Delete view",
+      "deleted": "View {name} deleted",
+      "deleteLabel": "Delete view {name}",
+      "dialogTitle": "Save current view",
+      "create": "Save",
+      "nameLabel": "Name",
+      "shareLabel": "Share with everyone on this project",
+      "dialogHint": "Saves the current filters for the {kind} view.",
+      "created": "View {name} saved"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again",
+      "SAVED_VIEW_NAME_TAKEN": "You already have a view with that name",
+      "SAVED_VIEW_LIMIT": "You reached the limit of saved views for this project",
+      "STALE_VERSION": "The view changed. Refresh and try again",
+      "FORBIDDEN": "You do not have permission for this",
+      "NOT_FOUND": "The view was not found",
+      "VALIDATION_FAILED": "Check the entered values"
+    },
+    "board": {
+      "label": "Task board",
+      "columnLabel": "{status}, {count, plural, one {# task} other {# tasks}}",
+      "dropHere": "Drop a card here",
+      "hideEmpty": "Hide empty columns",
+      "cardHint": "Press M to move, Shift and arrow to step, Enter to open.",
+      "moveTo": "Move to…",
+      "subtasks": "Subtasks",
+      "pickedUp": "Picked up {code} from {status}",
+      "over": "Over {status}",
+      "dropCancelled": "{code} was not moved",
+      "moved": "{code} moved to {status}",
+      "moveFailed": "{code} was not moved: {error}",
+      "loadFailed": "Could not check the allowed moves for {code}",
+      "loadingMoves": "Checking the allowed moves…",
+      "sameColumn": "Already in this status",
+      "readOnly": "The project is archived, so tasks cannot be moved",
+      "notAllowed": "You cannot move this task from {from} to {to}",
+      "useSubmit": "Open the task and use Submit for review",
+      "current": "Current status",
+      "needsReason": "Asks for a reason",
+      "reasonTitle": "Move {code} to {status}",
+      "reasonLabel": "Reason",
+      "confirmMove": "Move task",
+      "dragInstructions": "Drag with the pointer, or press M on the card to open the move menu.",
+      "hintMove": "move menu",
+      "hintStep": "step between columns",
+      "hintOpen": "open"
+    },
+    "list": {
+      "groupBy": "Group by",
+      "tableLabel": "Tasks",
+      "group": {
+        "status": "Status",
+        "assignee": "Assignee",
+        "priority": "Priority",
+        "none": "No grouping"
+      },
+      "cols": {
+        "task": "Task",
+        "status": "Status",
+        "priority": "Priority",
+        "assignees": "Assignees",
+        "due": "Due",
+        "labels": "Labels"
+      }
+    },
+    "calendar": {
+      "label": "Task calendar",
+      "prev": "Previous month",
+      "next": "Next month",
+      "today": "Today",
+      "summary": "{count, plural, one {# task due this month} other {# tasks due this month}}",
+      "dayLabel": "{date}, {count, plural, one {# task} other {# tasks}}",
+      "more": "+{count} more",
+      "less": "Show less",
+      "unscheduled": "No due date",
+      "unscheduledHint": "These tasks are not on the calendar yet.",
+      "noneUnscheduled": "Every task has a due date."
     }
   }
 }

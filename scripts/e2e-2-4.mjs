@@ -1,0 +1,432 @@
+#!/usr/bin/env node
+// Task 2.4 (dependencies & timeline) end-to-end run on an ISOLATED port set (web 3104, api 4104, worker 4204, own compose
+// project and host ports), so it never collides with the default stack or another task's run.
+//
+//   node scripts/e2e-2-4.mjs [--keep] [-- <extra playwright args>]
+//
+//   1. Starts postgres, valkey, keycloak (realm re-pointed to :3104) and mailpit under compose project
+//      `plan-e2e-2-4` (fresh volumes), runs db:migrate + db:seed.
+//   2. Builds and starts the API and the worker from dist.
+//   3. Builds the web app WITHOUT dev tools (`next build`, `next start`: a production build, never `next dev`) and
+//      runs the `auth` Playwright project (real Keycloak sign-in, real API) for tests/e2e/auth/timeline.spec.ts.
+//   4. Fails when any test fails or is skipped, then tears everything down (unless --keep).
+//
+// Override the spec list with E2E_AUTH_SPECS=a.spec.ts,b.spec.ts.
+import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+import {
+  mkdtempSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  createWriteStream,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const sep = argv.indexOf('--');
+const flags = sep === -1 ? argv : argv.slice(0, sep);
+const playwrightExtra = sep === -1 ? [] : argv.slice(sep + 1);
+const KEEP = flags.includes('--keep');
+// --only=auth is the only phase (kept for parity with e2e-stack.mjs).
+const onlyFlag = flags.find((f) => f.startsWith('--only='));
+const only = onlyFlag ? onlyFlag.slice('--only='.length).split(',') : null;
+const want = (phase) => !only || only.includes(phase);
+
+const isWin = process.platform === 'win32';
+const COMPOSE_PROJECT = 'plan-e2e-2-4';
+const tmp = mkdtempSync(join(tmpdir(), 'plan-e2e-2-4-'));
+const realmFile = join(tmp, 'realm-plan.json');
+writeFileSync(
+  realmFile,
+  readFileSync(join(root, 'infrastructure/keycloak/realm-plan.json'), 'utf8')
+    .split('localhost:3000')
+    .join('localhost:3104'),
+);
+const overrideFile = join(tmp, 'override.yml');
+writeFileSync(
+  overrideFile,
+  `services:\n  keycloak:\n    volumes:\n      - plan_keycloakdata:/opt/keycloak/data\n      - ${realmFile.replace(/\\/g, '/')}:/opt/keycloak/data/import/realm-plan.json:ro\n`,
+);
+const compose = [
+  'compose',
+  '-p',
+  COMPOSE_PROJECT,
+  '-f',
+  'infrastructure/docker-compose.dev.yml',
+  '-f',
+  overrideFile,
+];
+const logDir = join(root, 'test-results', 'e2e-2-4'); // gitignored; uploaded by CI
+
+const port = (name, def) => Number(process.env[name] || def);
+const PORTS = {
+  postgres: port('POSTGRES_PORT', 15404),
+  valkey: port('VALKEY_PORT', 16404),
+  keycloak: port('KEYCLOAK_PORT', 18404),
+  s3: port('S3_PORT', 18504),
+  smtp: port('SMTP_PORT', 11404),
+  mailpit: port('MAILPIT_UI_PORT', 18604),
+  web: 3104,
+  api: 4104,
+  worker: 4204,
+};
+
+const ISSUER = `http://localhost:${PORTS.keycloak}/realms/plan`;
+const WEB = `http://localhost:${PORTS.web}`;
+const API = `http://localhost:${PORTS.api}`;
+
+/** Configuration shared by the API and the web app (what an operator would put in the environment). */
+const appEnv = {
+  ...process.env,
+  DATABASE_URL: `postgresql://plan_app:plan_app_dev@localhost:${PORTS.postgres}/plan`,
+  DATABASE_MIGRATION_URL: `postgresql://plan_migrator:plan_migrator_dev@localhost:${PORTS.postgres}/plan`,
+  // The worker's own role: the only one that may claim outbox events across tenants.
+  WORKER_DATABASE_URL: `postgresql://plan_worker:plan_worker_dev@localhost:${PORTS.postgres}/plan`,
+  VALKEY_URL: `redis://localhost:${PORTS.valkey}`,
+  OIDC_ISSUER: ISSUER,
+  OIDC_AUDIENCE: 'plan-api',
+  OIDC_CLIENT_ID: 'plan-web',
+  OIDC_CLIENT_SECRET: 'plan-web-dev-secret',
+  OIDC_REDIRECT_URI: `${WEB}/auth/callback`,
+  OIDC_POST_LOGOUT_REDIRECT_URI: `${WEB}/login`,
+  SESSION_SECRET: 'e2e-session-secret-e2e-session-secret-0123456789',
+  APP_URL: WEB,
+  API_URL: API,
+  REALTIME_URL: API,
+  API_PORT: String(PORTS.api),
+  ALLOWED_ORIGINS: WEB,
+  S3_ENDPOINT: `http://localhost:${PORTS.s3}`,
+  // The files module (2.7) validates its storage config at boot; tasks never touch storage.
+  S3_BUCKET: 'plan-e2e',
+  S3_ACCESS_KEY: 'e2e',
+  S3_SECRET_KEY: 'e2e-secret-key',
+  SMTP_HOST: 'localhost',
+  SMTP_PORT: String(PORTS.smtp),
+  WORKER_HEALTH_PORT: String(PORTS.worker),
+  QUEUE_PREFIX: 'plan-e2e-2-4',
+  NEXT_DIST_DIR: '.next-t2-4',
+  E2E_MAILPIT_URL: `http://localhost:${PORTS.mailpit}`,
+  OUTBOX_POLL_INTERVAL_MS: '250',
+  EMAIL_FROM: 'PLAN <no-reply@plan.local>',
+  // Web -> API trust: the web server forwards the visitor address (taken from x-forwarded-for, one trusted hop, as
+  // behind nginx) together with this secret, so the API rate-limits per visitor instead of per web server.
+  INTERNAL_PROXY_SECRET: 'e2e-internal-proxy-secret-0123456789-abcdef',
+  TRUSTED_PROXY_HOPS: '1',
+  // Hermetic: never pick up a developer's repository .env.
+  PLAN_SKIP_DOTENV: '1',
+  PLAN_E2E: '1',
+};
+delete appEnv.NODE_ENV; // each child picks its own (next build/start force production, the API runs as development)
+
+const log = (msg) => console.log(`\n[e2e-stack] ${msg}`);
+const children = [];
+let ownsStack = false;
+
+function run(cmd, args, { env = appEnv, cwd = root, label = cmd } = {}) {
+  log(`$ ${label} ${args.join(' ')}`);
+  const r = spawnSync(cmd, args, { cwd, env, stdio: 'inherit', shell: isWin && cmd === 'pnpm' });
+  if (r.status !== 0)
+    throw new Error(`${label} ${args.join(' ')} exited with ${r.status ?? r.signal}`);
+}
+const docker = (args) =>
+  run('docker', [...compose, ...args], { env: { ...process.env, ...composeEnv() } });
+const composeEnv = () => ({
+  POSTGRES_PORT: String(PORTS.postgres),
+  VALKEY_PORT: String(PORTS.valkey),
+  KEYCLOAK_PORT: String(PORTS.keycloak),
+  S3_PORT: String(PORTS.s3),
+  SMTP_PORT: String(PORTS.smtp),
+  MAILPIT_UI_PORT: String(PORTS.mailpit),
+});
+
+function portFree(p) {
+  return new Promise((ok) => {
+    const srv = createServer();
+    srv.once('error', () => ok(false));
+    srv.listen(p, '127.0.0.1', () => srv.close(() => ok(true)));
+  });
+}
+
+async function preflight() {
+  const wanted = [...Object.entries(PORTS)];
+  const busy = [];
+  for (const [name, p] of wanted) if (!(await portFree(p))) busy.push(`${name}:${p}`);
+  if (busy.length) {
+    throw new Error(
+      `ports already in use (${busy.join(', ')}). Stop whatever owns them (e.g. \`pnpm dev:down\`) or override ` +
+        'the host ports, e.g. VALKEY_PORT=6380 node scripts/e2e-stack.mjs',
+    );
+  }
+}
+
+/** Starts a long-running server, mirrors its output into a log file, and remembers it for teardown. */
+async function startServer(name, cmd, args, { cwd, env, port }) {
+  // Fail fast when something else grabbed the port after the preflight (otherwise we would test the wrong server).
+  if (port && !(await portFree(port)))
+    throw new Error(`${name}: port ${port} is already in use by another process`);
+  mkdirSync(logDir, { recursive: true });
+  const file = join(logDir, `${name}.log`);
+  const out = createWriteStream(file);
+  log(`start ${name}: ${cmd} ${args.join(' ')} (log: ${file})`);
+  const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !isWin });
+  child.stdout.pipe(out);
+  child.stderr.pipe(out);
+  const server = { name, child, file, exited: false };
+  child.once('exit', (code) => {
+    server.exited = true;
+    server.code = code;
+  });
+  children.push(server);
+  return server;
+}
+
+function killTree(server) {
+  const pid = server.child.pid;
+  if (server.exited || !pid) return;
+  try {
+    if (isWin) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    else process.kill(-pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  server.exited = true;
+}
+
+async function stopServers() {
+  while (children.length) killTree(children.pop());
+  await sleep(500);
+}
+
+async function waitPortFree(p, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await portFree(p)) return;
+    await sleep(500);
+  }
+  throw new Error(`port ${p} was not released within ${timeoutMs / 1000}s`);
+}
+
+async function waitFor(name, url, { timeoutMs = 120_000, server, ready = false } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let last = '';
+  while (Date.now() < deadline) {
+    if (server?.exited)
+      throw new Error(`${name} exited early (code ${server.code}); see ${server.file}`);
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
+      if (ready ? res.status === 200 : res.status < 500) return;
+      last = `HTTP ${res.status}`;
+    } catch (err) {
+      last = err instanceof Error ? err.message : String(err);
+    }
+    await sleep(1000);
+  }
+  throw new Error(`${name} did not become ready at ${url} within ${timeoutMs / 1000}s (${last})`);
+}
+
+const require = createRequire(join(root, 'package.json'));
+const webRequire = createRequire(join(root, 'apps/web/package.json'));
+const nextBin = () => webRequire.resolve('next/dist/bin/next');
+const turboBin = () => require.resolve('turbo/bin/turbo');
+const playwrightCli = () =>
+  join(dirname(require.resolve('@playwright/test/package.json')), 'cli.js');
+
+function webEnv(extra) {
+  return { ...appEnv, ...extra };
+}
+
+/** Runs Playwright for one phase and returns its stats from the JSON report. */
+function playwright(phase, projects, extraEnv, extraArgs = []) {
+  mkdirSync(logDir, { recursive: true });
+  const json = join(logDir, `${phase}.json`);
+  rmSync(json, { force: true });
+  const env = {
+    ...appEnv,
+    E2E_STACK: '1',
+    E2E_NO_SERVER: '1',
+    E2E_BASE_URL: WEB,
+    E2E_POSTGRES_CONTAINER: `${COMPOSE_PROJECT}-postgres-1`,
+    E2E_OUTPUT_DIR: `test-results/${phase}`,
+    PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/${phase}`,
+    PLAYWRIGHT_JSON_OUTPUT_NAME: json,
+    ...extraEnv,
+  };
+  const args = [
+    playwrightCli(),
+    'test',
+    ...projects.map((p) => `--project=${p}`),
+    ...extraArgs,
+    ...playwrightExtra,
+  ];
+  log(`playwright phase "${phase}": projects ${projects.join(', ')}`);
+  const r = spawnSync(process.execPath, args, { cwd: root, env, stdio: 'inherit' });
+  if (!existsSync(json))
+    return {
+      phase,
+      ok: false,
+      expected: 0,
+      unexpected: 0,
+      flaky: 0,
+      skipped: 0,
+      note: 'no report produced',
+    };
+  const { stats } = JSON.parse(readFileSync(json, 'utf8'));
+  return {
+    phase,
+    ok: r.status === 0,
+    expected: stats.expected,
+    unexpected: stats.unexpected,
+    flaky: stats.flaky,
+    skipped: stats.skipped,
+  };
+}
+
+async function main() {
+  const results = [];
+  await preflight();
+  ownsStack = true; // from here on teardown is ours to do (never tear down a stack another run owns)
+  rmSync(logDir, { recursive: true, force: true });
+  mkdirSync(logDir, { recursive: true });
+
+  // 1. Infrastructure.
+  docker(['up', '-d', '--wait', 'postgres', 'valkey', 'keycloak', 'mailpit']);
+  // The container healthcheck only proves Keycloak's management port answers. The realm is only usable once it has
+  // served its discovery document AND rendered its login page: the first render of the login theme is the slow one
+  // (seconds, cold), and the first spec to click "Continue with SSO" must not be the one paying for it. This is the
+  // same request the browser makes after /auth/login redirects to Keycloak.
+  const realmStart = Date.now();
+  await waitFor('keycloak realm', `${ISSUER}/.well-known/openid-configuration`, {
+    timeoutMs: 120_000,
+    ready: true,
+  });
+  const loginPage = `${ISSUER}/protocol/openid-connect/auth?${new URLSearchParams({
+    client_id: 'plan-web',
+    response_type: 'code',
+    scope: 'openid',
+    redirect_uri: `http://localhost:${PORTS.web}/auth/callback`,
+    state: 'e2e-stack-readiness',
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', // PKCE is mandatory for this client
+    code_challenge_method: 'S256',
+  })}`;
+  await waitFor('keycloak login page', loginPage, { timeoutMs: 120_000, ready: true });
+  console.log(`[e2e-stack] keycloak realm and login page ready after ${Date.now() - realmStart}ms`);
+  run('pnpm', ['db:migrate']);
+  run('pnpm', ['db:seed']);
+
+  // 2. API and worker from dist (they run as development: the worker's SMTP relay (Mailpit) is plain, and production
+  // demands TLS for it; the web servers below are production builds).
+  run(
+    process.execPath,
+    [turboBin(), 'run', 'build', '--filter=@plan/api', '--filter=@plan/worker'],
+    {
+      label: 'turbo',
+    },
+  );
+  const api = await startServer('api', process.execPath, ['dist/main.js'], {
+    cwd: join(root, 'apps/api'),
+    port: PORTS.api,
+    env: { ...appEnv, NODE_ENV: 'development' },
+  });
+  await waitFor('api', `${API}/health`, { server: api, timeoutMs: 60_000 });
+  // No worker: tasks only write outbox rows (asserted in SQL); the worker now also needs 2.7's object store and ClamAV.
+
+  // 3. Web. Its workspace dependencies are built once, up front (no shell involved: `^` is special in cmd.exe); the
+  // web app itself once per NEXT_PUBLIC_ENABLE_DEV_TOOLS value (the flag is inlined at build time).
+  const buildWeb = (extra) =>
+    run('pnpm', ['--filter', '@plan/web', 'build'], { env: webEnv(extra) });
+  const startWeb = async (name, port, extra) => {
+    const web = await startServer(
+      name,
+      process.execPath,
+      [nextBin(), 'start', '--port', String(port)],
+      {
+        cwd: join(root, 'apps/web'),
+        port,
+        env: webEnv(extra),
+      },
+    );
+    await waitFor(name, `http://localhost:${port}/health`, { server: web });
+    return web;
+  };
+  const stopWeb = async (web, port) => {
+    killTree(web);
+    await waitPortFree(port);
+  };
+  run(process.execPath, [turboBin(), 'run', 'build', '--filter=@plan/web^...'], { label: 'turbo' });
+
+  if (want('auth')) {
+    buildWeb({ NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined });
+    const web = await startWeb('web-auth', PORTS.web, { NEXT_PUBLIC_ENABLE_DEV_TOOLS: undefined });
+    results.push(
+      playwright('auth', ['auth'], {}, [
+        '--workers=1',
+        ...(process.env.E2E_AUTH_SPECS || 'tests/e2e/auth/timeline.spec.ts').split(','),
+      ]),
+    );
+    await stopWeb(web, PORTS.web);
+  }
+
+  return results;
+}
+
+async function teardown() {
+  if (!ownsStack) return;
+  await stopServers();
+  if (KEEP) {
+    log(
+      `--keep: stack left running (compose project ${COMPOSE_PROJECT}); stop it with: docker compose -p ${COMPOSE_PROJECT} -f infrastructure/docker-compose.dev.yml down -v`,
+    );
+    return;
+  }
+  try {
+    docker(['down', '-v', '--remove-orphans']);
+  } catch (err) {
+    console.error(`[e2e-stack] teardown failed: ${err.message}`);
+  }
+  rmSync(tmp, { recursive: true, force: true });
+}
+
+let exitCode = 1;
+let interrupted = false;
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.once(sig, () => {
+    interrupted = true;
+    stopServers().then(() => process.exit(130));
+  });
+}
+try {
+  const results = await main();
+  console.log('\n[e2e-stack] summary');
+  let failed = false;
+  for (const r of results) {
+    const bad = !r.ok || r.unexpected > 0 || r.skipped > 0 || r.expected === 0;
+    if (bad) failed = true;
+    console.log(
+      `  ${bad ? 'FAIL' : 'ok  '} ${r.phase}: passed=${r.expected} failed=${r.unexpected} flaky=${r.flaky} skipped=${r.skipped}${r.note ? ` (${r.note})` : ''}`,
+    );
+  }
+  if (results.some((r) => r.skipped > 0))
+    console.error(
+      '[e2e-stack] skipped tests are not allowed: exclude by project config or tag instead.',
+    );
+  exitCode = failed ? 1 : 0;
+} catch (err) {
+  console.error(`\n[e2e-stack] FAILED: ${err instanceof Error ? err.message : err}`);
+  for (const s of children) {
+    if (existsSync(s.file)) {
+      const lines = readFileSync(s.file, 'utf8').split('\n').slice(-40).join('\n');
+      console.error(`--- tail of ${s.file}\n${lines}`);
+    }
+  }
+} finally {
+  if (!interrupted) await teardown();
+}
+process.exit(exitCode);

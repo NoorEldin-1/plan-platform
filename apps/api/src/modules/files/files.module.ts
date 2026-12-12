@@ -8,6 +8,7 @@ import {
 } from './files.authorizers.js';
 import { FILES_RUNTIME, loadFilesRuntime } from './files.config.js';
 import { FilesController } from './files.controller.js';
+import { FileLifecycleHooks } from './files.lifecycle.js';
 import { FilesService } from './files.service.js';
 
 /**
@@ -21,9 +22,10 @@ import { FilesService } from './files.service.js';
   providers: [
     { provide: FILES_RUNTIME, useFactory: () => loadFilesRuntime() },
     FileAuthorizerRegistry,
+    FileLifecycleHooks,
     FilesService,
   ],
-  exports: [FileAuthorizerRegistry, FilesService],
+  exports: [FileAuthorizerRegistry, FileLifecycleHooks, FilesService],
 })
 export class FilesModule implements OnModuleInit {
   constructor(

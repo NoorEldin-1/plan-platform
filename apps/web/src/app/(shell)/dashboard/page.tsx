@@ -1,246 +1,194 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Badge, Button, Card, EmptyState, Icon, Progress, type BadgeTone } from '@plan/ui';
-import type { Locale } from '../../../i18n/config';
-import { isDevToolsEnabled } from '../../../lib/dev-tools';
-import {
-  SAMPLE_APPROVALS,
-  SAMPLE_MILESTONES,
-  SAMPLE_NOW,
-  SAMPLE_PROJECTS,
-  SAMPLE_TODAY,
-} from '../../../lib/sample-data';
+import { Badge, Card, EmptyState } from '@plan/ui';
+import '../../../components/approvals/approvals.css';
+import '../../../components/my-work/my-work.css';
+import { TaskRows } from '../../../components/my-work/task-rows';
+import type { InboxItem } from '../../../lib/api/approvals';
+import { getApprovalsApi } from '../../../lib/api/approvals.server';
+import type { MyTasksPage } from '../../../lib/api/my-work';
+import { getMyWorkApi } from '../../../lib/api/my-work.server';
 import { hasPermission } from '../../../lib/permissions';
 import { getFormat } from '../../../lib/server-format';
 import { getSession } from '../../../lib/session';
-import { DashboardPeriod } from './period';
+import { load } from '../approvals/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('dashboard');
   return { title: t('title') };
 }
 
-const STATUS_TONE: Record<string, BadgeTone> = {
-  active: 'green',
-  onHold: 'amber',
-  delivered: 'violet',
-};
-const PRIORITY_TONE: Record<string, BadgeTone> = {
-  urgent: 'red',
-  high: 'amber',
-  normal: 'blue',
-  low: 'gray',
-};
+const SHOWN_TASKS = 6;
+const SHOWN_APPROVALS = 5;
+const WEEK_MS = 7 * 86_400_000;
 
-const dayDiff = (a: string, b: string) =>
-  Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
-
+/**
+ * Employee home (task 2.12): the signed-in person's own tasks and pending approvals. Everything comes from APIs
+ * that apply the caller's permissions, and a block the person may not use is not shown at all.
+ */
 export default async function DashboardPage() {
-  const [t, ts, locale, f, session] = await Promise.all([
-    getTranslations('dashboard'),
-    getTranslations('states'),
+  const [t, ts, tt, locale, f, session] = await Promise.all([
+    getTranslations('home'),
+    getTranslations('myWork.tasks'),
+    getTranslations('tasks'),
     getLocale(),
     getFormat(),
     getSession(),
   ]);
-  // Sample content is a dev/demo tool; without it the widgets show their empty state until the real modules exist.
-  const demo = isDevToolsEnabled();
-  const projects = demo ? SAMPLE_PROJECTS : [];
-  const approvals = demo ? SAMPLE_APPROVALS : [];
-  const milestones = demo ? SAMPLE_MILESTONES : [];
-  const empty = <EmptyState title={ts('emptyTitle')} description={ts('emptyText')} />;
-  const l = locale as Locale;
-  const canCreate = hasPermission(session.permissions, 'project.manage');
-  const first = session.user.name.split(' ')[0];
+  const canTasks = hasPermission(session.permissions, 'task.read');
+  const canApprove = hasPermission(session.permissions, 'approval.decide');
 
-  const kpis: {
-    icon: 'folder' | 'checkSquare' | 'alert' | 'users';
-    label: string;
-    value: number | null;
-    delta: number;
-    bad?: boolean;
-  }[] = [
-    { icon: 'folder', label: t('kpi.projects'), value: demo ? projects.length : null, delta: 0 },
-    { icon: 'checkSquare', label: t('kpi.activeTasks'), value: demo ? 42 : null, delta: 1 },
-    { icon: 'alert', label: t('kpi.overdue'), value: demo ? 3 : null, delta: 1, bad: true },
-    { icon: 'users', label: t('kpi.members'), value: session.organization.members, delta: 0 },
+  const [tasksResult, approvalsResult] = await Promise.all([
+    canTasks
+      ? load<MyTasksPage>(async () => (await getMyWorkApi()).myTasks({ view: 'open', limit: 200 }))
+      : null,
+    canApprove ? load(async () => (await getApprovalsApi()).inbox({ limit: 50 })) : null,
+  ]);
+
+  const tasks = tasksResult?.kind === 'ok' ? tasksResult.data.items : [];
+  const now = Date.now();
+  const dueWeek = tasks.filter((x) => {
+    if (!x.dueDate || x.overdue) return false;
+    const due = Date.parse(`${x.dueDate}T00:00:00Z`);
+    return due - now <= WEEK_MS;
+  }).length;
+  const overdue = tasks.filter((x) => x.overdue).length;
+  const approvals: InboxItem[] = approvalsResult?.kind === 'ok' ? approvalsResult.data.items : [];
+  const failed = tasksResult?.kind === 'error' || approvalsResult?.kind === 'error';
+  const first = session.user.name.split(' ')[0] ?? '';
+
+  const kpis = [
+    ...(canTasks
+      ? [
+          { id: 'open', label: t('kpi.open'), value: tasks.length, bad: false },
+          { id: 'dueWeek', label: t('kpi.dueWeek'), value: dueWeek, bad: false },
+          { id: 'overdue', label: t('kpi.overdue'), value: overdue, bad: overdue > 0 },
+        ]
+      : []),
+    ...(canApprove
+      ? [{ id: 'approvals', label: t('kpi.approvals'), value: approvals.length, bad: false }]
+      : []),
   ];
 
   return (
-    <div className="hm-pg hm-mgr">
+    <div className="hm-pg mw-area">
       <div className="hm-head">
         <div>
-          <h1>{t('welcome', { name: first ?? '' })}</h1>
-          <p className="muted">{t('subtitle')}</p>
-        </div>
-        <div className="row wrap">
-          <DashboardPeriod />
-          {canCreate ? (
-            <Button variant="dark" icon="plus">
-              {t('createProject')}
-            </Button>
-          ) : null}
+          <h1>{t('greeting', { name: first })}</h1>
+          <p className="muted">{t('sub')}</p>
         </div>
       </div>
 
-      <div className="hm-kpis" role="list" aria-label={t('kpi.label')}>
-        {kpis.map((k) => (
-          <div className="hm-kpi" role="listitem" key={k.label}>
-            <div className="hm-kl">
-              <Icon name={k.icon} size={15} />
-              {k.label}
-            </div>
-            <div className="hm-kv">{k.value === null ? '—' : f.num(k.value)}</div>
-            <div className={k.bad ? 'hm-kd bad' : 'hm-kd'}>
-              {k.value !== null && k.delta
-                ? `+${f.num(k.delta)} ${t('kpi.vs')}`
-                : t('kpi.noChange')}
-            </div>
-          </div>
-        ))}
-      </div>
+      {failed ? (
+        <p className="hint" role="status" data-testid="home-load-failed">
+          {t('loadFailed')}
+        </p>
+      ) : null}
 
-      <div className="hm-layout">
-        <div className="col" style={{ gap: 16, minWidth: 0 }}>
+      {kpis.length > 0 ? (
+        <div className="mw-kpis" role="list" aria-label={t('kpi.label')}>
+          {kpis.map((k) => (
+            <div
+              key={k.id}
+              className={k.bad ? 'mw-kpi bad' : 'mw-kpi'}
+              role="listitem"
+              data-testid={`kpi-${k.id}`}
+            >
+              <span className="muted">{k.label}</span>
+              <b>{f.num(k.value)}</b>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mw-home">
+        {canTasks ? (
           <Card
-            title={t('projects.title')}
-            sub={t('projects.sub')}
+            title={t('tasks.title')}
+            sub={t('tasks.sub')}
             actions={
-              canCreate ? (
-                <Button variant="dark" size="sm" icon="plus">
-                  {t('projects.new')}
-                </Button>
-              ) : null
+              <Link className="btn btn-sm" href="/me/tasks">
+                {t('tasks.all')}
+              </Link>
             }
           >
-            {projects.length === 0 ? (
-              empty
+            {tasks.length === 0 ? (
+              <EmptyState
+                icon="checkSquare"
+                title={t('tasks.emptyTitle')}
+                description={t('tasks.emptyText')}
+              />
             ) : (
-              <div
-                className="table-wrap"
-                role="region"
-                aria-label={t('projects.title')}
-                tabIndex={0}
-              >
-                <table className="table hm-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('projects.project')}</th>
-                      <th scope="col">{t('projects.status')}</th>
-                      <th scope="col">{t('projects.progress')}</th>
-                      <th scope="col">{t('projects.priority')}</th>
-                      <th scope="col">{t('projects.deadline')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {projects.map((p) => {
-                      const soon = dayDiff(p.target, SAMPLE_TODAY) < 60 && p.status === 'active';
-                      return (
-                        <tr key={p.id}>
-                          <td>
-                            <span className="hm-pn">
-                              <b>{p.name[l]}</b>
-                              <span className="muted">
-                                {p.owner[l]} · {p.client[l]}
-                              </span>
-                            </span>
-                          </td>
-                          <td>
-                            <Badge tone={STATUS_TONE[p.status]} dot>
-                              {t(`status.${p.status}`)}
-                            </Badge>
-                          </td>
-                          <td>
-                            <div className="hm-prog">
-                              <Progress value={p.progress} label={p.name[l]} />
-                              <span className="num">{f.pct(p.progress)}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <Badge tone={PRIORITY_TONE[p.priority]}>
-                              {t(`priority.${p.priority}`)}
-                            </Badge>
-                          </td>
-                          <td className={soon ? 'hm-dl soon' : 'hm-dl'}>
-                            <Icon name="calendar" size={14} /> {f.date(p.target)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <TaskRows
+                  items={tasks.slice(0, SHOWN_TASKS)}
+                  locale={locale}
+                  label={t('tasks.title')}
+                  compact
+                  text={{
+                    status: (s) => tt(`status.${s}`),
+                    priority: (p) => tt(`priority.${p}`),
+                    overdue: ts('overdue'),
+                    noDue: ts('noDue'),
+                    date: (d) => f.date(d),
+                  }}
+                />
+                {tasks.length > SHOWN_TASKS ? (
+                  <p className="hint" style={{ margin: '8px 14px' }}>
+                    {t('more', { count: f.num(tasks.length - SHOWN_TASKS) })}
+                  </p>
+                ) : null}
+              </>
             )}
           </Card>
-          {demo ? (
-            <p className="hint" style={{ margin: 0 }}>
-              {t('sampleNote')}
-            </p>
-          ) : null}
-        </div>
+        ) : null}
 
-        <div className="col" style={{ gap: 16, minWidth: 0 }}>
-          <Card title={t('approvals.title')} sub={t('approvals.sub')}>
+        {canApprove ? (
+          <Card
+            title={t('approvals.title')}
+            sub={t('approvals.sub')}
+            actions={
+              <Link className="btn btn-sm" href="/me/approvals">
+                {t('approvals.all')}
+              </Link>
+            }
+          >
             {approvals.length === 0 ? (
-              empty
+              <EmptyState
+                icon="inbox"
+                title={t('approvals.emptyTitle')}
+                description={t('approvals.emptyText')}
+              />
             ) : (
-              <ul className="hm-aq">
-                {approvals.map((a) => (
-                  <li key={a.id}>
-                    <div className="hm-aq-main">
-                      <b>{a.title[l]}</b>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {a.requester[l]} · {t('approvals.due')} {f.rel(a.due, SAMPLE_NOW)}
-                      </div>
+              <ul className="mw-list" data-testid="home-approvals">
+                {approvals.slice(0, SHOWN_APPROVALS).map((a) => (
+                  <li
+                    key={`${a.request.id}:${a.step.id}:${a.approverMembershipId}`}
+                    className="mw-row"
+                  >
+                    <div className="mw-main">
+                      <Link href={`/approvals/requests/${a.request.id}`}>{a.step.name}</Link>
+                      <span className="mw-sub muted">{a.request.resourceType}</span>
                     </div>
-                    {hasPermission(session.permissions, 'approval.decide') ? (
-                      <div className="row" style={{ gap: 6 }}>
-                        <Button size="sm" variant="dark">
-                          {t('approvals.approve')}
-                        </Button>
-                        <Button size="sm">{t('approvals.changes')}</Button>
-                      </div>
-                    ) : null}
+                    {a.step.overdue ? <Badge tone="red">{ts('overdue')}</Badge> : null}
+                    <span className="mw-due muted">
+                      {a.step.dueAt
+                        ? t('approvals.due', { when: f.date(a.step.dueAt) })
+                        : t('approvals.noDue')}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
-
-          <Card title={t('milestones.title')}>
-            {milestones.length === 0 ? (
-              empty
-            ) : (
-              <ul className="hm-ms">
-                {milestones.map((m) => {
-                  const d = dayDiff(m.due, SAMPLE_TODAY);
-                  return (
-                    <li key={m.id}>
-                      <span className={m.atRisk ? 'hm-dot red' : 'hm-dot violet'}>
-                        <Icon name="flag" size={13} />
-                      </span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <b>{m.name[l]}</b>
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          {m.project[l]}
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'end' }}>
-                        <div style={{ fontSize: 12.5 }}>{f.date(m.due)}</div>
-                        <div className={d < 0 ? 'hm-red' : 'muted'} style={{ fontSize: 11.5 }}>
-                          {d < 0
-                            ? t('milestones.late', { days: f.num(-d) })
-                            : t('milestones.in', { days: f.num(d) })}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        </div>
+        ) : null}
       </div>
+      {!canTasks && !canApprove ? (
+        <Card>
+          <EmptyState title={t('tasks.emptyTitle')} description={t('tasks.emptyText')} />
+        </Card>
+      ) : null}
     </div>
   );
 }

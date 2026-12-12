@@ -9,7 +9,6 @@ import { DEV_ONLY_ITEMS, isDevToolsEnabled, type DevOnlyItemId } from './dev-too
 import { NAV_ITEMS, visibleNav } from './nav';
 import { SessionProvider } from './session-context';
 import { MOCK_ORGS, MOCK_ROLES, type Session } from './session-model';
-import { SAMPLE_PROJECTS } from './sample-data';
 
 const sessionOverride = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('server-only', () => ({}));
@@ -181,18 +180,6 @@ const checks: Record<DevOnlyItemId, () => Promise<void>> = {
     );
     expect(screen.queryByLabelText('Preview state')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Choose an organization' })).toBeInTheDocument();
-  },
-  'dashboard-sample-data': async () => {
-    sessionOverride.current = session; // the page itself needs a user; production would redirect before rendering
-    try {
-      const { default: DashboardPage } = await import('../app/(shell)/dashboard/page');
-      renderApp(await DashboardPage());
-      expect(screen.queryByText(SAMPLE_PROJECTS[0]!.name.en)).toBeNull();
-      expect(screen.queryByText('sampleNote')).toBeNull();
-      expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
-    } finally {
-      sessionOverride.current = null;
-    }
   },
 };
 

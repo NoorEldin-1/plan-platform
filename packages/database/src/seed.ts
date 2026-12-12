@@ -105,6 +105,46 @@ async function seedOrg(tx: Tx, org: (typeof SEED.orgs)[number]): Promise<void> {
   }
 
   if (owner) {
+    // Default change-request approval flow so a local setup can submit change requests out of the box.
+    const ownerMid = membershipId(org.id, owner.id);
+    const templateId = deterministicUuid(`approval-template:${org.id}:change-request`);
+    await tx.approvalTemplate.upsert({
+      where: { id: templateId },
+      update: {},
+      create: {
+        id: templateId,
+        organizationId: org.id,
+        key: 'change-request',
+        name: 'Change request',
+        resourceType: 'change_request',
+        createdByMembershipId: ownerMid,
+      },
+    });
+    const versionId = deterministicUuid(`approval-template-version:${org.id}:change-request:1`);
+    await tx.approvalTemplateVersion.upsert({
+      where: { id: versionId },
+      update: {},
+      create: {
+        id: versionId,
+        organizationId: org.id,
+        templateId,
+        version: 1,
+        createdByMembershipId: ownerMid,
+        definition: {
+          exceptionOwner: { type: 'person', membershipId: ownerMid },
+          steps: [
+            {
+              key: 'review',
+              name: 'Review',
+              approvers: [{ type: 'role', roleKey: 'executive' }],
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  if (owner) {
     const auditId = deterministicUuid(`audit:${org.id}:seed`);
     await tx.auditLog.upsert({
       where: { id: auditId },

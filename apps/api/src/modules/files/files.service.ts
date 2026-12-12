@@ -14,6 +14,7 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { notFound } from '../organizations/errors.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { FileLifecycleHooks } from './files.lifecycle.js';
 import { FileAuthorizerRegistry, type FileTargetAuthorizer } from './files.authorizers.js';
 import { FILES_RUNTIME, type FilesRuntime } from './files.config.js';
 import {
@@ -64,6 +65,7 @@ export class FilesService {
     @Inject(FILES_RUNTIME) private readonly runtime: FilesRuntime | null,
     private readonly authorizers: FileAuthorizerRegistry,
     private readonly projects: ProjectsService,
+    private readonly lifecycle: FileLifecycleHooks,
   ) {}
 
   private rt(): FilesRuntime {
@@ -240,6 +242,12 @@ export class FilesService {
         version = { id: created.id, versionNo: created.versionNo };
       }
 
+      await this.lifecycle.onAttached(tx, actor, {
+        id: row.id,
+        resourceType: row.resourceType,
+        resourceId: row.resourceId,
+        fileName: row.fileName,
+      });
       await recordChange(tx, actor, {
         operation: 'file.upload.complete',
         resourceType: 'file',

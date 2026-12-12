@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const AUDIT_MAX_LIMIT = 200;
 export const AUDIT_DEFAULT_LIMIT = 50;
+/** Hard cap of one CSV export; a bigger result is cut (newest rows first) and flagged. */
+export const AUDIT_EXPORT_MAX_ROWS = 10_000;
+export const AUDIT_EXPORT_BATCH = 500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuid = z
@@ -35,6 +38,23 @@ export const auditLogQuery = z
   });
 
 export type AuditLogQuery = z.output<typeof auditLogQuery>;
+
+/** Query of `GET /audit-logs/export`: the same filters, no paging. */
+export const auditExportQuery = z
+  .strictObject({
+    operation: text(100).optional(),
+    actorUserId: uuid.optional(),
+    resourceType: text(100).optional(),
+    resourceId: uuid.optional(),
+    from: instant.optional(),
+    to: instant.optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    message: '`from` must not be after `to`',
+    path: ['from'],
+  });
+
+export type AuditExportQuery = z.output<typeof auditExportQuery>;
 
 export type AuditOutcome = 'success' | 'failure' | 'denied';
 

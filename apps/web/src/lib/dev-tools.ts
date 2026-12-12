@@ -47,11 +47,6 @@ export const DEV_ONLY_ITEMS = [
     what: 'Select-organization "Preview state" switcher (loading/empty/error/no access)',
     where: 'app/(bare)/select-organization/select-organization-view.tsx',
   },
-  {
-    id: 'dashboard-sample-data',
-    what: 'Dashboard sample projects, approvals, milestones and KPI numbers',
-    where: 'app/(shell)/dashboard/page.tsx',
-  },
 ] as const;
 
 export type DevOnlyItemId = (typeof DEV_ONLY_ITEMS)[number]['id'];

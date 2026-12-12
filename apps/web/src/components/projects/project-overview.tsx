@@ -23,6 +23,8 @@ export function ProjectOverview({
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
+  const tl = useTranslations('timeline');
+  const tpn = useTranslations('planning.nav');
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const { exec } = useProjectActions();
@@ -56,6 +58,24 @@ export function ProjectOverview({
           </p>
         </div>
         <div className="row wrap" role="group" aria-label={to('actions')}>
+          <Link
+            href={`/projects/${encodeURIComponent(p.id)}/timeline`}
+            className="btn"
+            data-testid="open-timeline"
+          >
+            <Icon name="gantt" size={16} />
+            {tl('title')}
+          </Link>
+          {(['sprints', 'backlog', 'risks', 'budget'] as const).map((tab) => (
+            <Link
+              key={tab}
+              href={`/projects/${encodeURIComponent(p.id)}/${tab}`}
+              className="btn"
+              data-testid={`open-${tab}`}
+            >
+              {tpn(tab)}
+            </Link>
+          ))}
           {p.transitions.map((next) => (
             <Button
               key={next}

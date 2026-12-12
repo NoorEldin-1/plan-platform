@@ -9,10 +9,19 @@ import { AuditModule } from './modules/audit/index.js';
 import { CommentsModule } from './modules/comments/index.js';
 import { FilesModule } from './modules/files/index.js';
 import { InvitationsModule } from './modules/invitations/index.js';
+import { MyWorkModule } from './modules/my-work/index.js';
 import { NotificationsModule } from './modules/notifications/index.js';
 import { OrgAccessModule } from './modules/org-access.module.js';
 import { ProjectsModule } from './modules/projects/index.js';
 import { TasksModule } from './modules/tasks/index.js';
+import { TaskTransitionsModule } from './modules/tasks/transitions/index.js';
+import { DependenciesModule } from './modules/tasks/dependencies/index.js';
+import { BudgetsModule } from './modules/budgets/index.js';
+import { ChangeRequestsModule } from './modules/change-requests/index.js';
+import { RisksModule } from './modules/risks/index.js';
+import { SprintsModule } from './modules/sprints/index.js';
+import { DashboardsModule } from './modules/dashboards/index.js';
+import { SavedViewsModule } from './modules/saved-views/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -25,14 +34,23 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     OrgAccessModule,
     InvitationsModule,
     AuditModule,
+    MyWorkModule,
     ApprovalsModule,
     RealtimeModule,
     NotificationsModule,
     ProjectsModule,
     FilesModule,
     TasksModule,
+    TaskTransitionsModule,
+    DependenciesModule,
     CommentsModule,
     ActivityModule,
+    SprintsModule,
+    RisksModule,
+    BudgetsModule,
+    ChangeRequestsModule,
+    DashboardsModule,
+    SavedViewsModule,
   ],
   controllers: [HealthController],
 })

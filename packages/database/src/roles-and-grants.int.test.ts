@@ -363,6 +363,18 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       comment_mentions: 'SI--',
       files: 'SI--',
       deliverable_versions: 'SI--',
+      budget_expenses: 'SI--',
+      budget_lines: 'SIUD',
+      change_requests: 'SIU-',
+      project_budget_settings: 'SIU-',
+      risks: 'SIU-',
+      sprint_task_events: 'SI--',
+      sprints: 'SIU-',
+      task_dependencies: 'SI-D',
+      task_status_history: 'SI--',
+      task_submission_items: 'SI--',
+      task_submissions: 'SI--',
+      saved_views: 'SIUD',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -428,6 +440,18 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       comment_mentions: '----',
       files: 'S---',
       deliverable_versions: '----',
+      budget_expenses: '----',
+      budget_lines: '----',
+      change_requests: '----',
+      project_budget_settings: '----',
+      risks: '----',
+      sprint_task_events: '----',
+      sprints: '----',
+      task_dependencies: '----',
+      task_status_history: '----',
+      task_submission_items: '----',
+      task_submissions: '----',
+      saved_views: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -485,13 +509,21 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_approval_timer_emit', app: false, worker: true, public_: false },
       { proname: 'plan_approval_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_assert_project_writable', app: true, worker: false, public_: false },
+      { proname: 'plan_bump_version', app: false, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_sprint_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_states_immutable', app: false, worker: false, public_: false },
+      { proname: 'plan_task_submission_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_submission_item_guard', app: false, worker: false, public_: false },
     ]);
   });
 

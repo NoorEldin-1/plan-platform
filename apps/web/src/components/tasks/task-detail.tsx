@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Card, Icon, Input, Progress, Textarea, useToast } from '@plan/ui';
 import {
   addChecklistItemAction,
@@ -23,7 +23,16 @@ interface Member {
 }
 
 /** The "Details" surface of a task (reference `/tasks/:id`): header, description, criteria, checklist, subtasks, properties. */
-export function TaskDetailView({ task, members }: { task: TaskDetail; members: Member[] }) {
+export function TaskDetailView({
+  task,
+  members,
+  workflow,
+}: {
+  task: TaskDetail;
+  members: Member[];
+  /** The state machine panel (task 2.3): status control, submissions, history. */
+  workflow?: ReactNode;
+}) {
   const t = useTranslations('tasks');
   const router = useRouter();
   const toast = useToast();
@@ -209,6 +218,8 @@ export function TaskDetailView({ task, members }: { task: TaskDetail; members: M
           <div>{t('readOnlyText')}</div>
         </div>
       ) : null}
+
+      {workflow}
 
       <div className="pj-task">
         <div className="pj-main">

@@ -9,3 +9,8 @@ export {
 export { FILES_RUNTIME, loadFilesRuntime, type FilesRuntime } from './files.config.js';
 export { FILE_ERROR } from './files.errors.js';
 export type { FileDto, FileStatus, DeliverableVersionDto, UploadTicketDto } from './files.dto.js';
+export {
+  FileLifecycleHooks,
+  type AttachedFile,
+  type FileLifecycleHook,
+} from './files.lifecycle.js';

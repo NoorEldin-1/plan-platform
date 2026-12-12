@@ -1131,6 +1131,10 @@ model Task {
   // Optimistic concurrency token: the database trigger adds 1 on every UPDATE.
   version               Int          @default(1)
   deletedAt             DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  // Task 2.6: sprint membership, rank inside the container (backlog or one sprint; C collation) and story points.
+  sprintId              String?      @map("sprint_id") @db.Uuid
+  backlogRank           String?      @map("backlog_rank")
+  storyPoints           Int?         @map("story_points")
   createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1205,4 +1209,309 @@ model CustomFieldDefinition {
   @@unique([organizationId, id])
   @@unique([organizationId, projectId, key])
   @@map("custom_field_definitions")
+}
+
+// ---------------------------------------------------------------------------
+// Task 2.4 — task dependencies. The composite foreign keys (organization + project + task) live in the migration
+// only, so the shared Task model stays untouched.
+// ---------------------------------------------------------------------------
+enum TaskDependencyType {
+  finish_to_start
+
+  @@map("task_dependency_type")
+}
+
+model TaskDependency {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String             @map("organization_id") @db.Uuid
+  projectId             String             @map("project_id") @db.Uuid
+  predecessorId         String             @map("predecessor_id") @db.Uuid
+  successorId           String             @map("successor_id") @db.Uuid
+  type                  TaskDependencyType @default(finish_to_start)
+  createdByMembershipId String             @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, predecessorId, successorId], map: "task_dependencies_pair_key")
+  @@index([organizationId, projectId, successorId], map: "task_dependencies_successor_idx")
+  @@index([organizationId, projectId, predecessorId], map: "task_dependencies_predecessor_idx")
+  @@map("task_dependencies")
+}
+
+// ---------------------------------------------------------------------------
+// Task 2.3 — task state machine. Composite foreign keys live in the migration only (the shared Task model stays
+// untouched). History, submissions and their items are append-only (database-enforced).
+// ---------------------------------------------------------------------------
+model TaskStatusHistory {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seq               BigInt      @default(autoincrement())
+  organizationId    String      @map("organization_id") @db.Uuid
+  projectId         String      @map("project_id") @db.Uuid
+  taskId            String      @map("task_id") @db.Uuid
+  fromStatus        TaskStatus? @map("from_status")
+  toStatus          TaskStatus  @map("to_status")
+  action            String
+  actorMembershipId String?     @map("actor_membership_id") @db.Uuid
+  reason            String?
+  revision          Int         @default(0)
+  submissionId      String?     @map("submission_id") @db.Uuid
+  approvalRequestId String?     @map("approval_request_id") @db.Uuid
+  taskVersion       Int         @map("task_version")
+  meta              Json        @default("{}")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, taskId, seq(sort: Desc)], map: "task_status_history_task_idx")
+  @@map("task_status_history")
+}
+
+model TaskSubmission {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String   @map("organization_id") @db.Uuid
+  projectId               String   @map("project_id") @db.Uuid
+  taskId                  String   @map("task_id") @db.Uuid
+  revision                Int
+  submittedByMembershipId String   @map("submitted_by_membership_id") @db.Uuid
+  note                    String?
+  // The task's acceptance criteria as they were when it was submitted.
+  acceptanceSnapshot      Json     @default("[]") @map("acceptance_snapshot")
+  submittedAt             DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, taskId, revision], map: "task_submissions_revision_key")
+  @@map("task_submissions")
+}
+
+model TaskSubmissionItem {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  submissionId         String   @map("submission_id") @db.Uuid
+  position             Int
+  fileId               String   @map("file_id") @db.Uuid
+  deliverableVersionId String?  @map("deliverable_version_id") @db.Uuid
+  fileName             String   @map("file_name")
+  mime                 String
+  sizeBytes            BigInt   @map("size_bytes")
+  sha256               String
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, submissionId, fileId], map: "task_submission_items_file_key")
+  @@index([organizationId, submissionId, position], map: "task_submission_items_submission_idx")
+  @@map("task_submission_items")
+}
+
+// ---------------------------------------------------------------------------
+// Task 2.6 — sprints, backlog, risks, change requests, budget. Composite foreign keys live in the migration only
+// (like task 2.4), so the shared models stay untouched. Money is exact: NUMERIC(18,2) <-> Decimal (decimal.js).
+// ---------------------------------------------------------------------------
+enum SprintStatus {
+  planned
+  active
+  closed
+
+  @@map("sprint_status")
+}
+
+enum SprintMoveReason {
+  planned
+  unplanned
+  carried_over
+  returned_to_backlog
+
+  @@map("sprint_move_reason")
+}
+
+enum RiskStatus {
+  open
+  mitigated
+  accepted
+  closed
+
+  @@map("risk_status")
+}
+
+enum ChangeRequestStatus {
+  draft
+  pending
+  approved
+  rejected
+  changes_requested
+  cancelled
+
+  @@map("change_request_status")
+}
+
+model Sprint {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String       @map("organization_id") @db.Uuid
+  projectId             String       @map("project_id") @db.Uuid
+  name                  String
+  goal                  String?
+  status                SprintStatus @default(planned)
+  startDate             DateTime     @map("start_date") @db.Date
+  endDate               DateTime     @map("end_date") @db.Date
+  startedAt             DateTime?    @map("started_at") @db.Timestamptz(3)
+  closedAt              DateTime?    @map("closed_at") @db.Timestamptz(3)
+  closedByMembershipId  String?      @map("closed_by_membership_id") @db.Uuid
+  closeTargetSprintId   String?      @map("close_target_sprint_id") @db.Uuid
+  carriedCount          Int?         @map("carried_count")
+  pointsPlanned         Int?         @map("points_planned")
+  pointsCompleted       Int?         @map("points_completed")
+  createdByMembershipId String       @map("created_by_membership_id") @db.Uuid
+  // Optimistic concurrency token: the database trigger adds 1 on every UPDATE.
+  version               Int          @default(1)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, id])
+  @@unique([organizationId, projectId, name])
+  @@index([organizationId, projectId, startDate])
+  @@map("sprints")
+}
+
+model SprintTaskEvent {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String           @map("organization_id") @db.Uuid
+  projectId         String           @map("project_id") @db.Uuid
+  taskId            String           @map("task_id") @db.Uuid
+  fromSprintId      String?          @map("from_sprint_id") @db.Uuid
+  toSprintId        String?          @map("to_sprint_id") @db.Uuid
+  reason            SprintMoveReason
+  closingSprintId   String?          @map("closing_sprint_id") @db.Uuid
+  actorMembershipId String           @map("actor_membership_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, taskId, createdAt])
+  @@index([organizationId, closingSprintId])
+  @@map("sprint_task_events")
+}
+
+model Risk {
+  id                    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String     @map("organization_id") @db.Uuid
+  projectId             String     @map("project_id") @db.Uuid
+  number                Int
+  title                 String
+  description           String?
+  probability           Int        @db.SmallInt
+  impact                Int        @db.SmallInt
+  // GENERATED ALWAYS AS (probability * impact) STORED: never written by the application.
+  score                 Int        @default(dbgenerated()) @db.SmallInt
+  ownerMembershipId     String     @map("owner_membership_id") @db.Uuid
+  response              String?
+  dueDate               DateTime?  @map("due_date") @db.Date
+  status                RiskStatus @default(open)
+  isBlocking            Boolean    @default(false) @map("is_blocking")
+  closedAt              DateTime?  @map("closed_at") @db.Timestamptz(3)
+  createdByMembershipId String     @map("created_by_membership_id") @db.Uuid
+  updatedByMembershipId String?    @map("updated_by_membership_id") @db.Uuid
+  version               Int        @default(1)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, number])
+  @@index([organizationId, projectId, status])
+  @@map("risks")
+}
+
+model ChangeRequest {
+  id                      String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String              @map("organization_id") @db.Uuid
+  projectId               String              @map("project_id") @db.Uuid
+  number                  Int
+  title                   String
+  description             String?
+  timeImpactDays          Int                 @default(0) @map("time_impact_days")
+  costImpact              Decimal             @default(0) @map("cost_impact") @db.Decimal(18, 2)
+  deliverablesImpact      String[]            @default([]) @map("deliverables_impact")
+  status                  ChangeRequestStatus @default(draft)
+  // Content revision frozen by the approval request; moves only when the content changes.
+  revision                Int                 @default(1)
+  approvalRequestId       String?             @map("approval_request_id") @db.Uuid
+  decidedAt               DateTime?           @map("decided_at") @db.Timestamptz(3)
+  decisionNote            String?             @map("decision_note")
+  appliedBudgetLineId     String?             @map("applied_budget_line_id") @db.Uuid
+  requestedByMembershipId String              @map("requested_by_membership_id") @db.Uuid
+  version                 Int                 @default(1)
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, number])
+  @@index([organizationId, projectId, status])
+  @@map("change_requests")
+}
+
+model ProjectBudgetSettings {
+  organizationId  String   @map("organization_id") @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  currency        String   @db.Char(3)
+  // Fraction of planned spend at which the budget is flagged (0.8 = 80%).
+  alertThreshold  Decimal  @default(0.8) @map("alert_threshold") @db.Decimal(5, 4)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, projectId])
+  @@map("project_budget_settings")
+}
+
+model BudgetLine {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  projectId             String   @map("project_id") @db.Uuid
+  name                  String
+  nameAr                String?  @map("name_ar")
+  planned               Decimal  @default(0) @db.Decimal(18, 2)
+  position              Int      @default(0)
+  changeRequestId       String?  @map("change_request_id") @db.Uuid
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, id])
+  @@index([organizationId, projectId, position])
+  @@map("budget_lines")
+}
+
+model BudgetExpense {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  projectId             String   @map("project_id") @db.Uuid
+  lineId                String   @map("line_id") @db.Uuid
+  amount                Decimal  @db.Decimal(18, 2)
+  note                  String?
+  incurredOn            DateTime @default(now()) @map("incurred_on") @db.Date
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, lineId])
+  @@map("budget_expenses")
+}
+
+/// Saved task view (task 2.5): named filters of a project's list / board / calendar, personal or shared.
+model SavedView {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  projectId         String   @map("project_id") @db.Uuid
+  ownerMembershipId String   @map("owner_membership_id") @db.Uuid
+  name              String
+  kind              String   @default("list")
+  filters           Json     @default("{}")
+  shared            Boolean  @default(false)
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, ownerMembershipId, name], map: "saved_views_owner_name_key")
+  @@index([organizationId, projectId])
+  @@map("saved_views")
 }
