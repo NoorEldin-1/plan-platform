@@ -243,6 +243,14 @@ BEGIN
     OR NEW."brand_id" IS DISTINCT FROM OLD."brand_id") THEN
     RAISE EXCEPTION 'a % post cannot change', OLD."status" USING ERRCODE = '23514';
   END IF;
+  -- the publisher worker may only make the moves of the publishing pipeline (mirrors the application state machine)
+  IF current_user = 'plan_worker' AND NEW."status" IS DISTINCT FROM OLD."status" AND NOT (
+       (OLD."status" = 'approved'   AND NEW."status" = 'scheduled')
+    OR (OLD."status" = 'scheduled'  AND NEW."status" IN ('approved', 'publishing', 'cancelled'))
+    OR (OLD."status" = 'publishing' AND NEW."status" IN ('published', 'failed'))
+    OR (OLD."status" = 'failed'     AND NEW."status" = 'scheduled')) THEN
+    RAISE EXCEPTION 'the publisher cannot move a post from % to %', OLD."status", NEW."status" USING ERRCODE = '23514';
+  END IF;
   IF NEW."revision" < OLD."revision" THEN
     RAISE EXCEPTION 'the revision of a post never decreases' USING ERRCODE = '23514';
   END IF;
@@ -289,35 +297,52 @@ REVOKE ALL ON FUNCTION "plan_content_immutable"(), "plan_content_post_guard"() F
 GRANT SELECT ON "content_posts", "content_versions", "content_variants", "content_media_refs", "media_assets", "media_asset_versions" TO plan_worker;
 GRANT UPDATE ("status", "updated_at") ON "content_posts" TO plan_worker;
 
--- The worker has no membership and no direct access to audit_logs / outbox_events. This one function writes the
--- audit row (actor NULL = system) and the status-changed event for a post of the given organization, nothing else.
-CREATE FUNCTION "plan_content_system_audit"(p_org uuid, p_post uuid, p_from text, p_to text, p_revision integer, p_correlation text)
+-- The worker has no membership and no direct access to audit_logs / outbox_events. This one function performs a
+-- publisher status move itself: it locks the post, derives the from-status and revision from the row, checks the
+-- move against the publisher's allowed set, the caller's tenant context and (optionally) the revision the job was
+-- scheduled for, then updates the status and writes the audit row (actor NULL = system) and the event. It cannot
+-- record a transition that did not happen.
+CREATE FUNCTION "plan_content_system_transition"(p_org uuid, p_post uuid, p_to text, p_expected_revision integer, p_correlation text)
   RETURNS void
   LANGUAGE plpgsql
   SECURITY DEFINER
   SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_old text := current_setting('app.org_id', true);
+  v_ctx uuid := NULLIF(current_setting('app.org_id', true), '')::uuid;
+  v_from text;
+  v_rev integer;
   v_brand uuid;
 BEGIN
-  IF p_org IS NULL OR p_post IS NULL OR p_from IS NULL OR p_to IS NULL THEN
-    RAISE EXCEPTION 'organization, post and statuses are required' USING ERRCODE = '22023';
+  IF p_org IS NULL OR p_post IS NULL OR p_to IS NULL THEN
+    RAISE EXCEPTION 'organization, post and target status are required' USING ERRCODE = '22023';
   END IF;
-  PERFORM set_config('app.org_id', p_org::text, true);
-  SELECT "brand_id" INTO v_brand FROM public."content_posts" WHERE "organization_id" = p_org AND "id" = p_post;
+  IF v_ctx IS DISTINCT FROM p_org THEN
+    RAISE EXCEPTION 'the post is not in the current tenant context' USING ERRCODE = '42501';
+  END IF;
+  SELECT "status", "revision", "brand_id" INTO v_from, v_rev, v_brand
+    FROM public."content_posts" WHERE "organization_id" = p_org AND "id" = p_post FOR UPDATE;
   IF NOT FOUND THEN
-    PERFORM set_config('app.org_id', coalesce(v_old, ''), true);
     RAISE EXCEPTION 'post not found' USING ERRCODE = 'P0002';
   END IF;
+  IF p_expected_revision IS NOT NULL AND p_expected_revision <> v_rev THEN
+    RAISE EXCEPTION 'the post changed since this job was created' USING ERRCODE = '40001';
+  END IF;
+  IF NOT (
+       (v_from = 'approved'   AND p_to = 'scheduled')
+    OR (v_from = 'scheduled'  AND p_to IN ('approved', 'publishing', 'cancelled'))
+    OR (v_from = 'publishing' AND p_to IN ('published', 'failed'))
+    OR (v_from = 'failed'     AND p_to = 'scheduled')) THEN
+    RAISE EXCEPTION 'the publisher cannot move a post from % to %', v_from, p_to USING ERRCODE = '23514';
+  END IF;
+  UPDATE public."content_posts" SET "status" = p_to WHERE "organization_id" = p_org AND "id" = p_post;
   INSERT INTO public."audit_logs" ("organization_id", "actor_user_id", "operation", "resource_type", "resource_id", "summary", "outcome", "correlation_id")
   VALUES (p_org, NULL, 'content.post.status', 'content_post', p_post,
-          jsonb_build_object('from', p_from, 'to', p_to, 'revision', p_revision, 'actor', 'system'), 'success', p_correlation);
+          jsonb_build_object('from', v_from, 'to', p_to, 'revision', v_rev, 'actor', 'system'), 'success', p_correlation);
   INSERT INTO public."outbox_events" ("organization_id", "event_type", "resource_id", "payload", "correlation_id")
   VALUES (p_org, 'content.post.status_changed', p_post,
-          jsonb_build_object('postId', p_post, 'brandId', v_brand, 'revision', p_revision, 'from', p_from, 'to', p_to, 'versionId', NULL, 'system', true), p_correlation);
-  PERFORM set_config('app.org_id', coalesce(v_old, ''), true);
+          jsonb_build_object('postId', p_post, 'brandId', v_brand, 'revision', v_rev, 'from', v_from, 'to', p_to, 'versionId', NULL, 'system', true), p_correlation);
 END
 $$;
-REVOKE ALL ON FUNCTION "plan_content_system_audit"(uuid, uuid, text, text, integer, text) FROM PUBLIC, plan_app;
-GRANT EXECUTE ON FUNCTION "plan_content_system_audit"(uuid, uuid, text, text, integer, text) TO plan_worker;
+REVOKE ALL ON FUNCTION "plan_content_system_transition"(uuid, uuid, text, integer, text) FROM PUBLIC, plan_app;
+GRANT EXECUTE ON FUNCTION "plan_content_system_transition"(uuid, uuid, text, integer, text) TO plan_worker;

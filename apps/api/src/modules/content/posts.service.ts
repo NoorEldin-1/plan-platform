@@ -658,11 +658,8 @@ export class PostsService {
       to,
       versionId,
     });
-    if ('system' in actor) {
-      // the worker cannot write audit_logs/outbox_events itself: one narrow SECURITY DEFINER function does both
-      await tx.$queryRaw`SELECT plan_content_system_audit(${actor.organizationId}::uuid, ${p.id}::uuid, ${from}, ${to}, ${p.revision}::int, ${actor.correlationId ?? null})`;
-      return;
-    }
+    // a system actor's audit row and event were written by plan_content_system_transition together with the move
+    if ('system' in actor) return;
     await recordChange(tx, actor, {
       operation: 'content.post.status',
       resourceType: 'content_post',
@@ -976,7 +973,7 @@ export class PostsService {
    * inside the caller's transaction. Approving binds to the frozen version of the current revision; scheduling binds
    * (and the publishing claim) to the revision. A stale binding is a 409, never a silent transition. The publisher
    * worker passes a {@link SystemActor}: it holds only column-level UPDATE(status) and its audit row is written by
-   * `plan_content_system_audit`, as `system`.
+   * `plan_content_system_transition` (which re-validates the move on the row), as `system`.
    */
   async engineTransition(
     tx: Tx,
@@ -1008,14 +1005,19 @@ export class PostsService {
     )
       stale();
     if (to === 'in_production') approvedVersionId = null;
-    await tx.contentPost.update({
-      where: { organizationId_id: { organizationId: actor.organizationId, id } },
-      data: {
-        status: to,
-        ...(approvedVersionId !== undefined ? { approvedVersionId } : {}),
-        ...(to === 'in_production' ? { currentVersionId: null } : {}),
-      },
-    });
+    if ('system' in actor) {
+      // the worker: one SECURITY DEFINER function does the move (re-validated on the row), the audit row and the event
+      await tx.$queryRaw`SELECT plan_content_system_transition(${actor.organizationId}::uuid, ${id}::uuid, ${to}, ${opts.revision ?? null}::int, ${actor.correlationId ?? null})`;
+    } else {
+      await tx.contentPost.update({
+        where: { organizationId_id: { organizationId: actor.organizationId, id } },
+        data: {
+          status: to,
+          ...(approvedVersionId !== undefined ? { approvedVersionId } : {}),
+          ...(to === 'in_production' ? { currentVersionId: null } : {}),
+        },
+      });
+    }
     const after = await tx.contentPost.findFirstOrThrow({
       where: { id, organizationId: actor.organizationId },
     });

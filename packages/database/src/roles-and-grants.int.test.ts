@@ -570,7 +570,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
-      { proname: 'plan_content_system_audit', app: false, worker: true, public_: false },
+      { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },

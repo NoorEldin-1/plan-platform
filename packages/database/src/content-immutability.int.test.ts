@@ -126,19 +126,70 @@ describe('post guard', () => {
   });
 });
 
+/** A post in the given status (fixture, inserted as the superuser; a version is frozen and approved when needed). */
+async function postIn(status: string): Promise<string> {
+  const id = randomUUID();
+  const v = randomUUID();
+  const org = A.orgId;
+  const m = A.membershipId;
+  await su.query(
+    `INSERT INTO content_posts (id, organization_id, brand_id, title, owner_membership_id, created_by_membership_id)
+     VALUES ($1, $2, $3, 'F', $4, $4)`,
+    [id, org, ids.brand, m],
+  );
+  if (status !== 'draft' && status !== 'in_production') {
+    await su.query(
+      `INSERT INTO content_versions (id, organization_id, post_id, version_no, revision, snapshot, content_hash, frozen_by_membership_id)
+       VALUES ($1, $2, $3, 1, 1, '{}', $4, $5)`,
+      [v, org, id, 'd'.repeat(64), m],
+    );
+    const approved = ['approved', 'scheduled', 'publishing', 'published', 'failed'].includes(
+      status,
+    );
+    await su.query(
+      `UPDATE content_posts SET current_version_id = $2, approved_version_id = $3 WHERE id = $1`,
+      [id, v, approved ? v : null],
+    );
+  }
+  await su.query(`UPDATE content_posts SET status = $2 WHERE id = $1`, [id, status]);
+  return id;
+}
+
 describe('plan_worker (the publisher)', () => {
-  it('reads the frozen version and moves the post status', async () => {
+  it('reads the frozen version and may make the publishing moves directly (column grant + guard)', async () => {
     const r = await asRole(worker, `SELECT snapshot FROM content_versions WHERE id = $1`, [
       ids.version,
     ]);
     expect(r.rowCount).toBe(1);
-    const u = await asRole(
-      worker,
-      `UPDATE content_posts SET status = 'in_production' WHERE id = $1`,
-      [ids.post],
-    );
+    const sched = await postIn('scheduled');
+    const u = await asRole(worker, `UPDATE content_posts SET status = 'publishing' WHERE id = $1`, [
+      sched,
+    ]);
     expect(u.rowCount).toBe(1);
   });
+
+  it('the guard refuses every other status move by the worker (draft to approved, review to published, ...)', async () => {
+    const moves: [string, string][] = [
+      ['draft', 'approved'],
+      ['draft', 'scheduled'],
+      ['in_review', 'published'],
+      ['in_review', 'approved'],
+      ['approved', 'published'],
+      ['publishing', 'scheduled'],
+      ['failed', 'approved'],
+    ];
+    for (const [from, to] of moves) {
+      const id = await postIn(from);
+      await expect(
+        asRole(worker, `UPDATE content_posts SET status = '${to}' WHERE id = $1`, [id]),
+        `${from} -> ${to}`,
+      ).rejects.toMatchObject({
+        code: '23514',
+        message: expect.stringContaining('publisher cannot'),
+      });
+    }
+  });
+
   it('cannot change the content, the revision or the approved version, nor create or delete anything', async () => {
     for (const sql of [
       `UPDATE content_posts SET caption = 'x' WHERE id = $1`,
@@ -157,63 +208,105 @@ describe('plan_worker (the publisher)', () => {
         [A.orgId, ids.brand, A.membershipId],
       ),
     ).rejects.toMatchObject({ code: '42501' });
-  });
-  it('writes its audit row and event only through plan_content_system_audit, as system', async () => {
     await expect(asRole(worker, `SELECT * FROM audit_logs`)).rejects.toMatchObject({
       code: '42501',
     });
+  });
+});
+
+describe('plan_content_system_transition', () => {
+  async function call(
+    org: string,
+    post: string,
+    to: string,
+    rev: number | null,
+    ctx: string | null = A.orgId,
+    commit = false,
+  ): Promise<void> {
     const c = await worker.connect();
     try {
       await c.query('BEGIN');
-      await c.query(`SELECT set_config('app.org_id', $1, true)`, [A.orgId]);
-      await c.query(
-        `SELECT plan_content_system_audit($1, $2, 'scheduled', 'publishing', 3, 'corr-1')`,
-        [A.orgId, ids.post],
-      );
-      // the caller's tenant context is restored
-      const ctx = await c.query(`SELECT current_setting('app.org_id', true) AS o`);
-      expect(ctx.rows[0].o).toBe(A.orgId);
+      if (ctx) await c.query(`SELECT set_config('app.org_id', $1, true)`, [ctx]);
+      await c.query(`SELECT plan_content_system_transition($1, $2, $3, $4, 'corr')`, [
+        org,
+        post,
+        to,
+        rev,
+      ]);
+      await c.query(commit ? 'COMMIT' : 'ROLLBACK');
+    } catch (e) {
       await c.query('ROLLBACK');
+      throw e;
     } finally {
       c.release();
     }
-    const logged = await su.query(
-      `SELECT 1 FROM audit_logs WHERE resource_id = $1 AND operation = 'content.post.status'`,
-      [ids.post],
-    );
-    expect(logged.rowCount).toBe(0); // rolled back above; the next call commits
-    const c2 = await worker.connect();
-    try {
-      await c2.query('BEGIN');
-      await c2.query(`SELECT set_config('app.org_id', $1, true)`, [A.orgId]);
-      await c2.query(
-        `SELECT plan_content_system_audit($1, $2, 'scheduled', 'publishing', 3, NULL)`,
-        [A.orgId, ids.post],
-      );
-      await c2.query('COMMIT');
-    } finally {
-      c2.release();
-    }
+  }
+
+  it('derives from-status and revision from the row, moves the post, and writes audit + event as system', async () => {
+    const id = await postIn('scheduled');
+    await call(A.orgId, id, 'publishing', 1, A.orgId, true);
+    const post = await su.query(`SELECT status FROM content_posts WHERE id = $1`, [id]);
+    expect(post.rows[0].status).toBe('publishing');
     const row = await su.query(
       `SELECT actor_user_id, summary FROM audit_logs WHERE resource_id = $1 AND operation = 'content.post.status'`,
-      [ids.post],
+      [id],
     );
     expect(row.rows).toEqual([
       {
         actor_user_id: null,
-        summary: { from: 'scheduled', to: 'publishing', revision: 3, actor: 'system' },
+        summary: { from: 'scheduled', to: 'publishing', revision: 1, actor: 'system' },
       },
     ]);
     const ev = await su.query(
-      `SELECT 1 FROM outbox_events WHERE resource_id = $1 AND event_type = 'content.post.status_changed'`,
-      [ids.post],
+      `SELECT payload FROM outbox_events WHERE resource_id = $1 AND event_type = 'content.post.status_changed'`,
+      [id],
     );
-    expect(ev.rowCount).toBe(1);
+    expect(ev.rows).toHaveLength(1);
+    expect(ev.rows[0].payload).toMatchObject({
+      from: 'scheduled',
+      to: 'publishing',
+      revision: 1,
+      system: true,
+    });
+  });
+
+  it('cannot emit an event for a transition that did not or may not happen', async () => {
+    const draft = await postIn('draft');
+    const review = await postIn('in_review');
+    const sched = await postIn('scheduled');
+    await expect(call(A.orgId, draft, 'approved', null)).rejects.toMatchObject({ code: '23514' });
+    await expect(call(A.orgId, review, 'published', null)).rejects.toMatchObject({ code: '23514' });
+    await expect(call(A.orgId, sched, 'published', null)).rejects.toMatchObject({ code: '23514' });
+    await expect(call(A.orgId, sched, 'publishing', 2)).rejects.toMatchObject({ code: '40001' });
+    for (const id of [draft, review, sched]) {
+      const n = await su.query(`SELECT 1 FROM outbox_events WHERE resource_id = $1`, [id]);
+      expect(n.rowCount).toBe(0);
+    }
+  });
+
+  it('refuses a post outside the caller tenant context, a missing context and an unknown post', async () => {
+    const sched = await postIn('scheduled');
+    const other = randomUUID();
+    await expect(call(A.orgId, sched, 'publishing', 1, other)).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(call(A.orgId, sched, 'publishing', 1, null)).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(call(other, sched, 'publishing', 1, other)).rejects.toMatchObject({
+      code: 'P0002',
+    });
+    await expect(call(A.orgId, randomUUID(), 'publishing', 1)).rejects.toMatchObject({
+      code: 'P0002',
+    });
+  });
+
+  it('is not callable by plan_app', async () => {
     await expect(
-      worker.query(`SELECT plan_content_system_audit($1, $2, 'a', 'b', 1, NULL)`, [
+      app.query(`SELECT plan_content_system_transition($1, $2, 'publishing', 1, NULL)`, [
         A.orgId,
-        randomUUID(),
+        ids.post,
       ]),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '42501' });
   });
 });
