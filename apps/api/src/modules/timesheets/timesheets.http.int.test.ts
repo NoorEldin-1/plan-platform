@@ -986,6 +986,54 @@ describe('monthly periods (organization setting)', () => {
   });
 });
 
+describe('a withdrawn weekly sheet cannot leak into a monthly setting', () => {
+  const b = () => h.fx.orgB;
+  it('refuses the switch while a sheet has history, even when it is open again', async () => {
+    const t = await h.freshOrg('SwitchGuard');
+    const member = t.owner.membership.id;
+    await sql(
+      (tx) => tx.$executeRaw`
+        INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, period_kind, status, revision)
+        VALUES (${t.org.id}::uuid, ${member}::uuid, '2023-05-01'::date, '2023-05-07'::date, 'weekly', 'open', 1)`,
+      t.org.id,
+    );
+    const owner = h.api.as(t.owner.user, t.org.id);
+    await expectErr(
+      await owner.put('timesheets/settings', { period: 'monthly' }),
+      409,
+      'TIMESHEET_PERIOD_IN_USE',
+    );
+    expect((await owner.get<{ period: string }>('timesheets/settings')).body.period).toBe('weekly');
+  });
+
+  it('never reuses a stored row whose period does not match the computed one', async () => {
+    const api = as('employee', b());
+    const member = b().memberships.employee.id;
+    const proj = (await mkProject({}, b())).id;
+    const tpl = await mkTemplate(b(), 'project_manager');
+    await sql(
+      (tx) => tx.$executeRaw`
+        INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, period_kind, status, revision)
+        VALUES (${b().id}::uuid, ${member}::uuid, '2023-05-01'::date, '2023-05-07'::date, 'weekly', 'open', 1)`,
+      b().id,
+    );
+    await log(api, proj, '2023-05-20', 30);
+    await expectErr(
+      await api.post('timesheets/period/2023-05-20/submit', { templateKey: tpl }),
+      409,
+      'TIMESHEET_PERIOD_IN_USE',
+    );
+    const linked = await sql(
+      (tx) =>
+        tx.$queryRaw<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM time_entries WHERE membership_id = ${member}::uuid AND work_date = '2023-05-20'::date AND timesheet_id IS NOT NULL`,
+      b().id,
+    );
+    expect(linked[0]?.n).toBe(0);
+  });
+});
+
 describe('the lock trigger guards the timesheet link', () => {
   it('refuses to link, re-point or release frozen entries from outside the service', async () => {
     const p = await mkProject();

@@ -154,7 +154,10 @@ export class TimesheetsService {
       const current = await this.kindOf(tx, org);
       if (current !== period) {
         const used = await tx.timesheet.count({
-          where: { organizationId: org, status: { not: 'open' } },
+          where: {
+            organizationId: org,
+            OR: [{ status: { not: 'open' } }, { revision: { gt: 0 } }],
+          },
         });
         if (used > 0) {
           throw conflict(
@@ -559,6 +562,14 @@ export class TimesheetsService {
       const found = await this.findOwn(tx, actor, periodStart);
       const locked = found ? await lockTimesheet(tx, org, found.id) : null;
       if (!found || !locked) throw notFound('Timesheet');
+      if (new Date(locked.periodEnd).toISOString().slice(0, 10) !== p.end) {
+        // A row kept from another period kind (withdrawn before the switch): never reuse it.
+        throw conflict(
+          TIMESHEET_ERROR.PERIOD_IN_USE,
+          'This period overlaps a timesheet of another period kind',
+          { timesheetId: locked.id },
+        );
+      }
       if (!editable(locked.status)) {
         throw conflict(
           TIMESHEET_ERROR.ALREADY_SUBMITTED,
