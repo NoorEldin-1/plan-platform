@@ -1170,6 +1170,44 @@ erDiagram
   }
 ```
 
+## Client portal (3.11)
+
+```mermaid
+erDiagram
+  client_access_grants {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    uuid membership_id
+    uuid role_grant_id "nullable"
+    uuid granted_by_membership_id
+    timestamptz created_at
+    timestamptz expires_at "nullable"
+    timestamptz revoked_at "nullable"
+    uuid revoked_by_membership_id "nullable"
+  }
+  client_shares {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text resource_type
+    uuid resource_id
+    int revision "nullable"
+    text audience
+    uuid shared_by_membership_id
+    timestamptz shared_at
+    timestamptz unshared_at "nullable"
+    uuid unshared_by_membership_id "nullable"
+  }
+  client_share_recipients {
+    uuid id PK
+    uuid organization_id
+    uuid share_id
+    uuid membership_id
+    timestamptz created_at
+  }
+```
+
 ## Reports and exports (3.12)
 
 ```mermaid
@@ -1233,44 +1271,6 @@ erDiagram
     uuid export_job_id "nullable"
     timestamptz claimed_at
     int attempts
-    timestamptz created_at
-  }
-```
-
-## Client portal (3.11)
-
-```mermaid
-erDiagram
-  client_access_grants {
-    uuid id PK
-    uuid organization_id
-    uuid project_id
-    uuid membership_id
-    uuid role_grant_id "nullable"
-    uuid granted_by_membership_id
-    timestamptz created_at
-    timestamptz expires_at "nullable"
-    timestamptz revoked_at "nullable"
-    uuid revoked_by_membership_id "nullable"
-  }
-  client_shares {
-    uuid id PK
-    uuid organization_id
-    uuid project_id
-    text resource_type
-    uuid resource_id
-    int revision "nullable"
-    text audience
-    uuid shared_by_membership_id
-    timestamptz shared_at
-    timestamptz unshared_at "nullable"
-    uuid unshared_by_membership_id "nullable"
-  }
-  client_share_recipients {
-    uuid id PK
-    uuid organization_id
-    uuid share_id
-    uuid membership_id
     timestamptz created_at
   }
 ```
