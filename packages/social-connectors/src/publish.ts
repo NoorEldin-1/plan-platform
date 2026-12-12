@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { TokenCryptoError } from './crypto.js';
 import type { TokenManager } from './tokens.js';
 import { AccountDisconnectedError, ReauthorizationRequiredError } from './tokens.js';
 import type { ProviderAdapter, PublishOutcome, PublishRequest } from './types.js';
@@ -17,6 +18,8 @@ export interface AttemptRecord {
   providerUrl?: string;
   retryAfter?: Date;
   lastErrorCode?: string;
+  /** When the current send was claimed; an `in_flight` row older than the lease is presumed crashed. */
+  claimedAt?: Date;
 }
 
 export type AttemptPatch = Partial<
@@ -38,9 +41,23 @@ export interface AttemptStore {
     payloadHash: string,
     now: Date,
   ): Promise<{ claimed: boolean; record: AttemptRecord }>;
+  /**
+   * Atomically moves an `in_flight` record claimed more than `leaseMs` before `now` to `reconciliation_required`
+   * (code `lease_expired`) and returns it; returns undefined when nothing was expired. NEVER to `retryable`: the
+   * crashed worker may have got the post out before it died.
+   */
+  expireLease(
+    accountId: string,
+    key: string,
+    now: Date,
+    leaseMs: number,
+  ): Promise<AttemptRecord | undefined>;
   update(accountId: string, key: string, patch: AttemptPatch): Promise<AttemptRecord>;
   get(accountId: string, key: string): Promise<AttemptRecord | undefined>;
 }
+
+/** How long a claimed send may stay `in_flight` before it is presumed crashed (provider timeouts are far shorter). */
+export const DEFAULT_LEASE_MS = 5 * 60_000;
 
 export class IdempotencyKeyReuseError extends Error {
   constructor() {
@@ -91,6 +108,7 @@ export type PublishResult =
 export interface PublishDeps {
   store: AttemptStore;
   tokens: TokenManager;
+  leaseMs?: number;
   adapter: ProviderAdapter;
   policy?: RetryPolicy;
   now?: () => Date;
@@ -135,6 +153,12 @@ export async function publishIdempotent(
   const policy = deps.policy ?? DEFAULT_RETRY_POLICY;
   const hash = payloadHash(request);
 
+  await deps.store.expireLease(
+    account.accountId,
+    request.idempotencyKey,
+    now(),
+    deps.leaseMs ?? DEFAULT_LEASE_MS,
+  );
   const existing = await deps.store.get(account.accountId, request.idempotencyKey);
   if (existing && existing.payloadHash !== hash) throw new IdempotencyKeyReuseError();
 
@@ -168,6 +192,8 @@ export async function publishIdempotent(
   try {
     accessToken = await deps.tokens.getAccessToken(account.accountId, deps.adapter);
   } catch (e) {
+    // A missing/rotated-away encryption key is a configuration fault: fail loudly, never retry it as transient.
+    if (e instanceof TokenCryptoError) throw e;
     if (e instanceof ReauthorizationRequiredError) {
       return {
         kind: 'reauthorization_required',
@@ -281,10 +307,16 @@ export type ReconcileResult =
  * lookup leaves the attempt in reconciliation.
  */
 export async function reconcileAttempt(
-  deps: Pick<PublishDeps, 'store' | 'tokens' | 'adapter' | 'now'>,
+  deps: Pick<PublishDeps, 'store' | 'tokens' | 'adapter' | 'now' | 'leaseMs'>,
   accountId: string,
   idempotencyKey: string,
 ): Promise<ReconcileResult> {
+  await deps.store.expireLease(
+    accountId,
+    idempotencyKey,
+    (deps.now ?? ((): Date => new Date()))(),
+    deps.leaseMs ?? DEFAULT_LEASE_MS,
+  );
   const rec = await deps.store.get(accountId, idempotencyKey);
   if (!rec || (rec.status !== 'reconciliation_required' && rec.status !== 'pending')) {
     return { kind: 'not_applicable', ...(rec ? { record: rec } : {}) };
@@ -342,7 +374,9 @@ export async function resolveManually(
   resolution:
     { outcome: 'published'; providerPostId: string; url?: string } | { outcome: 'not_published' },
   now: () => Date = () => new Date(),
+  leaseMs: number = DEFAULT_LEASE_MS,
 ): Promise<AttemptRecord | undefined> {
+  await store.expireLease(accountId, idempotencyKey, now(), leaseMs);
   const rec = await store.get(accountId, idempotencyKey);
   if (!rec || rec.status !== 'reconciliation_required') return undefined;
   if (resolution.outcome === 'published') {
@@ -379,6 +413,7 @@ export class InMemoryAttemptStore implements AttemptStore {
         payloadHash: hash,
         status: 'in_flight',
         attemptCount: 1,
+        claimedAt: now,
       };
       this.rows.set(this.k(a, key), record);
       return { claimed: true, record: { ...record } };
@@ -390,9 +425,19 @@ export class InMemoryAttemptStore implements AttemptStore {
     ) {
       cur.status = 'in_flight';
       cur.attemptCount += 1;
+      cur.claimedAt = now;
       return { claimed: true, record: { ...cur } };
     }
     return { claimed: false, record: { ...cur } };
+  }
+
+  async expireLease(a: string, key: string, now: Date, leaseMs: number) {
+    const cur = this.rows.get(this.k(a, key));
+    if (!cur || cur.status !== 'in_flight' || !cur.claimedAt) return undefined;
+    if (now.getTime() - cur.claimedAt.getTime() <= leaseMs) return undefined;
+    cur.status = 'reconciliation_required';
+    cur.lastErrorCode = 'lease_expired';
+    return { ...cur };
   }
 
   async update(a: string, key: string, patch: AttemptPatch): Promise<AttemptRecord> {

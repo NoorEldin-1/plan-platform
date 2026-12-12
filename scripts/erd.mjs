@@ -85,7 +85,7 @@ const SECTIONS = [
   ],
   [
     'Social accounts and connectors (task 3.4)',
-    ['SocialAccount', 'SocialOauthTransaction', 'SocialPublishAttempt'],
+    ['SocialAccount', 'SocialOauthTransaction', 'SocialPublishAttempt', 'SocialAccountLock'],
   ],
 ];
 

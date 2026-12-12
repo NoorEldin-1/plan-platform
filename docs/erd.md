@@ -852,11 +852,18 @@ erDiagram
     text provider_job_id "nullable"
     text provider_url "nullable"
     timestamptz retry_after "nullable"
+    timestamptz claimed_at
     text last_error_code "nullable"
     uuid resolved_by_membership_id "nullable"
     int version
     timestamptz created_at
     timestamptz updated_at
+  }
+  social_account_locks {
+    uuid organization_id
+    uuid social_account_id
+    text owner
+    timestamptz lease_until
   }
 ```
 

@@ -388,84 +388,102 @@ export class SocialAccountsService {
       );
     }
 
-    return this.run(actor, async (tx) => {
-      // Two callbacks for the same provider account must not both create it.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:social-connect:${actor.organizationId}:${provider}:${identity.providerAccountId}`}, 0))`;
-      if (claimed.reauthorizeAccountId) {
-        const target = await tx.socialAccount.findFirst({
-          where: { id: claimed.reauthorizeAccountId, organizationId: actor.organizationId },
-        });
-        if (!target || target.providerAccountId !== identity.providerAccountId) {
-          throw conflict(
-            SOCIAL_ERROR.ACCOUNT_MISMATCH,
-            'The authorized account is not the account being reauthorized',
-          );
+    const persist = (): Promise<SocialAccountDto> =>
+      this.run(actor, async (tx) => {
+        // Two callbacks for the same provider account must not both create it.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:social-connect:${actor.organizationId}:${provider}:${identity.providerAccountId}`}, 0))`;
+        if (claimed.reauthorizeAccountId) {
+          const target = await tx.socialAccount.findFirst({
+            where: { id: claimed.reauthorizeAccountId, organizationId: actor.organizationId },
+          });
+          if (!target || target.providerAccountId !== identity.providerAccountId) {
+            throw conflict(
+              SOCIAL_ERROR.ACCOUNT_MISMATCH,
+              'The authorized account is not the account being reauthorized',
+            );
+          }
         }
-      }
-      const existing = await tx.socialAccount.findFirst({
+        const existing = await tx.socialAccount.findFirst({
+          where: {
+            organizationId: actor.organizationId,
+            provider,
+            providerAccountId: identity.providerAccountId,
+          },
+        });
+        const id = existing?.id ?? randomUUID();
+        const sealedAccess = sealToken(
+          runtime.keyring,
+          tokens.accessToken,
+          accessAad(actor.organizationId, id),
+        );
+        const sealedRefresh = tokens.refreshToken
+          ? sealToken(runtime.keyring, tokens.refreshToken, refreshAad(actor.organizationId, id))
+          : null;
+        const common = {
+          accountType: identity.accountType,
+          displayName: identity.displayName,
+          handle: identity.handle ?? null,
+          status: 'connected',
+          scopes: tokens.scopes,
+          accessTokenEnc: sealedAccess,
+          refreshTokenEnc: sealedRefresh,
+          tokenExpiresAt: tokens.expiresAt ?? null,
+          disconnectedAt: null,
+          lastErrorCode: null,
+        };
+        const row = existing
+          ? await tx.socialAccount.update({
+              where: { id },
+              data: {
+                ...common,
+                connectedByMembershipId: actor.membershipId,
+                connectedAt: new Date(),
+                ...(claimed.brandId ? { brandId: claimed.brandId } : {}),
+              },
+            })
+          : await tx.socialAccount.create({
+              data: {
+                id,
+                organizationId: actor.organizationId,
+                provider,
+                providerAccountId: identity.providerAccountId,
+                testMode: provider === 'mock',
+                brandId: claimed.brandId,
+                connectedByMembershipId: actor.membershipId,
+                ...common,
+              },
+            });
+        await recordChange(tx, actor, {
+          operation: existing ? 'social_account.reconnect' : 'social_account.connect',
+          resourceType: 'social_account',
+          resourceId: row.id,
+          summary: {
+            provider,
+            accountType: row.accountType,
+            scopes: tokens.scopes,
+            testMode: row.testMode,
+          },
+          eventType: 'social_account.connected',
+        });
+        return toAccountDto(row);
+      });
+    // Reconnecting an existing account takes its lease, so a refresh of the OLD grant cannot overwrite the new tokens.
+    const known = await this.run(actor, (tx) =>
+      tx.socialAccount.findFirst({
         where: {
           organizationId: actor.organizationId,
           provider,
           providerAccountId: identity.providerAccountId,
         },
-      });
-      const id = existing?.id ?? randomUUID();
-      const sealedAccess = sealToken(
-        runtime.keyring,
-        tokens.accessToken,
-        accessAad(actor.organizationId, id),
-      );
-      const sealedRefresh = tokens.refreshToken
-        ? sealToken(runtime.keyring, tokens.refreshToken, refreshAad(actor.organizationId, id))
-        : null;
-      const common = {
-        accountType: identity.accountType,
-        displayName: identity.displayName,
-        handle: identity.handle ?? null,
-        status: 'connected',
-        scopes: tokens.scopes,
-        accessTokenEnc: sealedAccess,
-        refreshTokenEnc: sealedRefresh,
-        tokenExpiresAt: tokens.expiresAt ?? null,
-        disconnectedAt: null,
-        lastErrorCode: null,
-      };
-      const row = existing
-        ? await tx.socialAccount.update({
-            where: { id },
-            data: {
-              ...common,
-              connectedByMembershipId: actor.membershipId,
-              connectedAt: new Date(),
-              ...(claimed.brandId ? { brandId: claimed.brandId } : {}),
-            },
-          })
-        : await tx.socialAccount.create({
-            data: {
-              id,
-              organizationId: actor.organizationId,
-              provider,
-              providerAccountId: identity.providerAccountId,
-              testMode: provider === 'mock',
-              brandId: claimed.brandId,
-              connectedByMembershipId: actor.membershipId,
-              ...common,
-            },
-          });
-      await recordChange(tx, actor, {
-        operation: existing ? 'social_account.reconnect' : 'social_account.connect',
-        resourceType: 'social_account',
-        resourceId: row.id,
-        summary: {
-          provider,
-          accountType: row.accountType,
-          scopes: tokens.scopes,
-          testMode: row.testMode,
-        },
-        eventType: 'social_account.connected',
-      });
-      return toAccountDto(row);
-    });
+        select: { id: true },
+      }),
+    );
+    return known
+      ? this.lockFor({ organizationId: actor.organizationId, userId: actor.userId }).withLock(
+          known.id,
+          persist,
+        )
+      : persist();
   }
 
   // ---- update / disconnect ------------------------------------------------------------------------
@@ -505,32 +523,30 @@ export class SocialAccountsService {
     authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
     const runtime = this.requireRuntime();
     const ctx = { organizationId: actor.organizationId, userId: actor.userId };
-    return this.run(
-      actor,
-      async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:social-account:${id}`}, 0))`;
+    const current = await this.run(actor, (tx) =>
+      tx.socialAccount.findFirst({ where: { id, organizationId: actor.organizationId } }),
+    );
+    if (!current) throw notFound('Social account');
+    if (current.status === 'disconnected') return toAccountDto(current);
+    if (body.expectedVersion !== undefined && current.version !== body.expectedVersion) {
+      throw staleVersion('Social account');
+    }
+    // The account lease keeps a refresh from interleaving; the provider revoke runs with no transaction open.
+    return this.lockFor(ctx).withLock(id, async (store) => {
+      const adapter = runtime.adapters.get(current.provider as ProviderId);
+      const held = adapter ? await store.load().catch(() => undefined) : undefined;
+      if (adapter && held) {
+        for (const token of [held.accessToken, held.refreshToken]) {
+          if (!token) continue;
+          await adapter.revoke(token).catch(() => undefined); // local disconnect never depends on the provider
+        }
+      }
+      return this.run(actor, async (tx) => {
         const row = await tx.socialAccount.findFirst({
           where: { id, organizationId: actor.organizationId },
         });
         if (!row) throw notFound('Social account');
         if (row.status === 'disconnected') return toAccountDto(row);
-        if (body.expectedVersion !== undefined && row.version !== body.expectedVersion) {
-          throw staleVersion('Social account');
-        }
-        const adapter = runtime.adapters.get(row.provider as ProviderId);
-        if (adapter) {
-          for (const [blob, aad] of [
-            [row.accessTokenEnc, accessAad(ctx.organizationId, id)],
-            [row.refreshTokenEnc, refreshAad(ctx.organizationId, id)],
-          ] as const) {
-            if (!blob) continue;
-            try {
-              await adapter.revoke(openToken(runtime.keyring, blob, aad));
-            } catch {
-              // Local disconnect never depends on the provider answering.
-            }
-          }
-        }
         const updated = await tx.socialAccount.update({
           where: { id },
           data: {
@@ -550,8 +566,7 @@ export class SocialAccountsService {
           eventType: 'social_account.disconnected',
         });
         return toAccountDto(updated);
-      },
-      30_000,
-    );
+      });
+    });
   }
 }

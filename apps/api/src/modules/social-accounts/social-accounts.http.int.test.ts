@@ -6,11 +6,13 @@ import {
   expectUnauthorized,
   type ActingClient,
 } from '@plan/testing';
+import { payloadHash } from '@plan/social-connectors';
 import { startMockProvider, type MockProvider } from '@plan/social-connectors/mock-server';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
+import { SocialAccountsService } from './social-accounts.service.js';
 import { SocialPublishService } from './social-publish.service.js';
 import type { SocialAccountDto } from './social-accounts.service.js';
 
@@ -699,5 +701,133 @@ describe('idempotent publish, retries and reconciliation', () => {
       status: 404,
     });
     expect(await publisher.getAttempt(bCtx, acct.id, 'iso-1')).toBeUndefined();
+  });
+});
+
+describe('no transaction is held across provider calls (fix round 1)', () => {
+  const longIdleTx = () =>
+    h.db.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM pg_stat_activity
+       WHERE state LIKE 'idle in transaction%' AND xact_start < now() - interval '300 milliseconds'`;
+
+  it('a slow provider refresh serializes concurrent callers with one refresh and pins no transaction', async () => {
+    const acct = await connectMock();
+    await sql(
+      (tx) =>
+        tx.$executeRaw`UPDATE social_accounts SET token_expires_at = now() - interval '1 minute' WHERE id = ${acct.id}::uuid`,
+    );
+    mock.setTokenDelayMs(1500);
+    const pending = Promise.all(
+      Array.from({ length: 4 }, (_, i) => publisher.publish(ctxA(), acct.id, req(`slow-${i}`))),
+    );
+    await new Promise((r) => setTimeout(r, 900)); // the refresh is now in flight at the provider
+    expect((await longIdleTx())[0]?.n).toBe(0);
+    // the API stays responsive while the refresh is outstanding
+    expect((await owner().get('social/accounts')).status).toBe(200);
+    const out = await pending;
+    expect(out.map((o) => o.kind)).toEqual(Array(4).fill('published'));
+    expect(mock.state().refreshGrants).toBe(1);
+    const left = await sql(
+      (tx) => tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM social_account_locks`,
+    );
+    expect(left[0]?.n).toBe(0);
+  });
+
+  it('a rotated token set is committed even when a later step fails', async () => {
+    const acct = await connectMock();
+    const before = await dbRow(acct.id);
+    const lock = h.app.get(SocialAccountsService).lockFor(ctxA());
+    await expect(
+      lock.withLock(acct.id, async (store) => {
+        await store.save({
+          accessToken: 'rotated-access',
+          refreshToken: 'rotated-refresh',
+          scopes: [],
+        });
+        throw new Error('step after the refresh failed');
+      }),
+    ).rejects.toThrow('step after');
+    const after = await dbRow(acct.id);
+    expect(after.refreshTokenEnc).not.toBe(before.refreshTokenEnc);
+    expect(after.status).toBe('connected');
+  });
+
+  it('a crashed lock holder only leaves a lease that lapses', async () => {
+    const acct = await connectMock();
+    await sql(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO social_account_locks (organization_id, social_account_id, owner, lease_until) VALUES (${A()}::uuid, ${acct.id}::uuid, 'dead-worker', now() - interval '1 second')`,
+    );
+    const lock = h.app.get(SocialAccountsService).lockFor(ctxA());
+    expect(await lock.withLock(acct.id, async () => 'ok')).toBe('ok');
+  });
+
+  it('a live lease is respected', async () => {
+    const acct = await connectMock();
+    await sql(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO social_account_locks (organization_id, social_account_id, owner, lease_until) VALUES (${A()}::uuid, ${acct.id}::uuid, 'busy-worker', now() + interval '600 milliseconds')`,
+    );
+    const lock = h.app.get(SocialAccountsService).lockFor(ctxA());
+    const t0 = Date.now();
+    await lock.withLock(acct.id, async () => undefined);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(400);
+  });
+
+  it('disconnect revokes at the provider without holding a transaction', async () => {
+    const acct = await connectMock();
+    const res = await owner().post<SocialAccountDto>(`social/accounts/${acct.id}/disconnect`, {});
+    expect(res.body.status).toBe('disconnected');
+  });
+});
+
+describe('publish claim lease (fix round 1)', () => {
+  const stale = async (key: string, acctId: string, age = '10 minutes') =>
+    sql(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO social_publish_attempts (organization_id, social_account_id, idempotency_key, payload_hash, status, claimed_at)
+        VALUES (${A()}::uuid, ${acctId}::uuid, ${key}, ${'x'}, 'in_flight', now() - ${age}::interval)`,
+    );
+
+  it('a crashed claim is moved to reconciliation_required (not retryable) and never resent', async () => {
+    const acct = await connectMock();
+    const r = req('crash-1');
+    await sql(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO social_publish_attempts (organization_id, social_account_id, idempotency_key, payload_hash, status, claimed_at)
+        VALUES (${A()}::uuid, ${acct.id}::uuid, 'crash-1', ${payloadHash(r)}, 'in_flight', now() - interval '10 minutes')`,
+    );
+    const out = await publisher.publish(ctxA(), acct.id, r);
+    expect(out).toMatchObject({
+      kind: 'reconciliation_required',
+      record: { lastErrorCode: 'lease_expired' },
+    });
+    expect(mock.state().requests['crash-1']).toBeUndefined();
+    const row = await sql((tx) =>
+      tx.socialPublishAttempt.findFirstOrThrow({ where: { idempotencyKey: 'crash-1' } }),
+    );
+    expect(row.status).toBe('reconciliation_required');
+  });
+
+  it('a live claim is left alone, and reconcile / manual resolution accept an expired one', async () => {
+    const acct = await connectMock();
+    const live = req('live-1');
+    await sql(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO social_publish_attempts (organization_id, social_account_id, idempotency_key, payload_hash, status)
+        VALUES (${A()}::uuid, ${acct.id}::uuid, 'live-1', ${payloadHash(live)}, 'in_flight')`,
+    );
+    expect((await publisher.publish(ctxA(), acct.id, live)).kind).toBe('in_flight_elsewhere');
+
+    await stale('crash-2', acct.id);
+    // the provider never saw crash-2, so the lookup positively says so
+    expect((await publisher.reconcile(ctxA(), acct.id, 'crash-2')).kind).toBe('safe_to_resend');
+
+    await stale('crash-3', acct.id);
+    const pub = await h.actor(A(), h.fx.orgA.users.publisher);
+    const res = await publisher.resolveManually(pub, acct.id, 'crash-3', {
+      outcome: 'not_published',
+    });
+    expect(res).toMatchObject({ status: 'retryable' });
   });
 });

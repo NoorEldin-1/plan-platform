@@ -378,6 +378,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_accounts: 'SIU-',
       social_oauth_transactions: 'SIUD',
       social_publish_attempts: 'SIU-',
+      social_account_locks: 'SIUD',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -458,6 +459,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_accounts: '----',
       social_oauth_transactions: '----',
       social_publish_attempts: '----',
+      social_account_locks: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {

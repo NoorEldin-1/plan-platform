@@ -38,6 +38,7 @@ const toRecord = (r: AttemptRow): AttemptRecord => ({
   ...(r.providerUrl ? { providerUrl: r.providerUrl } : {}),
   ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}),
   ...(r.lastErrorCode ? { lastErrorCode: r.lastErrorCode } : {}),
+  claimedAt: r.claimedAt,
 });
 
 /** The attempt ledger on PostgreSQL. Every call is its own short transaction: no lock is held across the provider call. */
@@ -87,12 +88,38 @@ class PgAttemptStore implements AttemptStore {
           status: 'retryable',
           OR: [{ retryAfter: null }, { retryAfter: { lte: now } }],
         },
-        data: { status: 'in_flight', attemptCount: { increment: 1 } },
+        data: { status: 'in_flight', attemptCount: { increment: 1 }, claimedAt: now },
       });
       const r = await tx.socialPublishAttempt.findFirstOrThrow({
         where: { organizationId: org, socialAccountId: accountId, idempotencyKey: key },
       });
       return { claimed: reclaimed.count === 1, record: toRecord(r) };
+    });
+  }
+
+  expireLease(
+    accountId: string,
+    key: string,
+    now: Date,
+    leaseMs: number,
+  ): Promise<AttemptRecord | undefined> {
+    return this.run(async (tx) => {
+      const where = {
+        organizationId: this.ctx.organizationId,
+        socialAccountId: accountId,
+        idempotencyKey: key,
+      };
+      // One conditional UPDATE: only a claim older than the lease moves, and only to reconciliation (never retryable).
+      const res = await tx.socialPublishAttempt.updateMany({
+        where: {
+          ...where,
+          status: 'in_flight',
+          claimedAt: { lt: new Date(now.getTime() - leaseMs) },
+        },
+        data: { status: 'reconciliation_required', lastErrorCode: 'lease_expired' },
+      });
+      if (res.count === 0) return undefined;
+      return toRecord(await tx.socialPublishAttempt.findFirstOrThrow({ where }));
     });
   }
 

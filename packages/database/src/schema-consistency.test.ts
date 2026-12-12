@@ -85,6 +85,7 @@ describe('schema/migration consistency', () => {
         'social_accounts',
         'social_oauth_transactions',
         'social_publish_attempts',
+        'social_account_locks',
         'users',
         'workspaces',
       ].sort(),

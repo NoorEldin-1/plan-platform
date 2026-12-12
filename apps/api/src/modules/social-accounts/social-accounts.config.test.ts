@@ -31,6 +31,16 @@ describe('loadSocialRuntime', () => {
     );
   });
 
+  it.each(['abc', '0', '-5', '1.5', '999999'])('rejects an invalid provider timeout (%s)', (v) => {
+    expect(() =>
+      loadSocialRuntime({
+        SOCIAL_TOKEN_ENCRYPTION_KEYS: keys,
+        SOCIAL_MOCK_PROVIDER_URL: 'http://localhost:4900',
+        SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: v,
+      }),
+    ).toThrow(/SOCIAL_MOCK_PROVIDER_TIMEOUT_MS/);
+  });
+
   it('registers no adapter without the mock URL (real providers are not configured)', () => {
     const rt = loadSocialRuntime({ SOCIAL_TOKEN_ENCRYPTION_KEYS: keys });
     expect(rt?.adapters.size).toBe(0);

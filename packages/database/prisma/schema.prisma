@@ -1582,6 +1582,7 @@ model SocialPublishAttempt {
   providerJobId          String?   @map("provider_job_id")
   providerUrl            String?   @map("provider_url")
   retryAfter             DateTime? @map("retry_after") @db.Timestamptz(3)
+  claimedAt              DateTime  @default(now()) @map("claimed_at") @db.Timestamptz(3)
   lastErrorCode          String?   @map("last_error_code")
   resolvedByMembershipId String?   @map("resolved_by_membership_id") @db.Uuid
   version                Int       @default(1)
@@ -1592,4 +1593,15 @@ model SocialPublishAttempt {
   @@unique([organizationId, socialAccountId, idempotencyKey], map: "social_publish_attempts_key_key")
   @@index([organizationId, status])
   @@map("social_publish_attempts")
+}
+
+/// Short-lived lease serializing token refresh / revoke per account without holding a transaction.
+model SocialAccountLock {
+  organizationId  String   @map("organization_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  owner           String
+  leaseUntil      DateTime @map("lease_until") @db.Timestamptz(3)
+
+  @@id([organizationId, socialAccountId])
+  @@map("social_account_locks")
 }

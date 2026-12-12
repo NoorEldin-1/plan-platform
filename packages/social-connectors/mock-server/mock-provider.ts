@@ -40,6 +40,8 @@ export interface MockProvider {
   script(outcomes: PublishScenario[]): void;
   revokeAccount(account: string): void;
   setAccessTokenTtlSeconds(seconds: number): void;
+  /** Delays every token endpoint answer (simulates a slow provider). */
+  setTokenDelayMs(ms: number): void;
   reset(): void;
 }
 
@@ -62,6 +64,7 @@ export async function startMockProvider(
   const jobs = new Map<string, string>(); // job id -> key
   let queue: PublishScenario[] = [];
   let ttl = 3600;
+  let tokenDelayMs = 0;
   let refreshGrants = 0;
   let creations: Record<string, number> = {};
   let requests: Record<string, number> = {};
@@ -178,6 +181,7 @@ export async function startMockProvider(
     }
 
     if (method === 'POST' && path === '/oauth/token') {
+      if (tokenDelayMs > 0) await new Promise((r) => setTimeout(r, tokenDelayMs));
       const b = await readBody(req);
       if (b.grant_type === 'authorization_code') {
         const c = b.code ? codes.get(b.code) : undefined;
@@ -331,6 +335,7 @@ export async function startMockProvider(
     jobs.clear();
     queue = [];
     ttl = 3600;
+    tokenDelayMs = 0;
     refreshGrants = 0;
     creations = {};
     requests = {};
@@ -357,6 +362,9 @@ export async function startMockProvider(
     },
     revokeAccount: (a) => {
       revoked.add(a);
+    },
+    setTokenDelayMs: (ms) => {
+      tokenDelayMs = ms;
     },
     setAccessTokenTtlSeconds: (s) => {
       ttl = s;

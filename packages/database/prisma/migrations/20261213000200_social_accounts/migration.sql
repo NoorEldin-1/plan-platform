@@ -96,6 +96,7 @@ CREATE TABLE "social_publish_attempts" (
     "provider_job_id" TEXT,
     "provider_url" TEXT,
     "retry_after" TIMESTAMPTZ(3),
+    "claimed_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "last_error_code" TEXT,
     "resolved_by_membership_id" UUID,
     "version" INTEGER NOT NULL DEFAULT 1,
@@ -123,6 +124,27 @@ ALTER TABLE "social_publish_attempts"
 CREATE TRIGGER "social_publish_attempts_bump_version" BEFORE UPDATE ON "social_publish_attempts"
   FOR EACH ROW EXECUTE FUNCTION "plan_bump_version"();
 
+-- Refresh lease: a row per account while a token refresh / revoke is running. It replaces a long-held transaction:
+-- the holder works with short transactions around the provider call, and a crashed holder simply lets the lease lapse.
+CREATE TABLE "social_account_locks" (
+    "organization_id" UUID NOT NULL,
+    "social_account_id" UUID NOT NULL,
+    "owner" TEXT NOT NULL,
+    "lease_until" TIMESTAMPTZ(3) NOT NULL,
+
+    CONSTRAINT "social_account_locks_pkey" PRIMARY KEY ("organization_id", "social_account_id")
+);
+
+ALTER TABLE "social_account_locks" ADD CONSTRAINT "social_account_locks_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "social_account_locks" ADD CONSTRAINT "social_account_locks_account_fkey" FOREIGN KEY ("organization_id", "social_account_id") REFERENCES "social_accounts"("organization_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+ALTER TABLE "social_account_locks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "social_account_locks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "social_account_locks"
+  AS PERMISSIVE FOR ALL
+  USING ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid)
+  WITH CHECK ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid);
+
 -- RLS: tenant isolation on all three tables.
 ALTER TABLE "social_accounts" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "social_accounts" FORCE ROW LEVEL SECURITY;
@@ -147,6 +169,8 @@ CREATE POLICY tenant_isolation ON "social_publish_attempts"
 
 -- Grants: explicit, nothing by default. The worker gets its grants with the publishing jobs task.
 REVOKE ALL ON "social_accounts", "social_oauth_transactions", "social_publish_attempts" FROM PUBLIC, plan_app, plan_worker;
+REVOKE ALL ON "social_account_locks" FROM PUBLIC, plan_app, plan_worker;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "social_account_locks" TO plan_app;
 GRANT SELECT, INSERT, UPDATE ON "social_accounts" TO plan_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "social_oauth_transactions" TO plan_app;
 GRANT SELECT, INSERT, UPDATE ON "social_publish_attempts" TO plan_app;

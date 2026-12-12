@@ -241,3 +241,76 @@ describe('backoff', () => {
     expect(backoffMs(1, p, 120_000)).toBe(120_000);
   });
 });
+
+describe('claim lease (crash after claim)', () => {
+  const crashed = async () => {
+    const r = rig(
+      [{ status: 'published', providerPostId: 'p-late' }],
+      [{ status: 'published', providerPostId: 'p-found' }],
+    );
+    // The worker claimed the key and died before any result was stored.
+    await r.store.claim('a1', 'k1', (await import('./publish.js')).payloadHash(req), NOW);
+    return r;
+  };
+
+  it('a live claim inside the lease is left alone', async () => {
+    const r = await crashed();
+    r.advance(60_000);
+    expect((await publishIdempotent(r.deps, account, req)).kind).toBe('in_flight_elsewhere');
+    expect(r.calls.publish).toBe(0);
+  });
+
+  it('an expired claim goes to reconciliation_required, never back to retryable, and nothing is resent', async () => {
+    const r = await crashed();
+    r.advance(10 * 60_000);
+    const out = await publishIdempotent(r.deps, account, req);
+    expect(out).toMatchObject({
+      kind: 'reconciliation_required',
+      record: { status: 'reconciliation_required', lastErrorCode: 'lease_expired' },
+    });
+    expect(r.calls.publish).toBe(0);
+    r.advance(10 * 3_600_000);
+    expect((await publishIdempotent(r.deps, account, req)).kind).toBe('reconciliation_required');
+    expect(r.calls.publish).toBe(0);
+  });
+
+  it('reconcile accepts a stale in_flight row directly', async () => {
+    const r = await crashed();
+    r.advance(10 * 60_000);
+    expect(await reconcileAttempt(r.deps, 'a1', 'k1')).toMatchObject({
+      kind: 'published',
+      record: { providerPostId: 'p-found' },
+    });
+  });
+
+  it('manual resolution accepts a stale in_flight row, but not a live one', async () => {
+    const r = await crashed();
+    const at = (): Date => new Date(NOW.getTime() + 60_000);
+    expect(
+      await resolveManually(r.store, 'a1', 'k1', { outcome: 'not_published' }, at),
+    ).toBeUndefined();
+    const later = (): Date => new Date(NOW.getTime() + 10 * 60_000);
+    expect(
+      await resolveManually(
+        r.store,
+        'a1',
+        'k1',
+        { outcome: 'published', providerPostId: 'm' },
+        later,
+      ),
+    ).toMatchObject({ status: 'published' });
+  });
+
+  it('a store failure after the provider answered is recovered through the lease', async () => {
+    const r = rig([{ status: 'published', providerPostId: 'p1' }]);
+    const real = r.store.update.bind(r.store);
+    r.store.update = async () => {
+      throw new Error('db blip');
+    };
+    await expect(publishIdempotent(r.deps, account, req)).rejects.toThrow('db blip');
+    r.store.update = real;
+    r.advance(10 * 60_000);
+    expect((await publishIdempotent(r.deps, account, req)).kind).toBe('reconciliation_required');
+    expect(r.calls.publish).toBe(1);
+  });
+});

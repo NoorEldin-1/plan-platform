@@ -7,7 +7,20 @@ import {
   type TokenKeyring,
 } from '@plan/social-connectors';
 
+import { MAX_PROVIDER_TIMEOUT_MS } from './social-accounts.tokens.js';
+
 export const SOCIAL_RUNTIME = Symbol.for('plan:social-runtime');
+
+/** A provider HTTP timeout must be a positive integer and end well inside the account lock lease. */
+export function parseProviderTimeout(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0 || n > MAX_PROVIDER_TIMEOUT_MS) {
+    throw new Error(
+      `SOCIAL_MOCK_PROVIDER_TIMEOUT_MS must be an integer from 1 to ${MAX_PROVIDER_TIMEOUT_MS}`,
+    );
+  }
+  return n;
+}
 
 export interface SocialRuntime {
   keyring: TokenKeyring;
@@ -51,7 +64,7 @@ export function loadSocialRuntime(
       new MockProviderAdapter({
         baseUrl: mockUrl,
         ...(env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS
-          ? { timeoutMs: Number(env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS) }
+          ? { timeoutMs: parseProviderTimeout(env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS) }
           : {}),
       }),
     );
