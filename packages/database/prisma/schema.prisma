@@ -1515,3 +1515,93 @@ model SavedView {
   @@index([organizationId, projectId])
   @@map("saved_views")
 }
+
+/// Connected social account (task 3.4). Tokens are AES-256-GCM blobs written by the application; `brandId` is a
+/// plain column until brands (task 3.1) add the foreign key.
+model SocialAccount {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  provider                String
+  accountType             String    @map("account_type")
+  providerAccountId       String    @map("provider_account_id")
+  displayName             String    @map("display_name")
+  handle                  String?
+  status                  String    @default("connected")
+  scopes                  String[]  @default([])
+  accessTokenEnc          String?   @map("access_token_enc")
+  refreshTokenEnc         String?   @map("refresh_token_enc")
+  tokenExpiresAt          DateTime? @map("token_expires_at") @db.Timestamptz(3)
+  testMode                Boolean   @default(false) @map("test_mode")
+  brandId                 String?   @map("brand_id") @db.Uuid
+  connectedByMembershipId String    @map("connected_by_membership_id") @db.Uuid
+  connectedAt             DateTime  @default(now()) @map("connected_at") @db.Timestamptz(3)
+  disconnectedAt          DateTime? @map("disconnected_at") @db.Timestamptz(3)
+  lastErrorCode           String?   @map("last_error_code")
+  version                 Int       @default(1)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, provider, providerAccountId], map: "social_accounts_provider_account_key")
+  @@index([organizationId, status])
+  @@index([organizationId, brandId])
+  @@map("social_accounts")
+}
+
+/// One OAuth authorization in flight: state (hashed), PKCE verifier (encrypted), bound to the initiating user.
+model SocialOauthTransaction {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  initiatedByUserId       String    @map("initiated_by_user_id") @db.Uuid
+  initiatedByMembershipId String    @map("initiated_by_membership_id") @db.Uuid
+  provider                String
+  stateHash               String    @unique @map("state_hash")
+  codeVerifierEnc         String    @map("code_verifier_enc")
+  redirectUri             String    @map("redirect_uri")
+  brandId                 String?   @map("brand_id") @db.Uuid
+  reauthorizeAccountId    String?   @map("reauthorize_account_id") @db.Uuid
+  expiresAt               DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt              DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, expiresAt])
+  @@map("social_oauth_transactions")
+}
+
+/// Ledger of publish attempts, unique per (account, idempotency key).
+model SocialPublishAttempt {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  socialAccountId        String    @map("social_account_id") @db.Uuid
+  idempotencyKey         String    @map("idempotency_key")
+  payloadHash            String    @map("payload_hash")
+  status                 String    @default("in_flight")
+  attemptCount           Int       @default(1) @map("attempt_count")
+  providerPostId         String?   @map("provider_post_id")
+  providerJobId          String?   @map("provider_job_id")
+  providerUrl            String?   @map("provider_url")
+  retryAfter             DateTime? @map("retry_after") @db.Timestamptz(3)
+  claimedAt              DateTime  @default(now()) @map("claimed_at") @db.Timestamptz(3)
+  lastErrorCode          String?   @map("last_error_code")
+  resolvedByMembershipId String?   @map("resolved_by_membership_id") @db.Uuid
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, socialAccountId, idempotencyKey], map: "social_publish_attempts_key_key")
+  @@index([organizationId, status])
+  @@map("social_publish_attempts")
+}
+
+/// Short-lived lease serializing token refresh / revoke per account without holding a transaction.
+model SocialAccountLock {
+  organizationId  String   @map("organization_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  owner           String
+  leaseUntil      DateTime @map("lease_until") @db.Timestamptz(3)
+
+  @@id([organizationId, socialAccountId])
+  @@map("social_account_locks")
+}

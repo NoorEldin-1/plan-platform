@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { SOCIAL_RUNTIME, loadSocialRuntime } from './social-accounts.config.js';
+import { SocialAccountsController } from './social-accounts.controller.js';
+import { SocialAccountsService } from './social-accounts.service.js';
+import { SocialPublishService } from './social-publish.service.js';
+
+/**
+ * Social accounts and the connector runtime (task 3.4). Requires `DatabaseModule` (global `DB`) and `AuthModule`
+ * (global guards). Exports the services the publishing jobs build on.
+ */
+@Module({
+  controllers: [SocialAccountsController],
+  providers: [
+    { provide: SOCIAL_RUNTIME, useFactory: () => loadSocialRuntime() },
+    SocialAccountsService,
+    SocialPublishService,
+  ],
+  exports: [SocialAccountsService, SocialPublishService],
+})
+export class SocialAccountsModule {}

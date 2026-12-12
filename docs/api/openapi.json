@@ -86,6 +86,9 @@
       "name": "saved-views"
     },
     {
+      "name": "social"
+    },
+    {
       "name": "sprints"
     },
     {
@@ -9304,6 +9307,533 @@
               },
               "x-zod-schema": "updateSavedViewBody"
             }
+          }
+        }
+      }
+    },
+    "/social/accounts/{id}/disconnect": {
+      "post": {
+        "operationId": "post_social_accounts_id_disconnect",
+        "summary": "disconnect",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.connect_account"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "disconnectAccountBody"
+            }
+          }
+        }
+      }
+    },
+    "/social/accounts/{id}/reauthorize": {
+      "post": {
+        "operationId": "post_social_accounts_id_reauthorize",
+        "summary": "reauthorize",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.connect_account"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "loginHint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "reauthorizeAccountBody"
+            }
+          }
+        }
+      }
+    },
+    "/social/accounts/{id}": {
+      "get": {
+        "operationId": "get_social_accounts_id",
+        "summary": "get",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch_social_accounts_id",
+        "summary": "update",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.connect_account"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "brandId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "brandId"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "updateAccountBody"
+            }
+          }
+        }
+      }
+    },
+    "/social/accounts/callback": {
+      "post": {
+        "operationId": "post_social_accounts_callback",
+        "summary": "callback",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.connect_account"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 256
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "error": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "oauthCallbackBody"
+            }
+          }
+        }
+      }
+    },
+    "/social/accounts/connect": {
+      "post": {
+        "operationId": "post_social_accounts_connect",
+        "summary": "connect",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.connect_account"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "facebook",
+                      "instagram",
+                      "linkedin",
+                      "tiktok",
+                      "x",
+                      "youtube",
+                      "threads",
+                      "pinterest",
+                      "google_business",
+                      "mock"
+                    ]
+                  },
+                  "brandId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "loginHint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "connectAccountBody"
+            }
+          }
+        }
+      }
+    },
+    "/social/accounts": {
+      "get": {
+        "operationId": "get_social_accounts",
+        "summary": "list",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "facebook",
+                "instagram",
+                "linkedin",
+                "tiktok",
+                "x",
+                "youtube",
+                "threads",
+                "pinterest",
+                "google_business",
+                "mock"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "connected",
+                "reauthorization_required",
+                "disconnected"
+              ]
+            }
+          },
+          {
+            "name": "brandId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/social/providers": {
+      "get": {
+        "operationId": "get_social_providers",
+        "summary": "providers",
+        "tags": [
+          "social"
+        ],
+        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

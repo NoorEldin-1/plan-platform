@@ -142,6 +142,26 @@ services:
       retries: 30
       start_period: 120s
 
+  # Task 3.4: mock social provider (TEST MODE ONLY). Simulates OAuth, success, transient failure, rate limit, uncertain
+  # result and revocation. Dev/test surface: it refuses to start with NODE_ENV=production and is never part of a deployment.
+  mock-social:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ['node', '--experimental-strip-types', 'mock-server/main.ts']
+    environment:
+      PORT: '4900'
+      HOST: 0.0.0.0
+    volumes:
+      - ../packages/social-connectors/mock-server:/app/mock-server:ro
+    ports:
+      - '127.0.0.1:${MOCK_SOCIAL_PORT:-4900}:4900'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4900/__control/state']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   plan_pgdata:
   plan_valkeydata:
