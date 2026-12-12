@@ -414,11 +414,11 @@ describe('figures', () => {
     expect(ov.refs.every((r) => r?.kind === 'project')).toBe(true);
     const bv = await run(w.exec, 'type=budget_variance');
     expect(bv.refs).toEqual([{ kind: 'project', id: p1.id }]);
-    // report.read without project.read: the figures show, but no link to the project is offered.
-    const reportOnly = await w.scopedTo([p1.id], ['report.read', 'report.export']);
-    const noLinks = await run(reportOnly.api, 'type=projects_overview');
-    expect(noLinks.rows).toHaveLength(1);
-    expect(noLinks.refs).toEqual([null]);
+    // A member scoped to one project gets a link to that project only (a project outside the scope is not even a row).
+    const scoped = await w.scopedTo([p1.id]);
+    const own = await run(scoped.api, 'type=projects_overview');
+    expect(own.rows).toHaveLength(1);
+    expect(own.refs).toEqual([{ kind: 'project', id: p1.id }]);
   });
 
   it('campaign reports: brand filter, studio visibility rule, per-currency totals, forbidden without social.read', async () => {

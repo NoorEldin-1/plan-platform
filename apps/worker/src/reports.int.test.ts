@@ -648,8 +648,8 @@ describe('scheduled reports', () => {
       await w.sys(
         (
           tx,
-        ) => tx.$executeRaw`INSERT INTO export_jobs (id, organization_id, requested_by_membership_id, report_type, format, params, status, schedule_id)
-          VALUES (${jobId}::uuid, ${w.orgId}::uuid, ${w.exec}::uuid, 'budget_variance', 'csv', '{}'::jsonb, 'completed', ${s.id}::uuid)`,
+        ) => tx.$executeRaw`INSERT INTO export_jobs (id, organization_id, requested_by_membership_id, report_type, format, params, status, schedule_id, storage_key, size_bytes, sha256, completed_at, expires_at)
+          VALUES (${jobId}::uuid, ${w.orgId}::uuid, ${w.exec}::uuid, 'budget_variance', 'csv', '{}'::jsonb, 'completed', ${s.id}::uuid, 'exports/x', 1, 'x', now(), now() + interval '1 day')`,
       );
       const r = await jobWith(at('2026-03-07T09:00:00Z')).tick();
       expect(r).toMatchObject({ recovered: 1, delivered: 1 });

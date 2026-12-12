@@ -108,7 +108,9 @@ export async function processExportJob(
       jobId,
       error: describeError(error),
     });
-    throw new TransientDeliveryError(`export ${jobId} attempt ${claimed.attempts} failed`);
+    throw new TransientDeliveryError(
+      `export ${jobId} attempt ${claimed.attempts} failed: ${describeError(error)}`,
+    );
   }
 }
 
