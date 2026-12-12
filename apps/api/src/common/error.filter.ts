@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { type CorrelatedRequest, resolveCorrelationId } from './correlation.js';
 
-/** Consistent error body for every failure (docs/plans/phase-1.md): `{ error: { code, message, details?, correlationId } }`. */
+/** Consistent error body for every failure: `{ error: { code, message, details?, correlationId } }`. */
 export interface ErrorBody {
   error: { code: string; message: string; details?: unknown; correlationId: string };
 }

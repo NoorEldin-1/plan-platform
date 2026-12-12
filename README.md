@@ -9,7 +9,7 @@ Modules:
 - **PLAN Studio** - brands, campaigns, content, media, approvals, social accounts, scheduling, publishing, analytics.
 - **PLAN Intelligence** - executive dashboards, goals/OKRs, reporting, knowledge search, permission-aware AI.
 
-Source of truth documents: `PLAN.md` (master plan and tracker), `docs/spec/PLAN-Developer-Specification.pdf` (spec), `design/reference/plan-reference.html` (UI reference), `docs/plans/phase-N.md` (per-phase sub-plans).
+Reference documents: `design/reference/plan-reference.html` (UI reference) and `docs/adr/` (architecture decisions).
 
 ## Repo layout
 
@@ -48,4 +48,4 @@ Local ports: web 3000, api 4000, worker health 4100, Postgres 5432, Valkey 6379,
 
 ## Status
 
-See `PLAN.md` section 0. Changes are tracked in `CHANGELOG.md`. Architecture decisions are in `docs/adr/`.
+Changes are tracked in `CHANGELOG.md`. Architecture decisions are in `docs/adr/`.

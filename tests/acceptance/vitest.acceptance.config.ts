@@ -1,7 +1,7 @@
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
-// Acceptance scenarios (spec p.17): real PostgreSQL 16 (Testcontainers), the real Nest app from apps/api,
+// Acceptance scenarios: real PostgreSQL 16 (Testcontainers), the real Nest app from apps/api,
 // a local OIDC issuer. One database for the whole run; every test file builds its own tenants.
 export default defineConfig({
   test: {

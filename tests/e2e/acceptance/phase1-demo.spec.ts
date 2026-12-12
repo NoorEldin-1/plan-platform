@@ -3,14 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { ready } from '../shell/helpers';
 
 /**
- * Phase 1 gate demo (PLAN.md task 1.12): two isolated organizations, an owner invites a member from the members page (the
+ * Phase 1 gate demo (task 1.12): two isolated organizations, an owner invites a member from the members page (the
  * e-mail is delivered by the real worker through the outbox and read from Mailpit's HTTP API), the member signs in through
  * the REAL Keycloak and accepts, the owner changes the member's role and that change is audited (read back through the
  * audit API), and the owner of the other organization sees nothing of it.
  *
  * Runs in the real-stack Playwright project only (E2E_STACK=1, `node scripts/e2e-stack.mjs`): Keycloak, Postgres, Mailpit,
  * the API, the worker and the production web build are all real. Nothing is mocked and nothing is skipped: the specs fail
- * loudly when the stack is not up. Traceability: docs/acceptance/phase-1.md.
+ * loudly when the stack is not up.
  */
 const ISSUER = process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan';
 const KEYCLOAK = new URL(ISSUER).origin;

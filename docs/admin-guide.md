@@ -42,7 +42,7 @@ Every grant, revocation, role change, member status change, invitation and owner
 - Support access to a tenant must be explicitly granted, time-limited, scoped, and audited.
 
 ## Verifying a deployment (Phase 1 gate)
-Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `node scripts/e2e-stack.mjs` (full browser journeys against Keycloak and Mailpit). The mapping from specification to tests is in `docs/acceptance/phase-1.md`.
+Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `node scripts/e2e-stack.mjs` (full browser journeys against Keycloak and Mailpit).
 
 ## Integrations
 Integration state and capability matrix are shown in `/admin/integrations` (Phase 4). Activation steps per item: `integrations.md`.

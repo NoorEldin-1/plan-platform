@@ -1,6 +1,6 @@
 # Testing
 
-TDD: failing test first. A task is not done until its tests pass in CI. Seven mandatory layers (PLAN.md 1.3):
+TDD: failing test first. A task is not done until its tests pass in CI. Seven mandatory layers:
 
 1. **Unit (Vitest)**: domain rules, validators, calculators, state transitions, permission checks. Target >= 90% line coverage on `packages/*` and `modules/*` domain code.
 2. **Integration (Vitest + real PostgreSQL + Valkey)**: repositories, RLS, migrations, outbox, queue consumers, API endpoints with every 400/401/403/404/409/422/429 path.
@@ -14,7 +14,7 @@ Conventions: `*.test.ts` unit, `*.int.test.ts` integration, Playwright in `tests
 
 Commands: `pnpm test`, `pnpm test:int`, `pnpm test:e2e`.
 
-Every phase ends with a Phase Gate mapping the spec p.17 acceptance scenarios.
+Every phase ends with a Phase Gate mapping the acceptance scenarios.
 
 ## CI-first workflow (contributing)
 

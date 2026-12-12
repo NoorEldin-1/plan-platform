@@ -1,6 +1,6 @@
 # Integrations and Readiness Register
 
-Mirror of `PLAN.md` section 7. Each item is fully prepared in code and tested against local doubles; it becomes ACTIVE only after the owner provides input and a live verification passes.
+Each item is fully prepared in code and tested against local doubles; it becomes ACTIVE only after the owner provides input and a live verification passes.
 
 | # | Item | Prepared in | Owner provides | Activation | Status |
 |---|---|---|---|---|---|

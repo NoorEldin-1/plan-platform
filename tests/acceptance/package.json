@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Automated acceptance scenarios (spec p.17) that boot the real API against a real PostgreSQL",
+  "description": "Automated acceptance scenarios that boot the real API against a real PostgreSQL",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",

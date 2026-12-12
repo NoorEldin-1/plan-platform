@@ -22,7 +22,6 @@ import { routes } from './support/routes.js';
 /**
  * Spec p.17 "Organization and access" (invite members) and p.2 "Invitation tokens are single-use, expire, and are bound to
  * the organization and intended email." Task 1.10 test list: reuse, expiry, wrong email, wrong org, race on double accept.
- * Traceability: docs/acceptance/phase-1.md
  */
 let w: World;
 let t: TwoOrgsFixture;

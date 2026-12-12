@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
-- Master plan (`PLAN.md`), Phase 1 sub-plan, and the developer specification copy.
+- Initial architecture decision records and design reference.
 - Frontend design reference (`design/reference/plan-reference.html`).
 - Documentation skeleton: PRD, architecture, ERD, RBAC matrix, workflows, design system, security, deployment, testing, integrations, license review, user and admin guides.
 - ADR-001 to ADR-005 (stack, RLS tenant isolation, outbox + BullMQ, Keycloak OIDC, reference project license policy).
@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - Permissions engine with a full role by permission by scope matrix, deny by default.
   - Bilingual application shell (English and Arabic with right-to-left layout), light and dark themes, accessible navigation.
   - Test kit (`@plan/testing`): two-organization fixtures, test OIDC issuer, API client and cross-tenant assertion helpers.
-  - Phase 1 acceptance suite (`pnpm test:acceptance`) and demo end-to-end journey (`tests/e2e/acceptance`), traced to the specification in `docs/acceptance/phase-1.md`.
+  - Phase 1 acceptance suite (`pnpm test:acceptance`) and demo end-to-end journey (`tests/e2e/acceptance`).
   - Audit read API: `GET /audit-logs` (cursor paginated, filterable, restricted to `audit.read`, tenant scoped), used by the acceptance demo to read back role changes.
   - Outbox dispatcher (`apps/worker`): claims due events across tenants (`FOR UPDATE SKIP LOCKED` with a lease), hands them to BullMQ on Valkey, retries with capped exponential backoff and jitter, dead-letters exhausted or permanently failing events, and delivers invitation e-mails idempotently (durable per-tenant ledger). A lost queue job or a crashed worker is recovered by the lease itself, so there is no separate reconcile loop.
   - `plan_worker` database role: the worker connects as its own role (`WORKER_DATABASE_URL`, no BYPASSRLS, not an owner). It alone may call the cross-tenant claim function `plan_outbox_claim` (revoked from `PUBLIC` and from the API's `plan_app`), and it holds only `SELECT, UPDATE` on `outbox_events` and DML on the delivery ledger (`idempotency_keys`). New functions are executable by nobody by default. Existing local databases need `pnpm dev:reset` to create the role.

@@ -25,7 +25,6 @@ import { routes } from './support/routes.js';
  *    subscriptions, and worker jobs cannot access the other organization's resources."
  * The invitation half lives in invitations.acceptance.test.ts. WebSocket and queue-consumer isolation are Phase 2
  * (task 2.14); the database layer those jobs run on (plan_app + RLS) is exercised here.
- * Traceability: docs/acceptance/phase-1.md
  */
 let w: World;
 beforeAll(async () => {

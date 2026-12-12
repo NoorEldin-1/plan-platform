@@ -4,7 +4,7 @@
 
 ## Related
 
-<!-- Task id, issue, or spec section (e.g. PLAN.md section, phase task) -->
+<!-- Task id, issue, or spec section (e.g. issue number or task id) -->
 
 ## Checklist
 

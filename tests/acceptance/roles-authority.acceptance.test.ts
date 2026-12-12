@@ -17,7 +17,6 @@ import { routes } from './support/routes.js';
  *    Verify last-owner protection and the configured self-approval rule."
  * plus p.3 "Restrict role administration so users can delegate permissions only within their grantable scope. Prevent
  * removing the last active owner. Log grants, revocations, and role changes."
- * Traceability: docs/acceptance/phase-1.md
  */
 let w: World;
 let t: TwoOrgsFixture;
