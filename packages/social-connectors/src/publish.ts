@@ -310,6 +310,11 @@ export async function reconcileAttempt(
   deps: Pick<PublishDeps, 'store' | 'tokens' | 'adapter' | 'now' | 'leaseMs'>,
   accountId: string,
   idempotencyKey: string,
+  /**
+   * The text that was sent. The scheduling job (3.6) MUST pass it: Instagram and Threads can only link a
+   * published container to its media id by exact text, and without it the attempt is marked metrics_link_pending.
+   */
+  sent?: { text?: string },
 ): Promise<ReconcileResult> {
   await deps.store.expireLease(
     accountId,
@@ -327,6 +332,8 @@ export async function reconcileAttempt(
     outcome = await deps.adapter.reconcile(token, {
       idempotencyKey,
       ...(rec.providerJobId ? { providerJobId: rec.providerJobId } : {}),
+      ...(sent?.text !== undefined ? { text: sent.text } : {}),
+      ...(rec.claimedAt ? { attemptedAt: rec.claimedAt } : {}),
     });
   } catch {
     return { kind: 'still_unknown', record: rec };
@@ -337,8 +344,9 @@ export async function reconcileAttempt(
         kind: 'published',
         record: await deps.store.update(accountId, idempotencyKey, {
           status: 'published',
-          providerPostId: outcome.providerPostId,
+          ...(outcome.providerPostId ? { providerPostId: outcome.providerPostId } : {}),
           ...(outcome.url ? { providerUrl: outcome.url } : {}),
+          ...(outcome.metricsLinkPending ? { lastErrorCode: 'metrics_link_pending' } : {}),
         }),
       };
     case 'pending':

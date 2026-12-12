@@ -72,7 +72,11 @@ export type PublishOutcome =
   | { status: 'uncertain' };
 
 export type ReconcileOutcome =
-  | { status: 'published'; providerPostId: string; url?: string }
+  /**
+   * `providerPostId` is absent when the post is provably live but its id could not be resolved without guessing;
+   * `metricsLinkPending` then marks that metrics and inbox cannot be linked to it yet.
+   */
+  | { status: 'published'; providerPostId?: string; url?: string; metricsLinkPending?: true }
   | { status: 'pending'; providerJobId: string }
   /** The provider positively reports that nothing was created for this key. */
   | { status: 'not_found' }
@@ -113,6 +117,16 @@ export class ProviderError extends Error {
   }
 }
 
+/** What a reconcile lookup may use. `text` and `attemptedAt` let an adapter match a post it cannot look up by id. */
+export interface ReconcileInput {
+  idempotencyKey: string;
+  providerJobId?: string;
+  /** The text that was sent, when the caller still has it. */
+  text?: string;
+  /** When the send was attempted. */
+  attemptedAt?: Date;
+}
+
 /** The adapter contract every provider implements (spec: authorize, refresh, validate, publish, reconcile, metrics, inbox). */
 export interface ProviderAdapter {
   readonly id: ProviderId;
@@ -132,10 +146,7 @@ export interface ProviderAdapter {
 
   validate(accountType: string, scopes: readonly string[], req: PublishRequest): ValidationResult;
   publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome>;
-  reconcile(
-    accessToken: string,
-    input: { idempotencyKey: string; providerJobId?: string },
-  ): Promise<ReconcileOutcome>;
+  reconcile(accessToken: string, input: ReconcileInput): Promise<ReconcileOutcome>;
   fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>>;
   fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>>;
 }

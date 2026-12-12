@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import {
+  loadRealAdapters,
   MockProviderAdapter,
   parseKeyring,
   type ProviderAdapter,
@@ -57,7 +58,8 @@ export function loadSocialRuntime(
   const keyring = parseKeyring(keys);
   const appUrl = (env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
   const redirectUri = env.SOCIAL_OAUTH_REDIRECT_URI?.trim() || `${appUrl}/studio/accounts/callback`;
-  const adapters = new Map<ProviderId, ProviderAdapter>();
+  // Real providers are present only when BOTH client id and secret are configured; a half-configured one throws.
+  const adapters = loadRealAdapters(env);
   if (mockUrl) {
     adapters.set(
       'mock',

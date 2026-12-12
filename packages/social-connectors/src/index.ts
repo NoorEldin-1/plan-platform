@@ -6,3 +6,12 @@ export * from './tokens.js';
 export * from './publish.js';
 export * from './inbox.js';
 export { MockProviderAdapter, type MockProviderOptions } from './providers/mock.js';
+export {
+  loadRealAdapters,
+  requireAdapter,
+  envPrefix,
+  REAL_PROVIDERS,
+  ProviderNotConfiguredError,
+  type RealProviderId,
+} from './providers/registry.js';
+export type { RealProviderOptions } from './providers/common.js';
