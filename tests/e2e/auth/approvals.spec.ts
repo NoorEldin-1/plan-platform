@@ -330,6 +330,9 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     await expect(mine).toHaveAttribute('data-status', 'changes_requested');
     await expectNoSeriousA11yViolations(owner.page);
     await mine.getByTestId('mine-open').click();
+    // The list rows carry the same test id; wait for the detail page before reading the status.
+    await expect(owner.page).toHaveURL(new RegExp(`/approvals/requests/${firstRequestId}$`));
+    await ready(owner.page);
     await expect(owner.page.getByTestId('request-status')).toHaveText('Changes requested');
     await expect(owner.page.getByTestId('feedback')).toContainText(
       'The total does not match the quote',

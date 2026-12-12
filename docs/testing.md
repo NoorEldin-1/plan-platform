@@ -26,7 +26,7 @@ gh run view --log-failed
 gh run download <id>    # blob reports, traces, service logs
 ```
 
-What `.github/workflows/ci.yml` runs (on push, pull request to main, and manual dispatch; a newer push to the same ref cancels the older run):
+What `.github/workflows/ci.yml` runs (on push to main and to version tags, pull requests to main, and manual dispatch; a newer push to the same ref cancels the older run):
 
 - **static**: lint, format check, typecheck, unit tests with coverage.
 - **integration**: matrix of `database`, `api` (3 shards by file via `vitest --shard`), `worker`, `packages` (notifications, storage, testing) and `acceptance`. Testcontainers on `ubuntu-latest`.

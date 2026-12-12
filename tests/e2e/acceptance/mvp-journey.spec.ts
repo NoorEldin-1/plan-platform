@@ -18,7 +18,7 @@ import {
 } from '../journey-helpers';
 
 /**
- * Phase 2 gate journey (PLAN.md 2.14), against the REAL stack (Keycloak, API, worker, Postgres, Valkey, Mailpit, production
+ * Phase 2 gate journey (Phase 2 gate), against the REAL stack (Keycloak, API, worker, Postgres, Valkey, Mailpit, production
  * web build): the owner INVITES a new person from the members page, the person accepts, the owner ASSIGNS them a task,
  * they SUBMIT a deliverable, the reviewer REQUESTS CHANGES, they RESUBMIT revision 2, the reviewer passes it into approval
  * and the approver APPROVES. Along the way every move must reach the right person LIVE (the notification centre is open
