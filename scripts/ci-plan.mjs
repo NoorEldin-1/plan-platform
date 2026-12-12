@@ -46,12 +46,14 @@ export function planIntegration(files) {
     if (isDoc(f) || (isUnitTest(f) && !f.startsWith('apps/api/'))) continue;
     if (isShared(f)) return 'all';
     if (f.startsWith('apps/web/') || f.startsWith('tests/e2e/')) continue; // covered by static + E2E
-    if (f.startsWith('apps/api/')) keys.add('api');
-    else if (f.startsWith('apps/worker/')) keys.add('worker');
+    // Acceptance imports the api/worker/database/notifications/testing code, so those changes select it too.
+    if (f.startsWith('apps/api/')) ['api', 'acceptance'].forEach((k) => keys.add(k));
+    else if (f.startsWith('apps/worker/')) ['worker', 'acceptance'].forEach((k) => keys.add(k));
     else if (f.startsWith('tests/acceptance/')) keys.add('acceptance');
     else if (f.startsWith('packages/database/'))
-      ['database', 'api', 'worker', 'packages'].forEach((k) => keys.add(k));
-    else if (f.startsWith('packages/')) ['api', 'worker', 'packages'].forEach((k) => keys.add(k));
+      ['database', 'api', 'worker', 'packages', 'acceptance'].forEach((k) => keys.add(k));
+    else if (f.startsWith('packages/'))
+      ['api', 'worker', 'packages', 'acceptance'].forEach((k) => keys.add(k));
     else return 'all'; // unknown location
   }
   return keys;
@@ -90,8 +92,19 @@ export function planE2e(files, allSpecs, read = (p) => readFileSync(p, 'utf8')) 
       )
         return 'all';
       routes.add(m[1]);
-    } else if (/^packages\/(ui|validation|types|permissions)\//.test(f)) return 'all'; // consumed by the web app
-    // api, worker and other packages changes do not select specs on their own (integration suites cover them).
+    } else if (
+      /^packages\/(ui|validation|types|permissions|database|auth|storage)\//.test(f) ||
+      f.startsWith('apps/api/') ||
+      f.startsWith('apps/worker/')
+    )
+      return 'all'; // shared or runtime code the E2E stack runs
+    else if (
+      /^(tests\/acceptance|packages\/(notifications|testing|workflow-engine|social-connectors))\//.test(
+        f,
+      )
+    )
+      continue; // known to be covered by integration suites only
+    else return 'all'; // unknown path (root infra, Dockerfile, .env, ...): unclear, run everything
   }
   for (const r of routes) {
     const re = new RegExp(`['"\`]/${r}(?:[/?'"\`#]|$)`);

@@ -268,7 +268,11 @@ jobs:
           E2E_SHARD_COUNT: ${{ needs.changes.outputs.e2e_shard_count }}
           # Empty in full mode (every spec). In fast mode: only the planned spec files.
           E2E_SPECS: ${{ needs.changes.outputs.e2e_specs }}
-        run: node scripts/e2e-stack.mjs -- --shard=${{ matrix.shard }}/$E2E_SHARD_COUNT $E2E_SPECS
+        run: |
+          # Split the planned spec list on spaces only (no globbing) into an argument array.
+          set -f
+          read -r -a specs <<< "$E2E_SPECS"
+          node scripts/e2e-stack.mjs -- "--shard=${{ matrix.shard }}/$E2E_SHARD_COUNT" "${specs[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -318,23 +322,45 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Require full mode and every job to have succeeded
+      - name: Require full mode, a non-draft PR and every job to have succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
           MODE: ${{ needs.changes.outputs.mode }}
           CODE: ${{ needs.changes.outputs.code }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if [ "$(echo "$NEEDS" | jq -r .changes.result)" != "success" ]; then
+            echo "::error title=CI gate NOT satisfied::the change detection job did not succeed"; exit 1
+          fi
           if [ "$MODE" != "full" ]; then
             echo "::error title=CI gate NOT satisfied::This is a DRAFT pull request run in FAST mode (affected tests only). The gate never passes in fast mode: mark the PR ready for review to run the full gate."
             exit 1
           fi
-          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
-          if [ "$CODE" = "true" ]; then
-            skipped=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result == "skipped") | .key')
-            bad="$bad $skipped"
+          # The event payload is frozen: ask the API for the CURRENT state so a re-run of an old full run cannot
+          # turn a PR that was converted back to draft green.
+          if [ "$EVENT" = "pull_request" ]; then
+            draft=$(gh api "repos/$REPO/pulls/$PR" --jq .draft)
+            if [ "$draft" != "false" ]; then
+              echo "::error title=CI gate NOT satisfied::the pull request is currently a draft (draft=$draft)"; exit 1
+            fi
           fi
+          # static and integration must always have succeeded (never skipped). Build, e2e and e2e-report must have
+          # succeeded on a code change and may be skipped only on a documentation-only change.
+          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select((.key=="static" or .key=="integration") and .value.result != "success") | .key')
+          if [ "$CODE" = "true" ]; then
+            more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')
+          else
+            more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
+          fi
+          bad="$bad $more"
           if [ -n "$(echo $bad)" ]; then echo "FAILED: $bad"; exit 1; fi
 
   # Informational fast-mode verdict for DRAFT pull requests: NOT a merge gate and not meant to be a required check.
