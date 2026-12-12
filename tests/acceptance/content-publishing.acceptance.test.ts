@@ -771,8 +771,8 @@ describe('a worker that stalls right after its claim (before the send ledger)', 
     // claim (a pool wait / GC pause in real life). Rolled back later, so the ledger never sees it.
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    let blocking!: () => void;
-    const blockerReady = new Promise<void>((r) => (blocking = r));
+    let blocking!: (txid: string) => void;
+    const blockerReady = new Promise<string>((r) => (blocking = r));
     const blocker = withSystem(
       async (tx) => {
         await tx.socialPublishAttempt.create({
@@ -783,22 +783,28 @@ describe('a worker that stalls right after its claim (before the send ledger)', 
             payloadHash: '0'.repeat(64),
           },
         });
-        blocking();
+        const [own] = await tx.$queryRaw<{ txid: string }[]>`SELECT txid_current()::text AS txid`;
+        blocking(own!.txid);
         await gate;
         throw new Error('rollback');
       },
-      { db: w.systemDb, context: { orgId: A() }, timeoutMs: 120_000 },
+      // held only while this test runs (well inside its own timeout)
+      { db: w.systemDb, context: { orgId: A() }, timeoutMs: 50_000 },
     ).catch(() => undefined);
-    await blockerReady;
+    const blockerTxid = await blockerReady;
     await due(id);
     const slowRun = runner.runJob(A(), id);
-    // wait until the worker is parked on the ledger insert (a lock it cannot get)
-    for (let i = 0; i < 200; i++) {
+    // wait until the worker is parked on the ledger insert: an ungranted lock on exactly the blocker's transaction
+    let parked = false;
+    for (let i = 0; i < 200 && !parked; i++) {
       const [row] = await w.systemDb.$queryRaw<{ n: bigint }[]>`
-        SELECT count(*) AS n FROM pg_locks WHERE NOT granted`;
-      if (Number(row?.n ?? 0) > 0) break;
-      await new Promise((r) => setTimeout(r, 50));
+        SELECT count(*) AS n FROM pg_locks
+         WHERE locktype = 'transactionid' AND NOT granted AND transactionid::text = ${blockerTxid}`;
+      parked = Number(row?.n ?? 0) > 0;
+      if (!parked) await new Promise((r) => setTimeout(r, 50));
     }
+    // the scenario is only meaningful if the worker really stalled between its job claim and its ledger claim
+    expect(parked, 'the worker never blocked on the ledger insert').toBe(true);
     expect((await job(id)).status).toBe('running');
     // the claim looks abandoned: recovery finds no ledger row and re-arms the job
     await w.inOrg(A(), async (tx) => {

@@ -31,10 +31,10 @@ import type {
 } from './publishing.schemas.js';
 import { offsetLabel, resolveLocalTime, type ResolvedTime } from './schedule-time.js';
 
-/** Stable machine-readable codes of the publishing API (part of the contract). */
 /** How long a manual resolution holds a job before the worker's lookups resume (a crash between its steps). */
 export const RESOLVE_LEASE_MS = 10 * 60_000;
 
+/** Stable machine-readable codes of the publishing API (part of the contract). */
 export const PUBLISHING_ERROR = {
   VERSION_STALE: 'CONTENT_VERSION_STALE',
   NOT_SCHEDULABLE: 'PUBLISHING_POST_NOT_SCHEDULABLE',
@@ -817,10 +817,6 @@ export class PublishingService {
   // ---- recovery ---------------------------------------------------------------------------------------
 
   /**
-   * Re-arms a FAILED job (a definitive failure: nothing was created, so a fresh idempotency key is safe). The post must
-   * still be at the job's revision; a failed post goes back to scheduled.
-   */
-  /**
    * Re-arms a failed job. The attempt ledger of the current key decides how:
    *  - the provider definitively refused the last send: a NEW key (fresh generation);
    *  - no send was claimed yet, or the last one is retryable (nothing went out): the SAME key again (the ledger dedupes
@@ -828,6 +824,7 @@ export class PublishingService {
    *  - the last send may have gone out (in flight, uncertain, pending) or did go out: no resend at all. The job moves
    *    to Reconciliation Required so the worker looks the key up first, and the call answers 409
    *    `PUBLISHING_RECONCILE_FIRST` (a resend under a new key could post twice).
+   * The post must still be at the job's revision; a failed post goes back to scheduled.
    */
   async retry(actor: Actor, jobId: string, body: JobActionBody): Promise<JobDto> {
     authorize(actor.principal, 'social.publish', orgResource(actor.organizationId));

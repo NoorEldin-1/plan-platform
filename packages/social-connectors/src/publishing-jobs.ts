@@ -47,8 +47,8 @@ export type JobEventKind = (typeof JOB_EVENT_KINDS)[number];
 
 /**
  * The idempotency key of a job's sends. Stable for the job, so every retry of the same send reuses it (the provider
- * and the attempt ledger deduplicate); a NEW generation only after a publisher retries a job whose previous send
- * provably created nothing (a definitive failure).
+ * and the attempt ledger deduplicate); a NEW generation only after a publisher retries a job whose ledger row for the
+ * current key is `failed` (the provider definitively refused it). No row is no proof: the key is kept.
  */
 export const jobIdempotencyKey = (jobId: string, generation: number): string =>
   `pj:${jobId}:${generation}`;
