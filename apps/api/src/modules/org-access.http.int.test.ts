@@ -512,3 +512,26 @@ describe('cross-tenant isolation (404 / 403)', () => {
     await expectNotFound(await api.get(`departments/${h.fx.orgB.department.id}`));
   });
 });
+
+describe('GET /me: permissions held only at a narrower scope', () => {
+  it('reports them separately, so the UI can offer the pages of a department Employee without widening any access', async () => {
+    const t = await h.freshOrg();
+    const dept = await h.factories.department(t.org.id);
+    const scoped = await t.addMember('employee', { scope: { type: 'department', id: dept.id } });
+    const res = await h.api.as(scoped.user, t.org.id).get<{
+      activeOrganization: { permissions: string[]; scopedPermissions: string[] };
+    }>('me');
+    expect(res.status).toBe(200);
+    const { permissions, scopedPermissions } = res.body.activeOrganization;
+    // nothing is held organization-wide; the Employee's work permissions are held at the department
+    expect(permissions).not.toContain('task.read');
+    expect(scopedPermissions).toEqual(expect.arrayContaining(['project.read', 'task.read']));
+    expect(scopedPermissions).not.toContain('role.manage');
+    // an organization-wide holder gets nothing extra to report for what they already hold everywhere
+    const owner = await h.api.as(t.owner.user, t.org.id).get<{
+      activeOrganization: { permissions: string[]; scopedPermissions: string[] };
+    }>('me');
+    expect(owner.body.activeOrganization.permissions).toContain('role.manage');
+    expect(owner.body.activeOrganization.scopedPermissions).toEqual([]);
+  });
+});

@@ -45,6 +45,9 @@ interface Draft {
   deliverables: { name: string; required: boolean }[];
 }
 
+/** Built-in templates are addressed by key, organization-defined ones (no key) by id. */
+const templateKeyOf = (x: ProjectTemplate): string => x.key ?? `custom-${x.id}`;
+
 export function ProjectWizard({
   templates,
   members,
@@ -92,7 +95,7 @@ export function ProjectWizard({
     setD((prev) => ({ ...prev, ...patch }));
     setServerError(null);
   };
-  const tpl = templates.find((x) => x.key === d.templateKey);
+  const tpl = templates.find((x) => templateKeyOf(x) === d.templateKey);
   const label = (name: string, nameAr: string | null) => (ar && nameAr ? nameAr : name);
   const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? '';
 
@@ -146,7 +149,9 @@ export function ProjectWizard({
       ...(d.clientReference.trim() ? { clientReference: d.clientReference.trim() } : {}),
       ...(d.members.length ? { members: d.members } : {}),
       ...(tpl
-        ? { templateKey: tpl.key! }
+        ? tpl.key
+          ? { templateKey: tpl.key }
+          : { templateId: tpl.id! }
         : {
             ...(d.phases.length ? { phases: d.phases.map((name) => ({ name })) } : {}),
             ...(d.milestones.length ? { milestones: d.milestones } : {}),
@@ -212,12 +217,12 @@ export function ProjectWizard({
             {[
               { key: '', name: t('start.blank'), text: t('start.blankText') },
               ...templates.map((x) => ({
-                key: x.key ?? `custom-${x.id}`,
+                key: templateKeyOf(x),
                 name: label(x.name, x.nameAr),
                 text: `${t('start.phasesCount', { count: x.definition.phases.length })}, ${t('start.milestonesCount', { count: x.definition.milestones.length })}, ${t('start.deliverablesCount', { count: x.definition.deliverables.length })}`,
               })),
             ].map((o) => {
-              const usable = o.key === '' || templates.find((x) => x.key === o.key);
+              const usable = o.key === '' || templates.some((x) => templateKeyOf(x) === o.key);
               return (
                 <button
                   key={o.key || 'blank'}

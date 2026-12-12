@@ -67,10 +67,39 @@ export class AuditService {
 
     const page = rows.slice(0, query.limit);
     const last = page[page.length - 1];
+    const names = await this.actorNames(
+      actor,
+      page.flatMap((r) => (r.actorUserId ? [r.actorUserId] : [])),
+    );
     return {
-      items: page.map(toDto),
+      items: page.map((r) => ({
+        ...toDto(r),
+        actorName: r.actorUserId ? (names.get(r.actorUserId) ?? null) : null,
+      })),
       nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null,
     };
+  }
+
+  /**
+   * Display names for the actors on one page. Only people with a membership in THIS organisation are named
+   * (the lookup runs in the caller's tenant context, so RLS on memberships is the boundary): the audit viewer
+   * never learns the name of someone outside the organisation, and an actor who has since been removed shows as
+   * an id. Nothing but the display name is read (no e-mail, no subject).
+   */
+  private async actorNames(actor: Actor, userIds: string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(userIds)];
+    if (ids.length === 0) return new Map();
+    const people = await withTenant(
+      actor.organizationId,
+      actor.userId,
+      (tx) =>
+        tx.membership.findMany({
+          where: { organizationId: actor.organizationId, userId: { in: ids } },
+          select: { userId: true, user: { select: { displayName: true } } },
+        }),
+      { db: this.db },
+    );
+    return new Map(people.map((p) => [p.userId, p.user.displayName]));
   }
 
   /**

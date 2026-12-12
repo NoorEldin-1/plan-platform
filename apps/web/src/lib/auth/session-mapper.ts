@@ -160,7 +160,11 @@ export function toSession(
     role: roleIdOf(active.roles.map((r) => r.key)),
     roleLabel: roleLabel(active.roles),
     roles: [],
-    permissions: toUiPermissions(active.permissions, { membershipType: active.membershipType }),
+    // Organization-wide permissions plus those held only at a narrower scope: a department's Employee must still be
+    // offered the pages of their work. The API authorizes every request at the exact scope, so this only decides what to show.
+    permissions: toUiPermissions([...active.permissions, ...(active.scopedPermissions ?? [])], {
+      membershipType: active.membershipType,
+    }),
     csrfToken: opts.csrfToken,
   };
 }

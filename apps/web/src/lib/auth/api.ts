@@ -21,6 +21,8 @@ export interface ApiMe {
     membershipType: 'internal' | 'client';
     roles: { key: string; name: string }[];
     permissions: string[];
+    /** Held only at a narrower scope (department, project...): offered to the UI for coarse gating, never an authorization. */
+    scopedPermissions?: string[];
   } | null;
   activeOrganizationError: string | null;
 }

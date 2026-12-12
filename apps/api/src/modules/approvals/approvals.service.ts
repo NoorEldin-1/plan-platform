@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { flushAfterCommit } from '../../database/after-commit.js';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
@@ -38,6 +38,7 @@ import {
   templateTypeMismatch,
 } from './approvals.errors.js';
 import { ApprovalHooks, type ApprovalResourceHook } from './approvals.hooks.js';
+import { ApprovalNotifier } from './approvals.notifier.js';
 import {
   APPROVAL_EVENT,
   createRequestRows,
@@ -197,6 +198,8 @@ export class ApprovalsService {
     @Inject(DB) private readonly db: PrismaClient,
     private readonly hooks: ApprovalHooks,
     @Inject(APPROVAL_CLOCK) private readonly clock: ApprovalClock,
+    /** Absent in the engine-only tests: requests then raise no notifications. */
+    @Optional() private readonly notifier?: ApprovalNotifier,
   ) {}
 
   private async tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -904,6 +907,16 @@ export class ApprovalsService {
         correlationId: actor.correlationId ?? null,
       })),
     });
+    // Same transaction: who must decide, and who is told the outcome, commits or rolls back with the events.
+    await this.notifier?.afterEvents(
+      tx,
+      {
+        organizationId: actor.organizationId,
+        correlationId: actor.correlationId,
+        actorMembershipId: actor.membershipId,
+      },
+      drafts,
+    );
   }
 
   private audit(

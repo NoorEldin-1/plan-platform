@@ -54,7 +54,11 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
   if (result.kind !== 'ok') return <LoadFailed />;
   return (
     <>
-      <ProjectOverview project={result.data.detail} departmentName={result.data.departmentName} />
+      <ProjectOverview
+        project={result.data.detail}
+        departmentName={result.data.departmentName}
+        canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
+      />
       <ProjectFiles
         deliverables={result.data.detail.deliverables.map((d) => ({ id: d.id, name: d.name }))}
         readOnly={result.data.detail.readOnly}

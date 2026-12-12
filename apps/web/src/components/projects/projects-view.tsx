@@ -38,6 +38,12 @@ export function ProjectsView({
   const f = useFormat();
   const { entries } = useProjectTransition();
   const [q, setQ] = useState(filters.q);
+  // The URL is the source of truth: clearing the filters (or going back) must clear the box too.
+  const [seenQ, setSeenQ] = useState(filters.q);
+  if (seenQ !== filters.q) {
+    setSeenQ(filters.q);
+    setQ(filters.q);
+  }
 
   const go = (next: Partial<ProjectFilters>) => {
     const merged = { ...filters, cursor: '', ...next };

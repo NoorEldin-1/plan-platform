@@ -1194,10 +1194,4 @@
   .ap-pubsum {
     margin-top: 12px;
   }
-  /* The reference's muted tone is below AA on tinted surfaces; body copy inside approval cards uses ink-2. */
-  .ap-card .muted,
-  .ap-card .ap-p.muted,
-  .ap-decide.is-off .muted {
-    color: var(--ink-2);
-  }
 }

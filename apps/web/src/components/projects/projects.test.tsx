@@ -158,7 +158,7 @@ describe('ProjectsView', () => {
 describe('ProjectOverview', () => {
   it('toggles a milestone and shows the delivery gate', async () => {
     const user = userEvent.setup();
-    wrap(<ProjectOverview project={detail()} departmentName={null} />);
+    wrap(<ProjectOverview project={detail()} departmentName={null} canViewBudget />);
     expect(screen.getByTestId('kpi-progress')).toHaveTextContent('—');
     expect(screen.getByTestId('delivery-gate')).toHaveTextContent(
       '1 required deliverable is still open.',
@@ -172,11 +172,25 @@ describe('ProjectOverview', () => {
       <ProjectOverview
         project={detail({ status: 'archived', readOnly: true, transitions: ['active'] })}
         departmentName={null}
+        canViewBudget
       />,
     );
     expect(screen.getByTestId('readonly-banner')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Design approved/ })).toBeDisabled();
     expect(screen.getByTestId('transition-active')).toHaveTextContent('Restore');
+  });
+});
+
+describe('ProjectOverview budget link', () => {
+  it('offers the budget tab only with budget or report access', () => {
+    const { unmount } = wrap(
+      <ProjectOverview project={detail()} departmentName={null} canViewBudget />,
+    );
+    expect(screen.getByTestId('open-budget')).toBeInTheDocument();
+    unmount();
+    wrap(<ProjectOverview project={detail()} departmentName={null} canViewBudget={false} />);
+    expect(screen.queryByTestId('open-budget')).not.toBeInTheDocument();
+    expect(screen.getByTestId('open-risks')).toBeInTheDocument();
   });
 });
 
@@ -207,5 +221,43 @@ describe('ProjectWizard', () => {
     expect(
       await screen.findByText('That project code is already used. Choose another.'),
     ).toBeInTheDocument();
+  });
+
+  it('an organization-defined template (no key) can be chosen and is sent by id', async () => {
+    const user = userEvent.setup();
+    const custom = {
+      id: 'tpl-1',
+      key: null,
+      builtin: false,
+      name: 'Agency onboarding',
+      nameAr: null,
+      description: null,
+      definition: {
+        phases: [{ name: 'Kick-off' }],
+        milestones: [],
+        deliverables: [],
+      },
+      createdAt: null,
+    } as never;
+    wrap(
+      <ProjectWizard templates={[custom]} members={members} departments={[]} currentUserId="u1" />,
+    );
+    const option = screen.getByRole('radio', { name: /Agency onboarding/ });
+    expect(option).toBeEnabled();
+    await user.click(option);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText(/Project name/), 'Onboard');
+    await user.type(screen.getByLabelText(/Project code/), 'onb');
+    await user.type(screen.getByLabelText(/Start date/), '2026-12-14');
+    await user.type(screen.getByLabelText(/Target date/), '2027-01-14');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() => expect(createProjectAction).toHaveBeenCalled());
+    expect(vi.mocked(createProjectAction).mock.calls.at(-1)?.[0]).toMatchObject({
+      templateId: 'tpl-1',
+    });
+    expect(vi.mocked(createProjectAction).mock.calls.at(-1)?.[0]).not.toHaveProperty('templateKey');
   });
 });

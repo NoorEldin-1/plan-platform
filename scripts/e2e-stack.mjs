@@ -4,7 +4,7 @@
 //   node scripts/e2e-stack.mjs [--keep] [--only=shell,prod-no-devtools,auth] [-- <extra playwright args>]
 //
 // What it does:
-//   1. Starts the dev compose stack (postgres, valkey, keycloak with realm import, seaweedfs, mailpit) under its own
+//   1. Starts the dev compose stack (postgres, valkey, keycloak with realm import, seaweedfs, clamav, mailpit) under its own
 //      compose project (`plan-e2e`, fresh volumes), waits for health, runs db:migrate + db:seed.
 //   2. Builds and starts the API (:4000) and the worker (health :4100) from dist. The worker runs as its own
 //      database role (plan_worker) and delivers outbox events (invitation e-mails) to Mailpit for real.
@@ -23,7 +23,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, rmSync, createWriteStream } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, openSync, closeSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -50,6 +50,7 @@ const PORTS = {
   valkey: port('VALKEY_PORT', 6379),
   keycloak: port('KEYCLOAK_PORT', 8080),
   s3: port('S3_PORT', 8333),
+  clamav: port('CLAMAV_PORT', 3310),
   smtp: port('SMTP_PORT', 1025),
   mailpit: port('MAILPIT_UI_PORT', 8025),
   web: 3000,
@@ -84,6 +85,15 @@ const appEnv = {
   API_PORT: String(PORTS.api),
   ALLOWED_ORIGINS: WEB,
   S3_ENDPOINT: `http://localhost:${PORTS.s3}`,
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'plan-dev',
+  S3_ACCESS_KEY: 'plan-dev-access-key',
+  S3_SECRET_KEY: 'plan-dev-secret-key',
+  S3_FORCE_PATH_STYLE: 'true',
+  S3_SIGNED_URL_TTL_SECONDS: '300',
+  // The virus scanner the worker (and the API's upload completion) talk to: a real clamd from the compose stack.
+  CLAMAV_HOST: 'localhost',
+  CLAMAV_PORT: String(PORTS.clamav),
   SMTP_HOST: 'localhost',
   SMTP_PORT: String(PORTS.smtp),
   WORKER_HEALTH_PORT: String(PORTS.worker),
@@ -117,6 +127,7 @@ const composeEnv = () => ({
   VALKEY_PORT: String(PORTS.valkey),
   KEYCLOAK_PORT: String(PORTS.keycloak),
   S3_PORT: String(PORTS.s3),
+  CLAMAV_PORT: String(PORTS.clamav),
   SMTP_PORT: String(PORTS.smtp),
   MAILPIT_UI_PORT: String(PORTS.mailpit),
 });
@@ -148,11 +159,12 @@ async function startServer(name, cmd, args, { cwd, env, port }) {
     throw new Error(`${name}: port ${port} is already in use by another process`);
   mkdirSync(logDir, { recursive: true });
   const file = join(logDir, `${name}.log`);
-  const out = createWriteStream(file);
+  // The child writes straight into its log file. A pipe would stop being drained while this process sits in a
+  // synchronous Playwright run, and a full pipe blocks the child's logging (and with it the whole worker) for good.
+  const fd = openSync(file, 'w');
   log(`start ${name}: ${cmd} ${args.join(' ')} (log: ${file})`);
-  const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !isWin });
-  child.stdout.pipe(out);
-  child.stderr.pipe(out);
+  const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', fd, fd], detached: !isWin });
+  closeSync(fd);
   const server = { name, child, file, exited: false };
   child.once('exit', (code) => {
     server.exited = true;
@@ -317,6 +329,12 @@ async function main() {
   });
   // /ready answers 503 until PostgreSQL and Valkey are reachable and the dispatcher is polling.
   await waitFor('worker', `${WORKER}/ready`, { server: worker, timeoutMs: 60_000, ready: true });
+  // The worker must be ready WITH its file pipeline: the object store (SeaweedFS S3) and the virus scanner (ClamAV).
+  const readiness = await (await fetch(`${WORKER}/ready`)).json();
+  const probed = readiness.checks.map((c) => c.name).sort();
+  for (const need of ['database', 'object-store', 'valkey', 'virus-scanner'])
+    if (!probed.includes(need)) throw new Error(`worker /ready does not probe ${need}: ${probed}`);
+  log(`worker /ready: ${readiness.checks.map((c) => `${c.name}=${c.status}`).join(' ')}`);
 
   // 3. Web. Its workspace dependencies are built once, up front (no shell involved: `^` is special in cmd.exe); the
   // web app itself once per NEXT_PUBLIC_ENABLE_DEV_TOOLS value (the flag is inlined at build time).

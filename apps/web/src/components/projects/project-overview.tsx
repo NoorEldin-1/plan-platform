@@ -17,9 +17,12 @@ import { useProjectTransition } from './use-project-transition';
 export function ProjectOverview({
   project: p,
   departmentName,
+  canViewBudget,
 }: {
   project: ProjectDetail;
   departmentName: string | null;
+  /** The budget tab needs project.manage_budget or report.read; without either the link is not offered. */
+  canViewBudget: boolean;
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
@@ -66,7 +69,10 @@ export function ProjectOverview({
             <Icon name="gantt" size={16} />
             {tl('title')}
           </Link>
-          {(['sprints', 'backlog', 'risks', 'budget'] as const).map((tab) => (
+          {(canViewBudget
+            ? (['sprints', 'backlog', 'risks', 'budget'] as const)
+            : (['sprints', 'backlog', 'risks'] as const)
+          ).map((tab) => (
             <Link
               key={tab}
               href={`/projects/${encodeURIComponent(p.id)}/${tab}`}

@@ -1,5 +1,10 @@
 import { Controller, Get, Headers } from '@nestjs/common';
-import { effectivePermissions, orgResource } from '@plan/permissions';
+import {
+  effectivePermissions,
+  isGrantExpired,
+  orgResource,
+  type Principal,
+} from '@plan/permissions';
 import { SkipPermissionCheck } from '@plan/permissions/nest';
 import { assertUuid } from '@plan/database';
 import { HttpException } from '@nestjs/common';
@@ -24,9 +29,28 @@ export interface MeResponse {
     roles: { key: string; name: string }[];
     /** Effective organization-level permissions, from the permissions engine. */
     permissions: string[];
+    /**
+     * Permissions the caller holds ONLY at a narrower scope (department, workspace, project, resource), for the UI's
+     * coarse gating (which pages to offer). They grant nothing by themselves: every request is still authorized
+     * at the exact scope of the thing it touches.
+     */
+    scopedPermissions: string[];
   } | null;
   /** Why `activeOrganization` is null although the header was sent. */
   activeOrganizationError: string | null;
+}
+
+/** Permissions held in some live grant at a narrower-than-organization scope, minus the organization-level ones. */
+function scopedOnly(principal: Principal, orgLevel: readonly string[]): string[] {
+  if (principal.status !== 'active' || principal.membershipType !== 'internal') return [];
+  const now = Date.now();
+  const have = new Set(orgLevel);
+  const out = new Set<string>();
+  for (const g of principal.grants) {
+    if (g.scopeType === 'org' || isGrantExpired(g, now)) continue;
+    for (const p of g.role.permissions) if (!have.has(p)) out.add(p);
+  }
+  return [...out].sort();
 }
 
 /** `X-Org-Id` is advisory here: /me reports, it never fails because of the header. */
@@ -83,13 +107,15 @@ export class MeController {
     }
     try {
       const active = await this.memberships.loadActiveOrganization(auth.user.id, orgId);
+      const orgLevel = effectivePermissions(active.principal, orgResource(active.organizationId));
       return {
         activeOrganization: {
           organizationId: active.organizationId,
           membershipId: active.membershipId,
           membershipType: active.principal.membershipType,
           roles: active.roles,
-          permissions: effectivePermissions(active.principal, orgResource(active.organizationId)),
+          permissions: orgLevel,
+          scopedPermissions: scopedOnly(active.principal, orgLevel),
         },
         activeOrganizationError: null,
       };

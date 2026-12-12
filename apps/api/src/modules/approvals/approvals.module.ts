@@ -3,6 +3,7 @@ import { APPROVAL_CLOCK, systemClock } from './approvals.clock.js';
 import { ApprovalsController } from './approvals.controller.js';
 import { ApprovalDelegationsService } from './approvals.delegations.service.js';
 import { ApprovalHooks } from './approvals.hooks.js';
+import { ApprovalNotifier } from './approvals.notifier.js';
 import { ApprovalsService } from './approvals.service.js';
 import { ApprovalTemplatesService } from './approvals.templates.service.js';
 
@@ -23,6 +24,7 @@ import { ApprovalTemplatesService } from './approvals.templates.service.js';
   controllers: [ApprovalsController],
   providers: [
     ApprovalHooks,
+    ApprovalNotifier,
     ApprovalsService,
     ApprovalTemplatesService,
     ApprovalDelegationsService,

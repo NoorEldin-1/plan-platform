@@ -34,7 +34,7 @@ export function NotificationBell() {
             padding: '0 4px',
             borderRadius: 999,
             background: 'var(--red)',
-            color: '#fff',
+            color: 'var(--on-inv)',
             fontSize: 10,
             fontWeight: 700,
             lineHeight: '16px',

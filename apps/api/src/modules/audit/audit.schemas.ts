@@ -65,6 +65,8 @@ export interface AuditLogDto {
   resourceId: string | null;
   resourceRevision: number | null;
   actorUserId: string | null;
+  /** Display name of the actor when they are a member of this organisation (list endpoint only; never in exports). */
+  actorName?: string | null;
   summary: unknown;
   organizationId: string;
   correlationId: string | null;

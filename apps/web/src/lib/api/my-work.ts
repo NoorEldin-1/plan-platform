@@ -35,6 +35,7 @@ export interface AuditEntry {
   resourceId: string | null;
   resourceRevision: number | null;
   actorUserId: string | null;
+  actorName?: string | null;
   summary: unknown;
   correlationId: string | null;
   createdAt: string;

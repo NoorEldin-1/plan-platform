@@ -1,0 +1,104 @@
+import type { Tx } from '@plan/database';
+import { APPROVAL_EVENT, type OutboxDraft } from '@plan/workflow-engine/store';
+import { describe, expect, it } from 'vitest';
+import type { NotificationsService } from '../notifications/index.js';
+import { ApprovalNotifier } from './approvals.notifier.js';
+
+// The bridge from the approval engine's events to people: approvers are asked, the submitter hears the outcome, and
+// nobody is told about their own move.
+const ORG = '00000000-0000-4000-8000-0000000000a1';
+const REQUEST = '00000000-0000-4000-8000-0000000000b1';
+const memberships = new Map([
+  ['m-approver', 'u-approver'],
+  ['m-submitter', 'u-submitter'],
+  ['m-actor', 'u-actor'],
+]);
+
+function setup() {
+  const calls: {
+    eventType: string;
+    recipients: readonly string[];
+    title: { en: string; ar?: string };
+    link?: string;
+    dedupKey?: string;
+  }[] = [];
+  const notifications = {
+    notify: async (_tx: unknown, _ctx: unknown, input: (typeof calls)[number]) => {
+      calls.push(input);
+      return { eventId: 'e', recipientCount: input.recipients.length };
+    },
+  } as unknown as NotificationsService;
+  const tx = {
+    membership: {
+      findMany: async (args: { where: { id: { in: string[] } } }) =>
+        args.where.id.in.flatMap((id) =>
+          memberships.has(id) ? [{ userId: memberships.get(id)! }] : [],
+        ),
+    },
+  } as unknown as Tx;
+  return { calls, tx, notifier: new ApprovalNotifier(notifications) };
+}
+const draft = (eventType: string, payload: Record<string, unknown>): OutboxDraft =>
+  ({
+    eventType,
+    payload: {
+      requestId: REQUEST,
+      resourceType: 'task',
+      resourceId: REQUEST,
+      resourceRevision: 2,
+      eventKey: `${REQUEST}:1:0`,
+      ...payload,
+    },
+  }) as OutboxDraft;
+const ctx = { organizationId: ORG, actorMembershipId: 'm-actor' };
+
+describe('ApprovalNotifier', () => {
+  it('asks the approvers of an activated step, in both languages, linking to the request', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        stepKey: 'lead',
+        approverMembershipIds: ['m-approver', 'm-actor'],
+      }),
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      eventType: 'approval.requested',
+      recipients: ['u-approver'], // the actor is never notified of their own move
+      title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
+      link: `/approvals/requests/${REQUEST}`,
+      dedupKey: `approval:${REQUEST}:1:0`,
+    });
+  });
+
+  it('tells the submitter how the request ended (approved, rejected, changes requested) and stays silent otherwise', async () => {
+    const { calls, tx, notifier } = setup();
+    for (const status of ['approved', 'rejected', 'changes_requested', 'cancelled', 'superseded'])
+      await notifier.afterEvents(tx, ctx, [
+        draft(APPROVAL_EVENT.REQUEST_CLOSED, {
+          status,
+          submitterMembershipId: 'm-submitter',
+          reason: 'because',
+        }),
+      ]);
+    expect(calls.map((c) => c.title.en)).toEqual([
+      'Your request was approved',
+      'Your request was rejected',
+      'Changes were requested on your request',
+    ]);
+    expect(calls.every((c) => c.recipients[0] === 'u-submitter')).toBe(true);
+  });
+
+  it('does not notify the submitter of a request they closed themselves, nor unroutable steps', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, { ...ctx, actorMembershipId: 'm-submitter' }, [
+      draft(APPROVAL_EVENT.REQUEST_CLOSED, {
+        status: 'approved',
+        submitterMembershipId: 'm-submitter',
+      }),
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, { approverMembershipIds: [] }),
+      draft(APPROVAL_EVENT.DECISION_RECORDED, {}),
+    ]);
+    expect(calls).toEqual([]);
+  });
+});

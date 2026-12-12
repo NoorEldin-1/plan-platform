@@ -169,6 +169,19 @@ describe('toSession', () => {
     expect(s.csrfToken).toBe('csrf-1');
   });
 
+  it('offers the pages of permissions held only at a narrower scope (a department Employee)', () => {
+    const s = toSession(
+      me(
+        [membership(A, { roles: [{ key: 'employee', name: 'Employee' }] })],
+        active({ permissions: [], scopedPermissions: ['project.read', 'task.read'] }),
+      ),
+      A,
+      opts,
+    )!;
+    expect(s.permissions).toEqual(expect.arrayContaining(['project.read', 'task.read']));
+    expect(s.permissions).not.toContain('role.manage');
+  });
+
   it('is null when the API did not confirm an active organization', () => {
     expect(toSession(me([membership(A)], null), A, opts)).toBeNull();
   });

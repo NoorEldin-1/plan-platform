@@ -28,8 +28,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - Invitation rate limiting per real visitor: the web server forwards the visitor's address (`x-plan-client-ip`, taken from `x-forwarded-for` with `TRUSTED_PROXY_HOPS` trusted proxies) and the API honours it only on requests that also carry `INTERNAL_PROXY_SECRET`; any other caller is limited by its socket address.
   - `GET /ready` on the API checks PostgreSQL (and Valkey when `VALKEY_URL` is set) and answers 503 with the failing checks when a dependency is down.
   - Full-stack E2E (`node scripts/e2e-stack.mjs`, also the CI job): disposable Postgres, Valkey, Keycloak, SeaweedFS and Mailpit, the API, the worker and PRODUCTION builds of the web app (never `next dev`), real Keycloak sign-in, invitation e-mails read from Mailpit, zero skipped tests allowed.
+- Phase 2 work management and governance (tasks 2.1 to 2.14):
+  - Projects (lifecycle draft/active/on hold/delivered/archived, archived projects read-only down to the database), phases, milestones, deliverables, built-in and organization templates, project members.
+  - Tasks with checklists, assignees, custom fields, subtasks, exact optimistic concurrency (`expectedVersion`), and a task state machine (submit, review, request changes, resubmit, approval, completion) whose submissions are frozen on deliverable versions; material edits after approval reopen the review.
+  - Dependencies (finish to start) that can never form a cycle, even under concurrent writes (advisory lock plus trigger), and a timeline/Gantt view; sprints, backlog, risks, change requests and project budgets with exact decimals.
+  - Approval engine (`@plan/workflow-engine`): sequential, parallel (all/any/quorum), conditional and delegated paths, escalation timers run by the worker, mandatory rejection reasons, stale-revision protection, frozen policy versions, duplicate-submission and concurrent-decision safety, separation of duties.
+  - Files through presigned S3 uploads with ClamAV scanning by the worker (quarantine on detection), comments with mentions and server-side sanitized rich text, activity feeds, notifications (in-app, e-mail, Socket.IO realtime with per-organization rooms, preferences, delivery-failure visibility).
+  - Project views (list, board, calendar, saved views), audit viewer with restricted CSV export (audit table shows actor display names), "my workspace", and the executive dashboard.
+  - Phase 2 gate: acceptance traceability in `docs/plans/phase-2-gate.md`, an end-to-end journey (invite, assign, submit, request changes, resubmit, approve) in English and Arabic on desktop and a 390px phone, the real-API projects E2E, worker readiness including S3 and ClamAV, the generated API reference `docs/api/openapi.json` (`node scripts/openapi.mjs`) and the generated ERD `docs/erd.md` (`node scripts/erd.mjs`), both guarded by drift tests.
 
 ### Changed
+- Design tokens: every text tone (muted, green, amber, red, blue, teal, and dark-theme muted) now passes WCAG AA 4.5:1 on every surface and tint, in `@plan/ui` and in the design reference, guarded by a token-level test; the per-component workaround in the approvals styles is gone.
+- The project overview offers the Budget tab only to people with `project.manage_budget` or `report.read`.
 - The worker requires `WORKER_DATABASE_URL` (role `plan_worker`) instead of reusing the API's `DATABASE_URL`.
 - Removed the unused `JOB_RECONCILE_INTERVAL_SECONDS` setting: stuck leases are already reclaimed by every outbox poll.
 - In production an OIDC issuer must be https, except on loopback (`localhost`, `127.0.0.0/8`, `::1`), so a single-host stack with a local Keycloak can run production builds.
