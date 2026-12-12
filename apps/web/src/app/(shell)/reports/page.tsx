@@ -75,6 +75,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     );
   }
   const ar = locale === 'ar';
+  const brandOptions =
+    brands?.kind === 'ok' ? brands.data.items.map((b) => ({ id: b.id, label: b.name })) : [];
   // "Today" is the organization's local day, not the server's or the browser's.
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: result.data.timeZone,
@@ -96,9 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
               }))
             : []
         }
-        brands={
-          brands?.kind === 'ok' ? brands.data.items.map((b) => ({ id: b.id, label: b.name })) : []
-        }
+        brands={brandOptions}
         generatedAt={result.data.generatedAt}
         timeZone={result.data.timeZone}
         period={result.data.period}
@@ -121,6 +121,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                   : []
               }
               type={filters.type}
+              brands={brandOptions}
+              defaultBrandId={filters.brandId}
             />
           </div>
         ) : null}

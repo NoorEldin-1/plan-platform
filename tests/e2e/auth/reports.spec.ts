@@ -197,6 +197,20 @@ test.describe('Reports with a real Keycloak session', () => {
     await expect(page).toHaveURL(new RegExp(`brandId=${brandIds[0]}`));
     await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
     await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.10');
+    // The schedule form offers the same brand filter (preselected from the page) and saves it.
+    const form = page.getByTestId('schedule-form');
+    await expect(form.getByTestId('schedule-brand')).toHaveValue(brandIds[0]!);
+    await form.getByLabel('Name').fill(`Camp schedule ${MARK}`);
+    await form.getByRole('checkbox').first().check();
+    await form.getByTestId('schedule-create').click();
+    await expect(
+      page.getByTestId('schedule-item').filter({ hasText: `Camp schedule ${MARK}` }),
+    ).toBeVisible();
+    expect(
+      psql(
+        `SELECT params->>'brandId' FROM report_schedules WHERE name = ${q(`Camp schedule ${MARK}`)}`,
+      ).split('\n')[0],
+    ).toBe(brandIds[0]);
     await context.close();
   });
 

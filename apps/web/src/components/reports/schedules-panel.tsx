@@ -15,10 +15,15 @@ export function SchedulesPanel({
   schedules,
   members,
   type,
+  brands,
+  defaultBrandId,
 }: {
   schedules: Schedule[];
   members: { id: string; label: string }[];
   type: ReportType;
+  /** Brands to choose from (campaign reports only). */
+  brands: { id: string; label: string }[];
+  defaultBrandId?: string | undefined;
 }) {
   const t = useTranslations('reports.schedules');
   const tr = useTranslations('reports');
@@ -33,6 +38,7 @@ export function SchedulesPanel({
   const [weekday, setWeekday] = useState(1);
   const [dayOfMonth, setDayOfMonth] = useState(1);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [brandId, setBrandId] = useState(defaultBrandId ?? '');
   const [error, setError] = useState('');
 
   const create = (event: React.FormEvent): void => {
@@ -46,6 +52,7 @@ export function SchedulesPanel({
       const r = await createScheduleAction({
         name: name.trim(),
         type,
+        ...(type === 'campaigns_overview' && brandId ? { brandId } : {}),
         window,
         cadence,
         hour,
@@ -125,6 +132,23 @@ export function SchedulesPanel({
           <span>{t('name')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
         </label>
+        {type === 'campaigns_overview' && brands.length ? (
+          <label>
+            <span>{t('brand')}</span>
+            <select
+              value={brandId}
+              onChange={(e) => setBrandId(e.target.value)}
+              data-testid="schedule-brand"
+            >
+              <option value="">{tr('filters.all')}</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label>
           <span>{t('window')}</span>
           <select value={window} onChange={(e) => setWindow(e.target.value as ReportWindow)}>

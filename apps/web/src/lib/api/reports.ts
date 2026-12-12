@@ -94,6 +94,8 @@ export interface Schedule {
 export interface ScheduleInput {
   name: string;
   type: ReportType;
+  /** Campaign reports only. */
+  brandId?: string;
   window: ReportWindow;
   cadence: 'daily' | 'weekly' | 'monthly';
   hour: number;

@@ -559,7 +559,7 @@ describe('download re-checks access when the file is fetched', () => {
     w: World,
     owner: string,
     scope: string[],
-    over: { expiresAt?: Date } = {},
+    over: { expiresAt?: Date; type?: string } = {},
   ): Promise<string> {
     const id = randomUUID();
     const key = exportKey(w.orgId, id);
@@ -568,7 +568,7 @@ describe('download re-checks access when the file is fetched', () => {
     await w.sys(
       (tx) =>
         tx.$executeRaw`INSERT INTO export_jobs (id, organization_id, requested_by_membership_id, report_type, format, params, status, scope_project_ids, row_count, size_bytes, sha256, storage_key, file_name, completed_at, expires_at)
-        VALUES (${id}::uuid, ${w.orgId}::uuid, ${owner}::uuid, 'projects_overview', 'csv', '{}'::jsonb, 'completed', ${scope}::uuid[], 1, 12, 'x', ${key}, 'projects_overview.csv', now(), ${expires}::timestamptz)`,
+        VALUES (${id}::uuid, ${w.orgId}::uuid, ${owner}::uuid, ${over.type ?? 'projects_overview'}, 'csv', '{}'::jsonb, 'completed', ${scope}::uuid[], 1, 12, 'x', ${key}, 'projects_overview.csv', now(), ${expires}::timestamptz)`,
     );
     return id;
   }
@@ -626,6 +626,31 @@ describe('download re-checks access when the file is fetched', () => {
         tx.$executeRaw`UPDATE membership_role_grants SET revoked_at = now() WHERE id = ${m.grantIds[0]!}::uuid`,
     );
     expectForbidden(await m.api.get(`reports/exports/${fresh}/download`));
+  });
+
+  it('a campaign export is refused once social.read is revoked (the file itself is not the authority)', async () => {
+    const w = await world('CampaignRevoke');
+    const p = await w.project();
+    const m = await w.scopedTo([p.id]);
+    // social.read arrives through a separate organization-level grant, which is the one that gets revoked.
+    const social = await h.factories.role(w.orgId, {
+      key: `social_reader_${++seq}`,
+      permissions: ['social.read'],
+    });
+    const socialGrant = await h.factories.grantRole(w.orgId, m.membershipId, social.key);
+    const id = await finished(w, m.membershipId, [], { type: 'campaigns_overview' });
+    expect((await m.api.get(`reports/exports/${id}/download`)).status).toBe(200);
+    await w.sys(
+      (tx) =>
+        tx.$executeRaw`UPDATE membership_role_grants SET revoked_at = now() WHERE id = ${socialGrant.id}::uuid`,
+    );
+    const denied = await m.api.get(`reports/exports/${id}/download`);
+    expect(denied.status, denied.text).toBe(403);
+    expect(code(denied)).toBe('EXPORT_ACCESS_REVOKED');
+    expect(JSON.stringify(denied.body)).not.toContain('http');
+    // Another export of the same member that needs nothing beyond report.export is unaffected.
+    const plain = await finished(w, m.membershipId, [p.id]);
+    expect((await m.api.get(`reports/exports/${plain}/download`)).status).toBe(200);
   });
 
   it('is refused when the member is suspended', async () => {
