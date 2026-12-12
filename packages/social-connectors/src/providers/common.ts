@@ -26,6 +26,8 @@ export interface RealProviderOptions {
   timeoutMs?: number;
   /** Timeout for one upload call (a media chunk or whole-file PUT). Defaults to 10 minutes. */
   uploadTimeoutMs?: number;
+  /** Largest media file held in memory (images, Pinterest video). Defaults to 100 MiB. */
+  maxBufferedBytes?: number;
   /** Largest media file the adapter will transfer. Defaults to 1 GiB. */
   maxMediaBytes?: number;
   /** Test double hook for polling waits. */
@@ -108,6 +110,7 @@ export class Http {
     private readonly timeoutMs: number,
     private readonly uploadTimeoutMs = 600_000,
     readonly maxMediaBytes = 1024 ** 3,
+    private readonly maxBufferedBytes = 100 * 1024 ** 2,
   ) {}
 
   /** `timeoutMs` overrides the default for uploads. */
@@ -144,6 +147,7 @@ export class Http {
   private async fetchMedia(
     url: string,
     sizeHint?: number,
+    cap = this.maxMediaBytes,
   ): Promise<{ res: Response; size: number }> {
     let u: URL;
     try {
@@ -164,19 +168,20 @@ export class Http {
     if (!res.ok) throw new ProviderError('invalid', `The media could not be read (${res.status})`);
     const len = Number(res.headers.get('content-length'));
     const size = Number.isFinite(len) && len > 0 ? len : (sizeHint ?? 0);
-    if (size > this.maxMediaBytes) {
+    if (size > cap) {
       await res.body?.cancel().catch(() => undefined);
-      throw new ProviderError('invalid', `The media exceeds the ${this.maxMediaBytes} byte limit`);
+      throw new ProviderError('invalid', `The media exceeds the ${cap} byte limit`);
     }
     return { res, size };
   }
 
   /** Small media (images) held in memory. */
   async download(url: string, sizeHint?: number): Promise<Uint8Array> {
-    const { res } = await this.fetchMedia(url, sizeHint);
+    const cap = Math.min(this.maxBufferedBytes, this.maxMediaBytes);
+    const { res } = await this.fetchMedia(url, sizeHint, cap);
     try {
       const b = new Uint8Array(await res.arrayBuffer());
-      if (b.byteLength > this.maxMediaBytes)
+      if (b.byteLength > cap)
         throw new ProviderError('invalid', 'The media exceeds the size limit');
       return b;
     } catch (e) {
@@ -395,6 +400,7 @@ export abstract class RealAdapter implements ProviderAdapter {
       opts.timeoutMs ?? 15_000,
       opts.uploadTimeoutMs,
       opts.maxMediaBytes,
+      opts.maxBufferedBytes,
     );
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }

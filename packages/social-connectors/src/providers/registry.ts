@@ -84,6 +84,7 @@ export function loadRealAdapters(
     };
     const maxMediaBytes = num('MAX_MEDIA_BYTES');
     const uploadTimeoutMs = num('UPLOAD_TIMEOUT_MS');
+    const maxBufferedBytes = num('MAX_BUFFERED_BYTES');
     out.set(
       id,
       REAL_PROVIDERS[id]({
@@ -92,6 +93,7 @@ export function loadRealAdapters(
         extra,
         ...(maxMediaBytes ? { maxMediaBytes } : {}),
         ...(uploadTimeoutMs ? { uploadTimeoutMs } : {}),
+        ...(maxBufferedBytes ? { maxBufferedBytes } : {}),
         ...overrides,
       }),
     );

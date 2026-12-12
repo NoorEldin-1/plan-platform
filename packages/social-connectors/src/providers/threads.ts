@@ -3,13 +3,14 @@ import type {
   ProviderIdentity,
   PublishOutcome,
   PublishRequest,
+  ReconcileInput,
   ReconcileOutcome,
   ValidationResult,
   MetricPoint,
   Page,
 } from '../types.js';
 import { baseValidation, result, str, type OAuthSpec } from './common.js';
-import { LongLivedGraphAdapter } from './meta.js';
+import { LongLivedGraphAdapter, matchRecentPost } from './meta.js';
 
 /** Override with SOCIAL_THREADS_API_VERSION. */
 export const DEFAULT_THREADS_VERSION = 'v1.0';
@@ -91,10 +92,34 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
     });
   }
 
-  override async reconcile(
+  /**
+   * The container is live but its media id is not exposed by the API. Match it against recent posts; with no
+   * unique match report published WITHOUT an id (metrics link pending) rather than guessing.
+   */
+  private async publishedOutcome(
     accessToken: string,
-    input: { idempotencyKey: string; providerJobId?: string },
+    input: ReconcileInput,
   ): Promise<ReconcileOutcome> {
+    try {
+      const r = await this.http.send(`${this.g}/me/threads?fields=id,text,timestamp&limit=25`, {
+        headers: this.bearer(accessToken),
+      });
+      if (r.ok) {
+        const items = ((r.json?.data ?? []) as Record<string, string>[]).map((p) => ({
+          id: String(p.id),
+          ...(p.text ? { text: p.text } : {}),
+          ...(p.timestamp ? { timestamp: p.timestamp } : {}),
+        }));
+        const id = matchRecentPost(items, input);
+        if (id) return { status: 'published', providerPostId: id };
+      }
+    } catch {
+      // fall through to the unlinked result
+    }
+    return { status: 'published', metricsLinkPending: true };
+  }
+
+  override async reconcile(accessToken: string, input: ReconcileInput): Promise<ReconcileOutcome> {
     if (!input.providerJobId) return { status: 'unknown' };
     const jobId = input.providerJobId;
     try {
@@ -106,7 +131,7 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
       const s = st.json?.status;
       if (s === 'IN_PROGRESS') return { status: 'pending', providerJobId: jobId };
       if (s === 'ERROR' || s === 'EXPIRED') return { status: 'not_found' };
-      if (s === 'PUBLISHED') return { status: 'published', providerPostId: jobId };
+      if (s === 'PUBLISHED') return this.publishedOutcome(accessToken, input);
       if (s !== 'FINISHED') return { status: 'unknown' };
       const me = await this.http.send(`${this.g}/me?fields=id`, {
         headers: this.bearer(accessToken),

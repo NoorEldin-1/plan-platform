@@ -6,11 +6,12 @@ import type {
   ProviderIdentity,
   PublishOutcome,
   PublishRequest,
+  ReconcileInput,
   ReconcileOutcome,
   ValidationResult,
 } from '../types.js';
 import { baseValidation, result, str, type OAuthSpec, PublishCtx } from './common.js';
-import { LongLivedGraphAdapter } from './meta.js';
+import { LongLivedGraphAdapter, matchRecentPost } from './meta.js';
 
 /** Meta retires Graph versions after about two years: override with SOCIAL_INSTAGRAM_API_VERSION. */
 export const DEFAULT_INSTAGRAM_VERSION = 'v24.0';
@@ -104,10 +105,34 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
     });
   }
 
-  override async reconcile(
+  /**
+   * The container is live but its media id is not exposed by the API. Match it against recent posts; with no
+   * unique match report published WITHOUT an id (metrics link pending) rather than guessing.
+   */
+  private async publishedOutcome(
     accessToken: string,
-    input: { idempotencyKey: string; providerJobId?: string },
+    input: ReconcileInput,
   ): Promise<ReconcileOutcome> {
+    try {
+      const r = await this.http.send(`${this.g}/me/media?fields=id,caption,timestamp&limit=25`, {
+        headers: this.bearer(accessToken),
+      });
+      if (r.ok) {
+        const items = ((r.json?.data ?? []) as Record<string, string>[]).map((p) => ({
+          id: String(p.id),
+          ...(p.caption ? { text: p.caption } : {}),
+          ...(p.timestamp ? { timestamp: p.timestamp } : {}),
+        }));
+        const id = matchRecentPost(items, input);
+        if (id) return { status: 'published', providerPostId: id };
+      }
+    } catch {
+      // fall through to the unlinked result
+    }
+    return { status: 'published', metricsLinkPending: true };
+  }
+
+  override async reconcile(accessToken: string, input: ReconcileInput): Promise<ReconcileOutcome> {
     // Without a container id there is no lookup that can prove absence.
     if (!input.providerJobId) return { status: 'unknown' };
     const jobId = input.providerJobId;
@@ -120,9 +145,7 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
       const code = st.json?.status_code;
       if (code === 'IN_PROGRESS') return { status: 'pending', providerJobId: jobId };
       if (code === 'ERROR' || code === 'EXPIRED') return { status: 'not_found' };
-      // A lost publish response: the container is live. The media id is not recoverable from the container,
-      // so the container id stands in as the provider post id (terminal, no further reconciliation).
-      if (code === 'PUBLISHED') return { status: 'published', providerPostId: jobId };
+      if (code === 'PUBLISHED') return this.publishedOutcome(accessToken, input);
       if (code !== 'FINISHED') return { status: 'unknown' };
       const me = await this.http.send(`${this.g}/me?fields=user_id`, {
         headers: this.bearer(accessToken),

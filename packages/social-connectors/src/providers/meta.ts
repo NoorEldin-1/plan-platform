@@ -112,3 +112,24 @@ export abstract class LongLivedGraphAdapter extends RealAdapter {
     return this.withSelfRefresh(t, this.defaultScopes);
   }
 }
+
+/**
+ * Finds the one recent post that matches an attempt: published inside the attempt's time window and, when the
+ * caller still has the text, carrying exactly that text. Zero or several candidates return undefined: the caller
+ * must never guess between them.
+ */
+export function matchRecentPost(
+  items: { id: string; text?: string; timestamp?: string }[],
+  input: { text?: string; attemptedAt?: Date },
+): string | undefined {
+  if (!input.attemptedAt) return undefined;
+  const from = input.attemptedAt.getTime() - 60_000;
+  const to = input.attemptedAt.getTime() + 24 * 3_600_000;
+  const norm = (s: string): string => s.replace(/\r\n/g, '\n').trim();
+  const hits = items.filter((i) => {
+    const t = i.timestamp ? Date.parse(i.timestamp) : NaN;
+    if (!Number.isFinite(t) || t < from || t > to) return false;
+    return input.text === undefined || norm(i.text ?? '') === norm(input.text);
+  });
+  return hits.length === 1 ? hits[0]!.id : undefined;
+}

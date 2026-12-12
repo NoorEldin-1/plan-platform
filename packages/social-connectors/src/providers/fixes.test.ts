@@ -54,7 +54,7 @@ describe('reconcile of an already published container (I2)', () => {
     });
     expect(await ig.reconcile('AT', { idempotencyKey: 'k', providerJobId: 'c1' })).toEqual({
       status: 'published',
-      providerPostId: 'c1',
+      metricsLinkPending: true,
     });
     const th = new ThreadsAdapter({
       ...O,
@@ -63,8 +63,93 @@ describe('reconcile of an already published container (I2)', () => {
     });
     expect(await th.reconcile('AT', { idempotencyKey: 'k', providerJobId: 'c1' })).toEqual({
       status: 'published',
-      providerPostId: 'c1',
+      metricsLinkPending: true,
     });
+  });
+
+  const at = new Date('2026-12-01T10:00:00Z');
+  const listing = (key: string, items: object[]): Route[] => [
+    {
+      name: 'status',
+      match: /\/c1\?/,
+      reply: { json: { status_code: 'PUBLISHED', status: 'PUBLISHED' } },
+    },
+    { name: 'list', match: /\/me\/(media|threads)\?/, reply: { json: { data: items } } },
+  ];
+  const q = { idempotencyKey: 'k', providerJobId: 'c1', text: 'Hello', attemptedAt: at };
+
+  it('links the real media id when exactly one recent post matches', async () => {
+    const items = [
+      { id: 'm1', caption: 'Hello', text: 'Hello', timestamp: '2026-12-01T10:00:20Z' },
+      { id: 'm0', caption: 'Other', text: 'Other', timestamp: '2026-12-01T10:00:10Z' },
+      { id: 'old', caption: 'Hello', text: 'Hello', timestamp: '2026-11-01T10:00:00Z' },
+    ];
+    const ig = new InstagramAdapter({ ...O, fetchImpl: new FakeNet(listing('c', items)).fetch });
+    expect(await ig.reconcile('AT', q)).toEqual({ status: 'published', providerPostId: 'm1' });
+    const th = new ThreadsAdapter({ ...O, fetchImpl: new FakeNet(listing('t', items)).fetch });
+    expect(await th.reconcile('AT', q)).toEqual({ status: 'published', providerPostId: 'm1' });
+  });
+  it('never guesses between several matches or without an attempt time', async () => {
+    const dup = [
+      { id: 'a', caption: 'Hello', timestamp: '2026-12-01T10:00:20Z' },
+      { id: 'b', caption: 'Hello', timestamp: '2026-12-01T10:00:30Z' },
+    ];
+    const ig = new InstagramAdapter({ ...O, fetchImpl: new FakeNet(listing('c', dup)).fetch });
+    expect(await ig.reconcile('AT', q)).toEqual({ status: 'published', metricsLinkPending: true });
+    const one = new InstagramAdapter({
+      ...O,
+      fetchImpl: new FakeNet(listing('c', [dup[0]!])).fetch,
+    });
+    expect(await one.reconcile('AT', { idempotencyKey: 'k', providerJobId: 'c1' })).toEqual({
+      status: 'published',
+      metricsLinkPending: true,
+    });
+  });
+  it('a failing listing still reports published without an id', async () => {
+    const net = new FakeNet(listing('c', [])).override('list', { status: 500 });
+    const ig = new InstagramAdapter({ ...O, fetchImpl: net.fetch });
+    expect(await ig.reconcile('AT', q)).toEqual({ status: 'published', metricsLinkPending: true });
+  });
+});
+
+describe('buffered media cap', () => {
+  it('refuses a buffered image above the lower cap but allows it when raised', async () => {
+    const s = spec('linkedin');
+    const routes: Route[] = [
+      {
+        name: 'dl',
+        match: /^GET https:\/\/media\.example\.test\//,
+        reply: { bytes: new Uint8Array(100) },
+      },
+      {
+        name: 'init',
+        match: /images\?action=initializeUpload/,
+        reply: {
+          json: { value: { uploadUrl: 'https://up.example.test/i', image: 'urn:li:image:1' } },
+        },
+      },
+      { name: 'put', match: /^PUT https:\/\/up\.example\.test\/i/, reply: {} },
+      ...s.routes,
+    ];
+    const req = {
+      idempotencyKey: 'k',
+      text: 't',
+      media: [
+        { kind: 'image' as const, url: 'https://media.example.test/a.jpg', mimeType: 'image/jpeg' },
+      ],
+    };
+    const low = new LinkedInAdapter({
+      ...O,
+      maxBufferedBytes: 50,
+      fetchImpl: new FakeNet(routes).fetch,
+    });
+    expect(await low.publish('AT', req)).toMatchObject({ status: 'invalid_content' });
+    const ok = new LinkedInAdapter({
+      ...O,
+      maxBufferedBytes: 500,
+      fetchImpl: new FakeNet(routes).fetch,
+    });
+    expect((await ok.publish('AT', req)).status).toBe('published');
   });
 });
 
