@@ -2,19 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   EDITABLE_STATUSES,
   exportQuery,
-  isMonday,
-  periodStartParam,
+  periodDateParam,
+  settingsBody,
   reopenBody,
   submitBody,
 } from './timesheets.schemas.js';
 
 describe('timesheet schemas', () => {
-  it('periods start on a Monday', () => {
-    expect(isMonday('2026-12-07')).toBe(true);
-    expect(isMonday('2026-12-08')).toBe(false);
-    expect(periodStartParam.safeParse('2026-12-07').success).toBe(true);
-    expect(periodStartParam.safeParse('2026-12-13').success).toBe(false);
-    expect(periodStartParam.safeParse('nope').success).toBe(false);
+  it('the period parameter is any calendar date', () => {
+    expect(periodDateParam.safeParse('2026-12-08').success).toBe(true);
+    expect(periodDateParam.safeParse('2026-13-08').success).toBe(false);
+    expect(periodDateParam.safeParse('nope').success).toBe(false);
+  });
+
+  it('the setting is weekly or monthly', () => {
+    expect(settingsBody.safeParse({ period: 'monthly' }).success).toBe(true);
+    expect(settingsBody.safeParse({ period: 'daily' }).success).toBe(false);
+    expect(settingsBody.safeParse({}).success).toBe(false);
   });
 
   it('a correction needs a reason of at least three characters', () => {

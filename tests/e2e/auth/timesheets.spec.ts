@@ -162,6 +162,7 @@ test.describe('Timesheets with a real Keycloak session', () => {
     await page.goto('/me/timesheets/review?status=approved');
     await ready(page);
     await expect(page.getByTestId('timesheet-review')).toBeVisible();
+    await expect(page.getByTestId('period-kind')).toBeVisible();
     await page.getByTestId('timesheet-review-link').first().click();
     await ready(page);
     await expect(page.getByTestId('timesheet-panel')).toBeVisible();

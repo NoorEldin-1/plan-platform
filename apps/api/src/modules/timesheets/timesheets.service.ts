@@ -16,6 +16,10 @@ import {
 import { ProjectsService } from '../projects/index.js';
 import { projectResource, type ProjectAccessRow } from '../projects/projects.access.js';
 import { localDate } from '../time/time.zone.js';
+import { authorize } from '../organizations/authz.js';
+import { orgResource } from '@plan/permissions';
+import { periodEnded, periodOf, shiftPeriod, type PeriodKind } from './timesheets.period.js';
+import { TimesheetNotifier } from './timesheets.notify.js';
 import { TIMESHEET_ERROR } from './timesheets.errors.js';
 import {
   EDITABLE_STATUSES,
@@ -86,16 +90,15 @@ export interface TimesheetViewDto {
   entries: TimesheetEntryDto[];
   /** Some entries belong to projects the caller may not see; the totals then only cover what is shown. */
   partial: boolean;
+  /** Start dates of the neighbouring periods (for navigation). */
+  navigation: { kind: PeriodKind; prev: string; next: string };
   /** What the caller may do with this timesheet right now (the API re-checks each action). */
   actions: { submit: boolean; withdraw: boolean; reopen: boolean };
   events: TimesheetEventDto[];
 }
 
 const dateOnly = (d: Date): string => d.toISOString().slice(0, 10);
-const addDays = (d: string, n: number): string =>
-  new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 const asDate = (d: string): Date => new Date(`${d}T00:00:00Z`);
-const REVIEW_SCAN_CAP = 300;
 const EXPORT_MAX_ROWS = 50_000;
 const EXPORT_MAX_DAYS = 366;
 const editable = (s: string): boolean => (EDITABLE_STATUSES as readonly string[]).includes(s);
@@ -116,7 +119,68 @@ export class TimesheetsService {
   constructor(
     private readonly projects: ProjectsService,
     private readonly approvals: ApprovalsService,
+    private readonly notifier: TimesheetNotifier,
   ) {}
+
+  // ---- settings ---------------------------------------------------------------------------------
+
+  private async kindOf(tx: Tx, organizationId: string): Promise<PeriodKind> {
+    const row = await tx.timesheetSettings.findFirst({ where: { organizationId } });
+    return row?.periodKind === 'monthly' ? 'monthly' : 'weekly';
+  }
+
+  async getSettings(actor: Actor): Promise<{ period: PeriodKind; timeZone: string }> {
+    return this.projects.run(actor, async (tx) => {
+      const org = await tx.organization.findFirst({
+        where: { id: actor.organizationId },
+        select: { timeZone: true },
+      });
+      return {
+        period: await this.kindOf(tx, actor.organizationId),
+        timeZone: org?.timeZone ?? 'UTC',
+      };
+    });
+  }
+
+  /**
+   * Weekly (Monday to Sunday) or calendar monthly. Switching is refused once any timesheet has been submitted, so a
+   * member's periods are never of two kinds (the database also refuses overlapping submitted periods).
+   */
+  async setSettings(actor: Actor, period: PeriodKind): Promise<{ period: PeriodKind }> {
+    authorize(actor.principal, 'admin.settings', orgResource(actor.organizationId));
+    return this.projects.run(actor, async (tx) => {
+      const org = actor.organizationId;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:timesheet-settings:${org}`}, 0))`;
+      const current = await this.kindOf(tx, org);
+      if (current !== period) {
+        const used = await tx.timesheet.count({
+          where: { organizationId: org, status: { not: 'open' } },
+        });
+        if (used > 0) {
+          throw conflict(
+            TIMESHEET_ERROR.PERIOD_IN_USE,
+            'The period cannot change after timesheets were submitted',
+          );
+        }
+      }
+      await tx.timesheetSettings.upsert({
+        where: { organizationId: org },
+        create: {
+          organizationId: org,
+          periodKind: period,
+          updatedByMembershipId: actor.membershipId,
+        },
+        update: { periodKind: period, updatedByMembershipId: actor.membershipId },
+      });
+      await recordChange(tx, actor, {
+        operation: 'timesheet.settings',
+        resourceType: 'timesheet_settings',
+        resourceId: org,
+        summary: { from: current, to: period },
+      });
+      return { period };
+    });
+  }
 
   // ---- helpers ----------------------------------------------------------------------------------
 
@@ -153,21 +217,24 @@ export class TimesheetsService {
   private toDto(
     r: Row | null,
     names: Map<string, string | null>,
-    fallback: { membershipId: string; periodStart: string },
+    fallback: { membershipId: string; periodStart: string; periodEnd: string },
     live: { total: number; count: number },
+    visibleOnly = false,
   ): TimesheetDto {
     const membershipId = r?.membershipId ?? fallback.membershipId;
     const locked = r ? r.status === 'submitted' || r.status === 'approved' : false;
+    // A reviewer's figures are the live ones over the entries they may see, never the frozen all-project totals.
+    const frozen = locked && r && !visibleOnly;
     return {
       id: r?.id ?? null,
       member: this.ref(names, membershipId),
       periodStart: r ? dateOnly(r.periodStart) : fallback.periodStart,
-      periodEnd: r ? dateOnly(r.periodEnd) : addDays(fallback.periodStart, 6),
+      periodEnd: r ? dateOnly(r.periodEnd) : fallback.periodEnd,
       status: (r?.status ?? 'open') as TimesheetStatus,
       revision: r?.revision ?? 0,
       version: r?.version ?? 0,
-      totalMinutes: locked && r ? r.totalMinutes : live.total,
-      entryCount: locked && r ? r.entryCount : live.count,
+      totalMinutes: frozen && r ? r.totalMinutes : live.total,
+      entryCount: frozen && r ? r.entryCount : live.count,
       submittedAt: r?.submittedAt?.toISOString() ?? null,
       decidedAt: r?.decidedAt?.toISOString() ?? null,
       decidedBy: r?.decidedByMembershipId ? this.ref(names, r.decidedByMembershipId) : null,
@@ -182,13 +249,14 @@ export class TimesheetsService {
     organizationId: string,
     membershipId: string,
     start: string,
+    end: string,
   ): Promise<EntryRow[]> {
     return tx.timeEntry.findMany({
       where: {
         organizationId,
         membershipId,
         status: 'recorded',
-        workDate: { gte: asDate(start), lte: asDate(addDays(start, 6)) },
+        workDate: { gte: asDate(start), lte: asDate(end) },
       },
       orderBy: [{ workDate: 'asc' }, { startedAt: 'asc' }, { id: 'asc' }],
     });
@@ -280,7 +348,7 @@ export class TimesheetsService {
     tx: Tx,
     actor: Actor,
     row: Row | null,
-    owner: { membershipId: string; periodStart: string },
+    owner: { membershipId: string; periodStart: string; periodEnd: string; kind: PeriodKind },
     mode: 'own' | 'review',
   ): Promise<TimesheetViewDto> {
     const entries = await this.periodEntries(
@@ -288,6 +356,7 @@ export class TimesheetsService {
       actor.organizationId,
       owner.membershipId,
       owner.periodStart,
+      owner.periodEnd,
     );
     let shown = entries;
     let partial = false;
@@ -314,7 +383,7 @@ export class TimesheetsService {
       total: shown.reduce((n, e) => n + (e.durationMinutes ?? 0), 0),
       count: shown.length,
     };
-    const dto = this.toDto(row, names, owner, live);
+    const dto = this.toDto(row, names, owner, live, mode === 'review');
     if (partial) {
       dto.totalMinutes = live.total;
       dto.entryCount = live.count;
@@ -324,12 +393,22 @@ export class TimesheetsService {
       timesheet: dto,
       entries: await this.entryDtos(tx, actor, shown),
       partial,
+      navigation: {
+        kind: owner.kind,
+        prev: shiftPeriod(owner.kind, owner.periodStart, -1),
+        next: shiftPeriod(owner.kind, owner.periodStart, 1),
+      },
       actions: {
         submit: own && editable(dto.status),
         withdraw: own && dto.status === 'submitted',
         reopen: canReopen,
       },
-      events: row ? await this.eventDtos(tx, actor, row.id) : [],
+      // The frozen figures of a past submission cover every project: a partial viewer gets none of them.
+      events: row
+        ? (await this.eventDtos(tx, actor, row.id)).map((e) =>
+            partial ? { ...e, totalMinutes: null, entryCount: null } : e,
+          )
+        : [],
     };
   }
 
@@ -343,12 +422,65 @@ export class TimesheetsService {
     });
   }
 
+  /**
+   * The caller's period that contains `date`: a real (submitted or decided) timesheet wins, whatever kind it was cut
+   * with; otherwise the period of the organization's configured kind.
+   */
+  private async resolveOwn(
+    tx: Tx,
+    actor: Actor,
+    date: string,
+  ): Promise<{ row: Row | null; start: string; end: string; kind: PeriodKind }> {
+    const real = await tx.timesheet.findFirst({
+      where: {
+        organizationId: actor.organizationId,
+        membershipId: actor.membershipId,
+        status: { not: 'open' },
+        periodStart: { lte: asDate(date) },
+        periodEnd: { gte: asDate(date) },
+      },
+    });
+    if (real) {
+      return {
+        row: real,
+        start: dateOnly(real.periodStart),
+        end: dateOnly(real.periodEnd),
+        kind: real.periodKind as PeriodKind,
+      };
+    }
+    const kind = await this.kindOf(tx, actor.organizationId);
+    const { start, end } = periodOf(kind, date);
+    const row = await this.findOwn(tx, actor, start);
+    return { row, start, end, kind };
+  }
+
+  private ownerOf(actor: Actor, p: { start: string; end: string; kind: PeriodKind }) {
+    return {
+      membershipId: actor.membershipId,
+      periodStart: p.start,
+      periodEnd: p.end,
+      kind: p.kind,
+    };
+  }
+
+  private ownerOfRow(r: Row) {
+    return {
+      membershipId: r.membershipId,
+      periodStart: dateOnly(r.periodStart),
+      periodEnd: dateOnly(r.periodEnd),
+      kind: r.periodKind as PeriodKind,
+    };
+  }
+
   // ---- member -----------------------------------------------------------------------------------
 
-  async period(actor: Actor, periodStart: string): Promise<TimesheetViewDto> {
+  async period(actor: Actor, date: string): Promise<TimesheetViewDto> {
     return this.projects.run(actor, async (tx) => {
-      const row = await this.findOwn(tx, actor, periodStart);
-      return this.view(tx, actor, row, { membershipId: actor.membershipId, periodStart }, 'own');
+      const p = await this.resolveOwn(tx, actor, date);
+      // A placeholder row cut with another kind (the organization switched) is not this period.
+      const row =
+        p.row && p.row.periodKind === p.kind && dateOnly(p.row.periodEnd) === p.end ? p.row : null;
+      return this.view(tx, actor, row, this.ownerOf(actor, p), 'own');
     });
   }
 
@@ -373,7 +505,11 @@ export class TimesheetsService {
           this.toDto(
             r,
             names,
-            { membershipId: actor.membershipId, periodStart: dateOnly(r.periodStart) },
+            {
+              membershipId: actor.membershipId,
+              periodStart: dateOnly(r.periodStart),
+              periodEnd: dateOnly(r.periodEnd),
+            },
             { total: r.totalMinutes, count: r.entryCount },
           ),
         ),
@@ -381,21 +517,45 @@ export class TimesheetsService {
     });
   }
 
-  async submit(actor: Actor, periodStart: string, body: SubmitBody): Promise<TimesheetViewDto> {
+  async submit(actor: Actor, date: string, body: SubmitBody): Promise<TimesheetViewDto> {
     return this.projects.run(actor, async (tx) => {
       const org = actor.organizationId;
-      if (periodStart > (await this.orgToday(tx, actor))) {
+      // Same lock as every entry write (service and trigger): the entry lands before the freeze, or is refused.
+      await this.lockMember(tx, org, actor.membershipId);
+      const p = await this.resolveOwn(tx, actor, date);
+      const periodStart = p.start;
+      const orgZone =
+        (await tx.organization.findFirst({ where: { id: org }, select: { timeZone: true } }))
+          ?.timeZone ?? 'UTC';
+      if (periodStart > localDate(new Date(), orgZone)) {
         throw unprocessable(
           TIMESHEET_ERROR.FUTURE_PERIOD,
           'A period that has not started cannot be submitted',
         );
       }
-      // Same lock as every entry write (service and trigger): the entry lands before the freeze, or is refused.
-      await this.lockMember(tx, org, actor.membershipId);
+      const zones = await tx.timeEntry.findMany({
+        where: {
+          organizationId: org,
+          membershipId: actor.membershipId,
+          status: 'recorded',
+          workDate: { gte: asDate(periodStart), lte: asDate(p.end) },
+        },
+        select: { timeZone: true },
+        distinct: ['timeZone'],
+      });
+      if (!periodEnded(p.end, new Date(), [orgZone, ...zones.map((z) => z.timeZone)])) {
+        throw unprocessable(
+          TIMESHEET_ERROR.NOT_ENDED,
+          'A period can be submitted once it has ended',
+          { periodEnd: p.end },
+        );
+      }
       await tx.$executeRaw`
-        INSERT INTO timesheets (organization_id, membership_id, period_start, period_end)
-        VALUES (${org}::uuid, ${actor.membershipId}::uuid, ${periodStart}::date, ${addDays(periodStart, 6)}::date)
-        ON CONFLICT (organization_id, membership_id, period_start) DO NOTHING`;
+        INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, period_kind)
+        VALUES (${org}::uuid, ${actor.membershipId}::uuid, ${periodStart}::date, ${p.end}::date, ${p.kind})
+        ON CONFLICT (organization_id, membership_id, period_start) DO UPDATE
+          SET period_end = EXCLUDED.period_end, period_kind = EXCLUDED.period_kind
+          WHERE timesheets.revision = 0 AND timesheets.status = 'open'`;
       const found = await this.findOwn(tx, actor, periodStart);
       const locked = found ? await lockTimesheet(tx, org, found.id) : null;
       if (!found || !locked) throw notFound('Timesheet');
@@ -414,7 +574,7 @@ export class TimesheetsService {
           organizationId: org,
           membershipId: actor.membershipId,
           status: 'running',
-          workDate: { gte: asDate(periodStart), lte: asDate(addDays(periodStart, 6)) },
+          workDate: { gte: asDate(periodStart), lte: asDate(p.end) },
         },
         select: { id: true },
       });
@@ -425,7 +585,7 @@ export class TimesheetsService {
           { entryId: running.id },
         );
       }
-      const entries = await this.periodEntries(tx, org, actor.membershipId, periodStart);
+      const entries = await this.periodEntries(tx, org, actor.membershipId, periodStart, p.end);
       if (entries.length === 0) {
         throw unprocessable(TIMESHEET_ERROR.EMPTY, 'There is no recorded time in this period');
       }
@@ -511,7 +671,7 @@ export class TimesheetsService {
         },
       });
       const fresh = await this.findOwn(tx, actor, periodStart);
-      return this.view(tx, actor, fresh, { membershipId: actor.membershipId, periodStart }, 'own');
+      return this.view(tx, actor, fresh, this.ownerOf(actor, p), 'own');
     });
   }
 
@@ -543,69 +703,67 @@ export class TimesheetsService {
       const fresh = await tx.timesheet.findFirstOrThrow({
         where: { id, organizationId: actor.organizationId },
       });
-      return this.view(
-        tx,
-        actor,
-        fresh,
-        { membershipId: actor.membershipId, periodStart: dateOnly(fresh.periodStart) },
-        'own',
-      );
+      return this.view(tx, actor, fresh, this.ownerOfRow(fresh), 'own');
     });
   }
 
   // ---- review -----------------------------------------------------------------------------------
 
-  /** Timesheets (other than still-empty open weeks) with at least one entry on a project the caller may review. */
+  /**
+   * Timesheets (other than never-submitted ones) that have recorded time on at least one project the caller may
+   * review. Visibility is decided BEFORE paging (the SQL only sees the visible projects), and every figure covers
+   * only entries on those projects: nothing about hidden projects leaks through counts or minutes.
+   */
   async review(actor: Actor, q: ReviewQuery): Promise<{ items: TimesheetDto[] }> {
     return this.projects.run(actor, async (tx) => {
-      const candidates = await tx.timesheet.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          status: q.status ?? { not: 'open' },
-          ...(q.membershipId ? { membershipId: q.membershipId } : {}),
-          ...(q.from ? { periodEnd: { gte: asDate(q.from) } } : {}),
-          ...(q.to ? { periodStart: { lte: asDate(q.to) } } : {}),
+      const org = actor.organizationId;
+      const all = await tx.project.findMany({
+        where: { organizationId: org },
+        select: {
+          id: true,
+          organizationId: true,
+          workspaceId: true,
+          departmentId: true,
+          ownerMembershipId: true,
+          visibility: true,
         },
-        orderBy: [{ periodStart: 'desc' }, { id: 'asc' }],
-        take: REVIEW_SCAN_CAP,
       });
-      if (candidates.length === 0) return { items: [] };
-      const ids = candidates.map((c) => c.id);
-      const pairs = await tx.$queryRaw<{ id: string; project_id: string; minutes: number }[]>`
-        SELECT t.id, e.project_id, SUM(e.duration_minutes)::int AS minutes
+      const visibleIds = all
+        .filter((p) =>
+          this.holds(actor, p as ProjectAccessRow, 'timesheet.read', 'timesheet.approve'),
+        )
+        .map((p) => p.id);
+      if (visibleIds.length === 0) return { items: [] };
+      const rows = await tx.$queryRaw<{ id: string; minutes: number; entries: number }[]>`
+        SELECT t.id, SUM(e.duration_minutes)::int AS minutes, COUNT(*)::int AS entries
         FROM timesheets t
         JOIN time_entries e ON e.organization_id = t.organization_id AND e.membership_id = t.membership_id
           AND e.work_date BETWEEN t.period_start AND t.period_end AND e.status = 'recorded'
-        WHERE t.organization_id = ${actor.organizationId}::uuid AND t.id = ANY(${ids}::uuid[])
-        GROUP BY t.id, e.project_id`;
-      const access = await this.accessRows(tx, actor, [...new Set(pairs.map((p) => p.project_id))]);
-      const visible = new Map<string, { total: number; count: number }>();
-      for (const p of pairs) {
-        if (this.holds(actor, access.get(p.project_id), 'timesheet.read', 'timesheet.approve')) {
-          const v = visible.get(p.id) ?? { total: 0, count: 0 };
-          v.total += p.minutes;
-          v.count += 1;
-          visible.set(p.id, v);
-        }
-      }
-      const kept = candidates.filter((c) => visible.has(c.id)).slice(0, q.limit);
+        WHERE t.organization_id = ${org}::uuid
+          AND e.project_id = ANY(${visibleIds}::uuid[])
+          AND (${q.status ?? null}::text IS NULL AND t.status <> 'open' OR t.status = ${q.status ?? null}::text)
+          AND (${q.membershipId ?? null}::uuid IS NULL OR t.membership_id = ${q.membershipId ?? null}::uuid)
+          AND (${q.from ?? null}::date IS NULL OR t.period_end >= ${q.from ?? null}::date)
+          AND (${q.to ?? null}::date IS NULL OR t.period_start <= ${q.to ?? null}::date)
+        GROUP BY t.id, t.period_start
+        ORDER BY t.period_start DESC, t.id
+        LIMIT ${q.limit}`;
+      if (rows.length === 0) return { items: [] };
+      const sheets = await tx.timesheet.findMany({
+        where: { organizationId: org, id: { in: rows.map((r) => r.id) } },
+      });
+      const byId = new Map(sheets.map((t) => [t.id, t]));
       const names = await this.names(
         tx,
         actor,
-        kept.flatMap((r) => [r.membershipId, r.decidedByMembershipId]),
+        sheets.flatMap((r) => [r.membershipId, r.decidedByMembershipId]),
       );
       return {
-        items: kept.map((r) => {
-          const v = visible.get(r.id) as { total: number; count: number };
-          const dto = this.toDto(
-            r,
-            names,
-            { membershipId: r.membershipId, periodStart: dateOnly(r.periodStart) },
-            v,
-          );
-          // Only what this caller may see is summed (another project's time stays out of the figure).
-          dto.totalMinutes = v.total;
-          return dto;
+        items: rows.flatMap((v) => {
+          const r = byId.get(v.id);
+          if (!r) return [];
+          const o = this.ownerOfRow(r);
+          return [this.toDto(r, names, o, { total: v.minutes, count: v.entries }, true)];
         }),
       };
     });
@@ -617,7 +775,7 @@ export class TimesheetsService {
         where: { id, organizationId: actor.organizationId },
       });
       if (!row) throw notFound('Timesheet');
-      const owner = { membershipId: row.membershipId, periodStart: dateOnly(row.periodStart) };
+      const owner = this.ownerOfRow(row);
       if (row.membershipId === actor.membershipId) {
         return this.view(tx, actor, row, owner, 'own');
       }
@@ -642,8 +800,14 @@ export class TimesheetsService {
       await this.lockMember(tx, org, probe.membershipId);
       const t = await lockTimesheet(tx, org, id);
       if (!t) throw notFound('Timesheet');
-      const periodStart = dateOnly(t.periodStart);
-      const entries = await this.periodEntries(tx, org, t.membershipId, periodStart);
+      const owner = this.ownerOfRow(probe);
+      const entries = await this.periodEntries(
+        tx,
+        org,
+        t.membershipId,
+        owner.periodStart,
+        owner.periodEnd,
+      );
       const access = await this.accessRows(tx, actor, [
         ...new Set(entries.map((e) => e.projectId)),
       ]);
@@ -700,7 +864,16 @@ export class TimesheetsService {
         },
       });
       const fresh = await tx.timesheet.findFirstOrThrow({ where: { id, organizationId: org } });
-      return this.view(tx, actor, fresh, { membershipId: t.membershipId, periodStart }, 'review');
+      await this.notifier.notifyMember(tx, actor, {
+        timesheetId: id,
+        membershipId: t.membershipId,
+        periodStart: owner.periodStart,
+        periodEnd: owner.periodEnd,
+        revision: t.revision,
+        kind: 'reopened',
+        reason: body.reason,
+      });
+      return this.view(tx, actor, fresh, owner, 'review');
     });
   }
 

@@ -715,8 +715,6 @@ erDiagram
 
 ## Timesheets (3.9)
 
-Weekly (Monday to Sunday) periods per member. Submitting links the covered `time_entries` (`time_entries.timesheet_id`), freezes the totals and opens an approval request (resource type `timesheet`, revision = `revision`). The trigger `time_entries_period_lock` refuses any insert, update or void of an entry inside a submitted or approved period. `timesheet_events` is the append-only history (submissions with their frozen entries, decisions, withdrawals and correction reopens with the reason).
-
 ```mermaid
 erDiagram
   timesheets {
@@ -725,6 +723,7 @@ erDiagram
     uuid membership_id
     date period_start
     date period_end
+    text period_kind
     text status
     int revision
     int total_minutes
@@ -749,8 +748,15 @@ erDiagram
     jsonb snapshot "nullable"
     timestamptz created_at
   }
-  timesheets ||--o{ timesheet_events : "history"
-  timesheets ||--o{ time_entries : "freezes"
+  timesheet_settings {
+    uuid id PK
+    uuid organization_id
+    text period_kind
+    uuid updated_by_membership_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
 ```
 
 ## Planning: sprints, risks, change requests, budget, saved views (2.5, 2.6)
@@ -963,6 +969,7 @@ erDiagram
     uuid parent_objective_id "nullable"
     date period_start
     date period_end
+    text period_kind
     text status
     timestamptz closed_at "nullable"
     int version

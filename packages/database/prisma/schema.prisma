@@ -1620,6 +1620,7 @@ model Objective {
   parentObjectiveId     String?   @map("parent_objective_id") @db.Uuid
   periodStart           DateTime  @map("period_start") @db.Date
   periodEnd             DateTime  @map("period_end") @db.Date
+  periodKind            String    @default("weekly") @map("period_kind")
   status                String    @default("draft")
   closedAt              DateTime? @map("closed_at") @db.Timestamptz(3)
   version               Int       @default(1)
@@ -1895,6 +1896,7 @@ model Timesheet {
   membershipId          String    @map("membership_id") @db.Uuid
   periodStart           DateTime  @map("period_start") @db.Date
   periodEnd             DateTime  @map("period_end") @db.Date
+  periodKind            String    @default("weekly") @map("period_kind")
   status                String    @default("open")
   revision              Int       @default(0)
   totalMinutes          Int       @default(0) @map("total_minutes")
@@ -2003,6 +2005,22 @@ model TimesheetEvent {
   snapshot          Json?
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  @@unique([organizationId, id])
   @@index([organizationId, timesheetId, createdAt], map: "timesheet_events_timesheet_idx")
   @@map("timesheet_events")
+}
+
+/// Organization choice of the timesheet period: weekly (Monday to Sunday, default) or calendar monthly (task 3.9).
+model TimesheetSettings {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  periodKind            String   @default("weekly") @map("period_kind")
+  updatedByMembershipId String?  @map("updated_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId])
+  @@map("timesheet_settings")
 }

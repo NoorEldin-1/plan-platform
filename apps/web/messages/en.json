@@ -2740,7 +2740,7 @@
   },
   "timesheets": {
     "title": "My timesheets",
-    "sub": "Submit each week for approval. A submitted or approved week is locked.",
+    "sub": "Submit each period (week or month) for approval once it has ended. A submitted or approved period is locked.",
     "status": {
       "open": "Open",
       "submitted": "Submitted",
@@ -2750,17 +2750,17 @@
       "reopened": "Reopened for correction"
     },
     "week": {
-      "prev": "Previous week",
-      "next": "Next week"
+      "prev": "Previous period",
+      "next": "Next period"
     },
     "total": "Total: {hours}",
     "hoursShort": "{hours} h",
-    "lockedSubmitted": "This week is submitted and waiting for approval. Its time cannot be changed.",
-    "lockedApproved": "This week is approved and locked. A manager can reopen it for a correction.",
+    "lockedSubmitted": "This period is submitted and waiting for approval. Its time cannot be changed.",
+    "lockedApproved": "This period is approved and locked. A manager can reopen it for a correction.",
     "partial": "Some entries are on projects you cannot review and are not shown.",
     "entries": {
       "title": "Entries",
-      "emptyTitle": "No time this week",
+      "emptyTitle": "No time in this period",
       "emptyText": "Log time from My time, then submit the week here."
     },
     "actions": {
@@ -2818,7 +2818,20 @@
       "TIMESHEET_APPROVAL_POLICY_MISSING": "No approval policy for timesheets exists yet. Ask an administrator.",
       "TIMESHEET_PERIOD_LOCKED": "This week is locked.",
       "STALE_VERSION": "Someone changed this week. Reload and try again.",
-      "FORBIDDEN": "You are not allowed to do that."
+      "FORBIDDEN": "You are not allowed to do that.",
+      "TIMESHEET_PERIOD_NOT_ENDED": "This period has not ended yet. You can submit it after its last day.",
+      "TIMESHEET_PERIOD_IN_USE": "The period cannot change after timesheets were submitted."
+    },
+    "settings": {
+      "title": "Timesheet period",
+      "help": "Choose whether people submit a week (Monday to Sunday) or a calendar month. It cannot change after the first submission.",
+      "label": "Period",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "save": "Save",
+      "saved": "Period saved",
+      "inUse": "Timesheets were already submitted, so the period cannot change.",
+      "failed": "Could not save the period."
     }
   }
 }

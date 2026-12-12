@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { TimesheetApprovalHook } from './timesheets.approval.hook.js';
+import { TimesheetNotifier } from './timesheets.notify.js';
 import { TimesheetsController } from './timesheets.controller.js';
 import { TimesheetsService } from './timesheets.service.js';
 
@@ -9,7 +10,7 @@ import { TimesheetsService } from './timesheets.service.js';
 @Module({
   imports: [ProjectsModule, ApprovalsModule],
   controllers: [TimesheetsController],
-  providers: [TimesheetsService, TimesheetApprovalHook],
+  providers: [TimesheetsService, TimesheetApprovalHook, TimesheetNotifier],
   exports: [TimesheetsService],
 })
 export class TimesheetsModule implements OnModuleInit {

@@ -53,8 +53,11 @@ export interface TimesheetEvent {
   createdAt: string;
 }
 
+export type TimesheetPeriodKind = 'weekly' | 'monthly';
+
 export interface TimesheetView {
   timesheet: Timesheet;
+  navigation: { kind: TimesheetPeriodKind; prev: string; next: string };
   entries: TimesheetEntry[];
   partial: boolean;
   actions: { submit: boolean; withdraw: boolean; reopen: boolean };
@@ -62,25 +65,15 @@ export interface TimesheetView {
 }
 
 export interface TimesheetsApi {
-  period(periodStart: string): Promise<TimesheetView>;
-  submit(periodStart: string, templateKey?: string): Promise<TimesheetView>;
+  /** `date` is any calendar date inside the period. */
+  period(date: string): Promise<TimesheetView>;
+  submit(date: string, templateKey?: string): Promise<TimesheetView>;
   withdraw(id: string, reason?: string): Promise<TimesheetView>;
   review(query?: { status?: TimesheetStatus }): Promise<{ items: Timesheet[] }>;
   get(id: string): Promise<TimesheetView>;
   reopen(id: string, reason: string, expectedVersion?: number): Promise<TimesheetView>;
-}
-
-/** Monday (ISO week start) of the week containing a calendar date `YYYY-MM-DD`. */
-export function weekStartOf(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const back = (d.getUTCDay() + 6) % 7;
-  return new Date(d.getTime() - back * 86_400_000).toISOString().slice(0, 10);
-}
-
-export function shiftWeek(periodStart: string, weeks: number): string {
-  return new Date(new Date(`${periodStart}T00:00:00Z`).getTime() + weeks * 7 * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  getSettings(): Promise<{ period: TimesheetPeriodKind; timeZone: string }>;
+  setSettings(period: TimesheetPeriodKind): Promise<{ period: TimesheetPeriodKind }>;
 }
 
 export function createHttpTimesheetsApi(transport: OrgTransport): TimesheetsApi {
@@ -109,6 +102,8 @@ export function createHttpTimesheetsApi(transport: OrgTransport): TimesheetsApi 
       call('POST', `/timesheets/${enc(id)}/withdraw`, reason ? { reason } : {}),
     review: (q = {}) => call('GET', `/timesheets${q.status ? `?status=${enc(q.status)}` : ''}`),
     get: (id) => call('GET', `/timesheets/${enc(id)}`),
+    getSettings: () => call('GET', '/timesheets/settings'),
+    setSettings: (period) => call('PUT', '/timesheets/settings', { period }),
     reopen: (id, reason, expectedVersion) =>
       call('POST', `/timesheets/${enc(id)}/reopen`, {
         reason,

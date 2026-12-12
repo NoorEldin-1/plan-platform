@@ -95,6 +95,7 @@ describe('schema/migration consistency', () => {
         'time_entry_revisions',
         'timesheets',
         'timesheet_events',
+        'timesheet_settings',
         'brands',
         'brand_members',
         'campaigns',

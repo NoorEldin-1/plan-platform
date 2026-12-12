@@ -1,13 +1,15 @@
 import { z } from 'zod';
+import { PERIOD_KINDS } from './timesheets.period.js';
 
 const id = z.guid().transform((s) => s.toLowerCase());
 const date = z.iso.date();
 const reason = z.string().trim().min(3).max(500);
 
-/** Periods are ISO weeks: Monday to Sunday. */
-export const isMonday = (d: string): boolean => new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
+/** Any calendar date inside the period; the service resolves the period (weekly or monthly) around it. */
+export const periodDateParam = z.iso.date();
 
-export const periodStartParam = z.iso.date().refine(isMonday, 'a period starts on a Monday');
+export const settingsBody = z.strictObject({ period: z.enum(PERIOD_KINDS) });
+export type SettingsBody = z.output<typeof settingsBody>;
 
 export const TIMESHEET_STATUSES = [
   'open',

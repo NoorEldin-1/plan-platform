@@ -1,7 +1,7 @@
 'use server';
 
 import { toActionResult, type ActionResult } from '../../../../lib/api/org';
-import type { TimesheetView } from '../../../../lib/api/timesheets';
+import type { TimesheetPeriodKind, TimesheetView } from '../../../../lib/api/timesheets';
 import { getTimesheetsApi } from '../../../../lib/api/timesheets.server';
 
 /** Server actions behind /me/timesheets. The API re-checks every permission, lock and state. */
@@ -22,4 +22,10 @@ export async function reopenTimesheetAction(
   expectedVersion: number,
 ): Promise<ActionResult<TimesheetView>> {
   return toActionResult(async () => (await getTimesheetsApi()).reopen(id, reason, expectedVersion));
+}
+
+export async function setTimesheetPeriodAction(
+  period: TimesheetPeriodKind,
+): Promise<ActionResult<{ period: TimesheetPeriodKind }>> {
+  return toActionResult(async () => (await getTimesheetsApi()).setSettings(period));
 }

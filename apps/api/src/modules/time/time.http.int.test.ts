@@ -487,8 +487,14 @@ describe('corrections keep the original', () => {
       })
     ).body;
     await withSystem(
-      (tx) =>
-        tx.$executeRaw`UPDATE time_entries SET timesheet_id = gen_random_uuid() WHERE id = ${e.id}::uuid`,
+      async (tx) => {
+        // a submitted timesheet of the member covering the entry (the link is only valid to such a timesheet)
+        const sheet = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, status, revision, submitted_at)
+          VALUES (${A()}::uuid, ${h.fx.orgA.memberships.employee.id}::uuid, '2026-06-01'::date, '2026-06-07'::date, 'submitted', 1, now())
+          RETURNING id`;
+        await tx.$executeRaw`UPDATE time_entries SET timesheet_id = ${sheet[0]?.id}::uuid WHERE id = ${e.id}::uuid`;
+      },
       { db: h.systemDb, context: { orgId: A() } },
     );
     const got = await api.get<{ entry: TimeEntryDto }>(`time/entries/${e.id}`);

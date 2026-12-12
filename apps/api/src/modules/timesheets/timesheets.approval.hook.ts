@@ -8,6 +8,7 @@ import type {
   SubmissionContext,
 } from '@plan/workflow-engine';
 import { conflict } from '../organizations/errors.js';
+import { TimesheetNotifier } from './timesheets.notify.js';
 import { TIMESHEET_ERROR } from './timesheets.errors.js';
 import { frozenEntries, lockTimesheet, snapshotJson, unlinkEntries } from './timesheets.store.js';
 
@@ -23,6 +24,8 @@ type Outcome = Exclude<OutcomeContext<Tx>['outcome'], 'superseded'>;
 @Injectable()
 export class TimesheetApprovalHook implements ResourceTransitionHook<Tx> {
   readonly resourceType = 'timesheet';
+
+  constructor(private readonly notifier: TimesheetNotifier) {}
 
   async getSnapshot(tx: Tx, ref: ResourceRef): Promise<ResourceSnapshot | null> {
     const t = await tx.timesheet.findFirst({
@@ -100,5 +103,21 @@ export class TimesheetApprovalHook implements ResourceTransitionHook<Tx> {
         ),
       },
     });
+    const sheet = await tx.timesheet.findFirstOrThrow({
+      where: { id: t.id, organizationId: ctx.organizationId },
+    });
+    await this.notifier.notifyMember(
+      tx,
+      { organizationId: ctx.organizationId, membershipId: ctx.actorMembershipId },
+      {
+        timesheetId: t.id,
+        membershipId: t.membershipId,
+        periodStart: sheet.periodStart.toISOString().slice(0, 10),
+        periodEnd: sheet.periodEnd.toISOString().slice(0, 10),
+        revision: t.revision,
+        kind,
+        reason: ctx.reason,
+      },
+    );
   }
 }

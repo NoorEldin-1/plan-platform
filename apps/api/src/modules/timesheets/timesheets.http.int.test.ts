@@ -58,7 +58,7 @@ const addDays = (d: string, n: number): string =>
   new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 let weekSeq = 0;
 /** A Monday in the past nobody has used yet. */
-const freshWeek = (): string => addDays('2025-03-03', 7 * weekSeq++);
+const freshWeek = (): string => addDays('2025-03-03', 35 * weekSeq++);
 
 async function log(
   api: ActingClient,
@@ -148,7 +148,13 @@ describe('401 / 400 / 403 / 404 / 422', () => {
     await expectErr(await api.get('timesheets/nope'), 400, 'INVALID_ID');
     await expectErr(await api.get(`timesheets/${uuid0}`), 404, 'NOT_FOUND');
     await expectErr(await api.post(`timesheets/${uuid0}/withdraw`, {}), 404, 'NOT_FOUND');
-    expect((await api.get('timesheets/period/2025-03-04')).status).toBe(422); // not a Monday
+    // any date inside the period resolves to it
+    const mid = await api.get<TimesheetViewDto>('timesheets/period/2025-03-05');
+    expect(mid.body.timesheet).toMatchObject({
+      periodStart: '2025-03-03',
+      periodEnd: '2025-03-09',
+    });
+    expect(mid.body.navigation).toEqual({ kind: 'weekly', prev: '2025-02-24', next: '2025-03-10' });
     expect((await api.get('timesheets/period/nope')).status).toBe(422);
     expect((await api.post('timesheets/period/2025-03-03/submit', { extra: 1 })).status).toBe(422);
     expect((await api.get('timesheets/mine', { query: { limit: '0' } })).status).toBe(422);
@@ -699,7 +705,7 @@ describe('review list and detail', () => {
     expect(detail.body.entries).toHaveLength(1);
     expect(detail.body.partial).toBe(false);
     // peers without review rights do not see it
-    await expectErr(await as('team_lead').get(`timesheets/${ts.id}`), 403, 'FORBIDDEN');
+    await expectErr(await as('team_lead').get(`timesheets/${ts.id}`), 404, 'NOT_FOUND');
     // the owner of the week sees it too
     expect((await api.get(`timesheets/${ts.id}`)).status).toBe(200);
   });
@@ -744,6 +750,290 @@ describe('export', () => {
   });
 });
 
+describe('submit only after the period has ended (organization time zone)', () => {
+  it('refuses the running period with 422 and accepts it once it is over', async () => {
+    const p = await mkProject();
+    const api = as('team_lead');
+    const today = new Date().toISOString().slice(0, 10);
+    await log(api, p.id, today, 15);
+    const res = await submit(api, today);
+    const body = await expectErr(res, 422, 'TIMESHEET_PERIOD_NOT_ENDED');
+    expect(JSON.stringify(body)).toContain('periodEnd');
+    expect((await period(api, today)).timesheet.status).toBe('open');
+    // a stored placeholder never appears: nothing was created by the refused submit
+    const rows = await sql((tx) =>
+      tx.timesheet.findMany({
+        where: { membershipId: h.fx.orgA.memberships.team_lead.id, status: { not: 'open' } },
+      }),
+    );
+    expect(
+      rows.filter(
+        (r) =>
+          r.periodStart.toISOString().slice(0, 10) <= today &&
+          r.periodEnd.toISOString().slice(0, 10) >= today,
+      ),
+    ).toHaveLength(0);
+  });
+});
+
+describe('reviewers only see what their projects show', () => {
+  it('counts, minutes and entries cover visible projects only; hidden-only weeks are absent', async () => {
+    const visible = await mkProject();
+    const hidden = await mkProject();
+    const owner = as('owner');
+    const reviewer = h.fx.orgA.memberships.team_lead.id;
+    const grant = await owner.post(`memberships/${reviewer}/grants`, {
+      roleId: h.fx.orgA.roles.project_manager.id,
+      scopeType: 'project',
+      scopeId: visible.id,
+    });
+    expect(grant.status, grant.text).toBe(201);
+
+    const api = as('employee');
+    const w = freshWeek();
+    await log(api, visible.id, addDays(w, 0), 30);
+    await log(api, hidden.id, addDays(w, 1), 45);
+    await log(api, hidden.id, addDays(w, 2), 15);
+    const ts = (await submit(api, w)).body.timesheet;
+    expect(ts).toMatchObject({ totalMinutes: 90, entryCount: 3 });
+
+    const lead = as('team_lead');
+    const list = await lead.get<{
+      items: { id: string; totalMinutes: number; entryCount: number }[];
+    }>('timesheets', {
+      query: { status: 'submitted' },
+    });
+    expect(list.status, list.text).toBe(200);
+    const row = list.body.items.find((i) => i.id === ts.id);
+    expect(row).toMatchObject({ totalMinutes: 30, entryCount: 1 });
+    expect(JSON.stringify(list.body)).not.toContain('"totalMinutes":90');
+
+    const detail = await lead.get<TimesheetViewDto>(`timesheets/${ts.id}`);
+    expect(detail.body.partial).toBe(true);
+    expect(detail.body.entries).toHaveLength(1);
+    expect(detail.body.timesheet).toMatchObject({ totalMinutes: 30, entryCount: 1 });
+    expect(detail.body.events.every((e) => e.totalMinutes === null && e.entryCount === null)).toBe(
+      true,
+    );
+
+    // a week that only has hidden-project time is not listed at all, and not readable
+    const pm = as('project_manager');
+    const w2 = freshWeek();
+    await log(pm, hidden.id, addDays(w2, 0), 20);
+    const other = (await submit(pm, w2, tplOwner)).body.timesheet;
+    const list2 = await lead.get<{ items: { id: string }[] }>('timesheets');
+    expect(list2.body.items.some((i) => i.id === other.id)).toBe(false);
+    await expectErr(await lead.get(`timesheets/${other.id}`), 404, 'NOT_FOUND');
+
+    // approved: a reviewer who cannot see every project may not reopen it
+    expect((await decide(owner, ts.approvalRequestId as string, 'approve', 1)).status).toBe(200);
+    await expectErr(
+      await lead.post(`timesheets/${ts.id}/reopen`, { reason: 'partial reviewer' }),
+      403,
+      'FORBIDDEN',
+    );
+  });
+});
+
+describe('notifications and domain events', () => {
+  it('tell the member about a decision and a reopen, and write timesheet.* outbox events', async () => {
+    const p = await mkProject();
+    const api = as('employee');
+    const w = freshWeek();
+    await log(api, p.id, addDays(w, 0), 20);
+    const ts = (await submit(api, w)).body.timesheet;
+    expect((await decide(as('owner'), ts.approvalRequestId as string, 'approve', 1)).status).toBe(
+      200,
+    );
+    expect(
+      (await as('owner').post(`timesheets/${ts.id}/reopen`, { reason: 'notify the member' }))
+        .status,
+    ).toBe(200);
+    const events = await sql((tx) =>
+      tx.outboxEvent.findMany({ where: { resourceId: ts.id as string } }),
+    );
+    expect(events.map((e) => e.eventType).sort()).toEqual(
+      expect.arrayContaining(['timesheet.approved', 'timesheet.reopened']),
+    );
+    const requests = await sql((tx) =>
+      tx.outboxEvent.findMany({ where: { eventType: 'notification.requested' } }),
+    );
+    const mine = requests
+      .map(
+        (r) =>
+          r.payload as {
+            eventType?: string;
+            data?: { timesheetId?: string };
+            recipients?: { userId: string }[];
+          },
+      )
+      .filter((r) => r.data?.timesheetId === ts.id);
+    expect(mine.map((r) => r.eventType).sort()).toEqual([
+      'timesheet.approved',
+      'timesheet.reopened',
+    ]);
+    expect(mine.every((r) => r.recipients?.[0]?.userId === h.fx.orgA.users.employee.id)).toBe(true);
+  });
+});
+
+describe('monthly periods (organization setting)', () => {
+  const b = () => h.fx.orgB;
+  let bp = '';
+  let tplB = '';
+  beforeAll(async () => {
+    bp = (await mkProject({}, b())).id;
+    tplB = await mkTemplate(b(), 'project_manager');
+  });
+
+  it('only an administrator can choose the period; weekly is the default', async () => {
+    const owner = as('owner', b());
+    expect((await owner.get<{ period: string }>('timesheets/settings')).body.period).toBe('weekly');
+    await expectErr(
+      await as('employee', b()).put('timesheets/settings', { period: 'monthly' }),
+      403,
+      'FORBIDDEN',
+    );
+    expect((await owner.put('timesheets/settings', { period: 'daily' })).status).toBe(422);
+    const res = await owner.put<{ period: string }>('timesheets/settings', { period: 'monthly' });
+    expect(res.status, res.text).toBe(200);
+    expect((await owner.get<{ period: string }>('timesheets/settings')).body.period).toBe(
+      'monthly',
+    );
+    expect((await audit(b().id, 'timesheet.settings')).length).toBeGreaterThan(0);
+  });
+
+  it('cuts calendar months (month end, leap year) and navigates between them', async () => {
+    const api = as('employee', b());
+    const feb = await period(api, '2023-02-14');
+    expect(feb.timesheet).toMatchObject({ periodStart: '2023-02-01', periodEnd: '2023-02-28' });
+    expect(feb.navigation).toEqual({ kind: 'monthly', prev: '2023-01-01', next: '2023-03-01' });
+    expect((await period(api, '2024-02-29')).timesheet).toMatchObject({
+      periodStart: '2024-02-01',
+      periodEnd: '2024-02-29',
+    });
+    expect((await period(api, '2023-12-31')).navigation.next).toBe('2024-01-01');
+  });
+
+  it('submits, locks and approves a month; the next month stays open', async () => {
+    const api = as('employee', b());
+    await log(api, bp, '2023-02-03', 60);
+    await log(api, bp, '2023-02-28', 30); // last day of the month
+    await log(api, bp, '2023-03-01', 45); // next period
+    const res = await api.post<TimesheetViewDto>('timesheets/period/2023-02-10/submit', {
+      templateKey: tplB,
+    });
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.timesheet).toMatchObject({
+      status: 'submitted',
+      periodStart: '2023-02-01',
+      periodEnd: '2023-02-28',
+      totalMinutes: 90,
+      entryCount: 2,
+    });
+    const late = await api.post('time/entries', {
+      projectId: bp,
+      workDate: '2023-02-15',
+      durationMinutes: 5,
+    });
+    await expectErr(late, 409, 'TIMESHEET_PERIOD_LOCKED');
+    expect(
+      (
+        await api.post('time/entries', {
+          projectId: bp,
+          workDate: '2023-03-02',
+          durationMinutes: 5,
+        })
+      ).status,
+    ).toBe(201);
+    expect((await period(api, '2023-03-10')).timesheet.status).toBe('open');
+    const approve = await decide(
+      as('project_manager', b()),
+      res.body.timesheet.approvalRequestId as string,
+      'approve',
+      1,
+    );
+    expect(approve.status, approve.text).toBe(200);
+    expect((await period(api, '2023-02-20')).timesheet.status).toBe('approved');
+    // any date of the frozen month resolves to the stored timesheet, even after a settings change attempt
+    await expectErr(await submit(api, '2023-02-27', tplB), 409, 'TIMESHEET_ALREADY_SUBMITTED');
+  });
+
+  it('the kind cannot change once timesheets were submitted, and the database refuses overlapping periods', async () => {
+    await expectErr(
+      await as('owner', b()).put('timesheets/settings', { period: 'weekly' }),
+      409,
+      'TIMESHEET_PERIOD_IN_USE',
+    );
+    const member = b().memberships.employee.id;
+    await expect(
+      sql(
+        (tx) => tx.$executeRaw`
+          INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, period_kind, status, revision, submitted_at)
+          VALUES (${b().id}::uuid, ${member}::uuid, '2023-02-20'::date, '2023-02-26'::date, 'weekly', 'submitted', 1, now())`,
+        b().id,
+      ),
+    ).rejects.toThrow(/timesheet_period_overlap/);
+    // a period that is neither a Monday week nor a calendar month is refused
+    await expect(
+      sql(
+        (tx) => tx.$executeRaw`
+          INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, period_kind)
+          VALUES (${b().id}::uuid, ${member}::uuid, '2024-05-02'::date, '2024-06-01'::date, 'monthly')`,
+        b().id,
+      ),
+    ).rejects.toThrow(/timesheets_period_shape/);
+  });
+});
+
+describe('the lock trigger guards the timesheet link', () => {
+  it('refuses to link, re-point or release frozen entries from outside the service', async () => {
+    const p = await mkProject();
+    const api = as('employee');
+    const w1 = freshWeek();
+    const w2 = freshWeek();
+    const e1 = await log(api, p.id, addDays(w1, 0), 10);
+    const e2 = await log(api, p.id, addDays(w2, 0), 10);
+    const t1 = (await submit(api, w1)).body.timesheet;
+    // linking an unfrozen entry to a submitted timesheet is allowed only for that owner (it is here), but re-pointing is not
+    await expect(
+      sql(
+        (tx) =>
+          tx.$executeRaw`UPDATE time_entries SET timesheet_id = NULL WHERE id = ${e1.id}::uuid`,
+      ),
+    ).rejects.toThrow(/timesheet_period_locked/);
+    const t2 = (await submit(api, w2)).body.timesheet;
+    await expect(
+      sql(
+        (tx) =>
+          tx.$executeRaw`UPDATE time_entries SET timesheet_id = ${t2.id}::uuid WHERE id = ${e1.id}::uuid`,
+      ),
+    ).rejects.toThrow(/timesheet_period_locked/);
+    // another member's timesheet is not a valid target for this member's entry
+    const pm = as('project_manager');
+    const w3 = freshWeek();
+    await log(pm, p.id, addDays(w3, 0), 10);
+    const t3 = (await submit(pm, w3, tplOwner)).body.timesheet;
+    const loose = await log(api, p.id, addDays(w3, 14), 5);
+    await expect(
+      sql(
+        (tx) =>
+          tx.$executeRaw`UPDATE time_entries SET timesheet_id = ${t3.id}::uuid WHERE id = ${loose.id}::uuid`,
+      ),
+    ).rejects.toThrow(/timesheet_period_locked/);
+    // an approved timesheet keeps its entries linked
+    expect((await decide(as('owner'), t1.approvalRequestId as string, 'approve', 1)).status).toBe(
+      200,
+    );
+    await expect(
+      sql(
+        (tx) =>
+          tx.$executeRaw`UPDATE time_entries SET timesheet_id = NULL WHERE id = ${e1.id}::uuid`,
+      ),
+    ).rejects.toThrow(/timesheet_period_locked/);
+    expect(e2.id).toBeTruthy();
+  });
+});
+
 describe('cross-tenant', () => {
   let resources: MatrixResource[] = [];
   let sheetB = '';
@@ -775,7 +1065,6 @@ describe('cross-tenant', () => {
         method: 'POST',
         body: { reason: 'cross tenant' },
       },
-      { name: 'timesheet review list', orgId: b.id, path: 'timesheets' },
     ];
   });
 

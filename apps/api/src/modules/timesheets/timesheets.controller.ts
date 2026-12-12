@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Res,
   StreamableFile,
@@ -15,7 +16,8 @@ import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import {
   exportQuery,
   listMineQuery,
-  periodStartParam,
+  periodDateParam,
+  settingsBody,
   reopenBody,
   reviewQuery,
   submitBody,
@@ -24,6 +26,7 @@ import {
   type ListMineQuery,
   type ReopenBody,
   type ReviewQuery,
+  type SettingsBody,
   type SubmitBody,
   type WithdrawBody,
 } from './timesheets.schemas.js';
@@ -38,30 +41,45 @@ interface HeaderSetter {
 export class TimesheetsController {
   constructor(private readonly sheets: TimesheetsService) {}
 
+  @Get('settings')
+  @RequireAnyScope(
+    'timesheet.log',
+    'timesheet.submit',
+    'timesheet.read',
+    'timesheet.approve',
+    'admin.settings',
+  )
+  settings(@CurrentActor() actor: Actor) {
+    return this.sheets.getSettings(actor);
+  }
+
+  @Put('settings')
+  @RequireAnyScope('admin.settings')
+  setSettings(@CurrentActor() actor: Actor, @Body(new ZodPipe(settingsBody)) body: SettingsBody) {
+    return this.sheets.setSettings(actor, body.period);
+  }
+
   @Get('mine')
   @RequireAnyScope('timesheet.log', 'timesheet.submit')
   mine(@CurrentActor() actor: Actor, @Query(new ZodPipe(listMineQuery)) q: ListMineQuery) {
     return this.sheets.listMine(actor, q);
   }
 
-  @Get('period/:periodStart')
+  @Get('period/:date')
   @RequireAnyScope('timesheet.log', 'timesheet.submit')
-  period(
-    @CurrentActor() actor: Actor,
-    @Param('periodStart', new ZodPipe(periodStartParam)) periodStart: string,
-  ) {
-    return this.sheets.period(actor, periodStart);
+  period(@CurrentActor() actor: Actor, @Param('date', new ZodPipe(periodDateParam)) date: string) {
+    return this.sheets.period(actor, date);
   }
 
-  @Post('period/:periodStart/submit')
+  @Post('period/:date/submit')
   @HttpCode(200)
   @RequireAnyScope('timesheet.submit')
   submit(
     @CurrentActor() actor: Actor,
-    @Param('periodStart', new ZodPipe(periodStartParam)) periodStart: string,
+    @Param('date', new ZodPipe(periodDateParam)) date: string,
     @Body(new ZodPipe(submitBody)) body: SubmitBody,
   ) {
-    return this.sheets.submit(actor, periodStart, body);
+    return this.sheets.submit(actor, date, body);
   }
 
   @Get('export')

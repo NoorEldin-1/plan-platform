@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { PeriodSetting } from '../../../../../components/timesheets/period-setting';
 import { ReviewList } from '../../../../../components/timesheets/review-list';
 import type { TimesheetStatus } from '../../../../../lib/api/timesheets';
 import { getTimesheetsApi } from '../../../../../lib/api/timesheets.server';
@@ -38,9 +39,15 @@ export default async function TimesheetReviewPage({
   const status = (STATUSES as readonly string[]).includes(sp.status ?? '')
     ? (sp.status as TimesheetStatus)
     : undefined;
-  const result = await load(async () =>
-    (await getTimesheetsApi()).review(status ? { status } : {}),
-  );
+  const canConfigure = hasPermission(p, 'admin.settings');
+  const result = await load(async () => {
+    const api = await getTimesheetsApi();
+    const [list, settings] = await Promise.all([
+      api.review(status ? { status } : {}),
+      canConfigure ? api.getSettings() : Promise.resolve(null),
+    ]);
+    return { list, settings };
+  });
   if (result.kind !== 'ok')
     return (
       <>
@@ -51,7 +58,8 @@ export default async function TimesheetReviewPage({
   return (
     <>
       {head}
-      <ReviewList items={result.data.items} status={status ?? null} />
+      {result.data.settings ? <PeriodSetting current={result.data.settings.period} /> : null}
+      <ReviewList items={result.data.list.items} status={status ?? null} />
     </>
   );
 }
