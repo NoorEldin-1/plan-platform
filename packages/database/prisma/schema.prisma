@@ -1710,3 +1710,56 @@ model KnowledgeDocument {
   @@index([organizationId, departmentId], map: "knowledge_documents_department_idx")
   @@map("knowledge_documents")
 }
+
+/// Time entry (task 3.8): a timer or manual interval of one member. The original capture stays in original_*; corrections
+/// are revisions. `timesheetId` is filled by task 3.9.
+model TimeEntry {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  membershipId            String    @map("membership_id") @db.Uuid
+  projectId               String    @map("project_id") @db.Uuid
+  taskId                  String?   @map("task_id") @db.Uuid
+  source                  String
+  status                  String
+  startedAt               DateTime? @map("started_at") @db.Timestamptz(3)
+  endedAt                 DateTime? @map("ended_at") @db.Timestamptz(3)
+  durationMinutes         Int?      @map("duration_minutes")
+  workDate                DateTime  @map("work_date") @db.Date
+  timeZone                String    @map("time_zone")
+  note                    String?
+  needsReview             Boolean   @default(false) @map("needs_review")
+  originalStartedAt       DateTime? @map("original_started_at") @db.Timestamptz(3)
+  originalEndedAt         DateTime? @map("original_ended_at") @db.Timestamptz(3)
+  originalDurationMinutes Int?      @map("original_duration_minutes")
+  timesheetId             String?   @map("timesheet_id") @db.Uuid
+  revision                Int       @default(1)
+  version                 Int       @default(1)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, membershipId, startedAt])
+  @@index([organizationId, membershipId, workDate])
+  @@index([organizationId, taskId])
+  @@index([organizationId, timesheetId])
+  @@map("time_entries")
+}
+
+/// Append-only history of a time entry: the capture, each correction (with reason) and the void.
+model TimeEntryRevision {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  entryId           String   @map("entry_id") @db.Uuid
+  revision          Int
+  kind              String
+  before            Json?
+  after             Json
+  reason            String?
+  actorMembershipId String   @map("actor_membership_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([entryId, revision], map: "time_entry_revisions_entry_revision_key")
+  @@index([organizationId, entryId])
+  @@map("time_entry_revisions")
+}

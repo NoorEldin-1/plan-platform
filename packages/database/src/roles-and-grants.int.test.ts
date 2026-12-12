@@ -384,6 +384,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       key_result_check_ins: 'SI--',
       knowledge_folders: 'SIUD',
       knowledge_documents: 'SIU-',
+      time_entries: 'SIU-',
+      time_entry_revisions: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -470,6 +472,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       key_result_check_ins: '----',
       knowledge_folders: '----',
       knowledge_documents: '----',
+      time_entries: '----',
+      time_entry_revisions: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -542,6 +546,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_task_states_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_submission_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_submission_item_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_time_entry_guard', app: false, worker: false, public_: false },
     ]);
   });
 

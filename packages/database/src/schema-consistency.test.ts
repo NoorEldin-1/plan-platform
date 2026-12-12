@@ -91,6 +91,8 @@ describe('schema/migration consistency', () => {
         'key_result_check_ins',
         'knowledge_folders',
         'knowledge_documents',
+        'time_entries',
+        'time_entry_revisions',
         'users',
         'workspaces',
       ].sort(),

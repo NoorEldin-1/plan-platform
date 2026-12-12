@@ -671,6 +671,48 @@ erDiagram
   }
 ```
 
+## Time tracking (3.8)
+
+```mermaid
+erDiagram
+  time_entries {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    uuid project_id
+    uuid task_id "nullable"
+    text source
+    text status
+    timestamptz started_at "nullable"
+    timestamptz ended_at "nullable"
+    int duration_minutes "nullable"
+    date work_date
+    text time_zone
+    text note "nullable"
+    boolean needs_review
+    timestamptz original_started_at "nullable"
+    timestamptz original_ended_at "nullable"
+    int original_duration_minutes "nullable"
+    uuid timesheet_id "nullable"
+    int revision
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  time_entry_revisions {
+    uuid id PK
+    uuid organization_id
+    uuid entry_id
+    int revision
+    text kind
+    jsonb before "nullable"
+    jsonb after
+    text reason "nullable"
+    uuid actor_membership_id
+    timestamptz created_at
+  }
+```
+
 ## Planning: sprints, risks, change requests, budget, saved views (2.5, 2.6)
 
 ```mermaid
