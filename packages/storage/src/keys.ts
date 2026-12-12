@@ -15,3 +15,7 @@ export const incomingKey = (organizationId: string, fileId: string): string =>
 
 export const finalKey = (organizationId: string, fileId: string): string =>
   `files/${assertUuid(organizationId, 'organizationId')}/${assertUuid(fileId, 'fileId')}`;
+
+/** A generated report export (task 3.12). Written by the worker; served only through a short-lived signed URL. */
+export const exportKey = (organizationId: string, exportJobId: string): string =>
+  `exports/${assertUuid(organizationId, 'organizationId')}/${assertUuid(exportJobId, 'exportJobId')}`;

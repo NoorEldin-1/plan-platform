@@ -107,6 +107,10 @@ const SECTIONS = [
     ],
   ],
   ['Client portal (3.11)', ['ClientAccessGrant', 'ClientShare', 'ClientShareRecipient']],
+  [
+    'Reports and exports (3.12)',
+    ['ExportJob', 'ReportSchedule', 'ReportScheduleRecipient', 'ReportScheduleRun'],
+  ],
 ];
 
 const SCALAR = {

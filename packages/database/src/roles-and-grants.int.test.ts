@@ -402,6 +402,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       client_access_grants: 'SIU-',
       client_shares: 'SIU-',
       client_share_recipients: 'SI--',
+      export_jobs: 'SI--',
+      report_schedules: 'SIU-',
+      report_schedule_recipients: 'SI-D',
+      report_schedule_runs: 'S---',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -506,6 +510,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       client_access_grants: '----',
       client_shares: '----',
       client_share_recipients: '----',
+      export_jobs: 'SIU-',
+      report_schedules: 'S---',
+      report_schedule_recipients: 'S---',
+      report_schedule_runs: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -532,9 +540,16 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     expect(cols('approval_requests', 'u')).toEqual(['updated_at', 'version']);
     expect(cols('approval_request_steps', 'u')).toEqual(['escalated_at', 'reminded_at']);
     expect(cols('memberships', 's')).toEqual(
-      ['department_id', 'id', 'organization_id', 'reports_to_membership_id', 'status'].sort(),
+      [
+        'department_id',
+        'id',
+        'organization_id',
+        'reports_to_membership_id',
+        'status',
+        'user_id',
+      ].sort(),
     );
-    expect(cols('roles', 's')).toEqual(['id', 'key', 'organization_id']);
+    expect(cols('roles', 's')).toEqual(['id', 'is_system', 'key', 'name', 'organization_id']);
     expect(cols('membership_role_grants', 's')).toEqual(
       [
         'id',
@@ -588,6 +603,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },

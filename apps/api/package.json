@@ -36,6 +36,7 @@
     "@plan/database": "workspace:^",
     "@plan/notifications": "workspace:^",
     "@plan/permissions": "workspace:^",
+    "@plan/reports": "workspace:^",
     "@plan/social-connectors": "workspace:^",
     "@plan/storage": "workspace:^",
     "@plan/validation": "workspace:^",

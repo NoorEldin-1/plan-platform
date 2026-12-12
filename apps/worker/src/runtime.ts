@@ -25,6 +25,7 @@ import {
 } from './handlers/index.js';
 import { createLogger, describeError, type Logger } from './logger.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
+import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import { OutboxDispatcher } from './outbox/dispatcher.js';
 import { createOutboxProcessor } from './outbox/processor.js';
 import { createPrismaOutboxStore } from './outbox/store.js';
@@ -39,6 +40,8 @@ export interface WorkerRuntime {
   readonly dispatcher: OutboxDispatcher;
   /** Fires due approval reminders and escalations. */
   readonly approvalTimers: ApprovalTimerJob;
+  /** Runs due scheduled reports (re-checking every recipient's access). */
+  readonly reportSchedules: ReportSchedulesJob;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Graceful stop: no new claims, in-flight jobs finish (bounded), connections closed. Idempotent. */
@@ -129,6 +132,10 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       }),
     );
   if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
+  // Report exports are written to the same object store as attachments. Without one the request is still accepted by
+  // the API (503) or, for events already queued, retried until the store is configured.
+  if (deps.files)
+    registry.register(createExportJobHandler({ db, store: deps.files.store, logger }));
   else
     logger.warn(
       'file scanning is not configured (no S3_ENDPOINT): the API refuses uploads in this setup',
@@ -161,6 +168,15 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       batchSize: config.approvalTimersBatchSize,
     },
   });
+  const reportSchedules = new ReportSchedulesJob({
+    db,
+    store: deps.files?.store,
+    logger,
+    options: {
+      intervalMs: config.reportSchedulesIntervalMs,
+      batchSize: config.reportSchedulesBatchSize,
+    },
+  });
   const dispatcher = new OutboxDispatcher({
     store,
     sink: outboxQueue,
@@ -186,6 +202,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   if (deps.autoStart !== false) {
     dispatcher.start();
     approvalTimers.start();
+    reportSchedules.start();
   }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
@@ -225,6 +242,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   return {
     dispatcher,
     approvalTimers,
+    reportSchedules,
     registry,
     checks,
     stop() {
@@ -239,6 +257,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         };
         await step('dispatcher', () => dispatcher.stop());
         await step('approval-timers', () => approvalTimers.stop());
+        await step('report-schedules', () => reportSchedules.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');

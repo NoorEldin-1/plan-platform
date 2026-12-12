@@ -14,7 +14,7 @@ export {
   StorageConfigError,
   StorageError,
 } from './errors.js';
-export { finalKey, incomingKey } from './keys.js';
+export { exportKey, finalKey, incomingKey } from './keys.js';
 export {
   SUPPORTED_MIME_TYPES,
   bytesMatchMime,

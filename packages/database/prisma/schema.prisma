@@ -1967,6 +1967,90 @@ model ContentVersion {
   @@unique([organizationId, id])
   @@unique([organizationId, postId, versionNo])
   @@map("content_versions")
+// Task 3.12: reports and exports.
+/// One asynchronous export (spec: export_jobs). The file is in the object store under `storageKey`; access is
+/// re-checked on every download against the scope recorded here.
+model ExportJob {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  requestedByMembershipId String    @map("requested_by_membership_id") @db.Uuid
+  reportType              String    @map("report_type")
+  format                  String
+  params                  Json
+  status                  String    @default("queued")
+  scopeProjectIds         String[]  @default([]) @map("scope_project_ids") @db.Uuid
+  rowCount                Int?      @map("row_count")
+  sizeBytes               BigInt?   @map("size_bytes")
+  sha256                  String?
+  storageKey              String?   @map("storage_key")
+  fileName                String?   @map("file_name")
+  errorCode               String?   @map("error_code")
+  scheduleId              String?   @map("schedule_id") @db.Uuid
+  attempts                Int       @default(0)
+  requestedAt             DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3)
+  startedAt               DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt             DateTime? @map("completed_at") @db.Timestamptz(3)
+  expiresAt               DateTime? @map("expires_at") @db.Timestamptz(3)
+  version                 Int       @default(1)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, requestedByMembershipId, requestedAt(sort: Desc)], map: "export_jobs_requester_idx")
+  @@map("export_jobs")
+}
+
+/// A scheduled report: the period is relative ("last_7_days") and resolved at each run in the tenant's time zone.
+model ReportSchedule {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  ownerMembershipId String    @map("owner_membership_id") @db.Uuid
+  name              String
+  reportType        String    @map("report_type")
+  params            Json
+  cadence           String
+  hour              Int       @default(8) @db.SmallInt
+  weekday           Int?      @db.SmallInt
+  dayOfMonth        Int?      @map("day_of_month") @db.SmallInt
+  active            Boolean   @default(true)
+  nextRunAt         DateTime  @map("next_run_at") @db.Timestamptz(3)
+  lastRunAt         DateTime? @map("last_run_at") @db.Timestamptz(3)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, ownerMembershipId])
+  @@map("report_schedules")
+}
+
+model ReportScheduleRecipient {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  scheduleId     String   @map("schedule_id") @db.Uuid
+  membershipId   String   @map("membership_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([scheduleId, membershipId], map: "report_schedule_recipients_key")
+  @@index([organizationId, scheduleId], map: "report_schedule_recipients_org_idx")
+  @@map("report_schedule_recipients")
+}
+
+/// What each scheduled run did for each recipient (delivered, denied because access was lost, or failed).
+model ReportScheduleRun {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  scheduleId            String   @map("schedule_id") @db.Uuid
+  recipientMembershipId String   @map("recipient_membership_id") @db.Uuid
+  runAt                 DateTime @map("run_at") @db.Timestamptz(3)
+  outcome               String
+  reason                String?
+  exportJobId           String?  @map("export_job_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([scheduleId, runAt, recipientMembershipId], map: "report_schedule_runs_key")
+  @@index([organizationId, scheduleId, runAt(sort: Desc)], map: "report_schedule_runs_org_idx")
+  @@map("report_schedule_runs")
 }
 
 /// Weekly timesheet of one member (task 3.9). Submitting freezes the covered time entries and opens an approval request
