@@ -117,6 +117,10 @@ const SECTIONS = [
     'Capacity and workload (3.10)',
     ['WorkSchedule', 'ScheduleAssignment', 'Holiday', 'LeaveEntry', 'Allocation'],
   ],
+  [
+    'Studio: scheduling and publishing jobs (3.6)',
+    ['PublishingSchedule', 'PublishingJob', 'PublishingJobEvent'],
+  ],
 ];
 
 const SCALAR = {

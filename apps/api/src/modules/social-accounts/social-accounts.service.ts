@@ -30,10 +30,11 @@ import { authorize } from '../organizations/authz.js';
 import { conflict, notFound, staleVersion, unprocessable } from '../organizations/errors.js';
 import { SOCIAL_RUNTIME, type SocialRuntime } from './social-accounts.config.js';
 import {
-  PgAccountLock,
   accessAad,
+  accountLock,
   refreshAad,
   verifierAad,
+  type PgAccountLock,
   type TenantCtx,
 } from './social-accounts.tokens.js';
 import type {
@@ -153,7 +154,7 @@ export class SocialAccountsService {
   }
 
   lockFor(ctx: TenantCtx): PgAccountLock {
-    return new PgAccountLock(this.db, ctx, this.requireRuntime().keyring);
+    return accountLock(this.db, ctx, this.requireRuntime().keyring);
   }
 
   // ---- read ---------------------------------------------------------------------------------------
@@ -550,10 +551,13 @@ export class SocialAccountsService {
       const adapter = runtime.adapters.get(current.provider as ProviderId);
       const held = adapter ? await store.load().catch(() => undefined) : undefined;
       if (adapter && held) {
-        for (const token of [held.accessToken, held.refreshToken]) {
-          if (!token) continue;
-          await adapter.revoke(token).catch(() => undefined); // local disconnect never depends on the provider
-        }
+        // Both revokes run in PARALLEL: each is capped at MAX_PROVIDER_TIMEOUT_MS, so together they still end well
+        // inside the account lease (sequential calls could take twice that). Local disconnect never depends on them.
+        await Promise.allSettled(
+          [held.accessToken, held.refreshToken]
+            .filter((t): t is string => Boolean(t))
+            .map((token) => adapter.revoke(token)),
+        );
       }
       return this.run(actor, async (tx) => {
         const row = await tx.socialAccount.findFirst({

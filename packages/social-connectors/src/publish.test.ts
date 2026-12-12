@@ -314,3 +314,94 @@ describe('claim lease (crash after claim)', () => {
     expect(r.calls.publish).toBe(1);
   });
 });
+
+describe('fenced writes (a late worker never overwrites a newer state)', () => {
+  /** A provider call that only answers when released, so the test can act while the send is in flight. */
+  function slowRig() {
+    const r = rig([]);
+    let release: (o: PublishOutcome) => void = () => undefined;
+    (r.deps.adapter as { publish: unknown }).publish = () =>
+      new Promise<PublishOutcome>((resolve) => {
+        release = resolve;
+      });
+    return { ...r, release: (o: PublishOutcome) => release(o) };
+  }
+  const tick = () => new Promise((res) => setTimeout(res, 0));
+
+  it('a send that outlived its lease does not overwrite reconciliation_required: it reports superseded', async () => {
+    const r = slowRig();
+    const sending = publishIdempotent(r.deps, account, req);
+    await tick();
+    r.advance(10 * 60_000);
+    await r.store.expireLease('a1', 'k1', new Date(NOW.getTime() + 10 * 60_000), 5 * 60_000);
+    r.release({ status: 'transient_failure', code: 'x' });
+    const out = await sending;
+    expect(out).toMatchObject({
+      kind: 'superseded',
+      record: { status: 'reconciliation_required', lastErrorCode: 'lease_expired' },
+    });
+    expect((await r.store.get('a1', 'k1'))?.status).toBe('reconciliation_required');
+  });
+
+  it('a manual resolution made after the lease expired survives the late write', async () => {
+    const r = slowRig();
+    const sending = publishIdempotent(r.deps, account, req);
+    await tick();
+    r.advance(10 * 60_000);
+    const resolved = await resolveManually(
+      r.store,
+      'a1',
+      'k1',
+      { outcome: 'published', providerPostId: 'seen-by-a-person' },
+      () => new Date(NOW.getTime() + 10 * 60_000),
+    );
+    expect(resolved?.status).toBe('published');
+    r.release({ status: 'uncertain' });
+    expect((await sending).kind).toBe('superseded');
+    expect(await r.store.get('a1', 'k1')).toMatchObject({
+      status: 'published',
+      providerPostId: 'seen-by-a-person',
+      lastErrorCode: 'manually_resolved',
+    });
+  });
+
+  it('a reclaim gives the new send a new fence: the previous claim can no longer write', async () => {
+    const store = new InMemoryAttemptStore();
+    const first = await store.claim('a1', 'k', 'h', NOW);
+    await store.update(
+      'a1',
+      'k',
+      { status: 'retryable', retryAfter: NOW },
+      { status: 'in_flight', claimedAt: first.record.claimedAt! },
+    );
+    const later = new Date(NOW.getTime() + 1000);
+    const second = await store.claim('a1', 'k', 'h', later);
+    expect(second.claimed).toBe(true);
+    await expect(
+      store.update(
+        'a1',
+        'k',
+        { status: 'failed' },
+        { status: 'in_flight', claimedAt: first.record.claimedAt! },
+      ),
+    ).rejects.toThrow(/changed since it was claimed/);
+    expect((await store.get('a1', 'k'))?.status).toBe('in_flight');
+  });
+
+  it('reconcile passes the sent text (also an empty caption) and the claim time to the provider lookup', async () => {
+    const r = rig([{ status: 'uncertain' }], [{ status: 'published', metricsLinkPending: true }]);
+    const seen: unknown[] = [];
+    const orig = r.deps.adapter.reconcile.bind(r.deps.adapter);
+    (r.deps.adapter as { reconcile: unknown }).reconcile = (t: string, input: unknown) => {
+      seen.push(input);
+      return orig(t, input as never);
+    };
+    await publishIdempotent(r.deps, account, { ...req, text: '' });
+    const out = await reconcileAttempt(r.deps, 'a1', 'k1', { text: '' });
+    expect(seen[0]).toMatchObject({ idempotencyKey: 'k1', text: '', attemptedAt: NOW });
+    expect(out).toMatchObject({
+      kind: 'published',
+      record: { status: 'published', lastErrorCode: 'metrics_link_pending' },
+    });
+  });
+});

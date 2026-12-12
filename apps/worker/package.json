@@ -27,6 +27,7 @@
     "@plan/notifications": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/reports": "workspace:^",
+    "@plan/social-connectors": "workspace:^",
     "@plan/storage": "workspace:^",
     "@plan/workflow-engine": "workspace:^",
     "bullmq": "^6.7.13",

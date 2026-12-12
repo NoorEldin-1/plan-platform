@@ -1,0 +1,773 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { withSystem, withTenant } from '@plan/database';
+import { expectForbidden, expectNotFound, expectUnauthorized } from '@plan/testing';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import type { PostDetailDto } from '../content/posts.service.js';
+import { PostsService } from '../content/posts.service.js';
+import type { Actor } from '../organizations/actor.js';
+import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
+import type { JobDetailDto, JobDto, ScheduleDto } from './publishing.service.js';
+
+// Task 3.6: the scheduling API against the real module stack and PostgreSQL (RLS, grants, partial unique indexes,
+// the settle function). The worker side (claim, send, retry, reconcile, recovery) is exercised end to end with the
+// mock provider in tests/acceptance/content-publishing.acceptance.test.ts.
+
+let h: OrgAccessHarness;
+let posts: PostsService;
+beforeAll(async () => {
+  h = await bootOrgAccess(inject('infra'));
+  posts = h.app.get(PostsService, { strict: false });
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+const k = makeKit(() => h);
+const { as, expectErr, audit, outbox } = k;
+const A = (): string => h.fx.orgA.id;
+const mm = () => as('marketing_manager');
+const pub = () => as('publisher');
+let seq = 0;
+const uniq = (): string => `${Date.now()}-${++seq}`;
+
+/** The current UTC minute as a local wall time (due immediately once scheduled). */
+const nowLocal = (offsetMin = 0): string =>
+  new Date(Date.now() + offsetMin * 60_000).toISOString().slice(0, 16);
+const futureLocal = (days = 30): string => nowLocal(days * 24 * 60);
+
+async function mkBrand(timezone = 'UTC', org = h.fx.orgA): Promise<string> {
+  const api = as('marketing_manager', org);
+  const res = await api.post<{ id: string }>('brands', { name: `Pub brand ${uniq()}`, timezone });
+  expect(res.status, res.text).toBe(201);
+  // the publisher works on this brand
+  const m = await api.post(`brands/${res.body.id}/members`, {
+    membershipId: org.memberships.publisher.id,
+  });
+  expect(m.status, m.text).toBe(201);
+  return res.body.id;
+}
+
+async function mkAccount(brandId: string, org = h.fx.orgA, over: Record<string, unknown> = {}) {
+  const row = await withTenant(
+    org.id,
+    org.users.owner.id,
+    (tx) =>
+      tx.socialAccount.create({
+        data: {
+          organizationId: org.id,
+          provider: 'mock',
+          accountType: 'test',
+          providerAccountId: `acct-${randomUUID()}`,
+          displayName: 'Mock account',
+          testMode: true,
+          brandId,
+          connectedByMembershipId: org.memberships.owner.id,
+          ...over,
+        },
+      }),
+    { db: h.db },
+  );
+  return row.id;
+}
+
+const actorOf = (role: 'owner', org = h.fx.orgA): Actor => ({
+  userId: org.users[role].id,
+  organizationId: org.id,
+  membershipId: org.memberships[role].id,
+  principal: undefined as never,
+});
+
+/** A post approved like the approval engine of 3.3 does, with `n` target accounts. */
+async function approvedPost(n = 2, tz = 'UTC', org = h.fx.orgA) {
+  const brandId = await mkBrand(tz, org);
+  const accounts: string[] = [];
+  for (let i = 0; i < n; i++) accounts.push(await mkAccount(brandId, org));
+  const api = as('marketing_manager', org);
+  const created = await api.post<PostDetailDto>('content/posts', {
+    brandId,
+    title: `Post ${uniq()}`,
+    caption: 'Hello world',
+    variants: accounts.map((socialAccountId) => ({ socialAccountId })),
+  });
+  expect(created.status, created.text).toBe(201);
+  const sub = await api.post<PostDetailDto>(`content/posts/${created.body.id}/submit`, {});
+  expect(sub.status, sub.text).toBe(200);
+  const actor = actorOf('owner', org);
+  await withTenant(
+    org.id,
+    actor.userId,
+    (tx) =>
+      posts.engineTransition(tx, actor, created.body.id, 'approved', 'approval', {
+        versionId: sub.body.currentVersionId as string,
+      }),
+    { db: h.db },
+  );
+  const post = (await api.get<PostDetailDto>(`content/posts/${created.body.id}`)).body;
+  expect(post.status).toBe('approved');
+  return { brandId, accounts, post };
+}
+
+const scheduleBody = (post: PostDetailDto, over: Record<string, unknown> = {}) => ({
+  versionId: post.approvedVersionId,
+  expectedRevision: post.revision,
+  localTime: futureLocal(),
+  ...over,
+});
+
+async function schedule(post: PostDetailDto, over: Record<string, unknown> = {}, api = pub()) {
+  const res = await api.post<ScheduleDto>(
+    `publishing/posts/${post.id}/schedules`,
+    scheduleBody(post, over),
+  );
+  expect(res.status, res.text).toBe(201);
+  return res.body;
+}
+
+const postStatus = async (id: string): Promise<string> =>
+  (await mm().get<PostDetailDto>(`content/posts/${id}`)).body.status;
+
+/** Fixture-only: a job state the worker would produce (the worker itself runs in the acceptance suite). */
+async function forceJob(jobId: string, data: string): Promise<void> {
+  await withSystem(
+    (tx) => tx.$executeRawUnsafe(`UPDATE publishing_jobs SET ${data} WHERE id = '${jobId}'`),
+    {
+      db: h.systemDb,
+      context: { orgId: A() },
+    },
+  );
+}
+
+describe('401 / 400 / 403 / 404', () => {
+  it.each([
+    ['POST', `publishing/posts/${uuid0}/schedules`],
+    ['GET', 'publishing/schedules'],
+    ['GET', `publishing/schedules/${uuid0}`],
+    ['POST', `publishing/schedules/${uuid0}/cancel`],
+    ['POST', `publishing/schedules/${uuid0}/reschedule`],
+    ['GET', 'publishing/jobs'],
+    ['GET', `publishing/jobs/${uuid0}`],
+    ['POST', `publishing/jobs/${uuid0}/cancel`],
+    ['POST', `publishing/jobs/${uuid0}/retry`],
+    ['POST', `publishing/jobs/${uuid0}/lookup`],
+    ['POST', `publishing/jobs/${uuid0}/resolve`],
+  ])('%s /%s without a token is 401', async (method, path) => {
+    expectUnauthorized(
+      await h.api.anonymous(A()).request(method, path, { body: method === 'GET' ? undefined : {} }),
+    );
+  });
+
+  it('malformed ids are 400, unknown ids 404', async () => {
+    const p = pub();
+    await expectErr(await p.get('publishing/jobs/nope'), 400, 'INVALID_ID');
+    await expectErr(await p.get('publishing/schedules/nope'), 400, 'INVALID_ID');
+    await expectErr(await p.get(`publishing/jobs/${uuid0}`), 404, 'NOT_FOUND');
+    await expectErr(await p.get(`publishing/schedules/${uuid0}`), 404, 'NOT_FOUND');
+    await expectErr(
+      await p.post(`publishing/posts/${uuid0}/schedules`, {
+        versionId: uuid0,
+        expectedRevision: 1,
+        localTime: futureLocal(),
+      }),
+      404,
+      'NOT_FOUND',
+    );
+    for (const action of ['cancel', 'retry', 'lookup']) {
+      await expectErr(
+        await p.post(`publishing/jobs/${uuid0}/${action}`, { expectedVersion: 1 }),
+        404,
+        'NOT_FOUND',
+      );
+    }
+    await expectErr(
+      await p.post(`publishing/jobs/${uuid0}/resolve`, {
+        expectedVersion: 1,
+        outcome: 'not_published',
+      }),
+      404,
+      'NOT_FOUND',
+    );
+  });
+
+  it('validates bodies strictly', async () => {
+    const { post } = await approvedPost(1);
+    const p = pub();
+    const url = `publishing/posts/${post.id}/schedules`;
+    for (const bad of [
+      {},
+      scheduleBody(post, { localTime: '2027-01-01 10:00' }),
+      scheduleBody(post, { localTime: '2027-01-01T10:00:00Z' }),
+      scheduleBody(post, { timeZone: '+02:00' }),
+      scheduleBody(post, { timeZone: 'EST' }),
+      scheduleBody(post, { disambiguation: 'first' }),
+      scheduleBody(post, { accountIds: [] }),
+      scheduleBody(post, { extra: true }),
+    ]) {
+      await expectErr(await p.post(url, bad), 422, 'VALIDATION_FAILED');
+    }
+    await expectErr(
+      await p.post(`publishing/jobs/${uuid0}/resolve`, {
+        expectedVersion: 1,
+        outcome: 'published',
+      }),
+      422,
+      'VALIDATION_FAILED',
+    );
+    await expectErr(await p.get('publishing/jobs?limit=0'), 422, 'VALIDATION_FAILED');
+    await expectErr(await p.get('publishing/jobs?status=bogus'), 422, 'VALIDATION_FAILED');
+  });
+
+  it('only schedulers schedule and cancel; only publishers retry, look up and resolve', async () => {
+    const { post } = await approvedPost(1);
+    // marketing manager: content and brands, but no social.schedule / social.publish
+    expectForbidden(await mm().post(`publishing/posts/${post.id}/schedules`, scheduleBody(post)));
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    expect(job.actions).toEqual({
+      canCancel: true,
+      canRetry: false,
+      canResolve: false,
+      canLookup: false,
+    });
+    expectForbidden(await mm().post(`publishing/schedules/${s.id}/cancel`, { expectedVersion: 1 }));
+    expectForbidden(await mm().post(`publishing/jobs/${job.id}/retry`, { expectedVersion: 1 }));
+    expectForbidden(
+      await mm().post(`publishing/jobs/${job.id}/resolve`, {
+        expectedVersion: 1,
+        outcome: 'not_published',
+      }),
+    );
+    // an employee cannot even read the queue
+    expectForbidden(await as('employee').get('publishing/jobs'));
+    // the marketing manager reads it (social.read; sees every brand)
+    const list = await mm().get<{ items: JobDto[] }>(`publishing/jobs?postId=${post.id}`);
+    expect(list.status).toBe(200);
+    expect(list.body.items[0]?.actions.canCancel).toBe(false);
+  });
+
+  it('a brand the member cannot see is a 404 (no existence oracle)', async () => {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    // the creator role reads content but is not a member of this brand
+    const c = as('creator_designer');
+    await expectErr(await c.get(`publishing/jobs/${s.jobs[0]?.id}`), 404, 'NOT_FOUND');
+    await expectErr(await c.get(`publishing/schedules/${s.id}`), 404, 'NOT_FOUND');
+    const list = await c.get<{ items: JobDto[] }>(`publishing/jobs?postId=${post.id}`);
+    expect(list.body.items).toEqual([]);
+  });
+});
+
+describe('scheduling the approved version', () => {
+  it('creates one schedule and one job per target, binds them to the revision and version, and moves the post to scheduled', async () => {
+    const { post, accounts, brandId } = await approvedPost(2, 'Africa/Cairo');
+    const s = await schedule(post, { localTime: '2027-07-01T09:30' });
+    expect(s).toMatchObject({
+      postId: post.id,
+      brandId,
+      revision: post.revision,
+      versionId: post.approvedVersionId,
+      status: 'active',
+      timeZone: 'Africa/Cairo', // the brand zone by default
+      localTime: '2027-07-01T09:30',
+      testMode: true,
+    });
+    // Cairo observes summer time in July 2027 (+03:00)
+    expect(s.utcOffset).toBe('+03:00');
+    expect(s.scheduledAt).toBe('2027-07-01T06:30:00.000Z');
+    expect(s.jobs.map((j) => j.socialAccountId).sort()).toEqual([...accounts].sort());
+    for (const j of s.jobs) {
+      expect(j).toMatchObject({
+        status: 'scheduled',
+        runAt: '2027-07-01T06:30:00.000Z',
+        revision: post.revision,
+        versionId: post.approvedVersionId,
+        testMode: true,
+        attemptCount: 0,
+      });
+    }
+    expect(await postStatus(post.id)).toBe('scheduled');
+    expect(await audit(A(), 'publishing.schedule.create')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ resourceId: s.id })]),
+    );
+    const detail = await pub().get<JobDetailDto>(`publishing/jobs/${s.jobs[0]?.id}`);
+    expect(detail.body.events.map((e) => e.kind)).toEqual(['scheduled']);
+    expect(detail.body.attempt).toBeNull();
+  });
+
+  it('a subset of targets, then the rest later; the same target twice is a duplicate (409)', async () => {
+    const { post, accounts } = await approvedPost(2);
+    const first = await schedule(post, { accountIds: [accounts[0]] });
+    expect(first.jobs).toHaveLength(1);
+    // the post is now scheduled: more targets can still be added
+    const second = await schedule(post, { accountIds: [accounts[1]] });
+    expect(second.jobs).toHaveLength(1);
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { accountIds: [accounts[0]] }),
+      ),
+      409,
+      'PUBLISHING_DUPLICATE_TARGET',
+    );
+    // concurrent duplicates: exactly one wins
+    const { post: p2 } = await approvedPost(1);
+    const results = await Promise.all(
+      [0, 1, 2].map(() => pub().post(`publishing/posts/${p2.id}/schedules`, scheduleBody(p2))),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    const jobs = await pub().get<{ items: JobDto[]; total: number }>(
+      `publishing/jobs?postId=${p2.id}`,
+    );
+    expect(jobs.body.total).toBe(1);
+  });
+
+  it('the publisher must confirm the exact approved version and revision', async () => {
+    const { post } = await approvedPost(1);
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { versionId: uuid0 }),
+      ),
+      409,
+      'CONTENT_VERSION_STALE',
+    );
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { expectedRevision: post.revision + 1 }),
+      ),
+      409,
+      'CONTENT_VERSION_STALE',
+    );
+  });
+
+  it('a post that is not approved cannot be scheduled', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const draft = await mm().post<PostDetailDto>('content/posts', {
+      brandId,
+      title: 'Draft',
+      caption: 'x',
+      variants: [{ socialAccountId: acct }],
+    });
+    await expectErr(
+      await pub().post(`publishing/posts/${draft.body.id}/schedules`, {
+        versionId: uuid0,
+        expectedRevision: 1,
+        localTime: futureLocal(),
+      }),
+      409,
+      'PUBLISHING_POST_NOT_SCHEDULABLE',
+    );
+  });
+
+  it('every target must be a channel of the version, connected, on the brand and verified', async () => {
+    const { post, accounts, brandId } = await approvedPost(2);
+    const stranger = await mkAccount(brandId);
+    const e1 = await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { accountIds: [stranger] }),
+      ),
+      422,
+      'PUBLISHING_TARGET_NOT_IN_VERSION',
+    );
+    expect(e1.details).toMatchObject({ accountIds: [stranger] });
+    // account problems are reported per account
+    await withTenant(
+      A(),
+      h.fx.orgA.users.owner.id,
+      async (tx) => {
+        await tx.socialAccount.update({
+          where: { id: accounts[0] },
+          data: { status: 'reauthorization_required' },
+        });
+        await tx.socialAccount.update({ where: { id: accounts[1] }, data: { brandId: null } });
+      },
+      { db: h.db },
+    );
+    const e2 = await expectErr(
+      await pub().post(`publishing/posts/${post.id}/schedules`, scheduleBody(post)),
+      422,
+      'PUBLISHING_TARGET_NOT_READY',
+    );
+    expect((e2.details as { problems: unknown[] }).problems).toEqual(
+      expect.arrayContaining([
+        { accountId: accounts[0], reason: 'reauthorization_required' },
+        { accountId: accounts[1], reason: 'brand_mismatch' },
+      ]),
+    );
+    expect(await postStatus(post.id)).toBe('approved');
+  });
+});
+
+describe('daylight saving: explicit rules over HTTP', () => {
+  it('a nonexistent local time is rejected and the next valid one is named', async () => {
+    const { post } = await approvedPost(1, 'America/New_York');
+    const e = await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { localTime: '2027-03-14T02:30' }),
+      ),
+      422,
+      'SCHEDULE_TIME_NONEXISTENT',
+    );
+    expect(e.details).toMatchObject({
+      timeZone: 'America/New_York',
+      nextValidLocalTime: '2027-03-14T03:00',
+    });
+    // a disambiguation does not rescue it
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { localTime: '2027-03-14T02:30', disambiguation: 'later' }),
+      ),
+      422,
+      'SCHEDULE_TIME_NONEXISTENT',
+    );
+    expect(await postStatus(post.id)).toBe('approved');
+  });
+
+  it('an ambiguous local time asks for the intended offset, then stores the chosen instant', async () => {
+    const { post } = await approvedPost(1, 'America/New_York');
+    const e = await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { localTime: '2027-11-07T01:30' }),
+      ),
+      422,
+      'SCHEDULE_TIME_AMBIGUOUS',
+    );
+    expect(e.details).toMatchObject({
+      field: 'disambiguation',
+      options: [
+        { disambiguation: 'earlier', utc: '2027-11-07T05:30:00.000Z', utcOffset: '-04:00' },
+        { disambiguation: 'later', utc: '2027-11-07T06:30:00.000Z', utcOffset: '-05:00' },
+      ],
+    });
+    const s = await schedule(post, { localTime: '2027-11-07T01:30', disambiguation: 'later' });
+    expect(s).toMatchObject({
+      scheduledAt: '2027-11-07T06:30:00.000Z',
+      utcOffset: '-05:00',
+      localTime: '2027-11-07T01:30',
+      timeZone: 'America/New_York',
+    });
+  });
+
+  it('an explicit zone overrides the brand zone; a time in the past is refused', async () => {
+    const { post } = await approvedPost(1, 'UTC');
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(post, { localTime: '2020-01-01T10:00' }),
+      ),
+      422,
+      'SCHEDULE_TIME_IN_PAST',
+    );
+    const s = await schedule(post, { localTime: '2027-01-15T10:00', timeZone: 'asia/tokyo' });
+    expect(s).toMatchObject({ timeZone: 'Asia/Tokyo', scheduledAt: '2027-01-15T01:00:00.000Z' });
+  });
+});
+
+describe('cancel and reschedule (locked, pending work only)', () => {
+  it('reschedule moves the schedule and its pending jobs; a stale version is 409', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    await expectErr(
+      await pub().post(`publishing/schedules/${s.id}/reschedule`, {
+        expectedVersion: s.version + 1,
+        localTime: '2027-09-01T08:00',
+      }),
+      409,
+      'STALE_VERSION',
+    );
+    const r = await pub().post<ScheduleDto>(`publishing/schedules/${s.id}/reschedule`, {
+      expectedVersion: s.version,
+      localTime: '2027-09-01T08:00',
+      timeZone: 'Europe/London',
+    });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({
+      scheduledAt: '2027-09-01T07:00:00.000Z',
+      timeZone: 'Europe/London',
+      utcOffset: '+01:00',
+    });
+    expect(r.body.jobs.every((j) => j.runAt === '2027-09-01T07:00:00.000Z')).toBe(true);
+    const ev = await pub().get<JobDetailDto>(`publishing/jobs/${s.jobs[0]?.id}`);
+    expect(ev.body.events.map((e) => e.kind)).toEqual(['scheduled', 'rescheduled']);
+    // DST rules apply to rescheduling too
+    await expectErr(
+      await pub().post(`publishing/schedules/${s.id}/reschedule`, {
+        expectedVersion: r.body.version,
+        localTime: '2027-03-28T01:30',
+        timeZone: 'Europe/London',
+      }),
+      422,
+      'SCHEDULE_TIME_NONEXISTENT',
+    );
+  });
+
+  it('a job that already started sending is not rescheduled or cancelled under it; the true state is reported', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    const [a, b] = s.jobs as [JobDto, JobDto];
+    await forceJob(
+      a.id,
+      `status = 'running', claim_token = gen_random_uuid(), claimed_at = now(), run_at = NULL`,
+    );
+    const r = await pub().post<ScheduleDto>(`publishing/schedules/${s.id}/reschedule`, {
+      expectedVersion: s.version,
+      localTime: '2027-10-01T08:00',
+    });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.jobs.find((j) => j.id === a.id)?.status).toBe('running');
+    expect(r.body.jobs.find((j) => j.id === b.id)?.runAt).toBe('2027-10-01T08:00:00.000Z');
+    await expectErr(
+      await pub().post(`publishing/jobs/${a.id}/cancel`, {
+        expectedVersion: (await pub().get<JobDto>(`publishing/jobs/${a.id}`)).body.version,
+      }),
+      409,
+      'PUBLISHING_JOB_STATE',
+    );
+    const c = await pub().post<ScheduleDto & { notCancelled: { jobId: string; status: string }[] }>(
+      `publishing/schedules/${s.id}/cancel`,
+      { expectedVersion: r.body.version, reason: 'campaign moved' },
+    );
+    expect(c.status, c.text).toBe(200);
+    expect(c.body.status).toBe('cancelled');
+    expect(c.body.notCancelled).toEqual([{ jobId: a.id, status: 'running' }]);
+    expect(c.body.jobs.find((j) => j.id === b.id)).toMatchObject({
+      status: 'cancelled',
+      lastErrorCode: 'cancelled_by_publisher',
+      lastErrorMessage: 'campaign moved',
+    });
+    // a cancelled schedule cannot be cancelled or rescheduled again
+    await expectErr(
+      await pub().post(`publishing/schedules/${s.id}/cancel`, { expectedVersion: c.body.version }),
+      409,
+      'PUBLISHING_SCHEDULE_NOT_ACTIVE',
+    );
+  });
+
+  it('cancelling every target unschedules the post (back to approved); a single job can be cancelled', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    const [a] = s.jobs as [JobDto, JobDto];
+    const one = await pub().post<JobDto>(`publishing/jobs/${a.id}/cancel`, {
+      expectedVersion: a.version,
+    });
+    expect(one.status, one.text).toBe(200);
+    expect(one.body.status).toBe('cancelled');
+    expect(await postStatus(post.id)).toBe('scheduled');
+    const all = await pub().post(`publishing/schedules/${s.id}/cancel`, {
+      expectedVersion: s.version,
+    });
+    expect(all.status, all.text).toBe(200);
+    expect(await postStatus(post.id)).toBe('approved');
+    // ... and it can be scheduled again (a cancelled job never blocks a new one)
+    await schedule(post);
+    expect(await postStatus(post.id)).toBe('scheduled');
+    expect(await outbox(A(), 'publishing.schedule.cancelled')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ resourceId: s.id })]),
+    );
+  });
+
+  it('cancel and reschedule of the same schedule at once: both are serialized, the state is consistent', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    const [cancel, resched] = await Promise.all([
+      pub().post(`publishing/schedules/${s.id}/cancel`, { expectedVersion: s.version }),
+      pub().post(`publishing/schedules/${s.id}/reschedule`, {
+        expectedVersion: s.version,
+        localTime: '2027-12-01T08:00',
+      }),
+    ]);
+    const statuses = [cancel.status, resched.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const after = await pub().get<ScheduleDto>(`publishing/schedules/${s.id}`);
+    if (cancel.status === 200) {
+      expect(after.body.status).toBe('cancelled');
+      expect(after.body.jobs.every((j) => j.status === 'cancelled')).toBe(true);
+    } else {
+      expect(after.body.status).toBe('active');
+      expect(after.body.jobs.every((j) => j.runAt === '2027-12-01T08:00:00.000Z')).toBe(true);
+    }
+  });
+});
+
+describe('material edits invalidate pending schedules', () => {
+  it('editing the caption cancels the pending jobs, invalidates the schedule and requires fresh approval', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    const edit = await mm().patch<PostDetailDto>(`content/posts/${post.id}`, {
+      expectedVersion: (await mm().get<PostDetailDto>(`content/posts/${post.id}`)).body.version,
+      caption: 'Changed copy',
+    });
+    expect(edit.status, edit.text).toBe(200);
+    expect(edit.body).toMatchObject({ status: 'in_production', revision: post.revision + 1 });
+    const after = await pub().get<ScheduleDto>(`publishing/schedules/${s.id}`);
+    expect(after.body.status).toBe('invalidated');
+    for (const j of after.body.jobs) {
+      expect(j).toMatchObject({ status: 'cancelled', lastErrorCode: 'material_edit' });
+    }
+  });
+
+  it('cancelling the post cancels its pending jobs', async () => {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const t = await mm().post(`content/posts/${post.id}/transitions`, { to: 'cancelled' });
+    expect(t.status, t.text).toBe(200);
+    const after = await pub().get<ScheduleDto>(`publishing/schedules/${s.id}`);
+    expect(after.body.jobs[0]).toMatchObject({
+      status: 'cancelled',
+      lastErrorCode: 'post_cancelled',
+    });
+  });
+});
+
+describe('recovery actions', () => {
+  it('retry re-arms a failed job with a fresh idempotency key and reschedules a failed post', async () => {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    // what the worker leaves after a definitive failure (invalid content) of the only target
+    await forceJob(
+      job.id,
+      `status = 'failed', run_at = NULL, last_error_code = 'invalid_content', finished_at = now(), attempt_count = 1`,
+    );
+    await withSystem(
+      async (tx) => {
+        await tx.$executeRaw`SELECT plan_publishing_settle_post(${A()}::uuid, ${post.id}::uuid, NULL)`;
+      },
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    expect(await postStatus(post.id)).toBe('failed');
+    const before = (await pub().get<JobDetailDto>(`publishing/jobs/${job.id}`)).body;
+    expect(before.actions.canRetry).toBe(true);
+    const r = await pub().post<JobDto>(`publishing/jobs/${job.id}/retry`, {
+      expectedVersion: before.version,
+    });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ status: 'scheduled', lastErrorCode: null });
+    expect(await postStatus(post.id)).toBe('scheduled');
+    const keys = await withSystem(
+      (tx) => tx.publishingJob.findFirstOrThrow({ where: { id: job.id } }),
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    expect(keys.idempotencyKey).toBe(`pj:${job.id}:1`);
+    // only a failed job can be retried
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/retry`, { expectedVersion: r.body.version }),
+      409,
+      'PUBLISHING_JOB_STATE',
+    );
+  });
+
+  it('retry refuses an account that still needs reauthorization', async () => {
+    const { post, accounts } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    await forceJob(
+      job.id,
+      `status = 'failed', run_at = NULL, last_error_code = 'revoked', finished_at = now()`,
+    );
+    await withTenant(
+      A(),
+      h.fx.orgA.users.owner.id,
+      (tx) =>
+        tx.socialAccount.update({
+          where: { id: accounts[0] },
+          data: { status: 'reauthorization_required' },
+        }),
+      { db: h.db },
+    );
+    const v = (await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.version;
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/retry`, { expectedVersion: v }),
+      409,
+      'SOCIAL_ACCOUNT_NOT_CONNECTED',
+    );
+  });
+
+  it('lookup and resolve only apply to uncertain sends', async () => {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/lookup`, { expectedVersion: job.version }),
+      409,
+      'PUBLISHING_JOB_STATE',
+    );
+    await expectErr(
+      await pub().post(`publishing/jobs/${job.id}/resolve`, {
+        expectedVersion: job.version,
+        outcome: 'not_published',
+      }),
+      409,
+      'PUBLISHING_JOB_STATE',
+    );
+  });
+});
+
+describe('tenant isolation', () => {
+  it('org B cannot see or act on org A schedules and jobs; RLS hides the rows', async () => {
+    const { post } = await approvedPost(1);
+    const s = await schedule(post);
+    const job = s.jobs[0] as JobDto;
+    const b = as('publisher', h.fx.orgB);
+    await expectErr(await b.get(`publishing/jobs/${job.id}`), 404, 'NOT_FOUND');
+    await expectErr(await b.get(`publishing/schedules/${s.id}`), 404, 'NOT_FOUND');
+    expectNotFound(
+      await b.post(`publishing/jobs/${job.id}/cancel`, { expectedVersion: job.version }),
+    );
+    expectNotFound(
+      await b.post(`publishing/schedules/${s.id}/cancel`, { expectedVersion: s.version }),
+    );
+    expectNotFound(await b.post(`publishing/posts/${post.id}/schedules`, scheduleBody(post)));
+    expect(
+      (await b.get<{ items: JobDto[] }>('publishing/jobs')).body.items.map((j) => j.id),
+    ).not.toContain(job.id);
+    const seen = await withTenant(
+      h.fx.orgB.id,
+      h.fx.orgB.users.owner.id,
+      async (tx) => ({
+        jobs: await tx.publishingJob.count({ where: { id: job.id } }),
+        schedules: await tx.publishingSchedule.count({ where: { id: s.id } }),
+        events: await tx.publishingJobEvent.count({ where: { jobId: job.id } }),
+      }),
+      { db: h.db },
+    );
+    expect(seen).toEqual({ jobs: 0, schedules: 0, events: 0 });
+    // org A still sees its own job untouched
+    expect((await pub().get<JobDto>(`publishing/jobs/${job.id}`)).body.status).toBe('scheduled');
+  });
+
+  it('a job can never be re-targeted (the job guard), and a published job is final', async () => {
+    const { post } = await approvedPost(2);
+    const s = await schedule(post);
+    const [a, b] = s.jobs as [JobDto, JobDto];
+    await expect(
+      withTenant(
+        A(),
+        h.fx.orgA.users.owner.id,
+        (tx) =>
+          tx.$executeRaw`UPDATE publishing_jobs SET social_account_id = ${b.socialAccountId}::uuid WHERE id = ${a.id}::uuid`,
+        { db: h.db },
+      ),
+    ).rejects.toThrow();
+    await forceJob(
+      a.id,
+      `status = 'published', published_at = now(), provider_post_id = 'p1', run_at = NULL`,
+    );
+    await expect(
+      withTenant(
+        A(),
+        h.fx.orgA.users.owner.id,
+        (tx) =>
+          tx.$executeRaw`UPDATE publishing_jobs SET status = 'failed' WHERE id = ${a.id}::uuid`,
+        { db: h.db },
+      ),
+    ).rejects.toThrow(/final/);
+  });
+});

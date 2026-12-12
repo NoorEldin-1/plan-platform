@@ -145,6 +145,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'approval_timers_scan',
           'report_schedules_scan',
           'report_schedule_runs_scan',
+          'publishing_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -187,6 +188,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(rows[0].qual).toMatch(/current_setting\('app\.report_runs'::text, true\) = 'on'::text/);
     expect(rows[1].qual).toMatch(
       /current_setting\('app\.report_schedules'::text, true\) = 'on'::text/,
+    );
+  });
+
+  it('publishing_scan: SELECT-only, plan_migrator-only, open only while the publishing discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'publishing_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['publishing_jobs', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.publishing_scan'::text, true\) = 'on'::text/,
     );
   });
 
@@ -433,6 +446,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       allocations: 'SIUD',
       content_approval_settings: 'SIU-',
       content_approval_files: 'SI--',
+      publishing_schedules: 'SIU-',
+      publishing_jobs: 'SIU-',
+      publishing_job_events: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -510,10 +526,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       task_submission_items: '----',
       task_submissions: '----',
       saved_views: '----',
-      social_accounts: '----',
+      social_accounts: 'S---',
       social_oauth_transactions: '----',
-      social_publish_attempts: '----',
-      social_account_locks: '----',
+      social_publish_attempts: 'SIU-',
+      social_account_locks: 'SIUD',
       objectives: '----',
       key_results: '----',
       key_result_check_ins: '----',
@@ -548,6 +564,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       allocations: '----',
       content_approval_settings: '----',
       content_approval_files: '----',
+      publishing_schedules: 'S---',
+      publishing_jobs: 'S---',
+      publishing_job_events: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -613,6 +632,48 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     ).toEqual([]);
   });
 
+  it('plan_worker column-level UPDATE for publishing (job progress and refreshed tokens only, never a target or a status of an account)', async () => {
+    const { rows } = await su.query(
+      `SELECT c.table_name AS t, c.column_name AS col,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS u
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.table_name IN ('publishing_jobs', 'publishing_schedules', 'social_accounts', 'social_publish_attempts')`,
+    );
+    const cols = (table: string) =>
+      rows
+        .filter((r) => r.t === table && r.u)
+        .map((r) => r.col as string)
+        .sort();
+    expect(cols('publishing_jobs')).toEqual(
+      [
+        'attempt_count',
+        'claim_token',
+        'claimed_at',
+        'finished_at',
+        'idempotency_key',
+        'last_error_code',
+        'last_error_message',
+        'provider_post_id',
+        'provider_url',
+        'published_at',
+        'reconcile_count',
+        'run_at',
+        'status',
+        'updated_at',
+      ].sort(),
+    );
+    expect(cols('publishing_schedules')).toEqual([]);
+    expect(cols('social_accounts')).toEqual(
+      [
+        'access_token_enc',
+        'last_error_code',
+        'refresh_token_enc',
+        'token_expires_at',
+        'updated_at',
+      ].sort(),
+    );
+  });
+
   it('function privileges: plan_outbox_claim belongs to plan_worker alone, the trigger function to nobody', async () => {
     const { rows } = await su.query(
       `SELECT p.proname,
@@ -651,8 +712,15 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         worker: false,
         public_: false,
       },
+      { proname: 'plan_publishing_alert', app: false, worker: true, public_: false },
+      { proname: 'plan_publishing_due', app: false, worker: true, public_: false },
+      { proname: 'plan_publishing_job_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_publishing_lock_post', app: false, worker: true, public_: false },
+      { proname: 'plan_publishing_member_grants', app: false, worker: true, public_: false },
+      { proname: 'plan_publishing_settle_post', app: true, worker: true, public_: false },
       { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
+      { proname: 'plan_social_account_mark_reauth', app: true, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },
