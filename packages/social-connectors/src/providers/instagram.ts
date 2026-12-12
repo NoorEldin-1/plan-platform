@@ -1,0 +1,181 @@
+import { ProviderError } from '../types.js';
+import type {
+  InboxEvent,
+  MetricPoint,
+  Page,
+  ProviderIdentity,
+  PublishOutcome,
+  PublishRequest,
+  ReconcileOutcome,
+  ValidationResult,
+} from '../types.js';
+import { baseValidation, result, str, type OAuthSpec, PublishCtx } from './common.js';
+import { LongLivedGraphAdapter } from './meta.js';
+
+const G = 'https://graph.instagram.com/v21.0';
+
+/** Instagram professional accounts via Instagram API with Instagram Login (content publishing flow). */
+export class InstagramAdapter extends LongLivedGraphAdapter {
+  readonly id = 'instagram' as const;
+  readonly usesPkce = false;
+  readonly defaultScopes = [
+    'instagram_business_basic',
+    'instagram_business_content_publish',
+    'instagram_business_manage_comments',
+    'instagram_business_manage_messages',
+  ] as const;
+  protected readonly oauth: OAuthSpec = {
+    authorizeUrl: 'https://www.instagram.com/oauth/authorize',
+    tokenUrl: 'https://api.instagram.com/oauth/access_token',
+    scopeSeparator: ',',
+    clientIdParam: 'client_id',
+    clientAuth: 'body',
+    extraAuthParams: { enable_fb_login: '0', force_authentication: '1' },
+  };
+  protected readonly longLivedUrl = 'https://graph.instagram.com/access_token';
+  protected readonly refreshUrl = 'https://graph.instagram.com/refresh_access_token';
+  protected readonly exchangeGrant = 'ig_exchange_token';
+  protected readonly refreshGrant = 'ig_refresh_token';
+
+  protected async identityOf(token: string): Promise<ProviderIdentity> {
+    const r = await this.api(`${G}/me?fields=user_id,username,name,account_type`, {
+      headers: this.bearer(token),
+    });
+    const id = str(r.json?.user_id) ?? (r.json?.user_id ? String(r.json.user_id) : undefined);
+    if (!id) throw new ProviderError('invalid', 'The provider identity could not be read');
+    return {
+      providerAccountId: id,
+      displayName: str(r.json?.name) ?? str(r.json?.username) ?? id,
+      ...(str(r.json?.username) ? { handle: r.json.username } : {}),
+      accountType: r.json?.account_type === 'MEDIA_CREATOR' ? 'creator' : 'business',
+    };
+  }
+
+  validate(accountType: string, scopes: readonly string[], req: PublishRequest): ValidationResult {
+    const issues = baseValidation(scopes, 'instagram_business_content_publish', req, {
+      maxText: 2200,
+      maxMedia: 1,
+      minMedia: 1,
+    });
+    if (accountType !== 'business' && accountType !== 'creator')
+      issues.push({ code: 'account_type_unsupported', message: 'Unsupported account type' });
+    if ((req.text.match(/#/g) ?? []).length > 30)
+      issues.push({ code: 'too_many_hashtags', message: 'At most 30 hashtags' });
+    return result(issues);
+  }
+
+  private async userId(ctx: PublishCtx, token: string): Promise<string> {
+    const me = await ctx.step(`${G}/me?fields=user_id`, { headers: this.bearer(token) });
+    const id = me.json?.user_id ? String(me.json.user_id) : undefined;
+    if (!id) throw new Error('no user id');
+    return id;
+  }
+
+  publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {
+    return this.publishRun(async (ctx) => {
+      const m = req.media[0];
+      if (!m) throw new Error('no media');
+      const ig = await this.userId(ctx, accessToken);
+      const container = await ctx.step(
+        `${G}/${ig}/media`,
+        this.json(
+          accessToken,
+          m.kind === 'video'
+            ? { media_type: 'REELS', video_url: m.url, caption: req.text }
+            : { image_url: m.url, caption: req.text },
+        ),
+      );
+      const cid = str(container.json?.id);
+      if (!cid) throw new Error('no container id');
+      // Videos are processed asynchronously; publishing happens from reconcile once FINISHED.
+      if (m.kind === 'video') return { status: 'pending', providerJobId: cid };
+      const done = await ctx.final(
+        `${G}/${ig}/media_publish`,
+        this.json(accessToken, { creation_id: cid }),
+      );
+      const id = str(done.json?.id);
+      if (!id) throw new Error('no media id');
+      return { status: 'published', providerPostId: id };
+    });
+  }
+
+  override async reconcile(
+    accessToken: string,
+    input: { idempotencyKey: string; providerJobId?: string },
+  ): Promise<ReconcileOutcome> {
+    // Without a container id there is no lookup that can prove absence.
+    if (!input.providerJobId) return { status: 'unknown' };
+    const jobId = input.providerJobId;
+    try {
+      const st = await this.http.send(`${G}/${encodeURIComponent(jobId)}?fields=status_code`, {
+        headers: this.bearer(accessToken),
+      });
+      if (st.status === 401) return { status: 'revoked' };
+      if (!st.ok) return { status: 'unknown' };
+      const code = st.json?.status_code;
+      if (code === 'IN_PROGRESS') return { status: 'pending', providerJobId: jobId };
+      if (code === 'ERROR' || code === 'EXPIRED') return { status: 'not_found' };
+      if (code === 'PUBLISHED') return { status: 'unknown' }; // published; the media id is not recoverable here
+      if (code !== 'FINISHED') return { status: 'unknown' };
+      const me = await this.http.send(`${G}/me?fields=user_id`, {
+        headers: this.bearer(accessToken),
+      });
+      const ig = me.json?.user_id ? String(me.json.user_id) : undefined;
+      if (!me.ok || !ig) return { status: 'unknown' };
+      const pub = await this.http.send(
+        `${G}/${ig}/media_publish`,
+        this.json(accessToken, { creation_id: jobId }),
+      );
+      if (pub.status === 401) return { status: 'revoked' };
+      const id = str(pub.json?.id);
+      return pub.ok && id ? { status: 'published', providerPostId: id } : { status: 'unknown' };
+    } catch {
+      return { status: 'unknown' };
+    }
+  }
+
+  override async fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>> {
+    const q = new URLSearchParams({
+      fields: 'id,like_count,comments_count',
+      limit: '25',
+      ...(cursor ? { after: cursor } : {}),
+    });
+    const r = await this.api(`${G}/me/media?${q}`, { headers: this.bearer(accessToken) });
+    const at = new Date().toISOString();
+    const items: MetricPoint[] = [];
+    for (const p of r.json?.data ?? []) {
+      if (typeof p.like_count === 'number')
+        items.push({ providerPostId: p.id, metric: 'likes', value: p.like_count, collectedAt: at });
+      if (typeof p.comments_count === 'number')
+        items.push({
+          providerPostId: p.id,
+          metric: 'comments',
+          value: p.comments_count,
+          collectedAt: at,
+        });
+    }
+    const next = r.json?.paging?.next ? str(r.json?.paging?.cursors?.after) : undefined;
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const q = new URLSearchParams({
+      fields: 'id,comments.limit(25){id,text,username,timestamp}',
+      limit: '10',
+      ...(cursor ? { after: cursor } : {}),
+    });
+    const r = await this.api(`${G}/me/media?${q}`, { headers: this.bearer(accessToken) });
+    const items: InboxEvent[] = [];
+    for (const p of r.json?.data ?? [])
+      for (const c of p.comments?.data ?? [])
+        items.push({
+          id: String(c.id),
+          kind: 'comment',
+          from: str(c.username) ?? 'unknown',
+          text: str(c.text) ?? '',
+          at: str(c.timestamp) ?? new Date().toISOString(),
+        });
+    const next = r.json?.paging?.next ? str(r.json?.paging?.cursors?.after) : undefined;
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+}

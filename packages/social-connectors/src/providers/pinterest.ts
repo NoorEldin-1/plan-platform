@@ -1,0 +1,179 @@
+import { asBlob } from './common.js';
+import { ProviderError } from '../types.js';
+import type {
+  MetricPoint,
+  Page,
+  ProviderIdentity,
+  PublishOutcome,
+  PublishRequest,
+  TokenSet,
+  ValidationResult,
+} from '../types.js';
+import { RealAdapter, baseValidation, result, str, type OAuthSpec } from './common.js';
+
+/**
+ * Pinterest API v5. New apps start with Trial access, which only works against the sandbox host: set
+ * `extra.baseUrl` to https://api-sandbox.pinterest.com/v5 until Standard access is granted.
+ */
+export class PinterestAdapter extends RealAdapter {
+  readonly id = 'pinterest' as const;
+  readonly usesPkce = false;
+  readonly defaultScopes = [
+    'boards:read',
+    'pins:read',
+    'pins:write',
+    'user_accounts:read',
+  ] as const;
+  protected readonly oauth: OAuthSpec = {
+    authorizeUrl: 'https://www.pinterest.com/oauth/',
+    tokenUrl: 'https://api.pinterest.com/v5/oauth/token',
+    scopeSeparator: ',',
+    clientIdParam: 'client_id',
+    clientAuth: 'basic',
+  };
+
+  private get base(): string {
+    return (this.opts.extra?.baseUrl ?? 'https://api.pinterest.com/v5').replace(/\/+$/, '');
+  }
+
+  async exchangeCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<{ tokens: TokenSet; identity: ProviderIdentity }> {
+    const { tokens } = await this.tokenCall(
+      this.oauth.tokenUrl,
+      { grant_type: 'authorization_code', code: input.code, redirect_uri: input.redirectUri },
+      'exchange',
+    );
+    const r = await this.api(`${this.base}/user_account`, {
+      headers: this.bearer(tokens.accessToken),
+    });
+    const username = str(r.json?.username);
+    if (!username) throw new ProviderError('invalid', 'The provider identity could not be read');
+    return {
+      tokens,
+      identity: {
+        providerAccountId: str(r.json?.id) ?? username,
+        displayName: str(r.json?.business_name) ?? username,
+        handle: username,
+        accountType: 'business',
+      },
+    };
+  }
+
+  /** Continuous refresh tokens: each refresh may return a new refresh token. */
+  async refresh(refreshToken: string): Promise<TokenSet> {
+    return (
+      await this.tokenCall(
+        this.oauth.tokenUrl,
+        { grant_type: 'refresh_token', refresh_token: refreshToken },
+        'refresh',
+      )
+    ).tokens;
+  }
+
+  override async revoke(): Promise<void> {
+    // Pinterest offers no token revocation endpoint: disconnecting is local only.
+  }
+
+  validate(accountType: string, scopes: readonly string[], req: PublishRequest): ValidationResult {
+    const issues = baseValidation(scopes, ['pins:write', 'boards:read'], req, {
+      maxText: 800,
+      maxMedia: 1,
+      minMedia: 1,
+    });
+    if (accountType !== 'business')
+      issues.push({ code: 'account_type_unsupported', message: 'Unsupported account type' });
+    return result(issues);
+  }
+
+  publish(accessToken: string, req: PublishRequest): Promise<PublishOutcome> {
+    return this.publishRun(async (ctx) => {
+      const m = req.media[0];
+      if (!m) throw new Error('no media');
+      // The pin goes to the account's first board (board selection is a follow-up).
+      const boards = await ctx.step(`${this.base}/boards?page_size=1`, {
+        headers: this.bearer(accessToken),
+      });
+      const boardId = str(boards.json?.items?.[0]?.id);
+      if (!boardId)
+        return { status: 'invalid_content', code: 'no_board', message: 'The account has no board' };
+      const title = (req.text.split('\n')[0] ?? '').slice(0, 100);
+      let source: Record<string, unknown>;
+      if (m.kind === 'image') {
+        source = { source_type: 'image_url', url: m.url };
+      } else {
+        const reg = await ctx.step(
+          `${this.base}/media`,
+          this.json(accessToken, { media_type: 'video' }),
+        );
+        const mediaId = str(reg.json?.media_id);
+        const url = str(reg.json?.upload_url);
+        if (!mediaId || !url) throw new Error('bad media registration');
+        const bytes = await ctx.http.download(m.url);
+        const form = new FormData();
+        for (const [k, v] of Object.entries(reg.json?.upload_parameters ?? {}))
+          form.set(k, String(v));
+        form.set('file', asBlob(bytes));
+        await ctx.step(url, { method: 'POST', body: form });
+        let status = 'registered';
+        for (let i = 0; i < 5 && status !== 'succeeded'; i += 1) {
+          const st = await ctx.step(`${this.base}/media/${mediaId}`, {
+            headers: this.bearer(accessToken),
+          });
+          status = String(st.json?.status);
+          if (status === 'failed')
+            return {
+              status: 'invalid_content',
+              code: 'video_failed',
+              message: 'Video processing failed',
+            };
+          if (status !== 'succeeded') await this.sleep(2000);
+        }
+        // Nothing is visible yet; the whole attempt is safe to repeat.
+        if (status !== 'succeeded') throw new ProviderError('transient', 'Video still processing');
+        source = {
+          source_type: 'video_id',
+          media_id: mediaId,
+          cover_image_url: this.opts.extra?.videoCoverUrl,
+        };
+        if (!source.cover_image_url)
+          return {
+            status: 'invalid_content',
+            code: 'video_cover_required',
+            message: 'Video pins need a cover image',
+          };
+      }
+      const r = await ctx.final(
+        `${this.base}/pins`,
+        this.json(accessToken, {
+          board_id: boardId,
+          title,
+          description: req.text,
+          media_source: source,
+        }),
+      );
+      const id = str(r.json?.id);
+      if (!id) throw new Error('no pin id');
+      return {
+        status: 'published',
+        providerPostId: id,
+        url: `https://www.pinterest.com/pin/${id}/`,
+      };
+    });
+  }
+
+  override async fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>> {
+    const q = new URLSearchParams({ page_size: '25', ...(cursor ? { bookmark: cursor } : {}) });
+    const r = await this.api(`${this.base}/pins?${q}`, { headers: this.bearer(accessToken) });
+    const at = new Date().toISOString();
+    const items: MetricPoint[] = [];
+    for (const p of r.json?.items ?? [])
+      for (const [metric, value] of Object.entries(p.pin_metrics?.['90d'] ?? {}))
+        if (typeof value === 'number')
+          items.push({ providerPostId: p.id, metric, value, collectedAt: at });
+    const next = str(r.json?.bookmark);
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+}
