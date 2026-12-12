@@ -549,7 +549,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         .filter((r) => r.u)
         .map((r) => r.col as string)
         .sort(),
-    ).toEqual(['status', 'updated_at']);
+    ).toEqual([]);
   });
 
   it('function privileges: plan_outbox_claim belongs to plan_worker alone, the trigger function to nobody', async () => {

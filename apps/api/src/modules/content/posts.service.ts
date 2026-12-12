@@ -1009,7 +1009,7 @@ export class PostsService {
     if (to === 'in_production') approvedVersionId = null;
     if ('system' in actor) {
       // the worker: one SECURITY DEFINER function does the move (re-validated on the row), the audit row and the event
-      await tx.$queryRaw`SELECT plan_content_system_transition(${actor.organizationId}::uuid, ${id}::uuid, ${to}, ${opts.revision ?? null}::int, ${actor.correlationId ?? null})`;
+      await tx.$executeRaw`SELECT plan_content_system_transition(${actor.organizationId}::uuid, ${id}::uuid, ${to}, ${opts.revision ?? null}::int, ${actor.correlationId ?? null})`;
     } else {
       await tx.contentPost.update({
         where: { organizationId_id: { organizationId: actor.organizationId, id } },
