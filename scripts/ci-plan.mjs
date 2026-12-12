@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/ci-plan.mjs <mode: fast|full> <runs> < changed-files.txt   (appends outputs to $GITHUB_OUTPUT)
 import { appendFileSync, readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { basename, join, posix } from 'node:path';
+import { basename, posix } from 'node:path';
 
 const API_SHARDS = [1, 2, 3].map((i) => ({
   name: `api ${i}/3`,
