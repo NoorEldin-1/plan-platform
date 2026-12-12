@@ -114,6 +114,7 @@ test.beforeAll(() => {
     RETURNING id`).split('\n')[0]!;
   // an open week with time, and an approved (locked) week
   insertEntry(member, addDays(WEEK_OPEN, 1), 90, null);
+  insertEntry(member, addDays(WEEK_APPROVED, 2), 120, null);
   timesheetId = psql(`
     INSERT INTO timesheets (organization_id, membership_id, period_start, period_end, status, revision, total_minutes,
                             entry_count, submitted_at)
@@ -121,8 +122,10 @@ test.beforeAll(() => {
            1, 120, 1, now()
       FROM projects WHERE id = ${q(projectId)}
     RETURNING id`).split('\n')[0]!;
-  // the entry is linked while the week is still submitted; the database refuses writes once it is approved
-  insertEntry(member, addDays(WEEK_APPROVED, 2), 120, timesheetId);
+  // the entry exists before the week is submitted; the database refuses new entries in a submitted period
+  psql(`
+    UPDATE time_entries SET timesheet_id = ${q(timesheetId)}
+     WHERE membership_id = ${q(member)} AND work_date = ${q(addDays(WEEK_APPROVED, 2))}::date AND note = 'E2E ${MARK}'`);
   psql(`
     UPDATE timesheets SET status = 'approved', decided_at = now(), decided_by_membership_id = ${q(owner)}
      WHERE id = ${q(timesheetId)}`);
