@@ -982,14 +982,14 @@ model StoredFile {
 
 // Immutable (database-enforced): one row per completed upload of a deliverable.
 model DeliverableVersion {
-  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId         String   @map("organization_id") @db.Uuid
-  deliverableId          String   @map("deliverable_id") @db.Uuid
-  versionNo              Int      @map("version_no")
-  fileId                 String   @map("file_id") @db.Uuid
-  note                   String?
-  createdByMembershipId  String   @map("created_by_membership_id") @db.Uuid
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  deliverableId         String   @map("deliverable_id") @db.Uuid
+  versionNo             Int      @map("version_no")
+  fileId                String   @map("file_id") @db.Uuid
+  note                  String?
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   file StoredFile @relation(fields: [organizationId, fileId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -1447,14 +1447,14 @@ model ChangeRequest {
 }
 
 model ProjectBudgetSettings {
-  organizationId  String   @map("organization_id") @db.Uuid
-  projectId       String   @map("project_id") @db.Uuid
-  currency        String   @db.Char(3)
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  currency       String   @db.Char(3)
   // Fraction of planned spend at which the budget is flagged (0.8 = 80%).
-  alertThreshold  Decimal  @default(0.8) @map("alert_threshold") @db.Decimal(5, 4)
-  version         Int      @default(1)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  alertThreshold Decimal  @default(0.8) @map("alert_threshold") @db.Decimal(5, 4)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@id([organizationId, projectId])
   @@map("project_budget_settings")
@@ -1762,4 +1762,77 @@ model TimeEntryRevision {
   @@unique([entryId, revision], map: "time_entry_revisions_entry_revision_key")
   @@index([organizationId, entryId])
   @@map("time_entry_revisions")
+}
+
+// Task 3.1: brands and campaigns.
+enum BrandStatus {
+  active
+  archived
+
+  @@map("brand_status")
+}
+
+enum CampaignStatus {
+  draft
+  planned
+  active
+  paused
+  completed
+  cancelled
+
+  @@map("campaign_status")
+}
+
+model Brand {
+  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String      @map("organization_id") @db.Uuid
+  name                  String
+  description           String?
+  timezone              String
+  status                BrandStatus @default(active)
+  createdByMembershipId String      @map("created_by_membership_id") @db.Uuid
+  version               Int         @default(1)
+  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("brands")
+}
+
+model BrandMember {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  brandId             String   @map("brand_id") @db.Uuid
+  membershipId        String   @map("membership_id") @db.Uuid
+  addedByMembershipId String   @map("added_by_membership_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, brandId, membershipId])
+  @@index([organizationId, membershipId])
+  @@map("brand_members")
+}
+
+model Campaign {
+  id                    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String         @map("organization_id") @db.Uuid
+  brandId               String         @map("brand_id") @db.Uuid
+  name                  String
+  objective             String?
+  status                CampaignStatus @default(draft)
+  startDate             DateTime       @map("start_date") @db.Date
+  endDate               DateTime       @map("end_date") @db.Date
+  ownerMembershipId     String         @map("owner_membership_id") @db.Uuid
+  budget                Decimal?       @db.Decimal(18, 2)
+  currency              String?
+  channels              String[]       @default([])
+  kpis                  Json           @default("[]")
+  createdByMembershipId String         @map("created_by_membership_id") @db.Uuid
+  version               Int            @default(1)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status])
+  @@map("campaigns")
 }

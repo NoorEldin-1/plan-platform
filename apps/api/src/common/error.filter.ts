@@ -2,6 +2,7 @@ import {
   type ArgumentsHost,
   Catch,
   type ExceptionFilter,
+  ConflictException,
   HttpException,
   Logger,
 } from '@nestjs/common';
@@ -32,11 +33,60 @@ interface HttpResponseLike {
   json(body: unknown): void;
 }
 
+/**
+ * Unique-index violations that lose a check-then-insert race are conflicts, not server errors. Known constraints get
+ * their domain code; any other unique violation is a generic `CONFLICT`.
+ */
+const UNIQUE_CONFLICT_CODES: readonly (readonly [
+  constraint: string,
+  code: string,
+  message: string,
+])[] = [
+  [
+    'brands_organization_id_lower_name_key',
+    'BRAND_NAME_TAKEN',
+    'A brand with this name already exists',
+  ],
+];
+
+/** True for a Prisma `P2002` or a raw PostgreSQL `23505`; returns the text to search for the constraint name. */
+export function uniqueViolationText(exception: unknown): string | null {
+  if (typeof exception !== 'object' || exception === null) return null;
+  const e = exception as { code?: unknown; cause?: { code?: unknown } };
+  if (e.code !== 'P2002' && e.code !== '23505' && e.cause?.code !== '23505') return null;
+  const parts: string[] = [];
+  const seen = new Set<unknown>();
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 5 || seen.has(v)) return;
+    if (typeof v === 'string') parts.push(v);
+    else if (typeof v === 'object' && v !== null) {
+      seen.add(v);
+      for (const k of ['message', 'constraint', 'target', 'meta', 'cause', 'driverAdapterError']) {
+        walk((v as Record<string, unknown>)[k], depth + 1);
+      }
+    }
+  };
+  walk(exception, 0);
+  return parts.join(' ');
+}
+
+export function uniqueConflict(exception: unknown): ConflictException | null {
+  const text = uniqueViolationText(exception);
+  if (text === null) return null;
+  const known = UNIQUE_CONFLICT_CODES.find(([constraint]) => text.includes(constraint));
+  return new ConflictException({
+    code: known?.[1] ?? 'CONFLICT',
+    message: known?.[2] ?? 'The change conflicts with an existing record',
+  });
+}
+
 /** Turns an exception into `{ status, body }`. Pure: unit-tested without HTTP. */
 export function toErrorResponse(
   exception: unknown,
   correlationId: string,
 ): { status: number; body: ErrorBody } {
+  const conflict = uniqueConflict(exception);
+  if (conflict) return toErrorResponse(conflict, correlationId);
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     const response = exception.getResponse();

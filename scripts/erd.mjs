@@ -92,6 +92,7 @@ const SECTIONS = [
     'Goals and knowledge base (3.13)',
     ['Objective', 'KeyResult', 'KeyResultCheckIn', 'KnowledgeFolder', 'KnowledgeDocument'],
   ],
+  ['Studio: brands and campaigns (3.1)', ['Brand', 'BrandMember', 'Campaign']],
 ];
 
 const SCALAR = {

@@ -988,6 +988,50 @@ erDiagram
   }
 ```
 
+## Studio: brands and campaigns (3.1)
+
+```mermaid
+erDiagram
+  brands {
+    uuid id PK
+    uuid organization_id
+    text name
+    text description "nullable"
+    text timezone
+    BrandStatus status
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  brand_members {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    uuid membership_id
+    uuid added_by_membership_id
+    timestamptz created_at
+  }
+  campaigns {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    text name
+    text objective "nullable"
+    CampaignStatus status
+    date start_date
+    date end_date
+    uuid owner_membership_id
+    numeric budget "nullable"
+    text currency "nullable"
+    jsonb kpis
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

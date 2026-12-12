@@ -424,7 +424,21 @@ describe('tenant isolation', () => {
 describe('update, list, disconnect', () => {
   it('assigns and clears a brand with optimistic concurrency', async () => {
     const acct = await connectMock();
-    const brand = '11111111-1111-4111-8111-111111111111';
+    const created = await owner().post<{ id: string }>('brands', {
+      name: `Social brand ${Date.now()}`,
+      timezone: 'UTC',
+    });
+    expect(created.status, created.text).toBe(201);
+    const brand = created.body.id;
+    // a brand that does not exist (or belongs to another organization) is refused, not a server error
+    await expectErr(
+      await owner().patch(`social/accounts/${acct.id}`, {
+        expectedVersion: acct.version,
+        brandId: '11111111-1111-4111-8111-111111111111',
+      }),
+      422,
+      'REFERENCE_INVALID',
+    );
     const set = await owner().patch<SocialAccountDto>(`social/accounts/${acct.id}`, {
       expectedVersion: acct.version,
       brandId: brand,
