@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
+import { settleAnimations } from '../axe-settle';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ready, seedPrefs } from '../shell/helpers';
 
@@ -327,6 +328,7 @@ test.describe('Timeline with a real Keycloak session', () => {
         const { context, page } = await session(browser, OWNER, locale);
         await page.setViewportSize({ width, height: 900 });
         await open(page);
+        await settleAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .include('main')

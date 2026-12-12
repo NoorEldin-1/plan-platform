@@ -521,7 +521,11 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'قوالب الموافقة' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    await page.getByTestId('edit-template').first().click();
+    await page
+      .getByTestId('template-row')
+      .filter({ hasText: TEMPLATE_KEY })
+      .getByTestId('edit-template')
+      .click();
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Purchase approval');
     await expect(page.getByTestId('publish-template')).toBeVisible();

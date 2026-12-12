@@ -132,8 +132,9 @@ export function fromDefinition(def: TemplateDefinition): EditorState {
       key: s.key,
       name: s.name,
       approvers: s.approvers.map(approverToEditor),
-      mode: s.rule.mode,
-      required: s.rule.mode === 'quorum' ? String(s.rule.required) : '2',
+      // A stored step without a rule (older data) means "everyone", the engine's default.
+      mode: (s.rule ?? { mode: 'all' }).mode,
+      required: s.rule?.mode === 'quorum' ? String(s.rule.required) : '2',
       condition: conditionToEditor(s.condition),
       dueInHours: s.dueInHours === undefined ? '' : String(s.dueInHours),
       remindAfterHours:

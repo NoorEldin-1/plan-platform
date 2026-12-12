@@ -61,6 +61,12 @@ export function NotificationsView({
   useEffect(() => setCursor(initialCursor), [initialCursor]);
 
   const unread = countUnread(items);
+  // Catch-up: anything created between the server render and the moment the socket joined its room was never
+  // pushed to us, so every time the channel goes live the server data is read again.
+  useEffect(() => {
+    if (live) router.refresh();
+  }, [live, router]);
+
   const syncBell = useCallback((n: number) => setUnread(n), [setUnread]);
 
   // Live: a push adds the item on top; a read in another tab updates ours.

@@ -118,10 +118,13 @@ const audit = (orgId: string, operation: string) =>
     },
   );
 const outbox = (orgId: string, eventType: string) =>
-  withSystem((tx) => tx.outboxEvent.findMany({ where: { eventType } }), {
-    db: h.systemDb,
-    context: { orgId },
-  });
+  withSystem(
+    (tx) => tx.outboxEvent.findMany({ where: { eventType }, orderBy: { createdAt: 'asc' } }),
+    {
+      db: h.systemDb,
+      context: { orgId },
+    },
+  );
 
 async function expectErr(
   res: { status: number; body: unknown; text: string },

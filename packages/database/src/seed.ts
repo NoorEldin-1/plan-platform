@@ -137,6 +137,7 @@ async function seedOrg(tx: Tx, org: (typeof SEED.orgs)[number]): Promise<void> {
               key: 'review',
               name: 'Review',
               approvers: [{ type: 'role', roleKey: 'executive' }],
+              rule: { mode: 'all' },
             },
           ],
         },

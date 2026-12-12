@@ -260,15 +260,6 @@ export class CommentsService {
       if (target.archived) throw projectArchived();
       if (input.expectedVersion !== undefined && input.expectedVersion !== row.version)
         throw staleVersion('Comment');
-      await tx.commentRevision.create({
-        data: {
-          organizationId: actor.organizationId,
-          commentId: row.id,
-          revision: row.version,
-          body: row.body as Prisma.InputJsonValue,
-          editedByUserId: actor.userId,
-        },
-      });
       const changed = await tx.comment.updateMany({
         where: {
           id: row.id,
@@ -284,6 +275,17 @@ export class CommentsService {
         },
       });
       if (changed.count !== 1) throw staleVersion('Comment');
+      // Written after the version-guarded update: a concurrent loser waits on the row, matches nothing and gets a
+      // 409 instead of colliding on the unique (comment, revision) key.
+      await tx.commentRevision.create({
+        data: {
+          organizationId: actor.organizationId,
+          commentId: row.id,
+          revision: row.version,
+          body: row.body as Prisma.InputJsonValue,
+          editedByUserId: actor.userId,
+        },
+      });
       const updated = await tx.comment.findUniqueOrThrow({ where: { id: row.id } });
       const notified = await this.notifyMentions(
         tx,

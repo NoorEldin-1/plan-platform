@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleAnimations } from '../axe-settle';
 import { ready, seedPrefs, type Locale } from '../shell/helpers';
 
 // Dev-tools mock data (in-memory projects store following the API's rules). Every test gets its own copy through the
@@ -33,6 +34,7 @@ async function open(
 
 /** Axe on the page content (the shell chrome has its own coverage in tests/e2e/shell). */
 async function expectNoSeriousA11yViolations(page: Page) {
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .include('main')

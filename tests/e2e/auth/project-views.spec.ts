@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
+import { settleAnimations } from '../axe-settle';
 import {
   expect,
   test,
@@ -718,6 +719,7 @@ test.describe('Project views with a real Keycloak session', () => {
             await expect(page.getByTestId('move-to-todo')).toBeVisible();
           }
           await settle(page);
+          await settleAnimations(page);
           const results = await new AxeBuilder({ page })
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
             .exclude('nextjs-portal')
