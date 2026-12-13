@@ -11,7 +11,6 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Prisma, type PrismaClient } from '@plan/database';
-import { getMetrics } from '@plan/observability';
 import { uniqueViolationText } from '../../common/error.filter.js';
 import { DB } from '../../database/database.module.js';
 import { inOrg } from '../automation/actions/actions.js';
@@ -167,9 +166,8 @@ export class WebhooksService {
     const parentCorrelation = readChainMarker(secrets.chainKey, orgId, w.chain);
 
     const receiptId = `${hookId}:${w.deliveryId}`;
-    let capped = 0;
     try {
-      const accepted = await inOrg(this.db, orgId, async (tx) => {
+      return await inOrg(this.db, orgId, async (tx) => {
         const workflows = await tx.workflow.findMany({
           where: {
             organizationId: orgId,
@@ -223,12 +221,12 @@ export class WebhooksService {
               },
             })
           : null;
-        // Some workflows of the hook are capped: their trigger is counted on the minute's marker run.
+        // Some workflows of the hook are capped: their trigger is counted on the minute's marker run (the executor
+        // reports it as plan_automation_runs_total{status="intake_capped"} when it settles the marker).
         for (const wf of over)
           await tx.$executeRaw`SELECT plan_automation_intake_capped(
             ${orgId}::uuid, ${wf.id}::uuid, ${wf.currentVersionId}::uuid, ${wf.runAsMembershipId}::uuid,
             'webhook.received', ${now}::timestamptz)`;
-        capped = over.length;
         let runs = 0;
         for (const wf of open) {
           await tx.workflowRun.create({
@@ -261,8 +259,6 @@ export class WebhooksService {
         }
         return { status: 'accepted' as const, receiptId, runs };
       });
-      if (capped > 0) getMetrics().automationRuns.inc({ status: 'intake_capped' }, capped);
-      return accepted;
     } catch (e) {
       if (uniqueViolationText(e) !== null) return { status: 'duplicate', receiptId, runs: 0 };
       throw e;

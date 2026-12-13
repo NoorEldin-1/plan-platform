@@ -9,6 +9,8 @@ import {
   type TestOrg,
 } from '../../testing/org-access-harness.js';
 import { AUTOMATION_FEATURE, type AutomationFeature } from './automation.config.js';
+import { getMetrics } from '@plan/observability';
+import { AutomationExecutor } from './engine/executor.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
 import { signPayload } from './hmac.js';
 import type { WorkflowDto } from './automation.service.js';
@@ -28,6 +30,10 @@ interface ErrBody {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
 const code = (res: { body: unknown }): string => (res.body as ErrBody).error.code;
+async function intakeCapped(): Promise<number> {
+  const metric = await getMetrics().automationRuns.get();
+  return metric.values.find((v) => v.labels.status === 'intake_capped')?.value ?? 0;
+}
 const uuid0 = '00000000-0000-4000-8000-000000000000';
 
 interface World {
@@ -693,6 +699,7 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
         })),
       }),
     );
+    const cappedBefore = await intakeCapped();
     const res = await deliver(hook.id, secret, '{"a":1}');
     expect(res.status, res.text).toBe(202);
     expect(res.body).toMatchObject({ status: 'accepted', runs: 1 });
@@ -701,6 +708,20 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
     );
     expect(marker).toHaveLength(1);
     expect(marker[0]!.triggerSnapshot).toMatchObject({ dropped: 1, unreported: 1 });
+    // counted once: not at intake, only when the executor settles the marker
+    expect((await intakeCapped()) - cappedBefore).toBe(0);
+    await h.app
+      .get(AutomationExecutor)
+      .execute(w.orgId, marker[0]!.id, new Date(Date.now() + 1000));
+    expect((await intakeCapped()) - cappedBefore).toBe(1);
+    // settling it again reports nothing new
+    await sys((tx) =>
+      tx.workflowRun.update({ where: { id: marker[0]!.id }, data: { status: 'queued' } }),
+    );
+    await h.app
+      .get(AutomationExecutor)
+      .execute(w.orgId, marker[0]!.id, new Date(Date.now() + 2000));
+    expect((await intakeCapped()) - cappedBefore).toBe(1);
     expect(
       await sys((tx) =>
         tx.workflowRun.count({ where: { workflowId: ids[1]!, triggerType: 'webhook' } }),
