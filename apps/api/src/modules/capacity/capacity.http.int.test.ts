@@ -946,8 +946,8 @@ describe('leave requests through the approval engine', () => {
     expect(list.body.items).toHaveLength(1);
   });
 
-  // An organization that existed before the leave / content templates (any v0.1.0 or dev database): its default
-  // templates are removed again as the table owner, which is the state those older migrations left behind.
+  // An organization that existed before the leave / content templates (any v0.1.0 or dev database): the state those
+  // older migrations left behind is rebuilt as the table owner.
   const backfillSql = readFileSync(
     join(
       import.meta.dirname,
@@ -965,19 +965,17 @@ describe('leave requests through the approval engine', () => {
     }
   }
   const DEFAULT_KEYS = ['leave-request', 'content-default'];
+  // Template versions are append-only (no DELETE policy), so the defaults are moved out of the way instead: renamed
+  // and archived, which leaves the organization without an active leave template, as before the migrations.
   async function dropDefaultTemplates(orgId: string): Promise<void> {
     await asMigrator(async (c) => {
       await c.query('BEGIN');
       await c.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
       await c.query(
-        `DELETE FROM approval_template_versions v USING approval_templates t
-          WHERE v.template_id = t.id AND t.organization_id = $1 AND t.key = ANY($2)`,
-        [orgId, DEFAULT_KEYS],
+        `UPDATE approval_templates SET key = key || '-legacy-' || $3, archived_at = now()
+          WHERE organization_id = $1 AND key = ANY($2)`,
+        [orgId, DEFAULT_KEYS, String(++seq)],
       );
-      await c.query(`DELETE FROM approval_templates WHERE organization_id = $1 AND key = ANY($2)`, [
-        orgId,
-        DEFAULT_KEYS,
-      ]);
       await c.query('COMMIT');
     });
   }
