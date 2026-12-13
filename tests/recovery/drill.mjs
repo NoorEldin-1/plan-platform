@@ -5,7 +5,8 @@
 //      seed, start the API and the worker from the build output.
 //   2. Arrange real data through the API: a project with an uploaded, virus-scanned file; a mock social account and
 //      an approved post with a scheduled publishing job.
-//   3. Stop the worker and leave work pending: invitation e-mails in the outbox and a due publishing job.
+//   3. Stop the worker and leave work pending: invitation e-mails in the outbox, a due publishing job and a due
+//      automation timer (one-shot workflow creating a task).
 //   4. Back up with infrastructure/backup/backup.sh (in the backup image) to a local directory AND to an S3 bucket;
 //      check the textfile metric; verify the S3 set with restore.sh --verify-only.
 //   5. Disaster: remove every PLAN-owned container and volume (database, identity, object store, queue). The mock
@@ -13,7 +14,8 @@
 //   6. Restore with a wrong key (must fail and change nothing), then for real: identity -> db -> objects.
 //      Every table's row count and content fingerprint must equal the pre-backup state.
 //   7. Start everything again: sign-in works, the file downloads with the same SHA-256, each pending job completes
-//      exactly once (one e-mail per invitation, one provider post per publishing job), also across a worker restart.
+//      exactly once (one e-mail per invitation, one provider post per publishing job, one timer run and one task),
+//      also across a worker restart.
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -95,6 +97,8 @@ const appEnv = {
   SOCIAL_MOCK_PROVIDER_URL: MOCK,
   SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '3000',
   PUBLISHING_INTERVAL_MS: '500',
+  AUTOMATION_TIMERS_INTERVAL_MS: '1000',
+  AUTOMATION_RUNNER_INTERVAL_MS: '1000',
   METRICS_SCAN_INTERVAL_MS: '1000',
   METRICS_MIN_GAP_SECONDS: '1',
   METRICS_PULL_INTERVAL_SECONDS: '3600',
@@ -289,6 +293,27 @@ async function arrange() {
   check(putRes.status === 200, 'file uploaded to the object store');
   await owner.post(`/files/${ticket.file.id}/complete`, {});
   facts.fileId = ticket.file.id;
+
+  // Automation: a one-shot timer workflow that creates a task in the project (fired later, see leavePendingWork).
+  facts.timerTask = `Timer task ${MARK}`;
+  const wf = await owner.post(
+    '/automation/workflows',
+    {
+      name: `Recovery timer ${MARK}`,
+      definition: {
+        trigger: { type: 'at', at: '2030-01-01T00:00:00Z' },
+        actions: [{ key: 'task.create', input: { projectId: project.id, title: facts.timerTask } }],
+      },
+    },
+    201,
+  );
+  const published = await owner.post(`/automation/workflows/${wf.id}/publish`, {
+    expectedVersion: 1,
+  });
+  await owner.post(`/automation/workflows/${wf.id}/enable`, {
+    expectedVersion: published.version,
+  });
+  facts.workflowId = wf.id;
   await eventually(
     'the uploaded file to be scanned clean',
     async () => (await owner.get(`/files/${facts.fileId}`)).status === 'clean',
@@ -397,6 +422,12 @@ async function leavePendingWork() {
     `SELECT status FROM publishing_jobs WHERE id = ${q(facts.jobId)} AND run_at <= now();`,
   );
   check(due === 'scheduled', 'the publishing job is due and not yet sent');
+  // Automation timer: the one-shot workflow becomes due now; no run exists yet.
+  psql(
+    PG,
+    `UPDATE workflows SET next_fire_at = now() - interval '1 second' WHERE id = ${q(facts.workflowId)};`,
+  );
+  check(timerRuns() === '0', 'the automation timer is due and has not fired');
   await stopServer(api);
 }
 
@@ -405,6 +436,11 @@ function mailCount(to) {
     .then((r) => r.json())
     .then((b) => b.messages_count);
 }
+const timerRuns = () =>
+  psql(PG, `SELECT count(*) FROM workflow_runs WHERE workflow_id = ${q(facts.workflowId)};`);
+const timerTasks = () =>
+  psql(PG, `SELECT count(*) FROM tasks WHERE title = ${q(facts.timerTask)};`);
+
 async function providerSends() {
   const state = await (await fetch(`${MOCK}/__control/state`)).json();
   return Object.entries(state.creations)
@@ -576,7 +612,7 @@ async function main() {
   check(sha256(file) === facts.fileSha, 'the uploaded file downloads with the same SHA-256');
 
   check(
-    (await providerSends()) === 0 && (await mailCount(INVITEES[0])) === 0,
+    (await providerSends()) === 0 && (await mailCount(INVITEES[0])) === 0 && timerRuns() === '0',
     'nothing was sent before the restore',
   );
   await startWorker();
@@ -586,6 +622,12 @@ async function main() {
   await eventually(
     'the publishing job to be published',
     async () => (await owner.get(`/publishing/jobs/${facts.jobId}`)).status === 'published',
+  );
+  await eventually(
+    'the automation timer run to succeed',
+    () =>
+      psql(PG, `SELECT status FROM workflow_runs WHERE workflow_id = ${q(facts.workflowId)};`) ===
+      'succeeded',
   );
   await eventually(
     'no pending outbox events',
@@ -603,6 +645,8 @@ async function main() {
   for (const to of INVITEES)
     check((await mailCount(to)) === 1, `exactly one invitation e-mail to ${to}`);
   check((await providerSends()) === 1, 'the publishing job reached the provider exactly once');
+  check(timerRuns() === '1', 'the automation timer fired exactly once');
+  check(timerTasks() === '1', 'the timer workflow created exactly one task');
   check(
     psql(PG, `SELECT count(*) FROM outbox_events WHERE dead_lettered_at IS NOT NULL;`) === '0',
     'no outbox event was dead-lettered',

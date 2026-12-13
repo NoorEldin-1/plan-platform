@@ -9,7 +9,7 @@
 | `objects`  | object storage bucket (uploaded files)               | full copy (`sync`) or key list (`manifest`) |
 
 Queues in Valkey are not backed up: every job's source of truth is in PostgreSQL (outbox events, publishing
-jobs), and the worker rebuilds its queues from there after a restart. The recovery drill proves it.
+jobs, automation timers and runs), and the worker rebuilds its queues from there after a restart. The recovery drill proves it.
 
 ## Configuration (environment)
 
@@ -70,7 +70,7 @@ it no backup can be restored. Key files readable by other users are refused.
    compared with the backup's; objects are uploaded and read back against their SHA-256 manifest. Non-empty
    targets are refused unless `--force`.
 4. Start **Keycloak**, then run `pnpm db:migrate` (no-op when the set is at the current migration head; upgrades an
-   older set), then start the **API** and the **worker**. Pending outbox events and due publishing jobs resume and
+   older set), then start the **API** and the **worker**. Pending outbox events, due publishing jobs and automation timers resume and
    complete exactly once (idempotency keys and claim tokens live in the restored database).
 5. Check: sign-in, a file download, the admin audit log, and the worker's `/ready`.
 
@@ -87,7 +87,7 @@ CI job `recovery` (GitHub-hosted runner only; never a real server):
 - `tests/recovery/scripts.test.sh`: age and GPG round trips, wrong-key and damaged-set failures, key-file checks,
   retention, the metric file, argument checks; on the runner and inside the image. `shellcheck` on all scripts.
 - `tests/recovery/drill.mjs`: real stack, real data (uploaded file, approved post with a publishing job), worker
-  stopped with pending outbox events and a due publishing job; backup to a directory and to S3; every PLAN
+  stopped with pending outbox events, a due publishing job and a due automation timer; backup to a directory and to S3; every PLAN
   container and volume destroyed; wrong-key restore refused; restore; every table identical; sign-in, download,
   each pending job done exactly once, also after a worker restart.
 - `tests/recovery/upgrade-drill.mjs`: a database from the previous release tag is backed up, restored and migrated
