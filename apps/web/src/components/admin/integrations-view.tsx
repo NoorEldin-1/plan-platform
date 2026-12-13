@@ -134,7 +134,12 @@ export function IntegrationsView({ data }: { data: IntegrationsPageData }) {
         ) : (
           <div className="col" style={{ gap: 12 }}>
             <p className="muted">{t('social.accounts', { count: data.accounts?.length ?? 0 })}</p>
-            <div style={{ overflowX: 'auto' }}>
+            <div
+              style={{ overflowX: 'auto' }}
+              tabIndex={0}
+              role="region"
+              aria-label={t('social.caption')}
+            >
               <table className="table" data-testid="capability-matrix">
                 <caption className="sr-only">{t('social.caption')}</caption>
                 <thead>
