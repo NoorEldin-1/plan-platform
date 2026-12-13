@@ -1,0 +1,144 @@
+# PLAN reverse proxy (task 4.10); named default.conf so it replaces the stock server of the nginx image. Rendered by the nginx image's envsubst step (/etc/nginx/templates -> conf.d).
+# NGINX_ENVSUBST_FILTER (docker-compose.prod.yml) limits substitution to PLAN_DOMAIN, AUTH_DOMAIN, FILES_DOMAIN,
+# INTERNAL_PROXY_SECRET and UPLOAD_PROXY_MAX_BODY; every other $name is an nginx variable.
+#
+# The ONLY published ports of the deployment are 80 (redirect to https) and 443 here. API, worker, Keycloak, object
+# storage, databases and monitoring are reachable only on the internal compose network.
+# /metrics (API and worker, task 4.7) is never proxied: it answers 404 on every public host.
+# Content-Security-Policy is owned by the web app (task 4.8a); this proxy only adds transport-level headers and hides
+# any duplicate the upstream sends, so each header appears exactly once.
+
+server_tokens off;
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+
+limit_req_zone $binary_remote_addr zone=plan_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=plan_auth:10m rate=10r/s;
+limit_req_status 429;
+
+# Plain HTTP: ACME challenges (optional webroot) and a permanent redirect to https for everything else.
+server {
+  listen 80 default_server;
+  listen [::]:80 default_server;
+  server_name _;
+
+  location /.well-known/acme-challenge/ {
+    root /var/www/acme;
+  }
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+# Unknown host names over TLS: close the connection.
+server {
+  listen 443 ssl default_server;
+  listen [::]:443 ssl default_server;
+  server_name _;
+  include /etc/nginx/snippets/tls.conf;
+  return 444;
+}
+
+# Web app (+ the API under /api and the realtime socket under /realtime).
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name ${PLAN_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  include /etc/nginx/snippets/security-headers.conf;
+
+  # Requests through the web app (forms, JSON): small bodies. File content never passes here (presigned PUT straight
+  # to the object store host).
+  client_max_body_size 2m;
+
+  location = /metrics { return 404; }
+  location ~ ^/(api/[^/]+/)?metrics/?$ { return 404; }
+  # Readiness details stay internal (the container healthchecks and smoke.sh read them on the private network).
+  location = /ready { return 404; }
+
+  location /api/ {
+    limit_req zone=plan_api burst=40 nodelay;
+    proxy_pass http://api:4000;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    # Trusted forwarding of the visitor address to the API's rate limiter (apps/api/src/common/client-ip.ts): the
+    # headers are always overwritten here, so a client can never supply its own.
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
+  location /realtime/ {
+    proxy_pass http://api:4000;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header x-internal-proxy-secret "";
+    proxy_set_header x-plan-client-ip "";
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+
+  location / {
+    proxy_pass http://web:3000;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    # The web server derives the visitor address from the right-most x-forwarded-for entry (TRUSTED_PROXY_HOPS=1).
+    proxy_set_header x-internal-proxy-secret "";
+    proxy_set_header x-plan-client-ip "";
+  }
+}
+
+# Identity provider (Keycloak, proxy mode `xforwarded`, hostname https://${AUTH_DOMAIN}).
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name ${AUTH_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  include /etc/nginx/snippets/security-headers.conf;
+  client_max_body_size 1m;
+
+  # Keycloak's management interface (health, metrics) listens on its own port and is not proxied at all.
+  location = /metrics { return 404; }
+  location / {
+    limit_req zone=plan_auth burst=30 nodelay;
+    proxy_pass http://keycloak:8080;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_buffer_size 128k;
+    proxy_buffers 4 256k;
+    proxy_busy_buffers_size 256k;
+  }
+}
+
+# Object storage (S3 API) for presigned uploads/downloads from browsers and for the API/worker (S3_ENDPOINT must be
+# https in production). Bodies up to the upload limit; requests are streamed, not buffered.
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name ${FILES_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+
+  client_max_body_size ${UPLOAD_PROXY_MAX_BODY};
+  proxy_request_buffering off;
+  proxy_buffering off;
+
+  location = /metrics { return 404; }
+  location / {
+    proxy_pass http://seaweedfs:8333;
+    # SigV4 signs the Host header: forward it unchanged.
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+  }
+}

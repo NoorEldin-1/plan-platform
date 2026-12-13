@@ -18,3 +18,6 @@ next-env.d.ts
 .vitest/
 # os.tmpdir() fallback of a child process started without SystemRoot/TEMP on Windows (tsx compile cache)
 undefined/
+!.env.staging.example
+!.env.production.example
+infrastructure/prod/ci/out/

@@ -5,17 +5,30 @@ Environments: local, staging, production, each with distinct databases, secrets,
 ## Local
 See README quickstart. Infrastructure via `infrastructure/docker-compose.dev.yml`: Postgres, Valkey, Keycloak (realm import), SeaweedFS, Mailpit.
 
-## Staging / production (readiness, task 4.10)
-- Docker Compose: web, api, worker, Postgres, Valkey, Keycloak, private object storage, Nginx, monitoring.
-- Keep DB, cache, and internal ports off the public network; HTTPS through the approved proxy.
-- Runtime DB role `plan_app` (no BYPASSRLS) for the API, `plan_worker` (no BYPASSRLS, `WORKER_DATABASE_URL`) for the worker, migrations under `plan_migrator`. Production must create the three roles out of band before the first migration (see `infrastructure/postgres/init`).
-- Configuration areas: app/API URLs and allowed origin, OIDC settings, session secret, DB/cache URLs, worker concurrency, object store, email transport, social OAuth, AI gateway, telemetry, backup destination, alert routes.
+## Staging / production (task 4.10)
+
+Everything below is ready; activation waits for a server and a domain (readiness R1). It is verified on every change by the CI `prod-like` job on a disposable GitHub runner (never a real server).
+
+- Images: `infrastructure/prod/Dockerfile`, one shared build and four targets: `api`, `worker`, `web` (Next.js standalone) and `migrate` (Prisma CLI + migrations). Runtime images: pinned Node base, `NODE_ENV=production`, non-root user `node`, healthcheck, production dependencies only, no mock servers, the web app built without `NEXT_PUBLIC_ENABLE_DEV_TOOLS`. Build: `docker build -f infrastructure/prod/Dockerfile --target api -t <registry>/api:<tag> .` (same for `worker`, `web`, `migrate`; pass `--build-arg PLAN_VERSION=<tag>`).
+- Stack: `infrastructure/docker-compose.prod.yml` (web, api, worker, PostgreSQL with pgvector, Valkey with a password, Keycloak on its own database, SeaweedFS S3, ClamAV with freshclam, nginx; profile `monitoring`: Prometheus, Alertmanager, node-exporter, Grafana; profile `backup`: the 4.11 backup runner). Only nginx publishes ports (80 redirects to https, 443). `/metrics`, `/ready` and every internal port stay on the private network.
+- Hosts (one TLS certificate for all three): `PLAN_DOMAIN` (web, `/api`, `/realtime` websocket), `AUTH_DOMAIN` (Keycloak), `FILES_DOMAIN` (S3 API for presigned uploads; `S3_ENDPOINT` must be https in production). nginx adds HSTS, `nosniff`, frame, referrer and permissions headers; the CSP stays with the web app (4.8a). It forwards the visitor address to the API with `INTERNAL_PROXY_SECRET`.
+- Identity: `infrastructure/keycloak/realm-prod.json`, imported on first start: no demo users, redirect URI exactly `${APP_URL}/auth/callback`, PKCE, TLS required, brute-force protection, password policy, required actions (verify e-mail by default; OTP and password update available). The client secret comes from `OIDC_CLIENT_SECRET`.
+- Configuration: copy `.env.production.example` or `.env.staging.example` outside the repository, fill every `<...>`, set `PLAN_ENV_FILE`. Staging and production never share a database, secret, realm, bucket or backup key. A test keeps both templates complete (every variable the apps read).
+- Database roles: the `db-bootstrap` one-shot (superuser) creates or rotates `plan_migrator`, `plan_app`, `plan_worker` and `keycloak`, and creates the `pgcrypto`, `citext` and `vector` extensions, on a fresh volume and on an existing database alike.
 
 ## Database migration step
-Every deploy runs the migration step under `plan_migrator`, in this order: `prisma migrate deploy`, then the permission catalog sync (`node dist/sync-permissions-cli.js`, both are the `migrate` script of `@plan/database`). The sync inserts any key of the catalog in `@plan/permissions` that the `permissions` table lacks (insert-only and idempotent, it never updates or deletes), so a custom role can hold every catalog permission. It is compiled JavaScript and needs no dev dependencies, but it needs the built `@plan/database` and `@plan/permissions` packages (`turbo run build --filter=@plan/database`), and `prisma migrate deploy` needs the Prisma CLI: run the step from a build/migrator image that has both (task 4.10 must include it, and must run it before the new API and worker start).
+Every deploy runs the `migrate` image as `plan_migrator`, before the new API and worker start: `check-migrations.mjs` (refuses a database that has migrations the image does not ship, or a failed migration), `prisma migrate deploy`, then the permission catalog sync (insert-only, idempotent).
 
 ## Release procedure
-Validate migrations in staging, back up before production changes, deploy compatible versions, run smoke tests. Roll back application images; use a separate recovery plan for irreversible schema changes.
+`PLAN_ENV_FILE=/etc/plan/.env.production scripts/deploy/deploy.sh <tag>`:
+1. validates the env file (no placeholders, development values or test doubles) and the compose file, pulls the images if needed;
+2. starts PostgreSQL, Valkey and the object store, then takes the **pre-deploy backup** (`backup` service, task 4.11) when a previous deployment exists;
+3. runs `db-bootstrap`, `migrate` and the bucket initialisation;
+4. starts the whole stack and waits for every healthcheck;
+5. records the tags and runs `scripts/deploy/smoke.sh` (https redirect, health, login page, API reachable, OIDC discovery issuer, object store, security headers, `/metrics` and internal endpoints denied, websocket upgrade, API and worker readiness, only nginx publishing ports);
+6. on a smoke failure rolls the images back to the previous tag automatically (`PLAN_AUTO_ROLLBACK=false` disables it).
+
+`scripts/deploy/rollback.sh [<tag>]` puts api, worker and web back on the previous (or given) image tag and re-runs the smoke tests. It never touches the schema: migrations are expand/contract, so the previous image works on the new schema. A release with an irreversible schema change is recovered from the pre-deploy backup (`infrastructure/backup/restore.sh`, task 4.11), never by an image rollback.
 
 ## Operations
 Health/readiness probes (`/health`, `/ready`), alerts (errors, queue age, stalled publish jobs, token failures, backup age), correlated logs, backups of DB, object storage metadata, and identity state. RTO/RPO to be agreed (R8). Server and domain are pending (R1).
