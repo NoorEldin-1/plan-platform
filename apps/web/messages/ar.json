@@ -3735,6 +3735,23 @@
       "MEDIA_ARCHIVED": "أحد أصول الوسائط مؤرشف.",
       "CAPABILITY_NOT_VERIFIED": "النشر على هذه القناة لم يُتحقق منه بعد.",
       "TEST_MODE_ACCOUNT": "هذا حساب تجريبي: لن يُنشر شيء فعليا."
+    },
+    "publishing": {
+      "title": "النشر",
+      "none": "لم يُجدول أي شيء لهذا المنشور بعد.",
+      "unknownAccount": "قناة",
+      "status": {
+        "queued": "في الطابور",
+        "scheduled": "مجدول",
+        "publishing": "قيد النشر",
+        "published": "منشور",
+        "failed": "فشل",
+        "reconciliation_required": "يحتاج إلى مراجعة",
+        "cancelled": "ملغى"
+      },
+      "errors": {
+        "target_selection_required": "الإذن يشمل أكثر من صفحة أو موقع أو لوحة، لذلك لا يعرف المزوّد أين ينشر. أعد ربط الحساب بعنصر واحد فقط."
+      }
     }
   }
 }

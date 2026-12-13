@@ -21,6 +21,7 @@ import type {
   PostApproval,
   PostDetail,
   ProviderLimits,
+  PublishJob,
   ValidationIssue,
 } from '../../lib/api/content';
 import { usePermissions } from '../../lib/session-context';
@@ -37,13 +38,20 @@ import {
   sameDraft,
   setVariantCopy,
   setVariantMedia,
+  targetSelectionAccounts,
   toggleTarget,
   variantHasData,
   variantInputs,
   type Draft,
 } from './content-logic';
 import { StatusBadge } from './content-list-view';
-import { ApprovalPanel, MediaPicker, TargetPicker, VariantCard } from './post-editor-parts';
+import {
+  ApprovalPanel,
+  MediaPicker,
+  PublishingPanel,
+  TargetPicker,
+  VariantCard,
+} from './post-editor-parts';
 import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
@@ -59,6 +67,7 @@ export interface PostEditorProps {
   /** Active members for the owner picker (empty when the caller may not list members). */
   members: MemberRef[];
   limits: ProviderLimits[];
+  jobs: PublishJob[];
 }
 
 type MediaTarget = { kind: 'post' } | { kind: 'variant'; accountId: string };
@@ -73,6 +82,7 @@ export function PostEditor({
   brandName,
   members,
   limits,
+  jobs,
 }: PostEditorProps) {
   const t = useTranslations('studioContent.editor');
   const tc = useTranslations('studioContent.common');
@@ -353,6 +363,7 @@ export function PostEditor({
               selected={variants.map((v) => v.socialAccountId)}
               readOnly={readOnly}
               busy={busy}
+              flagged={targetSelectionAccounts(accounts, jobs)}
               onToggle={(accountId) => void toggle(accountId)}
             />
             <div className="col" style={{ gap: 12, marginTop: 12 }} data-testid="variants">
@@ -452,6 +463,8 @@ export function PostEditor({
               void run(() => exec(withdrawPostAction(post.id, post.version), t('withdrawnToast')))
             }
           />
+
+          <PublishingPanel jobs={jobs} post={post} />
 
           <Card>
             <h2 className="h3">{t('versionsTitle')}</h2>

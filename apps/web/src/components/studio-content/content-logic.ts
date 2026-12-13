@@ -2,6 +2,7 @@ import type {
   FrozenVersion,
   Post,
   PostPatch,
+  PublishJob,
   ValidationIssue,
   Variant,
   VariantInput,
@@ -155,6 +156,24 @@ export function issuesFor(
  */
 export const needsTargetSelection = (account: { targetSelectionRequired: boolean }): boolean =>
   account.targetSelectionRequired;
+
+/**
+ * The accounts whose publishing needs a target selection: the account says so (newest send attempt) or the newest
+ * publishing job of this post for that account failed with it.
+ */
+export function targetSelectionAccounts(
+  accounts: readonly { id: string; targetSelectionRequired: boolean }[],
+  jobs: readonly Pick<PublishJob, 'socialAccountId' | 'lastErrorCode' | 'updatedAt'>[],
+): Set<string> {
+  const out = new Set(accounts.filter(needsTargetSelection).map((a) => a.id));
+  const newest = new Map<string, (typeof jobs)[number]>();
+  for (const j of jobs) {
+    const cur = newest.get(j.socialAccountId);
+    if (!cur || j.updatedAt > cur.updatedAt) newest.set(j.socialAccountId, j);
+  }
+  for (const [id, j] of newest) if (j.lastErrorCode === 'target_selection_required') out.add(id);
+  return out;
+}
 
 export interface Draft {
   title: string;

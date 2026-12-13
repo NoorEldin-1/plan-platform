@@ -12,12 +12,13 @@ import type {
   PostApproval,
   PostDetail,
   ProviderLimits,
+  PublishJob,
   ValidationIssue,
   Variant,
 } from '../../lib/api/content';
 import { usePermissions } from '../../lib/session-context';
 import { useFormat } from '../../lib/use-format';
-import { canSubmit, canWithdraw, isResubmit, needsTargetSelection } from './content-logic';
+import { canSubmit, canWithdraw, isResubmit } from './content-logic';
 import { FileStateBadge } from './media-view';
 
 /** Choose the accounts this post goes to. Accounts that cannot be targeted say why instead of failing later. */
@@ -26,10 +27,13 @@ export function TargetPicker({
   selected,
   readOnly,
   busy,
+  flagged,
   onToggle,
 }: {
   accounts: AccountRef[];
   selected: string[];
+  /** Accounts whose publishing needs a target selection. */
+  flagged: ReadonlySet<string>;
   readOnly: boolean;
   busy: boolean;
   onToggle: (accountId: string) => void;
@@ -45,7 +49,7 @@ export function TargetPicker({
     >
       {accounts.map((a) => {
         const checked = selected.includes(a.id);
-        const needsSelection = needsTargetSelection(a);
+        const needsSelection = flagged.has(a.id);
         const blocked = a.status !== 'connected';
         const inputId = `target-${a.id}`;
         return (
@@ -462,6 +466,46 @@ export function ApprovalPanel({
           </ul>
         </>
       ) : null}
+    </Card>
+  );
+}
+
+/** What the publishing jobs of this post did per channel, with the reason when one failed. */
+export function PublishingPanel({ jobs, post }: { jobs: PublishJob[]; post: PostDetail }) {
+  const t = useTranslations('studioContent.publishing');
+  const f = useFormat();
+  const name = (accountId: string) =>
+    post.variants.find((v) => v.socialAccountId === accountId)?.accountName ?? t('unknownAccount');
+  const label = (key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
+  return (
+    <Card data-testid="publishing-panel">
+      <h2 className="h3">{t('title')}</h2>
+      {jobs.length === 0 ? (
+        <p className="muted">{t('none')}</p>
+      ) : (
+        <ul
+          className="col"
+          style={{ gap: 8, listStyle: 'none', padding: 0 }}
+          data-testid="publish-jobs"
+        >
+          {jobs.map((j) => (
+            <li key={j.id}>
+              <div className="row wrap" style={{ justifyContent: 'space-between' }}>
+                <b>{name(j.socialAccountId)}</b>
+                <Badge tone={j.status === 'published' ? 'green' : j.lastErrorCode ? 'red' : 'blue'}>
+                  {label(`status.${j.status}`, j.status)}
+                </Badge>
+              </div>
+              {j.lastErrorCode ? (
+                <p className="error-text" data-testid="publish-error">
+                  {label(`errors.${j.lastErrorCode}`, j.lastErrorCode)}
+                </p>
+              ) : null}
+              <span className="muted">{f.dateLong(j.updatedAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

@@ -34,15 +34,17 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   try {
     const api = await getContentApi();
     const post = await api.getPost(id);
-    const [brands, campaigns, accounts, versions, approvals, members, limits] = await Promise.all([
-      api.listBrands(),
-      api.listCampaigns(post.brandId),
-      api.listAccounts(post.brandId),
-      api.listVersions(id),
-      api.listPostApprovals(id),
-      api.listMembers(),
-      api.listProviderLimits().catch(() => []),
-    ]);
+    const [brands, campaigns, accounts, versions, approvals, members, limits, jobs] =
+      await Promise.all([
+        api.listBrands(),
+        api.listCampaigns(post.brandId),
+        api.listAccounts(post.brandId),
+        api.listVersions(id),
+        api.listPostApprovals(id),
+        api.listMembers(),
+        api.listProviderLimits().catch(() => []),
+        api.listPostJobs(id).catch(() => []),
+      ]);
     // the newest request carries the steps and approvers; a caller who may not see it just gets no panel
     const request = approvals[0]
       ? await api.getApprovalRequest(approvals[0].requestId).catch(() => null)
@@ -62,6 +64,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           request={request}
           members={members}
           limits={limits}
+          jobs={jobs}
           brandName={brands.find((b) => b.id === post.brandId)?.name ?? ''}
         />
       </>

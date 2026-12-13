@@ -27,6 +27,12 @@ describe('createHttpContentApi', () => {
       '/content/ideas?brandId=b%2F1&status=all&q=a+b',
       undefined,
     );
+    await api.listPostJobs('p1');
+    expect(request).toHaveBeenLastCalledWith(
+      'GET',
+      '/publishing/jobs?postId=p1&limit=50',
+      undefined,
+    );
     await api.getVersion('p 1', 'v1');
     expect(request).toHaveBeenLastCalledWith('GET', '/content/posts/p%201/versions/v1', undefined);
     await api.listAccounts('b1');

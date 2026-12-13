@@ -20,6 +20,7 @@ import {
   setVariantCopy,
   setVariantMedia,
   shiftMonth,
+  targetSelectionAccounts,
   toDateTimeInput,
   toggleTarget,
   validMonth,
@@ -100,6 +101,23 @@ describe('errors', () => {
   it('recognises an account whose publish needs a target selection', () => {
     expect(needsTargetSelection({ targetSelectionRequired: true })).toBe(true);
     expect(needsTargetSelection({ targetSelectionRequired: false })).toBe(false);
+  });
+});
+
+describe('targetSelectionAccounts', () => {
+  const accounts = [
+    { id: 'a', targetSelectionRequired: false },
+    { id: 'b', targetSelectionRequired: true },
+    { id: 'c', targetSelectionRequired: false },
+  ];
+  it('flags accounts the API marks and accounts whose newest job failed with it', () => {
+    const jobs = [
+      { socialAccountId: 'a', lastErrorCode: 'target_selection_required', updatedAt: '2027-01-02' },
+      { socialAccountId: 'c', lastErrorCode: 'target_selection_required', updatedAt: '2027-01-01' },
+      { socialAccountId: 'c', lastErrorCode: null, updatedAt: '2027-01-03' },
+    ];
+    expect([...targetSelectionAccounts(accounts, jobs)].sort()).toEqual(['a', 'b']);
+    expect([...targetSelectionAccounts(accounts, [])]).toEqual(['b']);
   });
 });
 

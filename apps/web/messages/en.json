@@ -3735,6 +3735,23 @@
       "MEDIA_ARCHIVED": "A media asset is archived.",
       "CAPABILITY_NOT_VERIFIED": "Publishing to this channel is not verified yet.",
       "TEST_MODE_ACCOUNT": "This is a test account: nothing is really published."
+    },
+    "publishing": {
+      "title": "Publishing",
+      "none": "Nothing was scheduled for this post yet.",
+      "unknownAccount": "A channel",
+      "status": {
+        "queued": "Queued",
+        "scheduled": "Scheduled",
+        "publishing": "Publishing",
+        "published": "Published",
+        "failed": "Failed",
+        "reconciliation_required": "Needs checking",
+        "cancelled": "Cancelled"
+      },
+      "errors": {
+        "target_selection_required": "The grant covers more than one Page, location or board, so the provider cannot tell where to publish. Reconnect the account with exactly one."
+      }
     }
   }
 }

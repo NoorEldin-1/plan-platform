@@ -244,6 +244,18 @@ export interface FrozenVersion extends ContentVersion {
   };
 }
 
+/** A publishing job of a post (task 3.6): one target of one schedule. */
+export interface PublishJob {
+  id: string;
+  socialAccountId: string;
+  provider: string;
+  status: string;
+  revision: number;
+  lastErrorCode: string | null;
+  lastErrorMessage: string | null;
+  updatedAt: string;
+}
+
 export interface ProviderLimits {
   provider: string;
   accountType: string;
@@ -295,6 +307,7 @@ export interface ContentApi {
   cancelPost(id: string, expectedVersion?: number): Promise<PostDetail>;
   listVersions(id: string): Promise<ContentVersion[]>;
   getVersion(id: string, versionId: string): Promise<FrozenVersion>;
+  listPostJobs(postId: string): Promise<PublishJob[]>;
   listMembers(): Promise<MemberRef[]>;
   listProviderLimits(): Promise<ProviderLimits[]>;
   listPostApprovals(id: string): Promise<PostApproval[]>;
@@ -381,6 +394,7 @@ export function createHttpContentApi(transport: OrgTransport): ContentApi {
         ...(expectedVersion !== undefined ? { expectedVersion } : {}),
       }),
     listVersions: (pid) => items(`/content/posts/${id(pid)}/versions`),
+    listPostJobs: (pid) => items(`/publishing/jobs?postId=${id(pid)}&limit=50`),
     getVersion: (pid, vid) => call('GET', `/content/posts/${id(pid)}/versions/${id(vid)}`),
     // the member list needs member.read: a content creator without it just edits without the owner picker
     listMembers: async () => {
