@@ -9,7 +9,7 @@
 //   4. prisma migrate status is clean, and no row of the old release was lost (every old table keeps its count).
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { backupImage, check, composeOf, log, psql, root, run } from './lib.mjs';
+import { asRunner, backupImage, check, composeOf, log, psql, root, run } from './lib.mjs';
 
 const stack = composeOf('plan-upgrade', ['infrastructure/docker-compose.dev.yml']);
 const PG = stack.container('postgres');
@@ -65,6 +65,7 @@ async function main() {
   run('docker', [
     'run',
     '--rm',
+    ...asRunner,
     '-v',
     `${WORK}:/work`,
     process.env.RECOVERY_BACKUP_IMAGE ?? 'plan-backup:ci',

@@ -10,6 +10,11 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const logDir = join(root, 'test-results', 'recovery');
 export const BACKUP_IMAGE = process.env.RECOVERY_BACKUP_IMAGE ?? 'plan-backup:ci';
 
+// The backup container runs as the runner's user, so the sets and keys it writes stay readable by the drill.
+export const asRunner = process.getuid
+  ? ['--user', `${process.getuid()}:${process.getgid()}`, '-e', 'HOME=/tmp']
+  : [];
+
 export const log = (msg) => console.log(`\n[recovery] ${msg}`);
 
 /** Throws with a readable message when a condition does not hold. */
@@ -18,13 +23,23 @@ export function check(cond, msg) {
   console.log(`[recovery]   ok: ${msg}`);
 }
 
-export function run(cmd, args, { env = process.env, cwd = root, input, quiet = false } = {}) {
+export function run(
+  cmd,
+  args,
+  { env = process.env, cwd = root, input, quiet = false, capture = false } = {},
+) {
   if (!quiet) log(`$ ${cmd} ${args.join(' ')}`);
   const r = spawnSync(cmd, args, {
     cwd,
     env,
     input,
-    stdio: quiet || input !== undefined ? ['pipe', 'pipe', 'pipe'] : 'inherit',
+    // capture: stdout is returned (the scripts print the set name there), stderr (their log) streams to the job.
+    stdio:
+      quiet || input !== undefined
+        ? ['pipe', 'pipe', 'pipe']
+        : capture
+          ? ['inherit', 'pipe', 'inherit']
+          : 'inherit',
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -95,6 +110,7 @@ export function backupImage(script, args, env, work, { expectFailure = false } =
   const argv = [
     'run',
     '--rm',
+    ...asRunner,
     '--network',
     'host',
     '-v',
@@ -108,7 +124,7 @@ export function backupImage(script, args, env, work, { expectFailure = false } =
     log(`$ docker run ${BACKUP_IMAGE} ${script} ${args.join(' ')} (must fail)`);
     return tryRun('docker', argv);
   }
-  return run('docker', argv);
+  return run('docker', argv, { capture: true });
 }
 
 // ---- long-running processes ------------------------------------------------------------------------------------

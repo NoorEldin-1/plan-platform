@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  asRunner,
   BACKUP_IMAGE,
   backupImage,
   check,
@@ -422,6 +423,7 @@ async function main() {
     [
       'run',
       '--rm',
+      ...asRunner,
       '-v',
       `${WORK}:/work`,
       BACKUP_IMAGE,
@@ -475,6 +477,7 @@ async function main() {
   run('docker', [
     'run',
     '--rm',
+    ...asRunner,
     '--network',
     'host',
     '-e',
