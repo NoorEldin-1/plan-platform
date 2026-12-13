@@ -3848,7 +3848,6 @@
       "accounts": "الحسابات",
       "readOnly": "يمكنك عرض هذه الجدولة دون تغييرها.",
       "notEditable": "يمكن تغيير الجدولات النشطة التي فيها مهام منتظرة فقط.",
-      "chip": "{time} {zone}، {title}، {status}",
       "scheduleStatus": {
         "active": "نشطة",
         "cancelled": "ملغاة",

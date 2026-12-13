@@ -3848,7 +3848,6 @@
       "accounts": "Accounts",
       "readOnly": "You can view this schedule but not change it.",
       "notEditable": "Only active schedules with waiting jobs can be changed.",
-      "chip": "{time} {zone}, {title}, {status}",
       "scheduleStatus": {
         "active": "Active",
         "cancelled": "Cancelled",
