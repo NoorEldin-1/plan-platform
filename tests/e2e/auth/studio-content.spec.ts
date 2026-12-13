@@ -660,9 +660,14 @@ test.describe('Studio content with a real Keycloak session', () => {
     await second.page.getByRole('button', { name: 'Keep my edits' }).click();
     await second.page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-    await second.page.reload();
-    await ready(second.page);
-    await expect(second.page.getByLabel('Caption')).toHaveValue('My long unsaved caption');
+    // the Save button is also disabled while the save is still in flight: reload until the stored value shows
+    await expect(async () => {
+      await second.page.reload();
+      await ready(second.page);
+      await expect(second.page.getByLabel('Caption')).toHaveValue('My long unsaved caption', {
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 30_000 });
     await first.context.close();
     await second.context.close();
   });
