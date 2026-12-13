@@ -75,7 +75,7 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
   const orgs = `(VALUES ${PERF_ORGS.map((o) => {
     const z = size(o);
     return `(${lit(o.key)}, ${uuid(o.id)}, ${z.members}, ${z.projects}, ${z.tasksPerProject}, ${z.auditRows}, ${z.timeEntries})`;
-  }).join(', ')}) AS o(k, id, m, p, t, ar, te)`;
+  }).join(', ')}) AS o(k, id, m, np, nt, ar, te)`;
   const A = PERF_ORGS[0];
   const ownerAMembership = devMembershipId(DEV_ORG_A, DEV_OWNER_A_USER);
   const mid = (orgKey, expr) => `pg_temp.pu('membership', ${orgKey}, ${expr})`;
@@ -167,24 +167,24 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
             CASE WHEN p % 20 = 0 THEN ${ts0} - interval '1 day' END,
             ${mid('o.k', '1 + (p % o.m)')},
             ${ts0} - (p % 365) * interval '1 day', ${ts0} - (p % 365) * interval '1 day'
-       FROM ${orgs}, generate_series(1, o.p) AS p
+       FROM ${orgs}, generate_series(1, o.np) AS p
      ON CONFLICT DO NOTHING`,
   );
 
   step(
     'project members',
     `INSERT INTO project_members (id, organization_id, project_id, membership_id, role)
-     SELECT pg_temp.pu('project-member', o.k, p::bigint * 10 + k), o.id, ${proj('o.k', 'p')},
-            ${mid('o.k', '1 + ((p + k * 37) % o.m)')},
-            (CASE WHEN k = 0 THEN 'manager' ELSE 'contributor' END)::project_member_role
-       FROM ${orgs}, generate_series(1, o.p) AS p, generate_series(0, 4) AS k
+     SELECT pg_temp.pu('project-member', o.k, p::bigint * 10 + j), o.id, ${proj('o.k', 'p')},
+            ${mid('o.k', '1 + ((p + j * 37) % o.m)')},
+            (CASE WHEN j = 0 THEN 'manager' ELSE 'contributor' END)::project_member_role
+       FROM ${orgs}, generate_series(1, o.np) AS p, generate_series(0, 4) AS j
      ON CONFLICT DO NOTHING`,
   );
 
   step(
     'task counters',
     `INSERT INTO project_task_counters (organization_id, project_id, last_number)
-     SELECT o.id, ${proj('o.k', 'p')}, o.t FROM ${orgs}, generate_series(1, o.p) AS p
+     SELECT o.id, ${proj('o.k', 'p')}, o.nt FROM ${orgs}, generate_series(1, o.np) AS p
      ON CONFLICT DO NOTHING`,
   );
 
@@ -207,7 +207,7 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
             CASE WHEN n % 100 = 99 THEN ${ts0} - interval '2 days' END,
             ${ts0} - ((p * 7 + n) % 365) * interval '1 day' - n * interval '1 minute',
             ${ts0} - ((p + n) % 30) * interval '1 day'
-       FROM ${orgs}, generate_series(1, o.p) AS p, generate_series(1, o.t) AS n
+       FROM ${orgs}, generate_series(1, o.np) AS p, generate_series(1, o.nt) AS n
      ON CONFLICT DO NOTHING`,
   );
 
@@ -215,7 +215,7 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
     'task assignees',
     `INSERT INTO task_assignees (organization_id, project_id, task_id, membership_id)
      SELECT o.id, ${proj('o.k', 'p')}, ${task('o.k', 'p', 'n')}, ${mid('o.k', '1 + ((p * 7 + n) % o.m)')}
-       FROM ${orgs}, generate_series(1, o.p) AS p, generate_series(1, o.t) AS n
+       FROM ${orgs}, generate_series(1, o.np) AS p, generate_series(1, o.nt) AS n
       WHERE n % 10 <> 0
      ON CONFLICT DO NOTHING`,
   );
@@ -234,7 +234,7 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
                  ELSE jsonb_build_object('projectId', ${proj('s.k', 's.pp')}, 'targetType', 'task',
                                          'targetId', ${task('s.k', 's.pp', 's.tn')}) END,
             'success', ${ts0} - (s.g::bigint * 31536 / greatest(s.ar, 1)) * interval '1000 seconds'
-       FROM (SELECT o.k, o.id, o.m, o.ar, g, 1 + g % o.p AS pp, 1 + (g / o.p) % o.t AS tn
+       FROM (SELECT o.k, o.id, o.m, o.ar, g, 1 + g % o.np AS pp, 1 + (g / o.np) % o.nt AS tn
                FROM ${orgs}, generate_series(${from}, ${to}) AS g
               WHERE ${filter} AND g <= o.ar) AS s
      ON CONFLICT DO NOTHING`;
@@ -253,7 +253,7 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
      SELECT pg_temp.pu('time', s.k, s.g), s.id, ${mid('s.k', '1 + s.g % s.m')}, ${proj('s.k', 's.pp')},
             ${task('s.k', 's.pp', 's.tn')}, 'manual', 'recorded', 15 + s.g % 225, ${day0} - s.g % 120, 'UTC',
             ${ts0} - (s.g % 120) * interval '1 day', ${ts0} - (s.g % 120) * interval '1 day'
-       FROM (SELECT o.k, o.id, o.m, g, 1 + g % o.p AS pp, 1 + (g / o.p) % o.t AS tn
+       FROM (SELECT o.k, o.id, o.m, g, 1 + g % o.np AS pp, 1 + (g / o.np) % o.nt AS tn
                FROM ${orgs}, generate_series(1, o.te) AS g) AS s
      ON CONFLICT DO NOTHING`,
   );
