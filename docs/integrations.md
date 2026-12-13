@@ -86,3 +86,18 @@ Audit: every request writes an `ai.request` audit row (provider, model, actor, p
 Activation (R4): set `AI_OPENAI_BASE_URL`, `AI_OPENAI_API_KEY` and `AI_OPENAI_CHAT_MODELS` (and `AI_OPENAI_EMBEDDING_MODEL` if the provider has a 768-d embedding model), restart the API, turn the `ai.external_providers` flag on for the tenant, allow external providers and list `openai-compatible` in its AI policy, then run the AI smoke check (one completion and one embedding through the gateway, then confirm the `ai.request` audit rows). Verified so far: request shapes and error mapping against the mock LLM only; nothing against a live provider.
 
 Postgres image: pgvector needs `pgvector/pgvector:pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise).
+
+## Workflow automation (task 4.1)
+
+Code path: `apps/api/src/modules/automation` (engine, actions, outbound client), `apps/api/src/modules/webhooks` (inbound receiver), `apps/worker/src/automation` (schedule timers). Feature flag `automation`.
+
+Activation settings:
+
+- `AUTOMATION_SECRET_KEYS`: keyring that seals inbound hook secrets and outbound destination secrets (same format as the social connectors keyring). Required in production: without it, creating hooks or destinations and receiving webhooks returns 503. Outside production a fixed development key is used.
+- `AUTOMATION_RUNNER` (`off` disables) and `AUTOMATION_RUNNER_INTERVAL_MS`: the API process polls due runs. The runner is off under `NODE_ENV=test`; tests drive it directly.
+- `AUTOMATION_TIMERS_INTERVAL_MS` (default 30000) and `AUTOMATION_TIMERS_BATCH_SIZE`: the worker job that fires schedule and one-time triggers (5-field cron, UTC, at least 5 minutes apart).
+- `AUTOMATION_OUTBOUND_ALLOW_PRIVATE=1`: lets outbound HTTP reach private or loopback addresses, for local test doubles only. It refuses to start in production unless `AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION=I_UNDERSTAND` is also set (a test proves the refusal).
+
+Inbound webhooks: `POST /api/v1/webhooks/automation/:hookId`, signed with `x-plan-signature: v1=<hex HMAC-SHA256 of "<timestamp>.<delivery id>.<raw body>">`, `x-plan-timestamp` (300 s tolerance) and `x-plan-delivery` (receipt id, signed, duplicates are accepted once). Answers 202. A request that is not signed with the hook's own secret gets the same 404 as an unknown hook. `WEBHOOK_RATE_LIMIT_PER_MINUTE` (default 300) limits requests per client address. Outbound requests use the same scheme. Provider webhooks (`/api/v1/webhooks/:provider`, R9) answer 404 until a provider is activated. Engine rules: docs/workflows.md.
+
+Outbound HTTP goes only to destinations approved by `integration.manage`: https, no credentials in the URL, every resolved address checked against private ranges, no redirects, 10 s timeout, 64 KB request and response caps, requests signed with the destination secret using the same header scheme.

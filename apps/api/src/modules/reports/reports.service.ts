@@ -176,7 +176,12 @@ export class ReportsService {
 
   // ---- exports -----------------------------------------------------------------------------------
 
-  async createExport(actor: Actor, body: CreateExportBody): Promise<ExportJobDto> {
+  /** `options.inTransaction` runs inside the transaction that records the job (see TasksService.create). */
+  async createExport(
+    actor: Actor,
+    body: CreateExportBody,
+    options: { inTransaction?: (tx: Tx, exportJobId: string) => Promise<void> } = {},
+  ): Promise<ExportJobDto> {
     try {
       getReportType(body.type);
       const job = await this.tenant(actor, async (tx) => {
@@ -228,6 +233,7 @@ export class ReportsService {
           eventType: EXPORT_EVENT,
           payload: { exportJobId: row.id },
         });
+        if (options.inTransaction) await options.inTransaction(tx, row.id);
         return row;
       });
       return jobDto(job);

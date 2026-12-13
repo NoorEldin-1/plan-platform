@@ -29,6 +29,8 @@ import { createLogger, describeError, type Logger } from './logger.js';
 import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
+import { AutomationTimersJob } from './automation/index.js';
+import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
   MetricsPuller,
@@ -54,6 +56,8 @@ export interface WorkerRuntime {
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
   readonly aiRetention: AiRetentionJob;
+  /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
+  readonly automationTimers: AutomationTimersJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
   readonly publishing: PublishingRunner | undefined;
   /** Pulls provider metrics for published posts; present with publishing. */
@@ -209,6 +213,15 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       pendingSeconds: config.aiRetentionPendingSeconds,
     },
   });
+  const automationTimers = new AutomationTimersJob({
+    db,
+    logger,
+    flags: createWorkerFeatureFlags(db),
+    options: {
+      intervalMs: config.automationTimersIntervalMs,
+      batchSize: config.automationTimersBatchSize,
+    },
+  });
   const publishing = deps.publishing
     ? new PublishingRunner({
         db,
@@ -252,6 +265,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers.start();
     reportSchedules.start();
     aiRetention.start();
+    automationTimers.start();
     publishing?.start();
     metrics?.start();
   }
@@ -295,6 +309,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers,
     reportSchedules,
     aiRetention,
+    automationTimers,
     publishing,
     metrics,
     registry,
@@ -321,6 +336,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('approval-timers', () => approvalTimers.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
+        await step('automation-timers', () => automationTimers.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.

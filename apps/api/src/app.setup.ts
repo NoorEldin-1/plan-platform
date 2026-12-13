@@ -3,6 +3,7 @@ import { httpMetricsMiddleware, type PinoLogger } from '@plan/observability';
 import { correlationMiddleware } from './common/correlation.js';
 import { AllExceptionsFilter } from './common/error.filter.js';
 import { requestLogMiddleware } from './common/request-observability.js';
+import { webhookRawBody } from './modules/webhooks/raw-body.js';
 
 export const API_PREFIX = 'api/v1';
 
@@ -17,5 +18,7 @@ export function configureApp(app: INestApplication, options: AppSetupOptions = {
   app.use(correlationMiddleware);
   if (options.logger) app.use(requestLogMiddleware(options.logger));
   app.use(httpMetricsMiddleware());
+  // Before the body parsers: webhook signatures are verified over the raw bytes.
+  app.use(webhookRawBody);
   app.useGlobalFilters(new AllExceptionsFilter());
 }

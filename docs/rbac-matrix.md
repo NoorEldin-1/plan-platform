@@ -83,6 +83,8 @@ Where each default role can be granted (`grantableScopes`): Owner - organization
 | `client.portal_access` | - | - | - | - | - | - | - | - | - | Y |
 | `client.manage_access` | Y | - | - | Y | - | - | - | - | - | - |
 | `automation.manage` | Y | - | - | - | - | - | - | - | - | - |
+| `automation.read` | Y | - | - | - | - | - | - | - | - | - |
+| `automation.replay` | Y | - | - | - | - | - | - | - | - | - |
 | `ai.use` | Y | Y | Y | Y | Y | Y | Y | Y | - | - |
 | `ai.manage_policy` | Y | - | - | - | - | - | - | - | - | - |
 | `settings.manage` | Y | - | - | - | - | - | - | - | - | - |

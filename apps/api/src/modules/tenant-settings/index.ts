@@ -6,7 +6,12 @@ export {
   loadFeatureFlagCacheTtlMs,
   loadFeatureFlagDefaults,
 } from './feature-flags.service.js';
-export { FeatureGuard, RequireFeature, featureDisabled } from './require-feature.js';
+export {
+  FeatureCheckedInHandler,
+  FeatureGuard,
+  RequireFeature,
+  featureDisabled,
+} from './require-feature.js';
 export type {
   FeatureFlagDto,
   FeatureFlagsDto,

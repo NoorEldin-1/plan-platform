@@ -130,6 +130,18 @@ const SECTIONS = [
   ],
   ['AI gateway (4.3)', ['AiPolicy', 'AiUsage']],
   ['Tenant settings and feature flags (4.6a)', ['TenantSettings', 'TenantFeatureFlag']],
+  [
+    'Workflow automation (4.1)',
+    [
+      'Workflow',
+      'WorkflowVersion',
+      'WorkflowRun',
+      'WorkflowAction',
+      'WebhookHook',
+      'WebhookReceipt',
+      'AutomationDestination',
+    ],
+  ],
 ];
 
 const SCALAR = {

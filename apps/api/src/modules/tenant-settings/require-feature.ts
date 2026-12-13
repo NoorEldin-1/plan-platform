@@ -52,6 +52,15 @@ export function RequireFeature(key: FeatureFlagKey): MethodDecorator & ClassDeco
   ) as MethodDecorator & ClassDecorator;
 }
 
+/**
+ * For PUBLIC routes that only learn the organization inside the handler (incoming webhooks): records the feature for
+ * the coverage test without the guard (which needs an authenticated organization). The handler itself MUST check
+ * `FeatureFlagsService.isEnabled(org, key)` and refuse (a public endpoint may answer like an unknown resource).
+ */
+export function FeatureCheckedInHandler(key: FeatureFlagKey): MethodDecorator & ClassDecorator {
+  return SetMetadata(FEATURE_KEY, key) as MethodDecorator & ClassDecorator;
+}
+
 /** The feature a handler (or its controller) is gated on, if any. Used by the coverage test. */
 export function getRequiredFeature(
   controller: object,
