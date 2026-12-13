@@ -739,7 +739,9 @@ describe('volume and depth limits (integration)', () => {
     expect(markers[0]!.triggerSnapshot).toMatchObject({ dropped, unreported: 0 });
     expect(markers[0]!.errorMessage).toContain(`${dropped} runs were not recorded`);
     expect((await metricOf('intake_capped')) - cappedBefore).toBe(dropped);
-    const failed = await w.owner.get<{ items: RunDto[] }>('automation/runs/failed');
+    const failed = await w.owner.get<{ items: RunDto[] }>('automation/runs/failed', {
+      query: { workflowId: wf.id, limit: 100 },
+    });
     expect(failed.body.items.map((r) => r.id)).toContain(markers[0]!.id);
     const replay = await w.owner.post(`automation/runs/${markers[0]!.id}/replay`);
     expect(replay.status).toBe(409);
