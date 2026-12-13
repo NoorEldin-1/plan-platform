@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Prisma, setTenantContext, type PrismaClient, type Tx } from '@plan/database';
 import {
   AiBudgetExceededError,
@@ -189,8 +190,9 @@ export class PrismaAiGatewayStore implements AiGatewayStore {
           },
         }),
       );
-    } catch {
-      // Auditing a refusal must never turn the refusal into a 500.
+    } catch (error) {
+      // Auditing a refusal must never turn the refusal into a 500, but it is logged.
+      new Logger('AiGateway').warn(`ai.denied audit row could not be written: ${String(error)}`);
     }
   }
 }

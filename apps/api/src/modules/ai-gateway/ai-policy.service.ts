@@ -213,10 +213,21 @@ export class AiPolicyService {
               redactions: true,
               correlationId: true,
               contentPurgedAt: true,
-              prompt: true,
             },
           }),
         ]);
+        // Which rows still hold content, without reading the text.
+        const ids = rows.map((r) => r.id);
+        const retained = ids.length
+          ? new Set(
+              (
+                await tx.$queryRaw<{ id: string }[]>`
+                  SELECT "id"::text AS id FROM "ai_usage"
+                   WHERE "organization_id" = ${actor.organizationId}::uuid AND "id" = ANY(${ids}::uuid[])
+                     AND ("prompt" IS NOT NULL OR "output" IS NOT NULL)`
+              ).map((r) => r.id),
+            )
+          : new Set<string>();
         const policy = policyFromRow(policyRow);
         const start = budgetPeriodStart(now);
         const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
@@ -243,7 +254,7 @@ export class AiPolicyService {
             costMicros: Number(r.costMicros),
             redactions: r.redactions,
             correlationId: r.correlationId,
-            contentRetained: r.prompt !== null,
+            contentRetained: retained.has(r.id),
           })),
         };
       },

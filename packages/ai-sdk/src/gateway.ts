@@ -44,6 +44,11 @@ export interface AiGatewayOptions {
   timeoutMs: number;
   breaker: { failureThreshold: number; cooldownMs: number };
   clock?: () => Date;
+  /**
+   * Called when recording usage fails after the provider answered or failed (log + metric hook; must not throw).
+   * The answer / AiUnavailableError still reaches the caller; the row stays pending for reconciliation.
+   */
+  onSettleError?: (error: unknown, usageId: string) => void;
   /** Called once per request with its outcome (metrics hook; must not throw). */
   onOutcome?: (outcome: AiRequestOutcome) => void;
 }
@@ -146,13 +151,20 @@ export class AiGateway {
           const res = await sel.provider.chat({
             model: sel.model,
             messages,
-            ...(req.tools?.length ? { tools: req.tools } : {}),
+            ...(req.tools?.length
+              ? {
+                  tools: req.tools.map((t) =>
+                    t.description ? { ...t, description: redactor.redact(t.description).text } : t,
+                  ),
+                }
+              : {}),
             maxTokens,
             signal: signal(),
           });
           return {
             usage: res.usage,
-            outputText: res.content ?? JSON.stringify(res.toolCalls),
+            // Stored output is redacted like the prompt (the caller still gets the provider answer).
+            outputText: redactor.redact(res.content ?? JSON.stringify(res.toolCalls)).text,
             result: (base: Base): CompleteResult => ({
               ...base,
               content: res.content,
@@ -270,6 +282,20 @@ export class AiGateway {
         errorCode: string | null,
         outputText: string | null,
       ): Promise<void> => {
+        return settleRaw(outcome, usage, errorCode, outputText).catch((error: unknown) => {
+          try {
+            this.options.onSettleError?.(error, usageId);
+          } catch {
+            // never let the hook break the request
+          }
+        });
+      };
+      const settleRaw = (
+        outcome: UsageOutcome,
+        usage: TokenUsage,
+        errorCode: string | null,
+        outputText: string | null,
+      ): Promise<void> => {
         const keep = outcome === 'success' && policy.retentionDays > 0;
         return store.settle({
           ...audit,
@@ -323,6 +349,10 @@ export class AiGateway {
         controller?.abort();
       }
       breaker.onSuccess();
+      // A provider that reports no usage is charged the reserved estimate, never 0.
+      if (outcome.usage.promptTokens + outcome.usage.completionTokens === 0) {
+        outcome = { ...outcome, usage: { promptTokens: prepared.estimate, completionTokens: 0 } };
+      }
       await settle('success', outcome.usage, null, outcome.outputText);
       this.report('success');
       return outcome.result({

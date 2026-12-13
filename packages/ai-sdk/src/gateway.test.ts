@@ -8,7 +8,12 @@ import {
 import { AiGateway, type AiRequestOutcome } from './gateway.js';
 import { InMemoryAiGatewayStore } from './memory-store.js';
 import { MockAiProvider } from './mock.js';
-import { EMBEDDING_DIMENSION, type AiFeatureFlags, type CompleteRequest } from './types.js';
+import {
+  EMBEDDING_DIMENSION,
+  type AiFeatureFlags,
+  type AiProvider,
+  type CompleteRequest,
+} from './types.js';
 
 const ORG = 'org-a';
 
@@ -424,5 +429,104 @@ describe('errors', () => {
     });
     expect(new AiBudgetExceededError('cost').details).toEqual({ budget: 'cost' });
     expect(new AiUnavailableError('timeout').message).not.toMatch(/timeout/);
+  });
+});
+
+describe('review fixes', () => {
+  const noUsage = (): AiProvider => ({
+    id: 'mock',
+    kind: 'local',
+    chatModels: ['mock-chat'],
+    embeddingModel: null,
+    costPer1kTokensMicros: 0,
+    chat: async () => ({
+      content: 'ok',
+      toolCalls: [],
+      finishReason: 'stop',
+      usage: { promptTokens: 0, completionTokens: 0 },
+    }),
+    embed: async () => {
+      throw new Error('unused');
+    },
+  });
+  const base = (
+    providers: AiProvider[],
+    store: InMemoryAiGatewayStore,
+    onSettleError?: (e: unknown, id: string) => void,
+  ) =>
+    new AiGateway({
+      providers,
+      store,
+      flags: flags(),
+      timeoutMs: 200,
+      breaker: { failureThreshold: 3, cooldownMs: 60_000 },
+      ...(onSettleError ? { onSettleError } : {}),
+    });
+
+  it('a provider that omits usage is charged the reserved estimate, never 0', async () => {
+    const store = new InMemoryAiGatewayStore();
+    const res = await base([noUsage()], store).complete(req({ maxTokens: 50 }));
+    const row = store.usage[0]!;
+    expect(res.usage.promptTokens).toBe(row.reservedTokens);
+    expect(row.settlement!.usage).toEqual({
+      promptTokens: row.reservedTokens,
+      completionTokens: 0,
+    });
+  });
+
+  class FailingSettleStore extends InMemoryAiGatewayStore {
+    override async settle(): Promise<void> {
+      throw new Error('db down');
+    }
+  }
+
+  it('success path: a settle failure still returns the answer and is reported for reconciliation', async () => {
+    const store = new FailingSettleStore();
+    const errors: string[] = [];
+    const res = await base([new MockAiProvider()], store, (_e, id) => errors.push(id)).complete(
+      req(),
+    );
+    expect(res.content).toContain('[mock:mock-chat]');
+    expect(errors).toEqual([res.usageId]);
+    expect(store.usage[0]!.status).toBe('pending');
+  });
+
+  it('failure path: a settle failure still surfaces AiUnavailableError (503), reported', async () => {
+    const store = new FailingSettleStore();
+    const errors: unknown[] = [];
+    const err = await base([new MockAiProvider().script('server_error')], store, (e) =>
+      errors.push(e),
+    )
+      .complete(req())
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiUnavailableError);
+    expect(errors).toHaveLength(1);
+  });
+
+  it('redacts tool descriptions and the stored output', async () => {
+    const store = new InMemoryAiGatewayStore();
+    const local = new MockAiProvider();
+    const gw = base([local], store);
+    await gw.complete(req({ messages: [{ role: 'user', content: 'echo a@b.com' }] }));
+    expect(store.usage[0]!.settlement!.output).not.toContain('a@b.com');
+    const seen: string[] = [];
+    const spy: AiProvider = {
+      ...noUsage(),
+      chat: async (r) => {
+        seen.push(r.tools?.[0]?.description ?? '');
+        return {
+          content: 'x',
+          toolCalls: [],
+          finishReason: 'stop',
+          usage: { promptTokens: 1, completionTokens: 1 },
+        };
+      },
+    };
+    await base([spy], new InMemoryAiGatewayStore()).complete(
+      req({
+        tools: [{ name: 't', description: 'mail ops@corp.com', parameters: { type: 'object' } }],
+      }),
+    );
+    expect(seen).toEqual(['mail [EMAIL]']);
   });
 });

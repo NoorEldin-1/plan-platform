@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { startMockLlm } from '../mock-server/mock-llm.js';
-import { loadAiRuntimeConfig } from './config.js';
+import { isInsideDeployment, loadAiRuntimeConfig } from './config.js';
 import { MockAiProvider } from './mock.js';
 
 describe('loadAiRuntimeConfig', () => {
@@ -133,5 +133,30 @@ describe('the mock refuses production unless explicitly enabled', () => {
       env: { NODE_ENV: 'production', AI_MOCK_ALLOW_PRODUCTION: 'true' },
     });
     await mock.close();
+  });
+});
+
+describe('AI_OPENAI_KIND=local host check', () => {
+  it.each([
+    ['http://litellm:4000/v1', true],
+    ['http://localhost:4000/v1', true],
+    ['http://10.0.0.5/v1', true],
+    ['http://192.168.1.2/v1', true],
+    ['http://vllm.svc.internal/v1', true],
+    ['https://api.openai.com/v1', false],
+    ['http://8.8.8.8/v1', false],
+  ])('%s inside deployment: %s', (url, inside) => {
+    expect(isInsideDeployment(url)).toBe(inside);
+  });
+
+  it('refuses a public host declared local', () => {
+    expect(() =>
+      loadAiRuntimeConfig({
+        NODE_ENV: 'development',
+        AI_OPENAI_BASE_URL: 'https://api.example.com/v1',
+        AI_OPENAI_KIND: 'local',
+        AI_OPENAI_CHAT_MODELS: 'm',
+      }),
+    ).toThrow('public host is an external provider');
   });
 });

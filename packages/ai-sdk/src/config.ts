@@ -16,6 +16,22 @@ export interface AiRuntimeConfig {
 
 type Env = Record<string, string | undefined>;
 
+/** Loopback, RFC 1918 / ULA addresses, single-label (compose / cluster service) names, `.internal` / `.local`. */
+export function isInsideDeployment(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return false;
+  }
+  if (host === 'localhost' || host === '::1' || /^127\./.test(host)) return true;
+  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host))
+    return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) return false;
+  return !host.includes('.') || host.endsWith('.internal') || host.endsWith('.local');
+}
+
 const csv = (raw: string | undefined): string[] =>
   (raw ?? '')
     .split(',')
@@ -65,6 +81,11 @@ export function loadAiRuntimeConfig(
     }
     if (production && kindRaw === 'external' && !openaiUrl.startsWith('https://')) {
       throw new Error('AI_OPENAI_BASE_URL must use https for an external provider in production');
+    }
+    if (kindRaw === 'local' && !isInsideDeployment(openaiUrl)) {
+      throw new Error(
+        'AI_OPENAI_KIND=local needs a loopback, private or in-cluster host; a public host is an external provider',
+      );
     }
     providers.push(
       new OpenAiCompatibleProvider({

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { PrismaClient } from '@plan/database';
 import {
   AiGateway,
@@ -37,6 +37,15 @@ export function createAiGateway(
     timeoutMs: config.timeoutMs,
     breaker: config.breaker,
     ...(onOutcome ? { onOutcome } : {}),
+    onSettleError: (error, usageId) => {
+      // The row stays pending: the retention job closes it as abandoned; logged for reconciliation.
+      new Logger('AiGateway').error(`ai usage ${usageId} could not be settled: ${String(error)}`);
+      try {
+        onOutcome?.('error');
+      } catch {
+        // metrics never break a request
+      }
+    },
   });
 }
 

@@ -237,7 +237,7 @@ services:
   # Task 4.3 (optional): a local Ollama for real local models. `docker compose --profile ollama up -d ollama`, then
   # `docker compose exec ollama ollama pull llama3.2 && ... pull nomic-embed-text` and set AI_OLLAMA_URL.
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.6.2
     profiles: ['ollama']
     restart: unless-stopped
     ports:
