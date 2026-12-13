@@ -64,7 +64,8 @@ log "fetching $SET_NAME from $BACKUP_DESTINATION"
 fetch_set "$BACKUP_DESTINATION" "$SET_NAME" "$SET"
 (cd "$SET" && sha256sum --check --quiet SHA256SUMS) || die "checksum mismatch in $SET_NAME: the set is damaged"
 # Every file of the set must be covered by SHA256SUMS (nothing injected next to the checked artifacts).
-unlisted=$(comm -23 <(cd "$SET" && ls -1A | grep -vx SHA256SUMS | sort) <(sed 's/^[0-9a-f]* [ *]//' "$SET/SHA256SUMS" | sort))
+unlisted=$(comm -23 <(cd "$SET" && find . -mindepth 1 -maxdepth 1 ! -name SHA256SUMS -printf '%f\n' | sort) \
+  <(sed 's/^[0-9a-f]* [ *]//' "$SET/SHA256SUMS" | sort))
 [ -z "$unlisted" ] || die "files not covered by SHA256SUMS in $SET_NAME: $unlisted"
 log "checksums OK"
 grep -q "\"encryption\": \"$METHOD\"" "$SET/MANIFEST.json" ||
