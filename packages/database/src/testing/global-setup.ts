@@ -13,12 +13,12 @@ const APP_PASSWORD = 'app-test-pw';
 const WORKER_PASSWORD = 'worker-test-pw';
 
 /**
- * Starts one postgres:16 container for the whole run, creates the three roles the
+ * Starts one pgvector/pgvector:pg16 container for the whole run, creates the three roles the
  * same way the dev bootstrap does, then applies the REAL migrations with
  * `prisma migrate deploy` as plan_migrator (exactly what `pnpm migrate` does).
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  const container = await new PostgreSqlContainer('postgres:16')
+  const container = await new PostgreSqlContainer('pgvector/pgvector:pg16')
     .withDatabase(DB)
     .withUsername(SUPER.user)
     .withPassword(SUPER.password)

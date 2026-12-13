@@ -4,7 +4,7 @@ name: plan
 
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -213,9 +213,42 @@ services:
     ports:
       - '127.0.0.1:${GRAFANA_PORT:-3300}:3000'
 
+  # Task 4.3: mock LLM (TEST MODE ONLY). OpenAI-compatible (/v1/chat/completions, /v1/embeddings) with scriptable
+  # outcomes (ok, timeout, 5xx, rate limit, tool call, malformed tool call). Point the API at it with
+  # AI_MOCK_URL=http://localhost:4910. Refuses to start with NODE_ENV=production; never part of a deployment.
+  mock-llm:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ['node', '--experimental-strip-types', 'mock-server/main.ts']
+    environment:
+      PORT: '4910'
+      HOST: 0.0.0.0
+    volumes:
+      - ../packages/ai-sdk/mock-server:/app/mock-server:ro
+    ports:
+      - '127.0.0.1:${MOCK_LLM_PORT:-4910}:4910'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4910/__control/state']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Task 4.3 (optional): a local Ollama for real local models. `docker compose --profile ollama up -d ollama`, then
+  # `docker compose exec ollama ollama pull llama3.2 && ... pull nomic-embed-text` and set AI_OLLAMA_URL.
+  ollama:
+    image: ollama/ollama:0.6.2
+    profiles: ['ollama']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${OLLAMA_PORT:-11434}:11434'
+    volumes:
+      - plan_ollamadata:/root/.ollama
+
 volumes:
   plan_pgdata:
   plan_valkeydata:
   plan_keycloakdata:
   plan_seaweeddata:
   plan_clamavdata:
+  plan_ollamadata:

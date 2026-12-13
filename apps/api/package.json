@@ -32,6 +32,7 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@plan/ai-sdk": "workspace:^",
     "@plan/auth": "workspace:^",
     "@plan/database": "workspace:^",
     "@plan/notifications": "workspace:^",

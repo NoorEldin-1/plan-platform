@@ -32,6 +32,10 @@ export interface WorkerConfig {
   /** Pause between scans for due report schedules, and schedules examined per scan. */
   reportSchedulesIntervalMs: number;
   reportSchedulesBatchSize: number;
+  /** AI retention (task 4.3): pause between scans, tenants per scan, age after which a reservation is abandoned. */
+  aiRetentionIntervalMs: number;
+  aiRetentionBatchSize: number;
+  aiRetentionPendingSeconds: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -90,5 +94,8 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     approvalTimersBatchSize: int(env, 'APPROVAL_TIMERS_BATCH_SIZE', 100, 1, 500),
     reportSchedulesIntervalMs: int(env, 'REPORT_SCHEDULES_INTERVAL_MS', 60_000, 1000, 3_600_000),
     reportSchedulesBatchSize: int(env, 'REPORT_SCHEDULES_BATCH_SIZE', 50, 1, 500),
+    aiRetentionIntervalMs: int(env, 'AI_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
+    aiRetentionBatchSize: int(env, 'AI_RETENTION_BATCH_SIZE', 100, 1, 500),
+    aiRetentionPendingSeconds: int(env, 'AI_RETENTION_PENDING_SECONDS', 900, 60, 86_400),
   };
 }

@@ -28,6 +28,7 @@ import {
 import { createLogger, describeError, type Logger } from './logger.js';
 import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
+import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
   MetricsPuller,
@@ -51,6 +52,8 @@ export interface WorkerRuntime {
   readonly approvalTimers: ApprovalTimerJob;
   /** Runs due scheduled reports (re-checking every recipient's access). */
   readonly reportSchedules: ReportSchedulesJob;
+  /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
+  readonly aiRetention: AiRetentionJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
   readonly publishing: PublishingRunner | undefined;
   /** Pulls provider metrics for published posts; present with publishing. */
@@ -197,6 +200,15 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       batchSize: config.reportSchedulesBatchSize,
     },
   });
+  const aiRetention = new AiRetentionJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.aiRetentionIntervalMs,
+      batchSize: config.aiRetentionBatchSize,
+      pendingSeconds: config.aiRetentionPendingSeconds,
+    },
+  });
   const publishing = deps.publishing
     ? new PublishingRunner({
         db,
@@ -239,6 +251,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dispatcher.start();
     approvalTimers.start();
     reportSchedules.start();
+    aiRetention.start();
     publishing?.start();
     metrics?.start();
   }
@@ -281,6 +294,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dispatcher,
     approvalTimers,
     reportSchedules,
+    aiRetention,
     publishing,
     metrics,
     registry,
@@ -306,6 +320,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('dispatcher', () => dispatcher.stop());
         await step('approval-timers', () => approvalTimers.stop());
         await step('report-schedules', () => reportSchedules.stop());
+        await step('ai-retention', () => aiRetention.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.

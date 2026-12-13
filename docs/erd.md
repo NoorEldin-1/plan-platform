@@ -1458,6 +1458,56 @@ erDiagram
   }
 ```
 
+## AI gateway (4.3)
+
+```mermaid
+erDiagram
+  ai_policies {
+    uuid id PK
+    uuid organization_id
+    boolean external_providers_allowed
+    text default_provider "nullable"
+    text default_model "nullable"
+    bigint monthly_token_budget "nullable"
+    bigint monthly_cost_budget_micros "nullable"
+    int retention_days
+    boolean redact_emails
+    boolean redact_phones
+    boolean redact_tokens
+    jsonb custom_redaction_patterns
+    uuid updated_by_user_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  ai_usage {
+    uuid id PK
+    uuid organization_id
+    uuid actor_user_id "nullable"
+    text purpose
+    text permitted_action
+    text kind
+    text provider
+    text model
+    text status
+    text outcome "nullable"
+    text error_code "nullable"
+    int reserved_tokens
+    bigint reserved_cost_micros
+    int prompt_tokens
+    int completion_tokens
+    bigint cost_micros
+    int redactions
+    text prompt "nullable"
+    text output "nullable"
+    timestamptz content_purged_at "nullable"
+    uuid audit_log_id "nullable"
+    text correlation_id "nullable"
+    timestamptz created_at
+    timestamptz settled_at "nullable"
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

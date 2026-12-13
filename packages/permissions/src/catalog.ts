@@ -112,6 +112,10 @@ export const PERMISSION_DEFINITIONS = {
   // Automation and AI
   'automation.manage': def('Build, publish and run automations', 'workspace'),
   'ai.use': def('Use permission-aware AI assistance'),
+  'ai.manage_policy': def(
+    'Manage the AI policy: providers, models, budgets, retention and redaction',
+    'org',
+  ),
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSION_DEFINITIONS;

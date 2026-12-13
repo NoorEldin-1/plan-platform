@@ -21,6 +21,8 @@ ALTER DATABASE plan OWNER TO plan_migrator;
 -- Extensions need elevated rights, so create them here once.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS citext;
+-- pgvector (embeddings, task 4.3): needs the pgvector/pgvector:pg16 image.
+CREATE EXTENSION IF NOT EXISTS vector;
 
 -- Tighten defaults: nobody gets implicit access.
 REVOKE ALL ON DATABASE plan FROM PUBLIC;

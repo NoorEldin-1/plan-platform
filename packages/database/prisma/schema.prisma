@@ -2425,3 +2425,67 @@ model PublishingJobEvent {
   @@index([organizationId, jobId, createdAt])
   @@map("publishing_job_events")
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// AI gateway (task 4.3): per-tenant policy and the usage ledger. Audit rows live in audit_logs (linked by id).
+// ---------------------------------------------------------------------------------------------------------------
+
+/// One AI policy per organization: allowed providers / models, external providers, monthly budgets, retention of
+/// prompts and outputs, and redaction rules. No row = the platform defaults.
+model AiPolicy {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String   @unique @map("organization_id") @db.Uuid
+  allowedProviders         String[] @default([]) @map("allowed_providers")
+  allowedModels            String[] @default([]) @map("allowed_models")
+  externalProvidersAllowed Boolean  @default(false) @map("external_providers_allowed")
+  defaultProvider          String?  @map("default_provider")
+  defaultModel             String?  @map("default_model")
+  monthlyTokenBudget       BigInt?  @map("monthly_token_budget")
+  monthlyCostBudgetMicros  BigInt?  @map("monthly_cost_budget_micros")
+  retentionDays            Int      @default(30) @map("retention_days")
+  redactEmails             Boolean  @default(true) @map("redact_emails")
+  redactPhones             Boolean  @default(true) @map("redact_phones")
+  redactTokens             Boolean  @default(true) @map("redact_tokens")
+  // [{ name, pattern }]: validated by the API (bounded, no nested quantifiers).
+  customRedactionPatterns  Json     @default("[]") @map("custom_redaction_patterns") @db.JsonB
+  updatedByUserId          String?  @map("updated_by_user_id") @db.Uuid
+  version                  Int      @default(1)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("ai_policies")
+}
+
+/// The AI usage ledger: one row per gateway request (a pending reservation until the call settles). Prompt and
+/// output are redacted text, kept only for the tenant's retention period; the metadata is kept.
+model AiUsage {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  actorUserId        String?   @map("actor_user_id") @db.Uuid
+  purpose            String
+  permittedAction    String    @map("permitted_action")
+  kind               String
+  provider           String
+  model              String
+  status             String    @default("pending")
+  outcome            String?
+  errorCode          String?   @map("error_code")
+  reservedTokens     Int       @map("reserved_tokens")
+  reservedCostMicros BigInt    @default(0) @map("reserved_cost_micros")
+  promptTokens       Int       @default(0) @map("prompt_tokens")
+  completionTokens   Int       @default(0) @map("completion_tokens")
+  costMicros         BigInt    @default(0) @map("cost_micros")
+  redactions         Int       @default(0)
+  prompt             String?
+  output             String?
+  contentPurgedAt    DateTime? @map("content_purged_at") @db.Timestamptz(3)
+  auditLogId         String?   @map("audit_log_id") @db.Uuid
+  correlationId      String?   @map("correlation_id")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  settledAt          DateTime? @map("settled_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt(sort: Desc)], map: "ai_usage_org_created_idx")
+  @@map("ai_usage")
+}
