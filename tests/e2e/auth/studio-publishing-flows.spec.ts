@@ -398,6 +398,10 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
   await mock.script(['uncertain_lost']);
   makeDue(jobId);
   await expect.poll(() => statusOf(jobId)).toBe('reconciliation_required');
+  // the scheduler is suspended through the real API (the seeded org-scope grant cannot be revoked there) BEFORE the
+  // resolution, so the worker's recheck of the resent job (which can run right after Save) finds no active member
+  // who may publish and refuses the resend
+  ok(await owner.post(`/members/${publisherMembershipId}/suspend`, {}), 200);
 
   const { context, page } = await session(browser);
   await page.goto('/studio/queue?status=reconciliation_required');
@@ -408,11 +412,7 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
   await dialog.getByLabel(/^Note/).fill('nothing on the account');
   await dialog.getByRole('button', { name: 'Save resolution' }).click();
   await expect(dialog).toBeHidden();
-  expect((await jobOf(jobId)).status).toBe('retry_wait');
 
-  // the scheduler is suspended through the real API (the seeded org-scope grant cannot be revoked there), so the
-  // worker's recheck no longer finds an active member who may publish and refuses the resend
-  ok(await owner.post(`/members/${publisherMembershipId}/suspend`, {}), 200);
   makeDue(jobId);
   await expect.poll(() => statusOf(jobId)).toBe('failed');
   expect((await jobOf(jobId)).lastErrorCode).toBe('scheduler_not_authorized');
