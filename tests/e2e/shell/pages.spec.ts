@@ -141,13 +141,11 @@ test.describe('Not found, placeholder, error states', () => {
   });
 
   test('known but unbuilt routes show a coming-soon state inside the shell', async ({ page }) => {
-    await page.goto('/automation');
+    // Every nav area is built now; /search is a known route of the app map that a later task implements.
+    await page.goto('/search');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'Automation', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(page.locator('nav.sidebar')).toBeVisible();
   });
 
   test('sidebar navigation moves between pages and highlights the active item', async ({
