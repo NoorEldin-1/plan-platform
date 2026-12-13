@@ -198,13 +198,15 @@ export class MeilisearchAdapter implements SearchAdapter {
   }
 
   async markNotReady(organizationId: string): Promise<void> {
+    if (!(await this.isReady(organizationId))) return;
     try {
       await this.finish(
         await this.call<{ taskUid: number }>('DELETE', `/indexes/${readyUid(organizationId)}`),
         true,
       );
     } catch (e) {
-      if (!(e instanceof SearchIndexMissingError)) throw e;
+      // A concurrent caller removed it first: the goal (not ready) is met.
+      if (!(e instanceof MeilisearchError && e.code === 'index_not_found')) throw e;
     }
   }
 
