@@ -490,11 +490,19 @@ describe('gateway requests through the PostgreSQL store', () => {
     const gateway = gatewayFor([slow], flags(), 30_000);
     const one = ask(org, { messages: [{ role: 'user', content: 'abcd' }], maxTokens: 94 }); // reserves 2 + 4 + 94 = 100
     await setPolicy(org, { monthlyTokenBudget: 300 });
+    let decidedRefusals = 0;
     const settled = Promise.allSettled(
-      Array.from({ length: 10 }, () => gateway.complete({ ...one })),
+      Array.from({ length: 10 }, () =>
+        gateway.complete({ ...one }).catch((error: unknown) => {
+          decidedRefusals += 1;
+          throw error;
+        }),
+      ),
     );
-    // All reservations are decided before any call finishes: exactly 3 fit, 7 are refused.
+    // Hold every admitted call until all 10 reservations are decided: exactly 3 fit, 7 are refused.
     await expect.poll(() => calls, { timeout: 20_000 }).toBe(3);
+    await expect.poll(() => decidedRefusals, { timeout: 20_000 }).toBe(7);
+    expect(calls).toBe(3);
     release();
     const results = await settled;
     const ok = results.filter((r) => r.status === 'fulfilled');
