@@ -293,7 +293,7 @@ async function preflight() {
     throw new Error(`preflight login: HTTP ${res.status} ${JSON.stringify(body)}`);
   const headers = { authorization: `Bearer ${body.access_token}`, 'x-org-id': DEV_ORG_A };
   for (const path of ['/me', '/projects?limit=1']) {
-    const r = await fetch(`${API}${path}`, { headers });
+    const r = await fetch(`${API}/api/v1${path}`, { headers });
     const text = await r.text();
     if (r.status !== 200)
       throw new Error(`preflight GET ${path}: HTTP ${r.status} ${text.slice(0, 500)}`);

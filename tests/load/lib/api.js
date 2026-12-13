@@ -6,6 +6,8 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 
 export const API = __ENV.API_URL || 'http://localhost:4000';
+/** Every API route lives under the global prefix (apps/api app.setup.ts). */
+const BASE = `${API}/api/v1`;
 export const ISSUER = __ENV.OIDC_ISSUER || 'http://localhost:8080/realms/plan';
 export const ORG_ID = __ENV.PERF_ORG_ID;
 const CLIENT_ID = __ENV.OIDC_CLIENT_ID || 'plan-web';
@@ -58,7 +60,7 @@ function headers(email) {
  * answer for this call (e.g. 409 for a lost optimistic-concurrency race); anything else counts as a failed request.
  */
 export function get(email, path, name, expect = [200]) {
-  return http.get(`${API}${path}`, {
+  return http.get(`${BASE}${path}`, {
     headers: headers(email),
     tags: { kind: 'read', name },
     responseCallback: http.expectedStatuses(...expect),
@@ -66,7 +68,7 @@ export function get(email, path, name, expect = [200]) {
 }
 
 export function send(method, email, path, body, name, expect = [200, 201]) {
-  return http.request(method, `${API}${path}`, body === undefined ? null : JSON.stringify(body), {
+  return http.request(method, `${BASE}${path}`, body === undefined ? null : JSON.stringify(body), {
     headers: headers(email),
     tags: { kind: 'write', name },
     responseCallback: http.expectedStatuses(...expect),
