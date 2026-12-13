@@ -23,6 +23,7 @@ import { authorize } from '../organizations/authz.js';
 import { conflict, notFound, staleVersion, unprocessable } from '../organizations/errors.js';
 import { SocialPublishService } from '../social-accounts/social-publish.service.js';
 import type {
+  AnalyticsQuery,
   CancelBody,
   CreateScheduleBody,
   JobActionBody,
@@ -135,6 +136,8 @@ export interface ScheduleDto {
   cancelledAt: string | null;
   cancelReason: string | null;
   version: number;
+  /** What this caller may do with the schedule now (the same rule the cancel and reschedule calls enforce). */
+  actions: { canReschedule: boolean; canCancel: boolean };
   jobs: JobDto[];
 }
 
@@ -145,6 +148,22 @@ export interface ScheduleDto {
  * Locking: every write locks the POST row first, then touches its jobs (same order as the worker), so a material
  * edit, a cancel, a reschedule and a worker claim of the same post are serialized and never deadlock.
  */
+export interface AnalyticsDto {
+  groupBy: 'content' | 'platform' | 'brand' | 'campaign' | 'account';
+  total: number;
+  items: {
+    key: string;
+    /** Null for "no campaign" (empty key) or a row the viewer cannot name. */
+    label: string | null;
+    published: number;
+    failed: number;
+    /** Published jobs whose provider post could not be linked (no metrics possible). */
+    metricsLinkPending: number;
+    lastPublishedAt: string | null;
+    metrics: Record<string, number>;
+  }[];
+}
+
 @Injectable()
 export class PublishingService {
   constructor(
@@ -219,6 +238,11 @@ export class PublishingService {
   }
 
   private toSchedule(actor: Actor, s: ScheduleRow, jobs: JobRow[]): ScheduleDto {
+    const mine = jobs.filter((j) => j.scheduleId === s.id);
+    const changeable =
+      this.canSchedule(actor) &&
+      s.status === 'active' &&
+      mine.some((j) => PENDING_JOB_STATUSES.includes(j.status as JobStatus));
     return {
       id: s.id,
       postId: s.postId,
@@ -235,7 +259,8 @@ export class PublishingService {
       cancelledAt: s.cancelledAt?.toISOString() ?? null,
       cancelReason: s.cancelReason,
       version: s.version,
-      jobs: jobs.filter((j) => j.scheduleId === s.id).map((j) => this.toJob(actor, j)),
+      actions: { canReschedule: changeable, canCancel: changeable },
+      jobs: mine.map((j) => this.toJob(actor, j)),
     };
   }
 
@@ -518,6 +543,122 @@ export class PublishingService {
         tx.publishingJob.count({ where }),
       ]);
       return { items: rows.map((r) => this.toJob(actor, r)), total };
+    });
+  }
+
+  /**
+   * Results grouped by content item, platform, brand, campaign or account. Counts come from every published and
+   * failed job and the metric values are the latest stored reading of each (account, provider post, metric), summed
+   * per group - all in SQL, paged by group, so nothing is capped silently. Hidden brands are left out.
+   */
+  async analytics(actor: Actor, q: AnalyticsQuery): Promise<AnalyticsDto> {
+    authorize(actor.principal, 'social.read', orgResource(actor.organizationId));
+    return this.run(actor, async (tx) => {
+      const visible = await this.brands.visibleBrandIds(tx, actor);
+      const org = actor.organizationId;
+      const sql = Prisma.sql;
+      const filters = [
+        visible === 'all' ? sql`` : sql`AND j.brand_id = ANY(${visible}::uuid[])`,
+        q.brandId ? sql`AND j.brand_id = ${q.brandId}::uuid` : sql``,
+        q.provider ? sql`AND j.provider = ${q.provider}` : sql``,
+        q.campaignId ? sql`AND p.campaign_id = ${q.campaignId}::uuid` : sql``,
+      ];
+      const keyExpr = {
+        content: sql`j.post_id::text`,
+        platform: sql`j.provider`,
+        brand: sql`j.brand_id::text`,
+        campaign: sql`COALESCE(p.campaign_id::text, '')`,
+        account: sql`j.social_account_id::text`,
+      }[q.groupBy];
+      const jobs = sql`
+        jobs AS (
+          SELECT ${keyExpr} AS gkey, j.status, j.social_account_id, j.provider_post_id, j.published_at
+            FROM publishing_jobs j
+            JOIN content_posts p ON p.organization_id = j.organization_id AND p.id = j.post_id
+           WHERE j.organization_id = ${org}::uuid AND j.status IN ('published', 'failed') ${Prisma.join(filters, ' ')}
+        )`;
+      const groups = await tx.$queryRaw<
+        {
+          gkey: string;
+          published: bigint;
+          failed: bigint;
+          link_pending: bigint;
+          last_published: Date | null;
+          total: bigint;
+        }[]
+      >(sql`
+        WITH ${jobs}
+        SELECT gkey,
+               count(*) FILTER (WHERE status = 'published') AS published,
+               count(*) FILTER (WHERE status = 'failed') AS failed,
+               count(*) FILTER (WHERE status = 'published' AND provider_post_id IS NULL) AS link_pending,
+               max(published_at) AS last_published,
+               count(*) OVER () AS total
+          FROM jobs GROUP BY gkey
+         ORDER BY count(*) FILTER (WHERE status = 'published') DESC, gkey
+         LIMIT ${q.limit} OFFSET ${q.offset}`);
+      const keys = groups.map((g) => g.gkey);
+      const sums = keys.length
+        ? await tx.$queryRaw<{ gkey: string; metric: string; value: number }[]>(sql`
+            WITH ${jobs},
+            latest AS (
+              SELECT DISTINCT ON (m.social_account_id, m.provider_post_id, m.metric)
+                     m.social_account_id, m.provider_post_id, m.metric, m.value
+                FROM social_metrics m
+               WHERE m.organization_id = ${org}::uuid
+                 AND (m.social_account_id, m.provider_post_id) IN (
+                       SELECT social_account_id, provider_post_id FROM jobs
+                        WHERE status = 'published' AND provider_post_id IS NOT NULL AND gkey = ANY(${keys}::text[]))
+               ORDER BY m.social_account_id, m.provider_post_id, m.metric, m.snapshot_at DESC
+            )
+            SELECT jobs.gkey, latest.metric, sum(latest.value) AS value
+              FROM jobs
+              JOIN latest ON latest.social_account_id = jobs.social_account_id
+                         AND latest.provider_post_id = jobs.provider_post_id
+             WHERE jobs.status = 'published' AND jobs.gkey = ANY(${keys}::text[])
+             GROUP BY jobs.gkey, latest.metric`)
+        : [];
+      const ids = keys.filter((k) => k !== '');
+      const labels = new Map<string, string>();
+      if (q.groupBy === 'platform') ids.forEach((k) => labels.set(k, k));
+      else if (ids.length) {
+        const where = { organizationId: org, id: { in: ids } };
+        if (q.groupBy === 'brand')
+          (await tx.brand.findMany({ where, select: { id: true, name: true } })).forEach((r) =>
+            labels.set(r.id, r.name),
+          );
+        else if (q.groupBy === 'campaign')
+          (await tx.campaign.findMany({ where, select: { id: true, name: true } })).forEach((r) =>
+            labels.set(r.id, r.name),
+          );
+        else if (q.groupBy === 'content')
+          (await tx.contentPost.findMany({ where, select: { id: true, title: true } })).forEach(
+            (r) => labels.set(r.id, r.title),
+          );
+        else
+          (
+            await tx.socialAccount.findMany({ where, select: { id: true, displayName: true } })
+          ).forEach((r) => labels.set(r.id, r.displayName));
+      }
+      const metrics = new Map<string, Record<string, number>>();
+      for (const r of sums) {
+        const m = metrics.get(r.gkey) ?? {};
+        m[r.metric] = Number(r.value);
+        metrics.set(r.gkey, m);
+      }
+      return {
+        groupBy: q.groupBy,
+        total: groups.length ? Number(groups[0]?.total) : 0,
+        items: groups.map((g) => ({
+          key: g.gkey,
+          label: g.gkey === '' ? null : (labels.get(g.gkey) ?? null),
+          published: Number(g.published),
+          failed: Number(g.failed),
+          metricsLinkPending: Number(g.link_pending),
+          lastPublishedAt: g.last_published?.toISOString() ?? null,
+          metrics: metrics.get(g.gkey) ?? {},
+        })),
+      };
     });
   }
 

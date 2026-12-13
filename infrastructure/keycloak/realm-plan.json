@@ -192,6 +192,54 @@
       ]
     },
     {
+      "id": "37991d68-2091-509e-b534-e88100edc7ab",
+      "username": "qaA@orga.test",
+      "email": "qaA@orga.test",
+      "firstName": "QA",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "ccaaffb8-08d1-5de1-9d54-9c65c2baa05b",
+      "username": "marketingA@orga.test",
+      "email": "marketingA@orga.test",
+      "firstName": "Marketing",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "1e253c95-01c8-52d0-b8e2-756d96400508",
+      "username": "publisherA@orga.test",
+      "email": "publisherA@orga.test",
+      "firstName": "Publisher",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "91811e39-3fe4-53b0-8abe-51d8d644fe05",
       "username": "ownerB@orgb.test",
       "email": "ownerB@orgb.test",

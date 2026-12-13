@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { isCapabilityAvailable } from '../src/capabilities.js';
 import { collectPages, dedupeEvents } from '../src/inbox.js';
 import { codeChallengeS256, createCodeVerifier, createState } from '../src/pkce.js';
 import { MockProviderAdapter } from '../src/providers/mock.js';
@@ -69,6 +70,13 @@ describe('oauth', () => {
     expect(c.identity).toMatchObject({ providerAccountId: 'acct-7', accountType: 'test' });
     expect(c.tokens.refreshToken).toBeTruthy();
     expect(c.tokens.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('an account with the unverified-metrics login hint has an account type whose metrics are not verified', async () => {
+    const c = await connect('unverified-metrics-1');
+    expect(c.identity.accountType).toBe('metrics_unverified');
+    expect(isCapabilityAvailable('mock', 'metrics_unverified', 'publish')).toBe(true);
+    expect(isCapabilityAvailable('mock', 'metrics_unverified', 'analytics')).toBe(false);
   });
 
   it('rejects a wrong verifier and a replayed code', async () => {
@@ -236,6 +244,36 @@ describe('metrics and inbox', () => {
     expect(dedupeEvents(events, new Set(unique.map((e) => e.id)))).toHaveLength(0);
     const metrics = await collectPages((c) => adapter.fetchMetrics(tokens.accessToken, c));
     expect(metrics).toHaveLength(6);
+  });
+
+  it('reports the metrics of the posts an account really published, with test-controlled values', async () => {
+    const { tokens } = await connect('acct-posts');
+    const other = await connect('acct-other');
+    const out = await adapter.publish(tokens.accessToken, req());
+    expect(out.status).toBe('published');
+    mock.setMetricValues({ impressions: 4321, likes: 87 });
+    const mine = await collectPages((c) => adapter.fetchMetrics(tokens.accessToken, c));
+    const id = out.status === 'published' ? out.providerPostId : undefined;
+    expect(mine.map((m) => [m.providerPostId, m.metric, m.value])).toEqual([
+      [id, 'impressions', 4321],
+      [id, 'likes', 87],
+    ]);
+    // another account never sees them (it has no posts: the legacy fixed pages)
+    const theirs = await collectPages((c) => adapter.fetchMetrics(other.tokens.accessToken, c));
+    expect(theirs.some((m) => m.providerPostId === id)).toBe(false);
+  });
+
+  it('can script a rate limit and a transient failure of the metrics endpoint', async () => {
+    const { tokens } = await connect('acct-limit');
+    mock.scriptMetrics(['rate_limit', 'transient']);
+    await expect(adapter.fetchMetrics(tokens.accessToken)).rejects.toMatchObject({
+      kind: 'rate_limited',
+      retryAfterMs: 90_000,
+    });
+    await expect(adapter.fetchMetrics(tokens.accessToken)).rejects.toMatchObject({
+      kind: 'transient',
+    });
+    await expect(adapter.fetchMetrics(tokens.accessToken)).resolves.toBeDefined();
   });
 
   it('maps revoked access to a ProviderError', async () => {

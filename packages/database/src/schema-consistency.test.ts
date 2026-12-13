@@ -86,6 +86,8 @@ describe('schema/migration consistency', () => {
         'social_oauth_transactions',
         'social_publish_attempts',
         'social_account_locks',
+        'social_metrics',
+        'social_metric_pulls',
         'objectives',
         'key_results',
         'key_result_check_ins',

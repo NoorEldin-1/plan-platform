@@ -6,12 +6,14 @@ import {
   connectAccountBody,
   disconnectAccountBody,
   listAccountsQuery,
+  listMetricsQuery,
   oauthCallbackBody,
   reauthorizeAccountBody,
   updateAccountBody,
   type ConnectAccountBody,
   type DisconnectAccountBody,
   type ListAccountsQuery,
+  type ListMetricsQuery,
   type OauthCallbackBody,
   type ReauthorizeAccountBody,
   type UpdateAccountBody,
@@ -61,6 +63,14 @@ export class SocialAccountsController {
     @Body(new ZodPipe(oauthCallbackBody)) body: OauthCallbackBody,
   ) {
     return this.accounts.callback(actor, body);
+  }
+
+  /** The latest reading of every metric per post (task 3.7b; the Studio analytics screen). */
+  @Get('metrics')
+  @Header('Cache-Control', 'no-store')
+  @RequireAnyScope('social.read')
+  metrics(@CurrentActor() actor: Actor, @Query(new ZodPipe(listMetricsQuery)) q: ListMetricsQuery) {
+    return this.accounts.metrics(actor, q);
   }
 
   @Get('accounts/:id')

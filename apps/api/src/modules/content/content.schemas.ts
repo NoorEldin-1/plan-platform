@@ -135,6 +135,17 @@ export const postListQuery = z.strictObject({
   status: z.enum([...CONTENT_STATUSES, 'all']).default('all'),
   q: z.string().trim().max(120).optional(),
   ...paging,
+  /** Look posts up by id (comma separated, at most 100): the Studio queue and calendar need titles of known posts. */
+  ids: z
+    .string()
+    .transform((v) => v.split(',').map((s) => s.trim().toLowerCase()))
+    .pipe(
+      z
+        .array(z.guid().transform((s) => s.toLowerCase()))
+        .min(1)
+        .max(100),
+    )
+    .optional(),
 });
 export type PostListQuery = z.output<typeof postListQuery>;
 

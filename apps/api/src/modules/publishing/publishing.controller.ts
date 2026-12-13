@@ -3,6 +3,7 @@ import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import {
+  analyticsQuery,
   cancelBody,
   createScheduleBody,
   jobActionBody,
@@ -13,6 +14,7 @@ import {
   type CancelBody,
   type CreateScheduleBody,
   type JobActionBody,
+  type AnalyticsQuery,
   type JobListQuery,
   type RescheduleBody,
   type ResolveJobBody,
@@ -76,6 +78,14 @@ export class PublishingController {
     @Body(new ZodPipe(rescheduleBody)) body: RescheduleBody,
   ) {
     return this.publishing.reschedule(actor, id, body);
+  }
+
+  /** Results grouped by content item, platform, brand, campaign or account (aggregated in SQL, paged by group). */
+  @Get('analytics')
+  @Header('Cache-Control', 'no-store')
+  @RequireAnyScope('social.read')
+  analytics(@CurrentActor() actor: Actor, @Query(new ZodPipe(analyticsQuery)) q: AnalyticsQuery) {
+    return this.publishing.analytics(actor, q);
   }
 
   @Get('jobs')

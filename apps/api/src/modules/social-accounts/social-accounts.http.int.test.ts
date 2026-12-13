@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { withTenant } from '@plan/database';
+import { createDb, withTenant, type Prisma, type PrismaClient } from '@plan/database';
 import {
   expectForbidden,
   expectNotFound,
@@ -93,6 +93,7 @@ describe('access control', () => {
   it.each([
     ['GET', 'social/providers'],
     ['GET', 'social/accounts'],
+    ['GET', 'social/metrics'],
     ['POST', 'social/accounts/connect'],
     ['POST', 'social/accounts/callback'],
     ['GET', `social/accounts/${uuid0}`],
@@ -108,6 +109,7 @@ describe('access control', () => {
   it('members without social permissions are refused', async () => {
     const emp = as('employee');
     expectForbidden(await emp.get('social/accounts'));
+    expectForbidden(await emp.get('social/metrics'));
     expectForbidden(await emp.get('social/providers'));
     expectForbidden(await emp.post('social/accounts/connect', { provider: 'mock' }));
   });
@@ -895,5 +897,151 @@ describe('publish claim lease (fix round 1)', () => {
       outcome: 'not_published',
     });
     expect(res).toMatchObject({ status: 'retryable' });
+  });
+});
+
+describe('metrics (3.7b)', () => {
+  let workerDb: PrismaClient;
+  beforeAll(() => {
+    workerDb = createDb({
+      connectionString: inject('infra').workerUrl,
+      max: 2,
+      applicationName: 'social-metrics-test-worker',
+    });
+  });
+  afterAll(() => workerDb?.$disconnect());
+
+  const reading = (
+    org: string,
+    account: string,
+    post: string,
+    metric: string,
+    value: number,
+    at: string,
+    event?: string,
+  ) =>
+    withTenant(
+      org,
+      h.fx.orgA.users.owner.id,
+      (tx) =>
+        tx.socialMetric.create({
+          data: {
+            organizationId: org,
+            socialAccountId: account,
+            provider: 'mock',
+            providerPostId: post,
+            metric,
+            value,
+            snapshotAt: new Date(at),
+            ...(event ? { providerEventId: event } : {}),
+          },
+        }),
+      { db: workerDb },
+    );
+
+  it('returns the latest reading of each metric per post, filtered by account and post', async () => {
+    const acct = await connectMock();
+    const other = await connectMock();
+    await reading(A(), acct.id, 'post-1', 'likes', 3, '2026-12-10T10:00:00Z');
+    await reading(A(), acct.id, 'post-1', 'likes', 9, '2026-12-11T10:00:00Z');
+    await reading(A(), acct.id, 'post-1', 'reach', 100, '2026-12-10T10:00:00Z');
+    await reading(A(), acct.id, 'post-2', 'likes', 1, '2026-12-10T10:00:00Z');
+    await reading(A(), other.id, 'post-1', 'likes', 55, '2026-12-10T10:00:00Z');
+    const res = await owner().get<{
+      items: { socialAccountId: string; providerPostId: string; metric: string; value: number }[];
+    }>(`social/metrics?accountId=${acct.id}&postIds=post-1`);
+    expect(res.status, res.text).toBe(200);
+    const byMetric = Object.fromEntries(res.body.items.map((i) => [i.metric, i.value]));
+    expect(byMetric).toEqual({ likes: 9, reach: 100 });
+    expect(res.body.items.every((i) => i.socialAccountId === acct.id)).toBe(true);
+    const all = await owner().get<{ items: unknown[] }>(`social/metrics?accountId=${other.id}`);
+    expect(all.body.items).toHaveLength(1);
+  });
+
+  it('never repeats a reading and is invisible to other organizations', async () => {
+    const acct = await connectMock();
+    await reading(A(), acct.id, 'dup-1', 'likes', 1, '2026-12-10T10:00:00Z', 'ev-1');
+    await expect(
+      reading(A(), acct.id, 'dup-1', 'likes', 2, '2026-12-10T10:00:00Z'),
+    ).rejects.toThrow();
+    await expect(
+      reading(A(), acct.id, 'dup-2', 'likes', 2, '2026-12-11T10:00:00Z', 'ev-1'),
+    ).rejects.toThrow();
+    const bOwner = h.api.as(h.fx.orgB.users.owner, B());
+    const res = await bOwner.get<{ items: unknown[] }>(`social/metrics?accountId=${acct.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.items).toEqual([]);
+  });
+
+  it('the API role can read but never write readings', async () => {
+    const acct = await connectMock();
+    await expect(
+      sql(
+        (tx) =>
+          tx.$executeRaw`INSERT INTO social_metrics (organization_id, social_account_id, provider, provider_post_id, metric, value, snapshot_at)
+          VALUES (${A()}::uuid, ${acct.id}::uuid, 'mock', 'x', 'likes', 1, now())`,
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('returns the latest reading of every post even when older snapshots are far more than any page', async () => {
+    const acct = await connectMock();
+    // 60 posts x 2 metrics x 30 hourly snapshots each = 3600 rows; the latest reading of each must survive
+    const data: Prisma.SocialMetricCreateManyInput[] = [];
+    for (let post = 0; post < 60; post++) {
+      for (const metric of ['likes', 'reach']) {
+        for (let n = 0; n < 30; n++) {
+          data.push({
+            organizationId: A(),
+            socialAccountId: acct.id,
+            provider: 'mock',
+            providerPostId: `many-${String(post).padStart(2, '0')}`,
+            metric,
+            value: post * 1000 + n,
+            snapshotAt: new Date(Date.UTC(2026, 11, 1, n)),
+          });
+        }
+      }
+    }
+    await withTenant(A(), h.fx.orgA.users.owner.id, (tx) => tx.socialMetric.createMany({ data }), {
+      db: workerDb,
+    });
+    type Body = {
+      items: { providerPostId: string; metric: string; value: number }[];
+      hasMore: boolean;
+    };
+    const first = await owner().get<Body>(`social/metrics?accountId=${acct.id}&limit=100`);
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.items).toHaveLength(100);
+    expect(first.body.hasMore).toBe(true);
+    const second = await owner().get<Body>(
+      `social/metrics?accountId=${acct.id}&limit=100&offset=100`,
+    );
+    expect(second.body.items).toHaveLength(20);
+    expect(second.body.hasMore).toBe(false);
+    const all = [...first.body.items, ...second.body.items];
+    expect(new Set(all.map((i) => `${i.providerPostId}|${i.metric}`)).size).toBe(120);
+    for (const i of all) {
+      expect(i.value).toBe(Number(i.providerPostId.slice(5)) * 1000 + 29);
+    }
+    const some = await owner().get<Body>(
+      `social/metrics?accountId=${acct.id}&postIds=many-00,many-59`,
+    );
+    expect(some.body.items.map((i) => i.value).sort((a, b) => a - b)).toEqual([
+      29, 29, 59029, 59029,
+    ]);
+    expect(some.body.hasMore).toBe(false);
+  });
+
+  it('refuses a malformed query with 422', async () => {
+    await expectErr(await owner().get('social/metrics'), 422, 'VALIDATION_FAILED');
+    await expectErr(
+      await owner().get('social/metrics?limit=1001&accountId=' + uuid0),
+      422,
+      'VALIDATION_FAILED',
+    );
+    await expectErr(await owner().get('social/metrics?accountId=nope'), 422, 'VALIDATION_FAILED');
+    await expectErr(await owner().get('social/metrics?postIds='), 422, 'VALIDATION_FAILED');
+    await expectErr(await owner().get('social/metrics?bogus=1'), 422, 'VALIDATION_FAILED');
   });
 });

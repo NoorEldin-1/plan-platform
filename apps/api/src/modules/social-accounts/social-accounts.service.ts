@@ -6,7 +6,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { orgResource } from '@plan/permissions';
 import {
   CAPABILITY_MATRIX,
@@ -42,6 +42,7 @@ import type {
   ConnectAccountBody,
   DisconnectAccountBody,
   ListAccountsQuery,
+  ListMetricsQuery,
   OauthCallbackBody,
   ReauthorizeAccountBody,
   UpdateAccountBody,
@@ -85,6 +86,17 @@ export interface SocialAccountDto {
    */
   targetSelectionRequired: boolean;
   version: number;
+}
+
+export interface MetricReadingDto {
+  socialAccountId: string;
+  provider: string;
+  providerPostId: string;
+  metric: string;
+  value: number;
+  snapshotAt: string;
+  windowStart: string | null;
+  windowEnd: string | null;
 }
 
 export interface ProviderInfoDto {
@@ -214,6 +226,63 @@ export class SocialAccountsService {
         .filter((a) => a.lastErrorCode === 'target_selection_required')
         .map((a) => a.socialAccountId),
     );
+  }
+
+  /**
+   * The latest reading (by snapshot time) of each metric of each post and account, chosen in SQL (DISTINCT ON), so a
+   * post with thousands of snapshots never hides another post's values. Stored by the worker, at most one reading per
+   * fetch window, so the latest one is at most one window old. A post without a provider id (`metrics_link_pending`)
+   * has none. Paged by (post, metric); `hasMore` says whether the page was full.
+   */
+  async metrics(
+    actor: Actor,
+    q: ListMetricsQuery,
+  ): Promise<{ items: MetricReadingDto[]; hasMore: boolean }> {
+    authorize(actor.principal, 'social.read', orgResource(actor.organizationId));
+    const account = q.accountId
+      ? Prisma.sql`AND m.social_account_id = ${q.accountId}::uuid`
+      : Prisma.empty;
+    const posts = q.postIds
+      ? Prisma.sql`AND m.provider_post_id = ANY(${q.postIds}::text[])`
+      : Prisma.empty;
+    const rows = await this.run(actor, (tx) =>
+      tx.$queryRaw<
+        {
+          social_account_id: string;
+          provider: string;
+          provider_post_id: string;
+          metric: string;
+          value: number;
+          snapshot_at: Date;
+          window_start: Date | null;
+          window_end: Date | null;
+        }[]
+      >(Prisma.sql`
+        SELECT * FROM (
+          SELECT DISTINCT ON (m.social_account_id, m.provider_post_id, m.metric)
+                 m.social_account_id::text, m.provider, m.provider_post_id, m.metric, m.value,
+                 m.snapshot_at, m.window_start, m.window_end
+            FROM social_metrics m
+           WHERE m.organization_id = ${actor.organizationId}::uuid ${account} ${posts}
+           ORDER BY m.social_account_id, m.provider_post_id, m.metric, m.snapshot_at DESC, m.id
+        ) latest
+         ORDER BY provider_post_id, metric, social_account_id
+         LIMIT ${q.limit + 1} OFFSET ${q.offset}`),
+    );
+    const page = rows.slice(0, q.limit);
+    return {
+      hasMore: rows.length > q.limit,
+      items: page.map((r) => ({
+        socialAccountId: r.social_account_id,
+        provider: r.provider,
+        providerPostId: r.provider_post_id,
+        metric: r.metric,
+        value: r.value,
+        snapshotAt: r.snapshot_at.toISOString(),
+        windowStart: r.window_start?.toISOString() ?? null,
+        windowEnd: r.window_end?.toISOString() ?? null,
+      })),
+    };
   }
 
   async get(actor: Actor, id: string): Promise<SocialAccountDto> {

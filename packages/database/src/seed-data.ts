@@ -171,6 +171,30 @@ export const SEED = {
       role: 'employee',
     },
     {
+      // Own login for the Studio publishing E2E (3.7b): holds exactly this role, nothing else mutates it.
+      id: deterministicUuid('user:qaA'),
+      email: 'qaa@orga.test',
+      displayName: 'QA A',
+      org: 'a',
+      role: 'team_lead',
+    },
+    {
+      // Own login for the Studio publishing E2E (3.7b): holds exactly this role, nothing else mutates it.
+      id: deterministicUuid('user:marketingA'),
+      email: 'marketinga@orga.test',
+      displayName: 'Marketing A',
+      org: 'a',
+      role: 'marketing_manager',
+    },
+    {
+      // Own login for the Studio publishing E2E (3.7b): holds exactly this role, nothing else mutates it.
+      id: deterministicUuid('user:publisherA'),
+      email: 'publishera@orga.test',
+      displayName: 'Publisher A',
+      org: 'a',
+      role: 'publisher',
+    },
+    {
       id: deterministicUuid('user:ownerB'),
       email: 'ownerb@orgb.test',
       displayName: 'Owner B',

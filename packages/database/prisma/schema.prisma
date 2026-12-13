@@ -1606,6 +1606,42 @@ model SocialAccountLock {
   @@map("social_account_locks")
 }
 
+/// Provider metric readings (task 3.7b): append-only, written by the worker, read by the Studio analytics screen.
+model SocialMetric {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  socialAccountId String    @map("social_account_id") @db.Uuid
+  provider        String
+  providerPostId  String    @map("provider_post_id")
+  metric          String
+  value           Float
+  snapshotAt      DateTime  @map("snapshot_at") @db.Timestamptz(3)
+  windowStart     DateTime? @map("window_start") @db.Timestamptz(3)
+  windowEnd       DateTime? @map("window_end") @db.Timestamptz(3)
+  providerEventId String?   @map("provider_event_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, socialAccountId, providerPostId, metric, snapshotAt], map: "social_metrics_snapshot_key")
+  @@index([organizationId, socialAccountId, snapshotAt], map: "social_metrics_organization_id_account_idx")
+  @@map("social_metrics")
+}
+
+/// Per-account state of the metrics pull (task 3.7b): periodic, rate-limit aware, records why an account was skipped.
+model SocialMetricPull {
+  organizationId      String   @map("organization_id") @db.Uuid
+  socialAccountId     String   @map("social_account_id") @db.Uuid
+  lastAttemptAt       DateTime @map("last_attempt_at") @db.Timestamptz(3)
+  nextPullAt          DateTime @map("next_pull_at") @db.Timestamptz(3)
+  lastStatus          String   @map("last_status")
+  lastErrorCode       String?  @map("last_error_code")
+  consecutiveFailures Int      @default(0) @map("consecutive_failures")
+  readingsStored      Int      @default(0) @map("readings_stored")
+
+  @@id([organizationId, socialAccountId])
+  @@map("social_metric_pulls")
+}
+
 // Task 3.13 — goals / OKRs and the knowledge base. Composite foreign keys, checks, the generated `search_vector`
 // tsvector columns (objectives, knowledge_documents) and RLS live in the migration only.
 

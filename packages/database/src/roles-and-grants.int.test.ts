@@ -146,6 +146,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'report_schedules_scan',
           'report_schedule_runs_scan',
           'publishing_scan',
+          'metrics_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -201,6 +202,16 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(rows[0].qual).toMatch(
       /current_setting\('app\.publishing_scan'::text, true\) = 'on'::text/,
     );
+  });
+
+  it('metrics_scan: SELECT-only, plan_migrator-only, open only while the metrics discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'metrics_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['social_metric_pulls', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(/current_setting\('app\.metrics_scan'::text, true\) = 'on'::text/);
   });
 
   it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
@@ -412,6 +423,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_oauth_transactions: 'SIUD',
       social_publish_attempts: 'SIU-',
       social_account_locks: 'SIUD',
+      social_metrics: 'S---',
+      social_metric_pulls: 'S---',
       objectives: 'SIU-',
       key_results: 'SIU-',
       key_result_check_ins: 'SI--',
@@ -530,6 +543,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_oauth_transactions: '----',
       social_publish_attempts: 'SIU-',
       social_account_locks: 'SIUD',
+      social_metrics: 'SI--',
+      social_metric_pulls: 'SIU-',
       objectives: '----',
       key_results: '----',
       key_result_check_ins: '----',
@@ -700,6 +715,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         public_: false,
       },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },

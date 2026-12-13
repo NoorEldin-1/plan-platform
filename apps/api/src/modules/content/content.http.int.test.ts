@@ -657,6 +657,38 @@ describe('posts and variants', () => {
   });
 });
 
+describe('posts by id', () => {
+  it('looks posts up by id beyond the list limit, hides foreign and hidden ones, and rejects bad ids', async () => {
+    const brandId = await mkBrand();
+    const one = await mkPost(brandId);
+    const two = await mkPost(brandId);
+    const got = await mm().get<{ items: PostSummaryDto[] }>(
+      `content/posts?ids=${one.id},${two.id.toUpperCase()}`,
+    );
+    expect(got.status, got.text).toBe(200);
+    expect(got.body.items.map((p) => p.id).sort()).toEqual([one.id, two.id].sort());
+    // an id that does not exist (or belongs to nobody visible) is simply absent
+    const missing = await mm().get<{ items: PostSummaryDto[] }>(
+      `content/posts?ids=${one.id},${randomUUID()}`,
+    );
+    expect(missing.body.items.map((p) => p.id)).toEqual([one.id]);
+    // a creator who is not a member of the brand does not get the title
+    const hidden = await as('creator_designer').get<{ items: PostSummaryDto[] }>(
+      `content/posts?ids=${one.id}`,
+    );
+    expect(hidden.body.items).toEqual([]);
+    // another organization's post is never returned
+    const other = await h.api
+      .as(h.fx.orgB.users.owner, h.fx.orgB.id)
+      .get<{ items: PostSummaryDto[] }>(`content/posts?ids=${one.id}`);
+    expect(other.body.items).toEqual([]);
+    await expectErr(await mm().get('content/posts?ids=not-an-id'), 422, 'VALIDATION_FAILED');
+    await expectErr(await mm().get('content/posts?ids='), 422, 'VALIDATION_FAILED');
+    const tooMany = Array.from({ length: 101 }, () => randomUUID()).join(',');
+    await expectErr(await mm().get(`content/posts?ids=${tooMany}`), 422, 'VALIDATION_FAILED');
+  });
+});
+
 describe('submit and frozen versions', () => {
   it('is blocked (422) with no targets, a disconnected account or media that is not clean', async () => {
     const brandId = await mkBrand();

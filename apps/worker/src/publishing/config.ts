@@ -23,6 +23,21 @@ export interface PublishingConfig {
    * longer than the attempt lease, so the ledger has already moved an unfinished send to reconciliation by then.
    */
   stuckAfterSeconds: number;
+  /** Provider metrics pull (task 3.7b). */
+  metrics: MetricsConfig;
+}
+
+export interface MetricsConfig {
+  /** Pause between scans for accounts that need a pull. */
+  scanIntervalMs: number;
+  /** An account is pulled again after this many seconds (one fetch window). */
+  pullIntervalSeconds: number;
+  /** A newly published post may bring a pull forward, but never closer than this to the last one. */
+  minGapSeconds: number;
+  /** Only posts published within this many days are measured. */
+  lookbackDays: number;
+  /** Accounts handled per scan. */
+  batchSize: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -77,6 +92,13 @@ export function loadPublishingConfig(env: Env = process.env): PublishingConfig |
     adapters,
     intervalMs: int(env, 'PUBLISHING_INTERVAL_MS', 5_000, 100, 600_000),
     batchSize: int(env, 'PUBLISHING_BATCH_SIZE', 50, 1, 500),
+    metrics: {
+      scanIntervalMs: int(env, 'METRICS_SCAN_INTERVAL_MS', 60_000, 100, 3_600_000),
+      pullIntervalSeconds: int(env, 'METRICS_PULL_INTERVAL_SECONDS', 3_600, 1, 604_800),
+      minGapSeconds: int(env, 'METRICS_MIN_GAP_SECONDS', 300, 0, 86_400),
+      lookbackDays: int(env, 'METRICS_LOOKBACK_DAYS', 30, 1, 365),
+      batchSize: int(env, 'METRICS_BATCH_SIZE', 20, 1, 500),
+    },
     stuckAfterSeconds: int(
       env,
       'PUBLISHING_STUCK_AFTER_SECONDS',

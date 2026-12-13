@@ -386,6 +386,7 @@ export class PostsService {
             ? {}
             : { brandId: { in: visible } }),
         ...(q.campaignId ? { campaignId: q.campaignId } : {}),
+        ...(q.ids ? { id: { in: q.ids } } : {}),
         ...(q.status === 'all' ? {} : { status: q.status }),
         ...(q.q ? { title: { contains: q.q, mode: 'insensitive' as const } } : {}),
       };

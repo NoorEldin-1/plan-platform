@@ -1,4 +1,5 @@
-export { loadPublishingConfig, type PublishingConfig } from './config.js';
+export { loadPublishingConfig, type MetricsConfig, type PublishingConfig } from './config.js';
+export { MetricsPuller, type MetricsPullResult } from './metrics.js';
 export {
   MAX_WORKER_ERROR_RUNS,
   PublishingRunner,
