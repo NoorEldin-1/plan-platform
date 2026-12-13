@@ -299,7 +299,7 @@ describe('workflow drafts, validation, publishing and enabling', () => {
 });
 
 describe('feature flag', () => {
-  it('automation switched off for org A (tenant settings): its routes and its webhook are 404 FEATURE_DISABLED; org B is unaffected', async () => {
+  it('automation switched off for org A (tenant settings): its routes are 404 FEATURE_DISABLED, its webhook is a plain unknown-hook 404; org B is unaffected', async () => {
     const a = await world('Flag A');
     const b = await world('Flag B');
     const wf = await draft(a);
@@ -334,9 +334,19 @@ describe('feature flag', () => {
           },
         });
       };
+      // the public webhook answers exactly like an unknown hook id (no feature oracle)
       const hookOff = await sendTo(hookA.body.hook.id, hookA.body.secret);
+      const unknownHook = await sendTo(randomUUID(), hookA.body.secret);
       expect(hookOff.status).toBe(404);
-      expect(code(hookOff)).toBe('FEATURE_DISABLED');
+      expect(hookOff.status).toBe(unknownHook.status);
+      const sansCorrelation = (b: unknown) => {
+        const { correlationId: _c, ...rest } = (
+          b as ErrBody & { error: { correlationId?: string } }
+        ).error;
+        return rest;
+      };
+      expect(sansCorrelation(hookOff.body)).toEqual(sansCorrelation(unknownHook.body));
+      expect(code(hookOff)).toBe('NOT_FOUND');
       // org B keeps its routes and its webhook
       expect((await b.owner.get('automation/workflows')).status).toBe(200);
       expect((await sendTo(hookB.body.hook.id, hookB.body.secret)).status).toBe(202);

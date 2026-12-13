@@ -59,7 +59,8 @@ Blocked, failed and cancelled runs appear in the failed-run queue. Only the audi
 Before every step, the engine checks the following again from the database:
 
 - the organization's `automation` feature flag (`FeatureFlagsService`, task 4.6a). With the flag off, every
-  `/automation` route and the organization's webhooks answer 404 `FEATURE_DISABLED`, a running run stops before its
+  `/automation` route answers 404 `FEATURE_DISABLED`, the organization's public webhooks answer exactly like an
+  unknown hook (plain 404 `NOT_FOUND`, no feature oracle), a running run stops before its
   next step as `blocked FEATURE_DISABLED`, and the worker records no timer runs (schedules still advance);
 - the active organization and the active membership;
 - the identity's current grants, including `automation.manage`;
