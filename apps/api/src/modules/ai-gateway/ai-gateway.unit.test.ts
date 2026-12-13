@@ -1,16 +1,20 @@
 import { HttpException } from '@nestjs/common';
 import {
+  AiGateway,
+  InMemoryAiGatewayStore,
+  MockAiProvider,
   AiBudgetExceededError,
   AiFeatureDisabledError,
   AiPolicyDeniedError,
   AiUnavailableError,
 } from '@plan/ai-sdk';
 import type { PrismaClient } from '@plan/database';
+import { createMetrics } from '@plan/observability';
 import { describe, expect, it } from 'vitest';
 import { toErrorResponse } from '../../common/error.filter.js';
 import { toHttpError } from './ai-gateway.errors.js';
 import { PlatformDefaultAiFlags } from './ai-gateway.flags.js';
-import { createAiGateway } from './ai-gateway.service.js';
+import { aiOutcomeMetricsListener, createAiGateway } from './ai-gateway.service.js';
 import { policyFromRow } from './ai-gateway.store.js';
 
 const response = (e: unknown) => toErrorResponse(toHttpError(e), 'corr-1');
@@ -105,5 +109,50 @@ describe('gateway wiring', () => {
         default: true,
       },
     ]);
+  });
+});
+
+describe('plan_ai_requests_total', () => {
+  it('a gateway call increments the counter by outcome only, with no tenant or prompt data in labels', async () => {
+    const metrics = createMetrics();
+    const store = new InMemoryAiGatewayStore();
+    const gateway = new AiGateway({
+      providers: [new MockAiProvider()],
+      store,
+      flags: new PlatformDefaultAiFlags(),
+      timeoutMs: 500,
+      breaker: { failureThreshold: 3, cooldownMs: 60_000 },
+      onOutcome: aiOutcomeMetricsListener(metrics),
+    });
+    const orgId = '7d1f3b2a-1111-4c2d-9e8f-0123456789ab';
+    const req = {
+      orgId,
+      actorId: 'user-secret-actor',
+      purpose: 'assistant.summary',
+      messages: [{ role: 'user' as const, content: 'mail me at owner@example.com' }],
+      correlationId: 'corr-secret',
+    };
+    await gateway.complete(req);
+    store.setPolicy(orgId, { monthlyTokenBudget: 1 });
+    await expect(gateway.complete(req)).rejects.toBeInstanceOf(AiBudgetExceededError);
+
+    const values = (await metrics.aiRequests.get()).values;
+    expect(values.map((v) => [v.labels, v.value])).toEqual(
+      expect.arrayContaining([
+        [{ outcome: 'success' }, 1],
+        [{ outcome: 'budget_exceeded' }, 1],
+      ]),
+    );
+    for (const v of values) expect(Object.keys(v.labels)).toEqual(['outcome']);
+    const text = await metrics.registry.metrics();
+    for (const secret of [
+      orgId,
+      'user-secret-actor',
+      'corr-secret',
+      'owner@example.com',
+      'assistant.summary',
+      'mock',
+    ])
+      expect(text).not.toContain(secret);
   });
 });

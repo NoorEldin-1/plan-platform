@@ -1,3 +1,4 @@
+import { getMetrics, type PlanMetrics } from '@plan/observability';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { PrismaClient } from '@plan/database';
 import {
@@ -18,9 +19,19 @@ import { PrismaAiGatewayStore } from './ai-gateway.store.js';
 /** Injection token of the process-wide {@link AiGateway} (one circuit breaker per provider per process). */
 export const AI_GATEWAY = Symbol.for('plan:ai-gateway');
 
-/** Metrics hook for `plan_ai_requests_total{outcome}` (wired by the observability module; no-op otherwise). */
+/** Metrics hook for `plan_ai_requests_total{outcome}` (bound by `AiGatewayModule` to the process metrics). */
 export const AI_OUTCOME_LISTENER = Symbol.for('plan:ai-outcome-listener');
 export type AiOutcomeListener = (outcome: AiRequestOutcome) => void;
+
+/**
+ * Counts every gateway request in `plan_ai_requests_total{outcome}`. The only label is the fixed outcome enum: no
+ * org, actor, purpose, model or prompt data ever becomes a label.
+ */
+export function aiOutcomeMetricsListener(
+  metrics: Pick<PlanMetrics, 'aiRequests'> = getMetrics(),
+): AiOutcomeListener {
+  return (outcome) => metrics.aiRequests.inc({ outcome });
+}
 
 export function createAiGateway(
   db: PrismaClient,

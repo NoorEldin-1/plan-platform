@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AiGatewayController } from './ai-gateway.controller.js';
 import { AI_FEATURE_FLAGS, PlatformDefaultAiFlags } from './ai-gateway.flags.js';
-import { AiGatewayService, aiGatewayProviders } from './ai-gateway.service.js';
+import {
+  AI_OUTCOME_LISTENER,
+  AiGatewayService,
+  aiGatewayProviders,
+  aiOutcomeMetricsListener,
+} from './ai-gateway.service.js';
 import { AiPolicyService } from './ai-policy.service.js';
 
 /**
@@ -13,6 +18,7 @@ import { AiPolicyService } from './ai-policy.service.js';
   controllers: [AiGatewayController],
   providers: [
     { provide: AI_FEATURE_FLAGS, useClass: PlatformDefaultAiFlags },
+    { provide: AI_OUTCOME_LISTENER, useFactory: () => aiOutcomeMetricsListener() },
     ...aiGatewayProviders,
     AiGatewayService,
     AiPolicyService,
