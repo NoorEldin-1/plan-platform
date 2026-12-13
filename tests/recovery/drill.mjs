@@ -518,7 +518,8 @@ async function main() {
     ),
   ]);
   // Bootstrap (restore order step 1): roles + empty databases + empty bucket; Keycloak, API and worker stay down.
-  stack.run(['up', '-d', '--wait', 'postgres', 'valkey', 'seaweedfs', 'seaweedfs-init']);
+  stack.run(['up', '-d', '--wait', 'postgres', 'valkey', 'seaweedfs']);
+  stack.run(['run', '--rm', 'seaweedfs-init']);
   stack.run(['run', '--rm', 'keycloak-db-init']);
   check(
     psql(PG, `SELECT count(*) FROM pg_tables WHERE schemaname = 'public';`) === '0',

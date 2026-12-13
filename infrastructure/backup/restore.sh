@@ -134,7 +134,8 @@ fi
 if has objects; then
   : "${S3_BUCKET:?S3_BUCKET is required to restore objects}"
   require_cmd aws
-  aws_src s3api head-bucket --bucket "$S3_BUCKET" >/dev/null 2>&1 || die "target bucket $S3_BUCKET does not exist"
+  aws_src s3api list-objects-v2 --bucket "$S3_BUCKET" --max-items 1 >/dev/null ||
+    die "target bucket $S3_BUCKET is not reachable or does not exist (create it empty first)"
   if [ -f "$SET/objects.tar" ]; then
     mkdir -p "$WORK/objects"
     tar -C "$WORK/objects" -xf "$SET/objects.tar"
