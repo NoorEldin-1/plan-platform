@@ -15,6 +15,8 @@ describe('seed data', () => {
       'publishera@orga.test',
       'qaa@orga.test',
       'reviewera@orga.test',
+      'studiocreatora@orga.test',
+      'studioreadera@orga.test',
     ]);
   });
 

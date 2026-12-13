@@ -10,8 +10,11 @@ import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { orgResource } from '@plan/permissions';
 import {
   CAPABILITY_MATRIX,
+  AccountDisconnectedError,
   ProviderError,
   TargetSelectionError,
+  ReauthorizationRequiredError,
+  TokenManager,
   capabilitiesFor,
   codeChallengeS256,
   createCodeVerifier,
@@ -51,6 +54,7 @@ import type {
 
 export const SOCIAL_ERROR = {
   UNAVAILABLE: 'SOCIAL_UNAVAILABLE',
+  CHECK_TOO_SOON: 'SOCIAL_CHECK_TOO_SOON',
   PROVIDER_NOT_AVAILABLE: 'SOCIAL_PROVIDER_NOT_AVAILABLE',
   INVALID_OAUTH_STATE: 'SOCIAL_INVALID_OAUTH_STATE',
   OAUTH_DENIED: 'SOCIAL_OAUTH_DENIED',
@@ -637,6 +641,82 @@ export class SocialAccountsService {
       });
       return toAccountDto(row);
     });
+  }
+
+  /**
+   * Checks the connection through the real token path: forces a refresh under the per-account lock. A grant the
+   * provider no longer honours marks the account `reauthorization_required` (persisted); a provider that cannot be
+   * reached leaves it connected and answers 503. Returns the account as it is afterwards.
+   */
+  async check(actor: Actor, id: string): Promise<SocialAccountDto> {
+    authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
+    const runtime = this.requireRuntime();
+    const ctx = { organizationId: actor.organizationId, userId: actor.userId };
+    const row = await this.run(actor, (tx) =>
+      tx.socialAccount.findFirst({ where: { id, organizationId: actor.organizationId } }),
+    );
+    if (!row) throw notFound('Social account');
+    if (row.status === 'disconnected') {
+      throw conflict(SOCIAL_ERROR.NOT_CONNECTED, 'The account is disconnected');
+    }
+    if (row.status === 'connected') {
+      // every check forces a provider refresh: each is audited, and a check shortly after the previous one on the same account
+      // is refused (best effort: check-then-insert, so two simultaneous clicks may both pass; the refresh itself is locked)
+      const tooSoon = await this.run(actor, async (tx) => {
+        if (runtime.checkCooldownMs > 0) {
+          const last = await tx.auditLog.findFirst({
+            where: {
+              organizationId: actor.organizationId,
+              operation: 'social_account.check',
+              resourceId: id,
+              createdAt: { gt: new Date(Date.now() - runtime.checkCooldownMs) },
+            },
+            select: { id: true },
+          });
+          if (last) return true;
+        }
+        await recordChange(tx, actor, {
+          operation: 'social_account.check',
+          resourceType: 'social_account',
+          resourceId: id,
+          summary: { provider: row.provider },
+        });
+        return false;
+      });
+      if (tooSoon) {
+        throw new HttpException(
+          {
+            code: SOCIAL_ERROR.CHECK_TOO_SOON,
+            message: 'This account was checked a moment ago; try again shortly',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      const adapter = runtime.adapters.get(row.provider as ProviderId);
+      if (!adapter) {
+        throw unprocessable(
+          SOCIAL_ERROR.PROVIDER_NOT_AVAILABLE,
+          `Provider ${row.provider} is not available in this deployment`,
+        );
+      }
+      try {
+        await new TokenManager({ lock: this.lockFor(ctx) }).getAccessToken(id, adapter, true);
+      } catch (e) {
+        if (e instanceof ReauthorizationRequiredError) {
+          // already persisted by the token manager
+        } else if (e instanceof AccountDisconnectedError) {
+          throw conflict(SOCIAL_ERROR.NOT_CONNECTED, 'The account is disconnected');
+        } else if (e instanceof ProviderError) {
+          throw new ServiceUnavailableException({
+            code: SOCIAL_ERROR.OAUTH_EXCHANGE_FAILED,
+            message: 'The provider could not be reached; try again later',
+          });
+        } else {
+          throw e;
+        }
+      }
+    }
+    return this.get(actor, id);
   }
 
   /**

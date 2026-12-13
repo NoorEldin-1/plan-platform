@@ -30,6 +30,18 @@ export interface SocialRuntime {
   adapters: ReadonlyMap<ProviderId, ProviderAdapter>;
   /** OAuth transactions live this long. */
   oauthTtlMs: number;
+  /** A manual connection check on one account is refused (429) for this long after the previous one. */
+  checkCooldownMs: number;
+}
+
+/** SOCIAL_CHECK_COOLDOWN_MS: a non-negative integer number of milliseconds (default 5000, 0 turns the limit off). */
+export function parseCheckCooldown(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return 5000;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 3_600_000) {
+    throw new Error('SOCIAL_CHECK_COOLDOWN_MS must be an integer from 0 to 3600000');
+  }
+  return n;
 }
 
 /**
@@ -71,5 +83,11 @@ export function loadSocialRuntime(
       }),
     );
   }
-  return { keyring, redirectUri, adapters, oauthTtlMs: 10 * 60_000 };
+  return {
+    keyring,
+    redirectUri,
+    adapters,
+    oauthTtlMs: 10 * 60_000,
+    checkCooldownMs: parseCheckCooldown(env.SOCIAL_CHECK_COOLDOWN_MS),
+  };
 }

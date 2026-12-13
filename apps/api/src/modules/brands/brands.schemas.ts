@@ -47,6 +47,8 @@ export type UpdateBrandBody = z.output<typeof updateBrandBody>;
 export const brandListQuery = z.strictObject({
   status: z.enum(['active', 'archived', 'all']).default('active'),
   q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  cursor: z.string().max(500).optional(),
 });
 export type BrandListQuery = z.output<typeof brandListQuery>;
 

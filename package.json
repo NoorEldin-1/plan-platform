@@ -23,7 +23,7 @@
     "dev:up": "docker compose -f infrastructure/docker-compose.dev.yml up -d --wait",
     "dev:down": "docker compose -f infrastructure/docker-compose.dev.yml down",
     "dev:reset": "docker compose -f infrastructure/docker-compose.dev.yml down -v && pnpm dev:up",
-    "db:migrate": "pnpm --filter @plan/database migrate",
+    "db:migrate": "turbo run build --filter=@plan/database && pnpm --filter @plan/database migrate",
     "db:seed": "pnpm --filter @plan/database seed",
     "check:infra": "node scripts/check-clean-start.mjs"
   },

@@ -59,6 +59,7 @@ const PORTS = {
   clamav: port('CLAMAV_PORT', 3310),
   smtp: port('SMTP_PORT', 1025),
   mailpit: port('MAILPIT_UI_PORT', 8025),
+  mockSocial: port('MOCK_SOCIAL_PORT', 4900),
   web: 3000,
   webNoDevTools: 3101,
   api: 4000,
@@ -145,6 +146,7 @@ const composeEnv = () => ({
   CLAMAV_PORT: String(PORTS.clamav),
   SMTP_PORT: String(PORTS.smtp),
   MAILPIT_UI_PORT: String(PORTS.mailpit),
+  MOCK_SOCIAL_PORT: String(PORTS.mockSocial),
 });
 
 function portFree(p) {
@@ -295,6 +297,46 @@ function playwright(phase, projects, extraEnv, extraArgs = []) {
   };
 }
 
+/**
+ * E2E stack only: lets specs act as a seeded user through the API with the web client's password grant. The shipped
+ * realm keeps it OFF (it is never enabled in production configuration); here it is switched on once, after the realm is
+ * up, so no spec has to toggle a shared Keycloak client (parallel specs would race on it).
+ */
+async function enableDirectAccessGrants() {
+  const origin = new URL(ISSUER).origin;
+  const login = await fetch(`${origin}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: 'admin-cli',
+      username: process.env.KEYCLOAK_ADMIN ?? 'admin',
+      password: process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin',
+    }),
+  });
+  if (!login.ok) throw new Error(`keycloak admin login failed (HTTP ${login.status})`);
+  const headers = {
+    authorization: `Bearer ${(await login.json()).access_token}`,
+    'content-type': 'application/json',
+  };
+  const base = `${origin}/admin/realms/plan/clients`;
+  const found = await (await fetch(`${base}?clientId=plan-web`, { headers })).json();
+  if (!found[0]) throw new Error('keycloak client plan-web not found');
+  const client = await (await fetch(`${base}/${found[0].id}`, { headers })).json();
+  if (client.directAccessGrantsEnabled !== true) {
+    const put = await fetch(`${base}/${found[0].id}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ ...client, directAccessGrantsEnabled: true }),
+    });
+    if (put.status !== 204)
+      throw new Error(`could not enable direct access grants (HTTP ${put.status})`);
+  }
+  const check = await (await fetch(`${base}/${found[0].id}`, { headers })).json();
+  if (check.directAccessGrantsEnabled !== true)
+    throw new Error('direct access grants are not enabled');
+}
+
 async function main() {
   const results = [];
   await preflight();
@@ -324,7 +366,14 @@ async function main() {
   })}`;
   await waitFor('keycloak login page', loginPage, { timeoutMs: 120_000, ready: true });
   console.log(`[e2e-stack] keycloak realm and login page ready after ${Date.now() - realmStart}ms`);
-  run('pnpm', ['db:migrate']);
+  await enableDirectAccessGrants();
+  // migrate also syncs the permission catalog: it runs the compiled sync (dist) of @plan/database, which reads the
+  // built @plan/permissions.
+  if (!PREBUILT)
+    run(process.execPath, [turboBin(), 'run', 'build', '--filter=@plan/database'], {
+      label: 'turbo',
+    });
+  run('pnpm', ['--filter', '@plan/database', 'migrate']);
   run('pnpm', ['db:seed']);
 
   // 2. API and worker from dist (they run as development: the worker's SMTP relay (Mailpit) is plain, and production

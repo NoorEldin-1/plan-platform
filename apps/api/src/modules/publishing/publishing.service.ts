@@ -532,11 +532,15 @@ export class PublishingService {
         ...(q.postId ? { postId: q.postId } : {}),
         ...(q.accountId ? { socialAccountId: q.accountId } : {}),
         ...(q.scheduleId ? { scheduleId: q.scheduleId } : {}),
+        ...(q.runFrom ? { runAt: { gte: new Date(q.runFrom) } } : {}),
       };
       const [rows, total] = await Promise.all([
         tx.publishingJob.findMany({
           where,
-          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+          orderBy:
+            q.order === 'run_at'
+              ? [{ runAt: 'asc' }, { id: 'asc' }]
+              : [{ updatedAt: 'desc' }, { id: 'asc' }],
           take: q.limit,
           skip: q.offset,
         }),

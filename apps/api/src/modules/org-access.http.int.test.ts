@@ -231,6 +231,31 @@ describe('happy paths over HTTP', () => {
     expect((await api.delete(`roles/${role.body.id}`)).status).toBe(204);
   });
 
+  it('gives a custom role a social/studio catalog permission that is effective for the member', async () => {
+    const t = await h.freshOrg();
+    const api = h.api.as(t.owner.user, t.org.id);
+    const emp = await t.addMember('employee');
+    const role = await api.post<{ id: string; permissions: string[] }>('roles', {
+      name: 'Studio reader',
+      permissions: ['social.read'],
+    });
+    expect(role.status).toBe(201);
+    expect(role.body.permissions).toEqual(['social.read']);
+    expect(
+      (
+        await api.post(`memberships/${emp.membership.id}/grants`, {
+          roleId: role.body.id,
+          scopeType: 'organization',
+        })
+      ).status,
+    ).toBe(201);
+    const me = await h.api
+      .as(emp.user, t.org.id)
+      .get<{ activeOrganization: { permissions: string[] } }>('me');
+    expect(me.status).toBe(200);
+    expect(me.body.activeOrganization.permissions).toContain('social.read');
+  });
+
   it('transfers ownership', async () => {
     const t = await h.freshOrg();
     const succ = await t.addMember('executive');

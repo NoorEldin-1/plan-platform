@@ -88,5 +88,7 @@ export const campaignListQuery = z.strictObject({
   brandId: id.optional(),
   status: z.union([campaignStatus, z.literal('all')]).default('all'),
   q: z.string().trim().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  cursor: z.string().max(500).optional(),
 });
 export type CampaignListQuery = z.output<typeof campaignListQuery>;

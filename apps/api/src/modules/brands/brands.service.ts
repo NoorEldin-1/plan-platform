@@ -1,3 +1,4 @@
+import { decodeKeyCursor, encodeKeyCursor } from './brands.pagination.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { orgResource } from '@plan/permissions';
@@ -194,20 +195,32 @@ export class BrandsService {
   async list(
     actor: Actor,
     query: BrandListQuery,
-  ): Promise<{ items: BrandDto[]; canManage: boolean }> {
+  ): Promise<{ items: BrandDto[]; canManage: boolean; nextCursor: string | null }> {
     return this.run(actor, async (tx) => {
       const visible = await this.visibleBrandIds(tx, actor);
-      const rows = await tx.brand.findMany({
+      const after = decodeKeyCursor(query.cursor);
+      const found = await tx.brand.findMany({
         where: {
           organizationId: actor.organizationId,
           ...(visible === 'all' ? {} : { id: { in: visible } }),
           ...(query.status === 'all' ? {} : { status: query.status }),
           ...(query.q ? { name: { contains: query.q, mode: 'insensitive' as const } } : {}),
+          ...(after
+            ? {
+                OR: [{ name: { gt: after.key } }, { name: after.key, id: { gt: after.id } }],
+              }
+            : {}),
         },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
-        take: 200,
+        take: query.limit + 1,
       });
-      return { items: await this.toDtos(tx, actor, rows), canManage: this.canManage(actor) };
+      const rows = found.slice(0, query.limit);
+      const last = rows[rows.length - 1];
+      return {
+        items: await this.toDtos(tx, actor, rows),
+        canManage: this.canManage(actor),
+        nextCursor: found.length > query.limit && last ? encodeKeyCursor(last.name, last.id) : null,
+      };
     });
   }
 

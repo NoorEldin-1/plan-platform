@@ -205,6 +205,34 @@ describe('creating and reading campaigns', () => {
     expect(await ids('?q=alpha')).not.toContain(c2.id);
     expect((await mm().get('campaigns?status=weird')).status).toBe(422);
   });
+
+  it('pages with an opaque cursor: newest start first, every campaign once', async () => {
+    const b = await mkBrand();
+    const dates = ['2027-01-10', '2027-04-01', '2027-02-15', '2027-03-05', '2027-05-20'];
+    const made = [];
+    for (const [i, d] of dates.entries())
+      made.push(await mkCampaign(b.id, { name: `Pg ${i}`, startDate: d, endDate: '2028-01-01' }));
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const qs: string = `campaigns?brandId=${b.id}&limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const res = await mm().get<{ items: CampaignDto[]; nextCursor: string | null }>(qs);
+      expect(res.status, res.text).toBe(200);
+      seen.push(...res.body.items.map((x) => x.startDate));
+      cursor = res.body.nextCursor;
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(3);
+    expect(seen).toEqual([...dates].sort().reverse());
+    expect(made).toHaveLength(5);
+  });
+
+  it('rejects a malformed cursor (400) and an out-of-range limit (422)', async () => {
+    await expectErr(await mm().get('campaigns?cursor=not-a-cursor'), 400, 'INVALID_ID');
+    expect((await mm().get('campaigns?limit=0')).status).toBe(422);
+    expect((await mm().get('campaigns?limit=101')).status).toBe(422);
+  });
 });
 
 describe('brand membership scopes campaign visibility', () => {
@@ -309,6 +337,24 @@ describe('updating campaigns', () => {
       mm().patch(`campaigns/${c.id}`, { expectedVersion: 1, name: 'two' }),
     ]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+});
+
+describe('cross-tenant isolation of paging', () => {
+  it('org B paging with an org A cursor sees none of org A campaigns', async () => {
+    const b = await mkBrand();
+    await mkCampaign(b.id, { name: 'Xt 1', startDate: '2027-06-01', endDate: '2028-01-01' });
+    await mkCampaign(b.id, { name: 'Xt 2', startDate: '2027-06-02', endDate: '2028-01-01' });
+    const first = await mm().get<{ nextCursor: string | null }>(
+      `campaigns?brandId=${b.id}&limit=1`,
+    );
+    expect(first.body.nextCursor).toBeTruthy();
+    const orgB = h.fx.orgB;
+    const res = await h.api
+      .as(orgB.users.owner, orgB.id)
+      .get<{ items: CampaignDto[] }>(`campaigns?limit=5&cursor=${first.body.nextCursor}`);
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.items.some((x) => x.brandId === b.id)).toBe(false);
   });
 });
 

@@ -1011,6 +1011,37 @@ describe('manual resolution is fenced on the send ledger', () => {
   });
 });
 
+describe('listing the soonest jobs', () => {
+  it('order=run_at with runFrom returns the soonest scheduled jobs first, not the most recently changed', async () => {
+    // created in this order, so the default (recently changed first) order would be P3, P2, P1
+    const p1 = await schedule((await approvedPost(1)).post, { localTime: '2031-03-03T10:00' });
+    const p2 = await schedule((await approvedPost(1)).post, { localTime: '2031-03-01T10:00' });
+    const p3 = await schedule((await approvedPost(1)).post, { localTime: '2031-03-02T10:00' });
+    const q = { status: 'scheduled', order: 'run_at', runFrom: '2031-01-01T00:00:00Z' };
+    const soonest = await pub().get<{ items: JobDto[]; total: number }>('publishing/jobs', {
+      query: { ...q, limit: '2' },
+    });
+    expect(soonest.status, soonest.text).toBe(200);
+    expect(soonest.body.items.map((j) => j.id)).toEqual([p2.jobs[0]?.id, p3.jobs[0]?.id]);
+    expect(soonest.body.total).toBeGreaterThanOrEqual(3);
+    const later = await pub().get<{ items: JobDto[] }>('publishing/jobs', {
+      query: { ...q, runFrom: '2031-03-02T00:00:00Z', limit: '1' },
+    });
+    expect(later.body.items.map((j) => j.id)).toEqual([p3.jobs[0]?.id]);
+    const recent = await pub().get<{ items: JobDto[] }>('publishing/jobs', {
+      query: { status: 'scheduled', limit: '1' },
+    });
+    expect(recent.body.items[0]?.id).not.toBe(p2.jobs[0]?.id);
+    expect(p1.jobs).toHaveLength(1);
+  });
+
+  it('rejects an unknown order and a malformed runFrom (422)', async () => {
+    for (const query of [{ order: 'newest' }, { runFrom: 'tomorrow' }]) {
+      expect((await pub().get('publishing/jobs', { query })).status).toBe(422);
+    }
+  });
+});
+
 describe('tenant isolation', () => {
   it('org B cannot see or act on org A schedules and jobs; RLS hides the rows', async () => {
     const { post } = await approvedPost(1);

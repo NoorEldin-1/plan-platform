@@ -21,7 +21,8 @@
     "lint": "eslint .",
     "test": "prisma generate && vitest run",
     "test:int": "prisma generate && vitest run --config vitest.int.config.ts",
-    "migrate": "prisma migrate deploy",
+    "migrate": "prisma migrate deploy && node dist/sync-permissions-cli.js",
+    "sync-permissions": "node dist/sync-permissions-cli.js",
     "seed": "tsx src/seed-cli.ts"
   },
   "devDependencies": {
@@ -35,6 +36,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@plan/permissions": "workspace:^",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "pg": "^8.23.1"
