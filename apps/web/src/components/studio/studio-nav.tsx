@@ -39,6 +39,8 @@ export function StudioNav() {
             key={l.href}
             href={l.href}
             className="chip"
+            // eleven links on every Studio page: prefetching all of them would load eleven routes per page view
+            prefetch={false}
             aria-current={active ? 'page' : undefined}
           >
             {t(l.key)}
