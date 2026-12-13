@@ -400,9 +400,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Task 4.9: the performance tooling itself (dataset guard and generator, targets, plan tooling) and a parse of the
+  # k6 load test. The load run is NOT here: it needs ~20 min on the representative dataset, so it lives in perf.yml.
+  perf-tooling:
+    name: Performance tooling (unit, k6 inspect)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - run: node --test scripts/perf/*.test.mjs
+      - run: k6 inspect tests/load/main.js > /dev/null
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -451,7 +468,7 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -2404,6 +2404,8 @@ model PublishingJob {
   @@index([organizationId, status, runAt])
   @@index([organizationId, postId])
   @@index([organizationId, scheduleId])
+  // Task 4.9: default order of GET /publishing/jobs (see docs/performance.md).
+  @@index([organizationId, updatedAt(sort: Desc), id], map: "publishing_jobs_org_updated_idx")
   @@map("publishing_jobs")
 }
 
