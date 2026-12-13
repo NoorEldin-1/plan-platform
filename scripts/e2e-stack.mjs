@@ -110,6 +110,15 @@ const appEnv = {
   // behind nginx) together with this secret, so the API rate-limits per visitor instead of per web server.
   INTERNAL_PROXY_SECRET: 'e2e-internal-proxy-secret-0123456789-abcdef',
   TRUSTED_PROXY_HOPS: '1',
+  // Task 3.7b: social publishing against the compose `mock-social` test double (TEST MODE). A fixed throw-away key
+  // (never a real secret) seals the mock accounts' tokens; the worker scans for due jobs twice a second.
+  SOCIAL_TOKEN_ENCRYPTION_KEYS: 't1:ZTJlLXNvY2lhbC10b2tlbi1rZXktMDEyMzQ1Njc4OSE=',
+  SOCIAL_MOCK_PROVIDER_URL: `http://localhost:${port('MOCK_SOCIAL_PORT', 4900)}`,
+  SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '3000',
+  PUBLISHING_INTERVAL_MS: '500',
+  METRICS_SCAN_INTERVAL_MS: '1000',
+  METRICS_MIN_GAP_SECONDS: '1',
+  METRICS_PULL_INTERVAL_SECONDS: '3600',
   // Hermetic: never pick up a developer's repository .env.
   PLAN_SKIP_DOTENV: '1',
   PLAN_E2E: '1',

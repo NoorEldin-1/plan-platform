@@ -13,6 +13,7 @@ import {
   type ValidationIssue,
   type ValidationResult,
 } from '../types.js';
+import { TargetSelectionError } from './common.js';
 
 export interface MockProviderOptions {
   /** Base URL of the mock provider server (test mode only). */
@@ -129,6 +130,8 @@ export class MockProviderAdapter implements ProviderAdapter {
     });
     if (!res.ok) throw new ProviderError('invalid', 'The provider identity could not be read');
     const me = (await res.json()) as { id: string; name: string; handle?: string; type: string };
+    // Test double of a grant that covers several Pages: accounts named `multi-*` need a target selection.
+    if (me.id.startsWith('multi-')) throw new TargetSelectionError('Page');
     return {
       tokens,
       identity: {

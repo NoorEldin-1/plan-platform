@@ -29,6 +29,7 @@ import {
   type ContentStatus,
   type TransitionActor,
 } from './content.lifecycle.js';
+import { pageOffset } from './content.schemas.js';
 import type {
   ConvertIdeaBody,
   CreatePostBody,
@@ -51,7 +52,7 @@ import {
   type ValidationAccount,
   type ValidationIssue,
 } from './content.validation.js';
-import { IdeasService } from './ideas.service.js';
+import { IdeasService, type Paged } from './ideas.service.js';
 
 export interface MediaRefDto {
   assetId: string;
@@ -372,28 +373,28 @@ export class PostsService {
 
   // ---- reads --------------------------------------------------------------------------------------------
 
-  async list(
-    actor: Actor,
-    q: PostListQuery,
-  ): Promise<{ items: PostSummaryDto[]; canWrite: boolean }> {
+  async list(actor: Actor, q: PostListQuery): Promise<Paged<PostSummaryDto>> {
     this.access.assertReadPermission(actor);
     return this.access.run(actor, async (tx) => {
       if (q.brandId) await this.access.readableBrand(tx, actor, q.brandId);
       const visible = await this.access.visibleBrandIds(tx, actor);
+      const where = {
+        organizationId: actor.organizationId,
+        ...(q.brandId
+          ? { brandId: q.brandId }
+          : visible === 'all'
+            ? {}
+            : { brandId: { in: visible } }),
+        ...(q.campaignId ? { campaignId: q.campaignId } : {}),
+        ...(q.status === 'all' ? {} : { status: q.status }),
+        ...(q.q ? { title: { contains: q.q, mode: 'insensitive' as const } } : {}),
+      };
+      const total = await tx.contentPost.count({ where });
       const rows = await tx.contentPost.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          ...(q.brandId
-            ? { brandId: q.brandId }
-            : visible === 'all'
-              ? {}
-              : { brandId: { in: visible } }),
-          ...(q.campaignId ? { campaignId: q.campaignId } : {}),
-          ...(q.status === 'all' ? {} : { status: q.status }),
-          ...(q.q ? { title: { contains: q.q, mode: 'insensitive' as const } } : {}),
-        },
+        where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: LIST_LIMIT,
+        skip: pageOffset(q),
+        take: q.pageSize,
       });
       const variants = rows.length
         ? await tx.contentVariant.findMany({
@@ -424,6 +425,9 @@ export class PostsService {
             })),
         })),
         canWrite: this.access.canWrite(actor),
+        total,
+        page: q.page,
+        pageSize: q.pageSize,
       };
     });
   }

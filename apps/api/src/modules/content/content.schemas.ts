@@ -1,9 +1,18 @@
 import { z } from 'zod';
+import { CAMPAIGN_CHANNELS } from '../campaigns/campaigns.schemas.js';
 import { CONTENT_STATUSES } from './content.lifecycle.js';
 
 const id = z.guid().transform((s) => s.toLowerCase());
 const date = z.iso.date();
 const dateTime = z.iso.datetime({ offset: true });
+
+/** Offset pagination of the list endpoints: stable order (newest first, id as tie-break), a total for the pager. */
+const paging = {
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+};
+export const pageOffset = (q: { page: number; pageSize: number }): number =>
+  (q.page - 1) * q.pageSize;
 
 export const MEDIA_KINDS = ['image', 'video', 'document'] as const;
 
@@ -28,6 +37,7 @@ export const assetListQuery = z.strictObject({
   kind: z.enum(MEDIA_KINDS).optional(),
   status: z.enum(['active', 'archived', 'all']).default('active'),
   q: z.string().trim().max(120).optional(),
+  ...paging,
 });
 export type AssetListQuery = z.output<typeof assetListQuery>;
 
@@ -40,6 +50,8 @@ export const createIdeaBody = z.strictObject({
   description: z.string().trim().max(4000).nullish(),
   ownerMembershipId: id.optional(),
   targetDate: date.nullish(),
+  channels: z.array(z.enum(CAMPAIGN_CHANNELS)).max(9).optional(),
+  pillar: z.string().trim().min(1).max(60).nullish(),
 });
 export type CreateIdeaBody = z.output<typeof createIdeaBody>;
 
@@ -50,6 +62,8 @@ export const updateIdeaBody = z.strictObject({
   description: z.string().trim().max(4000).nullable().optional(),
   ownerMembershipId: id.optional(),
   targetDate: date.nullable().optional(),
+  channels: z.array(z.enum(CAMPAIGN_CHANNELS)).max(9).optional(),
+  pillar: z.string().trim().min(1).max(60).nullable().optional(),
   status: z.enum(['open', 'discarded']).optional(),
 });
 export type UpdateIdeaBody = z.output<typeof updateIdeaBody>;
@@ -58,6 +72,7 @@ export const ideaListQuery = z.strictObject({
   brandId: id.optional(),
   status: z.enum(['open', 'converted', 'discarded', 'all']).default('open'),
   q: z.string().trim().max(120).optional(),
+  ...paging,
 });
 export type IdeaListQuery = z.output<typeof ideaListQuery>;
 
@@ -119,6 +134,7 @@ export const postListQuery = z.strictObject({
   campaignId: id.optional(),
   status: z.enum([...CONTENT_STATUSES, 'all']).default('all'),
   q: z.string().trim().max(120).optional(),
+  ...paging,
 });
 export type PostListQuery = z.output<typeof postListQuery>;
 

@@ -6,8 +6,10 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { notFound, staleVersion } from '../organizations/errors.js';
 import { ContentAccess } from './content.access.js';
+import type { Paged } from './ideas.service.js';
 import { MediaReadGrants } from './media.read-grants.js';
 import { assetArchived, mediaKindMismatch } from './content.errors.js';
+import { pageOffset } from './content.schemas.js';
 import type { AssetListQuery, CreateAssetBody, UpdateAssetBody } from './content.schemas.js';
 import { kindOfMime } from './content.validation.js';
 
@@ -49,8 +51,6 @@ type AssetRow = {
   createdAt: Date;
   updatedAt: Date;
 };
-
-const LIST_LIMIT = 200;
 
 /**
  * The media library (task 3.2): brand-scoped assets whose versions are scanned files of the files module
@@ -121,25 +121,28 @@ export class MediaService {
     return row;
   }
 
-  async list(actor: Actor, q: AssetListQuery): Promise<{ items: AssetDto[]; canWrite: boolean }> {
+  async list(actor: Actor, q: AssetListQuery): Promise<Paged<AssetDto>> {
     this.access.assertReadPermission(actor);
     return this.access.run(actor, async (tx) => {
       if (q.brandId) await this.access.readableBrand(tx, actor, q.brandId);
       const visible = await this.access.visibleBrandIds(tx, actor);
+      const where = {
+        organizationId: actor.organizationId,
+        ...(q.brandId
+          ? { brandId: q.brandId }
+          : visible === 'all'
+            ? {}
+            : { brandId: { in: visible } }),
+        ...(q.kind ? { kind: q.kind } : {}),
+        ...(q.status === 'all' ? {} : { status: q.status }),
+        ...(q.q ? { name: { contains: q.q, mode: 'insensitive' as const } } : {}),
+      };
+      const total = await tx.mediaAsset.count({ where });
       const rows = await tx.mediaAsset.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          ...(q.brandId
-            ? { brandId: q.brandId }
-            : visible === 'all'
-              ? {}
-              : { brandId: { in: visible } }),
-          ...(q.kind ? { kind: q.kind } : {}),
-          ...(q.status === 'all' ? {} : { status: q.status }),
-          ...(q.q ? { name: { contains: q.q, mode: 'insensitive' as const } } : {}),
-        },
+        where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: LIST_LIMIT,
+        skip: pageOffset(q),
+        take: q.pageSize,
       });
       const versions = await this.versionsOf(
         tx,
@@ -149,6 +152,9 @@ export class MediaService {
       return {
         items: rows.map((r) => this.toDto(actor, r, versions.get(r.id) ?? [])),
         canWrite: this.access.canWrite(actor),
+        total,
+        page: q.page,
+        pageSize: q.pageSize,
       };
     });
   }

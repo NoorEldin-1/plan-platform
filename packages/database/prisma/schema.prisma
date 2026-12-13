@@ -1885,6 +1885,8 @@ model ContentIdea {
   status                String    @default("open")
   ownerMembershipId     String    @map("owner_membership_id") @db.Uuid
   targetDate            DateTime? @map("target_date") @db.Date
+  channels              String[]  @default([])
+  pillar                String?
   createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
   version               Int       @default(1)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
