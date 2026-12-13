@@ -119,6 +119,7 @@ async function projectIn(
   org: TestOrg,
   ownerMembershipId: string,
   members: { membershipId: string; role: string }[] = [],
+  extra: Record<string, unknown> = {},
 ): Promise<{ id: string; code: string }> {
   const res = await h.api
     .as(org.owner.user, org.org.id)
@@ -129,6 +130,7 @@ async function projectIn(
       startDate: '2026-12-14',
       targetDate: '2027-03-31',
       members,
+      ...extra,
     });
   expect(res.status, res.text).toBe(201);
   return res.body;
@@ -573,7 +575,8 @@ describe('answers', () => {
   it('project context never carries task titles to a caller without task.read', async () => {
     const org = await h.freshOrg('AiNoTaskRead');
     const owner = h.api.as(org.owner.user, org.org.id);
-    const project = await projectIn(org, org.owner.membership.id);
+    // Visible to everyone with project.read, so the reader needs no project membership.
+    const project = await projectIn(org, org.owner.membership.id, [], { visibility: 'org' });
     const task = await owner.post(`projects/${project.id}/tasks`, { title: 'Hidden roadmap item' });
     expect(task.status, task.text).toBe(201);
     const role = await owner.post<{ id: string }>('roles', {
@@ -894,7 +897,7 @@ describe('knowledge retrieval', () => {
         tx.$executeRaw`INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index",
                           "title", "content", "content_hash", "embedding", "model")
                        SELECT ${big.org.id}::uuid, 'task', gen_random_uuid(), 0, 'Noise ' || g, 'Noise', md5(g::text),
-                              (SELECT array_agg(random() + g * 0)::vector FROM generate_series(1, 768)), 'mock-embed'
+                              (SELECT array_agg(s.r)::vector FROM (SELECT random() AS r FROM generate_series(1, 768) WHERE g > 0) s), 'mock-embed'
                          FROM generate_series(1, 4000) AS g`,
     );
     await sys(big.org.id, (tx) => tx.$executeRaw`ANALYZE "embeddings"`);
