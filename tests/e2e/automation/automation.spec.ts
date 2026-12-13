@@ -188,7 +188,7 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
   await expect(page.getByTestId('validation-ok')).toBeVisible();
 
   await press(page, 'publish');
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Publish v1?' });
   await expect(dialog).toContainText('Publish v1?');
   await dialog.getByRole('button', { name: 'Publish' }).focus();
   await page.keyboard.press('Enter');
@@ -296,12 +296,21 @@ test('a failed run lands in the failed-run queue and is replayed after a confirm
 
   // Cancelling the confirmation does nothing.
   await page.getByTestId('replay').click();
-  await expect(page.getByRole('dialog')).toContainText('Replay this run?');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Replay this run?' })).toContainText(
+    'Replay this run?',
+  );
+  await page
+    .getByRole('dialog', { name: 'Replay this run?' })
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/runs/${ids.failedRun}$`));
 
   await page.getByTestId('replay').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Replay' }).click();
+  await page
+    .getByRole('dialog', { name: 'Replay this run?' })
+    .getByRole('button', { name: 'Replay' })
+    .click();
   await expect(page).toHaveURL(
     new RegExp(`/automation/${wf.id}/runs/(?!${ids.failedRun})[0-9a-f-]{36}$`),
   );
@@ -325,7 +334,7 @@ test('webhook hooks: the secret is shown once, rotation asks first', async ({ br
   const panel = page.getByTestId('hooks-panel');
   await panel.getByTestId('hook-name').fill(`Inbound ${MARK}`);
   await panel.getByRole('button', { name: 'Create hook' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Copy the secret now' });
   await expect(dialog).toContainText('Copy the secret now');
   const first = await dialog.getByTestId('hook-secret').inputValue();
   expect(first).toMatch(/^whsec_/);
@@ -336,13 +345,23 @@ test('webhook hooks: the secret is shown once, rotation asks first', async ({ br
 
   const row = panel.getByTestId('hook-row').filter({ hasText: `Inbound ${MARK}` });
   await row.getByRole('button', { name: 'Rotate secret' }).click();
-  await expect(page.getByRole('dialog')).toContainText(`Rotate the secret of Inbound ${MARK}?`);
-  await page.getByRole('dialog').getByRole('button', { name: 'Rotate secret' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Copy the secret now');
+  await expect(
+    page.getByRole('dialog', { name: `Rotate the secret of Inbound ${MARK}?` }),
+  ).toContainText(`Rotate the secret of Inbound ${MARK}?`);
+  await page
+    .getByRole('dialog', { name: `Rotate the secret of Inbound ${MARK}?` })
+    .getByRole('button', { name: 'Rotate secret' })
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Copy the secret now' })).toContainText(
+    'Copy the secret now',
+  );
   const second = await page.getByTestId('hook-secret').inputValue();
   expect(second).toMatch(/^whsec_/);
   expect(second).not.toBe(first);
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await page
+    .getByRole('dialog', { name: 'Copy the secret now' })
+    .getByRole('button', { name: 'Done' })
+    .click();
   await context.close();
 });
 
