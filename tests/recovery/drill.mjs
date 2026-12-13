@@ -17,7 +17,7 @@
 //      exactly once (one e-mail per invitation, one provider post per publishing job, one timer run and one task),
 //      also across a worker restart.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
@@ -347,36 +347,41 @@ async function arrange() {
     expectedVersion: acct.version,
     brandId: brand.id,
   });
-  const created = await owner.post(
-    '/content/posts',
-    {
-      brandId: brand.id,
-      title: `Recovery ${MARK}`,
-      caption: 'Restored',
-      variants: [{ socialAccountId: acct.id }],
-    },
-    201,
-  );
-  const submitted = await owner.post(`/content/posts/${created.id}/submit`, {});
-  const requests = await owner.get(`/content/posts/${created.id}/approvals`);
-  for (const as of [qa, marketing]) {
-    await as.post(`/approvals/requests/${requests.items[0].requestId}/decisions`, {
-      decision: 'approve',
-      resourceRevision: submitted.revision,
-    });
-  }
-  const post = await owner.get(`/content/posts/${created.id}`);
-  check(post.status === 'approved', 'post approved through the content approval flow');
-  const schedule = await publisher.post(
-    `/publishing/posts/${post.id}/schedules`,
-    {
-      versionId: post.approvedVersionId,
-      expectedRevision: post.revision,
-      localTime: '2030-06-01T10:00',
-    },
-    201,
-  );
-  facts.jobId = schedule.jobs[0].id;
+  const scheduledJob = async (label) => {
+    const created = await owner.post(
+      '/content/posts',
+      {
+        brandId: brand.id,
+        title: `Recovery ${MARK} ${label}`,
+        caption: 'Restored',
+        variants: [{ socialAccountId: acct.id }],
+      },
+      201,
+    );
+    const submitted = await owner.post(`/content/posts/${created.id}/submit`, {});
+    const requests = await owner.get(`/content/posts/${created.id}/approvals`);
+    for (const as of [qa, marketing]) {
+      await as.post(`/approvals/requests/${requests.items[0].requestId}/decisions`, {
+        decision: 'approve',
+        resourceRevision: submitted.revision,
+      });
+    }
+    const post = await owner.get(`/content/posts/${created.id}`);
+    check(post.status === 'approved', 'post approved through the content approval flow');
+    const schedule = await publisher.post(
+      `/publishing/posts/${post.id}/schedules`,
+      {
+        versionId: post.approvedVersionId,
+        expectedRevision: post.revision,
+        localTime: '2030-06-01T10:00',
+      },
+      201,
+    );
+    return schedule.jobs[0].id;
+  };
+  facts.jobId = await scheduledJob('due');
+  // A second job that a live worker had claimed when the backup was taken (see leavePendingWork).
+  facts.inflightJobId = await scheduledJob('in-flight');
   facts.owner = owner;
   facts.roleId = psql(
     PG,
@@ -422,6 +427,19 @@ async function leavePendingWork() {
     `SELECT status FROM publishing_jobs WHERE id = ${q(facts.jobId)} AND run_at <= now();`,
   );
   check(due === 'scheduled', 'the publishing job is due and not yet sent');
+  // In flight: the state a backup captures when a live worker has claimed a job and is mid-send (claim token,
+  // claimed_at, no result yet). The claim is older than the stuck threshold, as it is when the restore happens.
+  psql(
+    PG,
+    `UPDATE publishing_jobs SET status = 'running', claim_token = gen_random_uuid(),
+            claimed_at = now() - interval '1 day', run_at = NULL, attempt_count = attempt_count + 1
+      WHERE id = ${q(facts.inflightJobId)};`,
+  );
+  check(
+    psql(PG, `SELECT status FROM publishing_jobs WHERE id = ${q(facts.inflightJobId)};`) ===
+      'running',
+    'a publishing job is claimed (running) at backup time',
+  );
   // Automation timer: the one-shot workflow becomes due now; no run exists yet.
   psql(
     PG,
@@ -441,10 +459,10 @@ const timerRuns = () =>
 const timerTasks = () =>
   psql(PG, `SELECT count(*) FROM tasks WHERE title = ${q(facts.timerTask)};`);
 
-async function providerSends() {
+async function providerSends(jobId = facts.jobId) {
   const state = await (await fetch(`${MOCK}/__control/state`)).json();
   return Object.entries(state.creations)
-    .filter(([k]) => k.startsWith(`pj:${facts.jobId}:`))
+    .filter(([k]) => k.startsWith(`pj:${jobId}:`))
     .reduce((n, [, c]) => n + c, 0);
 }
 
@@ -510,6 +528,40 @@ async function main() {
       .toString('latin1');
     check(head.startsWith('age-encryption.org/v1'), `${f} is age-encrypted at rest`);
   }
+
+  // Bad backups never count as good ones: no metric refresh, no retention run. An old (but complete) set is put
+  // next to the real one with 1-day retention: a backup that reached the prune step would delete it.
+  const OLD = '20200101T000000Z';
+  cpSync(join(WORK, 'backups', name), join(WORK, 'backups', OLD), { recursive: true });
+  const setsBefore = readdirSync(join(WORK, 'backups')).sort().join(',');
+  for (const [label, url] of [
+    // the schema owner is subject to FORCE ROW LEVEL SECURITY: pg_dump must refuse, not dump filtered rows
+    [
+      'a role without BYPASSRLS',
+      'postgresql://plan_migrator:plan_migrator_dev@localhost:5432/plan',
+    ],
+    // a valid database that is not PLAN's (wrong URL): an empty dump must not pass as a backup
+    ['the wrong database', 'postgresql://postgres:postgres_dev@localhost:5432/postgres'],
+  ]) {
+    const bad = backupImage(
+      'backup.sh',
+      [],
+      { ...backupEnv, BACKUP_DATABASE_URL: url, BACKUP_RETENTION_DAYS: '1' },
+      WORK,
+      { expectFailure: true },
+    );
+    check(bad.status !== 0, `a backup through ${label} fails`);
+    check(!/postgres_dev|plan_migrator_dev/.test(bad.out), `no password in the output (${label})`);
+    check(
+      readFileSync(join(WORK, 'textfile', 'backup_last_success.prom'), 'utf8') === prom,
+      `the failed backup (${label}) leaves the success metric untouched`,
+    );
+    check(
+      readdirSync(join(WORK, 'backups')).sort().join(',') === setsBefore,
+      `the failed backup (${label}) publishes nothing and prunes nothing`,
+    );
+  }
+  rmSync(join(WORK, 'backups', OLD), { recursive: true });
   run('docker', [
     'run',
     '--rm',
@@ -612,7 +664,10 @@ async function main() {
   check(sha256(file) === facts.fileSha, 'the uploaded file downloads with the same SHA-256');
 
   check(
-    (await providerSends()) === 0 && (await mailCount(INVITEES[0])) === 0 && timerRuns() === '0',
+    (await providerSends()) === 0 &&
+      (await providerSends(facts.inflightJobId)) === 0 &&
+      (await mailCount(INVITEES[0])) === 0 &&
+      timerRuns() === '0',
     'nothing was sent before the restore',
   );
   await startWorker();
@@ -622,6 +677,10 @@ async function main() {
   await eventually(
     'the publishing job to be published',
     async () => (await owner.get(`/publishing/jobs/${facts.jobId}`)).status === 'published',
+  );
+  await eventually(
+    'the in-flight publishing job to be recovered and published',
+    async () => (await owner.get(`/publishing/jobs/${facts.inflightJobId}`)).status === 'published',
   );
   await eventually(
     'the automation timer run to succeed',
@@ -645,6 +704,10 @@ async function main() {
   for (const to of INVITEES)
     check((await mailCount(to)) === 1, `exactly one invitation e-mail to ${to}`);
   check((await providerSends()) === 1, 'the publishing job reached the provider exactly once');
+  check(
+    (await providerSends(facts.inflightJobId)) === 1,
+    'the job in flight at backup time reached the provider exactly once',
+  );
   check(timerRuns() === '1', 'the automation timer fired exactly once');
   check(timerTasks() === '1', 'the timer workflow created exactly one task');
   check(

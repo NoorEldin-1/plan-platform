@@ -54,6 +54,7 @@ fi
 
 WORK=$(mktemp -d "${BACKUP_WORK_DIR:-${TMPDIR:-/tmp}}/plan-restore.XXXXXX")
 init_gnupg_home
+export PGPASSFILE="$WORK/pgpass"
 cleanup() { rm -rf "$WORK" "$GNUPGHOME"; }
 trap cleanup EXIT
 trap 'log "restore FAILED (line $LINENO)"' ERR
@@ -62,6 +63,9 @@ SET="$WORK/set"
 log "fetching $SET_NAME from $BACKUP_DESTINATION"
 fetch_set "$BACKUP_DESTINATION" "$SET_NAME" "$SET"
 (cd "$SET" && sha256sum --check --quiet SHA256SUMS) || die "checksum mismatch in $SET_NAME: the set is damaged"
+# Every file of the set must be covered by SHA256SUMS (nothing injected next to the checked artifacts).
+unlisted=$(comm -23 <(cd "$SET" && ls -1A | grep -vx SHA256SUMS | sort) <(sed 's/^[0-9a-f]* [ *]//' "$SET/SHA256SUMS" | sort))
+[ -z "$unlisted" ] || die "files not covered by SHA256SUMS in $SET_NAME: $unlisted"
 log "checksums OK"
 grep -q "\"encryption\": \"$METHOD\"" "$SET/MANIFEST.json" ||
   die "the set was encrypted with $(sed -n 's/.*"encryption": "\([a-z]*\)".*/\1/p' "$SET/MANIFEST.json"), the key file is for $METHOD"
@@ -96,6 +100,44 @@ if [ "$VERIFY_ONLY" = 1 ]; then
   exit 0
 fi
 
+# ---- preflight: every precondition of every component is checked BEFORE anything is written -------------------
+
+preflight_pg() { # <url> <dump> <label>
+  local url=$1 dump=$2 label=$3 roles tables
+  [ -n "$url" ] || die "$label: no target database URL (RESTORE_DATABASE_URL / RESTORE_KEYCLOAK_DATABASE_URL)"
+  require_cmd psql pg_restore
+  mapfile -t roles < <(dump_owner_roles "$dump")
+  [ "${#roles[@]}" -eq 0 ] || require_roles "$url" "${roles[@]}"
+  tables=$(user_table_count "$url") || die "$label: cannot connect to the target database"
+  if [ "$tables" != 0 ] && [ "$FORCE" != 1 ]; then
+    die "$label: the target database is not empty ($tables tables); use --force to replace it"
+  fi
+  log "preflight $label: target reachable, roles present, $tables tables"
+}
+
+if has identity; then preflight_pg "$KC_URL" "$SET/identity.dump" identity; fi
+if has db; then preflight_pg "$DB_URL" "$SET/db.dump" db; fi
+if has objects; then
+  : "${S3_BUCKET:?S3_BUCKET is required to restore objects}"
+  require_cmd aws
+  aws_src s3api list-objects-v2 --bucket "$S3_BUCKET" --max-items 1 >/dev/null ||
+    die "target bucket $S3_BUCKET is not reachable or does not exist (create it empty first)"
+  if [ -f "$SET/objects.tar" ]; then
+    mkdir -p "$WORK/objects"
+    tar -C "$WORK/objects" -xf "$SET/objects.tar"
+    [ ! -s "$SET/objects-manifest.tsv" ] || (cd "$WORK/objects" && sha256sum --check --quiet "$SET/objects-manifest.tsv") ||
+      die "objects: archive content does not match its manifest"
+    listing=$(aws_src s3 ls "s3://$S3_BUCKET/" --recursive) || [ -z "$listing" ] ||
+      die "objects: cannot list bucket $S3_BUCKET"
+    if [ "$FORCE" != 1 ] && [ -n "$listing" ]; then
+      die "objects: the target bucket $S3_BUCKET is not empty; use --force to overwrite"
+    fi
+  fi
+  log "preflight objects: bucket $S3_BUCKET reachable"
+fi
+
+# ---- restore ---------------------------------------------------------------------------------------------------
+
 compare_counts() { # <url> <expected-file> <label>
   table_counts "$1" >"$WORK/actual-$3.tsv"
   diff -u "$2" "$WORK/actual-$3.tsv" >&2 || die "$3: row counts after restore differ from the backup"
@@ -103,19 +145,11 @@ compare_counts() { # <url> <expected-file> <label>
 }
 
 restore_pg() { # <url> <dump> <label>
-  local url=$1 dump=$2 label=$3 roles tables
-  [ -n "$url" ] || die "$label: no target database URL (RESTORE_DATABASE_URL / RESTORE_KEYCLOAK_DATABASE_URL)"
-  require_cmd psql pg_restore
-  mapfile -t roles < <(dump_owner_roles "$dump")
-  [ "${#roles[@]}" -eq 0 ] || require_roles "$url" "${roles[@]}"
-  tables=$(user_table_count "$url")
-  if [ "$tables" != 0 ] && [ "$FORCE" != 1 ]; then
-    die "$label: the target database is not empty ($tables tables); use --force to replace it"
-  fi
-  local opts=(--exit-on-error --single-transaction --no-password)
+  local url=$1 dump=$2 label=$3 opts=(--exit-on-error --single-transaction --no-password)
   [ "$FORCE" = 1 ] && opts+=(--clean --if-exists)
-  log "$label: pg_restore ($tables tables before)"
-  pg_restore "${opts[@]}" --dbname="$url" "$dump" || die "$label: pg_restore failed (nothing was committed)"
+  log "$label: pg_restore"
+  pg_parse "$url"
+  pg "$url" pg_restore "${opts[@]}" --dbname="$PGU_DB" "$dump" || die "$label: pg_restore failed (nothing was committed)"
 }
 
 # 1. identity (sign-in must work before anyone uses the restored application)
@@ -132,18 +166,7 @@ fi
 
 # 3. objects
 if has objects; then
-  : "${S3_BUCKET:?S3_BUCKET is required to restore objects}"
-  require_cmd aws
-  aws_src s3api list-objects-v2 --bucket "$S3_BUCKET" --max-items 1 >/dev/null ||
-    die "target bucket $S3_BUCKET is not reachable or does not exist (create it empty first)"
   if [ -f "$SET/objects.tar" ]; then
-    mkdir -p "$WORK/objects"
-    tar -C "$WORK/objects" -xf "$SET/objects.tar"
-    [ ! -s "$SET/objects-manifest.tsv" ] || (cd "$WORK/objects" && sha256sum --check --quiet "$SET/objects-manifest.tsv") ||
-      die "objects: archive content does not match its manifest"
-    if [ "$FORCE" != 1 ] && [ -n "$(aws_src s3 ls "s3://$S3_BUCKET/" --recursive | head -n1)" ]; then
-      die "objects: the target bucket $S3_BUCKET is not empty; use --force to overwrite"
-    fi
     log "objects: uploading $(wc -l <"$SET/objects-manifest.tsv") objects to $S3_BUCKET"
     aws_src s3 sync --only-show-errors "$WORK/objects" "s3://$S3_BUCKET"
     if [ "$VERIFY_OBJECTS" = full ]; then

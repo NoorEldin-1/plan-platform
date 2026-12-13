@@ -57,6 +57,10 @@ expect_fail "gpg: a passphrase under 32 characters is refused" enc_method "$T/sh
 expect_fail "an empty key file is refused" enc_method "$T/empty.key"
 cp "$T/age.key" "$T/open.key" && chmod 644 "$T/open.key"
 expect_fail "a key file readable by other users is refused" enc_method "$T/open.key"
+chmod 640 "$T/open.key"
+expect_fail "a group-readable key file is refused" enc_method "$T/open.key"
+chmod 400 "$T/open.key"
+[ "$(enc_method "$T/open.key")" = age ] && ok "a read-only (400) key file is accepted" || ko "400 key file"
 expect_fail "a missing key file is refused" enc_method "$T/nope.key"
 
 # --- destinations and retention -------------------------------------------------------------------------------
@@ -90,6 +94,18 @@ expect_fail "retention 0 is refused" prune_sets "$D" 0
 expect_fail "a non-numeric retention is refused" prune_sets "$D" abc
 expect_fail "remove_set refuses a non-backup name" remove_set "$D" "not-a-backup"
 
+# --- database URLs: the password goes to PGPASSFILE, never to argv ------------------------------------------------
+export PGPASSFILE="$T/pgpass"
+pg 'postgresql://us%40er:p%3Aa%40ss%2Fw@db.example:6543/plan?sslmode=require' sh -c 'echo "$PGHOST|$PGPORT|$PGUSER|$PGDATABASE|$PGSSLMODE" "$#"' _ >"$T/pgenv"
+[ "$(cat "$T/pgenv")" = "db.example|6543|us@er|plan|require 0" ] && ok "a database URL becomes PG* environment" ||
+  ko "pg env: $(cat "$T/pgenv")"
+grep -qxF 'db.example:6543:plan:us@er:p\:a@ss/w' "$PGPASSFILE" && ok "the password is written to PGPASSFILE (escaped)" ||
+  ko "pgpass: $(cat "$PGPASSFILE")"
+[ "$(stat -c %a "$PGPASSFILE")" = 600 ] && ok "PGPASSFILE is mode 600" || ko "pgpass mode"
+pg 'postgresql://u:secret@h/d' sh -c 'cat /proc/$$/cmdline 2>/dev/null | tr "\0" " "' >"$T/argv"
+grep -q secret "$T/argv" && ko "password visible in argv" || ok "the password is not on the command line"
+expect_fail "a malformed database URL is refused" pg 'mysql://x' true
+
 # --- metric ---------------------------------------------------------------------------------------------------
 write_prom "$T/textfile" 1765000000
 f=$T/textfile/backup_last_success.prom
@@ -119,6 +135,10 @@ renv=(BACKUP_DESTINATION="$T/rdest" RESTORE_DATABASE_URL=postgresql://nobody@127
 expect_fail "restore.sh with the wrong age key fails" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age-other.key" bash "$SCRIPTS/restore.sh" --verify-only
 grep -q 'wrong key or damaged file' "$T/out" && ok "wrong key error says so" || ko "wrong key message: $(tail -n2 "$T/out")"
 expect_fail "restore.sh with a GPG key on an age set fails" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/gpg.pass" bash "$SCRIPTS/restore.sh" --verify-only
+echo injected >"$S/extra.age"
+expect_fail "restore.sh refuses a file not covered by SHA256SUMS" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only
+grep -q 'not covered by SHA256SUMS' "$T/out" && ok "unlisted file error says so" || ko "unlisted message: $(tail -n2 "$T/out")"
+rm -f "$S/extra.age"
 printf 'X' | dd of="$S/db.dump.age" bs=1 seek=50 conv=notrunc 2>/dev/null
 expect_fail "restore.sh refuses a set whose checksum does not match" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only
 grep -q 'checksum mismatch' "$T/out" && ok "checksum error says so" || ko "checksum message: $(tail -n2 "$T/out")"

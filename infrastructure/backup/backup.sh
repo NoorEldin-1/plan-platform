@@ -64,7 +64,11 @@ fi
 
 WORK=$(mktemp -d "${BACKUP_WORK_DIR:-${TMPDIR:-/tmp}}/plan-backup.XXXXXX")
 init_gnupg_home
-cleanup() { rm -rf "$WORK" "$GNUPGHOME"; }
+export PGPASSFILE="$WORK/pgpass"
+cleanup() {
+  kill_coproc
+  rm -rf "$WORK" "$GNUPGHOME"
+}
 trap cleanup EXIT
 trap 'log "backup FAILED (line $LINENO)"' ERR
 
@@ -78,15 +82,25 @@ if has db; then
   log "db: pg_dump (custom format) + row counts from one snapshot"
   dump_pg "$BACKUP_DATABASE_URL" "$SET/db.dump.$EXT" "$WORK/db-counts.tsv" "$BACKUP_ENCRYPTION_KEY_FILE"
   encrypt_stream "$SET/db-counts.tsv.$EXT" "$BACKUP_ENCRYPTION_KEY_FILE" <"$WORK/db-counts.tsv"
-  migration_head=$(psql "$BACKUP_DATABASE_URL" -X -A -t -q -v ON_ERROR_STOP=1 -c \
+  migration_head=$(pg_query "$BACKUP_DATABASE_URL" \
     "SELECT CASE WHEN to_regclass('public._prisma_migrations') IS NULL THEN '' ELSE (SELECT coalesce(max(migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) END")
   log "db: $(wc -l <"$WORK/db-counts.tsv") tables, migration head ${migration_head:-none}"
+  # A valid-looking dump of the wrong (or an empty) database must never count as a good backup: it would refresh
+  # the metric and let retention age out the real sets.
+  [ -s "$WORK/db-counts.tsv" ] || die "db: no tables in $(pg_parse "$BACKUP_DATABASE_URL"; echo "$PGU_DB") (wrong database?)"
+  [ -n "$migration_head" ] || die "db: no applied PLAN migration found (wrong database?)"
+  if [ "${BACKUP_ALLOW_EMPTY:-0}" != 1 ]; then
+    orgs=$(awk -F'\t' '$1 == "public.organizations" { print $2 }' "$WORK/db-counts.tsv")
+    [ "${orgs:-0}" -gt 0 ] || die "db: the organizations table is empty or missing (set BACKUP_ALLOW_EMPTY=1 for a fresh install)"
+  fi
 fi
 
 if has identity; then
   log "identity: pg_dump of the Keycloak database"
   dump_pg "$KEYCLOAK_DATABASE_URL" "$SET/identity.dump.$EXT" "$WORK/identity-counts.tsv" "$BACKUP_ENCRYPTION_KEY_FILE"
   encrypt_stream "$SET/identity-counts.tsv.$EXT" "$BACKUP_ENCRYPTION_KEY_FILE" <"$WORK/identity-counts.tsv"
+  realms=$(awk -F'\t' '$1 == "public.realm" { print $2 }' "$WORK/identity-counts.tsv")
+  [ "${realms:-0}" -gt 0 ] || die "identity: no Keycloak realm in this database (wrong database?)"
 fi
 
 if has objects; then
@@ -99,8 +113,10 @@ if has objects; then
     rm -rf "$WORK/objects"
   else
     log "objects: manifest only (keys, sizes, ETags) of bucket $S3_BUCKET"
+    # The listing itself must succeed (credentials, endpoint, bucket); only "no objects" (None) is filtered out.
     aws_src s3api list-objects-v2 --bucket "$S3_BUCKET" --output text \
-      --query 'Contents[].[Key,Size,ETag]' | grep -v '^None$' >"$WORK/objects-manifest.tsv" || true
+      --query 'Contents[].[Key,Size,ETag]' >"$WORK/objects-list.txt" || die "objects: cannot list bucket $S3_BUCKET"
+    { grep -v '^None$' "$WORK/objects-list.txt" || [ $? -eq 1 ]; } >"$WORK/objects-manifest.tsv"
   fi
   encrypt_stream "$SET/objects-manifest.tsv.$EXT" "$BACKUP_ENCRYPTION_KEY_FILE" <"$WORK/objects-manifest.tsv"
   log "objects: $(wc -l <"$WORK/objects-manifest.tsv") objects in the manifest"

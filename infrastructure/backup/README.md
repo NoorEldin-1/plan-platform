@@ -49,15 +49,24 @@ GRANT CONNECT ON DATABASE plan TO plan_backup;
 
 - Encrypted at rest: every artifact is encrypted while it is produced, plaintext never reaches the destination.
 - In transit: use an `https://` S3 endpoint and `sslmode=require` in the database URLs on real deployments.
-- Consistent: the dump and the row counts come from one exported snapshot.
+- Consistent per component: each dump and its row counts come from one exported snapshot. The components are
+  captured one after another (db, then identity, then objects), so they are seconds apart: a user or membership
+  created in that window can exist in one database and not the other, and objects newer than the database dump
+  are harmless orphans. Run the backup in a quiet hour, or accept that skew (recovery point = the db snapshot).
+- Refuses bad sources: an incomplete row count, a database without PLAN migrations or without organizations
+  (`BACKUP_ALLOW_EMPTY=1` for a fresh install), a Keycloak database without a realm, an S3 listing error, or a
+  role that row-level security would filter all fail the backup. A failed backup writes no metric and prunes
+  nothing.
+- No secrets on command lines: database URLs are split into `PG*` variables and a private `PGPASSFILE` (mode 600,
+  deleted on exit); S3 keys reach the AWS CLI through its environment only. URLs may carry `?sslmode=require`.
 - Self-checked: before publishing, every artifact is decrypted and every dump is read back.
 - Atomic: a set appears only when complete (local: rename; S3: `SHA256SUMS` is uploaded last). Sets without
   `SHA256SUMS` are ignored by restore and retention.
 - Metric: on success `backup_last_success.prom` gets `plan_backup_last_success_timestamp_seconds`; the
   `PlanBackupTooOld` / `PlanBackupNeverRan` alerts fire when it is older than 36 hours or missing.
 
-Keep the key file OUTSIDE the backup destination (password manager or secret store, plus an offline copy). Without
-it no backup can be restored. Key files readable by other users are refused.
+The key file must be mode 600 or 400. Keep the key file OUTSIDE the backup destination (password manager or secret store, plus an offline copy). Without
+it no backup can be restored. Key files readable by the group or other users are refused.
 
 ## Restore order
 
@@ -65,8 +74,9 @@ it no backup can be restored. Key files readable by other users are refused.
    production equivalent) and an empty Keycloak database owned by Keycloak's role; create the empty bucket.
    Keep Keycloak, the API and the worker stopped.
 2. `restore.sh --verify-only` (optional): fetches the set, checks `SHA256SUMS`, decrypts everything; changes nothing.
-3. `restore.sh` (latest set, or `--set <name>`). In order: **identity -> db -> objects -> verify**. A wrong key or a
-   damaged set stops it before anything is written; each database restore is one transaction; row counts are
+3. `restore.sh` (latest set, or `--set <name>`). In order: **identity -> db -> objects -> verify**. A wrong key, a
+   damaged set, a file not covered by `SHA256SUMS`, a missing role, an unreachable or non-empty target (database
+   or bucket) all stop it in a preflight before anything is written; each database restore is one transaction; row counts are
    compared with the backup's; objects are uploaded and read back against their SHA-256 manifest. Non-empty
    targets are refused unless `--force`.
 4. Start **Keycloak**, then run `pnpm db:migrate` (no-op when the set is at the current migration head; upgrades an
@@ -87,7 +97,7 @@ CI job `recovery` (GitHub-hosted runner only; never a real server):
 - `tests/recovery/scripts.test.sh`: age and GPG round trips, wrong-key and damaged-set failures, key-file checks,
   retention, the metric file, argument checks; on the runner and inside the image. `shellcheck` on all scripts.
 - `tests/recovery/drill.mjs`: real stack, real data (uploaded file, approved post with a publishing job), worker
-  stopped with pending outbox events, a due publishing job and a due automation timer; backup to a directory and to S3; every PLAN
+  stopped with pending outbox events, a due publishing job, a publishing job claimed mid-send and a due automation timer; backup to a directory and to S3; every PLAN
   container and volume destroyed; wrong-key restore refused; restore; every table identical; sign-in, download,
   each pending job done exactly once, also after a worker restart.
 - `tests/recovery/upgrade-drill.mjs`: a database from the previous release tag is backed up, restored and migrated

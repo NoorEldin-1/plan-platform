@@ -31,9 +31,11 @@ enc_method() {
   [ -n "$key" ] || die "BACKUP_ENCRYPTION_KEY_FILE is not set"
   [ -f "$key" ] && [ -r "$key" ] || die "encryption key file not readable: $key"
   [ -s "$key" ] || die "encryption key file is empty: $key"
-  mode=$(stat -c '%a' "$key" 2>/dev/null || echo 600)
+  # Owner-only: 600 or 400. Anything else (group/other bits) and an unreadable mode are refused.
+  mode=$(stat -L -c '%a' "$key" 2>/dev/null) || die "cannot read the mode of the key file $key"
   case $mode in
-    *[1-7]) die "encryption key file $key is accessible by other users (mode $mode); chmod 600 it" ;;
+    600 | 400) ;;
+    *) die "encryption key file $key must be mode 600 or 400 (is $mode); chmod 600 it" ;;
   esac
   if grep -q '^AGE-SECRET-KEY-' "$key"; then
     echo age
@@ -100,8 +102,9 @@ dest_kind() {
 }
 
 # aws CLI against the backup destination (BACKUP_S3_*), falling back to the standard AWS_* environment.
+# Credentials go through the environment of the aws process only (bash prefix assignments), never argv.
 aws_dst() {
-  env AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-}}" \
+  AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-}}" \
     AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY:-${AWS_SECRET_ACCESS_KEY:-}}" \
     AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}" \
     AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
@@ -110,7 +113,7 @@ aws_dst() {
 
 # aws CLI against the application object store (the same S3_* variables the API and worker use).
 aws_src() {
-  env AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY:-}" AWS_SECRET_ACCESS_KEY="${S3_SECRET_KEY:-}" \
+  AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY:-}" AWS_SECRET_ACCESS_KEY="${S3_SECRET_KEY:-}" \
     AWS_DEFAULT_REGION="${S3_REGION:-us-east-1}" \
     AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
     aws ${S3_ENDPOINT:+--endpoint-url "$S3_ENDPOINT"} "$@"
@@ -127,8 +130,18 @@ list_sets() {
       [ -f "$d/SHA256SUMS" ] && basename "$d"
     done | grep -E "$PLAN_BACKUP_SET_RE" | sort || true
   else
-    aws_dst s3 ls "$dest/" | awk '$1 == "PRE" { sub("/$", "", $2); print $2 }' |
-      grep -E "$PLAN_BACKUP_SET_RE" | sort || true
+    # `aws s3 ls` exits 1 with no output for an empty prefix; any error text means a real failure.
+    local out err rc=0
+    err=$(mktemp)
+    out=$(aws_dst s3 ls "$dest/" 2>"$err") || rc=$?
+    if [ "$rc" -ne 0 ] && [ -s "$err" ]; then
+      log "$(cat "$err")"
+      rm -f "$err"
+      die "cannot list $dest (S3 error above)"
+    fi
+    rm -f "$err"
+    printf '%s\n' "$out" | awk '$1 == "PRE" { sub("/$", "", $2); print $2 }' |
+      { grep -E "$PLAN_BACKUP_SET_RE" || true; } | sort
   fi
 }
 
@@ -139,11 +152,14 @@ publish_set() {
   name=$(basename "$src")
   if [ "$(dest_kind "$dest")" = local ]; then
     mkdir -p "$dest"
+    [ ! -e "$dest/$name" ] || die "a backup set named $name already exists at $dest; refusing to overwrite it"
     rm -rf "$dest/.$name.partial"
     cp -R "$src" "$dest/.$name.partial"
     mv "$dest/.$name.partial" "$dest/$name"
   else
     local f
+    [ -z "$(aws_dst s3 ls "$dest/$name/" 2>/dev/null)" ] ||
+      die "a backup set named $name already exists at $dest; refusing to overwrite it"
     for f in "$src"/*; do
       [ "$(basename "$f")" = SHA256SUMS ] && continue
       aws_dst s3 cp --only-show-errors "$f" "$dest/$name/$(basename "$f")"
@@ -213,37 +229,103 @@ write_prom() {
 }
 
 # --- PostgreSQL ---------------------------------------------------------------------------------------------------
+#
+# Connection URLs (postgresql://user:password@host:port/db?sslmode=...) are never passed on a command line, where
+# `ps` on the host would show the password: `pg <url> <command...>` splits the URL into PGHOST/PGPORT/PGUSER/
+# PGDATABASE/PGSSLMODE for that one process and puts the password into $PGPASSFILE (mode 600, inside the script's
+# private work dir, removed on exit).
+
+urldecode() {
+  local s=${1//+/ }
+  printf '%b' "${s//%/\\x}"
+}
+
+# Sets PGU_HOST PGU_PORT PGU_USER PGU_PASS PGU_DB PGU_SSLMODE from a URL.
+pg_parse() {
+  local u=$1 q re='^postgres(ql)?://(([^:@/]*)(:([^@/]*))?@)?([^:/?@]+)(:([0-9]+))?/([^?]+)([?](.*))?$'
+  [[ $u =~ $re ]] ||
+    die "unsupported database URL (expected postgresql://user:password@host:port/database)"
+  PGU_USER=$(urldecode "${BASH_REMATCH[3]}")
+  PGU_PASS=$(urldecode "${BASH_REMATCH[5]}")
+  PGU_HOST=${BASH_REMATCH[6]}
+  PGU_PORT=${BASH_REMATCH[8]:-5432}
+  PGU_DB=$(urldecode "${BASH_REMATCH[9]}")
+  q=${BASH_REMATCH[11]}
+  PGU_SSLMODE=""
+  re='(^|&)sslmode=([a-z-]+)(&|$)'
+  if [[ $q =~ $re ]]; then PGU_SSLMODE=${BASH_REMATCH[2]}; fi
+  return 0
+}
+
+pgpass_escape() {
+  printf '%s' "$1" | sed -e 's/[\\:]/\\&/g'
+}
+
+# pg <url> <command> [args...]: runs a PostgreSQL client against <url> without the password on argv.
+pg() {
+  local url=$1 line
+  shift
+  : "${PGPASSFILE:?PGPASSFILE must point to the private password file of the script}"
+  pg_parse "$url"
+  if [ -n "$PGU_PASS" ]; then
+    line="$(pgpass_escape "$PGU_HOST"):$PGU_PORT:$(pgpass_escape "$PGU_DB"):$(pgpass_escape "$PGU_USER"):$(pgpass_escape "$PGU_PASS")"
+    touch "$PGPASSFILE" && chmod 600 "$PGPASSFILE"
+    grep -qxF -- "$line" "$PGPASSFILE" || printf '%s\n' "$line" >>"$PGPASSFILE"
+  fi
+  PGHOST=$PGU_HOST PGPORT=$PGU_PORT PGUSER=$PGU_USER PGDATABASE=$PGU_DB \
+    PGSSLMODE=${PGU_SSLMODE:-${PGSSLMODE:-prefer}} "$@"
+}
 
 # One row per table: "<schema>.<table>\t<rows>", ordered. Run inside the dump's snapshot (see dump_pg).
 PLAN_COUNT_SQL="SELECT format('%I.%I', schemaname, tablename) || E'\\t' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1;"
 
-table_counts() {
-  psql "$1" -X -A -t -q -v ON_ERROR_STOP=1 -c "$PLAN_COUNT_SQL"
+pg_query() { # <url> <sql>: unaligned, tuples only
+  pg "$1" psql -X -A -t -q -v ON_ERROR_STOP=1 --no-password -c "$2"
 }
+
+table_counts() {
+  pg_query "$1" "$PLAN_COUNT_SQL"
+}
+
+# PID of the snapshot-holding psql, killed by the scripts' cleanup if a backup dies half way.
+PLAN_COPROC_PID=""
 
 # dump_pg <url> <out-encrypted> <counts-file> <key>
 # Dumps (custom format) and counts rows from ONE exported snapshot, so the counts describe exactly the dump.
-# The connecting role must read every row: a superuser or a role with BYPASSRLS (see README).
+# The connecting role must read every row: a superuser or a role with BYPASSRLS (see README); pg_dump refuses
+# (and the backup fails) when row-level security would hide rows.
 dump_pg() {
-  local url=$1 out=$2 counts=$3 key=$4 snap line pid to from
-  coproc PGSNAP { psql "$url" -X -A -t -q -v ON_ERROR_STOP=1 2>&1; }
-  pid=$PGSNAP_PID to=${PGSNAP[1]} from=${PGSNAP[0]}
+  local url=$1 out=$2 counts=$3 key=$4 snap line to from complete=0 rc=0
+  pg "$url" true # writes the password file entry before the coprocess starts
+  coproc PGSNAP { pg "$url" psql -X -A -t -q -v ON_ERROR_STOP=1 --no-password 2>&1; }
+  PLAN_COPROC_PID=$PGSNAP_PID to=${PGSNAP[1]} from=${PGSNAP[0]}
   printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' 'SELECT pg_export_snapshot();' >&"$to"
   IFS= read -r -t 60 snap <&"$from" || die "could not open a snapshot session"
   [[ $snap =~ ^[0-9A-F]+-[0-9A-F]+(-[0-9]+)?$ ]] || die "could not export a snapshot: $snap"
-  pg_dump --format=custom --compress=6 --no-password --snapshot="$snap" --dbname="$url" |
+  pg "$url" pg_dump --format=custom --compress=6 --no-password --snapshot="$snap" |
     encrypt_stream "$out" "$key" || die "pg_dump failed"
   printf '%s\n' "$PLAN_COUNT_SQL" "SELECT '__plan_end__';" >&"$to"
   : >"$counts"
-  while IFS= read -r -t 600 line <&"$from"; do
-    [ "$line" = __plan_end__ ] && break
+  # No read timeout: counting a large table may take long. EOF without the end marker = psql died = failure.
+  while IFS= read -r line <&"$from"; do
+    if [ "$line" = __plan_end__ ]; then
+      complete=1
+      break
+    fi
     case $line in
       *$'\t'*) printf '%s\n' "$line" >>"$counts" ;;
       *) die "row count query failed: $line" ;;
     esac
   done
+  [ "$complete" = 1 ] || die "row counts incomplete: the snapshot session ended early"
   printf '%s\n' 'COMMIT;' '\q' >&"$to"
-  wait "$pid" 2>/dev/null || true
+  wait "$PLAN_COPROC_PID" || rc=$?
+  PLAN_COPROC_PID=""
+  [ "$rc" = 0 ] || die "the snapshot session ended with an error (psql exit $rc)"
+}
+
+kill_coproc() {
+  [ -z "${PLAN_COPROC_PID:-}" ] || kill "$PLAN_COPROC_PID" 2>/dev/null || true
 }
 
 # Roles a custom-format dump assigns ownership to (they must exist before restoring).
@@ -257,12 +339,11 @@ require_roles() {
   shift
   for role in "$@"; do
     [ "$(printf '%s\n' "SELECT 1 FROM pg_roles WHERE rolname = :'r';" |
-      psql "$url" -X -A -t -q -v ON_ERROR_STOP=1 -v r="$role")" = 1 ] ||
+      pg "$url" psql -X -A -t -q -v ON_ERROR_STOP=1 --no-password -v r="$role")" = 1 ] ||
       die "role $role does not exist in the target cluster; bootstrap the roles first (README: restore order)"
   done
 }
 
 user_table_count() {
-  psql "$1" -X -A -t -q -v ON_ERROR_STOP=1 \
-    -c "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
+  pg_query "$1" "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
 }
