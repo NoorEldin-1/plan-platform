@@ -168,7 +168,12 @@ test.describe('Projects list (real API)', () => {
     await expect(page.getByTestId('project-row')).toHaveCount(2);
     await page.getByRole('button', { name: `Actions: ${title}` }).click();
     await page.getByRole('menuitem', { name: 'Restore' }).click();
+    // the restore is a server action: wait for its response before the status filter changes and the DB is read
+    const restored = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.request().headers()['next-action'] !== undefined,
+    );
     await confirmDialog(page, 'Restore').click();
+    expect((await restored).ok()).toBe(true);
     await page.getByLabel('Status', { exact: true }).selectOption('');
     await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
     expect(psql(`SELECT status FROM projects WHERE code = ${q(code('S'))}`)).toBe('active');
