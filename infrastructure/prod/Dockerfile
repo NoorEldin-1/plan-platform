@@ -22,6 +22,8 @@ ENV PNPM_HOME=/pnpm \
     HUSKY=0 \
     TURBO_TELEMETRY_DISABLED=1 \
     NEXT_TELEMETRY_DISABLED=1
+# OpenSSL here too, so the Prisma schema engine downloaded at install time matches the migrate image's OpenSSL 3.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
 # ---------------------------------------------------------------------------------------------------------------------
