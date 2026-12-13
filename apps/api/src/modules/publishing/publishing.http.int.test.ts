@@ -85,33 +85,46 @@ const actorOf = (role: 'owner', org = h.fx.orgA): Actor => ({
   principal: undefined as never,
 });
 
-/** A post approved like the approval engine of 3.3 does, with `n` target accounts. */
+/**
+ * Approves the post's frozen version through the real content approval flow of 3.3: the owner authors and submits
+ * (which freezes the version and opens the request), the team lead decides the QA step and the marketing manager the
+ * marketing step (an author never decides their own content).
+ */
+async function approveThroughFlow(postId: string, org = h.fx.orgA): Promise<PostDetailDto> {
+  const author = as('owner', org);
+  const sub = await author.post<PostDetailDto>(`content/posts/${postId}/submit`, {});
+  expect(sub.status, sub.text).toBe(200);
+  const list = await author.get<{ items: { requestId: string }[] }>(
+    `content/posts/${postId}/approvals`,
+  );
+  expect(list.status, list.text).toBe(200);
+  const requestId = list.body.items[0]!.requestId;
+  for (const role of ['team_lead', 'marketing_manager'] as const) {
+    const d = await as(role, org).post(`approvals/requests/${requestId}/decisions`, {
+      decision: 'approve',
+      resourceRevision: sub.body.revision,
+    });
+    expect(d.status, d.text).toBe(200);
+  }
+  const post = (await author.get<PostDetailDto>(`content/posts/${postId}`)).body;
+  expect(post.status).toBe('approved');
+  expect(post.approvedVersionId).toBe(sub.body.currentVersionId);
+  return post;
+}
+
+/** A post with `n` target accounts, approved through the content approval flow. */
 async function approvedPost(n = 2, tz = 'UTC', org = h.fx.orgA) {
   const brandId = await mkBrand(tz, org);
   const accounts: string[] = [];
   for (let i = 0; i < n; i++) accounts.push(await mkAccount(brandId, org));
-  const api = as('marketing_manager', org);
-  const created = await api.post<PostDetailDto>('content/posts', {
+  const created = await as('owner', org).post<PostDetailDto>('content/posts', {
     brandId,
     title: `Post ${uniq()}`,
     caption: 'Hello world',
     variants: accounts.map((socialAccountId) => ({ socialAccountId })),
   });
   expect(created.status, created.text).toBe(201);
-  const sub = await api.post<PostDetailDto>(`content/posts/${created.body.id}/submit`, {});
-  expect(sub.status, sub.text).toBe(200);
-  const actor = actorOf('owner', org);
-  await withTenant(
-    org.id,
-    actor.userId,
-    (tx) =>
-      posts.engineTransition(tx, actor, created.body.id, 'approved', 'approval', {
-        versionId: sub.body.currentVersionId as string,
-      }),
-    { db: h.db },
-  );
-  const post = (await api.get<PostDetailDto>(`content/posts/${created.body.id}`)).body;
-  expect(post.status).toBe('approved');
+  const post = await approveThroughFlow(created.body.id, org);
   return { brandId, accounts, post };
 }
 
@@ -396,6 +409,40 @@ describe('scheduling the approved version', () => {
       ),
       409,
       'CONTENT_VERSION_STALE',
+    );
+  });
+
+  it('only a version approved through the content approval flow is accepted (a status forced past it is refused)', async () => {
+    const brandId = await mkBrand();
+    const acct = await mkAccount(brandId);
+    const created = await as('owner').post<PostDetailDto>('content/posts', {
+      brandId,
+      title: `Forced ${uniq()}`,
+      caption: 'x',
+      variants: [{ socialAccountId: acct }],
+    });
+    const sub = await as('owner').post<PostDetailDto>(
+      `content/posts/${created.body.id}/submit`,
+      {},
+    );
+    expect(sub.status, sub.text).toBe(200);
+    // INTENTIONAL FAKE: the post is forced to approved through the engine entry point, bypassing the approvers
+    const actor = actorOf('owner');
+    await withTenant(
+      A(),
+      actor.userId,
+      (tx) =>
+        posts.engineTransition(tx, actor, created.body.id, 'approved', 'approval', {
+          versionId: sub.body.currentVersionId as string,
+        }),
+      { db: h.db },
+    );
+    const post = (await mm().get<PostDetailDto>(`content/posts/${created.body.id}`)).body;
+    expect(post.status).toBe('approved');
+    await expectErr(
+      await pub().post(`publishing/posts/${post.id}/schedules`, scheduleBody(post)),
+      409,
+      'PUBLISHING_VERSION_NOT_APPROVED',
     );
   });
 

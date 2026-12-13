@@ -1,10 +1,9 @@
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { withSystem, withTenant } from '@plan/database';
+import { withSystem } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { startMockProvider, type MockProvider } from '@plan/social-connectors/mock-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PostsService } from '../../apps/api/src/modules/content/posts.service.js';
 import type { PostDetailDto } from '../../apps/api/src/modules/content/posts.service.js';
 import type {
   JobDetailDto,
@@ -20,7 +19,8 @@ import type { ProviderAdapter } from '@plan/social-connectors';
 import type { ObjectStore } from '@plan/storage';
 import { bootWorld, expectError, expectOk, type World } from './support/harness.js';
 
-// Acceptance scenario "Content and publishing": a brand and a post are created, the version is approved, account-
+// Acceptance scenario "Content and publishing": a brand and a post are created, the version is approved through the
+// content approval flow (submit, then the QA and marketing approvers decide over HTTP), account-
 // specific jobs are scheduled and the real worker runner publishes them against the mock provider. Covers success,
 // temporary failure, rate limiting, uncertain results (lookup and manual resolution), revocation, rescheduling,
 // cancellation, duplicate prevention, the races between people and the worker, and a crash after claim.
@@ -29,7 +29,6 @@ import { bootWorld, expectError, expectOk, type World } from './support/harness.
 
 let w: World;
 let mock: MockProvider;
-let posts: PostsService;
 const savedEnv = { ...process.env };
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
@@ -64,7 +63,6 @@ beforeAll(async () => {
   process.env.SOCIAL_MOCK_PROVIDER_URL = mock.url;
   process.env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS = '1500';
   w = await bootWorld();
-  posts = w.api.app.get(PostsService, { strict: false });
   runner = makeRunner();
 });
 afterAll(async () => {
@@ -83,7 +81,7 @@ beforeEach(() => mock.reset());
 
 const A = (): string => w.fx.orgA.id;
 /** The acting client with every path under the versioned API prefix (`social/accounts` -> `/api/v1/social/accounts`). */
-const as = (role: 'owner' | 'publisher' | 'marketing_manager'): ActingClient => {
+const as = (role: 'owner' | 'publisher' | 'marketing_manager' | 'team_lead'): ActingClient => {
   const client = w.as(w.fx.orgA.users[role], A());
   return new Proxy(client, {
     get(target, prop, receiver) {
@@ -168,8 +166,9 @@ async function approvedPost(
   const accounts = [];
   for (let i = 0; i < n; i++) accounts.push(await connect(brand.id));
   const media = opts.media ? [{ assetVersionId: await mkImage(brand.id) }] : undefined;
+  // the owner authors and submits: the freeze opens the content approval request (QA -> marketing)
   const created = expectOk(
-    await mm().post('content/posts', {
+    await as('owner').post('content/posts', {
       brandId: brand.id,
       title: `Post ${uniq()}`,
       caption,
@@ -178,28 +177,25 @@ async function approvedPost(
     }),
     201,
   ) as PostDetailDto;
-  const sub = expectOk(await mm().post(`content/posts/${created.id}/submit`, {})) as PostDetailDto;
-  const o = w.fx.orgA;
-  await withTenant(
-    A(),
-    o.users.owner.id,
-    (tx) =>
-      posts.engineTransition(
-        tx,
-        {
-          userId: o.users.owner.id,
-          organizationId: A(),
-          membershipId: o.memberships.owner.id,
-        } as never,
-        created.id,
-        'approved',
-        'approval',
-        { versionId: sub.currentVersionId as string },
-      ),
-    { db: w.appDb },
-  );
+  const sub = expectOk(
+    await as('owner').post(`content/posts/${created.id}/submit`, {}),
+  ) as PostDetailDto;
+  const requests = expectOk(await as('owner').get(`content/posts/${created.id}/approvals`)) as {
+    items: { requestId: string }[];
+  };
+  const requestId = requests.items[0]!.requestId;
+  // the approvers decide through the approval engine's HTTP API (an author never decides their own content)
+  for (const role of ['team_lead', 'marketing_manager'] as const) {
+    expectOk(
+      await as(role).post(`approvals/requests/${requestId}/decisions`, {
+        decision: 'approve',
+        resourceRevision: sub.revision,
+      }),
+    );
+  }
   const post = expectOk(await mm().get(`content/posts/${created.id}`)) as PostDetailDto;
   expect(post.status).toBe('approved');
+  expect(post.approvedVersionId).toBe(sub.currentVersionId);
   return { brandId: brand.id, accounts, post };
 }
 

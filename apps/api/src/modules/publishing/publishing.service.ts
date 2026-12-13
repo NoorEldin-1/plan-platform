@@ -15,6 +15,8 @@ import {
 import { DB } from '../../database/database.module.js';
 import { BrandsService } from '../brands/brands.service.js';
 import { PostsService, type ContentSnapshot, type ContentStatus } from '../content/index.js';
+import { hashSnapshot } from '../content/content.snapshot.js';
+import { CONTENT_APPROVAL_RESOURCE } from '../content/approvals/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
@@ -49,6 +51,7 @@ export const PUBLISHING_ERROR = {
   NOTHING_PENDING: 'PUBLISHING_NOTHING_PENDING',
   JOB_STATE: 'PUBLISHING_JOB_STATE',
   RECONCILE_FIRST: 'PUBLISHING_RECONCILE_FIRST',
+  VERSION_NOT_APPROVED: 'PUBLISHING_VERSION_NOT_APPROVED',
 } as const;
 
 /** How far in the past a requested time may lie (the minute being picked). */
@@ -385,6 +388,7 @@ export class PublishingService {
         const version = await tx.contentVersion.findFirstOrThrow({
           where: { id: body.versionId, organizationId: actor.organizationId },
         });
+        await this.assertApprovedThroughFlow(tx, actor, post.id, post.revision, version);
         const snapshot = version.snapshot as unknown as ContentSnapshot;
         const inVersion = new Set(snapshot.variants.map((v) => v.socialAccountId));
         const targets = body.accountIds ? [...new Set(body.accountIds)] : [...inVersion];
@@ -961,6 +965,44 @@ export class PublishingService {
       );
     }
     return out;
+  }
+
+  /**
+   * Only a version the content approval flow approved may be published: an `approved` request of the approval engine
+   * for this post at this revision that froze exactly this version (id and content hash), and the version's bytes are
+   * still the ones it froze (the snapshot re-hashes to its stored hash).
+   */
+  private async assertApprovedThroughFlow(
+    tx: Tx,
+    actor: Actor,
+    postId: string,
+    revision: number,
+    version: { id: string; revision: number; contentHash: string; snapshot: unknown },
+  ): Promise<void> {
+    const requests = await tx.approvalRequest.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        resourceType: CONTENT_APPROVAL_RESOURCE,
+        resourceId: postId,
+        resourceRevision: revision,
+        status: 'approved',
+      },
+      select: { data: true },
+    });
+    const approved = requests.some((r) => {
+      const d = (r.data ?? {}) as { versionId?: unknown; contentHash?: unknown };
+      return d.versionId === version.id && d.contentHash === version.contentHash;
+    });
+    const intact =
+      version.revision === revision &&
+      hashSnapshot(version.snapshot as unknown as ContentSnapshot) === version.contentHash;
+    if (!approved || !intact) {
+      throw conflict(
+        PUBLISHING_ERROR.VERSION_NOT_APPROVED,
+        'Only a version approved through the content approval flow can be scheduled',
+        { versionId: version.id, revision },
+      );
+    }
   }
 
   /** The database clock: every run time is compared with `now()` in SQL, so it is also set from it. */
