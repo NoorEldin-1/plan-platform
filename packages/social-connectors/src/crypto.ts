@@ -86,3 +86,13 @@ export function redactSecrets(text: string, secrets: readonly (string | undefine
   for (const s of secrets) if (s && s.length >= 6) out = out.split(s).join('[redacted]');
   return out;
 }
+
+/**
+ * Key rotation (task 4.8a): re-seals `blob` under the active key when it was sealed with an older one, else returns
+ * `null` (nothing to do). The plaintext never leaves this function. Procedure: docs/security.md, "Token encryption
+ * key rotation" (add the new key FIRST, re-seal, then drop the old key once no blob references it).
+ */
+export function resealIfStale(keyring: TokenKeyring, blob: string, aad: string): string | null {
+  if (blobKeyId(blob) === keyring.activeKeyId) return null;
+  return sealToken(keyring, openToken(keyring, blob, aad), aad);
+}

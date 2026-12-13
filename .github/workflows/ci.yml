@@ -400,9 +400,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Task 4.8a: supply-chain and secret checks. Policy and allowlists: scripts/security/allowlist.json and .gitleaks.toml;
+  # how to run them locally: docs/security.md.
+  security-audit:
+    name: Security checks (dependency audit, licenses, secrets, image scan)
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: security
+      - name: Dependency audit (pnpm audit --prod, allowlist with reasons and expiry)
+        run: node scripts/security/dependency-audit.mjs
+      - name: License policy (production dependencies)
+        run: node scripts/security/license-check.mjs
+      - name: Secret scan (gitleaks, working tree)
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.2 \
+            detect --no-git --source /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+      - name: Image scan (Trivy) of every image built from this repository, plus the lockfile
+        run: |
+          set -euo pipefail
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 "$@"; }
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 --pkg-types library pnpm-lock.yaml
+          found=0
+          while IFS= read -r dockerfile; do
+            found=1
+            tag="plan-scan/$(echo "$dockerfile" | tr '/.' '--' | tr 'A-Z' 'a-z'):ci"
+            echo "::group::build and scan $dockerfile"
+            docker build -f "$dockerfile" -t "$tag" .
+            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$tag"
+            echo "::endgroup::"
+          done < <(git ls-files '*Dockerfile*' | grep -v node_modules || true)
+          if [ "$found" = 0 ]; then echo "No Dockerfile in the repository yet (images arrive with task 4.10): lockfile scanned only."; fi
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs:
+      [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, security-audit]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

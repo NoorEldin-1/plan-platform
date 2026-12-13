@@ -26,10 +26,18 @@ export default async function MfaRequiredPage({
         <h1 id="mfa-title">{t('title')}</h1>
         <p>{t('text')}</p>
         <div className="row wrap">
-          <a className="btn btn-primary" href={`/auth/login?step=mfa&returnTo=${returnTo}`} data-testid="mfa-step-up">
+          <a
+            className="btn btn-primary"
+            href={`/auth/login?step=mfa&returnTo=${returnTo}`}
+            data-testid="mfa-step-up"
+          >
             {t('signInAgain')}
           </a>
-          <a className="btn" href={`/auth/login?step=mfa-setup&returnTo=${returnTo}`} data-testid="mfa-setup">
+          <a
+            className="btn"
+            href={`/auth/login?step=mfa-setup&returnTo=${returnTo}`}
+            data-testid="mfa-setup"
+          >
             {t('setUp')}
           </a>
         </div>

@@ -76,7 +76,9 @@ describe('CSP', () => {
 
   it('adds a report-uri only when configured', () => {
     expect(buildCsp('n', PROD)).not.toContain('report-uri');
-    expect(buildCsp('n', { ...PROD, CSP_REPORT_URI: '/csp-report' })).toContain('report-uri /csp-report');
+    expect(buildCsp('n', { ...PROD, CSP_REPORT_URI: '/csp-report' })).toContain(
+      'report-uri /csp-report',
+    );
   });
 
   it('nonces are fresh, unpredictable base64 values', () => {
@@ -89,13 +91,17 @@ describe('CSP', () => {
 
 describe('static security headers', () => {
   it('no-sniff, frame deny, referrer and permissions policies; HSTS only on https', () => {
-    const http = new Map(staticSecurityHeaders({ APP_URL: 'http://localhost:3000' }).map((h) => [h.key, h.value]));
+    const http = new Map(
+      staticSecurityHeaders({ APP_URL: 'http://localhost:3000' }).map((h) => [h.key, h.value]),
+    );
     expect(http.get('X-Content-Type-Options')).toBe('nosniff');
     expect(http.get('X-Frame-Options')).toBe('DENY');
     expect(http.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(http.get('Permissions-Policy')).toContain('camera=()');
     expect(http.has('Strict-Transport-Security')).toBe(false);
-    const https = new Map(staticSecurityHeaders({ APP_URL: 'https://plan.example.com' }).map((h) => [h.key, h.value]));
+    const https = new Map(
+      staticSecurityHeaders({ APP_URL: 'https://plan.example.com' }).map((h) => [h.key, h.value]),
+    );
     expect(https.get('Strict-Transport-Security')).toBe('max-age=31536000; includeSubDomains');
   });
 

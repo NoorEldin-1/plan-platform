@@ -48,12 +48,21 @@ export function buildCsp(nonce: string, env: CspEnv = process.env): string {
     .split(/[\s,]+/)
     .map((o) => originOf(o))
     .filter((o): o is string => o !== undefined);
-  const network = [...new Set([...(realtime ? [realtime, wsOf(realtime)] : []), ...(storage ? [storage] : []), ...extra])];
+  const network = [
+    ...new Set([
+      ...(realtime ? [realtime, wsOf(realtime)] : []),
+      ...(storage ? [storage] : []),
+      ...extra,
+    ]),
+  ];
   const issuer = originOf(env.OIDC_ISSUER);
   const https = originOf(env.APP_URL)?.startsWith('https:') === true;
   const directives: [string, string[]][] = [
     ['default-src', ["'self'"]],
-    ['script-src', ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
+    [
+      'script-src',
+      ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
+    ],
     ['style-src', ["'self'", "'unsafe-inline'"]],
     ['img-src', ["'self'", 'data:', 'blob:', ...network.filter((o) => o.startsWith('http'))]],
     ['media-src', ["'self'", 'blob:', ...network.filter((o) => o.startsWith('http'))]],
@@ -67,7 +76,9 @@ export function buildCsp(nonce: string, env: CspEnv = process.env): string {
     ['form-action', ["'self'", ...(issuer ? [issuer] : [])]],
     ['frame-ancestors', ["'none'"]],
     ...(https ? ([['upgrade-insecure-requests', []]] as [string, string[]][]) : []),
-    ...(env.CSP_REPORT_URI?.trim() ? ([['report-uri', [env.CSP_REPORT_URI.trim()]]] as [string, string[]][]) : []),
+    ...(env.CSP_REPORT_URI?.trim()
+      ? ([['report-uri', [env.CSP_REPORT_URI.trim()]]] as [string, string[]][])
+      : []),
   ];
   return directives.map(([name, values]) => [name, ...values].join(' ')).join('; ');
 }
@@ -86,7 +97,10 @@ export function staticSecurityHeaders(env: CspEnv = process.env): { key: string;
     { key: 'X-DNS-Prefetch-Control', value: 'off' },
   ];
   if (originOf(env.APP_URL)?.startsWith('https:') === true) {
-    headers.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' });
+    headers.push({
+      key: 'Strict-Transport-Security',
+      value: 'max-age=31536000; includeSubDomains',
+    });
   }
   return headers;
 }

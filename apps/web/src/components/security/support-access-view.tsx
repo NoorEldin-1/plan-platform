@@ -21,7 +21,13 @@ const TONE: Record<SupportGrant['status'], 'amber' | 'green' | 'gray' | 'red'> =
 };
 
 /** Owner view of support access: decide requests (approve for at most `maxHours`), revoke active grants. */
-export function SupportAccessView({ grants, maxHours }: { grants: SupportGrant[]; maxHours: number }) {
+export function SupportAccessView({
+  grants,
+  maxHours,
+}: {
+  grants: SupportGrant[];
+  maxHours: number;
+}) {
   const t = useTranslations('security.supportAccess');
   const locale = useLocale();
   const router = useRouter();

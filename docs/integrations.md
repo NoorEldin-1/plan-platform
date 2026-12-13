@@ -127,3 +127,13 @@ Secrets are never returned: only booleans, counts and enumerations are copied ou
 Prepared in code: `infrastructure/backup/backup.sh` and `restore.sh` (plus a runner image, `infrastructure/backup/Dockerfile`) back up the application database, the Keycloak database and the object storage bucket, encrypted with an age or GPG key file, checksummed, pruned after `BACKUP_RETENTION_DAYS`, and on success write `backup_last_success.prom` for node-exporter. The destination is a local directory or any S3-compatible bucket (`BACKUP_DESTINATION=s3://bucket/prefix`, `BACKUP_S3_*`). The CI job `recovery` runs the full drill on a GitHub-hosted runner against local doubles (a directory and a SeaweedFS bucket): backup, destroy every volume, restore, verify, pending jobs complete exactly once, and an upgrade from the previous release. Procedure and restore order: `infrastructure/backup/README.md`.
 
 Activation (owner provides an offsite bucket and credentials): generate the key with `age-keygen`, store it in the secret store and offline (never next to the backups), set `BACKUP_DESTINATION`, `BACKUP_S3_ENDPOINT` (https), `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY_FILE`, `BACKUP_RETENTION_DAYS`, the database URLs (a `BYPASSRLS` backup role) and the textfile directory, schedule the job daily, then run one restore drill into a scratch environment (`restore.sh --verify-only` first, then a full restore). RPO 24 h / RTO 2 h are proposed defaults pending owner decision (R8). Status stays READY-PENDING until a backup reaches the real offsite target and a restore from it passes.
+
+## Security hardening (task 4.8a, R5)
+
+Production identity activation adds MFA for privileged actions:
+
+1. Import the realm (`infrastructure/keycloak/realm-plan.json`: OTP policy, `amr` mapper, `plan-platform-ops` role), then run `node infrastructure/keycloak/mfa-policy.mjs` against the production Keycloak to set the browser-flow step-up levels.
+2. Set `MFA_ENFORCEMENT=enforce` on the API (review `MFA_PRIVILEGED_PERMISSIONS` / `MFA_PRIVILEGED_ROLES`; defaults in docs/security.md).
+3. Live check: an owner without OTP is sent to `/mfa-required`, configures OTP, and the privileged action then succeeds.
+
+Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, and grant `support_access.manage` to the owner role of organizations created before this release (permission sync adds the key, not role grants).

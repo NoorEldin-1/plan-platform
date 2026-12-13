@@ -26,7 +26,9 @@ export class AuthRateLimiter {
       return 0;
     }
     w.count += 1;
-    return w.count <= this.limit ? 0 : Math.max(1, Math.ceil((w.start + this.windowMs - now) / 1000));
+    return w.count <= this.limit
+      ? 0
+      : Math.max(1, Math.ceil((w.start + this.windowMs - now) / 1000));
   }
 }
 

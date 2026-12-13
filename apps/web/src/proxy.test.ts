@@ -31,13 +31,18 @@ const req = (path: string, init: { method?: string; headers?: Record<string, str
 describe('CSRF (cookie-authenticated web endpoints: server actions, route handlers)', () => {
   it.each([
     ['another site', { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }],
-    ['a lying Origin with cross-site fetch metadata', { origin: APP, 'sec-fetch-site': 'cross-site' }],
+    [
+      'a lying Origin with cross-site fetch metadata',
+      { origin: APP, 'sec-fetch-site': 'cross-site' },
+    ],
     ['no Origin and no Referer', {}],
     ['an opaque Origin', { origin: 'null' }],
     ['a foreign Referer', { referer: 'https://evil.example/page' }],
   ])('refuses a POST from %s with 403 CSRF_REJECTED', async (_label, headers) => {
     const proxy = await load();
-    const res = await proxy(req('/projects', { method: 'POST', headers: { 'next-action': 'abc', ...headers } }));
+    const res = await proxy(
+      req('/projects', { method: 'POST', headers: { 'next-action': 'abc', ...headers } }),
+    );
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({
       error: { code: 'CSRF_REJECTED', message: 'Cross-site request refused' },
@@ -47,12 +52,14 @@ describe('CSRF (cookie-authenticated web endpoints: server actions, route handle
 
   it.each(['PUT', 'PATCH', 'DELETE'])('checks %s too', async (method) => {
     const proxy = await load();
-    expect((await proxy(req('/x', { method, headers: { origin: 'https://evil.example' } }))).status).toBe(403);
+    expect(
+      (await proxy(req('/x', { method, headers: { origin: 'https://evil.example' } }))).status,
+    ).toBe(403);
   });
 
   it('lets a same-origin server action through (Origin, or Referer when Origin is absent)', async () => {
     const proxy = await load();
-    for (const headers of [
+    for (const headers of <Record<string, string>[]>[
       { origin: APP, 'sec-fetch-site': 'same-origin' },
       { referer: `${APP}/projects` },
     ]) {
