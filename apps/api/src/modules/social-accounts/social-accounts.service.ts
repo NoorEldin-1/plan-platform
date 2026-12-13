@@ -607,7 +607,10 @@ export class SocialAccountsService {
 
   // ---- update / disconnect ------------------------------------------------------------------------
 
-  /** A brand reference must name a brand of this organization (the foreign key would otherwise answer 500). */
+  /**
+   * A brand reference must name a brand of this organization (the foreign key would otherwise answer 500). Another
+   * organization's brand answers exactly like a missing one: 404, never a distinct validation error.
+   */
   private async assertBrand(tx: Tx, actor: Actor, brandId: string | null): Promise<void> {
     if (brandId === null) return;
     const brand = await tx.brand.findFirst({
@@ -615,7 +618,7 @@ export class SocialAccountsService {
       select: { id: true },
     });
     if (!brand) {
-      throw unprocessable('REFERENCE_INVALID', 'The brand does not exist', { field: 'brandId' });
+      throw notFound('Brand');
     }
   }
 
@@ -623,6 +626,12 @@ export class SocialAccountsService {
   async update(actor: Actor, id: string, body: UpdateAccountBody): Promise<SocialAccountDto> {
     authorize(actor.principal, 'social.connect_account', orgResource(actor.organizationId));
     return this.run(actor, async (tx) => {
+      // The account first: another organization's account is 404 whatever brand the body names.
+      const exists = await tx.socialAccount.findFirst({
+        where: { id, organizationId: actor.organizationId },
+        select: { id: true },
+      });
+      if (!exists) throw notFound('Social account');
       await this.assertBrand(tx, actor, body.brandId);
       const res = await tx.socialAccount.updateMany({
         where: { id, organizationId: actor.organizationId, version: body.expectedVersion },
