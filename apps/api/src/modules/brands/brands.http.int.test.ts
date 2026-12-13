@@ -161,17 +161,44 @@ describe('creating and reading brands', () => {
     expect(
       (await mm().patch(`brands/${old.id}`, { expectedVersion: 1, status: 'archived' })).status,
     ).toBe(200);
-    const def = await mm().get<{ items: BrandDto[]; canManage: boolean }>('brands');
+    const def = await mm().get<{ items: BrandDto[]; canManage: boolean }>('brands?limit=100');
     expect(def.body.canManage).toBe(true);
     expect(def.body.items.some((x) => x.id === live.id)).toBe(true);
     expect(def.body.items.some((x) => x.id === old.id)).toBe(false);
-    const all = await mm().get<{ items: BrandDto[] }>('brands?status=all');
+    const all = await mm().get<{ items: BrandDto[] }>('brands?status=all&limit=100');
     expect(all.body.items.some((x) => x.id === old.id)).toBe(true);
-    const arch = await mm().get<{ items: BrandDto[] }>('brands?status=archived');
+    const arch = await mm().get<{ items: BrandDto[] }>('brands?status=archived&limit=100');
     expect(arch.body.items.every((x) => x.status === 'archived')).toBe(true);
     const q = await mm().get<{ items: BrandDto[] }>(`brands?q=${encodeURIComponent('live ')}`);
     expect(q.body.items.map((x) => x.id)).toContain(live.id);
     expect((await mm().get('brands?status=weird')).status).toBe(422);
+  });
+
+  it('pages with an opaque cursor: every brand once, in name order, then no cursor', async () => {
+    const tag = `Pg${Date.now().toString(36)}`;
+    const made = [];
+    for (const n of ['c', 'a', 'e', 'b', 'd']) made.push(await mkBrand({ name: `${tag}-${n}` }));
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const qs: string = `brands?q=${tag}&limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const res = await mm().get<{ items: BrandDto[]; nextCursor: string | null }>(qs);
+      expect(res.status, res.text).toBe(200);
+      expect(res.body.items.length).toBeLessThanOrEqual(2);
+      seen.push(...res.body.items.map((x) => x.name));
+      cursor = res.body.nextCursor;
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(3);
+    expect(seen).toEqual(['a', 'b', 'c', 'd', 'e'].map((n) => `${tag}-${n}`));
+    expect(made).toHaveLength(5);
+  });
+
+  it('rejects a malformed cursor (400) and an out-of-range limit (422)', async () => {
+    await expectErr(await mm().get('brands?cursor=not-a-cursor'), 400, 'INVALID_ID');
+    expect((await mm().get('brands?limit=0')).status).toBe(422);
+    expect((await mm().get('brands?limit=101')).status).toBe(422);
   });
 });
 
@@ -447,6 +474,21 @@ describe('cross-tenant isolation', () => {
       n++;
     }
     expect(n).toBe(resources.length * actors.length * 2);
+  });
+
+  it('a cursor from org A never leaks org B brands, and org B pages only its own', async () => {
+    const tag = `Xt${Date.now().toString(36)}`;
+    await mkBrand({ name: `${tag}-a1` });
+    await mkBrand({ name: `${tag}-a2` });
+    const first = await mm().get<{ nextCursor: string | null }>(`brands?q=${tag}&limit=1`);
+    expect(first.body.nextCursor).toBeTruthy();
+    const orgB = h.fx.orgB;
+    const bApi = h.api.as(orgB.users.owner, orgB.id);
+    const res = await bApi.get<{ items: BrandDto[] }>(
+      `brands?q=${tag}&limit=5&cursor=${first.body.nextCursor}`,
+    );
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.items).toEqual([]);
   });
 
   it('rows are hidden by RLS and an org B brand does not appear in org A lists', async () => {

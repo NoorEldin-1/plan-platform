@@ -38,7 +38,8 @@ async function seedOrg(tx: Tx, org: (typeof SEED.orgs)[number]): Promise<void> {
     create: { id: org.id, name: org.name, slug: org.slug },
   });
 
-  const permIds = new Map(SEED.permissions.map((p) => [p.key, p.id]));
+  // the catalog migration may have inserted a key first (with its own id): always resolve ids from the table
+  const permIds = new Map((await tx.permission.findMany()).map((p) => [p.key, p.id]));
   for (const r of SEED.defaultRoles) {
     const id = roleId(org.id, r.key);
     await tx.role.upsert({
@@ -50,7 +51,13 @@ async function seedOrg(tx: Tx, org: (typeof SEED.orgs)[number]): Promise<void> {
       data: r.permissions.map((key) => ({
         organizationId: org.id,
         roleId: id,
-        permissionId: permIds.get(key) as string,
+        permissionId:
+          permIds.get(key) ??
+          (() => {
+            throw new Error(
+              `seed: role ${r.key} uses permission "${key}", which is not in the permissions table`,
+            );
+          })(),
       })),
       skipDuplicates: true,
     });

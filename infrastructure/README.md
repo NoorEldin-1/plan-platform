@@ -8,7 +8,7 @@ All credentials here are DEV-ONLY. Host ports bind to `127.0.0.1`.
 - `pnpm dev:up` - start everything and wait for healthchecks (`up -d --wait`).
 - `pnpm dev:down` - stop containers, keep data volumes.
 - `pnpm dev:reset` - stop, delete all volumes (fresh DB/realm/bucket), start again.
-- `pnpm db:migrate` / `pnpm db:seed` - delegate to `@plan/database`.
+- `pnpm db:migrate` / `pnpm db:seed` - delegate to `@plan/database` (`db:migrate` builds it first, runs the migrations, then syncs the permission catalog).
 - `pnpm check:infra` - clean-start check: brings the stack up, waits for health, then verifies Postgres roles, Keycloak realm, Mailpit and S3. Exits non-zero on failure.
 
 Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm dev:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`.
@@ -54,7 +54,7 @@ Override host ports through the shell environment or `infrastructure/.env` (comp
   next to other heavy stacks on a small Docker VM.
 - Browsers upload with a presigned PUT straight to the object store, from the web origin, so the bucket needs a CORS
   rule for that origin. Locally: `node infrastructure/seaweedfs/configure-cors.mjs http://localhost:3000` after
-  `pnpm dev:up` (needs `pnpm --filter @plan/storage build`; `scripts/e2e-2-7.mjs` does it automatically).
+  `pnpm dev:up` (needs `pnpm --filter @plan/storage build`).
   Production: apply the same rule once per bucket with the exact web origin, methods `PUT, GET, HEAD`, allowed
   headers `*` (the signed `content-type`), never a wildcard origin. Set `S3_PUBLIC_ENDPOINT` when browsers reach the
   store under another hostname than the API does.

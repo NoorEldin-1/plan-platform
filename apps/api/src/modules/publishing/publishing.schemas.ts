@@ -85,6 +85,10 @@ export const jobListQuery = z.strictObject({
   brandId: id.optional(),
   accountId: id.optional(),
   scheduleId: id.optional(),
+  /** `updated` (default) lists the most recently changed first; `run_at` lists the soonest run time first. */
+  order: z.enum(['updated', 'run_at']).default('updated'),
+  /** Only jobs whose run time is at or after this instant (the upcoming list). */
+  runFrom: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
@@ -41,11 +42,14 @@ const TONE: Record<CampaignStatus, 'gray' | 'blue' | 'green' | 'amber' | 'red'> 
 export function CampaignsView({
   campaigns,
   brands,
+  archivedBrandIds = [],
   q,
   status,
 }: {
   campaigns: Campaign[];
   brands: BrandOption[];
+  /** Campaigns of these brands are shown read-only (an archived brand takes no new work). */
+  archivedBrandIds?: string[];
   q: string;
   status: CampaignStatus | 'all';
 }) {
@@ -112,11 +116,16 @@ export function CampaignsView({
                 style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
               >
                 <h3 className="h3" style={{ margin: 0 }}>
-                  {c.name}
+                  <Link href={`/studio/campaigns/${c.id}`}>{c.name}</Link>
                 </h3>
                 <Badge tone={TONE[c.status]}>{t(`status.${c.status}`)}</Badge>
               </div>
-              <p className="muted">{c.brandName}</p>
+              <p className="muted">
+                {c.brandName}{' '}
+                {archivedBrandIds.includes(c.brandId) ? (
+                  <Badge tone="gray">{t('brandArchived')}</Badge>
+                ) : null}
+              </p>
               {c.objective ? <p>{c.objective}</p> : null}
               <div className="row wrap muted">
                 <span>

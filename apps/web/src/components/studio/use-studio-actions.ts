@@ -10,11 +10,15 @@ export function useStudioActions() {
   const router = useRouter();
   const toast = useToast();
   const t = useTranslations('studioAdmin.errors');
-  const message = (code: string): string => (t.has(code) ? t(code) : t('generic'));
+  const th = useTranslations('studioHub.errors');
+  const message = (code: string): string =>
+    t.has(code) ? t(code) : th.has(code) ? th(code) : t('generic');
 
   async function exec<T>(
     action: Promise<ActionResult<T>>,
     successMessage: string,
+    /** Messages for codes whose meaning depends on the action (for example INVALID_STATE). */
+    overrides: Record<string, string> = {},
   ): Promise<{ ok: true } | { ok: false; message: string }> {
     const result = await action;
     if (result.ok) {
@@ -22,7 +26,7 @@ export function useStudioActions() {
       router.refresh();
       return { ok: true };
     }
-    const text = message(result.error.code);
+    const text = overrides[result.error.code] ?? message(result.error.code);
     toast(text, { tone: 'red', icon: 'alert' });
     if (result.error.code === 'STALE_VERSION') router.refresh();
     return { ok: false, message: text };

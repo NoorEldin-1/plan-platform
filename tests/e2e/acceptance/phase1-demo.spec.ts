@@ -170,8 +170,6 @@ async function pollMail(address: string, timeoutMs: number) {
 // Fixtures: stack checks, a real Keycloak user for the invitee, password grant on the web client for API calls
 // ---------------------------------------------------------------------------------------------------------------------
 
-let webClientDirectGrants: boolean | undefined;
-let webClientId = '';
 let newhireKeycloakId = '';
 
 const state: {
@@ -193,21 +191,7 @@ test.beforeAll(async () => {
   expect(mail.ok, `Mailpit must be running at ${MAILPIT}`).toBe(true);
 
   const token = await keycloakAdminToken();
-  // The demo drives the API directly as the owner; the web client's password grant is enabled for the run only.
-  const clients = await json<{ id: string }[]>(
-    await kcAdmin(`/clients?clientId=${WEB_CLIENT}`, { token }),
-  );
-  webClientId = clients[0]!.id;
-  const client = await json<Record<string, unknown>>(
-    await kcAdmin(`/clients/${webClientId}`, { token }),
-  );
-  webClientDirectGrants = client.directAccessGrantsEnabled as boolean;
-  const enabled = await kcAdmin(`/clients/${webClientId}`, {
-    token,
-    method: 'PUT',
-    body: JSON.stringify({ ...client, directAccessGrantsEnabled: true }),
-  });
-  expect(enabled.status).toBe(204);
+  // The demo drives the API directly as the owner: the E2E stack enables the web client's password grant once.
 
   // The invitee exists in Keycloak (verified e-mail, known password) but nowhere in PLAN until they accept.
   const created = await kcAdmin('/users', {
@@ -232,16 +216,6 @@ test.afterAll(async () => {
     const token = await keycloakAdminToken();
     if (newhireKeycloakId)
       await kcAdmin(`/users/${newhireKeycloakId}`, { token, method: 'DELETE' });
-    if (webClientId && webClientDirectGrants !== undefined) {
-      const client = await json<Record<string, unknown>>(
-        await kcAdmin(`/clients/${webClientId}`, { token }),
-      );
-      await kcAdmin(`/clients/${webClientId}`, {
-        token,
-        method: 'PUT',
-        body: JSON.stringify({ ...client, directAccessGrantsEnabled: webClientDirectGrants }),
-      });
-    }
   } catch {
     /* stack already down */
   }

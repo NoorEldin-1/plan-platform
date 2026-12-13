@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
@@ -88,7 +89,7 @@ export function BrandsView({
                 style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
               >
                 <h3 className="h3" style={{ margin: 0 }}>
-                  {brand.name}
+                  <Link href={`/studio/brands/${brand.id}`}>{brand.name}</Link>
                 </h3>
                 <Badge tone={brand.status === 'active' ? 'green' : 'gray'}>
                   {t(`status.${brand.status}`)}

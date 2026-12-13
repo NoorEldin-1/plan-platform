@@ -5,7 +5,7 @@ import { expectNoSeriousA11yViolations as axe, ready } from '../shell/helpers';
 
 /**
  * /approvals/* against the REAL stack (Keycloak sign-in, web server actions, API with RLS, worker, Postgres,
- * Valkey): nothing is mocked. Runs in the `auth` project; started by `node scripts/e2e-2-10.mjs` on its own ports.
+ * Valkey): nothing is mocked. Runs in the `auth` project; started by `scripts/e2e-stack.mjs`.
  *
  * Seed: Org A has Owner A (owner: every permission) and Lead A (employee: no approval.request/decide).
  * Lead A is given the Team Lead role by SQL (what an owner does on the roles screen) to act as the approver, and

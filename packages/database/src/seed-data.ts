@@ -195,6 +195,21 @@ export const SEED = {
       role: 'publisher',
     },
     {
+      // Studio E2E (3.7a): each gets a custom role by the spec (read only / read + create) for partial-permission checks.
+      id: deterministicUuid('user:studioReaderA'),
+      email: 'studioreadera@orga.test',
+      displayName: 'Studio Reader A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:studioCreatorA'),
+      email: 'studiocreatora@orga.test',
+      displayName: 'Studio Creator A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
       id: deterministicUuid('user:ownerB'),
       email: 'ownerb@orgb.test',
       displayName: 'Owner B',

@@ -254,6 +254,38 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "a2cd6665-eac3-54be-9ec0-5cfb12c4c0b5",
+      "username": "studioReaderA@orga.test",
+      "email": "studioReaderA@orga.test",
+      "firstName": "Studio Reader",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "161275b3-09b7-5902-a906-3ffc19b2071b",
+      "username": "studioCreatorA@orga.test",
+      "email": "studioCreatorA@orga.test",
+      "firstName": "Studio Creator",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

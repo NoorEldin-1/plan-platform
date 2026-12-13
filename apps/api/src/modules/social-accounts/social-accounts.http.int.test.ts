@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
+import { SOCIAL_RUNTIME, type SocialRuntime } from './social-accounts.config.js';
 import { SocialAccountsService } from './social-accounts.service.js';
 import { SocialPublishService } from './social-publish.service.js';
 import type { SocialAccountDto } from './social-accounts.service.js';
@@ -28,6 +29,7 @@ beforeAll(async () => {
   process.env.SOCIAL_TOKEN_ENCRYPTION_KEYS = `t1:${randomBytes(32).toString('base64')}`;
   process.env.SOCIAL_MOCK_PROVIDER_URL = mock.url;
   process.env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS = '1500';
+  process.env.SOCIAL_CHECK_COOLDOWN_MS = '0'; // the cooldown is switched on only in the test that exercises it
   h = await bootOrgAccess(inject('infra'));
   publisher = h.app.get(SocialPublishService);
 });
@@ -37,6 +39,7 @@ afterAll(async () => {
   process.env.SOCIAL_TOKEN_ENCRYPTION_KEYS = savedEnv.SOCIAL_TOKEN_ENCRYPTION_KEYS;
   process.env.SOCIAL_MOCK_PROVIDER_URL = savedEnv.SOCIAL_MOCK_PROVIDER_URL;
   process.env.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS = savedEnv.SOCIAL_MOCK_PROVIDER_TIMEOUT_MS;
+  process.env.SOCIAL_CHECK_COOLDOWN_MS = savedEnv.SOCIAL_CHECK_COOLDOWN_MS;
 });
 beforeEach(() => mock.reset());
 
@@ -616,6 +619,79 @@ describe('token refresh under the per-account lock', () => {
       needsReauthorization: false,
     });
     expect((await publisher.publish(ctxA(), acct.id, req('revoked-2'))).kind).toBe('published');
+  });
+
+  it('check refreshes through the real path: a healthy account stays connected, a revoked grant needs reauthorization', async () => {
+    const loginHint = hint();
+    const acct = await connectMock(owner(), loginHint);
+    const ok = await owner().post<SocialAccountDto>(`social/accounts/${acct.id}/check`, {});
+    expect(ok.status, ok.text).toBe(200);
+    expect(ok.body.status).toBe('connected');
+    expect(mock.state().refreshGrants).toBeGreaterThan(0);
+    mock.revokeAccount(loginHint);
+    const bad = await owner().post<SocialAccountDto>(`social/accounts/${acct.id}/check`, {});
+    expect(bad.status, bad.text).toBe(200);
+    expect(bad.body).toMatchObject({
+      status: 'reauthorization_required',
+      needsReauthorization: true,
+    });
+    expect((await dbRow(acct.id)).lastErrorCode).toBe('refresh_rejected');
+    // every check that reached the provider is audited
+    const audited = await withTenant(
+      h.fx.orgA.id,
+      h.fx.orgA.users.owner.id,
+      (tx) =>
+        tx.auditLog.count({
+          where: {
+            organizationId: h.fx.orgA.id,
+            operation: 'social_account.check',
+            resourceId: acct.id,
+          },
+        }),
+      { db: h.db },
+    );
+    expect(audited).toBe(2);
+    // idempotent on an account that already needs reauthorization
+    const again = await owner().post<SocialAccountDto>(`social/accounts/${acct.id}/check`, {});
+    expect(again.body.status).toBe('reauthorization_required');
+  });
+
+  it('a second check inside the cooldown is refused (429) without reaching the provider', async () => {
+    const runtime = h.app.get<SocialRuntime>(SOCIAL_RUNTIME);
+    const acct = await connectMock(owner(), hint());
+    runtime.checkCooldownMs = 60_000;
+    try {
+      expect((await owner().post(`social/accounts/${acct.id}/check`, {})).status).toBe(200);
+      const refreshes = mock.state().refreshGrants;
+      await expectErr(
+        await owner().post(`social/accounts/${acct.id}/check`, {}),
+        429,
+        'SOCIAL_CHECK_TOO_SOON',
+      );
+      expect(mock.state().refreshGrants).toBe(refreshes);
+    } finally {
+      runtime.checkCooldownMs = 0;
+    }
+    expect((await owner().post(`social/accounts/${acct.id}/check`, {})).status).toBe(200);
+  });
+
+  it('check is refused for read-only roles (403), unknown ids (404), disconnected accounts (409) and other organizations', async () => {
+    const acct = await connectMock(owner(), hint());
+    expectForbidden(await as('executive').post(`social/accounts/${acct.id}/check`, {}));
+    await expectErr(
+      await owner().post(`social/accounts/${crypto.randomUUID()}/check`, {}),
+      404,
+      'NOT_FOUND',
+    );
+    await expectErr(await owner().post('social/accounts/nope/check', {}), 400, 'INVALID_ID');
+    const otherOrg = h.api.as(h.fx.orgB.users.owner, B());
+    await expectErr(await otherOrg.post(`social/accounts/${acct.id}/check`, {}), 404, 'NOT_FOUND');
+    await owner().post(`social/accounts/${acct.id}/disconnect`, {});
+    await expectErr(
+      await owner().post(`social/accounts/${acct.id}/check`, {}),
+      409,
+      'SOCIAL_ACCOUNT_NOT_CONNECTED',
+    );
   });
 
   it('a provider that answers "revoked" mid-publish also fails closed', async () => {

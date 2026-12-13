@@ -13,7 +13,6 @@ import { ready, seedPrefs } from '../shell/helpers';
  * Time travel is the same as the 3.6 acceptance suite: a job's `run_at` is moved into the past in SQL.
  */
 const ISSUER = process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan';
-const KEYCLOAK = new URL(ISSUER).origin;
 const API = process.env.API_URL ?? 'http://localhost:4000';
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const MOCK = `http://localhost:${process.env.MOCK_SOCIAL_PORT ?? '4900'}`;
@@ -63,25 +62,6 @@ async function json<T = any>(res: Response): Promise<T> {
     throw new Error(`HTTP ${res.status} ${res.url}: ${text.slice(0, 300)}`);
   }
 }
-async function kcAdminToken(): Promise<string> {
-  const res = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'password',
-      client_id: 'admin-cli',
-      username: process.env.KEYCLOAK_ADMIN ?? 'admin',
-      password: process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin',
-    }),
-  });
-  expect(res.ok, `Keycloak admin login failed (HTTP ${res.status})`).toBe(true);
-  return (await json<{ access_token: string }>(res)).access_token;
-}
-const kcAdmin = (path: string, token: string, init: RequestInit = {}) =>
-  fetch(`${KEYCLOAK}/admin/realms/plan${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  });
 
 async function accessToken(username: string): Promise<string> {
   const res = await fetch(`${ISSUER}/protocol/openid-connect/token`, {
@@ -154,8 +134,6 @@ const mock = {
 
 // ---- fixtures ---------------------------------------------------------------------------------------------------
 
-let webClientId = '';
-let directGrants: boolean | undefined;
 let owner: Api;
 let brandId = '';
 let accountId = '';
@@ -233,9 +211,10 @@ async function scheduledJob(post: ApprovedPost, localTime = '2030-06-01T10:00'):
   );
   return s.jobs[0].id as string;
 }
+// a job already published by the worker (it can pick up a due retry first) is final: leave it alone
 const makeDue = (jobId: string) =>
   psql(`
-    UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)};
+    UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)} AND status <> 'published';
     UPDATE social_publish_attempts SET retry_after = now() - interval '1 second'
      WHERE idempotency_key LIKE ${q(`pj:${jobId}:%`)} AND status = 'retryable'`);
 const sends = async (jobId: string) => {
@@ -250,21 +229,6 @@ const jobOf = async (id: string) => ok(await owner.get(`/publishing/jobs/${id}`)
 const statusOf = async (id: string) => (await jobOf(id)).status as string;
 
 test.beforeAll(async () => {
-  const token = await kcAdminToken();
-  const clients = await json<{ id: string }[]>(
-    await kcAdmin(`/clients?clientId=${WEB_CLIENT}`, token),
-  );
-  webClientId = clients[0]!.id;
-  const client = await json<Record<string, unknown>>(
-    await kcAdmin(`/clients/${webClientId}`, token),
-  );
-  directGrants = client.directAccessGrantsEnabled as boolean;
-  const enabled = await kcAdmin(`/clients/${webClientId}`, token, {
-    method: 'PUT',
-    body: JSON.stringify({ ...client, directAccessGrantsEnabled: true }),
-  });
-  expect(enabled.status).toBe(204);
-
   const orgId = psql(
     `SELECT m.organization_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE lower(u.email) = lower(${q(OWNER)}) LIMIT 1`,
   );
@@ -289,16 +253,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   try {
     await mock.reset();
-    if (webClientId && directGrants !== undefined) {
-      const token = await kcAdminToken();
-      const client = await json<Record<string, unknown>>(
-        await kcAdmin(`/clients/${webClientId}`, token),
-      );
-      await kcAdmin(`/clients/${webClientId}`, token, {
-        method: 'PUT',
-        body: JSON.stringify({ ...client, directAccessGrantsEnabled: directGrants }),
-      });
-    }
   } catch {
     /* stack already down */
   }
@@ -444,6 +398,10 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
   await mock.script(['uncertain_lost']);
   makeDue(jobId);
   await expect.poll(() => statusOf(jobId)).toBe('reconciliation_required');
+  // the scheduler is suspended through the real API (the seeded org-scope grant cannot be revoked there) BEFORE the
+  // resolution, so the worker's recheck of the resent job (which can run right after Save) finds no active member
+  // who may publish and refuses the resend
+  ok(await owner.post(`/members/${publisherMembershipId}/suspend`, {}), 200);
 
   const { context, page } = await session(browser);
   await page.goto('/studio/queue?status=reconciliation_required');
@@ -454,11 +412,7 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
   await dialog.getByLabel(/^Note/).fill('nothing on the account');
   await dialog.getByRole('button', { name: 'Save resolution' }).click();
   await expect(dialog).toBeHidden();
-  expect((await jobOf(jobId)).status).toBe('retry_wait');
 
-  // the scheduler is suspended through the real API (the seeded org-scope grant cannot be revoked there), so the
-  // worker's recheck no longer finds an active member who may publish and refuses the resend
-  ok(await owner.post(`/members/${publisherMembershipId}/suspend`, {}), 200);
   makeDue(jobId);
   await expect.poll(() => statusOf(jobId)).toBe('failed');
   expect((await jobOf(jobId)).lastErrorCode).toBe('scheduler_not_authorized');

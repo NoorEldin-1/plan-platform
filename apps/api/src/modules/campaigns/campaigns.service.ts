@@ -1,3 +1,4 @@
+import { decodeKeyCursor, encodeKeyCursor } from '../brands/brands.pagination.js';
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '@plan/database';
 import { orgResource } from '@plan/permissions';
@@ -6,6 +7,7 @@ import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
 import {
   conflict,
+  malformedId,
   notFound,
   ORG_ERROR,
   staleVersion,
@@ -127,13 +129,16 @@ export class CampaignsService {
   async list(
     actor: Actor,
     query: CampaignListQuery,
-  ): Promise<{ items: CampaignDto[]; canManage: boolean }> {
+  ): Promise<{ items: CampaignDto[]; canManage: boolean; nextCursor: string | null }> {
     return this.brands.run(actor, async (tx) => {
       const visible = await this.brands.visibleBrandIds(tx, actor);
       if (query.brandId && visible !== 'all' && !visible.includes(query.brandId)) {
-        return { items: [], canManage: this.canManage(actor) };
+        return { items: [], canManage: this.canManage(actor), nextCursor: null };
       }
-      const rows = await tx.campaign.findMany({
+      const after = decodeKeyCursor(query.cursor);
+      const afterDate = after ? new Date(after.key) : undefined;
+      if (afterDate && Number.isNaN(afterDate.getTime())) throw malformedId('cursor');
+      const found = await tx.campaign.findMany({
         where: {
           organizationId: actor.organizationId,
           ...(query.brandId
@@ -143,11 +148,28 @@ export class CampaignsService {
               : { brandId: { in: visible } }),
           ...(query.status === 'all' ? {} : { status: query.status }),
           ...(query.q ? { name: { contains: query.q, mode: 'insensitive' as const } } : {}),
+          ...(after && afterDate
+            ? {
+                OR: [
+                  { startDate: { lt: afterDate } },
+                  { startDate: afterDate, id: { gt: after.id } },
+                ],
+              }
+            : {}),
         },
         orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
-        take: 200,
+        take: query.limit + 1,
       });
-      return { items: await this.toDtos(tx, actor, rows), canManage: this.canManage(actor) };
+      const rows = found.slice(0, query.limit);
+      const last = rows[rows.length - 1];
+      return {
+        items: await this.toDtos(tx, actor, rows),
+        canManage: this.canManage(actor),
+        nextCursor:
+          found.length > query.limit && last
+            ? encodeKeyCursor(dayOf(last.startDate), last.id)
+            : null,
+      };
     });
   }
 

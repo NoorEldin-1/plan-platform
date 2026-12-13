@@ -15,7 +15,6 @@ const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const POSTGRES_CONTAINER = process.env.E2E_POSTGRES_CONTAINER ?? 'plan-postgres-1';
 const PASSWORD = 'Passw0rd!';
 const ISSUER = process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan';
-const KEYCLOAK = new URL(ISSUER).origin;
 const API = process.env.API_URL ?? 'http://localhost:4000';
 const MOCK = `http://localhost:${process.env.MOCK_SOCIAL_PORT ?? '4900'}`;
 const WEB_CLIENT = 'plan-web';
@@ -72,25 +71,6 @@ async function jsonOf(res: Response) {
     throw new Error(`HTTP ${res.status} ${res.url}: ${text.slice(0, 300)}`);
   }
 }
-async function kcAdminToken(): Promise<string> {
-  const res = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'password',
-      client_id: 'admin-cli',
-      username: process.env.KEYCLOAK_ADMIN ?? 'admin',
-      password: process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin',
-    }),
-  });
-  expect(res.ok, `Keycloak admin login failed (HTTP ${res.status})`).toBe(true);
-  return (await jsonOf(res)).access_token as string;
-}
-const kcAdmin = (path: string, token: string, init: RequestInit = {}) =>
-  fetch(`${KEYCLOAK}/admin/realms/plan${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  });
 async function userToken(username: string): Promise<string> {
   const res = await fetch(`${ISSUER}/protocol/openid-connect/token`, {
     method: 'POST',
@@ -558,24 +538,6 @@ test.describe('Studio content with a real Keycloak session', () => {
     // Real path: the owner schedules an approved post through the API, the worker publishes it to the mock
     // provider, and the provider answers "target selection required". Only the schedule time is moved (as the
     // 3.6 acceptance suite does); nothing writes the failure.
-    const adminToken = await kcAdminToken();
-    const clients = (await jsonOf(
-      await kcAdmin(`/clients?clientId=${WEB_CLIENT}`, adminToken),
-    )) as {
-      id: string;
-    }[];
-    const clientId = clients[0]!.id;
-    const client = (await jsonOf(await kcAdmin(`/clients/${clientId}`, adminToken))) as Record<
-      string,
-      unknown
-    >;
-    const direct = client.directAccessGrantsEnabled as boolean;
-    const set = (value: boolean) =>
-      kcAdmin(`/clients/${clientId}`, adminToken, {
-        method: 'PUT',
-        body: JSON.stringify({ ...client, directAccessGrantsEnabled: value }),
-      });
-    expect((await set(true)).status).toBe(204);
     try {
       const orgId = psql(`SELECT ${orgOf(OWNER)}`);
       const owner = await apiAs(OWNER, orgId);
@@ -663,7 +625,6 @@ test.describe('Studio content with a real Keycloak session', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ outcomes: [], account: `ts-${MARK}` }),
       });
-      await set(direct);
     }
   });
 
@@ -699,9 +660,14 @@ test.describe('Studio content with a real Keycloak session', () => {
     await second.page.getByRole('button', { name: 'Keep my edits' }).click();
     await second.page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-    await second.page.reload();
-    await ready(second.page);
-    await expect(second.page.getByLabel('Caption')).toHaveValue('My long unsaved caption');
+    // the Save button is also disabled while the save is still in flight: reload until the stored value shows
+    await expect(async () => {
+      await second.page.reload();
+      await ready(second.page);
+      await expect(second.page.getByLabel('Caption')).toHaveValue('My long unsaved caption', {
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 30_000 });
     await first.context.close();
     await second.context.close();
   });

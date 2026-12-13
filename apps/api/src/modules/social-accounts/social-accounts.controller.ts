@@ -102,6 +102,15 @@ export class SocialAccountsController {
     return this.accounts.reauthorize(actor, id, body);
   }
 
+  /** Refreshes the credentials now, so an account whose grant is gone shows up as needing reauthorization. */
+  @Post('accounts/:id/check')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @RequireAnyScope('social.connect_account')
+  check(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
+    return this.accounts.check(actor, id);
+  }
+
   @Post('accounts/:id/disconnect')
   @Header('Cache-Control', 'no-store')
   @HttpCode(200)
