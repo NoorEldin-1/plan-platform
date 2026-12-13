@@ -20,6 +20,12 @@ import { AutomationRunner } from './engine/runner.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
 import { signPayload } from './hmac.js';
 
+/** plan_automation_runs_total{status} as the process exposes it. */
+async function metricOf(status: string): Promise<number> {
+  const metric = await getMetrics().automationRuns.get();
+  return metric.values.find((v) => v.labels.status === status)?.value ?? 0;
+}
+
 /** plan_automation_runs_total{status="succeeded"} as the process exposes it. */
 async function succeededRuns(): Promise<number> {
   const metric = await getMetrics().automationRuns.get();
@@ -656,13 +662,14 @@ describe('step idempotency: an effect that committed is never repeated', () => {
 });
 
 describe('volume and depth limits (integration)', () => {
-  it('a burst of events records at most the intake cap and executes at most the rate limit, even concurrently', async () => {
+  it('a burst of events records at most the intake cap (the rest counted on a marker run) and executes at most the rate limit, even concurrently', async () => {
     const w = await world('Burst');
     const wf = await live(w.owner, {
       trigger: { type: 'event', event: 'task.created' },
       conditions: [],
       actions: [reminderTo(w.ownerMembershipId, 'Burst')],
     });
+    const cappedBefore = await metricOf('intake_capped');
     // one bulk transaction writes 100 events (a bulk update of many tasks)
     await w.sys(
       (tx) => tx.$executeRaw`
@@ -672,10 +679,14 @@ describe('volume and depth limits (integration)', () => {
     );
     const ids = (
       await w.sys((tx) =>
-        tx.workflowRun.findMany({ where: { workflowId: wf.id }, select: { id: true } }),
+        tx.workflowRun.findMany({
+          where: { workflowId: wf.id, triggerType: 'event' },
+          select: { id: true },
+        }),
       )
     ).map((r) => r.id);
     expect(ids).toHaveLength(ENGINE_LIMITS.maxIntakePerMinute);
+    const dropped = 100 - ENGINE_LIMITS.maxIntakePerMinute;
 
     // several executors claim the burst at the same time: the limit is decided atomically
     const executor = h.app.get(AutomationExecutor);
@@ -685,7 +696,7 @@ describe('volume and depth limits (integration)', () => {
     await runner.drain(now); // anything another runner left behind
     const runs = await w.sys((tx) =>
       tx.workflowRun.findMany({
-        where: { workflowId: wf.id },
+        where: { workflowId: wf.id, triggerType: 'event' },
         select: { status: true, errorCode: true },
       }),
     );
@@ -695,6 +706,36 @@ describe('volume and depth limits (integration)', () => {
     const blocked = runs.filter((r) => r.status === 'blocked');
     expect(blocked).toHaveLength(ENGINE_LIMITS.maxIntakePerMinute - ENGINE_LIMITS.maxRunsPerMinute);
     expect(new Set(blocked.map((r) => r.errorCode))).toEqual(new Set(['RATE_LIMITED']));
+
+    // the triggers beyond the cap are not lost silently: ONE marker run counts them, blocked INTAKE_CAPPED in the
+    // failed-run queue, and the metric reports them once
+    const markers = await w.sys((tx) =>
+      tx.workflowRun.findMany({ where: { workflowId: wf.id, triggerType: 'intake_capped' } }),
+    );
+    expect(markers).toHaveLength(1);
+    expect(markers[0]).toMatchObject({ status: 'blocked', errorCode: 'INTAKE_CAPPED' });
+    expect(markers[0]!.triggerSnapshot).toMatchObject({ dropped, unreported: 0 });
+    expect(markers[0]!.errorMessage).toContain(`${dropped} runs were not recorded`);
+    expect((await metricOf('intake_capped')) - cappedBefore).toBe(dropped);
+    const failed = await w.owner.get<{ items: RunDto[] }>('automation/runs/failed');
+    expect(failed.body.items.map((r) => r.id)).toContain(markers[0]!.id);
+    const replay = await w.owner.post(`automation/runs/${markers[0]!.id}/replay`);
+    expect(replay.status).toBe(409);
+
+    // more triggers in the same minute: the same marker counts on, and only the new ones are reported
+    await w.sys(
+      (tx) => tx.$executeRaw`
+        INSERT INTO outbox_events (organization_id, event_type, payload)
+        SELECT ${w.orgId}::uuid, 'task.created', jsonb_build_object('code', 'C-' || g)
+          FROM generate_series(1, 5) g`,
+    );
+    await runner.drain(later(5000));
+    const [marker] = await w.sys((tx) =>
+      tx.workflowRun.findMany({ where: { workflowId: wf.id, triggerType: 'intake_capped' } }),
+    );
+    expect(marker).toMatchObject({ status: 'blocked' });
+    expect(marker!.triggerSnapshot).toMatchObject({ dropped: dropped + 5, unreported: 0 });
+    expect((await metricOf('intake_capped')) - cappedBefore).toBe(dropped + 5);
   });
 
   it('a run deeper than the depth limit is blocked before any step', async () => {

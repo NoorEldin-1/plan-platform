@@ -845,6 +845,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_approval_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_assert_project_writable', app: true, worker: false, public_: false },
       { proname: 'plan_automation_event_intake', app: false, worker: false, public_: false },
+      { proname: 'plan_automation_intake_capped', app: true, worker: false, public_: false },
       { proname: 'plan_automation_runs_due', app: true, worker: false, public_: false },
       { proname: 'plan_automation_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },

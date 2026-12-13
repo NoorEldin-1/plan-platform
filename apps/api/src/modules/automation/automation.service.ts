@@ -567,6 +567,8 @@ export class AutomationService {
       });
       if (!r) throw notFound('Run');
       if (!['failed', 'blocked', 'cancelled'].includes(r.status)) throw runNotReplayable(r.status);
+      // An intake-cap marker stands for triggers that were never recorded: there is nothing to replay.
+      if (r.triggerType === 'intake_capped') throw runNotReplayable(r.status);
       const w = await this.load(tx, actor, r.workflowId);
       if (w.archivedAt) throw archived();
       const created = await tx.workflowRun.create({

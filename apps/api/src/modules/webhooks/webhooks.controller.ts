@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { SkipPermissionCheck } from '@plan/permissions/nest';
@@ -17,7 +18,11 @@ import {
   TIMESTAMP_HEADER,
 } from '../automation/hmac.js';
 import { WebhookThrottleGuard } from './webhook-throttle.js';
-import { WEBHOOK_ERROR, WebhooksService } from './webhooks.service.js';
+import {
+  WEBHOOK_ERROR,
+  WebhookIntakeCappedException,
+  WebhooksService,
+} from './webhooks.service.js';
 
 /**
  * Incoming webhooks. No user session: each provider authenticates the sender itself (the automation provider by a
@@ -32,24 +37,31 @@ export class WebhooksController {
 
   @Post('automation/:hookId')
   @HttpCode(202)
-  automation(
+  async automation(
     @Param('hookId') hookId: string,
     @Req() req: { body?: unknown },
+    @Res({ passthrough: true }) res: { setHeader(name: string, value: string): void },
     @Headers('content-type') contentType: string | undefined,
     @Headers(TIMESTAMP_HEADER) timestamp: string | undefined,
     @Headers(SIGNATURE_HEADER) signature: string | undefined,
     @Headers(DELIVERY_HEADER) deliveryId: string | undefined,
     @Headers(CHAIN_HEADER) chain: string | undefined,
   ) {
-    return this.webhooks.receiveAutomation({
-      hookId,
-      body: req.body,
-      contentType,
-      timestamp,
-      signature,
-      deliveryId,
-      chain,
-    });
+    try {
+      return await this.webhooks.receiveAutomation({
+        hookId,
+        body: req.body,
+        contentType,
+        timestamp,
+        signature,
+        deliveryId,
+        chain,
+      });
+    } catch (e) {
+      if (e instanceof WebhookIntakeCappedException)
+        res.setHeader('Retry-After', String(e.retryAfterSeconds));
+      throw e;
+    }
   }
 
   /** Provider webhooks (social platforms, ...) register here when they are activated; none is active yet. */

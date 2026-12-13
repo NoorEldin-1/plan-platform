@@ -78,7 +78,7 @@ export class AutomationExecutor {
     orgId: string,
     runId: string,
     now: Date,
-  ): Promise<RunRow | 'exhausted' | 'rate_limited' | null> {
+  ): Promise<RunRow | 'exhausted' | 'rate_limited' | { intakeCapped: number } | null> {
     return inOrg(this.db, orgId, async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM workflow_runs
@@ -87,6 +87,23 @@ export class AutomationExecutor {
          FOR UPDATE SKIP LOCKED`;
       if (locked.length === 0) return null;
       const run = await tx.workflowRun.findUniqueOrThrow({ where: { id: runId } });
+      if (run.triggerType === 'intake_capped') {
+        // Not a run: the marker of runs the intake cap did not record. Settled (again) as blocked, and the runs
+        // dropped since it was last settled are reported.
+        const snap = (run.triggerSnapshot ?? {}) as { dropped?: number; unreported?: number };
+        await tx.workflowRun.update({
+          where: { id: runId },
+          data: {
+            status: 'blocked',
+            leaseUntil: null,
+            finishedAt: now,
+            triggerSnapshot: { ...snap, unreported: 0 },
+            errorCode: RUN_ERROR.INTAKE_CAPPED,
+            errorMessage: `${snap.dropped ?? 0} runs were not recorded: the workflow exceeded about ${ENGINE_LIMITS.maxIntakePerMinute} triggers per minute`,
+          },
+        });
+        return { intakeCapped: snap.unreported ?? 0 };
+      }
       if (run.attempts >= run.maxAttempts) {
         // An attempt died without settling (lease expired) and no attempt is left.
         await tx.workflowRun.update({
@@ -211,6 +228,11 @@ export class AutomationExecutor {
     const claimed = await this.claim(orgId, runId, now);
     if (claimed === null) return 'not_claimed';
     if (claimed === 'exhausted') return 'failed';
+    if (typeof claimed === 'object' && 'intakeCapped' in claimed) {
+      if (claimed.intakeCapped > 0)
+        getMetrics().automationRuns.inc({ status: 'intake_capped' }, claimed.intakeCapped);
+      return 'blocked';
+    }
     if (claimed === 'rate_limited') {
       getMetrics().automationRuns.inc({ status: 'blocked' });
       return 'blocked';

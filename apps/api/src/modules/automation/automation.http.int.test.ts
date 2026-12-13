@@ -9,6 +9,7 @@ import {
   type TestOrg,
 } from '../../testing/org-access-harness.js';
 import { AUTOMATION_FEATURE, type AutomationFeature } from './automation.config.js';
+import { ENGINE_LIMITS } from './engine/guards.js';
 import { signPayload } from './hmac.js';
 import type { WorkflowDto } from './automation.service.js';
 
@@ -585,6 +586,126 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
       { db: h.systemDb, context: { orgId: w.orgId } },
     );
     expect(receipts).toEqual([]); // invisible from my organization's context
+  });
+
+  it('a hook whose workflows are all over the intake cap answers 429 without a receipt; the same delivery succeeds later', async () => {
+    const created = await w.owner.post<{ hook: { id: string }; secret: string }>(
+      'automation/hooks',
+      {
+        name: 'Busy',
+      },
+    );
+    const { hook, secret } = created.body;
+    const wf = await draft(w, {
+      trigger: { type: 'webhook', hookId: hook.id },
+      conditions: [],
+      actions: reminder(w.ownerMembershipId).actions,
+    });
+    const pub = await w.owner.post<WorkflowDto>(`automation/workflows/${wf.id}/publish`, {
+      expectedVersion: 1,
+    });
+    await w.owner.post(`automation/workflows/${wf.id}/enable`, {
+      expectedVersion: pub.body.version,
+    });
+    const sys = <T>(fn: Parameters<typeof withSystem<T>>[0]) =>
+      withSystem(fn, { db: h.systemDb, context: { orgId: w.orgId } });
+    const row = await sys((tx) =>
+      tx.workflow.findUniqueOrThrow({
+        where: { id: wf.id },
+        select: { currentVersionId: true, runAsMembershipId: true },
+      }),
+    );
+    // the workflow already recorded its intake cap this minute
+    await sys((tx) =>
+      tx.workflowRun.createMany({
+        data: Array.from({ length: ENGINE_LIMITS.maxIntakePerMinute }, (_, i) => ({
+          organizationId: w.orgId,
+          workflowId: wf.id,
+          workflowVersionId: row.currentVersionId!,
+          runAsMembershipId: row.runAsMembershipId!,
+          triggerType: 'webhook',
+          triggerKey: `webhook:seed-${i}`,
+          status: 'succeeded',
+        })),
+      }),
+    );
+    const body = '{"kind":"busy"}';
+    const deliveryId = randomUUID();
+    const capped = await deliver(hook.id, secret, body, { deliveryId });
+    expect(capped.status).toBe(429);
+    expect(code(capped)).toBe('WEBHOOK_INTAKE_CAPPED');
+    expect(Number(capped.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await sys((tx) => tx.webhookReceipt.count({ where: { hookId: hook.id } }))).toBe(0);
+
+    // a minute later the sender retries the SAME delivery: it is accepted and runs
+    await sys((tx) =>
+      tx.workflowRun.updateMany({
+        where: { workflowId: wf.id },
+        data: { createdAt: new Date(Date.now() - 120_000) },
+      }),
+    );
+    const retried = await deliver(hook.id, secret, body, { deliveryId });
+    expect(retried.status, retried.text).toBe(202);
+    expect(retried.body).toMatchObject({ status: 'accepted', runs: 1 });
+  });
+
+  it('when only some workflows of a hook are capped, the others run and the capped trigger is counted on a marker', async () => {
+    const created = await w.owner.post<{ hook: { id: string }; secret: string }>(
+      'automation/hooks',
+      {
+        name: 'Split',
+      },
+    );
+    const { hook, secret } = created.body;
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const wf = await draft(w, {
+        trigger: { type: 'webhook', hookId: hook.id },
+        conditions: [],
+        actions: reminder(w.ownerMembershipId).actions,
+      });
+      const pub = await w.owner.post<WorkflowDto>(`automation/workflows/${wf.id}/publish`, {
+        expectedVersion: 1,
+      });
+      await w.owner.post(`automation/workflows/${wf.id}/enable`, {
+        expectedVersion: pub.body.version,
+      });
+      ids.push(wf.id);
+    }
+    const sys = <T>(fn: Parameters<typeof withSystem<T>>[0]) =>
+      withSystem(fn, { db: h.systemDb, context: { orgId: w.orgId } });
+    const row = await sys((tx) =>
+      tx.workflow.findUniqueOrThrow({
+        where: { id: ids[0]! },
+        select: { currentVersionId: true, runAsMembershipId: true },
+      }),
+    );
+    await sys((tx) =>
+      tx.workflowRun.createMany({
+        data: Array.from({ length: ENGINE_LIMITS.maxIntakePerMinute }, (_, i) => ({
+          organizationId: w.orgId,
+          workflowId: ids[0]!,
+          workflowVersionId: row.currentVersionId!,
+          runAsMembershipId: row.runAsMembershipId!,
+          triggerType: 'webhook',
+          triggerKey: `webhook:split-${i}`,
+          status: 'succeeded',
+        })),
+      }),
+    );
+    const res = await deliver(hook.id, secret, '{"a":1}');
+    expect(res.status, res.text).toBe(202);
+    expect(res.body).toMatchObject({ status: 'accepted', runs: 1 });
+    const marker = await sys((tx) =>
+      tx.workflowRun.findMany({ where: { workflowId: ids[0]!, triggerType: 'intake_capped' } }),
+    );
+    expect(marker).toHaveLength(1);
+    expect(marker[0]!.triggerSnapshot).toMatchObject({ dropped: 1, unreported: 1 });
+    expect(
+      await sys((tx) =>
+        tx.workflowRun.count({ where: { workflowId: ids[1]!, triggerType: 'webhook' } }),
+      ),
+    ).toBe(1);
   });
 
   it('destinations: approved by an administrator, secret shown once, validated URL', async () => {

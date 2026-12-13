@@ -47,7 +47,7 @@ activation notes are in [integrations.md](integrations.md).
 | `maxDepth` | 5 | A run caused by an automation is one level deeper than its parent. Deeper runs are `blocked` with `DEPTH_EXCEEDED`. |
 | Chain | n/a | A workflow that appears in its own chain (A -> A, A -> B -> A) is `blocked` with `LOOP_DETECTED`. |
 | `maxRunsPerMinute` | 30 | Runs one workflow may start per minute. Decided atomically at claim time under a per-workflow advisory lock. Runs above the limit are `blocked` with `RATE_LIMITED`. |
-| `maxIntakePerMinute` | 60 | Runs one workflow may record per minute from events and webhooks. A burst beyond the cap is not recorded at all, so a bulk change cannot flood the run table or the failed-run queue. |
+| `maxIntakePerMinute` | about 60 | Runs one workflow may record per minute from events and webhooks. This is a soft bound: concurrent transactions are not serialized, and execution stays hard-capped by `maxRunsPerMinute`. Triggers beyond the cap are not recorded as runs. They are counted on ONE marker run per workflow and minute (trigger type `intake_capped`), which is `blocked` with `INTAKE_CAPPED`, appears in the failed-run queue with the dropped count, cannot be replayed, and is reported as `plan_automation_runs_total{status="intake_capped"}`. |
 | `runTimeLimitMs` / `stepTimeoutMs` | 60 s / 30 s | Time budget of one attempt and of one step. |
 | `maxAttempts` | 3 | Attempts before a run lands in the failed-run queue. Backoff is exponential from 30 s, capped at 15 min. |
 
@@ -115,8 +115,13 @@ X-Plan-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<delivery id>.<raw bo
   - a hook secret that cannot be opened.
 - A valid signature with a stale timestamp answers `401 WEBHOOK_TIMESTAMP_STALE`.
 - Without `AUTOMATION_SECRET_KEYS` in production, every hook id answers 503, whether the hook exists or not.
+- When every workflow bound to the hook is over its intake cap, the delivery answers `429 WEBHOOK_INTAKE_CAPPED`
+  with `Retry-After`. No receipt is stored, so the sender can retry the same delivery id. When only some workflows
+  are capped, the delivery is accepted, and `runs` counts the workflows that started.
 - `/api/v1/webhooks/*` is limited per client address (`WEBHOOK_RATE_LIMIT_PER_MINUTE`, default 300). Excess
-  requests get 429 `RATE_LIMITED`.
+  requests get 429 `RATE_LIMITED`. The client address is the socket address. A forwarded address
+  (`x-plan-client-ip`) is trusted only together with the internal proxy secret (`INTERNAL_PROXY_SECRET`), and
+  `X-Forwarded-For` is never read.
 
 ### Loop prevention across HTTP
 

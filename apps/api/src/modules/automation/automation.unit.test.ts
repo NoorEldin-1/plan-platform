@@ -142,7 +142,7 @@ describe('intake cap', () => {
       ),
       'utf8',
     );
-    expect(sql).toContain(`) >= ${ENGINE_LIMITS.maxIntakePerMinute};`);
+    expect(sql).toContain(`) >= ${ENGINE_LIMITS.maxIntakePerMinute} THEN`);
   });
 });
 

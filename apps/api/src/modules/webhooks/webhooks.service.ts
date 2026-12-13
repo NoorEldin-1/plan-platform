@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -9,6 +11,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Prisma, type PrismaClient } from '@plan/database';
+import { getMetrics } from '@plan/observability';
 import { uniqueViolationText } from '../../common/error.filter.js';
 import { DB } from '../../database/database.module.js';
 import { inOrg } from '../automation/actions/actions.js';
@@ -27,6 +30,7 @@ export const WEBHOOK_ERROR = {
   NOT_FOUND: 'NOT_FOUND',
   PROVIDER_UNKNOWN: 'WEBHOOK_PROVIDER_UNKNOWN',
   RATE_LIMITED: 'RATE_LIMITED',
+  INTAKE_CAPPED: 'WEBHOOK_INTAKE_CAPPED',
   TIMESTAMP_STALE: 'WEBHOOK_TIMESTAMP_STALE',
   DELIVERY_ID_REQUIRED: 'WEBHOOK_DELIVERY_ID_REQUIRED',
   PAYLOAD_INVALID: 'WEBHOOK_PAYLOAD_INVALID',
@@ -42,6 +46,23 @@ const DELIVERY_ID = /^[A-Za-z0-9._:-]{1,128}$/;
  */
 const hookNotFound = () =>
   new NotFoundException({ code: WEBHOOK_ERROR.NOT_FOUND, message: 'Webhook not found' });
+
+/**
+ * Every workflow bound to the hook is over its intake cap: nothing is stored (no receipt), so the sender can retry the
+ * SAME delivery id later. The controller adds `Retry-After`.
+ */
+export class WebhookIntakeCappedException extends HttpException {
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      {
+        code: WEBHOOK_ERROR.INTAKE_CAPPED,
+        message: 'The workflows of this hook received too many triggers; retry the delivery later',
+        details: { retryAfterSeconds },
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+}
 
 export interface IncomingWebhook {
   hookId: string;
@@ -146,8 +167,38 @@ export class WebhooksService {
     const parentCorrelation = readChainMarker(secrets.chainKey, orgId, w.chain);
 
     const receiptId = `${hookId}:${w.deliveryId}`;
+    let capped = 0;
     try {
-      return await inOrg(this.db, orgId, async (tx) => {
+      const accepted = await inOrg(this.db, orgId, async (tx) => {
+        const workflows = await tx.workflow.findMany({
+          where: {
+            organizationId: orgId,
+            enabled: true,
+            triggerType: 'webhook',
+            hookId,
+            archivedAt: null,
+            currentVersionId: { not: null },
+            runAsMembershipId: { not: null },
+          },
+          select: { id: true, currentVersionId: true, runAsMembershipId: true },
+        });
+        // Intake cap (about maxIntakePerMinute per workflow; a soft bound under concurrency).
+        const open: typeof workflows = [];
+        const over: typeof workflows = [];
+        for (const wf of workflows) {
+          const recent = await tx.workflowRun.count({
+            where: {
+              organizationId: orgId,
+              workflowId: wf.id,
+              triggerType: { not: 'intake_capped' },
+              createdAt: { gt: new Date(now.getTime() - 60_000) },
+            },
+          });
+          (recent >= ENGINE_LIMITS.maxIntakePerMinute ? over : open).push(wf);
+        }
+        // Nothing would run: refuse without a receipt, so the same delivery can be retried.
+        if (workflows.length > 0 && open.length === 0)
+          throw new WebhookIntakeCappedException(60 - now.getUTCSeconds());
         await tx.webhookReceipt.create({
           data: {
             organizationId: orgId,
@@ -172,28 +223,14 @@ export class WebhooksService {
               },
             })
           : null;
-        const workflows = await tx.workflow.findMany({
-          where: {
-            organizationId: orgId,
-            enabled: true,
-            triggerType: 'webhook',
-            hookId,
-            archivedAt: null,
-            currentVersionId: { not: null },
-            runAsMembershipId: { not: null },
-          },
-          select: { id: true, currentVersionId: true, runAsMembershipId: true },
-        });
+        // Some workflows of the hook are capped: their trigger is counted on the minute's marker run.
+        for (const wf of over)
+          await tx.$executeRaw`SELECT plan_automation_intake_capped(
+            ${orgId}::uuid, ${wf.id}::uuid, ${wf.currentVersionId}::uuid, ${wf.runAsMembershipId}::uuid,
+            'webhook.received', ${now}::timestamptz)`;
+        capped = over.length;
         let runs = 0;
-        for (const wf of workflows) {
-          const recent = await tx.workflowRun.count({
-            where: {
-              organizationId: orgId,
-              workflowId: wf.id,
-              createdAt: { gt: new Date(Date.now() - 60_000) },
-            },
-          });
-          if (recent >= ENGINE_LIMITS.maxIntakePerMinute) continue; // intake cap: the burst is not recorded
+        for (const wf of open) {
           await tx.workflowRun.create({
             data: {
               organizationId: orgId,
@@ -224,6 +261,8 @@ export class WebhooksService {
         }
         return { status: 'accepted' as const, receiptId, runs };
       });
+      if (capped > 0) getMetrics().automationRuns.inc({ status: 'intake_capped' }, capped);
+      return accepted;
     } catch (e) {
       if (uniqueViolationText(e) !== null) return { status: 'duplicate', receiptId, runs: 0 };
       throw e;

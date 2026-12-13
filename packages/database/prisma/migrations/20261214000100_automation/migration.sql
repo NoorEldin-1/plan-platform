@@ -201,7 +201,7 @@ ALTER TABLE "workflow_versions"
   ADD CONSTRAINT "workflow_versions_version_positive" CHECK ("version" >= 1);
 ALTER TABLE "workflow_runs"
   ADD CONSTRAINT "workflow_runs_status_known" CHECK ("status" IN ('queued', 'running', 'succeeded', 'skipped', 'failed', 'blocked', 'cancelled')),
-  ADD CONSTRAINT "workflow_runs_trigger_type_known" CHECK ("trigger_type" IN ('event', 'schedule', 'at', 'webhook', 'replay')),
+  ADD CONSTRAINT "workflow_runs_trigger_type_known" CHECK ("trigger_type" IN ('event', 'schedule', 'at', 'webhook', 'replay', 'intake_capped')),
   ADD CONSTRAINT "workflow_runs_attempts_bounded" CHECK ("attempts" >= 0 AND "max_attempts" BETWEEN 1 AND 10 AND "attempts" <= "max_attempts"),
   ADD CONSTRAINT "workflow_runs_depth_nonneg" CHECK ("depth" >= 0);
 ALTER TABLE "workflow_actions"
@@ -287,9 +287,12 @@ GRANT INSERT ("organization_id", "workflow_id", "workflow_version_id", "run_as_m
 -- Domain-event intake: a run per enabled event workflow, recorded in the transaction that wrote the outbox event.
 -- An event written by an automation carries the run's correlation id: the new run records its parent, the chain of
 -- workflows above it and its depth, and the executor refuses loops and over-deep chains.
--- Intake volume cap: a workflow records at most 60 runs per minute from events (twice the execution rate limit of
--- 30 / minute, ENGINE_LIMITS.maxIntakePerMinute). A burst beyond that (a bulk update of thousands of tasks) is not
--- recorded at all, so it can neither flood the run table nor drown real failures in the failed-run queue.
+-- Intake volume cap: a workflow records about 60 runs per minute from events (twice the execution rate limit of
+-- 30 / minute, ENGINE_LIMITS.maxIntakePerMinute; a soft bound, concurrent transactions are not serialized). A burst
+-- beyond that (a bulk update of thousands of tasks) is not recorded as runs, so it can neither flood the run table nor
+-- drown real failures in the failed-run queue. It is never silent: the dropped runs are counted on ONE marker run per
+-- workflow and minute (plan_automation_intake_capped), blocked INTAKE_CAPPED in the failed-run queue, and the
+-- executor reports them as plan_automation_runs_total{status="intake_capped"}.
 -- The function reads and writes ONLY rows of the event's own organization (policy automation_intake, keyed on the
 -- event's organization id, open only while the function runs).
 -- ---------------------------------------------------------------------------------------------------------------
@@ -302,6 +305,37 @@ CREATE POLICY automation_intake ON "workflow_runs"
   TO plan_migrator
   USING ("organization_id"::text = current_setting('app.automation_intake', true))
   WITH CHECK ("organization_id"::text = current_setting('app.automation_intake', true));
+
+-- The marker of runs dropped by the intake cap: one run per workflow and minute (trigger key intake_capped:<minute>),
+-- queued so the runner settles it as blocked INTAKE_CAPPED and reports the newly dropped count ("unreported").
+-- Invoker rights: called by the intake trigger (its policy) and by the API's webhook intake (tenant context).
+CREATE FUNCTION "plan_automation_intake_capped"(
+  p_org uuid, p_workflow uuid, p_version uuid, p_run_as uuid, p_event_type text, p_now timestamptz)
+  RETURNS void
+  LANGUAGE sql
+  SET search_path = public, pg_temp
+AS $$
+  INSERT INTO public."workflow_runs" (
+    "organization_id", "workflow_id", "workflow_version_id", "run_as_membership_id", "trigger_type", "trigger_key",
+    "trigger_event_type", "trigger_snapshot", "status", "next_attempt_at")
+  VALUES (
+    p_org, p_workflow, p_version, p_run_as, 'intake_capped',
+    'intake_capped:' || to_char(date_trunc('minute', p_now AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI"Z"'),
+    p_event_type,
+    jsonb_build_object('eventType', p_event_type, 'dropped', 1, 'unreported', 1,
+                       'window', to_char(date_trunc('minute', p_now AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI"Z"')),
+    'queued', p_now)
+  ON CONFLICT ("workflow_id", "trigger_key") DO UPDATE SET
+    "trigger_snapshot" = "workflow_runs"."trigger_snapshot"
+      || jsonb_build_object(
+           'dropped', COALESCE(("workflow_runs"."trigger_snapshot" ->> 'dropped')::int, 0) + 1,
+           'unreported', COALESCE(("workflow_runs"."trigger_snapshot" ->> 'unreported')::int, 0) + 1),
+    "status" = 'queued',
+    "lease_until" = NULL,
+    "next_attempt_at" = p_now;
+$$;
+REVOKE ALL ON FUNCTION "plan_automation_intake_capped"(uuid, uuid, uuid, uuid, text, timestamptz) FROM PUBLIC, plan_worker;
+GRANT EXECUTE ON FUNCTION "plan_automation_intake_capped"(uuid, uuid, uuid, uuid, text, timestamptz) TO plan_app;
 
 CREATE FUNCTION "plan_automation_event_intake"()
   RETURNS trigger
@@ -335,10 +369,15 @@ BEGIN
        WHERE f."organization_id" = NEW."organization_id" AND f."enabled" AND f."trigger_type" = 'event'
          AND f."trigger_event_type" = NEW."event_type"
     LOOP
-      CONTINUE WHEN (
+      IF (
         SELECT count(*) FROM public."workflow_runs" r
          WHERE r."workflow_id" = w."id" AND r."created_at" > now() - interval '1 minute'
-      ) >= 60;
+           AND r."trigger_type" <> 'intake_capped'
+      ) >= 60 THEN
+        PERFORM public."plan_automation_intake_capped"(
+          NEW."organization_id", w."id", w."current_version_id", w."run_as_membership_id", NEW."event_type", now());
+        CONTINUE;
+      END IF;
       INSERT INTO public."workflow_runs" (
         "organization_id", "workflow_id", "workflow_version_id", "run_as_membership_id", "trigger_type",
         "trigger_key", "trigger_event_id", "trigger_event_type", "trigger_snapshot", "trigger_correlation_id",
