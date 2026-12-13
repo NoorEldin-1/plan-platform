@@ -75,7 +75,7 @@ test.beforeAll(() => {
   const owner = membershipOf(OWNER);
   ids.project = psql(`
     INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status, visibility, created_by_membership_id)
-    SELECT organization_id, ${q('AU' + MARK)}, ${q('Automation E2E ' + MARK)}, id, '2026-01-01', '2027-06-30', 'active', 'org', id
+    SELECT organization_id, ${q('A' + MARK)}, ${q('Automation E2E ' + MARK)}, id, '2026-01-01', '2027-06-30', 'active', 'org', id
       FROM memberships WHERE id = ${q(owner)}
     RETURNING id`).split('\n')[0]!;
 });
