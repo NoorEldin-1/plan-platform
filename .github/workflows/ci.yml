@@ -440,7 +440,8 @@ jobs:
             found=1
             tag="plan-scan/$(echo "$dockerfile" | tr '/.' '--' | tr 'A-Z' 'a-z'):ci"
             echo "::group::build and scan $dockerfile"
-            docker build -f "$dockerfile" -t "$tag" .
+            # Built like its owner builds it: the Dockerfile's own directory is the context (e.g. infrastructure/backup).
+            docker build -f "$dockerfile" -t "$tag" "$(dirname "$dockerfile")"
             trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore "$tag"
             echo "::endgroup::"
           done < <(git ls-files '*Dockerfile*' | grep -v node_modules || true)
