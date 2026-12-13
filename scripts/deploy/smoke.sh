@@ -65,9 +65,8 @@ esac
 
 # 3. Security headers on the web host.
 headers=$("${CURL[@]}" -D - -o /dev/null "$WEB/login" | tr -d '\r' | tr '[:upper:]' '[:lower:]' || true)
-for h in 'strict-transport-security: max-age=31536000'; do
-  if printf '%s\n' "$headers" | grep -q "^$h"; then pass "header $h"; else fail "missing header $h"; fi
-done
+# HSTS is the proxy's; every other security header belongs to the apps (task 4.8a).
+if printf '%s\n' "$headers" | grep -q '^strict-transport-security: max-age=31536000'; then pass "header HSTS"; else fail "missing HSTS"; fi
 if printf '%s\n' "$headers" | grep -q '^x-powered-by:'; then fail "x-powered-by leaks"; else pass "no x-powered-by"; fi
 
 # 4. Internal surfaces stay internal: /metrics and readiness details are never served publicly; no dev tools.
