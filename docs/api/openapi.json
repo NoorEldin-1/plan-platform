@@ -131,6 +131,9 @@
       "name": "sprints"
     },
     {
+      "name": "support-access"
+    },
+    {
       "name": "tasks"
     },
     {
@@ -20745,6 +20748,313 @@
                 "additionalProperties": false
               },
               "x-zod-schema": "updateSprintBody"
+            }
+          }
+        }
+      }
+    },
+    "/support-access/active": {
+      "get": {
+        "operationId": "get_support_access_active",
+        "summary": "active",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/support-access/grants/{id}/approve": {
+      "post": {
+        "operationId": "post_support_access_grants_id_approve",
+        "summary": "approve",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "support_access.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 72
+                  },
+                  "scope": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z]+(_[a-z]+)*\\.[a-z_]+$"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "approveSupportRequestBody"
+            }
+          }
+        }
+      }
+    },
+    "/support-access/grants/{id}/deny": {
+      "post": {
+        "operationId": "post_support_access_grants_id_deny",
+        "summary": "deny",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "support_access.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/support-access/grants/{id}/revoke": {
+      "post": {
+        "operationId": "post_support_access_grants_id_revoke",
+        "summary": "revoke",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "support_access.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/support-access/grants": {
+      "get": {
+        "operationId": "get_support_access_grants",
+        "summary": "list",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "support_access.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/support-access/requests": {
+      "post": {
+        "operationId": "post_support_access_requests",
+        "summary": "request",
+        "tags": [
+          "support-access"
+        ],
+        "x-source": "apps/api/src/modules/support-access/support-access.controller.ts",
+        "x-access": "identity",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "scope": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z]+(_[a-z]+)*\\.[a-z_]+$"
+                    }
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 72
+                  }
+                },
+                "required": [
+                  "organizationId",
+                  "reason",
+                  "scope",
+                  "hours"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "createSupportRequestBody"
             }
           }
         }

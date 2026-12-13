@@ -1651,6 +1651,28 @@ erDiagram
   }
 ```
 
+## Support access (4.8a)
+
+```mermaid
+erDiagram
+  support_access_grants {
+    uuid id PK
+    uuid organization_id
+    uuid requested_by_user_id
+    text reason
+    int requested_hours
+    text status
+    uuid decided_by_user_id "nullable"
+    timestamptz decided_at "nullable"
+    timestamptz expires_at "nullable"
+    uuid ended_by_user_id "nullable"
+    timestamptz ended_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

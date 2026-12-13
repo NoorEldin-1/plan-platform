@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -35,6 +36,7 @@ export class ReportsController {
   }
 
   @Post('exports')
+  @RateLimit('export')
   @HttpCode(202)
   @RequireAnyScope('report.export')
   createExport(
@@ -57,6 +59,7 @@ export class ReportsController {
   }
 
   @Get('exports/:id/download')
+  @RateLimit('export')
   @RequireAnyScope('report.export')
   download(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
     return this.reports.download(actor, id);

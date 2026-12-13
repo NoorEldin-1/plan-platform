@@ -2679,3 +2679,31 @@ model AutomationDestination {
   @@unique([organizationId, id])
   @@map("automation_destinations")
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Support-access grants (task 4.8a): explicit, time-limited, scoped, audited operator access to one organization
+// ---------------------------------------------------------------------------------------------------------------
+
+model SupportAccessGrant {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  requestedByUserId String    @map("requested_by_user_id") @db.Uuid
+  reason            String
+  requestedScope    String[]  @map("requested_scope")
+  requestedHours    Int       @map("requested_hours") @db.SmallInt
+  /// requested | active | denied | revoked | expired
+  status            String    @default("requested")
+  scope             String[]  @default([])
+  decidedByUserId   String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(3)
+  expiresAt         DateTime? @map("expires_at") @db.Timestamptz(3)
+  endedByUserId     String?   @map("ended_by_user_id") @db.Uuid
+  endedAt           DateTime? @map("ended_at") @db.Timestamptz(3)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt(sort: Desc)], map: "support_access_grants_org_created_idx")
+  @@map("support_access_grants")
+}
