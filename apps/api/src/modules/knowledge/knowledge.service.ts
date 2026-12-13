@@ -20,6 +20,7 @@ import {
   unprocessable,
 } from '../organizations/errors.js';
 import { canSeeDocument, type DocumentStatus } from './knowledge.access.js';
+import { KnowledgeSearchBackend } from './knowledge.search.js';
 import type {
   CreateDocumentBody,
   CreateFolderBody,
@@ -105,7 +106,10 @@ export interface SearchHitDto {
  */
 @Injectable()
 export class KnowledgeService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly searchBackend: KnowledgeSearchBackend,
+  ) {}
 
   private run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
@@ -722,25 +726,28 @@ export class KnowledgeService {
   // ---- search ------------------------------------------------------------------------------------
 
   /**
-   * Postgres full-text search over titles and bodies. The permission filter is part of the query, so non-readable
-   * rows never leave the database; each hit is then re-checked with the per-record rule before it is returned.
+   * Search over titles and bodies through the search adapter (PostgreSQL full-text by default, Meilisearch when the
+   * tenant's flag is on). The tenant and permission filters are mandatory adapter arguments, so non-readable rows
+   * never come back as candidates; each candidate is then re-checked against the live per-record rule and the
+   * database row, so a stale index can never leak a title.
    */
   async search(actor: Actor, q: SearchQuery): Promise<{ items: SearchHitDto[] }> {
+    const useMeili = await this.searchBackend.useMeilisearch(actor.organizationId);
     return this.run(actor, async (tx) => {
-      const visibility = this.visibilitySql(actor, 'd');
-      if (!visibility) return { items: [] };
-      const hits = await tx.$queryRaw<{ id: string; rank: number; snippet: string }[]>(Prisma.sql`
-        SELECT d."id"::text AS id,
-               ts_rank_cd(d."search_vector", query)::float8 AS rank,
-               ts_headline('simple'::regconfig, d."body_text", query,
-                 'MaxFragments=1, MaxWords=24, MinWords=6, StartSel=<<, StopSel=>>') AS snippet
-        FROM "knowledge_documents" d, websearch_to_tsquery('simple'::regconfig, ${q.q}) query
-        WHERE d."organization_id" = ${actor.organizationId}::uuid
-          AND d."search_vector" @@ query
-          AND ${visibility}
-          ${q.kind ? Prisma.sql`AND d."kind" = ${q.kind}` : Prisma.empty}
-        ORDER BY rank DESC, d."id"
-        LIMIT ${q.limit}`);
+      const read = visibleDepartments(actor.principal, ['knowledge.read']);
+      if (read !== 'all' && read.departmentIds.length === 0) return { items: [] };
+      const manage = visibleDepartments(actor.principal, ['knowledge.manage']);
+      const hits = await this.searchBackend.candidates(
+        tx,
+        {
+          organizationId: actor.organizationId,
+          visibility: { membershipId: actor.membershipId, read, manage },
+          q: q.q,
+          limit: q.limit,
+          ...(q.kind ? { kind: q.kind } : {}),
+        },
+        useMeili,
+      );
       if (!hits.length) return { items: [] };
       const rows = await tx.knowledgeDocument.findMany({
         where: { organizationId: actor.organizationId, id: { in: hits.map((h) => h.id) } },

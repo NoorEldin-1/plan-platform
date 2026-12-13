@@ -15,6 +15,7 @@ import {
   loadUploadPolicy,
 } from '@plan/storage';
 import { getMetrics } from '@plan/observability';
+import { MeilisearchAdapter, loadMeilisearchConfig, type SearchAdapter } from '@plan/search';
 import type { Redis } from 'ioredis';
 import { type WorkerConfig } from './config.js';
 import {
@@ -31,6 +32,7 @@ import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { AutomationTimersJob } from './automation/index.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
+import { createSearchIndexHandler } from './search/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
   MetricsPuller,
@@ -79,6 +81,8 @@ export interface RuntimeDeps {
   files?: Omit<FileScanHandlerDeps, 'db' | 'logger'>;
   /** Social publishing (token keys + provider adapters). Absent: scheduled posts are not sent by this worker. */
   publishing?: PublishingConfig;
+  /** Optional Meilisearch index writer (MEILISEARCH_URL). Absent: search events have no consumer. */
+  search?: SearchAdapter;
   /** Injected for tests; otherwise created from the config. */
   db?: PrismaClient;
   connection?: Redis;
@@ -104,7 +108,9 @@ export function loadProductionDeps(
         }
       : undefined;
   const publishing = loadPublishingConfig(env);
+  const meili = loadMeilisearchConfig(env);
   return {
+    ...(meili ? { search: new MeilisearchAdapter({ url: meili.url, apiKey: meili.apiKey }) } : {}),
     transport,
     invitationConfig,
     ...(files ? { files } : {}),
@@ -158,6 +164,15 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       }),
     )
     .register(createApprovalRetractionHandler({ db, logger }));
+  if (deps.search)
+    registry.register(
+      createSearchIndexHandler({
+        db,
+        adapter: deps.search,
+        flags: createWorkerFeatureFlags(db),
+        logger,
+      }),
+    );
   if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
   // Report exports are written to the same object store as attachments. Without one the request is still accepted by
   // the API (503) or, for events already queued, retried until the store is configured.

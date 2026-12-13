@@ -39,6 +39,7 @@
     "@plan/observability": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/reports": "workspace:^",
+    "@plan/search": "workspace:^",
     "@plan/social-connectors": "workspace:^",
     "@plan/storage": "workspace:^",
     "@plan/types": "workspace:^",
