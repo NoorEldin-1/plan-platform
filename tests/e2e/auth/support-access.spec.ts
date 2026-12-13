@@ -264,10 +264,12 @@ test('approving without a second factor redirects to the MFA step-up, which asks
       ),
     ).toBe('0');
 
-    await page.getByTestId('mfa-setup').click();
-    await page.waitForURL(
+    // The authorize request carries the action; Keycloak then redirects to its required-action screen.
+    const authorize = page.waitForRequest(
       /\/realms\/plan\/protocol\/openid-connect\/auth\?.*kc_action=CONFIGURE_TOTP/,
     );
+    await page.getByTestId('mfa-setup').click();
+    await authorize;
     // Keycloak's authenticator registration screen (TOTP secret + code field).
     await expect(page.locator('#totp')).toBeVisible();
   } finally {

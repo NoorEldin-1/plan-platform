@@ -425,7 +425,10 @@ describe('MFA policy', () => {
   it('a marked route is privileged only while its key is in MFA_PRIVILEGED_PERMISSIONS', () => {
     const guard = new MfaGuard(
       new Reflector(),
-      loadMfaConfig({ MFA_ENFORCEMENT: 'enforce', MFA_PRIVILEGED_PERMISSIONS: 'support_access.manage' }),
+      loadMfaConfig({
+        MFA_ENFORCEMENT: 'enforce',
+        MFA_PRIVILEGED_PERMISSIONS: 'support_access.manage',
+      }),
     );
     const marked = () => undefined;
     Reflect.defineMetadata(REQUIRE_MFA_KEY, 'audit.export', marked);
