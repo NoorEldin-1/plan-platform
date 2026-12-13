@@ -267,6 +267,17 @@
     gap: 6px;
     align-items: center;
   }
+  /* on a phone the three decision buttons would take the whole row and squeeze the title to zero width */
+  @media (max-width: 640px) {
+    .ap-row {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block-end: 10px;
+    }
+    .ap-row-act {
+      flex-wrap: wrap;
+      padding-inline-start: 10px;
+    }
+  }
   .ap-preview {
     padding: 20px;
     display: flex;
