@@ -89,6 +89,24 @@ describe('integration readiness', () => {
     expect(ownerOf({}, 'email')).toBeNull();
   });
 
+  it('returns no host names, only whether TLS is on', () => {
+    const out = JSON.stringify(
+      buildIntegrationStatus(
+        {
+          SMTP_HOST: 'mailpit',
+          MEILISEARCH_URL: 'https://meili.corp.internal',
+          S3_ENDPOINT: 'http://seaweedfs:8333',
+          S3_BUCKET: 'b',
+          S3_ACCESS_KEY: 'a',
+          S3_SECRET_KEY: 's',
+        },
+        [],
+      ),
+    );
+    for (const h of ['mailpit', 'meili.corp.internal', 'seaweedfs']) expect(out).not.toContain(h);
+    expect(byId({ MEILISEARCH_URL: 'https://m.example.com' }).search?.details.tls).toBe(true);
+  });
+
   it('host helpers', () => {
     expect(bareHost('https://u:p@Host.Example.com:8080/x')).toBe('host.example.com');
     expect(bareHost('')).toBeNull();

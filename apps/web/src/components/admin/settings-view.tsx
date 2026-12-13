@@ -18,6 +18,7 @@ import type {
   TenantSettings,
 } from '../../lib/api/admin';
 import { parseBudget } from '../../lib/api/admin';
+import { useFormat } from '../../lib/use-format';
 import { useOrgActions } from '../organization/use-org-actions';
 
 /** Message keys cannot contain dots: `ai.external_providers` is `ai_external_providers`. */
@@ -178,6 +179,7 @@ export function AiPolicyCard({
   usage: AiUsageSummary | null;
 }) {
   const t = useTranslations('adminSettings.ai');
+  const f = useFormat();
   const { exec } = useOrgActions();
   const p = state.policy;
   const [providers, setProviders] = useState<string[]>(p.allowedProviders);
@@ -260,11 +262,11 @@ export function AiPolicyCard({
         {usage ? (
           <p className="muted" data-testid="ai-usage">
             {t('usage', {
-              tokens: usage.tokensUsed.toLocaleString('en-US'),
+              tokens: f.num(usage.tokensUsed),
               budget:
                 usage.monthlyTokenBudget === null
                   ? t('unlimited')
-                  : usage.monthlyTokenBudget.toLocaleString('en-US'),
+                  : f.num(usage.monthlyTokenBudget),
             })}
           </p>
         ) : null}
@@ -389,6 +391,7 @@ export function AiPolicyCard({
               <Button
                 size="sm"
                 variant="ghost"
+                aria-label={t('removePatternNamed', { name: pt.name.trim() || String(i + 1) })}
                 onClick={() => setPatterns(patterns.filter((_, j) => j !== i))}
               >
                 {t('removePattern')}

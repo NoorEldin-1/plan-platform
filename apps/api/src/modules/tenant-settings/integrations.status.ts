@@ -2,8 +2,8 @@ import { FEATURE_FLAG_KEYS } from '@plan/types';
 
 /**
  * Read-only readiness of the platform integrations (task 4.6b). A pure function of the process environment, so it
- * is unit-testable and can never leak a secret by accident: only booleans, counts, enumerations and bare host
- * names are ever copied into the answer (never a URL, key, token, password, path or any credential).
+ * is unit-testable and can never leak a secret by accident: only booleans, counts and enumerations
+ * are ever copied (never a host name either: it would expose platform topology to tenants) into the answer (never a URL, key, token, password, path or any credential).
  */
 export const INTEGRATION_IDS = [
   'email',
@@ -63,6 +63,11 @@ export function bareHost(raw: string | undefined): string | null {
   }
 }
 
+/** Whether a configured endpoint uses TLS (the scheme only; the address itself is never returned). */
+export function isTls(raw: string | undefined): boolean {
+  return /^https:\/\//i.test(raw?.trim() ?? '');
+}
+
 /** Local doubles: loopback, `.local`/`.internal`, and bare compose service names (a host without a dot). */
 export function isLocalHost(host: string | null): boolean {
   if (!host) return false;
@@ -89,7 +94,6 @@ function email(env: Env): Pick<IntegrationStatusDto, 'state' | 'details'> {
     state: isLocalHost(host) ? 'test_mode' : 'configured',
     details: {
       transport: 'smtp',
-      host,
       authenticated: set(env, 'SMTP_USER') && set(env, 'SMTP_PASSWORD'),
       secure: env.SMTP_SECURE === 'true',
       senderSet: set(env, 'EMAIL_FROM'),
@@ -148,7 +152,7 @@ function search(
   return {
     state: host ? (isLocalHost(host) ? 'test_mode' : 'configured') : 'not_configured',
     details: {
-      host,
+      tls: isTls(env.MEILISEARCH_URL),
       apiKeySet: set(env, 'MEILISEARCH_API_KEY'),
       flagEnabled: features['search.meilisearch'] === true,
     },
@@ -179,7 +183,7 @@ function storage(env: Env): Pick<IntegrationStatusDto, 'state' | 'details'> {
   return {
     state: !complete ? 'not_configured' : isLocalHost(host) ? 'test_mode' : 'configured',
     details: {
-      host,
+      tls: isTls(env.S3_ENDPOINT),
       bucketSet: set(env, 'S3_BUCKET'),
       credentialsSet: set(env, 'S3_ACCESS_KEY') && set(env, 'S3_SECRET_KEY'),
     },

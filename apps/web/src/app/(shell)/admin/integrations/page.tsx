@@ -16,23 +16,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AdminIntegrationsPage() {
   const [t, session] = await Promise.all([getTranslations('adminIntegrations'), getSession()]);
-  const head = <PageHead title={t('title')} sub={t('sub')} />;
-  if (!hasPermission(session.permissions, 'integration.manage'))
-    return (
-      <>
-        {head}
-        <NoAccess />
-      </>
-    );
+  const frame = (body: React.ReactNode) => (
+    <div className="hm-pg mw-area">
+      <PageHead title={t('title')} sub={t('sub')} />
+      <AdminTabs granted={session.permissions} />
+      {body}
+    </div>
+  );
+  if (!hasPermission(session.permissions, 'integration.manage')) return frame(<NoAccess />);
   const status = await load(async () => (await getAdminApi()).getIntegrations());
   if (status.kind !== 'ok')
-    return (
-      <>
-        {head}
-        <AdminTabs />
-        {status.kind === 'noAccess' ? <NoAccess /> : <LoadFailed />}
-      </>
-    );
+    return frame(status.kind === 'noAccess' ? <NoAccess /> : <LoadFailed />);
   const automationOn = status.data.features.automation === true;
   // The parts behind other permissions or features degrade to a note instead of failing the page.
   const [hooks, destinations, providers, accounts] = await Promise.all([
@@ -43,20 +37,16 @@ export default async function AdminIntegrationsPage() {
   ]);
   const ok = <T,>(r: { kind: string; data?: T } | null): T | null =>
     r && r.kind === 'ok' ? (r.data as T) : null;
-  return (
-    <div className="hm-pg mw-area">
-      {head}
-      <AdminTabs />
-      <IntegrationsView
-        data={{
-          items: status.data.items,
-          automationOn,
-          hooks: ok(hooks),
-          destinations: ok(destinations),
-          providers: ok(providers),
-          accounts: ok(accounts),
-        }}
-      />
-    </div>
+  return frame(
+    <IntegrationsView
+      data={{
+        items: status.data.items,
+        automationOn,
+        hooks: ok(hooks),
+        destinations: ok(destinations),
+        providers: ok(providers),
+        accounts: ok(accounts),
+      }}
+    />,
   );
 }

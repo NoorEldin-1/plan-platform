@@ -83,8 +83,63 @@ async function session(
   return { context, page };
 }
 
-test.beforeEach(() => resetState());
-test.afterAll(() => resetState());
+const INTEGRATIONS_ROLE = 'e2e_integrations_only';
+function removeIntegrationsRole(): void {
+  const org = orgId();
+  psql(
+    `DELETE FROM membership_role_grants WHERE organization_id = '${org}' AND role_id IN (SELECT id FROM roles WHERE organization_id = '${org}' AND key = '${INTEGRATIONS_ROLE}')`,
+  );
+  psql(`DELETE FROM roles WHERE organization_id = '${org}' AND key = '${INTEGRATIONS_ROLE}'`);
+}
+function grantIntegrationsRole(): void {
+  const org = orgId();
+  removeIntegrationsRole();
+  psql(
+    `INSERT INTO roles (organization_id, key, name) VALUES ('${org}', '${INTEGRATIONS_ROLE}', 'Integrations only')`,
+  );
+  psql(
+    `INSERT INTO role_permissions (organization_id, role_id, permission_id) SELECT '${org}', r.id, p.id FROM roles r, permissions p WHERE r.organization_id = '${org}' AND r.key = '${INTEGRATIONS_ROLE}' AND p.key = 'integration.manage'`,
+  );
+  psql(
+    `INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type) SELECT '${org}', m.id, r.id, 'organization' FROM memberships m JOIN users u ON u.id = m.user_id, roles r WHERE lower(u.email) = lower('${MEMBER}') AND m.organization_id = '${org}' AND r.organization_id = '${org}' AND r.key = '${INTEGRATIONS_ROLE}'`,
+  );
+}
+
+test.beforeEach(() => {
+  resetState();
+  removeIntegrationsRole();
+});
+test.afterAll(() => {
+  resetState();
+  removeIntegrationsRole();
+});
+
+test('a user with only integration.manage reaches the integrations page through the Admin entry', async ({
+  browser,
+}) => {
+  grantIntegrationsRole();
+  const { context, page } = await session(browser, { email: MEMBER });
+  try {
+    await page.goto('/dashboard');
+    await ready(page);
+    const admin = page.locator('nav.sidebar [data-nav="admin"]');
+    await expect(admin).toBeVisible();
+    await expect(admin).toHaveAttribute('href', '/admin/integrations');
+    await admin.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
+    await expect(page.getByTestId('state-email')).toBeVisible();
+    // Only the integrations tab exists for this user, and the settings page is no-access.
+    const tabs = page.getByRole('navigation', { name: 'Administration sections' });
+    await expect(tabs.getByRole('link', { name: 'Integrations' })).toBeVisible();
+    await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+    await page.goto('/admin/settings');
+    await ready(page);
+    await expect(page.getByRole('heading', { name: "You don't have access" }).last()).toBeVisible();
+    await expect(tabs.getByRole('link', { name: 'Integrations' })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 test('toggling a feature flag asks to confirm and changes the sidebar', async ({ browser }) => {
   const { context, page } = await session(browser);
@@ -181,6 +236,8 @@ test('integrations show test mode labels, owners and the capability matrix witho
     // The stack runs local doubles for mail, storage and social providers.
     for (const id of ['email', 'storage', 'social'])
       await expect(page.getByTestId(`state-${id}`)).toHaveText('Test mode');
+    // No host names or addresses of the platform are shown.
+    await expect(page.getByTestId('integration-storage')).not.toContainText('localhost');
     await expect(page.getByTestId('integration-email').getByText('Not assigned')).toBeVisible();
     await expect(
       page.getByTestId('capability-matrix').getByText('Not verified').first(),
@@ -205,6 +262,7 @@ test('an employee gets the no-access state and no admin entry', async ({ browser
       ).toBeVisible();
     }
     await expect(page.locator('nav.sidebar [data-nav="admin"]')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Administration sections' })).toHaveCount(0);
   } finally {
     await context.close();
   }

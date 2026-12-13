@@ -32,7 +32,7 @@ function Details({ item }: { item: IntegrationStatus }) {
       {rows.map(([k, v]) => (
         <div key={k} className="row" style={{ gap: 8 }}>
           <dt className="muted">{t.has(`detail.${k}`) ? t(`detail.${k}`) : k}</dt>
-          <dd style={{ margin: 0 }}>
+          <dd style={{ margin: 0 }} {...(typeof v === 'boolean' ? {} : { dir: 'ltr' })}>
             {typeof v === 'boolean' ? (v ? t('yes') : t('no')) : String(v)}
           </dd>
         </div>
@@ -133,7 +133,11 @@ export function IntegrationsView({ data }: { data: IntegrationsPageData }) {
           <p className="muted">{t('social.noAccess')}</p>
         ) : (
           <div className="col" style={{ gap: 12 }}>
-            <p className="muted">{t('social.accounts', { count: data.accounts?.length ?? 0 })}</p>
+            <p className="muted">
+              {data.accounts === null
+                ? t('social.accountsUnavailable')
+                : t('social.accounts', { count: data.accounts.length })}
+            </p>
             <div
               style={{ overflowX: 'auto' }}
               tabIndex={0}
@@ -152,11 +156,15 @@ export function IntegrationsView({ data }: { data: IntegrationsPageData }) {
                 <tbody>
                   {data.providers.map((p) => {
                     const states = p.accountTypes.flatMap((a) => Object.values(a.capabilities));
-                    const worst = states.includes('not_verified')
-                      ? 'not_verified'
-                      : states.includes('unsupported') && !states.includes('verified')
-                        ? 'unsupported'
-                        : 'verified';
+                    const count = (x: string) => states.filter((v) => v === x).length;
+                    const worst =
+                      count('verified') === 0
+                        ? count('not_verified') > 0
+                          ? 'not_verified'
+                          : 'unsupported'
+                        : count('not_verified') === 0 && count('unsupported') === 0
+                          ? 'verified'
+                          : 'partial';
                     return (
                       <tr key={p.provider} data-provider={p.provider}>
                         <th scope="row">{p.provider}</th>
@@ -170,7 +178,9 @@ export function IntegrationsView({ data }: { data: IntegrationsPageData }) {
                           </Badge>
                         </td>
                         <td>
-                          <Badge tone={capabilityTone(worst)}>{t(`capability.${worst}`)}</Badge>
+                          <Badge tone={worst === 'partial' ? 'amber' : capabilityTone(worst)}>
+                            {t(`capability.${worst}`)}
+                          </Badge>
                         </td>
                       </tr>
                     );

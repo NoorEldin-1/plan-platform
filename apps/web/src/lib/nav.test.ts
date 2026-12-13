@@ -130,3 +130,14 @@ describe('feature flagged nav (task 4.6a)', () => {
     ]);
   });
 });
+
+describe('admin entry target (task 4.6b)', () => {
+  it('links to the first admin page the user may open', () => {
+    const href = (g: string[]) =>
+      visibleNav(NAV_ITEMS, g, false).find((i) => i.id === 'admin')?.href;
+    expect(href(['settings.manage'])).toBe('/admin/settings');
+    expect(href(['ai.manage_policy'])).toBe('/admin/settings');
+    expect(href(['integration.manage'])).toBe('/admin/integrations');
+    expect(href(['*'])).toBe('/admin/settings');
+  });
+});

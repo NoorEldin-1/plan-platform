@@ -25,6 +25,15 @@ const SECRET_ENV = {
   S3_SECRET_KEY: 'SECRET-s3-key-4711',
   METRICS_TOKEN: 'SECRET-metrics-token-4711',
   ALERT_ROUTE_WEBHOOK_URL: 'https://alerts.example/hook/SECRET-route-4711',
+  MEILISEARCH_URL: 'https://user:SECRET-meili-userinfo-4711@meili.internal-dns.example',
+  MEILISEARCH_API_KEY: 'SECRET-meili-key-4711',
+  S3_ENDPOINT: 'https://s3.internal-dns.example',
+  S3_BUCKET: 'b',
+  S3_ACCESS_KEY: 'SECRET-s3-access-4711',
+  BACKUP_DESTINATION: '/mnt/SECRET-backup-path-4711',
+  SOCIAL_TOKEN_ENCRYPTION_KEYS: 'SECRET-social-keys-4711',
+  SOCIAL_X_CLIENT_ID: 'SECRET-x-id-4711',
+  SOCIAL_X_CLIENT_SECRET: 'SECRET-x-secret-4711',
   INTEGRATION_OWNER_EMAIL: 'Dana Operations',
 };
 const saved: Record<string, string | undefined> = {};
@@ -84,6 +93,9 @@ describe('GET /settings/integrations', () => {
       expect(res.text).not.toContain(v);
     }
     expect(res.text).not.toContain('SECRET');
+    // Host names are platform topology: never returned.
+    for (const h of ['smtp.integration-test.example', 'internal-dns.example'])
+      expect(res.text).not.toContain(h);
   });
 
   it('webhooks follow this organization feature flag', async () => {

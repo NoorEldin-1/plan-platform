@@ -4304,7 +4304,8 @@
       "save": "Save policy",
       "saved": "AI policy saved",
       "kindLocal": "local",
-      "kindExternal": "external"
+      "kindExternal": "external",
+      "removePatternNamed": "Remove pattern {name}"
     }
   },
   "adminIntegrations": {
@@ -4345,7 +4346,6 @@
     "detail": {
       "transport": "Transport",
       "from": "Sender set",
-      "host": "Host",
       "authenticated": "Authenticated",
       "secure": "Secure",
       "senderSet": "Sender set",
@@ -4367,7 +4367,8 @@
       "tracingExporterSet": "Tracing exporter set",
       "destination": "Destination",
       "scheduleSet": "Schedule set",
-      "maxAgeHours": "Maximum age (hours)"
+      "maxAgeHours": "Maximum age (hours)",
+      "tls": "TLS"
     },
     "webhooks": {
       "title": "Webhooks",
@@ -4391,12 +4392,14 @@
       "caption": "Social providers and capability state",
       "provider": "Provider",
       "availability": "Availability",
-      "capabilities": "Capabilities"
+      "capabilities": "Capabilities",
+      "accountsUnavailable": "Account count unavailable."
     },
     "capability": {
       "verified": "Verified",
       "not_verified": "Not verified",
-      "unsupported": "Unsupported"
+      "unsupported": "Unsupported",
+      "partial": "Partial"
     }
   }
 }

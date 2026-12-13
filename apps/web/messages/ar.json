@@ -4304,7 +4304,8 @@
       "save": "حفظ السياسة",
       "saved": "تم حفظ سياسة الذكاء الاصطناعي",
       "kindLocal": "محلي",
-      "kindExternal": "خارجي"
+      "kindExternal": "خارجي",
+      "removePatternNamed": "إزالة النمط {name}"
     }
   },
   "adminIntegrations": {
@@ -4345,7 +4346,6 @@
     "detail": {
       "transport": "النقل",
       "from": "المرسل محدد",
-      "host": "المضيف",
       "authenticated": "موثّق",
       "secure": "آمن",
       "senderSet": "المرسل محدد",
@@ -4367,7 +4367,8 @@
       "tracingExporterSet": "مصدّر التتبع محدد",
       "destination": "الوجهة",
       "scheduleSet": "الجدول محدد",
-      "maxAgeHours": "أقصى عمر (ساعات)"
+      "maxAgeHours": "أقصى عمر (ساعات)",
+      "tls": "تشفير TLS"
     },
     "webhooks": {
       "title": "خطافات الويب",
@@ -4391,12 +4392,14 @@
       "caption": "مزودو التواصل وحالة القدرات",
       "provider": "المزود",
       "availability": "التوفر",
-      "capabilities": "القدرات"
+      "capabilities": "القدرات",
+      "accountsUnavailable": "عدد الحسابات غير متاح."
     },
     "capability": {
       "verified": "موثّق",
       "not_verified": "غير موثّق",
-      "unsupported": "غير مدعوم"
+      "unsupported": "غير مدعوم",
+      "partial": "جزئي"
     }
   }
 }
