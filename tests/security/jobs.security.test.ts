@@ -5,6 +5,7 @@ import {
   type EmailMessage,
   type EmailTransport,
 } from '@plan/notifications';
+import type { SearchAdapter, SearchDocument } from '@plan/search';
 import { createObjectStore, loadUploadPolicy } from '@plan/storage';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -76,6 +77,7 @@ beforeAll(async () => {
         policy: loadUploadPolicy({}),
       },
       ...(publishing ? { publishing } : {}),
+      search: recordingSearch,
     },
   );
 });
@@ -93,7 +95,34 @@ const id = (t: string): string => {
 };
 const ownerA = () => w.fx.orgA.users.owner;
 
-async function outboxEvent(orgId: string, eventType: string, payload: unknown): Promise<string> {
+/** Search index writer (Meilisearch in production) that records which tenant and which documents it was handed. */
+const searchCalls: { op: string; org: string; ids: string[] }[] = [];
+const rec =
+  (op: string) =>
+  async (org: string, items: readonly (SearchDocument | string)[] = []): Promise<void> => {
+    searchCalls.push({ op, org, ids: items.map((d) => (typeof d === 'string' ? d : d.id)) });
+  };
+const recordingSearch: SearchAdapter = {
+  name: 'meilisearch',
+  isReady: async () => true,
+  markReady: async (org) => void searchCalls.push({ op: 'markReady', org, ids: [] }),
+  markNotReady: async (org) => void searchCalls.push({ op: 'markNotReady', org, ids: [] }),
+  ensureIndex: async (org) => {
+    searchCalls.push({ op: 'ensureIndex', org, ids: [] });
+    return { created: false };
+  },
+  index: rec('index'),
+  delete: rec('delete'),
+  reconcile: rec('reconcile'),
+  query: async () => [],
+};
+
+async function outboxEvent(
+  orgId: string,
+  eventType: string,
+  payload: unknown,
+  resourceId?: string,
+): Promise<string> {
   const actor = orgId === A ? w.fx.orgA.users.owner.id : w.fx.orgB.users.owner.id;
   const row = await withTenant(
     orgId,
@@ -105,6 +134,7 @@ async function outboxEvent(orgId: string, eventType: string, payload: unknown): 
           eventType,
           payload: payload as object,
           correlationId: 'sec-probe',
+          ...(resourceId ? { resourceId } : {}),
         },
       }),
     { db: w.appDb },
@@ -150,7 +180,12 @@ describe.each(Object.entries(OUTBOX_EVENTS))('outbox job %s', (eventType, spec) 
   it("Org B's own event naming Org A's ids changes nothing of Org A and reaches nobody of Org A", async () => {
     const before = await tenantDigest(w, A);
     const sent = mail.length;
-    const eventId = await outboxEvent(B, eventType, spec.foreignPayload(foreign()));
+    const eventId = await outboxEvent(
+      B,
+      eventType,
+      spec.foreignPayload(foreign()),
+      spec.resourceTable ? id(spec.resourceTable) : undefined,
+    );
     await processor()({ eventId, organizationId: B, eventType, attempt: 1 }).catch(() => 'failed');
     expect(changedTables(before, await tenantDigest(w, A))).toEqual([]);
     const toA = mail.slice(sent).filter((m) => JSON.stringify(m.to).includes(ownerA().email));
@@ -161,6 +196,26 @@ describe.each(Object.entries(OUTBOX_EVENTS))('outbox job %s', (eventType, spec) 
       [B, ownerA().id],
     );
     expect(stored).toEqual([]);
+  });
+});
+
+describe('search index (fed by the replays above)', () => {
+  it('was only ever addressed for Org B, and was never handed an Org A document', async () => {
+    expect(searchCalls.length, 'the search handler never ran').toBeGreaterThan(0);
+    expect(searchCalls.filter((c) => c.org !== B)).toEqual([]);
+    const aDocs = new Set(
+      (
+        await suQuery<{ id: string }>(
+          w,
+          `SELECT id::text AS id FROM knowledge_documents WHERE organization_id = $1`,
+          [A],
+        )
+      ).map((r) => r.id),
+    );
+    // A delete of a missing id from Org B's own index is harmless; an index/reconcile with A's doc is a leak.
+    expect(searchCalls.filter((c) => c.op !== 'delete' && c.ids.some((i) => aDocs.has(i)))).toEqual(
+      [],
+    );
   });
 });
 
