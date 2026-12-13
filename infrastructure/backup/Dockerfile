@@ -4,6 +4,11 @@
 FROM postgres:16-alpine
 
 RUN apk add --no-cache bash coreutils findutils tar age gnupg aws-cli util-linux-misc diffutils
+# The base image ships gosu (a Go binary, flagged by the image scan) only for its own server entrypoint, which this
+# image never runs (ENTRYPOINT is reset below; the drills pass --user). Both are removed; anything that must drop
+# privileges uses setpriv from util-linux-misc: setpriv --reuid=postgres --regid=postgres --init-groups <cmd>.
+RUN rm -f /usr/local/bin/gosu /usr/local/bin/docker-entrypoint.sh /docker-entrypoint.sh \
+  && command -v setpriv >/dev/null
 
 COPY lib.sh backup.sh restore.sh /opt/plan-backup/
 RUN chmod 755 /opt/plan-backup/backup.sh /opt/plan-backup/restore.sh
