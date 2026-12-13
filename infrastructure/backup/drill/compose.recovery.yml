@@ -1,0 +1,28 @@
+# Recovery drill overlay for infrastructure/docker-compose.dev.yml (CI job `recovery`, tests/recovery/drill.mjs).
+# Keycloak keeps its state in a PostgreSQL database (as in production) instead of the dev H2 file, so the identity
+# backup is a pg_dump like the application database. DEV-ONLY credentials.
+services:
+  keycloak-db-init:
+    image: postgres:16
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres_dev
+      PGDATABASE: plan
+    volumes:
+      - ./backup/drill/keycloak-db.sh:/keycloak-db.sh:ro # relative to infrastructure/ (the first compose file)
+    entrypoint: ['/bin/sh', '/keycloak-db.sh']
+
+  keycloak:
+    depends_on:
+      keycloak-db-init:
+        condition: service_completed_successfully
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_dev

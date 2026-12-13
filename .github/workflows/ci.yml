@@ -354,9 +354,55 @@ jobs:
         run: |
           node infrastructure/monitoring/scripts/lint-dashboards.mjs
 
+  # Task 4.11: backup and recovery drills on the runner (never on a real server). Builds the backup image, unit-tests
+  # the scripts (encryption round trips, wrong key, retention, metric) on the runner and inside the image, then runs
+  # the full disaster drill (backup, destroy volumes, restore, pending jobs complete exactly once) and the upgrade
+  # drill (a dump from the previous release restores and migrates to head). See infrastructure/backup/README.md.
+  recovery:
+    name: Backup and recovery drill
+    needs: [changes, build]
+    if: needs.changes.outputs.e2e_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the upgrade drill checks out the previous release tag
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: recovery
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+      - run: pnpm --filter @plan/database exec prisma generate
+      - name: Script tools (age) and shellcheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq age shellcheck
+          shellcheck -S warning -x infrastructure/backup/*.sh infrastructure/backup/drill/*.sh tests/recovery/*.sh
+      - name: Build the backup image
+        run: docker build -t plan-backup:ci infrastructure/backup
+      - name: Script unit tests (runner)
+        run: bash tests/recovery/scripts.test.sh
+      - name: Script unit tests (backup image)
+        run: |
+          docker run --rm -v "$PWD/tests/recovery:/tests:ro" plan-backup:ci bash /tests/scripts.test.sh /opt/plan-backup
+      - name: Pull the stack images
+        run: docker compose -f infrastructure/docker-compose.dev.yml -f infrastructure/backup/drill/compose.recovery.yml pull --quiet
+      - name: Disaster drill (backup, destroy, restore, pending jobs exactly once)
+        run: node tests/recovery/drill.mjs
+      - name: Upgrade drill (previous release dump to head)
+        run: node tests/recovery/upgrade-drill.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: recovery-logs
+          path: test-results/recovery/
+          if-no-files-found: ignore
+          retention-days: 7
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -405,7 +451,7 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5
