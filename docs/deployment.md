@@ -33,7 +33,7 @@ Set `PLAN_PROXY_MODE=edge` in the deployment file. `scripts/deploy/lib.sh` then 
 OpenLiteSpeed setup (done by the operator; nothing here touches a server):
 1. Create one virtual host per name (`PLAN_DOMAIN`, `AUTH_DOMAIN`, `FILES_DOMAIN`), or one with all three as aliases, with the TLS certificate and "Force HTTPS" or a rewrite to https.
 2. Add an External App of type "Web Server": address `127.0.0.1:8090` (`EDGE_PORT`), keep-alive on, max connections around 100, and initial/retry timeouts of 60 s. Use 3600 s for the realtime websocket.
-3. Add a Context `/` of type "Proxy" to that External App on each virtual host. Enable WebSocket proxying for `/realtime/` (OpenLiteSpeed proxies websockets on a proxy context with `Upgrade` headers; on older versions add a "WebSocket Proxy" entry for URI `/realtime/` to `127.0.0.1:8090`).
+3. Add a Context `/` of type "Proxy" to that External App on each virtual host. The proxy context already passes websocket upgrades for `/realtime/`. Do **not** add a "WebSocket Proxy" entry for `/realtime/`: it answers 404 to every plain request under that path, which breaks `/realtime/ticket` (a web route) and the socket's polling transport.
 4. Make OpenLiteSpeed pass the original `Host` header (default for proxy contexts) and append the visitor to `X-Forwarded-For` (default). Do not strip it.
 5. Add the header `Strict-Transport-Security: max-age=31536000; includeSubDomains` on the virtual hosts.
 6. Raise the request body limit on `FILES_DOMAIN` to at least `UPLOAD_PROXY_MAX_BODY`.
