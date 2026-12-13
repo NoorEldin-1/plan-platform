@@ -1019,6 +1019,39 @@
     "deliveryWhen": "Last attempt"
   },
   "approvals": {
+    "content": {
+      "pageTitle": "Content approval",
+      "pageSub": "Review exactly what was submitted, then decide.",
+      "inboxKind": "Content",
+      "inboxMeta": "{brand} · version {n, number} · {channels, plural, one {# channel} other {# channels}}",
+      "openPreview": "Open the exact-version preview",
+      "openRecord": "Approval record",
+      "version": "Version {n, number}",
+      "frozenBy": "Submitted by",
+      "frozenAt": "Frozen on",
+      "hash": "Content fingerprint",
+      "verified": "Matches the frozen version",
+      "unverified": "This version no longer matches the fingerprint it was frozen with. Do not approve it; tell an administrator.",
+      "stale": "This content was changed after this version was submitted. You are looking at the frozen version that was submitted for review, not the current draft.",
+      "postTitle": "Post",
+      "baseCaption": "Caption",
+      "noCopy": "No text",
+      "channels": "{count, plural, one {# channel} other {# channels}}",
+      "noMedia": "No media on this channel.",
+      "mediaOf": "Media of {name}",
+      "assetVersion": "asset version {n, number}",
+      "kind": {
+        "image": "Image",
+        "video": "Video",
+        "document": "Document"
+      },
+      "size": "{kb} KB",
+      "checksum": "SHA-256",
+      "open": "Open",
+      "openFile": "Open file {name}",
+      "openFailed": "The file could not be opened. It may still be scanning or you may not have access.",
+      "viewOnly": "You can view this request but you are not asked to decide it."
+    },
     "sectionNav": "Approvals sections",
     "tabs": {
       "inbox": "Inbox",
@@ -1254,8 +1287,11 @@
         "person": "A specific person",
         "role": "Anyone with a role",
         "reporting_line": "Submitter's manager chain",
-        "department_manager": "Department manager"
+        "department_manager": "Department manager",
+        "request_list": "Members listed by the request"
       },
+      "approverField": "Request data field",
+      "approverFieldHint": "The resource module (for example content approvals) writes the member ids into this field when the request is submitted.",
       "approverPerson": "Person",
       "approverRole": "Role",
       "approverLevel": "Levels up",

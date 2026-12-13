@@ -40,7 +40,13 @@ export type ApproverSpec =
   | { type: 'role'; roleKey: string }
   /** `level` 1 = the submitter's direct manager, 2 = that manager's manager, ... */
   | { type: 'reporting_line'; level: number }
-  | { type: 'department_manager' };
+  | { type: 'department_manager' }
+  /**
+   * An explicit list of members the resource module put into the request data under `field` (an array of
+   * membership ids). The resource module owns who is on the list; the engine only keeps the ACTIVE ones.
+   * Used by content approvals for brand and client approvers.
+   */
+  | { type: 'request_list'; field: string };
 
 export type ExceptionOwnerSpec = Extract<ApproverSpec, { type: 'person' | 'role' }>;
 

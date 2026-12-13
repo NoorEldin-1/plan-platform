@@ -6,6 +6,7 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { notFound, staleVersion } from '../organizations/errors.js';
 import { ContentAccess } from './content.access.js';
+import { MediaReadGrants } from './media.read-grants.js';
 import { assetArchived, mediaKindMismatch } from './content.errors.js';
 import type { AssetListQuery, CreateAssetBody, UpdateAssetBody } from './content.schemas.js';
 import { kindOfMime } from './content.validation.js';
@@ -58,7 +59,10 @@ const LIST_LIMIT = 200;
  */
 @Injectable()
 export class MediaService {
-  constructor(private readonly access: ContentAccess) {}
+  constructor(
+    private readonly access: ContentAccess,
+    private readonly readGrants: MediaReadGrants,
+  ) {}
 
   private async versionsOf(
     tx: Tx,
@@ -210,8 +214,15 @@ export class MediaService {
   // ---- files module integration ---------------------------------------------------------------------
 
   /** Reading files of an asset follows the asset's brand visibility (+ `social.read`). */
-  async authorizeFileRead(tx: Tx, actor: Actor, assetId: string): Promise<void> {
-    await this.loadReadable(tx, actor, assetId);
+  async authorizeFileRead(tx: Tx, actor: Actor, assetId: string, fileId?: string): Promise<void> {
+    try {
+      await this.loadReadable(tx, actor, assetId);
+    } catch (e) {
+      // an approver of a frozen version may open that version's exact files without seeing the brand; listing an
+      // asset (no file) is never granted
+      if (fileId && (await this.readGrants.allows(tx, actor, assetId, fileId))) return;
+      throw e;
+    }
   }
 
   /** Uploading a new version needs `social.create_content`, brand visibility and an active asset. */

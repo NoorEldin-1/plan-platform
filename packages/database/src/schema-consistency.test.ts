@@ -118,6 +118,8 @@ describe('schema/migration consistency', () => {
         'holidays',
         'leave_entries',
         'allocations',
+        'content_approval_settings',
+        'content_approval_files',
         'users',
         'workspaces',
       ].sort(),

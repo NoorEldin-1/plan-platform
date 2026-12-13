@@ -4934,6 +4934,243 @@
         }
       }
     },
+    "/content/approvals/{requestId}/preview": {
+      "get": {
+        "operationId": "get_content_approvals_requestId_preview",
+        "summary": "preview",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "approval.read",
+          "approval.decide",
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/content/approvals/summaries": {
+      "get": {
+        "operationId": "get_content_approvals_summaries",
+        "summary": "summaries",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "approval.read",
+          "approval.decide",
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "requestIds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/content/brands/{brandId}/approval-settings": {
+      "get": {
+        "operationId": "get_content_brands_brandId_approval_settings",
+        "summary": "getSettings",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "name": "brandId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_content_brands_brandId_approval_settings",
+        "summary": "putSettings",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.manage_brand"
+        ],
+        "parameters": [
+          {
+            "name": "brandId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "templateKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "brandApprovalRequired": {
+                    "type": "boolean"
+                  },
+                  "brandApproverMembershipIds": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
+                  },
+                  "clientApprovalRequired": {
+                    "type": "boolean"
+                  },
+                  "clientRecipientIds": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
+                  }
+                },
+                "required": [
+                  "templateKey",
+                  "brandApprovalRequired",
+                  "clientApprovalRequired"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "putApprovalSettingsBody"
+            }
+          }
+        }
+      }
+    },
     "/content/ideas/{id}/convert": {
       "post": {
         "operationId": "post_content_ideas_id_convert",
@@ -6130,6 +6367,48 @@
               },
               "x-zod-schema": "updatePostBody"
             }
+          }
+        }
+      }
+    },
+    "/content/posts/{postId}/approvals": {
+      "get": {
+        "operationId": "get_content_posts_postId_approvals",
+        "summary": "forPost",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read"
+        ],
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

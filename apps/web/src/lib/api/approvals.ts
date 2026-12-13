@@ -12,7 +12,8 @@ export type ApproverSpec =
   | { type: 'person'; membershipId: string }
   | { type: 'role'; roleKey: string }
   | { type: 'reporting_line'; level: number }
-  | { type: 'department_manager' };
+  | { type: 'department_manager' }
+  | { type: 'request_list'; field: string };
 export type ExceptionOwnerSpec =
   { type: 'person'; membershipId: string } | { type: 'role'; roleKey: string };
 

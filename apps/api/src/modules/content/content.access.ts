@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
+import { flushAfterCommit } from '../../database/after-commit.js';
 import { DB } from '../../database/database.module.js';
 import { BrandsService } from '../brands/brands.service.js';
 import type { Actor } from '../organizations/actor.js';
@@ -19,8 +20,19 @@ export class ContentAccess {
     readonly brands: BrandsService,
   ) {}
 
-  run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
+  async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    let last: Tx | undefined;
+    const result = await withTenant(
+      actor.organizationId,
+      actor.userId,
+      (tx) => {
+        last = tx;
+        return fn(tx);
+      },
+      { db: this.db },
+    );
+    await flushAfterCommit(last); // approver notifications of a submission: only a committed transaction gets here
+    return result;
   }
 
   canWrite(actor: Actor): boolean {

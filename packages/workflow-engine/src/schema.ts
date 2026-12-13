@@ -15,12 +15,17 @@ const reportingLineSpec = z.strictObject({
   level: z.number().int().min(1).max(10),
 });
 const departmentManagerSpec = z.strictObject({ type: z.literal('department_manager') });
+const requestListSpec = z.strictObject({
+  type: z.literal('request_list'),
+  field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/, 'must be a plain data field name'),
+});
 
 export const approverSpecSchema = z.discriminatedUnion('type', [
   personSpec,
   roleSpec,
   reportingLineSpec,
   departmentManagerSpec,
+  requestListSpec,
 ]);
 export const exceptionOwnerSchema = z.discriminatedUnion('type', [personSpec, roleSpec]);
 

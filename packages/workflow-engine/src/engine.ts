@@ -2,7 +2,7 @@ import { evaluateCondition, isStepRequired } from './conditions.js';
 import { findEffectiveDelegation } from './delegation.js';
 import { EngineError, ENGINE_ERROR } from './errors.js';
 import { evaluateGroup, groupMembers } from './group.js';
-import { resolveApproverSpec, scopeFromData } from './resolve.js';
+import { excludedFromData, resolveApproverSpec, scopeFromData } from './resolve.js';
 import type {
   ApproverSource,
   ApproverState,
@@ -168,8 +168,17 @@ export class ApprovalEngine {
     data: Record<string, unknown>,
   ): Promise<string[]> {
     if (!submitter) return [];
-    const ids = await resolveApproverSpec(spec, submitter, this.directory, scopeFromData(data));
-    return blockSubmitter ? ids.filter((id) => id !== submitter.id) : ids;
+    const ids = await resolveApproverSpec(
+      spec,
+      submitter,
+      this.directory,
+      scopeFromData(data),
+      data,
+    );
+    const excluded = excludedFromData(data);
+    return (blockSubmitter ? ids.filter((id) => id !== submitter.id) : ids).filter(
+      (id) => !excluded.has(id),
+    );
   }
 
   private async activate(
@@ -181,6 +190,7 @@ export class ApprovalEngine {
     effects: EngineEffect[],
   ): Promise<void> {
     const sod = state.definition.separationOfDuties;
+    const excluded = excludedFromData(state.data);
     const approvers = new Map<string, ApproverState>();
     const add = (id: string, source: ApproverSource): void => {
       if (!approvers.has(id))
@@ -190,9 +200,17 @@ export class ApprovalEngine {
     const unresolvedSpecs: number[] = [];
     for (const [i, spec] of stepDef.approvers.entries()) {
       const ids = submitter
-        ? await resolveApproverSpec(spec, submitter, this.directory, scopeFromData(state.data))
+        ? await resolveApproverSpec(
+            spec,
+            submitter,
+            this.directory,
+            scopeFromData(state.data),
+            state.data,
+          )
         : [];
-      const eligible = sod && submitter ? ids.filter((id) => id !== submitter.id) : ids;
+      const eligible = (sod && submitter ? ids.filter((id) => id !== submitter.id) : ids).filter(
+        (id) => !excluded.has(id),
+      );
       if (eligible.length === 0) unresolvedSpecs.push(i);
       for (const id of eligible) add(id, 'resolved');
     }
@@ -323,6 +341,15 @@ export class ApprovalEngine {
       throw new EngineError(
         ENGINE_ERROR.SELF_APPROVAL,
         'The submitter cannot decide their own request',
+      );
+    }
+    // Members the resource module excluded (the author of the content) can never decide it either, directly or
+    // as the delegate of someone else, whatever the template says.
+    const excluded = excludedFromData(current.data);
+    if (excluded.has(input.actorId) || excluded.has(approverId)) {
+      throw new EngineError(
+        ENGINE_ERROR.SELF_APPROVAL,
+        'The author of the resource cannot decide its approval',
       );
     }
 

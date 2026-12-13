@@ -161,6 +161,15 @@ function ApproverRow({
           />
         </Field>
       ) : null}
+      {approver.type === 'request_list' ? (
+        <Field label={t('approverField')} hint={t('approverFieldHint')}>
+          <Input
+            value={approver.field}
+            invalid={invalid}
+            onChange={(e) => onChange({ ...approver, field: e.target.value })}
+          />
+        </Field>
+      ) : null}
       {approver.type === 'department_manager' ? (
         <p className="muted ap-p" style={{ alignSelf: 'center' }}>
           {t('approverManagerHint')}

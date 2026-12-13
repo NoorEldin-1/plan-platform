@@ -15,8 +15,11 @@ import { ProjectsService } from '../projects/projects.service.js';
 export interface FileTargetAuthorizer {
   /** Stored in `files.resource_type`: lowercase letters and `_` only. */
   readonly resourceType: string;
-  /** May the actor see files attached to this resource (list, metadata, download)? */
-  authorizeRead(tx: Tx, actor: Actor, resourceId: string): Promise<void>;
+  /**
+   * May the actor see files attached to this resource (list, metadata, download)? `fileId` is set when one
+   * specific file is being read, so an authorizer can grant access to exact files only.
+   */
+  authorizeRead(tx: Tx, actor: Actor, resourceId: string, fileId?: string): Promise<void>;
   /** May the actor attach a new file (or a new version) to this resource? */
   authorizeUpload(tx: Tx, actor: Actor, resourceId: string): Promise<void>;
 }
