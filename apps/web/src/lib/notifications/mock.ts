@@ -18,9 +18,26 @@ const DEFAULTS: Record<string, { in_app: boolean; email: boolean }> = {
   system: { in_app: true, email: true },
 };
 
-const at = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const at = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * MIN).toISOString();
 
-const seedItems = (): NotificationItem[] => [
+// Day grouping (model.ts dayGroup) uses UTC calendar days, so seeds are anchored to the current UTC day
+// instead of a plain "N minutes ago", which would cross midnight and flip the heading.
+const startOfDay = (): number => Math.floor(Date.now() / DAY) * DAY;
+
+/** `minutesAgo` today, shrunk proportionally (order kept) so it never crosses the UTC midnight. */
+const todayAt = (minutesAgo: number): number => {
+  const elapsed = Date.now() - startOfDay();
+  const spread = 90 * MIN;
+  const ago = Math.min(minutesAgo * MIN, Math.floor((elapsed * minutesAgo * MIN) / spread));
+  return Date.now() - ago;
+};
+
+/** A fixed hour of yesterday (UTC), whatever time it is now. */
+const yesterdayAt = (hour: number): number => startOfDay() - DAY + hour * 60 * MIN;
+
+export const seedItems = (): NotificationItem[] => [
   mk(
     '1',
     'deadline.due_today',
@@ -28,7 +45,7 @@ const seedItems = (): NotificationItem[] => [
     'WEB-107 is due today',
     'المهمة WEB-107 موعدها اليوم',
     '/tasks/t107',
-    30,
+    todayAt(30),
     false,
   ),
   mk(
@@ -38,7 +55,7 @@ const seedItems = (): NotificationItem[] => [
     'Layla commented on "Barista tips reel"',
     'علّقت ليلى على "ريلز نصائح الباريستا"',
     '/studio/content/c2',
-    90,
+    todayAt(90),
     false,
   ),
   mk(
@@ -48,7 +65,7 @@ const seedItems = (): NotificationItem[] => [
     'New sign-in from Chrome on Windows (Cairo)',
     'تسجيل دخول جديد من Chrome على Windows (القاهرة)',
     '/account/security',
-    60 * 30,
+    yesterdayAt(12),
     true,
   ),
   mk(
@@ -58,7 +75,7 @@ const seedItems = (): NotificationItem[] => [
     'Ahmed accepted your invitation',
     'قبل أحمد دعوتك',
     '/organization/members',
-    60 * 32,
+    yesterdayAt(10),
     true,
   ),
   mk(
@@ -68,7 +85,7 @@ const seedItems = (): NotificationItem[] => [
     'Your weekly report is ready',
     'تقريرك الأسبوعي جاهز',
     '/reports',
-    60 * 24 * 5,
+    Date.now() - 5 * DAY,
     true,
   ),
 ];
@@ -80,7 +97,7 @@ function mk(
   en: string,
   ar: string,
   link: string,
-  minutesAgo: number,
+  createdMs: number,
   read: boolean,
 ): NotificationItem {
   return {
@@ -93,8 +110,8 @@ function mk(
     resourceType: null,
     resourceId: null,
     data: {},
-    createdAt: at(minutesAgo),
-    readAt: read ? at(minutesAgo - 1) : null,
+    createdAt: new Date(createdMs).toISOString(),
+    readAt: read ? new Date(createdMs + MIN).toISOString() : null,
   };
 }
 
