@@ -11,5 +11,6 @@ export * from './memory-store.js';
 export {
   MOCK_EMBEDDING_DIMENSION,
   mockEmbedding,
+  mockArgsFor,
   assertMockAllowed,
 } from '../mock-server/mock-llm.js';

@@ -58,6 +58,16 @@ describe('goals and knowledge nav (task 3.13)', () => {
   });
 });
 
+describe('AI nav (task 4.4)', () => {
+  it('needs ai.use (and the ai flag), not just project.read', () => {
+    const only = (permission: string) =>
+      visibleNav(NAV_ITEMS, [permission], false, ['ai']).map((i) => i.id);
+    expect(only('project.read')).not.toContain('ai');
+    expect(only('ai.use')).toContain('ai');
+    expect(visibleNav(NAV_ITEMS, ['ai.use'], false, []).map((i) => i.id)).not.toContain('ai');
+  });
+});
+
 describe('activeNavId / placeholders', () => {
   it('matches the section of a nested path', () => {
     expect(activeNavId(NAV_ITEMS, '/dashboard')).toBe('home');

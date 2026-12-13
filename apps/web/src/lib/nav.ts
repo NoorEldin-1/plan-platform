@@ -141,7 +141,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/ai',
     group: 'insight',
     order: 74,
-    permission: 'project.read',
+    permission: 'ai.use',
     feature: 'ai',
   },
   {

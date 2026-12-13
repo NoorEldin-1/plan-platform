@@ -12,7 +12,7 @@ const PROD_BASE_URL = process.env.E2E_PROD_BASE_URL;
 
 // Specs in auth/, acceptance/, invitations/, admin/ and automation/ need the real stack (API + Keycloak): anything
 // placed under tests/e2e/admin/ or tests/e2e/automation/ is stack-only, so mock-only specs must live elsewhere.
-const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin|automation)[\\/]/;
+const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin|automation|ai)[\\/]/;
 const PROD_ONLY = /dev-tools-prod\.spec\.ts$/;
 
 /**

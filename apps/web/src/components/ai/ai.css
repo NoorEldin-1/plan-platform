@@ -1,0 +1,108 @@
+/* AI assistant workspace (task 4.4). Logical properties only: the layout mirrors in RTL. */
+@layer components {
+  .ai-layout {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: minmax(280px, 420px) 1fr;
+    align-items: start;
+  }
+  .ai-form {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+  .ai-textarea {
+    min-block-size: 96px;
+    resize: vertical;
+  }
+  .ai-hint {
+    margin-block: 4px 0;
+    font-size: 13px;
+  }
+  .ai-results {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .ai-answer > .card {
+    padding: 16px;
+  }
+  .ai-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ai-list {
+    margin: 0;
+    padding-inline-start: 20px;
+    display: grid;
+    gap: 6px;
+  }
+  .ai-banner {
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--amber);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+  }
+  .ai-error {
+    color: var(--red);
+    margin: 0;
+  }
+  .ai-proposal-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ai-diff {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .ai-diff li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    padding-block: 6px;
+    padding-inline: 8px;
+    border-radius: 6px;
+    background: var(--green-bg);
+  }
+  .ai-diff li > :not(.ai-diff-mark) {
+    grid-column: 2;
+  }
+  .ai-diff-mark {
+    font-family: monospace;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .ai-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ai-table-wrap {
+    overflow-x: auto;
+  }
+  .ai-table {
+    border-collapse: collapse;
+    inline-size: 100%;
+    font-size: 13px;
+  }
+  .ai-table th,
+  .ai-table td {
+    text-align: start;
+    padding-block: 6px;
+    padding-inline: 8px;
+    border-block-end: 1px solid var(--line);
+  }
+  @media (max-width: 860px) {
+    .ai-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+}

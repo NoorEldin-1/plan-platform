@@ -137,3 +137,23 @@ Production identity activation adds MFA for privileged actions:
 3. Live check: an owner without OTP is sent to `/mfa-required`, configures OTP, and the privileged action then succeeds.
 
 Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, set `TRUSTED_PROXY_HOPS` and `VALKEY_URL` for the web app (production refuses to start without them), and assign `plan-owner`, `plan-admin` or `plan-finance` in Keycloak to the people who must use a second factor. Existing owner roles receive `support_access.manage` in migration 20261214000600.
+
+## AI features (task 4.4)
+
+The assistant (`/ai`, API `/api/v1/ai/assist/*` and `/api/v1/ai/proposals/*`) uses only the AI gateway above: no extra
+configuration. It is behind the `ai` feature flag and the `ai.use` permission.
+
+- **Typed tools, allowlist.** Each use-case offers the model exactly one tool (JSON schema generated from zod). Calls
+  to any other tool are rejected, audited (`ai.tool_rejected`) and never executed. Invalid output is `502 AI_OUTPUT_INVALID`.
+- **Proposals.** Planning, decomposition, risks and content drafts return a proposal (`ai_proposals`: exact payload +
+  SHA-256 hash + resource versions, 30 minute expiry). Applying is a separate call by the same person that must send the
+  reviewed payload and hash (`422 AI_PROPOSAL_TAMPERED`), within the expiry (`409 AI_PROPOSAL_EXPIRED`), with the
+  resources unchanged (`409 AI_PROPOSAL_STALE`); it executes through the task, risk and content services with the
+  caller's permissions. Content is only ever created as a draft.
+- **Retrieval.** The worker marks changed documents, tasks and projects in `ai_index_queue` (it never reads their text
+  or calls a model). The API embeds queued sources through the gateway when a knowledge question is asked (budget,
+  redaction and audit apply), searches `embeddings` (pgvector, cosine) inside the organization, and re-checks every hit
+  with the caller's current permissions before it reaches the model or the caller. Retrieved text is quoted as data.
+- **Report questions** go through the report service only; the model chooses a registered report type, never SQL.
+- **Activation with a real provider:** configure the gateway (above); nothing else changes. Sources that existed before
+  the feature was enabled are indexed the next time they change.

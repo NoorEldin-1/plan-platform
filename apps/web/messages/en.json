@@ -4791,5 +4791,93 @@
       "setUp": "Set up a second factor",
       "hint": "You will return to the page you came from."
     }
+  },
+  "ai": {
+    "title": "PLAN AI",
+    "sub": "Ask for a plan, subtasks, risks, a summary, a draft or an answer. Nothing changes until you approve it.",
+    "askHeading": "Ask the assistant",
+    "fields": {
+      "capability": "What do you need?",
+      "project": "Project",
+      "projectOptional": "Project (optional)",
+      "chooseProject": "Choose a project",
+      "task": "Task to break down",
+      "noTasks": "This project has no tasks yet",
+      "brand": "Brand",
+      "notes": "Meeting notes (paste the text)",
+      "prompt": "Instructions",
+      "question": "Your question"
+    },
+    "capabilities": {
+      "planning": "Plan a project",
+      "decomposition": "Break a task into subtasks",
+      "risks": "Identify risks",
+      "summary": "Summarize meeting notes or activity",
+      "content_draft": "Draft content",
+      "workload": "Suggest workload balance",
+      "report_query": "Ask a report question",
+      "knowledge": "Ask the knowledge base"
+    },
+    "hints": {
+      "planning": "Proposes tasks for the project. You review them before anything is created.",
+      "decomposition": "Proposes subtasks for the chosen task.",
+      "risks": "Proposes risks for the project register.",
+      "summary": "Summarizes text you paste (no audio), or the recent activity of a project.",
+      "content_draft": "Drafts a post. It is saved as a draft only, never published.",
+      "workload": "Suggests how to balance open tasks between people.",
+      "report_query": "Picks the report that answers your question and runs it with your access.",
+      "knowledge": "Answers from documents, tasks and projects you can open, with sources."
+    },
+    "ask": "Ask",
+    "thinking": "The assistant is working on it…",
+    "disclaimer": "Answers are suggestions. Check them before you rely on them.",
+    "empty": "Choose what you need and ask. The answer appears here.",
+    "unavailableTitle": "The AI assistant is unavailable right now",
+    "unavailableText": "Everything else keeps working: you can create tasks, risks and content yourself as usual. Try the assistant again later.",
+    "continueWithoutAi": "Continue without AI",
+    "answerHeading": "Answer",
+    "sources": "Sources",
+    "sourceTypes": {
+      "knowledge_document": "Document",
+      "task": "Task",
+      "project": "Project"
+    },
+    "reportHeading": "Report: {type} ({count} rows)",
+    "reportEmpty": "The report has no rows for this period.",
+    "openReports": "Open reports",
+    "rejectedTools": "The assistant tried {count, plural, one {# action} other {# actions}} it is not allowed to take. They were ignored.",
+    "actions": {
+      "tasks_create": "Proposed tasks",
+      "risks_create": "Proposed risks",
+      "content_create_draft": "Proposed draft"
+    },
+    "status": {
+      "pending": "Waiting for you",
+      "applying": "Applying",
+      "applied": "Applied",
+      "rejected": "Rejected",
+      "failed": "Partly applied",
+      "expired": "Expired"
+    },
+    "reviewHint": "Review exactly what will be created. Approving applies these items as they are, with your permissions.",
+    "changes": "Changes",
+    "added": "Added",
+    "approve": "Approve and apply",
+    "reject": "Reject",
+    "applied": "Done: {count, plural, one {# item was} other {# items were}} created.",
+    "rejected": "Rejected. Nothing was changed.",
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "FORBIDDEN": "You do not have permission to do this here.",
+      "NOT_FOUND": "That item no longer exists or you cannot open it.",
+      "VALIDATION_FAILED": "Check the fields and try again.",
+      "AI_OUTPUT_INVALID": "The assistant's answer could not be used. Try again or rephrase.",
+      "AI_PROPOSAL_TAMPERED": "The proposal changed after you reviewed it. Ask again.",
+      "AI_PROPOSAL_STALE": "Something changed since this proposal was made. Ask again.",
+      "AI_PROPOSAL_EXPIRED": "This proposal has expired. Ask again.",
+      "AI_PROPOSAL_NOT_PENDING": "This proposal was already decided.",
+      "AI_PROPOSAL_PARTIALLY_APPLIED": "Only part of the proposal could be applied.",
+      "FEATURE_DISABLED": "The AI assistant is turned off for your organization."
+    }
   }
 }

@@ -221,6 +221,28 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     );
   });
 
+  it('AI features (4.4): proposals only change status; the worker only marks sources for re-indexing', async () => {
+    const { rows } = await su.query(
+      `SELECT c.table_name AS t, c.column_name AS col,
+              has_column_privilege('plan_app', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS app_u,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS worker_u
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.table_name IN ('ai_proposals', 'embeddings', 'ai_index_queue')`,
+    );
+    const cols = (table: string, key: 'app_u' | 'worker_u') =>
+      rows
+        .filter((r) => r.t === table && r[key])
+        .map((r) => r.col as string)
+        .sort();
+    // Payload, hash and resource versions are immutable to the API: only the decision is written.
+    expect(cols('ai_proposals', 'app_u')).toEqual(['decided_at', 'result', 'status']);
+    expect(cols('ai_proposals', 'worker_u')).toEqual([]);
+    expect(cols('embeddings', 'app_u')).toEqual([]);
+    expect(cols('embeddings', 'worker_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'app_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'worker_u')).toEqual(['enqueued_at']);
+  });
+
   it('ai_retention_scan: SELECT-only, plan_migrator-only, open only while the AI retention discovery function runs', async () => {
     const { rows } = await su.query(
       `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_retention_scan' ORDER BY tablename`,
@@ -605,6 +627,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: 'SI--',
       automation_destinations: 'SIU-',
       support_access_grants: 'SIU-',
+      ai_proposals: 'SI--',
+      embeddings: 'SI-D',
+      ai_index_queue: 'S--D',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -737,6 +762,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: '----',
       automation_destinations: '----',
       support_access_grants: '----',
+      ai_proposals: '----',
+      embeddings: '----',
+      ai_index_queue: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
