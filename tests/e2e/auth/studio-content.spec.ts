@@ -659,6 +659,8 @@ test.describe('Studio content with a real Keycloak session', () => {
     // keeping the edits applies them on top of the newer version
     await second.page.getByRole('button', { name: 'Keep my edits' }).click();
     await second.page.getByRole('button', { name: 'Save', exact: true }).click();
+    // the save is done only when its confirmation shows: reloading earlier would drop the unsent edit
+    await expect(second.page.getByText('Post saved')).toBeVisible();
     await expect(second.page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     // the Save button is also disabled while the save is still in flight: reload until the stored value shows
     await expect(async () => {

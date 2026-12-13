@@ -226,6 +226,10 @@ export class TenantSettingsService {
           resourceType: 'feature_flag',
           resourceId: null,
           summary: { requested: body.flags, effectiveChanges: changes },
+          // Consumers (e.g. the search backfill when `search.meilisearch` turns on) react to effective changes only.
+          ...(Object.keys(changes).length > 0
+            ? { eventType: 'tenant.feature_flags.updated', payload: { changes } }
+            : {}),
         });
       },
       { db: this.db },

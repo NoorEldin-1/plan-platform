@@ -19,6 +19,7 @@
     },
     "test:int": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["MEILISEARCH_URL", "MEILISEARCH_API_KEY"],
       "cache": false
     },
     "dev": {
