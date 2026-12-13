@@ -76,8 +76,10 @@ export class OrganizationInvitationsController {
     @Param('orgId') orgId: string,
     @Body() body: unknown,
   ): Promise<IssuedInvitationDto> {
+    const org = uuidParam(orgId);
+    this.invitations.assertMayInvite(actor, org);
     const input: CreateInvitationInput = parseWith(createInvitationSchema, body);
-    return this.invitations.create(actor, uuidParam(orgId), input);
+    return this.invitations.create(actor, org, input);
   }
 
   @Get()
@@ -86,8 +88,10 @@ export class OrganizationInvitationsController {
     @Param('orgId') orgId: string,
     @Query() query: unknown,
   ): Promise<{ items: InvitationDto[]; total: number }> {
+    const org = uuidParam(orgId);
+    this.invitations.assertMayInvite(actor, org);
     const input: ListInvitationsInput = parseWith(listInvitationsSchema, query);
-    return this.invitations.list(actor, uuidParam(orgId), input);
+    return this.invitations.list(actor, org, input);
   }
 
   @Post(':id/revoke')

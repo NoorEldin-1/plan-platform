@@ -173,6 +173,15 @@ export class InvitationsService {
   // Inviter side (organization scoped)
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * The cheap gate of the inviter routes, run BEFORE the request body is validated: another organization's id is
+   * 404 and a member who may invite nowhere is 403, whatever they sent (no validation answer to strangers).
+   */
+  assertMayInvite(actor: InviterActor, orgId: string): void {
+    this.assertOwnOrganization(actor, orgId);
+    this.visibleScopes(actor.principal);
+  }
+
   async create(
     actor: InviterActor,
     orgId: string,
