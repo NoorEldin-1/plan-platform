@@ -6,6 +6,7 @@ import {
   loadFeatureFlagCacheTtlMs,
   loadFeatureFlagDefaults,
 } from './feature-flags.service.js';
+import { IntegrationsController } from './integrations.controller.js';
 import { FeatureGuard } from './require-feature.js';
 import { TenantSettingsController } from './tenant-settings.controller.js';
 import { TenantSettingsService } from './tenant-settings.service.js';
@@ -16,7 +17,7 @@ import { TenantSettingsService } from './tenant-settings.service.js';
  */
 @Global()
 @Module({
-  controllers: [TenantSettingsController],
+  controllers: [TenantSettingsController, IntegrationsController],
   providers: [
     { provide: FEATURE_FLAG_DEFAULTS, useFactory: () => loadFeatureFlagDefaults() },
     { provide: FEATURE_FLAG_CACHE_TTL_MS, useFactory: () => loadFeatureFlagCacheTtlMs() },

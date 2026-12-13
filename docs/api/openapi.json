@@ -19650,6 +19650,39 @@
         }
       }
     },
+    "/settings/integrations": {
+      "get": {
+        "operationId": "get_settings_integrations",
+        "summary": "status",
+        "tags": [
+          "settings"
+        ],
+        "x-source": "apps/api/src/modules/tenant-settings/integrations.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "integration.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/settings": {
       "get": {
         "operationId": "get_settings",

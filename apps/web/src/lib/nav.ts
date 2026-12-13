@@ -160,7 +160,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/admin/settings',
     group: 'admin',
     order: 85,
-    permission: 'org.settings',
+    permission: ['settings.manage', 'ai.manage_policy', 'integration.manage'],
   },
   {
     id: 'audit',
@@ -211,7 +211,16 @@ export function visibleNav(
         hasPermission(granted, i.permission) &&
         (!i.feature || isFeatureOn(enabledFeatures, i.feature)),
     )
+    .map((i) => (i.id === 'admin' ? { ...i, href: adminHomeHref(granted) } : i))
     .sort((a, b) => a.order - b.order);
+}
+
+/** The first admin page the user may open: settings, then integrations (a role may hold only one of them). */
+export function adminHomeHref(granted: readonly string[]): string {
+  return hasPermission(granted, ['settings.manage', 'ai.manage_policy']) ||
+    !hasPermission(granted, 'integration.manage')
+    ? '/admin/settings'
+    : '/admin/integrations';
 }
 
 /** Active item = the one whose href section best matches the pathname (longest shared prefix). */

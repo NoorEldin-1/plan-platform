@@ -4210,5 +4210,196 @@
       "failed": "Failed",
       "cancelled": "Cancelled"
     }
+  },
+  "featureFlags": {
+    "automation": {
+      "label": "Automation",
+      "description": "Workflows, triggers, webhooks and the run log."
+    },
+    "ai": {
+      "label": "AI assistance",
+      "description": "AI features that use the local provider and the tenant AI policy."
+    },
+    "ai_external_providers": {
+      "label": "External AI providers",
+      "description": "Allow hosted AI providers. The AI policy must also allow them."
+    },
+    "search_meilisearch": {
+      "label": "Meilisearch search",
+      "description": "Use the Meilisearch index for search instead of the database."
+    },
+    "studio_inbox": {
+      "label": "Studio inbox",
+      "description": "The unified inbox for comments and messages in Studio."
+    }
+  },
+  "adminSettings": {
+    "title": "Settings",
+    "sub": "Organization settings, feature flags and the AI policy.",
+    "sectionNav": "Administration sections",
+    "tabs": {
+      "settings": "Settings",
+      "integrations": "Integrations"
+    },
+    "org": {
+      "title": "Organization settings",
+      "sub": "Defaults that apply to the whole organization.",
+      "supportEmail": "Support email",
+      "supportEmailHint": "Shown to people who need help. Leave empty for none.",
+      "emailInvalid": "Enter a valid email address.",
+      "digestHour": "Notification digest hour (0-23)",
+      "hourInvalid": "Enter a whole number from 0 to 23.",
+      "allowGuests": "Allow guest invitations",
+      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet.",
+      "save": "Save settings",
+      "saved": "Settings saved"
+    },
+    "flags": {
+      "title": "Feature flags",
+      "sub": "Switch features on or off for this organization. Turning one off hides it for everyone.",
+      "platformDefault": "Platform default",
+      "overridden": "Changed for this organization",
+      "reset": "Reset to default ({state})",
+      "on": "on",
+      "off": "off",
+      "confirmLabel": "Confirm",
+      "confirmOnTitle": "Turn on {name}?",
+      "confirmOffTitle": "Turn off {name}?",
+      "confirmResetTitle": "Reset {name} to the platform default?",
+      "confirmText": "The change applies to everyone in the organization.",
+      "confirmOffText": "It disappears from the navigation and its pages and API answer not found for everyone.",
+      "saved": "Feature flag updated"
+    },
+    "ai": {
+      "title": "AI policy",
+      "sub": "Which providers and models may be used, budgets, retention and redaction. You can prepare it while AI is switched off.",
+      "usage": "This month: {tokens} tokens used of {budget}.",
+      "unlimited": "unlimited",
+      "providers": "Providers and models",
+      "providersHint": "Nothing selected allows every local provider.",
+      "modelsHint": "Nothing selected allows every model of an allowed provider.",
+      "external": "Allow external providers",
+      "externalHint": "Hosted providers also need the External AI providers feature flag.",
+      "defaultProvider": "Default provider",
+      "defaultModel": "Default model",
+      "platformChoice": "Platform choice",
+      "tokenBudget": "Monthly token budget",
+      "costBudget": "Monthly cost budget (micro-units)",
+      "budgetHint": "Leave empty for unlimited.",
+      "budgetInvalid": "Enter a whole number or leave empty.",
+      "retention": "Keep prompts and outputs (days)",
+      "retentionHint": "0 never stores them. Audit metadata is always kept.",
+      "retentionInvalid": "Enter a whole number from 0 to 3650.",
+      "redaction": "Redaction",
+      "redactEmails": "Redact email addresses",
+      "redactPhones": "Redact phone numbers",
+      "redactTokens": "Redact tokens and keys",
+      "patternName": "Pattern name",
+      "patternRegex": "Pattern (regular expression)",
+      "addPattern": "Add custom pattern",
+      "removePattern": "Remove",
+      "patternsInvalid": "Each custom pattern needs a unique name and a valid expression.",
+      "defaultProviderInvalid": "The default provider must be one of the allowed providers.",
+      "failed": "The policy could not be saved. Check the values and try again.",
+      "save": "Save policy",
+      "saved": "AI policy saved",
+      "kindLocal": "local",
+      "kindExternal": "external",
+      "removePatternNamed": "Remove pattern {name}"
+    }
+  },
+  "adminIntegrations": {
+    "title": "Integrations",
+    "sub": "What is configured, what runs in test mode and who owns each integration.",
+    "secretsNote": "Secrets are never shown here. This page only reads configuration; nothing is verified against a live provider.",
+    "owner": "Owner",
+    "noOwner": "Not assigned",
+    "yes": "Yes",
+    "no": "No",
+    "testModeNote": "A local test double is in use, not a real provider.",
+    "state": {
+      "active": "Active",
+      "configured": "Configured",
+      "test_mode": "Test mode",
+      "not_configured": "Not configured"
+    },
+    "items": {
+      "email": "Email transport",
+      "social": "Social providers",
+      "ai_gateway": "AI gateway",
+      "search": "Search (Meilisearch)",
+      "webhooks": "Webhooks",
+      "storage": "Object storage",
+      "monitoring": "Monitoring and alerts",
+      "backup": "Backup"
+    },
+    "itemSub": {
+      "email": "Sends invitations and notifications.",
+      "social": "Token keys and provider apps.",
+      "ai_gateway": "Providers behind the AI policy.",
+      "search": "Search index service.",
+      "webhooks": "Inbound hooks and outbound destinations.",
+      "storage": "Files and attachments.",
+      "monitoring": "Metrics, tracing and alert routes.",
+      "backup": "Backup destination and schedule."
+    },
+    "detail": {
+      "transport": "Transport",
+      "from": "Sender set",
+      "authenticated": "Authenticated",
+      "secure": "Secure",
+      "senderSet": "Sender set",
+      "tokenKeysSet": "Token keys set",
+      "realProviders": "Real providers",
+      "providers": "Providers",
+      "mockProvider": "Mock provider",
+      "externalProvider": "External provider",
+      "localProvider": "Local provider",
+      "defaultProvider": "Default provider",
+      "apiKeySet": "API key set",
+      "flagEnabled": "Feature flag on",
+      "featureEnabled": "Feature on",
+      "ratePerMinute": "Rate limit per minute",
+      "bucketSet": "Bucket set",
+      "credentialsSet": "Credentials set",
+      "alertRoutes": "Alert routes",
+      "metricsTokenSet": "Metrics token set",
+      "tracingExporterSet": "Tracing exporter set",
+      "destination": "Destination",
+      "scheduleSet": "Schedule set",
+      "maxAgeHours": "Maximum age (hours)",
+      "tls": "TLS"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "sub": "Inbound hooks and approved outbound destinations from Automation.",
+      "featureOff": "Automation is switched off for this organization.",
+      "noAccess": "You do not have access to automation webhooks.",
+      "inbound": "Inbound hooks",
+      "outbound": "Outbound destinations",
+      "noHooks": "No inbound hooks yet.",
+      "noDestinations": "No outbound destinations yet.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "rotated": "Secret rotated {date}",
+      "neverRotated": "Secret never rotated"
+    },
+    "social": {
+      "title": "Social providers",
+      "sub": "Capability matrix per provider. Nothing counts as verified until a live check passes.",
+      "noAccess": "You do not have access to social accounts.",
+      "accounts": "{count} connected accounts",
+      "caption": "Social providers and capability state",
+      "provider": "Provider",
+      "availability": "Availability",
+      "capabilities": "Capabilities",
+      "accountsUnavailable": "Account count unavailable."
+    },
+    "capability": {
+      "verified": "Verified",
+      "not_verified": "Not verified",
+      "unsupported": "Unsupported",
+      "partial": "Partial"
+    }
   }
 }
