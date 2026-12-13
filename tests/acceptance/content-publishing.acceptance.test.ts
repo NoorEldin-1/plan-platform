@@ -438,6 +438,42 @@ describe('Content and publishing', () => {
     );
   });
 
+  it('revocation recovered: the account is reauthorized, then Retry publishes exactly once', async () => {
+    const { post, accounts } = await approvedPost(1);
+    const account = accounts[0]!;
+    const id = (await schedule(post)).jobs[0]!.id;
+    mock.revokeAccount(account.login);
+    await runDue(id);
+    expect((await job(id)).status).toBe('failed');
+    expect(await sent(id)).toBe(0);
+
+    // the owner reauthorizes the same provider account through the real OAuth flow
+    const owner = as('owner');
+    const start = expectOk(
+      await owner.post(`social/accounts/${account.id}/reauthorize`, { loginHint: account.login }),
+      201,
+    );
+    expect(start.testMode).toBe(true);
+    const redirect = await fetch(start.authorizationUrl, { redirect: 'manual' });
+    const loc = new URL(redirect.headers.get('location') ?? '');
+    const back = expectOk(
+      await owner.post('social/accounts/callback', {
+        code: loc.searchParams.get('code'),
+        state: loc.searchParams.get('state'),
+      }),
+    );
+    expect(back).toMatchObject({ id: account.id, status: 'connected', testMode: true });
+
+    // the retry is accepted now and the worker publishes once (the refused send created nothing)
+    const d = await job(id);
+    expect(d.actions.canRetry).toBe(true);
+    expectOk(await pub().post(`publishing/jobs/${id}/retry`, { expectedVersion: d.version }));
+    await runDue(id);
+    expect(await job(id)).toMatchObject({ status: 'published', testMode: true });
+    expect(sentAll(id)).toBe(1);
+    expect(await postStatus(post.id)).toBe('published');
+  });
+
   it('rescheduling and cancellation before the run; nothing is sent', async () => {
     const { post } = await approvedPost(2);
     const s = await schedule(post);
