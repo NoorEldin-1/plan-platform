@@ -52,7 +52,6 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   content_variants: tenant(),
   content_versions: tenant(),
   custom_field_definitions: tenant(),
-  deliverable_versions: tenant(),
   deliverables: tenant(),
   departments: tenant(),
   export_jobs: tenant(),

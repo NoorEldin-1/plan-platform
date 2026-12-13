@@ -196,6 +196,9 @@ describe.each(Object.entries(OUTBOX_EVENTS))('outbox job %s', (eventType, spec) 
       [B, ownerA().id],
     );
     expect(stored).toEqual([]);
+    // The probe itself planted an Org B event pointing at an Org A row: remove it so the cross-tenant sweeps of
+    // this and the other suites only ever see references the product wrote.
+    if (spec.resourceTable) await suQuery(w, `DELETE FROM outbox_events WHERE id = $1`, [eventId]);
   });
 });
 
