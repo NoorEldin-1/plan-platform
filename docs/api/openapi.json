@@ -8401,33 +8401,6 @@
         "security": []
       }
     },
-    "/metrics": {
-      "get": {
-        "operationId": "get_metrics",
-        "summary": "metrics",
-        "tags": [
-          "metrics"
-        ],
-        "x-source": "apps/api/src/metrics.controller.ts",
-        "x-access": "public",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": []
-      }
-    },
     "/invites/{token}/accept": {
       "post": {
         "operationId": "post_invites_token_accept",
@@ -10171,6 +10144,33 @@
             }
           }
         }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "summary": "metrics",
+        "tags": [
+          "metrics"
+        ],
+        "x-source": "apps/api/src/metrics.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
       }
     },
     "/notifications/{id}/read": {
