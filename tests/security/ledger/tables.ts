@@ -52,6 +52,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   content_variants: tenant(),
   content_versions: tenant(),
   custom_field_definitions: tenant(),
+  deliverable_versions: tenant(),
   deliverables: tenant(),
   departments: tenant(),
   export_jobs: tenant(),
@@ -134,7 +135,6 @@ export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
   content_approval_files: 'written only when a client approval carries files (portal flow)',
   content_media_refs:
     'written only when a post references media versions; seeding posts carry no media',
-  deliverable_versions: 'written by the deliverable upload flow, not reached by the seed',
   idempotency_keys: 'written by worker side effects (automation actions / publishing) only',
   notification_deliveries: 'written by the worker delivery fan-out only',
   report_schedule_runs: 'written by the report-schedule worker tick only',
