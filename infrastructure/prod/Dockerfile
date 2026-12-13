@@ -38,11 +38,7 @@ RUN env -u NEXT_PUBLIC_ENABLE_DEV_TOOLS NEXT_OUTPUT=standalone pnpm --filter @pl
 RUN pnpm --filter @plan/api deploy --prod /out/api \
  && rm -rf /out/api/dist && cp -r apps/api/dist /out/api/dist \
  && pnpm --filter @plan/worker deploy --prod /out/worker \
- && rm -rf /out/worker/dist && cp -r apps/worker/dist /out/worker/dist \
- && pnpm --filter @plan/database deploy /out/migrate \
- && rm -rf /out/migrate/dist /out/migrate/prisma \
- && cp -r packages/database/dist packages/database/prisma packages/database/prisma.config.ts /out/migrate/ \
- && cp infrastructure/prod/migrate/check-migrations.mjs /out/migrate/check-migrations.mjs
+ && rm -rf /out/worker/dist && cp -r apps/worker/dist /out/worker/dist
 # Standalone web: server + traced node_modules, plus the static assets Next.js leaves out of the standalone folder.
 RUN mkdir -p /out/web \
  && cp -r apps/web/.next/standalone/. /out/web/ \
@@ -105,12 +101,28 @@ WORKDIR /app/apps/web
 CMD ["node", "server.js"]
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Migration tool tree: only @plan/database and @plan/permissions, installed from the lockfile WITH the Prisma CLI (a
+# devDependency of @plan/database; `pnpm deploy` cannot produce a non-production tree). Tool image, not a runtime.
+FROM base AS migrate-build
+WORKDIR /m
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/database/package.json packages/database/
+COPY packages/permissions/package.json packages/permissions/
+RUN pnpm install --frozen-lockfile --filter "@plan/database..."
+COPY --from=build /repo/packages/permissions/dist packages/permissions/dist
+COPY --from=build /repo/packages/database/dist packages/database/dist
+COPY packages/database/prisma packages/database/prisma
+COPY packages/database/prisma.config.ts packages/database/
+COPY infrastructure/prod/migrate/check-migrations.mjs packages/database/
+
+# ---------------------------------------------------------------------------------------------------------------------
 # One-shot: `check-migrations.mjs` (refuses a database that is ahead of this image or has a failed migration), then
 # `prisma migrate deploy` and the permission catalog sync, all as plan_migrator (DATABASE_MIGRATION_URL).
 FROM runtime AS migrate
-COPY --from=build /out/migrate /app
+COPY --from=migrate-build /m /app
 ARG PLAN_VERSION=dev
 LABEL org.opencontainers.image.title="plan-migrate" org.opencontainers.image.version="${PLAN_VERSION}"
-ENV PLAN_VERSION=${PLAN_VERSION}
+ENV PLAN_VERSION=${PLAN_VERSION} CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1
+WORKDIR /app/packages/database
 USER node
 CMD ["sh", "-c", "node check-migrations.mjs && node_modules/.bin/prisma migrate deploy && node dist/sync-permissions-cli.js"]
