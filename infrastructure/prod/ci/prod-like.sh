@@ -178,17 +178,18 @@ docker run --rm --entrypoint sh "$REG/web:ci-a" -c '
 ' || die "web image contains development material"
 
 # The web container must EXIT (non-zero) when its production trust settings are missing, not log and serve.
-for missing in INTERNAL_PROXY_SECRET TRUSTED_PROXY_HOPS; do
-  env_args=(-e NODE_ENV=production -e INTERNAL_PROXY_SECRET="$(openssl rand -hex 32)" -e TRUSTED_PROXY_HOPS=1)
-  [ "$missing" = INTERNAL_PROXY_SECRET ] && env_args=(-e NODE_ENV=production -e TRUSTED_PROXY_HOPS=1)
-  [ "$missing" = TRUSTED_PROXY_HOPS ] && env_args=(-e NODE_ENV=production -e INTERNAL_PROXY_SECRET="$(openssl rand -hex 32)")
+web_must_exit() {
+  local missing=$1 code
+  shift
   set +e
-  timeout 60 docker run --rm "${env_args[@]}" "$REG/web:ci-a" >"$OUT/web-missing-$missing.log" 2>&1
+  timeout 60 docker run --rm -e NODE_ENV=production "$@" "$REG/web:ci-a" >"$OUT/web-missing-$missing.log" 2>&1
   code=$?
   set -e
-  [ "$code" != 0 ] && [ "$code" != 124 ] || die "web did not exit non-zero without $missing (code $code)"
+  if [ "$code" = 0 ] || [ "$code" = 124 ]; then die "web did not exit non-zero without $missing (code $code)"; fi
   log "web exits $code without $missing"
-done
+}
+web_must_exit INTERNAL_PROXY_SECRET -e TRUSTED_PROXY_HOPS=1
+web_must_exit TRUSTED_PROXY_HOPS -e "INTERNAL_PROXY_SECRET=$(openssl rand -hex 32)"
 
 # --- 5. Fresh deployment -----------------------------------------------------------------------------------------------
 log "deploy ci-a on an empty database"
