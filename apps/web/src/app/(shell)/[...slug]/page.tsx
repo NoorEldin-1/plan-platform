@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { isKnownPlaceholder, permissionForPath } from '../../../lib/nav';
+import { requireFeatureOr404 } from '../../../lib/feature-guard';
+import { featureForPath, isKnownPlaceholder, permissionForPath } from '../../../lib/nav';
 import { ComingSoon } from './coming-soon';
 
 /**
@@ -10,5 +11,8 @@ export default async function PlaceholderPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const path = '/' + slug.map((s) => decodeURIComponent(s)).join('/');
   if (!isKnownPlaceholder(path)) notFound();
+  // A flagged area (automation, AI) is a 404 by URL as well when the organization has the feature off.
+  const feature = featureForPath(path);
+  if (feature) await requireFeatureOr404(feature);
   return <ComingSoon path={path} permission={permissionForPath(path)} />;
 }

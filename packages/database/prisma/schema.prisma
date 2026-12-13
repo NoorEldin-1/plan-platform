@@ -2489,3 +2489,35 @@ model AiUsage {
   @@index([organizationId, createdAt(sort: Desc)], map: "ai_usage_org_created_idx")
   @@map("ai_usage")
 }
+
+/// Organization-level settings added in Phase 4 (task 4.6a): one row per organization, created on first change.
+/// Existing organization columns (name, locale, time zone) stay on `organizations`.
+model TenantSettings {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String   @unique @map("organization_id") @db.Uuid
+  supportEmail           String?  @map("support_email")
+  notificationDigestHour Int      @default(8) @map("notification_digest_hour") @db.SmallInt
+  allowGuestInvites      Boolean  @default(true) @map("allow_guest_invites")
+  updatedByUserId        String?  @map("updated_by_user_id") @db.Uuid
+  version                Int      @default(1)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("tenant_settings")
+}
+
+/// Per-organization feature flag override (task 4.6a). Absent row = the platform default (env) applies.
+model TenantFeatureFlag {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  key             String
+  enabled         Boolean
+  updatedByUserId String?  @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, key], map: "tenant_feature_flags_org_key_key")
+  @@map("tenant_feature_flags")
+}

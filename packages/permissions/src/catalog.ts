@@ -116,6 +116,9 @@ export const PERMISSION_DEFINITIONS = {
     'Manage the AI policy: providers, models, budgets, retention and redaction',
     'org',
   ),
+
+  // Tenant settings and feature flags
+  'settings.manage': def('Manage tenant settings and feature flags', 'org'),
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSION_DEFINITIONS;

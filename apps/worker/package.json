@@ -30,6 +30,7 @@
     "@plan/reports": "workspace:^",
     "@plan/social-connectors": "workspace:^",
     "@plan/storage": "workspace:^",
+    "@plan/types": "workspace:^",
     "@plan/workflow-engine": "workspace:^",
     "bullmq": "^6.7.13",
     "ioredis": "^6.1.1"

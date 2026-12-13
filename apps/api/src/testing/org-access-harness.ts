@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   createDb,
@@ -66,7 +66,10 @@ export interface OrgAccessHarness {
  * with the org-access module, an in-process OIDC issuer and Org A / Org B fixtures
  * whose users are mapped to that issuer.
  */
-export async function bootOrgAccess(infra: TestInfra): Promise<OrgAccessHarness> {
+export async function bootOrgAccess(
+  infra: TestInfra,
+  extra: { controllers?: Type<unknown>[] } = {},
+): Promise<OrgAccessHarness> {
   const issuer = await createTestIssuer();
   const db = createDb({ connectionString: infra.appUrl, max: 8 });
   const systemDb = createSystemDb({ connectionString: infra.migratorUrl, max: 4 });
@@ -75,6 +78,7 @@ export async function bootOrgAccess(infra: TestInfra): Promise<OrgAccessHarness>
 
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
+    controllers: extra.controllers ?? [],
   })
     .overrideProvider(DB)
     .useValue(db)

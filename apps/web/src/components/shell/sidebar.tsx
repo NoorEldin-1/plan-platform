@@ -16,11 +16,11 @@ export function Sidebar() {
   const pathname = usePathname();
   const { sidebar, toggleSidebar } = usePrefs();
   const { permissions } = usePermissions();
-  const { organization } = useSession();
+  const { organization, featureFlags } = useSession();
   const f = useFormat();
   const expanded = sidebar === 'expanded';
 
-  const items = visibleNav(NAV_ITEMS, permissions);
+  const items = visibleNav(NAV_ITEMS, permissions, undefined, featureFlags);
   const active = activeNavId(items, pathname);
   let last: NavGroup | undefined;
 

@@ -98,6 +98,9 @@ importers:
       '@plan/storage':
         specifier: workspace:^
         version: link:../../packages/storage
+      '@plan/types':
+        specifier: workspace:^
+        version: link:../../packages/types
       '@plan/validation':
         specifier: workspace:^
         version: link:../../packages/validation
@@ -177,6 +180,9 @@ importers:
       '@plan/permissions':
         specifier: workspace:^
         version: link:../../packages/permissions
+      '@plan/types':
+        specifier: workspace:^
+        version: link:../../packages/types
       '@plan/ui':
         specifier: workspace:^
         version: link:../../packages/ui
@@ -274,6 +280,9 @@ importers:
       '@plan/storage':
         specifier: workspace:^
         version: link:../../packages/storage
+      '@plan/types':
+        specifier: workspace:^
+        version: link:../../packages/types
       '@plan/workflow-engine':
         specifier: workspace:^
         version: link:../../packages/workflow-engine

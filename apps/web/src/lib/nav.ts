@@ -1,5 +1,7 @@
+import type { FeatureFlagKey } from '@plan/types';
 import type { IconName } from '@plan/ui';
 import { isDevToolsEnabled } from './dev-tools';
+import { DEFAULT_ENABLED_FEATURE_FLAGS, isFeatureOn } from './feature-flags';
 import { hasPermission, type PermissionRequirement } from './permissions';
 
 export type NavGroup = 'main' | 'work' | 'studio' | 'insight' | 'admin' | 'system';
@@ -16,6 +18,8 @@ export interface NavItem {
   permission?: PermissionRequirement;
   /** Dev/demo-only item: hidden unless dev tools are enabled (see dev-tools.ts). */
   devOnly?: boolean;
+  /** Hidden unless the tenant has this feature flag on (see feature-flags.ts). */
+  feature?: FeatureFlagKey;
 }
 
 /** Sidebar model (reference `PLAN.navItem`), with `roles` replaced by required permissions. */
@@ -128,6 +132,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'insight',
     order: 72,
     permission: 'project.manage',
+    feature: 'automation',
   },
   {
     id: 'ai',
@@ -137,6 +142,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'insight',
     order: 74,
     permission: 'project.read',
+    feature: 'ai',
   },
   {
     id: 'organization',
@@ -195,9 +201,16 @@ export function visibleNav(
   items: readonly NavItem[],
   granted: readonly string[],
   devTools: boolean = isDevToolsEnabled(),
+  /** Feature flags that are on for the organization. Defaults to the platform defaults: never fail-open. */
+  enabledFeatures: readonly string[] = DEFAULT_ENABLED_FEATURE_FLAGS,
 ): NavItem[] {
   return items
-    .filter((i) => (devTools || !i.devOnly) && hasPermission(granted, i.permission))
+    .filter(
+      (i) =>
+        (devTools || !i.devOnly) &&
+        hasPermission(granted, i.permission) &&
+        (!i.feature || isFeatureOn(enabledFeatures, i.feature)),
+    )
     .sort((a, b) => a.order - b.order);
 }
 
@@ -220,6 +233,12 @@ export function activeNavId(items: readonly NavItem[], pathname: string): string
 export function permissionForPath(pathname: string): PermissionRequirement {
   const id = activeNavId(NAV_ITEMS, pathname);
   return NAV_ITEMS.find((n) => n.id === id)?.permission;
+}
+
+/** The feature flag a (placeholder) pathname belongs to, from its nav item; undefined when it is not flagged. */
+export function featureForPath(pathname: string): FeatureFlagKey | undefined {
+  const id = activeNavId(NAV_ITEMS, pathname);
+  return NAV_ITEMS.find((n) => n.id === id)?.feature;
 }
 
 export function isKnownPlaceholder(pathname: string): boolean {

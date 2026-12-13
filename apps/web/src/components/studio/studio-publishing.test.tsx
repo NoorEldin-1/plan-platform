@@ -58,6 +58,7 @@ const session = (permissions: string[]): Session => ({
   roleLabel: 'Owner',
   roles: [],
   permissions,
+  featureFlags: [],
 });
 
 const wrap = (permissions: string[], ui: ReactNode, locale: 'en' | 'ar' = 'en') =>

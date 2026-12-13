@@ -37,6 +37,7 @@ import { PortalModule } from './modules/portal/index.js';
 import { ContentApprovalsModule } from './modules/content/approvals/index.js';
 import { PublishingModule } from './modules/publishing/index.js';
 import { AiGatewayModule } from './modules/ai-gateway/index.js';
+import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -80,6 +81,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     ContentApprovalsModule,
     PublishingModule,
     AiGatewayModule,
+    TenantSettingsModule,
   ],
   controllers: [HealthController, MetricsController],
 })

@@ -1,3 +1,5 @@
+import type { FeatureFlagKey } from '@plan/types';
+import { DEFAULT_ENABLED_FEATURE_FLAGS } from '../feature-flags';
 import { toUiPermissions } from '../permission-keys';
 import type {
   IdentityContext,
@@ -13,6 +15,8 @@ export interface MapOptions {
   csrfToken: string;
   /** Localized, generic reasons shown for organizations the user cannot enter. */
   labels: { membershipSuspended: string; organizationUnavailable: string };
+  /** Feature flags that are on for the organization; the platform defaults when omitted. */
+  featureFlags?: FeatureFlagKey[];
 }
 
 const COLORS = [
@@ -165,6 +169,7 @@ export function toSession(
     permissions: toUiPermissions([...active.permissions, ...(active.scopedPermissions ?? [])], {
       membershipType: active.membershipType,
     }),
+    featureFlags: opts.featureFlags ?? [...DEFAULT_ENABLED_FEATURE_FLAGS],
     csrfToken: opts.csrfToken,
   };
 }

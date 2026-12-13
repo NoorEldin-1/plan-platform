@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_ROLES } from './session-model';
-import { NAV_ITEMS, activeNavId, isKnownPlaceholder, permissionForPath, visibleNav } from './nav';
+import { DEFAULT_ENABLED_FEATURE_FLAGS } from './feature-flags';
+import {
+  NAV_ITEMS,
+  activeNavId,
+  featureForPath,
+  isKnownPlaceholder,
+  permissionForPath,
+  visibleNav,
+} from './nav';
 
 const perms = (id: string) => MOCK_ROLES.find((r) => r.id === id)!.permissions;
 const ids = (role: string) => visibleNav(NAV_ITEMS, perms(role)).map((i) => i.id);
@@ -59,5 +67,62 @@ describe('activeNavId / placeholders', () => {
     expect(isKnownPlaceholder('/totally/unknown')).toBe(false);
     expect(permissionForPath('/admin/settings')).toBe('org.settings');
     expect(permissionForPath('/notifications')).toBeUndefined();
+  });
+});
+
+describe('feature flagged nav (task 4.6a)', () => {
+  const owner = ['*'];
+  const withFlags = (flags?: string[]) =>
+    visibleNav(NAV_ITEMS, owner, false, flags).map((i) => i.id);
+
+  it('hides automation and ai when their flags are off, and shows them when on', () => {
+    expect(withFlags(['automation', 'ai'])).toEqual(expect.arrayContaining(['automation', 'ai']));
+    expect(withFlags(['automation'])).not.toContain('ai');
+    expect(withFlags(['automation'])).toContain('automation');
+    expect(withFlags(['ai'])).not.toContain('automation');
+    const none = withFlags([]);
+    expect(none).not.toContain('automation');
+    expect(none).not.toContain('ai');
+  });
+
+  it('never hides unflagged entries', () => {
+    const none = withFlags([]);
+    for (const id of ['home', 'projects', 'reports', 'knowledge', 'admin', 'audit']) {
+      expect(none).toContain(id);
+    }
+  });
+
+  it('never fails open: omitted flags mean the platform defaults, not "everything on"', () => {
+    const noFlags = visibleNav(NAV_ITEMS, owner, false).map((i) => i.id);
+    expect(noFlags).toEqual(expect.arrayContaining(['automation', 'ai']));
+    // Defaults are the contract defaults; a flag that is off by default would stay hidden.
+    expect(DEFAULT_ENABLED_FEATURE_FLAGS).not.toContain('ai.external_providers');
+    expect(
+      visibleNav([{ ...NAV_ITEMS[0]!, id: 'x', feature: 'search.meilisearch' }], owner, false).map(
+        (i) => i.id,
+      ),
+    ).toEqual([]);
+  });
+
+  it('maps a pathname to its flag', () => {
+    expect(featureForPath('/ai')).toBe('ai');
+    expect(featureForPath('/ai/chat')).toBe('ai');
+    expect(featureForPath('/automation/rules')).toBe('automation');
+    expect(featureForPath('/projects')).toBeUndefined();
+    expect(featureForPath('/nope')).toBeUndefined();
+  });
+
+  it('flags never grant access: permission is still required', () => {
+    expect(visibleNav(NAV_ITEMS, [], false, ['automation', 'ai']).map((i) => i.id)).not.toContain(
+      'ai',
+    );
+  });
+
+  it('flagged entries use known feature keys', () => {
+    const flagged = NAV_ITEMS.filter((i) => i.feature).map((i) => [i.id, i.feature]);
+    expect(flagged).toEqual([
+      ['automation', 'automation'],
+      ['ai', 'ai'],
+    ]);
   });
 });

@@ -19,6 +19,8 @@ import {
   type OrgAccessHarness,
   type TestOrg,
 } from '../../testing/org-access-harness.js';
+import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
+import { AI_FEATURE_FLAGS } from './ai-gateway.flags.js';
 import { AiGatewayService } from './ai-gateway.service.js';
 import { PrismaAiGatewayStore } from './ai-gateway.store.js';
 import type { AiPolicyDto, AiUsageDto } from './ai-policy.service.js';
@@ -633,5 +635,47 @@ describe('errors are typed for callers', () => {
       .complete(ask(org))
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AiUnavailableError);
+  });
+});
+
+describe('per-tenant feature flags (4.6a) are what the gateway reads', () => {
+  const setFlags = async (org: TestOrg, flagMap: Record<string, boolean | null>) => {
+    const res = await h.api.as(org.owner.user, org.org.id).patch('settings/feature-flags', {
+      flags: flagMap,
+    });
+    expect(res.status, res.text).toBe(200);
+  };
+
+  it('AI_FEATURE_FLAGS is bound to the real FeatureFlagsService', () => {
+    expect(h.app.get(AI_FEATURE_FLAGS)).toBe(h.app.get(FeatureFlagsService));
+  });
+
+  it('404 FEATURE_DISABLED when ai is off for an org, and not for another org; policy and usage stay reachable', async () => {
+    const off = await h.freshOrg('AiFlagOff');
+    const on = await h.freshOrg('AiFlagOn');
+    await setFlags(off, { ai: false });
+    const service = h.app.get(AiGatewayService);
+    const err = await service.complete(ask(off)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(404);
+    expect(JSON.stringify((err as HttpException).getResponse())).toContain('FEATURE_DISABLED');
+    await expect(service.complete(ask(on))).resolves.toMatchObject({ redactions: 2 });
+    const api = h.api.as(off.owner.user, off.org.id);
+    expect((await api.get('ai/policy')).status).toBe(200);
+    expect((await api.get('ai/usage')).status).toBe(200);
+    await setFlags(off, { ai: true }); // PATCH invalidates the cache at once
+    await expect(service.complete(ask(off))).resolves.toBeDefined();
+  });
+
+  it('refuses external providers when ai.external_providers is off, allows them when on', async () => {
+    const org = await h.freshOrg('AiFlagExt');
+    const hosted = new MockAiProvider({ id: 'hosted', kind: 'external' });
+    const gateway = gatewayFor([new MockAiProvider(), hosted], h.app.get(FeatureFlagsService));
+    await setPolicy(org, { externalProvidersAllowed: true, allowedProviders: ['hosted', 'mock'] });
+    await expect(gateway.complete(ask(org, { provider: 'hosted' }))).rejects.toMatchObject({
+      reason: 'external_providers_disabled',
+    });
+    await setFlags(org, { 'ai.external_providers': true });
+    await expect(gateway.complete(ask(org, { provider: 'hosted' }))).resolves.toBeDefined();
   });
 });

@@ -115,6 +115,8 @@ describe('schema/migration consistency', () => {
         'report_schedules',
         'report_schedule_recipients',
         'report_schedule_runs',
+        'tenant_settings',
+        'tenant_feature_flags',
         'work_schedules',
         'schedule_assignments',
         'holidays',
