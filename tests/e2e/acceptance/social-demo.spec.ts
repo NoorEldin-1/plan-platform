@@ -328,9 +328,7 @@ async function mainPath(
     await a.page.getByTestId('decision-submit').click();
     await expect(a.page.getByTestId('decision-panel-off')).toBeVisible();
     if (approver === MARKETING)
-      await expect(a.page.getByTestId('request-status')).toHaveText(
-        m('studioContent.approval.requestStatus.approved'),
-      );
+      await expect(a.page.getByTestId('request-status')).toHaveText(m('approvals.status.approved'));
     await a.context.close();
   }
   await page.reload();
