@@ -1,0 +1,45 @@
+/**
+ * Body fields the schema-driven synthesizer cannot guess (cross-field rules, exact money, rich-text documents) but
+ * that a request needs to get past validation to the tenant lookup. Merged over the synthesized body; `undefined`
+ * drops a synthesized field. Keep these minimal: the point is to reach the lookup, not to exercise the feature.
+ */
+type IdFor = (table: string) => string;
+
+const DOC = {
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'security probe' }] }],
+};
+
+export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<string, unknown>>> = {
+  'PATCH /automation/workflows/{id}': () => ({ name: 'Security probe' }),
+  'PATCH /comments/{id}': () => ({ body: DOC }),
+  'PATCH /organizations/{id}': () => ({ name: 'Security probe' }),
+  'PATCH /projects/{id}/phases/{phaseId}': () => ({ name: 'Security probe' }),
+  'PATCH /projects/{projectId}/custom-fields/{fieldId}': () => ({ label: 'Security probe' }),
+  'PATCH /roles/{id}': () => ({ name: 'Security probe' }),
+  'PATCH /tasks/{id}/checklist/{itemId}': () => ({ text: 'Security probe' }),
+  'POST /approvals/templates/{id}/versions': (idFor) => ({
+    definition: {
+      exceptionOwner: { type: 'person', membershipId: idFor('memberships') },
+      steps: [
+        {
+          key: 'manager',
+          name: 'Manager',
+          approvers: [{ type: 'person', membershipId: idFor('memberships') }],
+        },
+      ],
+    },
+  }),
+  'POST /budget/lines/{id}/expenses': () => ({ amount: '10.00' }),
+  'POST /memberships/{id}/grants': (idFor) => ({
+    scopeType: 'department',
+    scopeId: idFor('departments'),
+  }),
+  'POST /organizations/{orgId}/invitations': (idFor) => ({
+    email: 'security-probe@example.com',
+    roleId: idFor('roles'),
+  }),
+  'POST /projects/{projectId}/budget/lines': () => ({ name: 'Security probe', planned: '100.00' }),
+  'POST /tasks/{id}/submit': () => ({ deliverableVersionIds: [], fileIds: [] }),
+  'PUT /projects/{projectId}/client-access/shares': () => ({ audience: 'named' }),
+};

@@ -10,6 +10,7 @@ import {
   workerHandlerFactories,
   workerRuntimeJobs,
 } from './inventory/sources.js';
+import { BODY_OVERRIDES } from './ledger/bodies.js';
 import { HTTP_LEDGER } from './ledger/http.js';
 import { API_RUNNERS, OUTBOX_HANDLER_FACTORIES, WORKER_JOBS } from './ledger/jobs.js';
 import { paramSource, PARAM_RULES } from './ledger/params.js';
@@ -41,6 +42,11 @@ describe('HTTP inventory (docs/api/openapi.json)', () => {
   it('has no ledger line for an operation that does not exist', () => {
     const keys = new Set(ops.map((o) => o.key));
     expect(Object.keys(HTTP_LEDGER).filter((k) => !keys.has(k))).toEqual([]);
+  });
+
+  it('has no body override for an operation that does not exist', () => {
+    const keys = new Set(ops.map((o) => o.key));
+    expect(Object.keys(BODY_OVERRIDES).filter((k) => !keys.has(k))).toEqual([]);
   });
 
   it('is not empty (the document was found and parsed)', () => {

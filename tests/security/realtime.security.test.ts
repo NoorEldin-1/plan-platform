@@ -131,7 +131,7 @@ describe('subscribable resource types (live registry)', () => {
 
   it('an unknown type is refused (deny by default)', async () => {
     const a = await as(w.fx.orgA.users.owner, w.fx.orgA.id);
-    expect(await subscribe(a.socket!, 'project', w.fx.orgA.id)).toEqual({
+    expect(await subscribe(a.socket!, 'no_such_type', w.fx.orgA.id)).toEqual({
       ok: false,
       code: 'UNKNOWN_RESOURCE_TYPE',
     });

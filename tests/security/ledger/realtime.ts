@@ -7,6 +7,11 @@
 /** Resource types clients may subscribe to (the runtime ResourceAuthorizers registry) -> the table of its ids. */
 export const REALTIME_TYPES: Readonly<Record<string, { table: string; note: string }>> = {
   task: { table: 'tasks', note: 'task authorizer: same rule as GET /tasks/:id' },
+  deliverable: {
+    table: 'deliverables',
+    note: 'deliverable authorizer: project visibility of its project',
+  },
+  project: { table: 'projects', note: 'project authorizer: same rule as GET /projects/:id' },
   portal_project: {
     table: 'projects',
     note: 'client portal: an active client grant on the project',

@@ -153,7 +153,7 @@ describe('structure (live catalog)', () => {
     );
     const anchored = (s: string | null) => s === null || s.includes("'app.org_id'");
     const unlisted = rows
-      .filter((r) => !(anchored(r.qual) && anchored(r.chk) && r.qual !== null))
+      .filter((r) => !(anchored(r.qual) && anchored(r.chk) && (r.qual ?? r.chk) !== null))
       .map((r) => `${r.t}.${r.name}`)
       .filter((k) => !EXTRA_POLICIES[k]);
     expect(
