@@ -295,7 +295,10 @@ async function mainPath(
   for (const [i, k] of targets.entries()) {
     const option = page.getByTestId('target-option').filter({ hasText: NAME[k] });
     await expect(option).toContainText(m('studioContent.editor.testMode'));
-    await option.getByRole('checkbox').check();
+    // the checkbox is controlled by the saved post: it turns checked once the PATCH returns, so click and wait
+    const box = option.getByRole('checkbox');
+    await box.click();
+    await expect(box).toBeChecked();
     await expect(page.getByTestId('variant-card')).toHaveCount(i + 1);
   }
   for (const card of await page.getByTestId('variant-card').all())
