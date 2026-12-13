@@ -399,7 +399,12 @@ test.describe('Studio content with a real Keycloak session', () => {
     await page.getByLabel(/^Due/).fill('2027-03-01T10:00');
     await page.getByRole('combobox', { name: /^Campaign/ }).click();
     await page.getByRole('option', { name: CAMPAIGN }).click();
+    // the caption save's confirmation (shown for 4.2s) must be gone, so the one awaited below is this save's
+    await expect(page.getByText('Post saved')).toHaveCount(0);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // Save is also disabled while the save is in flight: only its confirmation means it is stored, reloading earlier
+    // would abort it
+    await expect(page.getByText('Post saved')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     await page.reload();
     await ready(page);
