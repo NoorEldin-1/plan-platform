@@ -80,6 +80,11 @@ const NOT_DEPLOYMENT_CONFIG = new Map([
   ['AI_MOCK_INPROCESS', 'test double (refused in production)'],
   ['SOCIAL_MOCK_PROVIDER_URL', 'test double (refused in production)'],
   ['SOCIAL_MOCK_PROVIDER_TIMEOUT_MS', 'test double setting'],
+  ['AUTOMATION_OUTBOUND_ALLOW_PRIVATE', 'local test doubles only (refused in production)'],
+  [
+    'AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION',
+    'override of that refusal; never in a deployment',
+  ],
   ['PLAN_SKIP_DOTENV', 'hermetic test runs; production never reads .env'],
   ['PLAN_E2E', 'E2E switch'],
   ['PORT', 'alias of API_PORT, set per container by docker-compose.prod.yml'],
@@ -121,6 +126,8 @@ test('the templates never enable a test double or a dev surface', () => {
       'AI_MOCK_INPROCESS',
       'AI_MOCK_ALLOW_PRODUCTION',
       'SOCIAL_MOCK_PROVIDER_URL',
+      'AUTOMATION_OUTBOUND_ALLOW_PRIVATE',
+      'AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION',
     ])
       assert.ok(!values.has(mock), `${file} sets ${mock}`);
     assert.equal(values.get('NODE_ENV'), 'production', `${file} NODE_ENV`);

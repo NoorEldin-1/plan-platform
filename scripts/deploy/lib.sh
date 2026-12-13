@@ -51,7 +51,8 @@ $(printf '%s\n' "$bad" | cut -d= -f1)"
     *) die "NEXT_PUBLIC_ENABLE_DEV_TOOLS must be false" ;;
   esac
   local mock
-  for mock in SOCIAL_MOCK_PROVIDER_URL AI_MOCK_URL AI_MOCK_INPROCESS AI_MOCK_ALLOW_PRODUCTION; do
+  for mock in SOCIAL_MOCK_PROVIDER_URL AI_MOCK_URL AI_MOCK_INPROCESS AI_MOCK_ALLOW_PRODUCTION \
+    AUTOMATION_OUTBOUND_ALLOW_PRIVATE AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION; do
     [ -z "$(env_get "$mock")" ] || die "$mock must not be set in a deployment (test double)"
   done
   local key
