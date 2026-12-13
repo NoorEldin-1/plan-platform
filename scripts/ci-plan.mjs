@@ -50,6 +50,8 @@ export function planIntegration(files) {
     if (f.startsWith('apps/api/')) ['api', 'acceptance'].forEach((k) => keys.add(k));
     else if (f.startsWith('apps/worker/')) ['worker', 'acceptance'].forEach((k) => keys.add(k));
     else if (f.startsWith('tests/acceptance/')) keys.add('acceptance');
+    else if (f.startsWith('tests/security/'))
+      continue; // the cross-tenant suite has its own CI job (`security`), run on every code change
     else if (f.startsWith('packages/database/'))
       ['database', 'api', 'worker', 'packages', 'acceptance'].forEach((k) => keys.add(k));
     else if (f.startsWith('packages/'))
@@ -99,7 +101,7 @@ export function planE2e(files, allSpecs, read = (p) => readFileSync(p, 'utf8')) 
     )
       return 'all'; // shared or runtime code the E2E stack runs
     else if (
-      /^(tests\/acceptance|packages\/(notifications|testing|workflow-engine|social-connectors))\//.test(
+      /^(tests\/(acceptance|security)|packages\/(notifications|testing|workflow-engine|social-connectors))\//.test(
         f,
       )
     )
