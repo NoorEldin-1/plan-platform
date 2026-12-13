@@ -44,7 +44,8 @@ RUN pnpm --filter @plan/api deploy --prod /out/api \
 # Standalone web: server + traced node_modules, plus the static assets Next.js leaves out of the standalone folder.
 RUN mkdir -p /out/web \
  && cp -r apps/web/.next/standalone/. /out/web/ \
- && cp -r apps/web/.next/static /out/web/apps/web/.next/static
+ && cp -r apps/web/.next/static /out/web/apps/web/.next/static \
+ && cp infrastructure/prod/web/start.mjs /out/web/apps/web/start.mjs
 # Test doubles out of the runtime trees: the mock HTTP servers (mock-social, mock-llm entry points) are removed.
 # @plan/ai-sdk keeps its in-process mock module because the gateway imports it; it refuses NODE_ENV=production.
 RUN find /out/api /out/worker -path '*/node_modules/@plan/social-connectors/dist/mock-server' -prune -exec rm -rf {} + \
@@ -100,7 +101,8 @@ EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 WORKDIR /app/apps/web
-CMD ["node", "server.js"]
+# Fail-fast wrapper: exits non-zero when the production trust settings are missing (see start.mjs).
+CMD ["node", "start.mjs"]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Migration tool tree: only @plan/database and @plan/permissions, installed from the lockfile WITH the Prisma CLI (a
