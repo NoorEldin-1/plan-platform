@@ -71,6 +71,27 @@ describe('ApprovalNotifier', () => {
     });
   });
 
+  it('sends the client step of a content approval to the portal, and no other content step', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'client',
+        approverMembershipIds: ['m-approver'],
+      }),
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'qa',
+        approverMembershipIds: ['m-approver'],
+        eventKey: `${REQUEST}:1:1`,
+      }),
+    ]);
+    expect(calls.map((c) => c.link)).toEqual([
+      '/portal/approvals',
+      `/approvals/requests/${REQUEST}`,
+    ]);
+  });
+
   it('tells the submitter how the request ended (approved, rejected, changes requested) and stays silent otherwise', async () => {
     const { calls, tx, notifier } = setup();
     for (const status of ['approved', 'rejected', 'changes_requested', 'cancelled', 'superseded'])

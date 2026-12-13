@@ -2934,6 +2934,25 @@
       "waiting": "Waiting for you",
       "history": "History"
     },
+    "content": {
+      "heading": "Content for approval",
+      "review": "Review",
+      "back": "Back to approvals",
+      "version": "Version {n}",
+      "channels": "Channels",
+      "caption": "Caption",
+      "brief": "Brief",
+      "copy": "Copy",
+      "media": "Media",
+      "open": "Open {name}",
+      "frozen": "You are reviewing the exact version your team froze for approval.",
+      "notFoundTitle": "This content is no longer available",
+      "notFoundText": "It was changed or withdrawn. Open your approvals to see what is current.",
+      "noMedia": "No media",
+      "waiting": "Waiting for you",
+      "history": "History",
+      "changesAsk": "What should change?"
+    },
     "decision": {
       "approve": "Approve",
       "requestChanges": "Request changes",

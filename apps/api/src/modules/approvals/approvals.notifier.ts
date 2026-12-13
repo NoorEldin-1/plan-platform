@@ -71,6 +71,9 @@ export class ApprovalNotifier {
     const b = this.base(ctx, p);
     // A client decides in the portal: the staff approval screens are closed to them.
     if (str(p.resourceType) === CLIENT_RESOURCE_TYPE) b.link = '/portal/approvals';
+    // the client step of a content approval is decided in the portal as well
+    if (str(p.resourceType) === 'content_post' && str(p.stepKey) === 'client')
+      b.link = '/portal/approvals';
     await this.notifications.notify(tx, b.notifyCtx, {
       eventType: 'approval.requested',
       recipients,

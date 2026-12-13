@@ -34,6 +34,31 @@ describe('createHttpPortalApi', () => {
     });
   });
 
+  it('reads and decides content approvals through the portal routes', async () => {
+    const { t, request } = transport(200, { items: [] });
+    const api = createHttpPortalApi(t);
+    await api.listContentApprovals();
+    expect(request).toHaveBeenLastCalledWith('GET', '/portal/content-approvals', undefined);
+    await api.getContentApproval('r/1');
+    expect(request).toHaveBeenLastCalledWith('GET', '/portal/content-approvals/r%2F1', undefined);
+    await api.downloadContentFile('r1', 'f/1');
+    expect(request).toHaveBeenLastCalledWith(
+      'GET',
+      '/portal/content-approvals/r1/files/f%2F1/download',
+      undefined,
+    );
+    await api.decideContent('r1', {
+      decision: 'request_changes',
+      reason: 'Fix the logo',
+      resourceRevision: 4,
+    });
+    expect(request).toHaveBeenLastCalledWith('POST', '/portal/content-approvals/r1/decisions', {
+      decision: 'request_changes',
+      reason: 'Fix the logo',
+      resourceRevision: 4,
+    });
+  });
+
   it('manages access and shares on the staff routes', async () => {
     const { t, request } = transport(204, undefined);
     const api = createHttpPortalApi(t);

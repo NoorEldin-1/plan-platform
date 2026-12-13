@@ -2143,7 +2143,7 @@ model ClientAccessGrant {
 model ClientShare {
   id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId         String    @map("organization_id") @db.Uuid
-  projectId              String    @map("project_id") @db.Uuid
+  projectId              String?   @map("project_id") @db.Uuid
   resourceType           String    @map("resource_type")
   resourceId             String    @map("resource_id") @db.Uuid
   revision               Int?

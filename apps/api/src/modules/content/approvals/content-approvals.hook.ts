@@ -186,12 +186,29 @@ export class ContentApprovalHook implements ContentHook {
     if (data?.brandApprovalRequired && data.brandApproverIds.length === 0) throw noBrandApprover();
     if (data?.clientApprovalRequired && data.clientApproverIds.length === 0)
       throw noClientApprover();
+    // The client resolver is told which clients will be asked about this exact version (the portal shares it with
+    // them). Whatever opens the request passes here, in the request's own transaction: it rolls back with it.
+    if (
+      data?.clientApprovalRequired &&
+      data.versionId &&
+      data.versionNo !== null &&
+      this.clients.current.onRequestOpened
+    )
+      await this.clients.current.onRequestOpened(tx, {
+        organizationId,
+        postId: post.id,
+        versionId: data.versionId,
+        versionNo: data.versionNo,
+        actorMembershipId: ctx.submitterMembershipId,
+        clientApproverIds: data.clientApproverIds,
+      });
   }
 
   /** The engine's final word, in the decision's transaction. */
   private async onOutcome(ctx: OutcomeContext<Tx>): Promise<void> {
-    if (ctx.outcome === 'superseded') return;
     const { tx, organizationId } = ctx;
+    if (ctx.outcome === 'superseded' || ctx.outcome === 'cancelled') await this.endClientStep(ctx);
+    if (ctx.outcome === 'superseded') return;
     const post = await tx.contentPost.findFirst({
       where: { id: ctx.resourceId, organizationId },
     });
@@ -228,6 +245,27 @@ export class ContentApprovalHook implements ContentHook {
         );
       throw e;
     }
+  }
+
+  /** A withdrawn or superseded request takes its version away from the clients it was shared with. */
+  private async endClientStep(ctx: OutcomeContext<Tx>): Promise<void> {
+    const hook = this.clients.current.onRequestEnded;
+    const versionId = typeof ctx.data.versionId === 'string' ? ctx.data.versionId : null;
+    if (!hook || !versionId) return;
+    let actorMembershipId = ctx.actorMembershipId;
+    if (!actorMembershipId) {
+      const r = await ctx.tx.approvalRequest.findFirstOrThrow({
+        where: { id: ctx.requestId, organizationId: ctx.organizationId },
+        select: { submitterMembershipId: true },
+      });
+      actorMembershipId = r.submitterMembershipId;
+    }
+    await hook.call(this.clients.current, ctx.tx, {
+      organizationId: ctx.organizationId,
+      requestId: ctx.requestId,
+      versionId,
+      actorMembershipId,
+    });
   }
 
   private async release(
