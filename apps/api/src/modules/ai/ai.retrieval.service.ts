@@ -25,6 +25,8 @@ const MAX_CHUNKS = 8;
 /** Queued sources (re)embedded per query: bounded so a query never turns into a bulk job. */
 export const INDEX_BATCH = 16;
 const CANDIDATES = 40;
+/** HNSW candidate list per scan step (see {@link nearest}). */
+const HNSW_EF_SEARCH = 200;
 export const MAX_HITS = 6;
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -226,17 +228,7 @@ export class AiRetrievalService {
     }
     const vec = vectorLiteral(q.vectors[0] ?? []);
     return this.tenant(actor, async (tx) => {
-      const rows = projectId
-        ? await tx.$queryRaw<Candidate[]>`
-            SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
-              FROM "embeddings"
-             WHERE "organization_id" = ${actor.organizationId}::uuid AND "project_id" = ${projectId}::uuid
-             ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`
-        : await tx.$queryRaw<Candidate[]>`
-            SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
-              FROM "embeddings"
-             WHERE "organization_id" = ${actor.organizationId}::uuid
-             ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`;
+      const rows = await nearest(tx, actor.organizationId, vec, projectId);
       const hits: RetrievalHit[] = [];
       const seen = new Set<string>();
       for (const r of rows) {
@@ -256,6 +248,46 @@ export class AiRetrievalService {
       return hits;
     });
   }
+}
+
+/**
+ * The nearest chunks of one organization (and project). `embeddings_vector_idx` is one HNSW index over every
+ * organization, and HNSW filters after the graph walk: with the default `ef_search` a small organization in a large
+ * database could get nothing back. Iterative scans (pgvector >= 0.8) keep walking until enough rows pass the filter;
+ * if the index still returns fewer than wanted, an exact scan over the organization's own rows (through the
+ * organization-prefixed unique index) decides. Relaxed order is re-sorted by score.
+ */
+async function nearest(
+  tx: Tx,
+  orgId: string,
+  vec: string,
+  projectId: string | undefined,
+): Promise<Candidate[]> {
+  const query = () =>
+    projectId
+      ? tx.$queryRaw<Candidate[]>`
+          SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
+            FROM "embeddings"
+           WHERE "organization_id" = ${orgId}::uuid AND "project_id" = ${projectId}::uuid
+           ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`
+      : tx.$queryRaw<Candidate[]>`
+          SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
+            FROM "embeddings"
+           WHERE "organization_id" = ${orgId}::uuid
+           ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`;
+  await tx.$executeRawUnsafe(`SET LOCAL hnsw.iterative_scan = relaxed_order`);
+  await tx.$executeRawUnsafe(`SET LOCAL hnsw.ef_search = ${HNSW_EF_SEARCH}`);
+  let rows = await query();
+  if (rows.length < CANDIDATES) {
+    const counted = await tx.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM "embeddings" WHERE "organization_id" = ${orgId}::uuid`;
+    if (Number(counted[0]?.n ?? 0) > rows.length) {
+      await tx.$executeRawUnsafe(`SET LOCAL enable_indexscan = off`);
+      rows = await query();
+      await tx.$executeRawUnsafe(`SET LOCAL enable_indexscan = on`);
+    }
+  }
+  return [...rows].sort((x, y) => Number(y.score) - Number(x.score));
 }
 
 interface Candidate {

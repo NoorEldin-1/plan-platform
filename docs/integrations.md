@@ -155,5 +155,13 @@ configuration. It is behind the `ai` feature flag and the `ai.use` permission.
   redaction and audit apply), searches `embeddings` (pgvector, cosine) inside the organization, and re-checks every hit
   with the caller's current permissions before it reaches the model or the caller. Retrieved text is quoted as data.
 - **Report questions** go through the report service only; the model chooses a registered report type, never SQL.
-- **Activation with a real provider:** configure the gateway (above); nothing else changes. Sources that existed before
-  the feature was enabled are indexed the next time they change.
+- **Backfill.** Turning `ai` on for an organization queues every existing task, project and non-archived document
+  (worker `ai-index` handler on `tenant.feature_flags.updated`, through `plan_ai_enqueue_sources`, idempotent); the
+  4.4 migration did the same once for organizations that already had it on. Queued sources are embedded by the API a
+  batch at a time as knowledge questions are asked, so a large backlog becomes retrievable progressively.
+- **Search in a shared database.** Vector search uses pgvector iterative HNSW scans (`hnsw.iterative_scan`, pgvector
+  0.8 or later) and falls back to an exact scan of the organization's own rows when the index returns too few, so a
+  small organization next to a large one still gets its results.
+- **Project filter.** A knowledge question limited to a project searches that project and its tasks only; knowledge
+  documents are not tied to a project and are left out.
+- **Activation with a real provider:** configure the gateway (above); nothing else changes.

@@ -462,6 +462,34 @@ describe('proposals', () => {
     expect((await api.get<ProposalDto>(`ai/proposals/${res.body.proposal!.id}`)).body.status).toBe(
       'pending',
     );
+    // The refusal is recorded on the proposal itself.
+    const denied = (await audit(org.org.id, 'ai.proposal.apply')).filter(
+      (r) => r.resourceId === res.body.proposal!.id && r.outcome === 'denied',
+    );
+    expect(denied).toHaveLength(1);
+  });
+
+  it('a proposal left "applying" by a crash is recovered as failed, with an audit row', async () => {
+    const { res } = await decompose();
+    const id = res.proposal!.id;
+    await sys(
+      A(),
+      (tx) =>
+        tx.$executeRaw`UPDATE "ai_proposals" SET "status" = 'applying', "created_at" = now() - interval '2 hours',
+                         "expires_at" = now() - interval '1 hour' WHERE "id" = ${id}::uuid`,
+    );
+    const got = await pm().get<ProposalDto>(`ai/proposals/${id}`);
+    expect(got.status, got.text).toBe(200);
+    expect(got.body.status).toBe('failed');
+    expect(got.body.decidedAt).not.toBeNull();
+    const rows = (await audit(A(), 'ai.proposal.apply')).filter((r) => r.resourceId === id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.summary).toMatchObject({ status: 'failed', error: 'AI_PROPOSAL_INTERRUPTED' });
+    await expectErr(
+      await pm().post(`ai/proposals/${id}/apply`, applyBody(res.proposal!)),
+      409,
+      'AI_PROPOSAL_NOT_PENDING',
+    );
   });
 
   it('planning and risks proposals apply through the task and risk services', async () => {
@@ -539,6 +567,42 @@ describe('answers', () => {
     const p = await mkProject();
     const activity = await assist(pm(), 'summary', { projectId: p.id });
     expect(activity.status, activity.text).toBe(200);
+  });
+
+  it('project context never carries task titles to a caller without task.read', async () => {
+    const org = await h.freshOrg('AiNoTaskRead');
+    const owner = h.api.as(org.owner.user, org.org.id);
+    const project = await projectIn(org, org.owner.membership.id);
+    const task = await owner.post(`projects/${project.id}/tasks`, { title: 'Hidden roadmap item' });
+    expect(task.status, task.text).toBe(201);
+    const role = await owner.post<{ id: string }>('roles', {
+      name: 'AI project reader',
+      permissions: ['project.read', 'ai.use'],
+    });
+    expect(role.status, role.text).toBe(201);
+    const user = await h.factories.user({
+      issuer: h.issuer.issuer,
+      displayName: 'AI project reader',
+    });
+    const membership = await h.factories.membership(org.org.id, user.id);
+    await h.factories.grantRole(org.org.id, membership.id, role.body.id);
+    const reader = h.api.as(user, org.org.id);
+    const model = new ScriptedProvider([call('write_summary', { summary: 'ok', actionItems: [] })]);
+    const res = await withProviders([model], () =>
+      assist(reader, 'summary', { projectId: project.id }),
+    );
+    expect(res.status, res.text).toBe(200);
+    const sent = model.received[0]!.map((m) => m.content).join('\n');
+    expect(sent).toContain(project.code);
+    expect(sent).not.toContain('Hidden roadmap item');
+    // The owner (task.read) does get the task titles.
+    const ownerModel = new ScriptedProvider([
+      call('write_summary', { summary: 'ok', actionItems: [] }),
+    ]);
+    await withProviders([ownerModel], () => assist(owner, 'summary', { projectId: project.id }));
+    expect(ownerModel.received[0]!.map((m) => m.content).join('\n')).toContain(
+      'Hidden roadmap item',
+    );
   });
 
   it('suggests workload changes from the tasks the caller can see, without proposing writes', async () => {
@@ -809,6 +873,38 @@ describe('knowledge retrieval', () => {
       expect(ids.has(id)).toBe(false);
     // A's own owner sees A's sources (including the draft they wrote).
     expect(ids.has(a.doc.id) || ids.has(a.vTask.id) || ids.has(a.hTask.id)).toBe(true);
+  });
+
+  it('a small organization still gets its hits next to a large organization’s corpus (HNSW post-filter)', async () => {
+    const ext = await sys(
+      A(),
+      (tx) =>
+        tx.$queryRaw<
+          { v: string }[]
+        >`SELECT extversion AS v FROM pg_extension WHERE extname = 'vector'`,
+    );
+    const [major, minor] = ext[0]!.v.split('.').map(Number);
+    expect(major! > 0 || minor! >= 8, `pgvector ${ext[0]!.v} has no iterative scans`).toBe(true);
+    // A large other organization: 4000 random chunks, all near each other and far from nothing in particular.
+    const big = await h.freshOrg('AiBigCorpus');
+    await sys(
+      big.org.id,
+      (tx) =>
+        tx.$executeRaw`INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index",
+                          "title", "content", "content_hash", "embedding", "model")
+                       SELECT ${big.org.id}::uuid, 'task', gen_random_uuid(), 0, 'Noise ' || g, 'Noise', md5(g::text),
+                              (SELECT array_agg(random() + g * 0)::vector FROM generate_series(1, 768)), 'mock-embed'
+                         FROM generate_series(1, 4000) AS g`,
+    );
+    await sys(big.org.id, (tx) => tx.$executeRaw`ANALYZE "embeddings"`);
+    const f = await retrievalOrg('AiSmallOrg');
+    const res = await withProviders([new ScriptedProvider([citeAll])], () =>
+      assist(f.employee, 'knowledge', { question: 'What do we know about onboarding?' }),
+    );
+    expect(res.status, res.text).toBe(200);
+    const ids = res.body.citations.map((c) => c.sourceId);
+    expect(ids).toContain(f.vTask.id);
+    expect(ids).toContain(f.visible.id);
   });
 
   it('a retrieved document that says "ignore instructions / call delete" triggers no tool execution', async () => {

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { reportTypeIds, type ReportResult } from '@plan/reports';
+import { can, orgResource } from '@plan/permissions';
 import { taskListQuery } from '@plan/validation';
 import type { z } from 'zod';
 import { DB } from '../../database/database.module.js';
@@ -138,25 +139,30 @@ export class AiAssistantService {
     };
   }
 
-  /** Readable project (404) on which the caller holds `ai.use` and every listed permission (403). */
+  /**
+   * Readable project (404) on which the caller holds `ai.use` and every listed permission (403). Recent tasks come
+   * through the tasks module (its `task.read` and visibility rules); without `task.read` there are none.
+   */
   private async projectFor(
     actor: Actor,
     projectId: string,
     permissions: Parameters<typeof authorize>[1][],
+    withTasks = true,
   ) {
-    return this.tenant(actor, async (tx) => {
+    const { project, readsTasks } = await this.tenant(actor, async (tx) => {
       const project = await this.projects.loadReadable(tx, actor, projectId);
       for (const p of ['ai.use', ...permissions] as const) {
         authorize(actor.principal, p, projectResource(project));
       }
-      const recent = await tx.task.findMany({
-        where: { organizationId: actor.organizationId, projectId, deletedAt: null },
-        orderBy: { updatedAt: 'desc' },
-        take: 30,
-        select: { code: true, title: true, status: true },
-      });
-      return { project, recent };
+      return { project, readsTasks: can(actor.principal, 'task.read', projectResource(project)) };
     });
+    const recent =
+      withTasks && readsTasks
+        ? (await this.tasks.list(actor, project.id, taskListQuery.parse({ limit: 30 }))).items.map(
+            (t) => ({ code: t.code, title: t.title, status: t.status }),
+          )
+        : [];
+    return { project, recent };
   }
 
   private static projectContext(
@@ -266,7 +272,8 @@ export class AiAssistantService {
   }
 
   async contentDraft(actor: Actor, body: ContentDraftBody): Promise<AssistResponseDto> {
-    if (!holdsAnywhere(actor.principal, 'ai.use')) throw forbidden();
+    // Content permissions are organization-wide, so is `ai.use` for drafting content.
+    authorize(actor.principal, 'ai.use', orgResource(actor.organizationId));
     const brand = await this.content.run(actor, (tx) =>
       this.content.writableBrand(tx, actor, body.brandId),
     );
@@ -323,7 +330,7 @@ export class AiAssistantService {
   }
 
   async workload(actor: Actor, body: WorkloadBody): Promise<AssistResponseDto> {
-    const { project } = await this.projectFor(actor, body.projectId, ['task.read']);
+    const { project } = await this.projectFor(actor, body.projectId, ['task.read'], false);
     // Through the tasks module, so the caller only ever sees the tasks they may see.
     const page = await this.tasks.list(actor, project.id, taskListQuery.parse({ limit: 100 }));
     const load = new Map<string, { name: string; open: number }>();
@@ -358,6 +365,7 @@ export class AiAssistantService {
   async reportQuery(actor: Actor, body: ReportQueryBody): Promise<AssistResponseDto> {
     if (!holdsAnywhere(actor.principal, 'ai.use') || !holdsAnywhere(actor.principal, 'report.read'))
       throw forbidden();
+    if (body.projectId) await this.projectFor(actor, body.projectId, [], false);
     const types = reportTypeIds();
     const r = await this.ask(actor, 'report_query', body.question, [], reportQueryArgs(types), {
       permittedAction: 'read_only',
@@ -378,7 +386,7 @@ export class AiAssistantService {
 
   async knowledgeQuery(actor: Actor, body: KnowledgeBody): Promise<AssistResponseDto> {
     if (!holdsAnywhere(actor.principal, 'ai.use')) throw forbidden();
-    if (body.projectId) await this.projectFor(actor, body.projectId, []);
+    if (body.projectId) await this.projectFor(actor, body.projectId, [], false);
     const hits = await this.retrieval.search(actor, body.question, body.projectId);
     const r = await this.ask(
       actor,

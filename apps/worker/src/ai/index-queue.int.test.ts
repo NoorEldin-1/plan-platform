@@ -81,6 +81,65 @@ describe('ai-index handler', () => {
     );
   });
 
+  it('turning ai on queues every existing source (backfill), idempotently and only for that tenant', async () => {
+    const mk = async () => {
+      const orgId = await h.newOrg();
+      const user = await h.factories.user();
+      const m = await h.factories.membership(orgId, user.id);
+      const doc = (title: string, status: string) =>
+        withSystem(
+          (tx) =>
+            tx.knowledgeDocument.create({
+              data: {
+                organizationId: orgId,
+                title,
+                bodyText: 'body',
+                status,
+                authorMembershipId: m.id,
+              },
+            }),
+          { db: h.systemDb, context: { orgId } },
+        );
+      // Written while the feature was off: no queue rows yet.
+      const live = [await doc('Created while off', 'published'), await doc('Draft', 'draft')];
+      await doc('Old', 'archived');
+      return { orgId, live };
+    };
+    const a = await mk();
+    const b = await mk();
+    const handler = createAiIndexHandler({ db: h.workerDb, flags: on });
+    const flagsEvent = (orgId: string, to: boolean) => ({
+      ...event(orgId, 'tenant.feature_flags.updated', null),
+      payload: { changes: { ai: { from: !to, to } } },
+    });
+    // Another flag, or ai turned off: nothing.
+    await handler.handle({
+      ...flagsEvent(a.orgId, true),
+      payload: { changes: { 'search.meilisearch': { from: false, to: true } } },
+    });
+    await handler.handle(flagsEvent(a.orgId, false));
+    expect(await queue(a.orgId)).toHaveLength(0);
+    await handler.handle(flagsEvent(a.orgId, true));
+    await handler.handle(flagsEvent(a.orgId, true)); // duplicate delivery
+    const rows = await queue(a.orgId);
+    expect(rows.map((r) => r.sourceId).sort()).toEqual(a.live.map((d) => d.id).sort());
+    expect(await queue(b.orgId)).toHaveLength(0);
+    // The function refuses another tenant than the current context.
+    await expect(
+      h.workerDb.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.org_id', ${a.orgId}, true)`;
+        return tx.$queryRaw`SELECT "plan_ai_enqueue_sources"(${b.orgId}::uuid)`;
+      }),
+    ).rejects.toThrow();
+    // A flag already off again by delivery time: nothing.
+    const offNow = createAiIndexHandler({
+      db: h.workerDb,
+      flags: { resolve: on.resolve, isEnabled: async () => false },
+    });
+    await offNow.handle(flagsEvent(b.orgId, true));
+    expect(await queue(b.orgId)).toHaveLength(0);
+  });
+
   it('the worker role cannot read embeddings nor delete queue rows', async () => {
     const org = await h.newOrg();
     const asWorker = <T>(fn: (tx: Tx) => Promise<T>) =>

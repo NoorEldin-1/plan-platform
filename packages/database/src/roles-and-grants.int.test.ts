@@ -880,6 +880,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_ai_enqueue_sources', app: false, worker: true, public_: false },
       { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },
       { proname: 'plan_ai_usage_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },

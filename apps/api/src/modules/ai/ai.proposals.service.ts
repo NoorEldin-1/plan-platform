@@ -22,6 +22,8 @@ import type { Capability, ProposalAction } from './ai.tools.js';
 
 /** How long a proposal can be applied. After that the human has to ask again (the context may have moved on). */
 export const PROPOSAL_TTL_MS = 30 * 60 * 1000;
+/** How long after expiry an `applying` proposal is considered interrupted. */
+export const STUCK_GRACE_MS = 5 * 60 * 1000;
 
 const uuid = z.guid().transform((s) => s.toLowerCase());
 const item = z.strictObject({
@@ -160,7 +162,30 @@ export class AiProposalsService {
     });
     // Someone else's proposal is indistinguishable from a missing one (no existence oracle).
     if (!row) throw notFound('Proposal');
-    return row;
+    return row.status === 'applying' && row.expiresAt.getTime() + STUCK_GRACE_MS <= Date.now()
+      ? this.recoverStuck(tx, actor, row)
+      : row;
+  }
+
+  /**
+   * A claim is only taken before expiry and an apply takes seconds, so a proposal still `applying` well after its
+   * expiry was interrupted (process crash between claim and settle). It becomes `failed`, with an audit row; what was
+   * created before the crash, if anything, is in the domain services' own audit trail.
+   */
+  private async recoverStuck(tx: Tx, actor: Actor, row: Row): Promise<Row> {
+    const done = await tx.aiProposal.updateMany({
+      where: { id: row.id, organizationId: actor.organizationId, status: 'applying' },
+      data: { status: 'failed', decidedAt: new Date(), result: { created: [], interrupted: true } },
+    });
+    if (done.count === 1) {
+      await recordChange(tx, actor, {
+        operation: 'ai.proposal.apply',
+        resourceType: 'ai_proposal',
+        resourceId: row.id,
+        summary: { status: 'failed', created: [], error: 'AI_PROPOSAL_INTERRUPTED' },
+      });
+    }
+    return tx.aiProposal.findFirstOrThrow({ where: { id: row.id } });
   }
 
   async create(actor: Actor, p: NewProposal): Promise<ProposalDto> {
@@ -271,7 +296,17 @@ export class AiProposalsService {
       await this.execute(actor, row.action as ProposalAction, row.payload, created);
     } catch (error) {
       await this.settle(actor, id, created.length === 0 ? 'pending' : 'failed', created, error);
-      if (created.length === 0) throw error;
+      if (created.length === 0) {
+        // Nothing was created (for example a 403 after a role change): the proposal stays pending, and the refusal is
+        // traceable on the proposal itself, not only in the domain service's audit.
+        await recordDenied(this.db, actor, {
+          operation: 'ai.proposal.apply',
+          resourceType: 'ai_proposal',
+          resourceId: id,
+          summary: { reason: errorCode(error), payloadHash: row.payloadHash },
+        });
+        throw error;
+      }
       throw conflict(
         AI_FEATURE_ERROR.PROPOSAL_PARTIALLY_APPLIED,
         'Only part of the proposal could be applied',
