@@ -184,3 +184,36 @@ BEGIN
   ALTER TABLE "organizations" FORCE ROW LEVEL SECURITY;
 END
 $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 5. Cross-tenant discovery for the API's background indexer: organizations with queued sources (ids only), oldest
+--    first. Same device as the other discovery functions: a SELECT-only policy for the owner, open only while the
+--    function has raised its transaction-local flag.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE POLICY ai_index_queue_scan ON "ai_index_queue"
+  AS PERMISSIVE FOR SELECT
+  TO plan_migrator
+  USING (current_setting('app.ai_index_scan', true) = 'on');
+
+CREATE FUNCTION "plan_ai_index_due"(p_limit integer)
+  RETURNS TABLE ("organization_id" uuid)
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 500 THEN
+    RAISE EXCEPTION 'p_limit must be between 1 and 500' USING ERRCODE = '22023';
+  END IF;
+  PERFORM set_config('app.ai_index_scan', 'on', true);
+  RETURN QUERY
+  SELECT q."organization_id"
+    FROM public."ai_index_queue" q
+   GROUP BY q."organization_id"
+   ORDER BY min(q."enqueued_at"), q."organization_id"
+   LIMIT p_limit;
+  PERFORM set_config('app.ai_index_scan', 'off', true);
+END
+$$;
+REVOKE ALL ON FUNCTION "plan_ai_index_due"(integer) FROM PUBLIC, plan_worker;
+GRANT EXECUTE ON FUNCTION "plan_ai_index_due"(integer) TO plan_app;

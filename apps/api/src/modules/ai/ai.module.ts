@@ -8,6 +8,7 @@ import { RisksModule } from '../risks/index.js';
 import { TasksModule } from '../tasks/index.js';
 import { AiAssistantService } from './ai.assistant.service.js';
 import { AiController } from './ai.controller.js';
+import { AiIndexRunner } from './ai.index-runner.js';
 import { AiProposalsService } from './ai.proposals.service.js';
 import { AiRetrievalService } from './ai.retrieval.service.js';
 
@@ -27,6 +28,6 @@ import { AiRetrievalService } from './ai.retrieval.service.js';
     ReportsModule,
   ],
   controllers: [AiController],
-  providers: [AiAssistantService, AiProposalsService, AiRetrievalService],
+  providers: [AiAssistantService, AiProposalsService, AiRetrievalService, AiIndexRunner],
 })
 export class AiModule {}

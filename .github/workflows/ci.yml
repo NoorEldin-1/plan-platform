@@ -109,7 +109,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.integ_matrix).include }}
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:0.8.7-pg16
         env:
           POSTGRES_USER: plan
           POSTGRES_PASSWORD: plan

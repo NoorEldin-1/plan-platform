@@ -85,7 +85,7 @@ Audit: every request writes an `ai.request` audit row (provider, model, actor, p
 
 Activation (R4): set `AI_OPENAI_BASE_URL`, `AI_OPENAI_API_KEY` and `AI_OPENAI_CHAT_MODELS` (and `AI_OPENAI_EMBEDDING_MODEL` if the provider has a 768-d embedding model), restart the API, turn the `ai.external_providers` flag on for the tenant, allow external providers and list `openai-compatible` in its AI policy, then run the AI smoke check (one completion and one embedding through the gateway, then confirm the `ai.request` audit rows). Verified so far: request shapes and error mapping against the mock LLM only; nothing against a live provider.
 
-Postgres image: pgvector needs `pgvector/pgvector:pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise).
+Postgres image: pgvector needs `pgvector/pgvector:0.8.7-pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise). The AI retrieval (task 4.4) uses iterative HNSW scans, which need pgvector 0.8 or later; the image is pinned to an exact tag. A database created on an older image keeps its old extension version after the image is switched: run `ALTER EXTENSION vector UPDATE;` as a superuser (the extension owner), then check `SELECT extversion FROM pg_extension WHERE extname = 'vector'`. Until then retrieval still works, using exact scans only.
 
 ## Workflow automation (task 4.1)
 

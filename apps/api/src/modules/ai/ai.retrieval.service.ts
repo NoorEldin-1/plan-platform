@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { EMBEDDING_DIMENSION } from '@plan/ai-sdk';
-import { withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { setTenantContext, withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { DB } from '../../database/database.module.js';
 import { AiGatewayService } from '../ai-gateway/index.js';
 import { KnowledgeService } from '../knowledge/index.js';
@@ -84,6 +84,23 @@ export class AiRetrievalService {
     private readonly projects: ProjectsService,
   ) {}
 
+  /** Organization-only transaction (no user): the background indexer. */
+  private inOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.$transaction(
+      async (tx) => {
+        await setTenantContext(tx, { orgId });
+        return fn(tx);
+      },
+      { timeout: 15_000, maxWait: 5_000 },
+    );
+  }
+
+  private ctxTx<T>(ctx: IndexContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return ctx.actorId
+      ? withTenant(ctx.orgId, ctx.actorId, fn, { db: this.db })
+      : this.inOrg(ctx.orgId, fn);
+  }
+
   private tenant<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
   }
@@ -129,10 +146,25 @@ export class AiRetrievalService {
    * (Re)embeds up to {@link INDEX_BATCH} queued sources of the organization. Unchanged chunks are not re-embedded.
    * A queue row is only removed if it was not re-queued meanwhile. Returns how many sources were processed.
    */
-  async processQueue(actor: Actor, limit = INDEX_BATCH): Promise<number> {
-    const queued = await this.tenant(actor, (tx) =>
+  processQueue(actor: Actor, limit = INDEX_BATCH): Promise<number> {
+    return this.index(
+      {
+        orgId: actor.organizationId,
+        actorId: actor.userId,
+        correlationId: actor.correlationId ?? null,
+      },
+      limit,
+    );
+  }
+
+  /**
+   * Same, for an explicit context: `actorId: null` is the background indexer (charged to the organization's AI
+   * budget, no user). Gateway errors (budget, outage) propagate; the queue rows stay for a later attempt.
+   */
+  async index(ctx: IndexContext, limit = INDEX_BATCH): Promise<number> {
+    const queued = await this.ctxTx(ctx, (tx) =>
       tx.aiIndexQueue.findMany({
-        where: { organizationId: actor.organizationId },
+        where: { organizationId: ctx.orgId },
         orderBy: { enqueuedAt: 'asc' },
         take: limit,
       }),
@@ -140,12 +172,12 @@ export class AiRetrievalService {
     let done = 0;
     for (const q of queued) {
       const type = q.sourceType as SourceType;
-      const plan = await this.tenant(actor, async (tx) => {
-        const doc = await this.source(tx, actor.organizationId, type, q.sourceId);
+      const plan = await this.ctxTx(ctx, async (tx) => {
+        const doc = await this.source(tx, ctx.orgId, type, q.sourceId);
         const chunks = doc ? chunkText(doc.text) : [];
         const existing = await tx.$queryRaw<{ content_hash: string }[]>`
           SELECT "content_hash" FROM "embeddings"
-           WHERE "organization_id" = ${actor.organizationId}::uuid AND "source_type" = ${type}
+           WHERE "organization_id" = ${ctx.orgId}::uuid AND "source_type" = ${type}
              AND "source_id" = ${q.sourceId}::uuid ORDER BY "chunk_index"`;
         const same =
           existing.length === chunks.length &&
@@ -156,33 +188,33 @@ export class AiRetrievalService {
       let model = '';
       if (plan.doc && plan.chunks.length > 0 && !plan.same) {
         const res = await this.gateway.embed({
-          orgId: actor.organizationId,
-          actorId: actor.userId,
+          orgId: ctx.orgId,
+          actorId: ctx.actorId,
           purpose: 'assistant.index',
           input: plan.chunks,
-          correlationId: actor.correlationId ?? null,
+          correlationId: ctx.correlationId,
         });
         vectors = res.vectors;
         model = res.model;
       }
-      await this.tenant(actor, async (tx) => {
+      await this.ctxTx(ctx, async (tx) => {
         if (!plan.same) {
           await tx.$executeRaw`
-            DELETE FROM "embeddings" WHERE "organization_id" = ${actor.organizationId}::uuid
+            DELETE FROM "embeddings" WHERE "organization_id" = ${ctx.orgId}::uuid
                AND "source_type" = ${type} AND "source_id" = ${q.sourceId}::uuid`;
           for (const [i, chunk] of plan.chunks.entries()) {
             const doc = plan.doc!;
             await tx.$executeRaw`
               INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index", "project_id",
                                         "department_id", "title", "content", "content_hash", "embedding", "model")
-              VALUES (${actor.organizationId}::uuid, ${type}, ${q.sourceId}::uuid, ${i}, ${doc.projectId}::uuid,
+              VALUES (${ctx.orgId}::uuid, ${type}, ${q.sourceId}::uuid, ${i}, ${doc.projectId}::uuid,
                       ${doc.departmentId}::uuid, ${doc.title.slice(0, 500)}, ${chunk},
                       ${sha256(`${doc.title}\n${chunk}`)}, ${vectorLiteral(vectors[i] ?? [])}::vector, ${model})`;
           }
         }
         await tx.aiIndexQueue.deleteMany({
           where: {
-            organizationId: actor.organizationId,
+            organizationId: ctx.orgId,
             sourceType: type,
             sourceId: q.sourceId,
             enqueuedAt: q.enqueuedAt,
@@ -257,6 +289,24 @@ export class AiRetrievalService {
  * if the index still returns fewer than wanted, an exact scan over the organization's own rows (through the
  * organization-prefixed unique index) decides. Relaxed order is re-sorted by score.
  */
+let iterative: Promise<boolean> | undefined;
+/**
+ * Whether the installed pgvector has iterative scans (0.8+). A database created on an older image keeps its version
+ * until `ALTER EXTENSION vector UPDATE` (a superuser step); setting the parameter there would fail every query, so
+ * such a database uses the exact-scan fallback only. Checked once per process.
+ */
+function iterativeScans(tx: Tx): Promise<boolean> {
+  iterative ??= tx.$queryRaw<{ v: string }[]>`
+      SELECT extversion AS v FROM pg_extension WHERE extname = 'vector'`.then((r) => {
+    const [major = 0, minor = 0] = (r[0]?.v ?? '0.0').split('.').map(Number);
+    return major > 0 || minor >= 8;
+  });
+  iterative.catch(() => {
+    iterative = undefined; // a failed check is retried by the next query
+  });
+  return iterative;
+}
+
 async function nearest(
   tx: Tx,
   orgId: string,
@@ -275,12 +325,19 @@ async function nearest(
             FROM "embeddings"
            WHERE "organization_id" = ${orgId}::uuid
            ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`;
-  await tx.$executeRawUnsafe(`SET LOCAL hnsw.iterative_scan = relaxed_order`);
-  await tx.$executeRawUnsafe(`SET LOCAL hnsw.ef_search = ${HNSW_EF_SEARCH}`);
+  if (await iterativeScans(tx)) {
+    await tx.$executeRawUnsafe(`SET LOCAL hnsw.iterative_scan = relaxed_order`);
+    await tx.$executeRawUnsafe(`SET LOCAL hnsw.ef_search = ${HNSW_EF_SEARCH}`);
+  }
   let rows = await query();
   if (rows.length < CANDIDATES) {
-    const counted = await tx.$queryRaw<{ n: bigint }[]>`
-      SELECT count(*) AS n FROM "embeddings" WHERE "organization_id" = ${orgId}::uuid`;
+    // Same filter as the search (a project's own chunks), so a small project never forces an org-wide exact scan.
+    const counted = projectId
+      ? await tx.$queryRaw<{ n: bigint }[]>`
+          SELECT count(*) AS n FROM "embeddings"
+           WHERE "organization_id" = ${orgId}::uuid AND "project_id" = ${projectId}::uuid`
+      : await tx.$queryRaw<{ n: bigint }[]>`
+          SELECT count(*) AS n FROM "embeddings" WHERE "organization_id" = ${orgId}::uuid`;
     if (Number(counted[0]?.n ?? 0) > rows.length) {
       await tx.$executeRawUnsafe(`SET LOCAL enable_indexscan = off`);
       rows = await query();
@@ -288,6 +345,13 @@ async function nearest(
     }
   }
   return [...rows].sort((x, y) => Number(y.score) - Number(x.score));
+}
+
+export interface IndexContext {
+  orgId: string;
+  /** The user whose request triggers indexing, or null for the background indexer. */
+  actorId: string | null;
+  correlationId: string | null;
 }
 
 interface Candidate {

@@ -50,7 +50,7 @@ afterAll(async () => {
 const code = (r: unknown): string | undefined => (isError(r) ? r.error.code : undefined);
 
 describe('pgvector', () => {
-  it('the vector extension is installed (pgvector/pgvector:pg16 image) and usable for 768-d vectors', async () => {
+  it('the vector extension is installed (pgvector/pgvector:0.8.7-pg16 image) and usable for 768-d vectors', async () => {
     const { rows } = await su.query(`SELECT extname FROM pg_extension WHERE extname = 'vector'`);
     expect(rows).toEqual([{ extname: 'vector' }]);
     const v = await su.query(
@@ -159,6 +159,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'publishing_scan',
           'metrics_scan',
           'ai_retention_scan',
+          'ai_index_queue_scan',
           'automation_intake',
           'automation_runs_scan',
           'automation_timers_scan',
@@ -254,6 +255,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.ai_retention'::text, true\) = 'on'::text/);
     }
+  });
+
+  it('ai_index_queue_scan: SELECT-only, plan_migrator-only, open only while the AI index discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_index_queue_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['ai_index_queue', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.ai_index_scan'::text, true\) = 'on'::text/,
+    );
   });
 
   it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
@@ -881,6 +894,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
     );
     expect(rows).toEqual([
       { proname: 'plan_ai_enqueue_sources', app: false, worker: true, public_: false },
+      { proname: 'plan_ai_index_due', app: true, worker: false, public_: false },
       { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },
       { proname: 'plan_ai_usage_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },

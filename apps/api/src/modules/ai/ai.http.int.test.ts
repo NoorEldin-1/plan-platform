@@ -21,6 +21,7 @@ import { AiGatewayService, PrismaAiGatewayStore } from '../ai-gateway/index.js';
 import { makeKit, uuid0, type TaskRef } from '../sprints/planning.test-support.js';
 import { FeatureFlagsService } from '../tenant-settings/index.js';
 import type { AssistResponseDto } from './ai.assistant.service.js';
+import { AiIndexRunner, INDEX_PAUSE_MS } from './ai.index-runner.js';
 import type { ProposalDto } from './ai.proposals.service.js';
 
 // Task 4.4: the AI use-cases, proposals and retrieval against the real module stack and PostgreSQL (RLS, grants,
@@ -947,5 +948,82 @@ describe('knowledge retrieval', () => {
     for (const c of res.body.citations) {
       expect([f.vTask.id, f.visible.id]).toContain(c.sourceId);
     }
+  });
+});
+
+// ---- background indexer (backfill drain) ---------------------------------------------------------
+
+describe('background indexer', () => {
+  const policy = (owner: ActingClient, monthlyTokenBudget: number | null) =>
+    owner.get<{ version: number }>('ai/policy').then((current) =>
+      owner.put('ai/policy', {
+        expectedVersion: current.body.version,
+        allowedProviders: [],
+        allowedModels: [],
+        externalProvidersAllowed: false,
+        defaultProvider: null,
+        defaultModel: null,
+        monthlyTokenBudget,
+        monthlyCostBudgetMicros: null,
+        retentionDays: 30,
+        redaction: { emails: true, phones: true, tokens: true, customPatterns: [] },
+      }),
+    );
+
+  it('embeds backfilled sources on the organization’s budget, pauses when it runs out, resumes, and they are answered from', async () => {
+    const org = await h.freshOrg('AiBackfill');
+    const owner = h.api.as(org.owner.user, org.org.id);
+    const doc = await owner.post<{ id: string }>('knowledge/documents', {
+      title: 'Travel policy',
+      kind: 'article',
+      body: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Book trains, not planes.' }] },
+        ],
+      },
+    });
+    expect(doc.status, doc.text).toBe(201);
+    // Written before any indexing: the backfill queues it (as the worker does when `ai` is turned on).
+    await sys(
+      org.org.id,
+      (tx) => tx.$queryRaw`SELECT "plan_ai_enqueue_sources"(${org.org.id}::uuid)`,
+    );
+    const queued = () => sys(org.org.id, (tx) => tx.aiIndexQueue.count());
+    expect(await queued()).toBeGreaterThan(0);
+    const runner = h.app.get(AiIndexRunner);
+
+    // Budget exhausted: the tick stops cleanly for this organization, nothing is lost.
+    expect((await policy(owner, 1)).status).toBe(200);
+    const now = new Date();
+    const paused = await runner.tick(now, 500);
+    expect(paused.paused).toContain(org.org.id);
+    const left = await queued();
+    expect(left).toBeGreaterThan(0);
+    // Budget raised: still paused until the pause ends, then it resumes from what is queued.
+    expect((await policy(owner, null)).status).toBe(200);
+    await runner.tick(new Date(now.getTime() + 1000), 500);
+    expect(await queued()).toBe(left);
+    for (let i = 0; i < 10 && (await queued()) > 0; i++) {
+      await runner.tick(new Date(now.getTime() + INDEX_PAUSE_MS + 1000), 500);
+    }
+    expect(await queued()).toBe(0);
+    // Charged to the organization (no user), through the gateway ledger.
+    const usage = await sys(org.org.id, (tx) =>
+      tx.aiUsage.findMany({ where: { purpose: 'assistant.index', status: 'settled' } }),
+    );
+    expect(usage.length).toBeGreaterThan(0);
+    expect(usage.every((u) => u.actorUserId === null)).toBe(true);
+
+    // A question now only embeds itself, and the backfilled document is in the answer.
+    const model = new ScriptedProvider([
+      call('answer_question', { answer: 'Trains.', citations: [1, 2, 3] }),
+    ]);
+    const res = await withProviders([model], () =>
+      assist(owner, 'knowledge', { question: 'What is the travel policy?' }),
+    );
+    expect(res.status, res.text).toBe(200);
+    expect(model.embedded).toBe(1);
+    expect(res.body.citations.map((c) => c.sourceId)).toContain(doc.body.id);
   });
 });
