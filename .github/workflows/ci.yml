@@ -419,7 +419,8 @@ jobs:
 
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
+    needs:
+      [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -468,7 +469,8 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
+    needs:
+      [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, perf-tooling]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5
