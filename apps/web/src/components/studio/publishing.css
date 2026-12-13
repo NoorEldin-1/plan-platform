@@ -82,4 +82,7 @@
       display: none;
     }
   }
+  .sp-focus > td {
+    background: var(--amber-bg);
+  }
 }

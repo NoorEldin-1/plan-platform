@@ -33,12 +33,28 @@ const freePort = (): Promise<number> =>
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Windows needs SystemRoot / TEMP / TMP in a child's environment: without them `os.tmpdir()` in the child resolves to
+ * the relative path `undefined\temp`, and tsx writes its compile cache under the cwd (`apps/worker/undefined/...`).
+ * The keys are looked up case-insensitively: under Git Bash they arrive as SYSTEMROOT / TEMP, and the test runner's
+ * copy of process.env is a plain (case-sensitive) object.
+ */
+function platformEnv(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of ['PATH', 'SystemRoot', 'TEMP', 'TMP']) {
+    const key = Object.keys(process.env).find((k) => k.toUpperCase() === name.toUpperCase());
+    const value = key ? process.env[key] : undefined;
+    if (value) out[name] = value;
+  }
+  return out;
+}
+
 let dbg = (): string => '';
 function launch(env: Record<string, string>): { proc: ChildProcess; output: () => string } {
   let out = '';
   const proc = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
     cwd: new URL('..', import.meta.url),
-    env: { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '', ...env },
+    env: { ...platformEnv(), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   proc.stdout?.on('data', (d: Buffer) => (out += d.toString()));

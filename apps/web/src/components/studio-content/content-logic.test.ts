@@ -21,6 +21,7 @@ import {
   setVariantCopy,
   setVariantMedia,
   shiftMonth,
+  publishedAccounts,
   targetSelectionAccounts,
   toDateTimeInput,
   toggleTarget,
@@ -103,6 +104,18 @@ describe('errors', () => {
   it('recognises an account whose publish needs a target selection', () => {
     expect(needsTargetSelection({ targetSelectionRequired: true })).toBe(true);
     expect(needsTargetSelection({ targetSelectionRequired: false })).toBe(false);
+  });
+});
+
+describe('publishedAccounts', () => {
+  it('lists accounts with a published job at any revision, once each', () => {
+    const jobs = [
+      { socialAccountId: 'a', status: 'published' },
+      { socialAccountId: 'a', status: 'published' },
+      { socialAccountId: 'b', status: 'failed' },
+      { socialAccountId: 'c', status: 'cancelled' },
+    ];
+    expect([...publishedAccounts(jobs)]).toEqual(['a']);
   });
 });
 

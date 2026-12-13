@@ -3392,12 +3392,6 @@
     }
   },
   "studioContent": {
-    "tabs": {
-      "label": "Studio content",
-      "ideas": "Ideas",
-      "media": "Media",
-      "content": "Content"
-    },
     "common": {
       "brandFilter": "Filter by brand",
       "allBrands": "All brands",
@@ -3685,7 +3679,8 @@
       },
       "chooseVersion": "Versions",
       "hideVersions": "Hide versions",
-      "attachVersion": "Attach version {no}"
+      "attachVersion": "Attach version {no}",
+      "alreadyPublished": "Already published"
     },
     "approval": {
       "title": "Approval",
@@ -3761,13 +3756,6 @@
     }
   },
   "studioPublishing": {
-    "nav": {
-      "label": "Publishing sections",
-      "calendar": "Calendar",
-      "queue": "Queue",
-      "analytics": "Analytics",
-      "inbox": "Inbox"
-    },
     "common": {
       "testMode": "TEST MODE",
       "testModeBanner": "Test mode: these accounts are simulated. Nothing reaches a real network.",
@@ -3790,6 +3778,7 @@
       "PUBLISHING_TARGET_NOT_READY": "One of the target accounts is not connected or not ready to publish.",
       "PUBLISHING_TARGET_NOT_IN_VERSION": "A chosen account is not a target of the approved version.",
       "PUBLISHING_DUPLICATE_TARGET": "This post already has an open job for one of these accounts.",
+      "PUBLISHING_ALREADY_PUBLISHED": "This post is already published on one of these accounts. Confirm to publish it there again.",
       "PUBLISHING_SCHEDULE_NOT_ACTIVE": "This schedule is no longer active.",
       "PUBLISHING_NOTHING_PENDING": "Nothing is waiting to be sent in this schedule.",
       "PUBLISHING_JOB_STATE": "The job changed state in the meantime. It was reloaded.",
@@ -3860,7 +3849,10 @@
         "cancelled": "Cancelled",
         "invalidated": "Invalidated",
         "all": "All statuses"
-      }
+      },
+      "alreadyPublished": "{account} (already published)",
+      "republish": "Publish again to accounts that already have this post",
+      "republishHint": "This post is already live on the marked accounts. They are left out unless you confirm."
     },
     "queue": {
       "title": "Queue",
@@ -4007,7 +3999,14 @@
       "overview": "Overview",
       "brands": "Brands",
       "campaigns": "Campaigns",
-      "accounts": "Accounts"
+      "accounts": "Accounts",
+      "ideas": "Ideas",
+      "media": "Media",
+      "content": "Content",
+      "calendar": "Calendar",
+      "queue": "Queue",
+      "analytics": "Analytics",
+      "inbox": "Inbox"
     },
     "pager": {
       "label": "Pages",

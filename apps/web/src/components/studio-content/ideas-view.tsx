@@ -22,7 +22,6 @@ import {
   weekColumns,
 } from './content-logic';
 import { Pager } from './pager';
-import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
 export const IDEA_CHANNELS = [
@@ -206,7 +205,6 @@ export function IdeasView({
 
   return (
     <>
-      <StudioContentTabs />
       <div className="row wrap mb" style={{ justifyContent: 'space-between' }}>
         <div className="row wrap">
           <Select

@@ -108,8 +108,8 @@ describe('brand filter and drill-down', () => {
     );
   });
 
-  it('links a project row to its page and a campaign row to the studio campaigns', () => {
+  it('links a project row to its page and a campaign row to its studio campaign', () => {
     expect(refHref({ kind: 'project', id: 'abc' })).toBe('/projects/abc');
-    expect(refHref({ kind: 'campaign', id: 'abc' })).toBe('/studio/campaigns');
+    expect(refHref({ kind: 'campaign', id: 'abc' })).toBe('/studio/campaigns/abc');
   });
 });

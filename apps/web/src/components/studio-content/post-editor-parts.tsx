@@ -28,9 +28,12 @@ export function TargetPicker({
   readOnly,
   busy,
   flagged,
+  published = new Set<string>(),
   onToggle,
 }: {
   accounts: AccountRef[];
+  /** Accounts this post is already live on (an earlier revision published there). */
+  published?: ReadonlySet<string>;
   selected: string[];
   /** Accounts whose publishing needs a target selection. */
   flagged: ReadonlySet<string>;
@@ -66,6 +69,11 @@ export function TargetPicker({
             </label>
             {a.testMode ? <Badge tone="amber">{t('testMode')}</Badge> : null}
             {blocked ? <Badge tone="red">{t(`accountStatus.${a.status}`)}</Badge> : null}
+            {published.has(a.id) ? (
+              <Badge tone="green" data-testid="target-published">
+                {t('alreadyPublished')}
+              </Badge>
+            ) : null}
             {needsSelection ? (
               <span className="error-text" role="note" data-testid="target-selection-required">
                 {t('targetSelectionRequired')}

@@ -16,3 +16,5 @@ blob-report/
 next-env.d.ts
 .DS_Store
 .vitest/
+# os.tmpdir() fallback of a child process started without SystemRoot/TEMP on Windows (tsx compile cache)
+undefined/

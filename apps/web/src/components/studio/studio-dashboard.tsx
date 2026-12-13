@@ -141,6 +141,7 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
               title={t('inReview')}
               value={countLabel(count('in_review') + count('changes_requested'), postsMore)}
               hint={t('inReviewHint')}
+              href="/studio/content?status=in_review"
             />
           ) : (
             <Card>
@@ -155,6 +156,7 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
               title={t('scheduledWeek')}
               value={countLabel(weekCount, scheduledMore)}
               hint={t('scheduledWeekHint')}
+              href="/studio/calendar"
             />
           ) : (
             <Card>
@@ -169,6 +171,7 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
               title={t('needsAction')}
               value={String(attention.data.total)}
               hint={attention.data.total > 0 ? t('needsActionHint') : t('allClear')}
+              href="/studio/queue?status=attention"
             />
           ) : (
             <Card>
@@ -179,7 +182,11 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
         </div>
         <div data-testid="kpi-published">
           {posts.ok ? (
-            <Kpi title={t('published')} value={countLabel(count('published'), postsMore)} />
+            <Kpi
+              title={t('published')}
+              value={countLabel(count('published'), postsMore)}
+              href="/studio/analytics"
+            />
           ) : (
             <Card>
               <h2 className="h3">{t('published')}</h2>
@@ -190,7 +197,9 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
       </div>
 
       <Card className="mb" data-testid="pipeline">
-        <h2 className="h3">{t('pipeline')}</h2>
+        <h2 className="h3">
+          <Link href="/studio/content">{t('pipeline')}</Link>
+        </h2>
         <p className="muted">{t('pipelineSub')}</p>
         {posts.ok ? (
           <ul className="row wrap" style={{ listStyle: 'none', padding: 0 }}>
@@ -209,7 +218,9 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
 
       <div className="grid g2 mb">
         <Card data-testid="upcoming">
-          <h2 className="h3">{t('upcoming')}</h2>
+          <h2 className="h3">
+            <Link href="/studio/queue?status=scheduled">{t('upcoming')}</Link>
+          </h2>
           {!scheduled.ok ? (
             <Unavailable reason={scheduled.reason} />
           ) : upcoming.length === 0 ? (
@@ -230,7 +241,9 @@ export function StudioDashboard({ brands, campaigns, posts, scheduled, attention
           )}
         </Card>
         <Card data-testid="failures">
-          <h2 className="h3">{t('failures')}</h2>
+          <h2 className="h3">
+            <Link href="/studio/queue?status=attention">{t('failures')}</Link>
+          </h2>
           <p className="muted">{t('failuresSub')}</p>
           {!attention.ok ? (
             <Unavailable reason={attention.reason} />

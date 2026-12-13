@@ -860,6 +860,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         worker: false,
         public_: false,
       },
+      { proname: 'plan_ensure_leave_template', app: true, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },

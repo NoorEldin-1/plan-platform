@@ -188,9 +188,10 @@ test.describe('Reports with a real Keycloak session', () => {
     await expect(rows).toHaveCount(2);
     // 0.10 + 0.20 is exactly 0.30 in its own currency.
     await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.30');
+    // each campaign row drills down to that campaign's own page
     await expect(rows.first().getByTestId('drill-link')).toHaveAttribute(
       'href',
-      '/studio/campaigns',
+      /^\/studio\/campaigns\/[0-9a-f-]{36}$/,
     );
     await page.locator('select[name="brandId"]').selectOption(brandIds[0]!);
     await page.getByRole('button', { name: 'Apply filters' }).click();

@@ -744,6 +744,75 @@ describe('material edits invalidate pending schedules', () => {
   });
 });
 
+describe('a new revision after a partial publish (duplicate prevention across revisions)', () => {
+  it('leaves out the account that already published, refuses it when named, and accepts it only with republish', async () => {
+    const {
+      post,
+      accounts: [live, missed],
+    } = await approvedPost(2);
+    const first = await schedule(post);
+    const jobOn = (id: string) => first.jobs.find((j) => j.socialAccountId === id) as JobDto;
+    // account `live` published, account `missed` failed: the post settles as failed
+    await forceJob(jobOn(live!).id, {
+      status: 'published',
+      publishedAt: new Date(),
+      providerPostId: `live-${uniq()}`,
+      runAt: null,
+      finishedAt: new Date(),
+      attemptCount: 1,
+    });
+    await failJob(jobOn(missed!), 'invalid_content');
+    expect(await postStatus(post.id)).toBe('failed');
+
+    // the author fixes the caption (a new revision) and it is approved again
+    const edit = await mm().patch<PostDetailDto>(`content/posts/${post.id}`, {
+      expectedVersion: (await mm().get<PostDetailDto>(`content/posts/${post.id}`)).body.version,
+      caption: 'Fixed copy',
+    });
+    expect(edit.status, edit.text).toBe(200);
+    expect(edit.body.revision).toBe(post.revision + 1);
+    const again = await approveThroughFlow(post.id);
+
+    // naming the live account without the confirmation is refused, and nothing is created
+    const refused = await pub().post(
+      `publishing/posts/${post.id}/schedules`,
+      scheduleBody(again, { accountIds: [live, missed] }),
+    );
+    await expectErr(refused, 409, 'PUBLISHING_ALREADY_PUBLISHED');
+    expect(
+      (refused.body as { error: { details?: { accountIds?: string[] } } }).error.details,
+    ).toMatchObject({ accountIds: [live] });
+    expect(await postStatus(post.id)).toBe('approved');
+
+    // the default targets leave the live account out
+    const second = await schedule(again);
+    expect(second.jobs.map((j) => j.socialAccountId)).toEqual([missed]);
+    expect(second.revision).toBe(again.revision);
+
+    // an explicit, confirmed repost is accepted (one job, on the live account)
+    const third = await schedule(again, { accountIds: [live], republish: true });
+    expect(third.jobs.map((j) => j.socialAccountId)).toEqual([live]);
+    // a confirmed repost to an account with an open job of this revision is still a duplicate
+    await expectErr(
+      await pub().post(
+        `publishing/posts/${post.id}/schedules`,
+        scheduleBody(again, { accountIds: [missed], republish: true }),
+      ),
+      409,
+      'PUBLISHING_DUPLICATE_TARGET',
+    );
+  });
+
+  it('republish must be a boolean', async () => {
+    const { post } = await approvedPost(1);
+    const res = await pub().post(
+      `publishing/posts/${post.id}/schedules`,
+      scheduleBody(post, { republish: 'yes' }),
+    );
+    await expectErr(res, 422, 'VALIDATION_FAILED');
+  });
+});
+
 describe('recovery actions', () => {
   it('retry re-arms a failed job (no send claimed yet: the SAME key) and reschedules a failed post', async () => {
     const { post } = await approvedPost(1);

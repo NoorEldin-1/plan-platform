@@ -114,7 +114,7 @@ export function formatCell(
 
 /** Where a drill-down link goes (the pages enforce their own authorization). */
 export const refHref = (ref: { kind: 'project' | 'campaign'; id: string }): string =>
-  ref.kind === 'project' ? `/projects/${ref.id}` : '/studio/campaigns';
+  ref.kind === 'project' ? `/projects/${ref.id}` : `/studio/campaigns/${ref.id}`;
 
 /** The Arabic title column is merged into the title cell (shown instead of the English one in Arabic). */
 export const hiddenColumn = (key: string): boolean => key === 'titleAr';

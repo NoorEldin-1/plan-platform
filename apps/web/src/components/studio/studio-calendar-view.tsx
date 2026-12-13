@@ -2,11 +2,12 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Checkbox, EmptyState, Field, Input, Segmented, Select } from '@plan/ui';
 import {
   cancelScheduleAction,
   createScheduleAction,
+  publishedAccountsAction,
   rescheduleAction,
 } from '../../app/(shell)/studio/publishing-actions';
 import type { Disambiguation, PublishingSchedule } from '../../lib/api/publishing';
@@ -143,8 +144,28 @@ function ScheduleDialog({
   const brand = brands.find((b) => b.id === post?.brandId);
   const f = useTimeFields(`${defaultDay}T09:00`, '');
   const [chosen, setChosen] = useState<string[] | null>(null);
+  const [republish, setRepublish] = useState(false);
+  // accounts this post is already live on (an earlier revision published there): left out unless confirmed. Until
+  // they are known the API's own default (which leaves them out too) applies.
+  const [published, setPublished] = useState<{ postId: string; ids: ReadonlySet<string> } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!postId) return;
+    let live = true;
+    void publishedAccountsAction(postId).then((r) => {
+      if (live) setPublished({ postId, ids: new Set(r.ok ? r.data : []) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [postId]);
+  const publishedIds =
+    published?.postId === postId ? published.ids : (new Set() as ReadonlySet<string>);
   const targets = post?.targets ?? [];
-  const selected = chosen ?? targets.map((x) => x.socialAccountId);
+  const selected =
+    chosen ?? targets.map((x) => x.socialAccountId).filter((id) => !publishedIds.has(id));
+  const again = selected.some((id) => publishedIds.has(id));
   const valid =
     Boolean(post?.approvedVersionId) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(f.localTime);
   const zone = f.timeZone.trim() || brand?.timezone || '';
@@ -156,6 +177,7 @@ function ScheduleDialog({
       valid={
         valid &&
         selected.length > 0 &&
+        (!again || republish) &&
         (!f.problem || f.problem.kind !== 'ambiguous' || Boolean(f.disambiguation))
       }
       width="560px"
@@ -169,7 +191,10 @@ function ScheduleDialog({
             localTime: f.localTime,
             ...(f.timeZone.trim() ? { timeZone: f.timeZone.trim() } : {}),
             ...(f.disambiguation ? { disambiguation: f.disambiguation } : {}),
-            ...(selected.length < targets.length ? { accountIds: selected } : {}),
+            ...(selected.length < targets.length || publishedIds.size > 0
+              ? { accountIds: selected }
+              : {}),
+            ...(again && republish ? { republish: true } : {}),
           }),
           t('scheduledToast'),
           QUIET,
@@ -185,6 +210,7 @@ function ScheduleDialog({
           onChange={(v) => {
             setPostId(v);
             setChosen(null);
+            setRepublish(false);
           }}
           options={posts.map((p) => ({ value: p.id, label: p.title }))}
         />
@@ -220,13 +246,17 @@ function ScheduleDialog({
           onChoose={f.setDisambiguation}
         />
       ) : null}
-      {targets.length > 1 ? (
+      {targets.length > 1 || publishedIds.size > 0 ? (
         <fieldset className="col" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
           <legend>{t('accounts')}</legend>
           {targets.map((x) => (
             <Checkbox
               key={x.socialAccountId}
-              label={accounts[x.socialAccountId] ?? x.provider}
+              label={
+                publishedIds.has(x.socialAccountId)
+                  ? t('alreadyPublished', { account: accounts[x.socialAccountId] ?? x.provider })
+                  : (accounts[x.socialAccountId] ?? x.provider)
+              }
               checked={selected.includes(x.socialAccountId)}
               onChange={(e) =>
                 setChosen(
@@ -238,6 +268,16 @@ function ScheduleDialog({
             />
           ))}
         </fieldset>
+      ) : null}
+      {again ? (
+        <div className="sp-banner sp-warn" role="note" data-testid="republish-confirm">
+          <p style={{ margin: '0 0 6px' }}>{t('republishHint')}</p>
+          <Checkbox
+            label={t('republish')}
+            checked={republish}
+            onChange={(e) => setRepublish(e.target.checked)}
+          />
+        </div>
       ) : null}
     </FormModal>
   );

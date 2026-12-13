@@ -48,6 +48,7 @@ export const PUBLISHING_ERROR = {
   TARGET_NOT_IN_VERSION: 'PUBLISHING_TARGET_NOT_IN_VERSION',
   TARGET_NOT_READY: 'PUBLISHING_TARGET_NOT_READY',
   DUPLICATE_TARGET: 'PUBLISHING_DUPLICATE_TARGET',
+  ALREADY_PUBLISHED: 'PUBLISHING_ALREADY_PUBLISHED',
   SCHEDULE_NOT_ACTIVE: 'PUBLISHING_SCHEDULE_NOT_ACTIVE',
   NOTHING_PENDING: 'PUBLISHING_NOTHING_PENDING',
   JOB_STATE: 'PUBLISHING_JOB_STATE',
@@ -383,10 +384,22 @@ export class PublishingService {
 
   // ---- schedule ---------------------------------------------------------------------------------------
 
+  /** Accounts with a published job for this post at any revision. */
+  private async publishedAccountIds(tx: Tx, actor: Actor, postId: string): Promise<Set<string>> {
+    const rows = await tx.publishingJob.findMany({
+      where: { organizationId: actor.organizationId, postId, status: 'published' },
+      select: { socialAccountId: true },
+      distinct: ['socialAccountId'],
+    });
+    return new Set(rows.map((r) => r.socialAccountId));
+  }
+
   /**
    * Schedules the approved version for its target accounts: one schedule, one job per account. The publisher confirms
    * the exact version and revision; every target must be a channel of that version, connected, assigned to the post's
    * brand and verified for publishing. A target that already has an unfinished job is a 409 (duplicate prevention).
+   * Accounts that already published this post (any revision) are left out of the default targets and refused when
+   * named, unless `republish` confirms it (409 PUBLISHING_ALREADY_PUBLISHED).
    */
   async schedule(actor: Actor, postId: string, body: CreateScheduleBody): Promise<ScheduleDto> {
     authorize(actor.principal, 'social.schedule', orgResource(actor.organizationId));
@@ -416,7 +429,31 @@ export class PublishingService {
         await this.assertApprovedThroughFlow(tx, actor, post.id, post.revision, version);
         const snapshot = version.snapshot as unknown as ContentSnapshot;
         const inVersion = new Set(snapshot.variants.map((v) => v.socialAccountId));
-        const targets = body.accountIds ? [...new Set(body.accountIds)] : [...inVersion];
+        // Accounts that already carry this post (any revision): a new revision after a partial failure must not post a
+        // second time where it is already live, unless the publisher explicitly confirms publishing again.
+        const published = await this.publishedAccountIds(tx, actor, postId);
+        const republish = body.republish === true;
+        let targets: string[];
+        if (body.accountIds) {
+          targets = [...new Set(body.accountIds)];
+          const again = targets.filter((a) => published.has(a));
+          if (again.length > 0 && !republish) {
+            throw conflict(
+              PUBLISHING_ERROR.ALREADY_PUBLISHED,
+              'This post is already published on some of these accounts; confirm to publish it there again',
+              { field: 'accountIds', accountIds: again },
+            );
+          }
+        } else {
+          targets = [...inVersion].filter((a) => republish || !published.has(a));
+          if (targets.length === 0 && inVersion.size > 0) {
+            throw conflict(
+              PUBLISHING_ERROR.ALREADY_PUBLISHED,
+              'This post is already published on every account of this version; confirm to publish it again',
+              { field: 'accountIds', accountIds: [...inVersion] },
+            );
+          }
+        }
         const outside = targets.filter((a) => !inVersion.has(a));
         if (targets.length === 0 || outside.length > 0) {
           throw unprocessable(

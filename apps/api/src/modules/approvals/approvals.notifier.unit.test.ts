@@ -116,6 +116,22 @@ describe('ApprovalNotifier', () => {
     });
   });
 
+  it('routes client accounts to the portal on any content step, whatever the step is called', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'customer-signoff',
+        approverMembershipIds: ['m-client', 'm-approver'],
+      }),
+    ]);
+    const byLink = Object.fromEntries(calls.map((c) => [c.link, c.recipients]));
+    expect(byLink).toEqual({
+      [`/approvals/requests/${REQUEST}`]: ['u-approver'],
+      '/portal/approvals': ['u-client'],
+    });
+  });
+
   it('tells the submitter how the request ended (approved, rejected, changes requested) and stays silent otherwise', async () => {
     const { calls, tx, notifier } = setup();
     for (const status of ['approved', 'rejected', 'changes_requested', 'cancelled', 'superseded'])

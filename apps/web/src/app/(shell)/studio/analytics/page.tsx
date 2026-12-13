@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import '../../../../components/studio/publishing.css';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { PublishingNav } from '../../../../components/studio/publishing-nav';
 import { getStudioApi } from '../../../../lib/api/studio.server';
 import { StudioAnalyticsView } from '../../../../components/studio/studio-analytics-view';
 import { OrgApiError } from '../../../../lib/api/org';
@@ -63,7 +62,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
     return (
       <>
         {head}
-        <PublishingNav />
         <StudioAnalyticsView
           result={result}
           accounts={accounts.items}

@@ -18,7 +18,6 @@ import { FileUpload } from '../files/file-upload';
 import { FormModal } from '../organization/form-modal';
 import { PAGE_SIZE } from './content-logic';
 import { Pager } from './pager';
-import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
 const KINDS: MediaKind[] = ['image', 'video', 'document'];
@@ -79,7 +78,6 @@ export function MediaView({
 
   return (
     <>
-      <StudioContentTabs />
       <div className="row wrap mb" style={{ justifyContent: 'space-between' }}>
         <div className="row wrap">
           <Select
