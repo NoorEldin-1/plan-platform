@@ -1054,7 +1054,16 @@ describe('DR-8 scheduled report and its ready notification', () => {
       }),
     );
     expect(weekly).toMatchObject({ cadence: 'weekly', weekday: 1, hour: 9, active: true });
-    expect(new Date(weekly.nextRunAt).getUTCDay()).toBe(1);
+    // 09:00 on a Monday in the organization zone
+    const local = new Intl.DateTimeFormat('en-US', {
+      timeZone: clock.zone,
+      weekday: 'short',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(weekly.nextRunAt));
+    const part = (type: string) => local.find((x) => x.type === type)?.value;
+    expect(part('weekday')).toBe('Mon');
+    expect(part('hour')).toBe('09');
     expect(
       (await owner.client.patch(v1(`reports/schedules/${s.id}`), { active: false })).status,
     ).toBe(404);
