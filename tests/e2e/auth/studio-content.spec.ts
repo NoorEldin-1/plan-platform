@@ -317,8 +317,9 @@ test.describe('Studio content with a real Keycloak session', () => {
     const drop = page.getByRole('dialog');
     await expect(drop).toContainText('Remove E2E Page?');
     await drop.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drop).toHaveCount(0);
     await expect(variant).toHaveCount(1);
-    await expect(page.getByLabel(/E2E Page/)).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /E2E Page/ })).toBeChecked();
 
     // the channel preview counts characters against the channel limit
     await expect(variant.getByTestId('preview-count')).toContainText('of 5,000 characters');
