@@ -1,6 +1,6 @@
 # Administrator Guide
 
-Status: Phase 1 draft; operations chapters completed in task 4.12.
+Status: covers Phases 1 to 3 and the merged Phase 4 features; sections marked TODO are completed when their task merges.
 
 ## Organization owner
 - Configure organization settings: branding, locale, time zone, work schedules, holidays, access policies.
@@ -46,3 +46,36 @@ Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `n
 
 ## Integrations
 Integration state and capability matrix are shown in `/admin/integrations` (Phase 4). Activation steps per item: `integrations.md`.
+
+## Feature flags
+- Each organization has switches for optional features: `automation`, `ai`, `ai.external_providers`, `search.meilisearch`, `studio.inbox`. Deployment defaults come from the `FEATURE_FLAG_DEFAULTS` setting (for example `ai.external_providers=false`); an organization override wins over the default.
+- Read with `GET /api/v1/settings/feature-flags` and change with `PATCH /api/v1/settings/feature-flags`. Changes are audited and take effect within the cache time of the API (seconds).
+- A feature that is off answers 404 `FEATURE_DISABLED` on its routes and its navigation entry is hidden. Turning a feature off never deletes its data.
+- `ai.external_providers` must be on, and the AI policy must allow it, before any hosted provider is used.
+- TODO(4.6b): the flags and settings screens in the admin area.
+
+## Automation
+- Needs the `automation` flag and the permissions `automation.read`, `automation.manage`, `automation.replay` (Owner by default) and `integration.manage` for outbound destinations.
+- Triggers: domain events, schedules (5-field cron, UTC, at least 5 minutes apart), one-time times and signed inbound webhooks. Actions include notifications, task changes and signed outbound HTTP to approved destinations. Rules and their limits: `workflows.md`.
+- Every run is recorded with its steps; failed runs can be replayed. Runs are idempotent per trigger event.
+- Production needs `AUTOMATION_SECRET_KEYS`; see `integrations.md` for the settings.
+- TODO(4.2): the rule builder screens.
+
+## AI policy
+- Owners (permission `ai.manage_policy`) set allowed providers and models, whether hosted providers are allowed, the default model, monthly token and cost budgets, retention of prompts and outputs (default 30 days, 0 = never stored) and redaction patterns.
+- The budget is a soft cap: estimates can undercount non-Latin text.
+- Every request and refusal is in the audit log (`ai.request`, `ai.denied`) without prompt text. `GET /api/v1/ai/usage` shows usage and month-to-date spend.
+- TODO(4.4): AI feature screens and per-feature controls.
+
+## Monitoring and alerts
+- API and worker expose `/metrics` protected by `METRICS_TOKEN`; keep it off public routes. Traces go to an OTLP endpoint when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs are JSON with correlation ids and redaction.
+- The monitoring compose profile starts Prometheus, Alertmanager and Grafana. Alert responses are in `runbook.md`; alert route activation is in `integrations.md` (R7).
+
+## Support access
+Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. TODO(4.6b): the support access screen.
+
+## Backup and restore
+TODO(4.11): procedures and drill results. Runbook: `runbook.md`.
+
+## Security
+See `security.md` (TODO(4.8a), TODO(4.8b)).

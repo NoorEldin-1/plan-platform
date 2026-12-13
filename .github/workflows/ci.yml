@@ -354,6 +354,17 @@ jobs:
         run: |
           node infrastructure/monitoring/scripts/lint-dashboards.mjs
 
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-docs.mjs
+
   gate:
     name: CI gate
     needs: [changes, static, integration, build, e2e, e2e-report, monitoring]

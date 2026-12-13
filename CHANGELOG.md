@@ -3,7 +3,33 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - Unreleased
+
+Phase 4 (hardening and release). Entries are added as tasks merge.
+
+### Added
+- Workflow automation engine (4.1): triggers (events, schedules, one-time, signed inbound webhooks), conditions and actions, per-run history with replay, approved outbound destinations with signed requests and SSRF protection. Builder UI: TODO(4.2).
+- AI gateway (4.3): provider-independent (OpenAI-compatible, Ollama, local gateways), per-tenant AI policy, monthly budgets, prompt redaction, retention, audit, circuit breaker; pgvector image. AI features: TODO(4.4).
+- Tenant settings and feature flags (4.6a): per-organization flags with deployment defaults; flagged routes answer 404 `FEATURE_DISABLED` and navigation hides them. Screens: TODO(4.6b).
+- Observability (4.7): OpenTelemetry tracing, structured logs with correlation ids, Prometheus metrics, alert rules with unit tests, Alertmanager and Grafana dashboards.
+- Documentation (4.12, in progress): installation, user guide in English and Arabic, administrator guide, runbook, known limitations, test evidence skeleton, ADR-006 and ADR-007.
+- TODO(4.5) search at scale, TODO(4.8a/4.8b) security hardening and penetration test, TODO(4.9) performance, TODO(4.10) production packaging, TODO(4.11) backup and recovery.
+
+### Changed
+- Upgrading an existing database needs `CREATE EXTENSION vector;` as a superuser before migrating (see `docs/installation.md`).
+- The AI budget is a soft cap; the estimate can undercount non-Latin text.
+
+## [0.2.0] - Phase 3 (not yet tagged)
+
+### Added
+- Studio: brands, campaigns, ideas, content with versions and approvals through the approval engine, media library, post editor, calendar, publishing queue and analytics, inbox.
+- Social provider adapters and scheduling and publishing jobs, verified against local doubles (live checks pending).
+- Client portal with explicit per-client sharing and revision-pinned approvals.
+- Time tracking and timesheets; capacity, schedules, leave, allocations and workload.
+- Reports with asynchronous exports and scheduled reports; goals and OKRs; knowledge base with reviewed articles and permission-filtered search.
+- Acceptance suites for time and workload, dashboards and reports, and content and publishing.
+
+## [0.1.0-mvp] - Phases 1 and 2
 
 ### Added
 - Initial architecture decision records and design reference.

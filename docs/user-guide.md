@@ -1,6 +1,6 @@
 # User Guide
 
-Status: Phase 1 draft. Expanded each phase; EN and AR versions are completed in task 4.12.
+Status: covers Phases 1 to 3 and the merged Phase 4 features. Arabic version: `user-guide.ar.md`. Sections marked TODO are completed when their task merges.
 
 ## Signing in
 1. Open the web app. You land on the sign-in page; choose Continue with SSO.
@@ -35,5 +35,51 @@ Top navigation with a contextual sidebar. You only see areas your role allows. S
 ## Roles
 Your role determines what you can see and do; see `rbac-matrix.md`. If a page shows "no access", ask an organization owner for the needed role.
 
-## Coming in later phases
-Projects and tasks, approvals, time tracking, Studio (social), reports, goals, knowledge, AI assistant.
+## My work
+`/me/tasks` lists tasks assigned to you across projects. Open a task to read the description, checklist, comments and files, change its status, log time and answer review requests.
+
+## Projects and tasks
+- Projects (`/projects`) have phases, milestones, deliverables, members, risks, change requests and a budget tab (shown only if your role allows it). Choose a built-in or organization template when creating one.
+- Views: list, board, calendar and timeline (Gantt); save a view with your filters to reuse it.
+- Tasks have checklists, assignees, subtasks and custom fields. A task can depend on another (finish to start); a loop of dependencies is refused.
+- If two people edit the same task, the second save is refused with a "changed by someone else" message. Reload and apply your change again.
+- Archived projects are read-only.
+
+## Comments, files and notifications
+- Comments support mentions; a mentioned person is notified. Rich text is cleaned on the server.
+- Files upload directly to private storage and are scanned for viruses first. An infected file is quarantined and cannot be opened.
+- Notifications (`/notifications`) arrive in the app in real time and by e-mail. Choose what you receive in your preferences. A failed delivery is shown so you can tell.
+
+## Approvals
+- Submit a task or content for approval; the approvers see it in `/approvals/inbox`. Paths can be sequential, parallel or conditional, and approvers can delegate.
+- Rejecting or requesting changes needs a reason. The submission is frozen on a version, so approvers decide on exactly what was submitted; a material edit after approval reopens the review.
+- You cannot approve your own submission when the policy separates duties.
+
+## Time and timesheets
+Log time on tasks and review the week in `/me/timesheets`. Submit the timesheet for approval when your organization requires it.
+
+## Capacity and workload
+`/workload` shows allocations, leave and work schedules per person and team, so overloaded people are visible before work is assigned.
+
+## Studio (content and social)
+- Studio (`/studio/dashboard`) holds brands, campaigns, ideas, the media library, the post editor, the calendar, the publishing queue and analytics. The inbox appears only if your organization enabled it.
+- Content goes through approval before scheduling. Clients can approve content in the client portal, pinned to the exact revision they saw.
+- Social accounts are connected per brand. If a connection fails you are notified; reconnect it from the account page.
+
+## Goals and knowledge
+Goals and key results are tracked in `/goals`. The knowledge base (`/knowledge`) holds reviewed articles and search that only returns what you may read. TODO(4.5): search at scale.
+
+## Reports and dashboards
+Reports (`/reports`) can be exported asynchronously and scheduled by e-mail. The executive dashboard (`/executive`) summarizes portfolio health for roles that may see it. Exports follow your permissions.
+
+## Client portal
+Clients see only what has been shared with them explicitly, and approve work from there.
+
+## Automation
+If your organization turned it on and your role allows it, `/automation` shows rules and their runs. TODO(4.2): how to build a rule in the builder.
+
+## AI assistant
+TODO(4.4): AI features and how your organization's AI policy limits them.
+
+## Roles
+Your role determines what you can see and do; see `rbac-matrix.md`. If a page shows "no access", ask an organization owner for the needed role. A feature that your organization turned off is hidden from the menu.
