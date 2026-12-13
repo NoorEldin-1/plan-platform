@@ -126,7 +126,8 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
     await call('POST', '/authentication/flows/browser/copy', { newName: ENFORCED_FLOW });
   }
   const read = async () => withParents(await call('GET', `${flowPath}/executions`), ENFORCED_FLOW);
-  const setRequirement = (execution, requirement) =>
+  // `parent` is ours (withParents), not part of Keycloak's representation.
+  const setRequirement = ({ parent: _parent, ...execution }, requirement) =>
     call('PUT', `${flowPath}/executions`, { ...execution, requirement });
   const configure = (id, alias, negate) =>
     call('POST', `/authentication/executions/${id}/config`, {
