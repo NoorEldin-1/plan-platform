@@ -112,6 +112,86 @@
       ]
     },
     {
+      "id": "d2bbd48e-9f6e-54a6-aa73-896d43e36eff",
+      "username": "approverA@orga.test",
+      "email": "approverA@orga.test",
+      "firstName": "Approver",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "7057e622-bbe6-52d5-9e5b-5f018a15526a",
+      "username": "leadA@orga.test",
+      "email": "leadA@orga.test",
+      "firstName": "Lead",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "1ce899ee-7123-5083-a675-70ae8781dc6a",
+      "username": "reviewerA@orga.test",
+      "email": "reviewerA@orga.test",
+      "firstName": "Reviewer",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "4f2a2b91-02b2-56ca-a829-61b5e86ce9b2",
+      "username": "journeyA@orga.test",
+      "email": "journeyA@orga.test",
+      "firstName": "Journey",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "f01c3ebb-6b25-515e-a78d-9a008fd66882",
+      "username": "capacityA@orga.test",
+      "email": "capacityA@orga.test",
+      "firstName": "Capacity",
+      "lastName": "A",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "91811e39-3fe4-53b0-8abe-51d8d644fe05",
       "username": "ownerB@orgb.test",
       "email": "ownerB@orgb.test",

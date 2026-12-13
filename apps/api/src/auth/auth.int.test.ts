@@ -395,7 +395,7 @@ describe('GET /api/v1/me and /me/organizations', () => {
       status: 'active',
       organizationStatus: 'active',
       roles: [{ key: 'owner', name: 'Owner' }],
-      memberCount: 2,
+      memberCount: SEED.users.filter((u) => u.org === 'a').length,
     });
     expect(body.activeOrganization).toBeNull();
     expect(body.activeOrganizationError).toBeNull();

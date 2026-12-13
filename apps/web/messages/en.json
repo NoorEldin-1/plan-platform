@@ -39,7 +39,8 @@
       "admin": "Admin",
       "components": "Design system",
       "audit": "Audit log",
-      "executive": "Executive dashboard"
+      "executive": "Executive dashboard",
+      "workload": "Workload"
     }
   },
   "shell": {
@@ -378,7 +379,8 @@
       "members": "Members",
       "departments": "Departments",
       "teams": "Teams",
-      "roles": "Roles"
+      "roles": "Roles",
+      "schedules": "Schedules"
     },
     "common": {
       "search": "Search",
@@ -2052,7 +2054,8 @@
       "calendar": "Calendar",
       "approvals": "Approvals",
       "time": "Time",
-      "timesheets": "Timesheets"
+      "timesheets": "Timesheets",
+      "leave": "Leave"
     },
     "tasks": {
       "title": "My tasks",
@@ -2234,8 +2237,9 @@
         "hours": "{h}h {m}m",
         "assigned": "{count} assigned open tasks",
         "unestimated": "{count} without estimate",
-        "capacityUnavailable": "Available capacity is unavailable: no work schedules exist yet",
-        "definition": "Sum of the estimates of open leaf tasks that have an assignee. Tasks without an estimate are counted separately. Available hours need work schedules and leave data, so capacity is shown as unavailable instead of zero."
+        "capacityUnavailable": "Available capacity is unavailable: nobody holding this work has working time in the period",
+        "definition": "Sum of the estimates of open leaf tasks that have an assignee. Tasks without an estimate are counted separately. Available time is the scheduled working time minus holidays and approved leave of the people holding that work over the period. When it is zero it is shown as unavailable, never as a percentage.",
+        "capacityAvailable": "Available {h}h {m}m, planned utilization {pct}%"
       }
     },
     "budget": {
@@ -3113,6 +3117,222 @@
         "default": "The schedule could not be saved."
       },
       "brand": "Brand (optional)"
+    }
+  },
+  "workload": {
+    "title": "Workload",
+    "sub": "Available time, planned effort and utilization for the people you manage.",
+    "formula": "Available time = scheduled working time minus holidays and approved leave. Utilization = planned effort divided by available time. When nothing is available it is shown as unavailable, never as a percentage.",
+    "percent": "{value}%",
+    "nav": {
+      "label": "Period",
+      "previous": "Previous period",
+      "next": "Next period"
+    },
+    "summary": {
+      "title": "Summary",
+      "sub": "All people shown, for the selected period."
+    },
+    "col": {
+      "person": "Person",
+      "available": "Available",
+      "assigned": "Planned effort",
+      "utilization": "Utilization",
+      "actual": "Actual time",
+      "notes": "Notes"
+    },
+    "state": {
+      "unavailable": "Unavailable",
+      "over": "Over capacity",
+      "within": "Within capacity"
+    },
+    "reason": {
+      "no_schedule": "No work schedule assigned",
+      "no_working_time": "No working time in this period",
+      "holiday_or_leave": "Holidays or leave cover the whole period"
+    },
+    "flags": {
+      "scheduledWhileUnavailable": "Work is scheduled while this person is unavailable",
+      "conflict": "Booked beyond capacity in {count, plural, one {# week} other {# weeks}}",
+      "unestimated": "{count, plural, one {# task has} other {# tasks have}} no estimate",
+      "unavailableEffort": "{count} min fall on days with no available time"
+    },
+    "detail": {
+      "summary": "Weeks and tasks",
+      "caption": "Weekly breakdown for {name}",
+      "week": "Week",
+      "tasks": "Contributing tasks",
+      "hidden": "Work in projects you cannot see",
+      "unscheduled": "{count, plural, one {# open task has} other {# open tasks have}} no dates ({minutes} not placed in any week)."
+    },
+    "table": {
+      "label": "Workload by person"
+    },
+    "empty": {
+      "title": "Nobody to show",
+      "text": "No people are in your scope for this period."
+    },
+    "truncated": "Only the first 100 people are shown. Narrow the scope to see the rest.",
+    "timeZone": "Weeks run Monday to Sunday. Organization time zone: {zone}."
+  },
+  "schedules": {
+    "title": "Work schedules",
+    "sub": "The working time and holidays that capacity is calculated from.",
+    "list": {
+      "title": "Schedules",
+      "sub": "Each member works to one schedule at a time; the default applies to everyone without one.",
+      "emptyTitle": "No schedules yet",
+      "emptyText": "Without a schedule nobody has any capacity.",
+      "default": "Default",
+      "summary": "{zone}, {days, plural, one {# working day} other {# working days}}, {hours} a week",
+      "makeDefault": "Make default",
+      "delete": "Delete"
+    },
+    "form": {
+      "title": "New schedule",
+      "sub": "One shift pattern on the chosen weekdays. If the end time is before the start time the shift ends the next day.",
+      "name": "Name",
+      "zone": "Time zone",
+      "zoneHint": "An IANA zone, for example Africa/Cairo",
+      "days": "Working days",
+      "start": "Start",
+      "end": "End",
+      "endHint": "Before the start means the next day",
+      "break": "Break (minutes)",
+      "create": "Create schedule"
+    },
+    "weekday": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    },
+    "holidays": {
+      "title": "Holidays",
+      "sub": "A holiday removes the scheduled time of that day. On a day without a shift it changes nothing.",
+      "empty": "No holidays yet.",
+      "everyone": "Everyone",
+      "only": "only {schedule}",
+      "date": "Date",
+      "name": "Name",
+      "appliesTo": "Applies to",
+      "create": "Add holiday",
+      "delete": "Remove",
+      "created": "Holiday added",
+      "deleted": "Holiday removed"
+    },
+    "created": "Schedule created",
+    "madeDefault": "Default schedule changed",
+    "deleted": "Schedule deleted",
+    "errors": {
+      "generic": "The change could not be saved.",
+      "invalidShift": "Check the name and the shift times.",
+      "SCHEDULE_IS_DEFAULT": "The default schedule cannot be deleted or unset. Make another one the default first.",
+      "SCHEDULE_IN_USE": "Members are assigned to this schedule.",
+      "CAPACITY_DUPLICATE": "That name or day is already taken.",
+      "STALE_VERSION": "Someone else changed this. Reload and try again."
+    }
+  },
+  "leave": {
+    "title": "Leave",
+    "sub": "Request time off. A manager approves it, and only approved leave reduces your available time.",
+    "form": {
+      "title": "Request leave",
+      "sub": "Pick the dates and the kind of leave.",
+      "start": "First day",
+      "end": "Last day",
+      "kind": "Kind",
+      "minutes": "Minutes per day (optional)",
+      "minutesHint": "Leave empty for full days.",
+      "note": "Note",
+      "submit": "Send request"
+    },
+    "kind": {
+      "annual": "Annual",
+      "sick": "Sick",
+      "unpaid": "Unpaid",
+      "other": "Other"
+    },
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "list": {
+      "title": "My requests",
+      "sub": "Your leave requests and their decisions.",
+      "emptyTitle": "No leave requests",
+      "emptyText": "Requests you send will appear here.",
+      "partial": "{minutes} min per day",
+      "withdraw": "Withdraw"
+    },
+    "requested": "Leave request sent for approval.",
+    "withdrawn": "Leave request withdrawn.",
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "LEAVE_APPROVAL_NOT_CONFIGURED": "Leave approval is not configured for this organization yet.",
+      "STALE_VERSION": "This request changed. Reload and try again.",
+      "LEAVE_NOT_CANCELLABLE": "This request can no longer be withdrawn."
+    }
+  },
+  "people": {
+    "person": "Person",
+    "remove": "Remove",
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "CAPACITY_DUPLICATE": "This entry already exists.",
+      "STALE_VERSION": "This entry changed. Reload and try again.",
+      "LEAVE_NOT_PENDING": "This request was already decided.",
+      "LEAVE_NOT_CANCELLABLE": "This leave can no longer be cancelled.",
+      "FORBIDDEN": "You are not allowed to do this."
+    },
+    "assignments": {
+      "title": "Schedule assignments",
+      "sub": "Which work schedule applies to each person from a given date.",
+      "empty": "No assignments yet. People follow the default schedule.",
+      "from": "from {date}",
+      "schedule": "Schedule",
+      "effectiveFrom": "Effective from",
+      "create": "Assign schedule",
+      "created": "Schedule assigned.",
+      "removed": "Assignment removed."
+    },
+    "leave": {
+      "title": "Leave",
+      "sub": "Requests wait for approval. Only approved leave reduces availability.",
+      "empty": "No leave entries.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Decision note",
+      "reasonHint": "Required to reject (3 characters or more).",
+      "approved": "Leave approved.",
+      "rejected": "Leave rejected.",
+      "cancel": "Cancel leave",
+      "cancelled": "Leave cancelled.",
+      "recordTitle": "Record leave",
+      "record": "Record leave",
+      "recorded": "Leave recorded."
+    },
+    "allocations": {
+      "title": "Allocations",
+      "sub": "Time reserved for a person on a project, in hours per week or a percent of available time.",
+      "emptyTitle": "No allocations",
+      "emptyText": "Reserve time for people on projects.",
+      "percent": "{value}% of available time",
+      "hours": "{value} per week",
+      "project": "Project",
+      "unit": "Unit",
+      "unitHours": "Hours per week",
+      "unitPercent": "Percent",
+      "amountHours": "Hours per week",
+      "amountPercent": "Percent",
+      "create": "Create allocation",
+      "created": "Allocation created.",
+      "removed": "Allocation removed."
     }
   }
 }

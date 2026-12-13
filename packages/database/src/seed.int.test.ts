@@ -57,14 +57,19 @@ describe('seed', () => {
     }
   });
 
-  it('Org A holds ownerA + memberA, Org B holds ownerB only, with the right roles', async () => {
+  it('Org A holds ownerA + the member logins, Org B holds ownerB only, with the right roles', async () => {
     const a = await withTenant(
       orgA!.id,
       userOf('ownera@orga.test').id,
       (tx) => tx.membership.findMany({ include: { user: true, grants: true } }),
       { db: app },
     );
-    expect(a.map((m) => m.user.email).sort()).toEqual(['membera@orga.test', 'ownera@orga.test']);
+    expect(a.map((m) => m.user.email).sort()).toEqual(
+      SEED.users
+        .filter((u) => u.org === 'a')
+        .map((u) => u.email)
+        .sort(),
+    );
     const member = a.find((m) => m.user.email === 'membera@orga.test')!;
     expect(member.grants.map((g) => g.roleId)).toEqual([roleId(orgA!.id, 'employee')]);
     const b = await withTenant(

@@ -23,7 +23,7 @@ const COLORS = [
   '#B45309',
   '#DB2777',
   '#4B5563',
-  '#16A34A',
+  '#15803D',
 ] as const;
 
 /** Stable palette pick so an organization/user keeps its colour. */

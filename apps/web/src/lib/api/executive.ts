@@ -110,8 +110,10 @@ export interface ExecutiveDashboard {
       assignedMinutes: number;
       assignedTasks: number;
       unestimatedTasks: number;
-      availableMinutes: null;
-      capacity: 'unavailable';
+      availableMinutes: number | null;
+      /** Basis points; null when nothing is available. */
+      utilizationBp: number | null;
+      capacity: 'available' | 'unavailable';
     };
     marketing: { available: false; reason: 'studio_not_enabled' };
   };

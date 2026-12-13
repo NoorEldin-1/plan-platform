@@ -3,6 +3,7 @@ import { Prisma, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
 import type { Actor } from '../organizations/actor.js';
 import { notFound } from '../organizations/errors.js';
+import { availableMinutes } from '../capacity/index.js';
 import { BudgetsService, type ProjectBudgetSummary } from '../budgets/index.js';
 import { ChangeRequestsService } from '../change-requests/index.js';
 import { canReadProject, projectResource, ProjectsService } from '../projects/index.js';
@@ -504,8 +505,8 @@ export class DashboardsService {
 
   /**
    * Assigned effort: the estimate of every open LEAF task that has an assignee (a parent's estimate would count its
-   * subtasks twice); tasks without an estimate are reported separately. Available hours need the work-schedule and
-   * leave data of the time module (phase 3): until then capacity is "unavailable", never zero.
+   * subtasks twice); tasks without an estimate are reported separately. Available minutes come from the capacity module
+   * (task 3.10) for the people holding that work over the report period; zero is the explicit state "unavailable".
    */
   private async workload(
     tx: Tx,
@@ -517,6 +518,7 @@ export class DashboardsService {
       assignedTasks: 0,
       unestimatedTasks: 0,
       availableMinutes: null,
+      utilizationBp: null,
       capacity: 'unavailable',
     } as const;
     if (c.taskProjectIds.length === 0) return base;
@@ -528,15 +530,35 @@ export class DashboardsService {
       children: { none: { deletedAt: null } },
       assignees: { some: {} },
     };
-    const [agg, unestimated] = await Promise.all([
+    const [agg, unestimated, people] = await Promise.all([
       tx.task.aggregate({ where, _sum: { estimateMinutes: true }, _count: { _all: true } }),
       tx.task.count({ where: { ...where, estimateMinutes: null } }),
+      tx.taskAssignee.findMany({
+        where: { organizationId: org, task: where },
+        distinct: ['membershipId'],
+        select: { membershipId: true },
+      }),
     ]);
+    const assignedMinutes = agg._sum.estimateMinutes ?? 0;
+    // Available = schedule - holidays - approved leave of the people carrying that work, over the report period.
+    const available = await availableMinutes(
+      tx,
+      org,
+      people.map((p) => p.membershipId),
+      c.period.from,
+      c.period.to,
+    );
     return {
-      ...base,
-      assignedMinutes: agg._sum.estimateMinutes ?? 0,
+      assignedMinutes,
       assignedTasks: agg._count._all,
       unestimatedTasks: unestimated,
+      availableMinutes: people.length === 0 ? null : available,
+      // Zero available time is a state, never a ratio.
+      utilizationBp:
+        available > 0
+          ? Math.floor((2 * assignedMinutes * 10_000 + available) / (2 * available))
+          : null,
+      capacity: available > 0 ? 'available' : 'unavailable',
     };
   }
 

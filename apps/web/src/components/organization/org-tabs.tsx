@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { TransitionLink } from '../../lib/view-transitions';
 
-const TABS = ['members', 'departments', 'teams', 'roles'] as const;
+const TABS = ['members', 'departments', 'teams', 'roles', 'schedules'] as const;
 
 /** Section tabs of the organization area (reference `.subnav`). */
 export function OrgTabs() {

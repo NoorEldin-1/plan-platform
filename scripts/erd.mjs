@@ -111,6 +111,10 @@ const SECTIONS = [
     'Reports and exports (3.12)',
     ['ExportJob', 'ReportSchedule', 'ReportScheduleRecipient', 'ReportScheduleRun'],
   ],
+  [
+    'Capacity and workload (3.10)',
+    ['WorkSchedule', 'ScheduleAssignment', 'Holiday', 'LeaveEntry', 'Allocation'],
+  ],
 ];
 
 const SCALAR = {

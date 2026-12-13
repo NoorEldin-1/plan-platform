@@ -426,6 +426,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       report_schedules: 'SIU-',
       report_schedule_recipients: 'SI-D',
       report_schedule_runs: 'S---',
+      work_schedules: 'SIUD',
+      schedule_assignments: 'SI-D',
+      holidays: 'SI-D',
+      leave_entries: 'SIU-',
+      allocations: 'SIUD',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -534,6 +539,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       report_schedules: 'S---',
       report_schedule_recipients: 'S---',
       report_schedule_runs: 'SI--',
+      work_schedules: '----',
+      schedule_assignments: '----',
+      holidays: '----',
+      leave_entries: '----',
+      allocations: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -620,9 +630,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
+      { proname: 'plan_provision_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },

@@ -135,6 +135,42 @@ export const SEED = {
       role: 'employee',
     },
     {
+      // Own login for E2E specs that need an extra role without touching memberA (tests run in parallel).
+      id: deterministicUuid('user:approverA'),
+      email: 'approvera@orga.test',
+      displayName: 'Approver A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:leadA'),
+      email: 'leada@orga.test',
+      displayName: 'Lead A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:reviewerA'),
+      email: 'reviewera@orga.test',
+      displayName: 'Reviewer A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:journeyA'),
+      email: 'journeya@orga.test',
+      displayName: 'Journey A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:capacityA'),
+      email: 'capacitya@orga.test',
+      displayName: 'Capacity A',
+      org: 'a',
+      role: 'employee',
+    },
+    {
       id: deterministicUuid('user:ownerB'),
       email: 'ownerb@orgb.test',
       displayName: 'Owner B',

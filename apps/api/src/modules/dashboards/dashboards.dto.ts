@@ -101,9 +101,15 @@ export interface ExecutiveDashboardDto {
       assignedMinutes: number;
       assignedTasks: number;
       unestimatedTasks: number;
-      /** No work-schedule data exists yet: capacity is reported as unavailable, never as zero. */
-      availableMinutes: null;
-      capacity: 'unavailable';
+      /**
+       * Scheduled minutes minus holidays and approved leave of the people holding the assigned work, over the report
+       * period (task 3.10). null when nobody holds assigned work.
+       */
+      availableMinutes: number | null;
+      /** Assigned / available in basis points (half up); null when nothing is available. */
+      utilizationBp: number | null;
+      /** `unavailable` when available minutes are zero or unknown: never divided by. */
+      capacity: 'available' | 'unavailable';
     };
     marketing: { available: false; reason: 'studio_not_enabled' };
   };

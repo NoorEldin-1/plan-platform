@@ -4,9 +4,14 @@ import { SEED } from './seed-data.js';
 describe('seed data', () => {
   it('matches the Keycloak demo users', () => {
     expect(SEED.users.map((u) => u.email).sort()).toEqual([
+      'approvera@orga.test',
+      'capacitya@orga.test',
+      'journeya@orga.test',
+      'leada@orga.test',
       'membera@orga.test',
       'ownera@orga.test',
       'ownerb@orgb.test',
+      'reviewera@orga.test',
     ]);
   });
 

@@ -197,9 +197,9 @@ test.describe('Executive dashboard with a real Keycloak session', () => {
     await expect(page.getByTestId('metric-ontime')).toContainText('1 / 2');
     await expect(page.getByTestId('metric-ontime')).toContainText('sample size n=2');
     await expect(page.getByTestId('metric-ontime')).toContainText('Low sample');
-    // Workload: capacity is unavailable, never zero.
-    await expect(page.getByTestId('metric-workload')).toContainText(
-      'Available capacity is unavailable',
+    // Workload: available time is a figure from the capacity module or the explicit unavailable state.
+    await expect(page.getByTestId('workload-capacity')).toContainText(
+      /Available (capacity is unavailable|\d+h \d+m, planned utilization \d+\.\d{2}%)/,
     );
 
     // Budget: exact decimals, one block per currency, the difference is planned minus actual.
