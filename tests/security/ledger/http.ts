@@ -267,6 +267,13 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'GET /roles/{id}': x(401, 403, 403, 404),
   'GET /settings': x(401, 403, 403, 'own'),
   'GET /settings/feature-flags': x(401, 403, 'own', 'own'),
+  'GET /settings/integrations': x(
+    401,
+    403,
+    403,
+    'own',
+    'org-level readiness from config only; owner of Org B reads its own',
+  ),
   'GET /social/accounts': x(
     401,
     403,
