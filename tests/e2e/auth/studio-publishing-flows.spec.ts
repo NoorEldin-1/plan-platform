@@ -211,9 +211,10 @@ async function scheduledJob(post: ApprovedPost, localTime = '2030-06-01T10:00'):
   );
   return s.jobs[0].id as string;
 }
+// a job already published by the worker (it can pick up a due retry first) is final: leave it alone
 const makeDue = (jobId: string) =>
   psql(`
-    UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)};
+    UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)} AND status <> 'published';
     UPDATE social_publish_attempts SET retry_after = now() - interval '1 second'
      WHERE idempotency_key LIKE ${q(`pj:${jobId}:%`)} AND status = 'retryable'`);
 const sends = async (jobId: string) => {
