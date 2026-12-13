@@ -45,14 +45,14 @@ Every grant, revocation, role change, member status change, invitation and owner
 Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `node scripts/e2e-stack.mjs` (full browser journeys against Keycloak and Mailpit).
 
 ## Integrations
-Integration state and capability matrix are shown in `/admin/integrations` (Phase 4). Activation steps per item: `integrations.md`.
+Integration state and the social capability matrix are shown in `/admin/integrations` (read from `GET /api/v1/settings/integrations`, needs `integration.manage`). Each card is active, configured, test mode or not configured; only booleans, counts and enumerations are shown, never a host, URL or secret. The named owner of each integration comes from `INTEGRATION_OWNER_<ID>` in the environment. Webhooks and destinations from the automation engine are listed when you also hold `automation.read`. Activation steps per item: `integrations.md`.
 
 ## Feature flags
 - Each organization has switches for optional features: `automation`, `ai`, `ai.external_providers`, `search.meilisearch`, `studio.inbox`. Deployment defaults come from the `FEATURE_FLAG_DEFAULTS` setting (for example `ai.external_providers=false`); an organization override wins over the default.
 - Read with `GET /api/v1/settings/feature-flags` and change with `PATCH /api/v1/settings/feature-flags`. Changes are audited and take effect within the cache time of the API (seconds).
 - A feature that is off answers 404 `FEATURE_DISABLED` on its routes and its navigation entry is hidden. Turning a feature off never deletes its data.
 - `ai.external_providers` must be on, and the AI policy must allow it, before any hosted provider is used.
-- TODO(4.6b): the flags and settings screens in the admin area.
+- Screens: `/admin/settings` (needs `settings.manage` or `ai.manage_policy`) has organization settings (support email, digest hour, guest invitations; the digest hour and guest switch are saved but not enforced yet), one switch per feature flag with a confirmation step and a reset to the platform default, and the AI policy form with a month-to-date usage line. Changing flags needs `settings.manage`. `/admin/integrations` (needs `integration.manage`) is described under "Integrations".
 
 ## Automation
 - Needs the `automation` flag and the permissions `automation.read`, `automation.manage`, `automation.replay` (Owner by default) and `integration.manage` for outbound destinations.
@@ -72,7 +72,7 @@ Integration state and capability matrix are shown in `/admin/integrations` (Phas
 - The monitoring compose profile starts Prometheus, Alertmanager and Grafana. Alert responses are in `runbook.md`; alert route activation is in `integrations.md` (R7).
 
 ## Support access
-Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. TODO(4.6b): the support access screen.
+Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. There is no dedicated support access screen yet; see `known-limitations.md`.
 
 ## Backup and restore
 TODO(4.11): procedures and drill results. Runbook: `runbook.md`.

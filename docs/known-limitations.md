@@ -10,10 +10,10 @@ Status: in progress; completed when Phase 4 closes. Each item names its source s
 - Social inbox and some provider features (LinkedIn organizations, Instagram carousels, inbox for providers other than Facebook, Instagram and YouTube, provider webhooks) are deferred until live checks.
 - Delivery is at-least-once (outbox plus BullMQ); consumers are idempotent but a notification can arrive late after a queue outage.
 - Temporal is not used; long-running durable workflows rely on the database-backed automation and approval engines (ADR-006).
-- TODO(4.5): search scale limits and Meilisearch status.
+- Search: PostgreSQL full-text search is the default. Meilisearch is optional, per tenant (flag `search.meilisearch` plus `MEILISEARCH_URL`); it was verified in CI against a service container only, not at production scale or on a hosted instance. Snippets come from the index and can lag; titles and permissions always come from the database. PostgreSQL answers while an index is being built.
 - TODO(4.4): AI feature limits (summaries, suggestions).
 - TODO(4.2): automation builder UI limits.
-- TODO(4.6b): admin and integrations screen limits.
+- Admin screens: the organization digest hour and the guest invitation switch are stored but not enforced yet. The integration owner is set in the environment, not editable in the UI. There is no support access screen. Integration status for webhooks needs `automation.read`.
 - TODO(4.8a): security limits. TODO(4.8b): penetration test residual risks.
 - TODO(4.9): performance envelope and tested volumes.
 - TODO(4.11): backup and recovery objectives actually measured.

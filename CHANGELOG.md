@@ -13,7 +13,8 @@ Phase 4 (hardening and release). Entries are added as tasks merge.
 - Tenant settings and feature flags (4.6a): per-organization flags with deployment defaults; flagged routes answer 404 `FEATURE_DISABLED` and navigation hides them. Screens: TODO(4.6b).
 - Observability (4.7): OpenTelemetry tracing, structured logs with correlation ids, Prometheus metrics, alert rules with unit tests, Alertmanager and Grafana dashboards.
 - Documentation (4.12, in progress): installation, user guide in English and Arabic, administrator guide, runbook, known limitations, test evidence skeleton, ADR-006 and ADR-007.
-- TODO(4.5) search at scale, TODO(4.8a/4.8b) security hardening and penetration test, TODO(4.9) performance, TODO(4.10) production packaging, TODO(4.11) backup and recovery.
+- Search at scale (4.5): Meilisearch adapter per tenant with PostgreSQL fallback and permission re-check, `search.meilisearch` flag. Admin screens (4.6b): `/admin/settings` and `/admin/integrations`.
+- TODO: TODO(4.8a/4.8b) security hardening and penetration test, TODO(4.9) performance, TODO(4.10) production packaging, TODO(4.11) backup and recovery.
 
 ### Changed
 - Upgrading an existing database needs `CREATE EXTENSION vector;` as a superuser before migrating (see `docs/installation.md`).

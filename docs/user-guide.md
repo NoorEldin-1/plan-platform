@@ -67,7 +67,7 @@ Log time on tasks and review the week in `/me/timesheets`. Submit the timesheet 
 - Social accounts are connected per brand. If a connection fails you are notified; reconnect it from the account page.
 
 ## Goals and knowledge
-Goals and key results are tracked in `/goals`. The knowledge base (`/knowledge`) holds reviewed articles and search that only returns what you may read. TODO(4.5): search at scale.
+Goals and key results are tracked in `/goals`. The knowledge base (`/knowledge`) holds reviewed articles and search that only returns what you may read, whichever search engine your organization uses; results are always checked against your permissions.
 
 ## Reports and dashboards
 Reports (`/reports`) can be exported asynchronously and scheduled by e-mail. The executive dashboard (`/executive`) summarizes portfolio health for roles that may see it. Exports follow your permissions.
