@@ -585,9 +585,15 @@ importers:
       '@plan/permissions':
         specifier: workspace:^
         version: link:../../packages/permissions
+      '@plan/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       '@plan/testing':
         specifier: workspace:^
         version: link:../../packages/testing
+      '@plan/worker':
+        specifier: workspace:^
+        version: link:../../apps/worker
       '@swc/core':
         specifier: ^1.16.30
         version: 1.16.30(@swc/helpers@0.5.24)
