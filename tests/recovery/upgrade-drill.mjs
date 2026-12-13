@@ -80,7 +80,9 @@ async function main() {
     cwd: OLD,
     env: { ...dbEnv, HUSKY: '0' },
   });
-  run('pnpm', ['--filter', '@plan/database', 'exec', 'prisma', 'generate'], {
+  // Build the database package and everything it depends on, exactly as that release's own scripts expect (its
+  // migrate script may run compiled helpers from dist/, e.g. the permission catalog sync since v0.2.0).
+  run('pnpm', ['--filter', '@plan/database...', '--if-present', 'run', 'build'], {
     cwd: OLD,
     env: dbEnv,
   });
@@ -108,7 +110,10 @@ async function main() {
     env: dbEnv,
   });
   const head = psql(PG, `SELECT max(migration_name) FROM _prisma_migrations;`);
-  check(head > oldHead, `migrated from ${oldHead} to ${head}`);
+  // Right after a release the previous tag can already be at head (no migration since): then the upgrade is a
+  // no-op, still proven by the restore + `migrate status` above. Never may the head go backwards.
+  check(head >= oldHead, `migrated from ${oldHead} to ${head}`);
+  if (head === oldHead) log(`no migration since ${ref}: the upgrade step was a no-op`);
 
   // 4. nothing of the old release was lost
   const now = counts();
