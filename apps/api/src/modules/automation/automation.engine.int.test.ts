@@ -5,6 +5,7 @@ import { withSystem, type Tx } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
+import { getMetrics } from '@plan/observability';
 import {
   bootOrgAccess,
   type OrgAccessHarness,
@@ -14,6 +15,12 @@ import { AutomationRegistry } from './actions/registry.js';
 import type { RunDto, StepDto, WorkflowDto } from './automation.service.js';
 import { AutomationRunner } from './engine/runner.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
+
+/** plan_automation_runs_total{status="succeeded"} as the process exposes it. */
+async function succeededRuns(): Promise<number> {
+  const metric = await getMetrics().automationRuns.get();
+  return metric.values.find((v) => v.labels.status === 'succeeded')?.value ?? 0;
+}
 
 // Task 4.1: run execution against the real stack. Events recorded by business changes start runs in the same
 // transaction; the runner executes them under the run identity, re-checked at every step. Covers version pinning,
@@ -174,9 +181,11 @@ describe('event triggers and execution', () => {
       depth: 0,
       trigger: { type: 'event', eventType: 'task.created', resourceId: task.id },
     });
+    const succeededBefore = await succeededRuns();
     await runner.drain(later());
     const [done] = await runsOf(w, wf.id);
     expect(done).toMatchObject({ status: 'succeeded', attempts: 1, retryCount: 0, error: null });
+    expect(await succeededRuns()).toBeGreaterThanOrEqual(succeededBefore + 1);
     expect(done!.steps).toEqual([
       expect.objectContaining({
         stepIndex: 0,

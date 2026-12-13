@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { getMetrics } from '@plan/observability';
 import { Prisma, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
 import { workflowDefinition } from '@plan/validation';
@@ -124,6 +125,7 @@ export class AutomationExecutor {
         },
       }),
     );
+    getMetrics().automationRuns.inc({ status });
   }
 
   private async scheduleRetry(run: RunRow, now: Date, error: StepError): Promise<RunOutcome> {
