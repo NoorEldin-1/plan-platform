@@ -18,12 +18,6 @@ OUT="$ROOT/infrastructure/prod/ci/out"
 KEEP=${1:-}
 cd "$ROOT"
 
-log() { printf '\n[prod-like %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
-die() {
-  log "ERROR: $*"
-  exit 1
-}
-
 DOMAIN=plan.test
 AUTH_DOMAIN=auth.plan.test
 FILES_DOMAIN=files.plan.test
@@ -33,6 +27,7 @@ export PLAN_COMPOSE_OVERRIDE="$ROOT/infrastructure/prod/ci/compose.ci.yml"
 export PLAN_STATE_DIR="$OUT/state"
 export COMPOSE_PROJECT_NAME=plan-prodlike
 export SMOKE_CA_FILE="$OUT/ca/ca.crt"
+# log, die, compose, validate_env_file, ...
 # shellcheck source=scripts/deploy/lib.sh
 . "$ROOT/scripts/deploy/lib.sh"
 
