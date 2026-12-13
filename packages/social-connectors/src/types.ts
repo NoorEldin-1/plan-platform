@@ -46,6 +46,11 @@ export interface MediaRef {
   url: string;
   mimeType: string;
   sizeBytes?: number;
+  /**
+   * Stable identity of the bytes (for example `assetVersionId:sha256`). The URL is usually a short-lived signed link
+   * that differs on every run, so the payload hash uses this identity when present, never a signed URL.
+   */
+  identity?: string;
 }
 
 export interface PublishRequest {

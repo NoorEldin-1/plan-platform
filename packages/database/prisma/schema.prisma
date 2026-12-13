@@ -2297,3 +2297,93 @@ model ContentApprovalFile {
   @@index([organizationId, fileId], map: "content_approval_files_file_idx")
   @@map("content_approval_files")
 }
+
+// Task 3.6 — scheduling and publishing jobs. Composite foreign keys, checks, partial unique indexes, the job guard
+// trigger, RLS, the cross-tenant discovery policy and the worker functions live in the migration only.
+
+/// One scheduling decision: the approved version of a post (bound to its revision) at one UTC instant, with the IANA
+/// zone and local wall time it was chosen in.
+model PublishingSchedule {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  postId                  String    @map("post_id") @db.Uuid
+  brandId                 String    @map("brand_id") @db.Uuid
+  revision                Int
+  versionId               String    @map("version_id") @db.Uuid
+  scheduledAt             DateTime  @map("scheduled_at") @db.Timestamptz(3)
+  timeZone                String    @map("time_zone")
+  localTime               String    @map("local_time")
+  utcOffsetMinutes        Int       @map("utc_offset_minutes")
+  status                  String    @default("active")
+  testMode                Boolean   @default(false) @map("test_mode")
+  createdByMembershipId   String    @map("created_by_membership_id") @db.Uuid
+  cancelledByMembershipId String?   @map("cancelled_by_membership_id") @db.Uuid
+  cancelledAt             DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason            String?   @map("cancel_reason")
+  version                 Int       @default(1)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, postId])
+  @@map("publishing_schedules")
+}
+
+/// One target (social account) of a schedule; the unit the worker claims, sends, retries and reconciles.
+model PublishingJob {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  scheduleId              String    @map("schedule_id") @db.Uuid
+  postId                  String    @map("post_id") @db.Uuid
+  brandId                 String    @map("brand_id") @db.Uuid
+  revision                Int
+  versionId               String    @map("version_id") @db.Uuid
+  socialAccountId         String    @map("social_account_id") @db.Uuid
+  provider                String
+  status                  String    @default("scheduled")
+  runAt                   DateTime? @map("run_at") @db.Timestamptz(3)
+  idempotencyKey          String    @map("idempotency_key")
+  attemptCount            Int       @default(0) @map("attempt_count")
+  reconcileCount          Int       @default(0) @map("reconcile_count")
+  retryGeneration         Int       @default(0) @map("retry_generation")
+  claimToken              String?   @map("claim_token") @db.Uuid
+  claimedAt               DateTime? @map("claimed_at") @db.Timestamptz(3)
+  providerPostId          String?   @map("provider_post_id")
+  providerUrl             String?   @map("provider_url")
+  lastErrorCode           String?   @map("last_error_code")
+  lastErrorMessage        String?   @map("last_error_message")
+  publishedAt             DateTime? @map("published_at") @db.Timestamptz(3)
+  finishedAt              DateTime? @map("finished_at") @db.Timestamptz(3)
+  testMode                Boolean   @default(false) @map("test_mode")
+  scheduledByMembershipId String    @map("scheduled_by_membership_id") @db.Uuid
+  version                 Int       @default(1)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, scheduleId, revision, socialAccountId], map: "publishing_jobs_schedule_revision_account_key")
+  @@unique([organizationId, idempotencyKey], map: "publishing_jobs_idempotency_key_key")
+  @@index([organizationId, status, runAt])
+  @@index([organizationId, postId])
+  @@index([organizationId, scheduleId])
+  @@map("publishing_jobs")
+}
+
+/// Append-only history of a job (claims, provider outcomes, retries, reconciliation, resolutions, cancellations).
+model PublishingJobEvent {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  jobId             String   @map("job_id") @db.Uuid
+  kind              String
+  attemptNo         Int      @default(0) @map("attempt_no")
+  fromStatus        String?  @map("from_status")
+  toStatus          String?  @map("to_status")
+  code              String?
+  message           String?
+  actorMembershipId String?  @map("actor_membership_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId, createdAt])
+  @@map("publishing_job_events")
+}

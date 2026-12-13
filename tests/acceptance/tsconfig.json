@@ -6,6 +6,10 @@
     "emitDecoratorMetadata": true,
     "useDefineForClassFields": false
   },
-  "include": ["./**/*.ts", "../../apps/api/src/**/*.ts"],
+  "include": [
+    "./**/*.ts",
+    "../../apps/api/src/**/*.ts",
+    "../../apps/worker/src/publishing/**/*.ts"
+  ],
   "exclude": ["**/node_modules/**", "**/dist/**"]
 }

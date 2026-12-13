@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { TokenCryptoError } from './crypto.js';
 import type { TokenManager } from './tokens.js';
 import { AccountDisconnectedError, ReauthorizationRequiredError } from './tokens.js';
-import type { ProviderAdapter, PublishOutcome, PublishRequest } from './types.js';
+import type { ProviderAdapter, PublishOutcome, PublishRequest, ReconcileOutcome } from './types.js';
 
 export type AttemptStatus =
   'in_flight' | 'published' | 'pending' | 'retryable' | 'failed' | 'reconciliation_required';
@@ -29,11 +29,32 @@ export type AttemptPatch = Partial<
   >
 > & { status: AttemptStatus };
 
+/**
+ * The state an update expects to find. A writer only applies its outcome while the row is still the one it worked
+ * from: a send that outlived its lease (moved to `reconciliation_required` by `expireLease`) or a manual resolution
+ * made in the meantime is never overwritten by a late write.
+ */
+export interface AttemptFence {
+  status: AttemptStatus;
+  /** For `in_flight`: the claim this writer holds. */
+  claimedAt?: Date;
+}
+
+/** The fenced update found the row in another state; `current` is what is stored now. */
+export class AttemptSupersededError extends Error {
+  constructor(readonly current: AttemptRecord) {
+    super('The publish attempt changed since it was claimed');
+    this.name = 'AttemptSupersededError';
+  }
+}
+
 /** Ledger of send attempts, unique per (account, idempotency key). Must be durable and atomic. */
 export interface AttemptStore {
   /**
    * Atomically creates the record as `in_flight` (count 1), or moves a `retryable` record whose `retryAfter`
    * has passed to `in_flight` (count + 1). Otherwise returns `claimed: false` with the current record.
+   * A database store stamps `claimedAt` and compares `retryAfter` with the DATABASE clock (`now` is a hint for
+   * in-memory stores), so the lease is measured on one clock only.
    */
   claim(
     accountId: string,
@@ -52,7 +73,16 @@ export interface AttemptStore {
     now: Date,
     leaseMs: number,
   ): Promise<AttemptRecord | undefined>;
-  update(accountId: string, key: string, patch: AttemptPatch): Promise<AttemptRecord>;
+  /**
+   * Applies `patch`. With a `fence`, only when the row still has the fenced status (and claim); otherwise throws
+   * {@link AttemptSupersededError} with the stored record and changes nothing.
+   */
+  update(
+    accountId: string,
+    key: string,
+    patch: AttemptPatch,
+    fence?: AttemptFence,
+  ): Promise<AttemptRecord>;
   get(accountId: string, key: string): Promise<AttemptRecord | undefined>;
 }
 
@@ -66,8 +96,17 @@ export class IdempotencyKeyReuseError extends Error {
   }
 }
 
+/**
+ * Hash of what is sent under one key. Media count by their stable identity when they have one (a signed download URL
+ * changes on every run and must never make a resend of the same content look like a different payload).
+ */
 export function payloadHash(req: PublishRequest): string {
-  const media = req.media.map((m) => [m.kind, m.url, m.mimeType, m.sizeBytes ?? null]);
+  const media = req.media.map((m) => [
+    m.kind,
+    m.identity !== undefined ? `id:${m.identity}` : m.url,
+    m.mimeType,
+    m.sizeBytes ?? null,
+  ]);
   return createHash('sha256')
     .update(JSON.stringify([req.idempotencyKey, req.text, media]))
     .digest('hex');
@@ -102,6 +141,11 @@ export type PublishResult =
   | { kind: 'reconciliation_required'; record: AttemptRecord }
   /** Another worker holds the send; do nothing. */
   | { kind: 'in_flight_elsewhere'; record: AttemptRecord }
+  /**
+   * This send outlived its claim (the lease expired, or someone resolved the attempt meanwhile): its outcome was
+   * NOT recorded. `record` is the stored state, which wins.
+   */
+  | { kind: 'superseded'; record: AttemptRecord }
   | { kind: 'reauthorization_required'; record: AttemptRecord }
   | { kind: 'disconnected'; record: AttemptRecord };
 
@@ -174,19 +218,46 @@ export async function publishIdempotent(
     if (record.payloadHash !== hash) throw new IdempotencyKeyReuseError();
     return fromRecord(record);
   }
+  try {
+    return await sendClaimed(deps, account, request, record, checked, policy, now);
+  } catch (e) {
+    if (e instanceof AttemptSupersededError) return { kind: 'superseded', record: e.current };
+    throw e;
+  }
+}
+
+async function sendClaimed(
+  deps: PublishDeps,
+  account: AccountContext,
+  request: PublishRequest,
+  record: AttemptRecord,
+  checked: ReturnType<ProviderAdapter['validate']>,
+  policy: RetryPolicy,
+  now: () => Date,
+): Promise<PublishResult> {
+  // Every write of this send is fenced on the claim it holds.
+  const fence: AttemptFence = {
+    status: 'in_flight',
+    ...(record.claimedAt ? { claimedAt: record.claimedAt } : {}),
+  };
   if (!checked.ok) {
     // Invalid content is an actionable failure; nothing is sent.
     return {
       kind: 'failed',
-      record: await deps.store.update(account.accountId, request.idempotencyKey, {
-        status: 'failed',
-        lastErrorCode: checked.issues[0]?.code ?? 'invalid_content',
-      }),
+      record: await deps.store.update(
+        account.accountId,
+        request.idempotencyKey,
+        {
+          status: 'failed',
+          lastErrorCode: checked.issues[0]?.code ?? 'invalid_content',
+        },
+        fence,
+      ),
     };
   }
 
   const finish = (patch: AttemptPatch): Promise<AttemptRecord> =>
-    deps.store.update(account.accountId, request.idempotencyKey, patch);
+    deps.store.update(account.accountId, request.idempotencyKey, patch, fence);
 
   let accessToken: string;
   try {
@@ -338,11 +409,30 @@ export async function reconcileAttempt(
   } catch {
     return { kind: 'still_unknown', record: rec };
   }
+  const fence: AttemptFence = { status: rec.status };
+  try {
+    return await applyReconcile(deps, accountId, idempotencyKey, outcome, fence, rec);
+  } catch (e) {
+    if (e instanceof AttemptSupersededError) return { kind: 'not_applicable', record: e.current };
+    throw e;
+  }
+}
+
+async function applyReconcile(
+  deps: Pick<PublishDeps, 'store' | 'tokens' | 'now'>,
+  accountId: string,
+  idempotencyKey: string,
+  outcome: ReconcileOutcome,
+  fence: AttemptFence,
+  rec: AttemptRecord,
+): Promise<ReconcileResult> {
+  const update = (patch: AttemptPatch): Promise<AttemptRecord> =>
+    deps.store.update(accountId, idempotencyKey, patch, fence);
   switch (outcome.status) {
     case 'published':
       return {
         kind: 'published',
-        record: await deps.store.update(accountId, idempotencyKey, {
+        record: await update({
           status: 'published',
           ...(outcome.providerPostId ? { providerPostId: outcome.providerPostId } : {}),
           ...(outcome.url ? { providerUrl: outcome.url } : {}),
@@ -352,7 +442,7 @@ export async function reconcileAttempt(
     case 'pending':
       return {
         kind: 'pending',
-        record: await deps.store.update(accountId, idempotencyKey, {
+        record: await update({
           status: 'pending',
           providerJobId: outcome.providerJobId,
         }),
@@ -360,7 +450,7 @@ export async function reconcileAttempt(
     case 'not_found':
       return {
         kind: 'safe_to_resend',
-        record: await deps.store.update(accountId, idempotencyKey, {
+        record: await update({
           status: 'retryable',
           retryAfter: (deps.now ?? ((): Date => new Date()))(),
           lastErrorCode: 'reconciled_not_found',
@@ -387,19 +477,36 @@ export async function resolveManually(
   await store.expireLease(accountId, idempotencyKey, now(), leaseMs);
   const rec = await store.get(accountId, idempotencyKey);
   if (!rec || rec.status !== 'reconciliation_required') return undefined;
-  if (resolution.outcome === 'published') {
-    return store.update(accountId, idempotencyKey, {
-      status: 'published',
-      providerPostId: resolution.providerPostId,
-      ...(resolution.url ? { providerUrl: resolution.url } : {}),
-      lastErrorCode: 'manually_resolved',
-    });
+  const fence: AttemptFence = { status: 'reconciliation_required' };
+  try {
+    if (resolution.outcome === 'published') {
+      return await store.update(
+        accountId,
+        idempotencyKey,
+        {
+          status: 'published',
+          providerPostId: resolution.providerPostId,
+          ...(resolution.url ? { providerUrl: resolution.url } : {}),
+          lastErrorCode: 'manually_resolved',
+        },
+        fence,
+      );
+    }
+    return await store.update(
+      accountId,
+      idempotencyKey,
+      {
+        status: 'retryable',
+        retryAfter: now(),
+        lastErrorCode: 'manually_resolved_not_published',
+      },
+      fence,
+    );
+  } catch (e) {
+    // a concurrent lookup or resolution got there first
+    if (e instanceof AttemptSupersededError) return undefined;
+    throw e;
   }
-  return store.update(accountId, idempotencyKey, {
-    status: 'retryable',
-    retryAfter: now(),
-    lastErrorCode: 'manually_resolved_not_published',
-  });
 }
 
 /** In-memory ledger for unit tests. */
@@ -448,10 +555,27 @@ export class InMemoryAttemptStore implements AttemptStore {
     return { ...cur };
   }
 
-  async update(a: string, key: string, patch: AttemptPatch): Promise<AttemptRecord> {
+  async update(
+    a: string,
+    key: string,
+    patch: AttemptPatch,
+    fence?: AttemptFence,
+  ): Promise<AttemptRecord> {
     const cur = this.rows.get(this.k(a, key));
     if (!cur) throw new Error('attempt not found');
-    Object.assign(cur, patch);
+    if (
+      fence &&
+      (cur.status !== fence.status ||
+        (fence.claimedAt !== undefined && cur.claimedAt?.getTime() !== fence.claimedAt.getTime()))
+    ) {
+      throw new AttemptSupersededError({ ...cur });
+    }
+    // Evidence fields are only overwritten with a value; the other fields follow the patch (absent = cleared).
+    const { providerPostId, providerJobId, providerUrl, ...rest } = patch;
+    Object.assign(cur, { retryAfter: undefined, lastErrorCode: undefined }, rest);
+    if (providerPostId !== undefined) cur.providerPostId = providerPostId;
+    if (providerJobId !== undefined) cur.providerJobId = providerJobId;
+    if (providerUrl !== undefined) cur.providerUrl = providerUrl;
     return { ...cur };
   }
 }

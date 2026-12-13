@@ -1363,6 +1363,76 @@ erDiagram
   }
 ```
 
+## Studio: scheduling and publishing jobs (3.6)
+
+```mermaid
+erDiagram
+  publishing_schedules {
+    uuid id PK
+    uuid organization_id
+    uuid post_id
+    uuid brand_id
+    int revision
+    uuid version_id
+    timestamptz scheduled_at
+    text time_zone
+    text local_time
+    int utc_offset_minutes
+    text status
+    boolean test_mode
+    uuid created_by_membership_id
+    uuid cancelled_by_membership_id "nullable"
+    timestamptz cancelled_at "nullable"
+    text cancel_reason "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  publishing_jobs {
+    uuid id PK
+    uuid organization_id
+    uuid schedule_id
+    uuid post_id
+    uuid brand_id
+    int revision
+    uuid version_id
+    uuid social_account_id
+    text provider
+    text status
+    timestamptz run_at "nullable"
+    text idempotency_key
+    int attempt_count
+    int reconcile_count
+    int retry_generation
+    uuid claim_token "nullable"
+    timestamptz claimed_at "nullable"
+    text provider_post_id "nullable"
+    text provider_url "nullable"
+    text last_error_code "nullable"
+    text last_error_message "nullable"
+    timestamptz published_at "nullable"
+    timestamptz finished_at "nullable"
+    boolean test_mode
+    uuid scheduled_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  publishing_job_events {
+    uuid id PK
+    uuid organization_id
+    uuid job_id
+    text kind
+    int attempt_no
+    text from_status "nullable"
+    text to_status "nullable"
+    text code "nullable"
+    text message "nullable"
+    uuid actor_membership_id "nullable"
+    timestamptz created_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

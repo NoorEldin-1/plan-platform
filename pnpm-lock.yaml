@@ -259,6 +259,9 @@ importers:
       '@plan/reports':
         specifier: workspace:^
         version: link:../../packages/reports
+      '@plan/social-connectors':
+        specifier: workspace:^
+        version: link:../../packages/social-connectors
       '@plan/storage':
         specifier: workspace:^
         version: link:../../packages/storage
@@ -585,6 +588,9 @@ importers:
       '@plan/permissions':
         specifier: workspace:^
         version: link:../../packages/permissions
+      '@plan/social-connectors':
+        specifier: workspace:^
+        version: link:../../packages/social-connectors
       '@plan/storage':
         specifier: workspace:^
         version: link:../../packages/storage
