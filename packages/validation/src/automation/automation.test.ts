@@ -128,5 +128,6 @@ describe('createDestinationBody', () => {
     expect(createDestinationBody.safeParse({ name: 'x', url: 'file:///etc/passwd' }).success).toBe(
       false,
     );
+    expect(createDestinationBody.safeParse({ name: 'x', url: 'not a url' }).success).toBe(false);
   });
 });

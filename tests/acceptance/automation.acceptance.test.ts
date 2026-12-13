@@ -70,7 +70,12 @@ async function template(api: Person['client'], key: string, ownerId: string, app
   );
 }
 
-async function submittedTask(api: Person['client'], projectId: string): Promise<{ id: string }> {
+async function submittedTask(
+  api: Person['client'],
+  orgId: string,
+  uploaderMembershipId: string,
+  projectId: string,
+): Promise<{ id: string }> {
   const task = expectOk(
     await api.post(v1(`projects/${projectId}/tasks`), { title: uniq('Deliverable') }),
     201,
@@ -81,8 +86,32 @@ async function submittedTask(api: Person['client'], projectId: string): Promise<
       expectedVersion: task.version,
     }),
   );
+  // a clean deliverable, the way the scan worker leaves an uploaded file
+  const file = await w.inOrg(orgId, (tx) =>
+    tx.storedFile.create({
+      data: {
+        organizationId: orgId,
+        uploadedByMembershipId: uploaderMembershipId,
+        resourceType: 'task',
+        resourceId: task.id,
+        fileName: 'deliverable.png',
+        declaredMime: 'image/png',
+        detectedMime: 'image/png',
+        sizeBytes: 2048n,
+        sha256: randomUUID().replaceAll('-', '').padEnd(64, '0'),
+        storageKey: `acc/${randomUUID()}`,
+        status: 'clean',
+        expiresAt: new Date(Date.now() + 3_600_000),
+        completedAt: new Date(),
+        scannedAt: new Date(),
+      },
+    }),
+  );
   expectOk(
-    await api.post(v1(`tasks/${task.id}/submit`), { expectedVersion: started.task.version }),
+    await api.post(v1(`tasks/${task.id}/submit`), {
+      expectedVersion: started.task.version,
+      fileIds: [file.id],
+    }),
   );
   return task;
 }
@@ -122,7 +151,7 @@ describe('Automation and AI: workflow automation', () => {
     // A second automation reacting to the same event would open the same request: the engine's key prevents it.
     const second = await live(o.client, { trigger, conditions: eligible, actions: [request] });
 
-    const task = await submittedTask(o.client, project.id);
+    const task = await submittedTask(o.client, t.orgA.id, o.membershipId, project.id);
     await runner.drain(later());
 
     const [m] = await runsOf(o.client, main.id);
@@ -229,15 +258,18 @@ describe('Automation and AI: workflow automation', () => {
       [0, 'skipped'],
       [1, 'succeeded'],
     ]);
-    const reminders = await w.inOrg(t.orgA.id, (tx) =>
-      tx.outboxEvent.count({
+    // the run's own "New task" notification went out once across both runs (the replayed approval request
+    // raises its own approver notification under the replay's correlation id: that one is not counted)
+    const raised = await w.inOrg(t.orgA.id, (tx) =>
+      tx.outboxEvent.findMany({
         where: {
           eventType: 'notification.requested',
           correlationId: { in: [failed.correlationId, done.correlationId] },
         },
       }),
     );
-    expect(reminders).toBe(1);
+    const newTask = raised.filter((e) => JSON.stringify(e.payload).includes('New task'));
+    expect(newTask.map((e) => e.correlationId)).toEqual([failed.correlationId]);
     const audit = await auditRows(w, t.orgA.id, { operation: 'automation.run.replay' } as any);
     expect(audit.some((a: any) => a.resourceId === failed.id)).toBe(true);
   });

@@ -193,9 +193,16 @@ export const createDestinationBody = z.strictObject({
   url: z
     .url({ protocol: /^https?$/ })
     .max(2048)
-    .refine((u) => !new URL(u).username && !new URL(u).password, {
-      message: 'credentials in the URL are not allowed',
-    }),
+    .refine(
+      (u) => {
+        // zod keeps running checks after a failed url(): never let new URL() throw here
+        const parsed = URL.canParse(u) ? new URL(u) : null;
+        return !parsed || (!parsed.username && !parsed.password);
+      },
+      {
+        message: 'credentials in the URL are not allowed',
+      },
+    ),
 });
 export type CreateDestinationBody = z.output<typeof createDestinationBody>;
 
