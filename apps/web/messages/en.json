@@ -4575,7 +4575,6 @@
       "version": "Version",
       "retries": "Retries",
       "error": "Error",
-      "open": "Open run {id}",
       "allStatuses": "All statuses",
       "emptyTitle": "No runs yet",
       "emptyText": "Publish and enable this workflow, then trigger it.",

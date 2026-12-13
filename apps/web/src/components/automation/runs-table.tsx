@@ -48,10 +48,7 @@ export async function RunsTable({
           {runs.map((r) => (
             <tr key={r.id} data-testid="run-row" data-run-id={r.id}>
               <td>
-                <Link
-                  href={`/automation/${r.workflowId}/runs/${r.id}`}
-                  aria-label={t('runs.open', { id: r.id.slice(0, 8) })}
-                >
+                <Link href={`/automation/${r.workflowId}/runs/${r.id}`}>
                   <Stamp value={r.createdAt} />
                 </Link>
               </td>
