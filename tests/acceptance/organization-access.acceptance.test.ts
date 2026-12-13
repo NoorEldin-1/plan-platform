@@ -645,10 +645,17 @@ describe('worker jobs and exports run on the same tenant boundary (database laye
     await w
       .as(orgB.users.owner, orgB.id)
       .post(routes.departments, { name: `Claim B ${Date.now()}` });
-    const claimed = await w.workerDb.$queryRaw<
-      { organization_id: string }[]
-    >`SELECT organization_id FROM plan_outbox_claim(500, 1, 100)`;
-    const orgs = new Set(claimed.map((r) => r.organization_id));
+    // The queue is shared by every suite in this run: claim batch after batch until both organizations were seen
+    // or nothing is left to claim.
+    const orgs = new Set<string>();
+    for (let batch = 0; batch < 100; batch++) {
+      const claimed = await w.workerDb.$queryRaw<
+        { organization_id: string }[]
+      >`SELECT organization_id FROM plan_outbox_claim(100, 60, 100)`;
+      if (claimed.length === 0) break;
+      for (const r of claimed) orgs.add(r.organization_id);
+      if (orgs.has(orgA.id) && orgs.has(orgB.id)) break;
+    }
     expect(orgs.has(orgA.id) && orgs.has(orgB.id)).toBe(true);
   });
 
