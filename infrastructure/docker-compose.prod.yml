@@ -140,6 +140,7 @@ services:
       APP_PASSWORD: ${PLAN_APP_PASSWORD:?}
       WORKER_PASSWORD: ${PLAN_WORKER_PASSWORD:?}
       KEYCLOAK_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      BACKUP_PASSWORD: ${PLAN_BACKUP_DB_PASSWORD:?}
     volumes:
       - ./prod/postgres/bootstrap.sql:/bootstrap/bootstrap.sql:ro
     command:
@@ -149,6 +150,7 @@ services:
         exec psql -h postgres -U postgres -d postgres -X -q
         -v migrator_password="$$MIGRATOR_PASSWORD" -v app_password="$$APP_PASSWORD"
         -v worker_password="$$WORKER_PASSWORD" -v keycloak_password="$$KEYCLOAK_PASSWORD"
+        -v backup_password="$$BACKUP_PASSWORD"
         -f /bootstrap/bootstrap.sql
 
   migrate:
@@ -344,7 +346,8 @@ services:
       - plan_grafanadata:/var/lib/grafana
 
   # ------------------------------------------------------------------------------------------------------------------
-  # Backup (profile `backup`). Implementation and image: task 4.11 (infrastructure/backup/{backup,restore}.sh).
+  # Backup (profile `backup`). Implementation and image: task 4.11 (infrastructure/backup/Dockerfile, backup.sh,
+  # restore.sh). Database, identity (Keycloak DB) and objects are backed up; Valkey is intentionally not (cache/queue).
   #   docker compose --profile backup run --rm backup                       # one backup (deploy.sh does this first)
   #   docker compose --profile backup run --rm backup /opt/plan-backup/restore.sh <set>
   # On success it writes backup_last_success.prom into the textfile-collector volume read by node-exporter.
@@ -362,9 +365,9 @@ services:
       BACKUP_ENCRYPTION_KEY_FILE: /run/secrets/backup_encryption_key
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:?}
       BACKUP_TEXTFILE_DIR: /textfile
-      # Superuser: the dump must read every row, and FORCE RLS applies to the table owner too.
-      BACKUP_DATABASE_URL: postgresql://postgres:${POSTGRES_SUPERUSER_PASSWORD:?}@postgres:5432/plan
-      KEYCLOAK_DATABASE_URL: postgresql://keycloak:${KEYCLOAK_DB_PASSWORD:?}@postgres:5432/keycloak
+      # plan_backup (db-bootstrap): read-only BYPASSRLS role, since FORCE RLS applies even to the table owner.
+      BACKUP_DATABASE_URL: postgresql://plan_backup:${PLAN_BACKUP_DB_PASSWORD:?}@postgres:5432/plan
+      KEYCLOAK_DATABASE_URL: postgresql://plan_backup:${PLAN_BACKUP_DB_PASSWORD:?}@postgres:5432/keycloak
       S3_ENDPOINT: http://seaweedfs:8333
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:?}
