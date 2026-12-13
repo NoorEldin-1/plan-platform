@@ -1,0 +1,493 @@
+# PLAN production / staging stack (task 4.10, spec p.18). Driven by scripts/deploy/{deploy,rollback,smoke}.sh:
+#
+#   PLAN_ENV_FILE=/etc/plan/.env.production PLAN_APP_ENV_FILE=/etc/plan/app.env scripts/deploy/deploy.sh <image-tag>
+#
+# Two env files, both OUTSIDE the repository (least privilege for secrets):
+#   PLAN_ENV_FILE      deployment file (.env.production.example / .env.staging.example): domains, ports, resource caps,
+#                      database role passwords, Keycloak admin, backup key, monitoring. Read by compose interpolation and
+#                      the deploy scripts only; NO container loads it.
+#   PLAN_APP_ENV_FILE  application file (.env.app.example): the configuration and secrets of the api, worker and web
+#                      containers (their only env_file). Also used for interpolation (both files are passed with
+#                      --env-file), so a value shared with infrastructure (OIDC client secret, proxy secret, S3 keys)
+#                      is written once.
+# Each container gets ONLY the connection string of its own database role (api: plan_app, worker: plan_worker); no
+# application container ever sees the superuser, migrator, backup, Keycloak database or Keycloak admin secrets.
+#
+# Resource caps (mem_limit / cpus, every service): defaults sized for a shared host with ~4-6 GB free (sum of the
+# always-on services ~5.3 GB ceiling; real use is lower). Override any *_MEM / *_CPUS in the deployment file.
+# Node heaps (--max-old-space-size), the Keycloak heap, Valkey maxmemory and PostgreSQL buffers follow the caps.
+#
+# Proxy modes: standalone (this file: nginx publishes 80/443 and terminates TLS) or edge (add prod/compose.edge.yml,
+# PLAN_PROXY_MODE=edge in the deployment file: nginx publishes plain HTTP on a loopback port behind an edge proxy).
+#
+# Network exposure: ONLY nginx publishes ports (80 -> https redirect, 443; Keycloak admin on 127.0.0.1). PostgreSQL, Valkey, Keycloak, the object
+# store, ClamAV, the API, the worker (and its /metrics), and the monitoring stack listen on the internal network only.
+# One-shot services (profile `tools`): db-bootstrap (superuser: roles, databases, extensions incl. pgvector), migrate
+# (plan_migrator), seaweedfs-init (bucket). Optional profiles: `monitoring`, `backup`.
+name: plan-prod
+
+x-app: &app
+  restart: unless-stopped
+  env_file:
+    - path: ${PLAN_APP_ENV_FILE:?PLAN_APP_ENV_FILE must point at the application env file}
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  networks: [plan]
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: '5'
+
+x-infra: &infra
+  restart: unless-stopped
+  networks: [plan]
+  logging: *logging
+
+# One-shot tools: no restart, rotated logs (kept for inspection when a step fails).
+x-tool: &tool
+  restart: 'no'
+  networks: [plan]
+  logging: *logging
+
+services:
+  # ------------------------------------------------------------------------------------------------------------------
+  # Edge: the only service with published ports.
+  nginx:
+    <<: *infra
+    image: nginx:1.27.5-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      PLAN_DOMAIN: ${PLAN_DOMAIN:?}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?}
+      FILES_DOMAIN: ${FILES_DOMAIN:?}
+      INTERNAL_PROXY_SECRET: ${INTERNAL_PROXY_SECRET:?}
+      UPLOAD_PROXY_MAX_BODY: ${UPLOAD_PROXY_MAX_BODY:-30m}
+      # Standalone: trust nothing outside the container. Edge mode (compose.edge.yml): the compose network gateway.
+      EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-127.0.0.1}
+      NGINX_ENVSUBST_FILTER: ^(PLAN_DOMAIN|AUTH_DOMAIN|FILES_DOMAIN|INTERNAL_PROXY_SECRET|UPLOAD_PROXY_MAX_BODY|EDGE_TRUSTED_PROXY)$$
+    # Docker-published ports bypass host firewalls (ufw): bind to a specific address when the host has other tenants.
+    ports:
+      - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
+      - '${HTTP_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443'
+      # Keycloak administration: loopback only (SSH tunnel), see default.conf.template.
+      - '127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8081}:8081'
+    mem_limit: ${NGINX_MEM:-128m}
+    cpus: ${NGINX_CPUS:-0.5}
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ${TLS_CERT_DIR:?TLS_CERT_DIR must contain fullchain.pem and privkey.pem}:/etc/nginx/tls:ro
+    networks:
+      plan:
+        # Internal callers (web -> Keycloak issuer, API/worker -> object store) use the public https names and reach
+        # this proxy directly on the internal network.
+        aliases:
+          - ${PLAN_DOMAIN:?}
+          - ${AUTH_DOMAIN:?}
+          - ${FILES_DOMAIN:?}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/nginx-health']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # Application.
+  api:
+    <<: *app
+    image: ${PLAN_IMAGE_REGISTRY:-plan}/api:${PLAN_IMAGE_TAG:?PLAN_IMAGE_TAG is required}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://plan_app:${PLAN_APP_PASSWORD:?}@postgres:5432/plan
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:?}@valkey:6379
+      API_PORT: '4000'
+      NODE_OPTIONS: --max-old-space-size=${API_NODE_HEAP_MB:-320}
+    mem_limit: ${API_MEM:-512m}
+    cpus: ${API_CPUS:-1.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    image: ${PLAN_IMAGE_REGISTRY:-plan}/worker:${PLAN_IMAGE_TAG:?PLAN_IMAGE_TAG is required}
+    environment:
+      NODE_ENV: production
+      WORKER_DATABASE_URL: postgresql://plan_worker:${PLAN_WORKER_PASSWORD:?}@postgres:5432/plan
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:?}@valkey:6379
+      WORKER_HEALTH_PORT: '4100'
+      NODE_OPTIONS: --max-old-space-size=${WORKER_NODE_HEAP_MB:-320}
+    mem_limit: ${WORKER_MEM:-512m}
+    cpus: ${WORKER_CPUS:-1.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    image: ${PLAN_IMAGE_REGISTRY:-plan}/web:${PLAN_IMAGE_TAG:?PLAN_IMAGE_TAG is required}
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+      API_URL: http://api:4000
+      NODE_OPTIONS: --max-old-space-size=${WEB_NODE_HEAP_MB:-256}
+    mem_limit: ${WEB_MEM:-448m}
+    cpus: ${WEB_CPUS:-1.0}
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # One-shot tools (profile `tools`; deploy.sh runs them with `docker compose run --rm`).
+  db-bootstrap:
+    <<: *tool
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    profiles: [tools]
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      MIGRATOR_PASSWORD: ${PLAN_MIGRATOR_PASSWORD:?}
+      APP_PASSWORD: ${PLAN_APP_PASSWORD:?}
+      WORKER_PASSWORD: ${PLAN_WORKER_PASSWORD:?}
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      BACKUP_PASSWORD: ${PLAN_BACKUP_DB_PASSWORD:?}
+    volumes:
+      - ./prod/postgres/bootstrap.sql:/bootstrap/bootstrap.sql:ro
+    command:
+      - sh
+      - -c
+      - >-
+        exec psql -h postgres -U postgres -d postgres -X -q
+        -v migrator_password="$$MIGRATOR_PASSWORD" -v app_password="$$APP_PASSWORD"
+        -v worker_password="$$WORKER_PASSWORD" -v keycloak_password="$$KEYCLOAK_PASSWORD"
+        -v backup_password="$$BACKUP_PASSWORD"
+        -f /bootstrap/bootstrap.sql
+
+  migrate:
+    image: ${PLAN_IMAGE_REGISTRY:-plan}/migrate:${PLAN_IMAGE_TAG:?PLAN_IMAGE_TAG is required}
+    <<: *tool
+    profiles: [tools]
+    mem_limit: ${MIGRATE_MEM:-384m}
+    cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Migrations run as plan_migrator (owner), never as a runtime role (spec p.13).
+    environment:
+      DATABASE_MIGRATION_URL: postgresql://plan_migrator:${PLAN_MIGRATOR_PASSWORD:?}@postgres:5432/plan
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seaweedfs-init:
+    <<: *tool
+    image: chrislusf/seaweedfs:3.80@sha256:1055999e08eed1789b0ae45d235126e4495e23d3fb9d6396293fd42539b1ae6a
+    profiles: [tools]
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      S3_BUCKET: ${S3_BUCKET:?}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          if echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 2>/dev/null | grep -qw "$${S3_BUCKET}"; then
+            echo "bucket $${S3_BUCKET} exists"; exit 0
+          fi
+          out=$$(echo "s3.bucket.create -name $${S3_BUCKET}" | weed shell -master=seaweedfs:9333 2>&1)
+          if echo "$$out" | grep -qiE "error|fail"; then echo "$$out"; sleep 2; else echo "bucket $${S3_BUCKET} ready"; exit 0; fi
+        done
+        echo "bucket creation failed" >&2; exit 1
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # Data and platform services (internal only: no `ports`).
+  postgres:
+    <<: *infra
+    # Same pgvector image as development, CI and Testcontainers (phase-4 ruling 7).
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-100}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
+    mem_limit: ${POSTGRES_MEM:-768m}
+    cpus: ${POSTGRES_CPUS:-1.5}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_DB: plan
+    volumes:
+      - plan_pgdata:/var/lib/postgresql/data
+    shm_size: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d plan']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  valkey:
+    <<: *infra
+    image: valkey/valkey:8.0@sha256:c09bb4e75c4e5eef48b288b897055a0f93d8e3b693d1c85eb337f84243f612b2
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?}
+      REDISCLI_AUTH: ${VALKEY_PASSWORD:?}
+      VALKEY_MAXMEMORY: ${VALKEY_MAXMEMORY:-192mb}
+    # The password goes into a config file (tmpfs), never onto the command line (visible in the host's `ps`).
+    # BullMQ needs noeviction: an evicted queue key loses jobs; a full instance fails writes loudly instead.
+    command:
+      - sh
+      - -c
+      - >-
+        umask 077 && printf 'requirepass %s\nmaxmemory %s\nmaxmemory-policy noeviction\nappendonly yes\n'
+        "$$VALKEY_PASSWORD" "$$VALKEY_MAXMEMORY" > /run/valkey/valkey.conf && exec valkey-server /run/valkey/valkey.conf
+    tmpfs:
+      - /run/valkey
+    mem_limit: ${VALKEY_MEM:-256m}
+    cpus: ${VALKEY_CPUS:-0.5}
+    volumes:
+      - plan_valkeydata:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    <<: *infra
+    image: quay.io/keycloak/keycloak:26.0@sha256:09a381c715ab0b111835b70f2905955274843a219c6f27efb348e4d9f4086858
+    command: ['start', '--import-realm']
+    mem_limit: ${KEYCLOAK_MEM:-768m}
+    cpus: ${KEYCLOAK_CPUS:-1.0}
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: https://${AUTH_DOMAIN:?}
+      # Administration only through the loopback listener of nginx (SSH tunnel), never the public host.
+      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_ADMIN_PORT:-8081}
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx${KEYCLOAK_HEAP_MAX:-448m}
+      KC_HTTP_ENABLED: 'true'
+      KC_HTTP_PORT: '8080'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: 'true'
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # Placeholders of realm-prod.json (strict redirect URIs, client secret).
+      APP_URL: ${APP_URL:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+    volumes:
+      - ./keycloak/realm-prod.json:/opt/keycloak/data/import/realm-prod.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+
+  seaweedfs:
+    <<: *infra
+    image: chrislusf/seaweedfs:3.80@sha256:1055999e08eed1789b0ae45d235126e4495e23d3fb9d6396293fd42539b1ae6a
+    mem_limit: ${SEAWEEDFS_MEM:-384m}
+    cpus: ${SEAWEEDFS_CPUS:-0.5}
+    command:
+      - server
+      - -dir=/data
+      - -volume.max=0
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - plan_seaweeddata:/data
+      - ${S3_CONFIG_FILE:?S3_CONFIG_FILE must point at the SeaweedFS identities file}:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9333/cluster/status']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  clamav:
+    <<: *infra
+    image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
+    # The signature database alone needs ~1 GB in clamd (more briefly while freshclam reloads it).
+    mem_limit: ${CLAMAV_MEM:-1536m}
+    cpus: ${CLAMAV_CPUS:-1.0}
+    environment:
+      # Production keeps freshclam running (signature updates).
+      CLAMAV_NO_FRESHCLAMD: ${CLAMAV_NO_FRESHCLAMD:-false}
+    volumes:
+      - plan_clamavdata:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 180s
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # Monitoring (profile `monitoring`, assets from task 4.7). Nothing here is published: reach Grafana through an SSH
+  # tunnel or add an authenticated proxy route deliberately.
+  prometheus:
+    <<: *infra
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    profiles: [monitoring]
+    mem_limit: ${PROMETHEUS_MEM:-384m}
+    cpus: ${PROMETHEUS_CPUS:-0.5}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9090/-/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+    volumes:
+      - ./prod/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - ${METRICS_TOKEN_FILE:?METRICS_TOKEN_FILE must contain the METRICS_TOKEN value}:/etc/prometheus/secrets/metrics_token:ro
+      - plan_prometheusdata:/prometheus
+
+  alertmanager:
+    <<: *infra
+    image: prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    profiles: [monitoring]
+    mem_limit: 64m
+    cpus: 0.25
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9093/-/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ${ALERTMANAGER_CONFIG_FILE:?ALERTMANAGER_CONFIG_FILE must point at the alert routes}:/etc/alertmanager/alertmanager.yml:ro
+
+  node-exporter:
+    <<: *infra
+    image: prom/node-exporter:v1.9.1@sha256:d00a542e409ee618a4edc67da14dd48c5da66726bbd5537ab2af9c1dfc442c8a
+    profiles: [monitoring]
+    mem_limit: 64m
+    cpus: 0.25
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9100/metrics']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    command:
+      - --collector.textfile.directory=/textfile
+    volumes:
+      - plan_textfile:/textfile:ro
+
+  grafana:
+    <<: *infra
+    image: grafana/grafana:12.1.0@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f
+    profiles: [monitoring]
+    mem_limit: ${GRAFANA_MEM:-256m}
+    cpus: ${GRAFANA_CPUS:-0.5}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - plan_grafanadata:/var/lib/grafana
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # Backup (profile `backup`). Implementation and image: task 4.11 (infrastructure/backup/Dockerfile, backup.sh,
+  # restore.sh). Database, identity (Keycloak DB) and objects are backed up; Valkey is intentionally not (cache/queue).
+  #   docker compose --profile backup run --rm backup                       # one backup (deploy.sh does this first)
+  #   docker compose --profile backup run --rm backup /opt/plan-backup/restore.sh <set>
+  # On success it writes backup_last_success.prom into the textfile-collector volume read by node-exporter.
+  backup:
+    image: ${PLAN_IMAGE_REGISTRY:-plan}/backup:${PLAN_IMAGE_TAG:?PLAN_IMAGE_TAG is required}
+    build:
+      context: ./backup
+    <<: *tool
+    profiles: [backup]
+    mem_limit: ${BACKUP_MEM:-512m}
+    cpus: 1.0
+    entrypoint: ['/opt/plan-backup/backup.sh']
+    environment:
+      BACKUP_DESTINATION: ${BACKUP_DESTINATION:?}
+      BACKUP_ENCRYPTION_KEY_FILE: /run/secrets/backup_encryption_key
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:?}
+      BACKUP_TEXTFILE_DIR: /textfile
+      # plan_backup (db-bootstrap): read-only BYPASSRLS role, since FORCE RLS applies even to the table owner.
+      BACKUP_DATABASE_URL: postgresql://plan_backup:${PLAN_BACKUP_DB_PASSWORD:?}@postgres:5432/plan
+      KEYCLOAK_DATABASE_URL: postgresql://plan_backup:${PLAN_BACKUP_DB_PASSWORD:?}@postgres:5432/keycloak
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    volumes:
+      - ${BACKUP_ENCRYPTION_KEY_HOST_FILE:?BACKUP_ENCRYPTION_KEY_HOST_FILE must point at the backup key}:/run/secrets/backup_encryption_key:ro
+      - plan_backups:/backups
+      - plan_textfile:/textfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  plan:
+
+volumes:
+  plan_pgdata:
+  plan_valkeydata:
+  plan_seaweeddata:
+  plan_clamavdata:
+  plan_prometheusdata:
+  plan_grafanadata:
+  plan_textfile:
+  plan_backups:

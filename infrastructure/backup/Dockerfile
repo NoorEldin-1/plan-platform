@@ -1,7 +1,7 @@
 # Backup/restore runner: PostgreSQL 16 client tools (same major as the server), age, GnuPG, the AWS CLI.
 # Entrypoints: /opt/plan-backup/backup.sh (default) and /opt/plan-backup/restore.sh. Configuration by environment
 # (see README.md). Build: docker build -t plan-backup infrastructure/backup
-FROM postgres:16-alpine
+FROM postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
 
 RUN apk add --no-cache bash coreutils findutils tar age gnupg aws-cli util-linux-misc diffutils
 # The base image ships gosu (a Go binary, flagged by the image scan) only for its own server entrypoint, which this
