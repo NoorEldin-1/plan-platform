@@ -66,6 +66,16 @@ beforeAll(async () => {
   runner = makeRunner();
 });
 afterAll(async () => {
+  // The suites share one database and no dispatcher runs here: the events this scenario raised (well over a hundred)
+  // would sit at the head of the cross-tenant claim queue of later suites. Mark them as the dispatcher would.
+  if (w) {
+    await w.inOrg(A(), (tx) =>
+      tx.outboxEvent.updateMany({
+        where: { dispatchedAt: null, deadLetteredAt: null },
+        data: { dispatchedAt: new Date() },
+      }),
+    );
+  }
   await w?.close();
   await mock?.close();
   for (const k of [
