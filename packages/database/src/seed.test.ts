@@ -10,6 +10,16 @@ describe('seed data', () => {
       'leada@orga.test',
       'marketinga@orga.test',
       'membera@orga.test',
+      'mx-client@orgm.test',
+      'mx-creator@orgm.test',
+      'mx-department-manager@orgm.test',
+      'mx-employee@orgm.test',
+      'mx-executive@orgm.test',
+      'mx-marketing-manager@orgm.test',
+      'mx-owner@orgm.test',
+      'mx-project-manager@orgm.test',
+      'mx-publisher@orgm.test',
+      'mx-team-lead@orgm.test',
       'ownera@orga.test',
       'ownerb@orgb.test',
       'publishera@orga.test',
@@ -28,9 +38,9 @@ describe('seed data', () => {
     for (const o of SEED.orgs) expect(o.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('defines two organisations with disjoint ids', () => {
-    expect(SEED.orgs).toHaveLength(2);
-    expect(new Set(SEED.orgs.map((o) => o.id)).size).toBe(2);
+  it('defines three organisations (Org A, Org B, the matrix org) with disjoint ids', () => {
+    expect(SEED.orgs).toHaveLength(3);
+    expect(new Set(SEED.orgs.map((o) => o.id)).size).toBe(3);
   });
 
   it('only references catalogue permissions from default roles', () => {

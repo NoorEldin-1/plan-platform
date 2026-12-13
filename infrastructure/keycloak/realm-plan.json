@@ -286,6 +286,166 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "38f72a41-e96d-5f46-b65d-26a6170387b9",
+      "username": "mx-owner@orgm.test",
+      "email": "mx-owner@orgm.test",
+      "firstName": "Matrix Owner",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "63f157b3-5673-5945-bf4a-ca5fa79704e2",
+      "username": "mx-executive@orgm.test",
+      "email": "mx-executive@orgm.test",
+      "firstName": "Matrix Executive",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "08815a02-1033-506d-b32e-3db40515235c",
+      "username": "mx-department-manager@orgm.test",
+      "email": "mx-department-manager@orgm.test",
+      "firstName": "Matrix Dept Manager",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "ee74f3c9-69b0-594c-a7fc-b9894c54e81c",
+      "username": "mx-project-manager@orgm.test",
+      "email": "mx-project-manager@orgm.test",
+      "firstName": "Matrix Project Manager",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "5d1a7606-e319-56e6-ad3e-5d8ef745e75c",
+      "username": "mx-team-lead@orgm.test",
+      "email": "mx-team-lead@orgm.test",
+      "firstName": "Matrix Team Lead",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "b7b4b0b7-0c91-5905-a3af-ffa393545746",
+      "username": "mx-employee@orgm.test",
+      "email": "mx-employee@orgm.test",
+      "firstName": "Matrix Employee",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "e631c1e6-d626-59d2-a378-0b401b27124f",
+      "username": "mx-marketing-manager@orgm.test",
+      "email": "mx-marketing-manager@orgm.test",
+      "firstName": "Matrix Marketing Manager",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "1c358485-3a9d-5973-8876-0a974ef5583b",
+      "username": "mx-creator@orgm.test",
+      "email": "mx-creator@orgm.test",
+      "firstName": "Matrix Creator",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "e79bb3cc-8140-5b49-891d-ed9c4729930e",
+      "username": "mx-publisher@orgm.test",
+      "email": "mx-publisher@orgm.test",
+      "firstName": "Matrix Publisher",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "f40812ee-66cf-5506-9113-6b293e6842b8",
+      "username": "mx-client@orgm.test",
+      "email": "mx-client@orgm.test",
+      "firstName": "Matrix Client",
+      "lastName": "M",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
