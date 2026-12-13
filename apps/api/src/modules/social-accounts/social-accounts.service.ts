@@ -24,6 +24,7 @@ import {
   type ProviderAdapter,
   type ProviderId,
 } from '@plan/social-connectors';
+import { BrandsService } from '../brands/brands.service.js';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -142,6 +143,7 @@ export class SocialAccountsService {
   constructor(
     @Inject(DB) private readonly db: PrismaClient,
     @Inject(SOCIAL_RUNTIME) private readonly runtime: SocialRuntime | null,
+    private readonly brands: BrandsService,
   ) {}
 
   private requireRuntime(): SocialRuntime {
@@ -245,8 +247,14 @@ export class SocialAccountsService {
     const posts = q.postIds
       ? Prisma.sql`AND m.provider_post_id = ANY(${q.postIds}::text[])`
       : Prisma.empty;
-    const rows = await this.run(actor, (tx) =>
-      tx.$queryRaw<
+    const rows = await this.run(actor, async (tx) => {
+      // the same rule as the analytics: readings of an account of a brand the caller cannot see are not returned
+      const visible = await this.brands.visibleBrandIds(tx, actor);
+      const brandRule =
+        visible === 'all'
+          ? Prisma.empty
+          : Prisma.sql`AND m.social_account_id IN (SELECT a.id FROM social_accounts a WHERE a.organization_id = ${actor.organizationId}::uuid AND a.brand_id = ANY(${visible}::uuid[]))`;
+      return tx.$queryRaw<
         {
           social_account_id: string;
           provider: string;
@@ -263,12 +271,12 @@ export class SocialAccountsService {
                  m.social_account_id::text, m.provider, m.provider_post_id, m.metric, m.value,
                  m.snapshot_at, m.window_start, m.window_end
             FROM social_metrics m
-           WHERE m.organization_id = ${actor.organizationId}::uuid ${account} ${posts}
+           WHERE m.organization_id = ${actor.organizationId}::uuid ${account} ${posts} ${brandRule}
            ORDER BY m.social_account_id, m.provider_post_id, m.metric, m.snapshot_at DESC, m.id
         ) latest
          ORDER BY provider_post_id, metric, social_account_id
-         LIMIT ${q.limit + 1} OFFSET ${q.offset}`),
-    );
+         LIMIT ${q.limit + 1} OFFSET ${q.offset}`);
+    });
     const page = rows.slice(0, q.limit);
     return {
       hasMore: rows.length > q.limit,

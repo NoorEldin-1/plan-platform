@@ -244,6 +244,8 @@ export interface PublishingApi {
     brandId?: string;
     status?: string;
     ids?: readonly string[];
+    /** The content list is paged (default 50, at most 100). */
+    pageSize?: number;
   }): Promise<{ items: StudioPost[] }>;
   listAccounts(q?: { brandId?: string }): Promise<{ items: StudioAccount[] }>;
   listMetrics(q?: {
@@ -303,7 +305,7 @@ export function createHttpPublishingApi(transport: OrgTransport): PublishingApi 
     listPosts: (q = {}) =>
       call(
         'GET',
-        `/content/posts${qs({ brandId: q.brandId, status: q.status, ids: q.ids?.join(',') })}`,
+        `/content/posts${qs({ brandId: q.brandId, status: q.status, ids: q.ids?.join(','), pageSize: q.pageSize })}`,
       ),
     listMetrics: (q = {}) =>
       call(
@@ -327,6 +329,8 @@ export async function postTitles(
   for (let i = 0; i < unique.length; i += POST_IDS_PER_CALL) {
     chunks.push(unique.slice(i, i + POST_IDS_PER_CALL));
   }
-  const pages = await Promise.all(chunks.map((ids) => api.listPosts({ ids })));
+  const pages = await Promise.all(
+    chunks.map((ids) => api.listPosts({ ids, pageSize: POST_IDS_PER_CALL })),
+  );
   return Object.fromEntries(pages.flatMap((p) => p.items.map((x) => [x.id, x.title] as const)));
 }

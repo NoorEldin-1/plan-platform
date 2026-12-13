@@ -1033,6 +1033,31 @@ describe('metrics (3.7b)', () => {
     expect(some.body.hasMore).toBe(false);
   });
 
+  it('hides the readings of an account whose brand the caller cannot see', async () => {
+    const acct = await connectMock();
+    const brand = await owner().post<{ id: string }>('brands', {
+      name: `Metrics brand ${Date.now()}`,
+      timezone: 'UTC',
+    });
+    expect(brand.status, brand.text).toBe(201);
+    const set = await owner().patch(`social/accounts/${acct.id}`, {
+      expectedVersion: acct.version,
+      brandId: brand.body.id,
+    });
+    expect(set.status, set.text).toBe(200);
+    await reading(A(), acct.id, 'brand-post', 'likes', 5, '2026-12-10T10:00:00Z');
+    type Body = { items: { providerPostId: string }[] };
+    const mine = await owner().get<Body>(`social/metrics?accountId=${acct.id}`);
+    expect(mine.body.items.map((i) => i.providerPostId)).toEqual(['brand-post']);
+    // a content creator holds social.read but is not a member of this brand
+    const creator = as('creator_designer');
+    const hidden = await creator.get<Body>(`social/metrics?accountId=${acct.id}`);
+    expect(hidden.status, hidden.text).toBe(200);
+    expect(hidden.body.items).toEqual([]);
+    const byPost = await creator.get<Body>(`social/metrics?postIds=brand-post`);
+    expect(byPost.body.items).toEqual([]);
+  });
+
   it('refuses a malformed query with 422', async () => {
     await expectErr(await owner().get('social/metrics'), 422, 'VALIDATION_FAILED');
     await expectErr(

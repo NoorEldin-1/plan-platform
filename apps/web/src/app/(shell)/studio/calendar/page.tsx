@@ -62,7 +62,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
         ...(status === 'all' ? {} : { status }),
         ...(brandId ? { brandId } : {}),
       }),
-      api.listPosts({ status: 'approved', ...(brandId ? { brandId } : {}) }),
+      api.listPosts({ status: 'approved', pageSize: 100, ...(brandId ? { brandId } : {}) }),
       api.listAccounts(),
       // Brand names and zones are a convenience: a viewer without brand access still sees the calendar.
       studio.listBrands({ status: 'active' }).catch(() => ({ items: [] })),

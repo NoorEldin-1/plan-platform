@@ -584,7 +584,6 @@ export class PublishingService {
           failed: bigint;
           link_pending: bigint;
           last_published: Date | null;
-          total: bigint;
         }[]
       >(sql`
         WITH ${jobs}
@@ -592,11 +591,14 @@ export class PublishingService {
                count(*) FILTER (WHERE status = 'published') AS published,
                count(*) FILTER (WHERE status = 'failed') AS failed,
                count(*) FILTER (WHERE status = 'published' AND provider_post_id IS NULL) AS link_pending,
-               max(published_at) AS last_published,
-               count(*) OVER () AS total
+               max(published_at) AS last_published
           FROM jobs GROUP BY gkey
          ORDER BY count(*) FILTER (WHERE status = 'published') DESC, gkey
          LIMIT ${q.limit} OFFSET ${q.offset}`);
+      // counted on its own, so the total is right even when the page asked for lies past the last group
+      const [{ total } = { total: 0n }] = await tx.$queryRaw<{ total: bigint }[]>(
+        sql`WITH ${jobs} SELECT count(DISTINCT gkey) AS total FROM jobs`,
+      );
       const keys = groups.map((g) => g.gkey);
       const sums = keys.length
         ? await tx.$queryRaw<{ gkey: string; metric: string; value: number }[]>(sql`
@@ -648,7 +650,7 @@ export class PublishingService {
       }
       return {
         groupBy: q.groupBy,
-        total: groups.length ? Number(groups[0]?.total) : 0,
+        total: Number(total),
         items: groups.map((g) => ({
           key: g.gkey,
           label: g.gkey === '' ? null : (labels.get(g.gkey) ?? null),

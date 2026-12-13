@@ -1172,6 +1172,10 @@ describe('analytics grouping', () => {
     const keys = pages.flatMap((p) => p.items.map((i) => i.key));
     expect(new Set(keys).size).toBe(20);
     expect(new Set(keys)).toEqual(new Set(a.accounts));
+    // a page past the last group is empty but the total is still right
+    const past = await byAccount(40);
+    expect(past.items).toEqual([]);
+    expect(past.total).toBe(20);
     for (const i of pages.flatMap((p) => p.items)) {
       expect(i).toMatchObject({
         published: 1,
