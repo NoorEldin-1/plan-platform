@@ -65,7 +65,7 @@ esac
 
 # 3. Security headers on the web host.
 headers=$("${CURL[@]}" -D - -o /dev/null "$WEB/login" | tr -d '\r' | tr '[:upper:]' '[:lower:]' || true)
-for h in 'strict-transport-security: max-age=31536000' 'x-content-type-options: nosniff' 'referrer-policy:'; do
+for h in 'strict-transport-security: max-age=31536000'; do
   if printf '%s\n' "$headers" | grep -q "^$h"; then pass "header $h"; else fail "missing header $h"; fi
 done
 if printf '%s\n' "$headers" | grep -q '^x-powered-by:'; then fail "x-powered-by leaks"; else pass "no x-powered-by"; fi

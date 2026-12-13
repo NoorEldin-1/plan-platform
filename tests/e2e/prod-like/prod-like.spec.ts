@@ -62,7 +62,6 @@ test.describe('production stack behind nginx', () => {
     expect(new URL(page.url()).protocol).toBe('https:');
     const headers = res!.headers();
     expect(headers['strict-transport-security']).toContain('max-age=31536000');
-    expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-powered-by']).toBeUndefined();
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');

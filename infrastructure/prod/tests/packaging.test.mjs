@@ -283,18 +283,42 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   assert.match(realtime, /proxy_set_header Connection \$connection_upgrade;/);
   assert.match(conf, /proxy_set_header x-plan-client-ip \$remote_addr;/);
   const headers = read('infrastructure/nginx/snippets/security-headers.conf');
+  assert.match(headers, /add_header Strict-Transport-Security /);
+  // Every other security header belongs to the apps (4.8a): never duplicated or overridden at the proxy.
   for (const h of [
-    'Strict-Transport-Security',
+    'Content-Security-Policy',
     'X-Content-Type-Options',
     'Referrer-Policy',
     'X-Frame-Options',
+    'Permissions-Policy',
   ])
-    assert.match(headers, new RegExp(`add_header ${h} `));
-  assert.doesNotMatch(
-    headers,
-    /add_header Content-Security-Policy/,
-    'CSP is owned by the web app (4.8a)',
+    assert.doesNotMatch(conf + headers, new RegExp(`(add|hide)_header ${h}`), h);
+  // Trust headers set on every app location (client copies are always overwritten); one X-Forwarded-For hop.
+  const web = named[0];
+  for (const loc of [
+    'location / {',
+    'location /api/ {',
+    'location /realtime/ {',
+    'location /auth/ {',
+    'location /api/v1/webhooks/ {',
+  ]) {
+    const start = web.indexOf(loc);
+    assert.ok(start >= 0, loc);
+    const block = web.slice(start, web.indexOf('\n  }', start));
+    assert.match(
+      block,
+      /proxy_set_header x-internal-proxy-secret "\$\{INTERNAL_PROXY_SECRET\}";/,
+      loc,
+    );
+    assert.match(block, /proxy_set_header x-plan-client-ip \$remote_addr;/, loc);
+  }
+  assert.doesNotMatch(conf, /x-plan-client-ip ""/);
+  assert.match(web.slice(web.indexOf('location /auth/ {')), /limit_req zone=plan_signin/);
+  assert.match(
+    web.slice(web.indexOf('location /api/v1/webhooks/ {')),
+    /limit_req zone=plan_webhooks/,
   );
+  assert.match(read('infrastructure/nginx/snippets/proxy.conf'), /X-Forwarded-For \$remote_addr;/);
   const compose = read('infrastructure/docker-compose.prod.yml');
   const filter = /NGINX_ENVSUBST_FILTER: \^\(([^)]+)\)/.exec(compose)[1].split('|');
   const templated = new Set([...conf.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1]));
