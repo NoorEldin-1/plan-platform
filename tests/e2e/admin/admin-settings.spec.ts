@@ -94,7 +94,7 @@ test('toggling a feature flag asks to confirm and changes the sidebar', async ({
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
 
-    await page.getByRole('switch', { name: 'AI assistance' }).click();
+    await page.locator('[data-flag="ai"] label.x-switch').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Turn off AI assistance?')).toBeVisible();
     await dialog.getByRole('button', { name: 'Confirm' }).click();

@@ -50,7 +50,9 @@ test.describe('Permission-aware navigation and route guards', () => {
     await seedPrefs(context, baseURL!, { role: 'owner' });
     await page.goto('/admin/settings');
     await ready(page);
-    await expect(page.getByText('This area is being built')).toBeVisible();
+    // The real admin screen now lives here (4.6b); the mock session has no API, so only the page frame is checked.
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.getByText('This area is being built')).toHaveCount(0);
   });
 
   test(
