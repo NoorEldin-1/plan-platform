@@ -22,3 +22,17 @@ export async function downloadAction(
 ): Promise<ActionResult<PortalDownload>> {
   return run((api) => api.download(projectId, deliverableId));
 }
+
+export async function decideContentAction(
+  requestId: string,
+  input: { decision: 'approve' | 'request_changes'; reason?: string; resourceRevision: number },
+): Promise<ActionResult<{ requestId: string; status: string }>> {
+  return run((api) => api.decideContent(requestId, input));
+}
+
+export async function downloadContentFileAction(
+  requestId: string,
+  fileId: string,
+): Promise<ActionResult<PortalDownload>> {
+  return run((api) => api.downloadContentFile(requestId, fileId));
+}

@@ -2,7 +2,17 @@ import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { PortalRoute } from '../../auth/decorators.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
-import { clientDecisionBody, type ClientDecisionBody } from './portal.schemas.js';
+import {
+  clientDecisionBody,
+  contentDecisionBody,
+  type ClientDecisionBody,
+  type ContentDecisionBody,
+} from './portal.schemas.js';
+import {
+  PortalContentService,
+  type PortalContentDetailDto,
+  type PortalContentItemDto,
+} from './portal-content.service.js';
 import {
   PortalService,
   type PortalApprovalItemDto,
@@ -19,7 +29,10 @@ import type { DownloadDto } from '../files/index.js';
 @Controller('portal')
 @PortalRoute()
 export class PortalController {
-  constructor(private readonly portal: PortalService) {}
+  constructor(
+    private readonly portal: PortalService,
+    private readonly content: PortalContentService,
+  ) {}
 
   @Get('projects')
   projects(@CurrentActor() actor: Actor): Promise<{ items: PortalProjectSummaryDto[] }> {
@@ -56,5 +69,39 @@ export class PortalController {
     @Body(new ZodPipe(clientDecisionBody)) body: ClientDecisionBody,
   ): Promise<{ requestId: string; status: string }> {
     return this.portal.decide(actor, requestId, body);
+  }
+
+  // ---- content approvals (task 3.3b) ---------------------------------------------------------------------
+
+  @Get('content-approvals')
+  contentApprovals(@CurrentActor() actor: Actor): Promise<{ items: PortalContentItemDto[] }> {
+    return this.content.list(actor);
+  }
+
+  @Get('content-approvals/:requestId')
+  contentApproval(
+    @CurrentActor() actor: Actor,
+    @Param('requestId', UuidPipe) requestId: string,
+  ): Promise<PortalContentDetailDto> {
+    return this.content.get(actor, requestId);
+  }
+
+  @Get('content-approvals/:requestId/files/:fileId/download')
+  contentFile(
+    @CurrentActor() actor: Actor,
+    @Param('requestId', UuidPipe) requestId: string,
+    @Param('fileId', UuidPipe) fileId: string,
+  ): Promise<DownloadDto> {
+    return this.content.download(actor, requestId, fileId);
+  }
+
+  @Post('content-approvals/:requestId/decisions')
+  @HttpCode(200)
+  decideContent(
+    @CurrentActor() actor: Actor,
+    @Param('requestId', UuidPipe) requestId: string,
+    @Body(new ZodPipe(contentDecisionBody)) body: ContentDecisionBody,
+  ): Promise<{ requestId: string; status: string }> {
+    return this.content.decide(actor, requestId, body);
   }
 }

@@ -169,7 +169,13 @@ export class ContentApprovalsService {
    * while that request is open or was decided (a withdrawn or superseded request grants nothing). Newer versions
    * of the same asset are other files and are never covered. A single indexed lookup, whatever the asset's reach.
    */
-  async mayOpenFile(tx: Tx, actor: Actor, assetId: string, fileId: string): Promise<boolean> {
+  async mayOpenFile(
+    tx: Tx,
+    actor: Actor,
+    assetId: string,
+    fileId: string,
+    requestId: string | null = null,
+  ): Promise<boolean> {
     const rows = await tx.$queryRaw<{ ok: number }[]>`
       SELECT 1 AS ok
         FROM content_approval_files f
@@ -180,6 +186,7 @@ export class ContentApprovalsService {
        WHERE f.organization_id = ${actor.organizationId}::uuid
          AND f.file_id = ${fileId}::uuid
          AND v.file_id = f.file_id
+         AND (${requestId}::uuid IS NULL OR f.request_id = ${requestId}::uuid)
          AND v.asset_id = ${assetId}::uuid
          AND r.resource_type = ${CONTENT_APPROVAL_RESOURCE}
          AND r.status IN ('pending', 'approved', 'rejected', 'changes_requested')
@@ -492,7 +499,52 @@ export class ContentApprovalsService {
         eventType: 'content.approval_settings.updated',
         payload: { brandId: brand.id },
       });
+      await this.clients.current.onRecipientsChanged?.(tx, {
+        organizationId: org,
+        brandId,
+        recipientIds: recipients,
+        actorMembershipId: actor.membershipId,
+      });
       return this.toSettingsDto(actor, brandId, after);
+    });
+  }
+
+  /**
+   * Staff take the frozen version of a post away from its clients (the request itself stays open: cancel it
+   * separately). Needs `social.manage_brand` on a visible brand; audited.
+   */
+  async unshareFromClients(actor: Actor, postId: string): Promise<void> {
+    authorize(actor.principal, 'social.manage_brand', orgResource(actor.organizationId));
+    await this.access.run(actor, async (tx) => {
+      const org = actor.organizationId;
+      const post = await tx.contentPost.findFirst({ where: { id: postId, organizationId: org } });
+      if (!post) throw notFound('Post');
+      await this.access.brands.loadVisible(tx, actor, post.brandId);
+      const open = await tx.approvalRequest.findFirst({
+        where: {
+          organizationId: org,
+          resourceType: CONTENT_APPROVAL_RESOURCE,
+          resourceId: postId,
+          status: 'pending',
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, data: true },
+      });
+      const versionId = (open?.data as { versionId?: unknown } | null)?.versionId;
+      if (!open || typeof versionId !== 'string') throw notFound('Open approval request');
+      await this.clients.current.onRequestEnded?.(tx, {
+        organizationId: org,
+        requestId: open.id,
+        versionId,
+        actorMembershipId: actor.membershipId,
+        reason: 'unshared',
+      });
+      await recordChange(tx, actor, {
+        operation: 'content.client_share.remove',
+        resourceType: 'content_post',
+        resourceId: postId,
+        summary: { requestId: open.id, versionId },
+      });
     });
   }
 }

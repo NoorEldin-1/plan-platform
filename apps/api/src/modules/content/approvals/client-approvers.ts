@@ -33,6 +33,41 @@ export interface ClientApproverResolver {
     tx: Tx,
     ctx: Pick<ClientApproverContext, 'organizationId' | 'brandId' | 'recipientIds'>,
   ): Promise<string[]>;
+  /**
+   * Optional: a request for this frozen version is being opened in this transaction (it rolls back with it) and
+   * these clients will be asked once it reaches the client step. The portal shares the frozen version here.
+   */
+  onRequestOpened?(tx: Tx, ctx: ClientRequestOpened): Promise<void>;
+  /** Optional: the request was withdrawn or superseded (the frozen version is no longer up for approval). */
+  onRequestEnded?(tx: Tx, ctx: ClientRequestEnded): Promise<void>;
+  /** Optional: the brand's recipient list was replaced (same transaction as the settings change). */
+  onRecipientsChanged?(tx: Tx, ctx: ClientRecipientsChanged): Promise<void>;
+}
+
+export interface ClientRecipientsChanged {
+  organizationId: string;
+  brandId: string;
+  recipientIds: readonly string[];
+  actorMembershipId: string;
+}
+
+export interface ClientRequestOpened {
+  organizationId: string;
+  postId: string;
+  versionId: string;
+  versionNo: number;
+  /** The member whose action opened the request. */
+  actorMembershipId: string;
+  clientApproverIds: readonly string[];
+}
+
+export interface ClientRequestEnded {
+  organizationId: string;
+  requestId: string;
+  versionId: string;
+  actorMembershipId: string;
+  /** Why: a decision closes the version for the client, a withdrawal or staff unshare removes it. */
+  reason?: 'decided' | 'withdrawn' | 'unshared';
 }
 
 /**

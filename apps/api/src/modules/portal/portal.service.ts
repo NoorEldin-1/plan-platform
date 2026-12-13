@@ -390,7 +390,7 @@ export class PortalService {
     for (const [deliverableId, state] of states) {
       const share = byDeliverable.get(deliverableId);
       const d = deliverableOf.get(deliverableId);
-      const p = share ? projectOf.get(share.projectId) : undefined;
+      const p = share?.projectId ? projectOf.get(share.projectId) : undefined;
       if (!share || !d || !p) continue;
       items.push({
         ...state,
@@ -537,7 +537,7 @@ export class PortalService {
             resourceId: request.resourceId,
           })
         )[0];
-        if (!share) throw notFound('Approval');
+        if (!share?.projectId) throw notFound('Approval');
         await this.requireProject(tx, actor, share.projectId);
         const assigned = await tx.approvalStepApprover.findFirst({
           where: {
@@ -566,7 +566,8 @@ export class PortalService {
         orderBy: { sharedAt: 'desc' },
         select: { projectId: true },
       });
-      if (share) this.events.changed(tx, actor.organizationId, share.projectId, 'approval');
+      if (share?.projectId)
+        this.events.changed(tx, actor.organizationId, share.projectId, 'approval');
     });
     return { requestId: result.id, status: result.status };
   }

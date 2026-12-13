@@ -3,11 +3,18 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Badge, Card, EmptyState } from '@plan/ui';
-import type { PortalApprovalItem } from '../../lib/api/portal';
+import type { PortalApprovalItem, PortalContentItem } from '../../lib/api/portal';
 import { useFormat } from '../../lib/use-format';
 import { DecisionControls } from './decision-controls';
+import { PortalContentList } from './portal-content-view';
 
-export function PortalApprovalsView({ items }: { items: PortalApprovalItem[] }) {
+export function PortalApprovalsView({
+  items,
+  contentItems = [],
+}: {
+  items: PortalApprovalItem[];
+  contentItems?: PortalContentItem[];
+}) {
   const t = useTranslations('portal.approvals');
   const tp = useTranslations('portal.project');
   const f = useFormat();
@@ -65,11 +72,12 @@ export function PortalApprovalsView({ items }: { items: PortalApprovalItem[] }) 
           <p className="muted">{t('sub')}</p>
         </div>
       </div>
-      {items.length === 0 ? (
+      {items.length === 0 && contentItems.length === 0 ? (
         <EmptyState icon="approve" title={t('emptyTitle')} description={t('emptyText')} />
       ) : null}
       {group(open, t('waiting'), 'pt-waiting')}
       {group(done, t('history'), 'pt-history')}
+      <PortalContentList items={contentItems} />
     </>
   );
 }

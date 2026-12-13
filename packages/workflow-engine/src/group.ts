@@ -2,7 +2,10 @@ import type { ApproverState, GroupEvaluation, GroupRule } from './types.js';
 
 /** Members whose decisions count toward the group rule (escalation approvers sit outside it). */
 export function groupMembers(approvers: readonly ApproverState[]): ApproverState[] {
-  return approvers.filter((a) => a.source !== 'escalation');
+  // an approver withdrawn from the open step (closed without ever deciding) no longer takes part in the rule
+  return approvers.filter(
+    (a) => a.source !== 'escalation' && !(a.status === 'closed' && a.decision === null),
+  );
 }
 
 /** Number of approvals a rule needs from `total` group members. */

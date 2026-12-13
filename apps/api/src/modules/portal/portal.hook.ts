@@ -21,7 +21,7 @@ export const clientDeliverableHook: ApprovalResourceHook = {
         unsharedAt: null,
       },
     });
-    if (!share || share.revision === null) return null;
+    if (!share || share.revision === null || share.projectId === null) return null;
     const project = await tx.project.findFirst({
       where: { id: share.projectId, organizationId: ref.organizationId },
       select: { workspaceId: true },

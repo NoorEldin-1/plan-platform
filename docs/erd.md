@@ -1208,7 +1208,7 @@ erDiagram
   client_shares {
     uuid id PK
     uuid organization_id
-    uuid project_id
+    uuid project_id "nullable"
     text resource_type
     uuid resource_id
     int revision "nullable"

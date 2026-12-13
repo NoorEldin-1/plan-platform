@@ -47,3 +47,17 @@ export const clientDecisionBody = z.strictObject({
   resourceRevision: z.number().int().min(1).max(2_147_483_647),
 });
 export type ClientDecisionBody = z.output<typeof clientDecisionBody>;
+
+/** A client's decision on a frozen content version: approve, or ask for changes (the comment is required then). */
+export const contentDecisionBody = z
+  .strictObject({
+    decision: z.enum(['approve', 'request_changes']),
+    reason: z.string().trim().max(2000).optional(),
+    /** The post revision the request froze (what the portal showed). */
+    resourceRevision: z.number().int().min(1).max(2_147_483_647),
+  })
+  .refine((v) => v.decision !== 'request_changes' || (v.reason ?? '').length > 0, {
+    message: 'tell us what to change',
+    path: ['reason'],
+  });
+export type ContentDecisionBody = z.output<typeof contentDecisionBody>;

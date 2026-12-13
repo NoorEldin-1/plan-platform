@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clientDecisionBody, grantBody, requestApprovalBody, shareBody } from './portal.schemas.js';
+import {
+  clientDecisionBody,
+  contentDecisionBody,
+  grantBody,
+  requestApprovalBody,
+  shareBody,
+} from './portal.schemas.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -65,5 +71,40 @@ describe('shareBody audience', () => {
     expect(
       shareBody.parse({ ...base, audience: 'named', membershipIds: [who] }).membershipIds,
     ).toEqual([who]);
+  });
+});
+
+describe('content decision body (task 3.3b)', () => {
+  const ok = { decision: 'approve', resourceRevision: 3 };
+  it('approve needs no comment; request_changes needs one', () => {
+    expect(contentDecisionBody.safeParse(ok).success).toBe(true);
+    expect(
+      contentDecisionBody.safeParse({ decision: 'request_changes', resourceRevision: 3 }).success,
+    ).toBe(false);
+    expect(
+      contentDecisionBody.safeParse({
+        decision: 'request_changes',
+        resourceRevision: 3,
+        reason: '   ',
+      }).success,
+    ).toBe(false);
+    expect(
+      contentDecisionBody.safeParse({
+        decision: 'request_changes',
+        resourceRevision: 3,
+        reason: 'Fix the logo',
+      }).success,
+    ).toBe(true);
+  });
+  it('a client cannot reject, name a step or decide for someone else', () => {
+    expect(contentDecisionBody.safeParse({ ...ok, decision: 'reject' }).success).toBe(false);
+    expect(contentDecisionBody.safeParse({ ...ok, stepId: ID }).success).toBe(false);
+    expect(contentDecisionBody.safeParse({ ...ok, onBehalfOf: ID }).success).toBe(false);
+    expect(contentDecisionBody.safeParse({ decision: 'approve' }).success).toBe(false);
+  });
+  it('staff can never share a content version through the project share API', () => {
+    expect(shareBody.safeParse({ resourceType: 'content_version', resourceId: ID }).success).toBe(
+      false,
+    );
   });
 });

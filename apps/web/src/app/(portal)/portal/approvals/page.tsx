@@ -12,8 +12,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PortalApprovalsPage() {
   try {
-    const { items } = await (await getPortalApi()).listApprovals();
-    return <PortalApprovalsView items={items} />;
+    const api = await getPortalApi();
+    const [{ items }, content] = await Promise.all([
+      api.listApprovals(),
+      api.listContentApprovals(),
+    ]);
+    return <PortalApprovalsView items={items} contentItems={content.items} />;
   } catch (e) {
     if (e instanceof OrgApiError && e.status === 403) return <PortalApprovalsView items={[]} />;
     return <LoadFailed />;

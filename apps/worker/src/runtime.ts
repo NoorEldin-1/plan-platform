@@ -20,6 +20,7 @@ import {
   createFileScanHandler,
   createInvitationEmailHandler,
   createNotificationHandler,
+  createApprovalRetractionHandler,
   HandlerRegistry,
   type FileScanHandlerDeps,
 } from './handlers/index.js';
@@ -141,7 +142,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         realtime: createRealtimePublisher(connection),
         logger,
       }),
-    );
+    )
+    .register(createApprovalRetractionHandler({ db, logger }));
   if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
   // Report exports are written to the same object store as attachments. Without one the request is still accepted by
   // the API (503) or, for events already queued, retried until the store is configured.

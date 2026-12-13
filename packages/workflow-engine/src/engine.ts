@@ -356,7 +356,19 @@ export class ApprovalEngine {
     const state = clone(current);
     const step = state.steps[state.currentStepIndex!]!;
     const approver = step.approvers.find((a) => a.membershipId === approverId);
-    if (!approver) {
+    // a withdrawn approver (closed without deciding) is no longer assigned
+    if (!approver || (approver.status === 'closed' && approver.decision === null)) {
+      throw new EngineError(
+        ENGINE_ERROR.NOT_ASSIGNED,
+        'The approver is not assigned to the active step',
+      );
+    }
+    // a member withdrawn from this step cannot decide on it in any capacity (also as somebody's delegate)
+    if (
+      step.approvers.some(
+        (a) => a.membershipId === input.actorId && a.status === 'closed' && a.decision === null,
+      )
+    ) {
       throw new EngineError(
         ENGINE_ERROR.NOT_ASSIGNED,
         'The approver is not assigned to the active step',
@@ -434,6 +446,142 @@ export class ApprovalEngine {
       // Final rejection / change request closes everything still pending.
       this.close(state, outcome, reason, input.actorId, now, effects);
     }
+    return { state, effects };
+  }
+
+  // -------------------------------------------------------------------------
+  // Withdrawing an approver from the open step (access to the resource was taken away)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Takes a still-undecided approver out of the ACTIVE step. Withdrawal behaves like activation and never decides
+   * on its own against anybody:
+   * - the requirement comes from the step's ORIGINAL rule (quorum N, any 1, all remaining members), never from
+   *   how many approvers are left;
+   * - if the remaining open approvers can still satisfy it, the step stays pending, or completes when the
+   *   decisions already recorded satisfy it (never while the step is `unroutable`);
+   * - if they cannot, the step is routed to the template's exception owner exactly as at activation (fresh due
+   *   date and timers, activation record updated, one `step_activated` event), or marked `unroutable` when there
+   *   is none. The request is never rejected because of a withdrawal.
+   * Only `resolved` / `exception_owner` approvers can be withdrawn; escalation approvers (the authority above the
+   * group, added by a timer) are left alone. No effects when the member is not an undecided approver of the
+   * active step.
+   */
+  async withdrawApprover(
+    current: RequestState,
+    input: { membershipId: string; actorId: string; reason?: string | null },
+  ): Promise<EngineResult> {
+    const now = this.clock();
+    const state = clone(current);
+    const effects: EngineEffect[] = [];
+    if (state.status !== 'pending' || state.currentStepIndex === null) return { state, effects };
+    const step = state.steps[state.currentStepIndex]!;
+    const stepDef = state.definition.steps[step.index]!;
+    const approver = step.approvers.find(
+      (a) =>
+        a.membershipId === input.membershipId &&
+        a.decision === null &&
+        a.status === 'pending' &&
+        a.source !== 'escalation',
+    );
+    if (!approver) return { state, effects };
+    approver.status = 'closed';
+    const reason = input.reason?.trim() || null;
+    effects.push({
+      type: 'approver_withdrawn',
+      stepIndex: step.index,
+      approverId: input.membershipId,
+      reason,
+    });
+
+    const members = groupMembers(step.approvers);
+    const approvals = members.filter((a) => a.decision?.kind === 'approve').length;
+    const open = members.filter((a) => a.decision === null).length;
+    const needed =
+      stepDef.rule.mode === 'quorum'
+        ? stepDef.rule.required
+        : stepDef.rule.mode === 'any'
+          ? 1
+          : members.length; // all: every remaining member
+    const satisfied = members.length > 0 && approvals >= needed;
+    const satisfiable = members.length > 0 && approvals + open >= needed;
+
+    if (satisfied) {
+      if (step.unroutable) return { state, effects };
+      const ruleResult = { ...evaluateGroup(stepDef.rule, step.approvers), withdrawn: true };
+      step.status = 'approved';
+      step.ruleResult = ruleResult;
+      step.completedAt = now;
+      for (const a of step.approvers) if (a.decision === null) a.status = 'closed';
+      effects.push({
+        type: 'step_completed',
+        stepIndex: step.index,
+        outcome: 'approved',
+        ruleResult,
+      });
+      const submitter = await this.directory.getMember(state.submitterId);
+      await this.advance(state, step.index, submitter, effects, {
+        actorId: input.actorId,
+        reason,
+      });
+      return { state, effects };
+    }
+    if (satisfiable) return { state, effects };
+
+    // not satisfiable any more: route to the exception owner as at activation (only as many as needed)
+    const submitter = await this.directory.getMember(state.submitterId);
+    const owners = (
+      await this.resolveOwner(
+        state.definition.exceptionOwner,
+        submitter,
+        state.definition.separationOfDuties,
+        state.data,
+      )
+    ).filter((id) => !step.approvers.some((a) => a.membershipId === id));
+    for (const id of owners)
+      step.approvers.push({
+        membershipId: id,
+        source: 'exception_owner',
+        status: 'pending',
+        decision: null,
+      });
+    const after = groupMembers(step.approvers);
+    const stillOpen = after.filter((a) => a.decision === null).length;
+    const stillApproved = after.filter((a) => a.decision?.kind === 'approve').length;
+    const neededNow =
+      stepDef.rule.mode === 'quorum'
+        ? stepDef.rule.required
+        : stepDef.rule.mode === 'any'
+          ? 1
+          : after.length;
+    step.exceptionRouted = true;
+    step.unroutable = after.length === 0 || stillApproved + stillOpen < neededNow;
+    step.dueAt = stepDef.dueInHours ? addHours(now, stepDef.dueInHours) : null;
+    step.reminderAt = stepDef.escalation?.remindAfterHours
+      ? addHours(now, stepDef.escalation.remindAfterHours)
+      : null;
+    step.escalationAt =
+      stepDef.escalation?.escalateTo && stepDef.escalation.escalateAfterHours
+        ? addHours(now, stepDef.escalation.escalateAfterHours)
+        : null;
+    step.remindedAt = null;
+    step.escalatedAt = null;
+    step.activationResult = {
+      ...step.activationResult,
+      exceptionRouted: true,
+      withdrawn: [
+        ...((step.activationResult as { withdrawn?: string[] } | null)?.withdrawn ?? []),
+        input.membershipId,
+      ],
+      eligible: step.approvers.filter((a) => a.status !== 'closed').map((a) => a.membershipId),
+    };
+    effects.push({
+      type: 'step_activated',
+      stepIndex: step.index,
+      approverIds: owners,
+      exceptionRouted: true,
+      unroutable: step.unroutable,
+    });
     return { state, effects };
   }
 

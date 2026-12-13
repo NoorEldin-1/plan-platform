@@ -12,6 +12,7 @@ const memberships = new Map([
   ['m-approver', 'u-approver'],
   ['m-submitter', 'u-submitter'],
   ['m-actor', 'u-actor'],
+  ['m-client', 'u-client'],
 ]);
 
 function setup() {
@@ -30,9 +31,16 @@ function setup() {
   } as unknown as NotificationsService;
   const tx = {
     membership: {
-      findMany: async (args: { where: { id: { in: string[] } } }) =>
+      findMany: async (args: { where: { id: { in: string[] }; grants?: unknown } }) =>
         args.where.id.in.flatMap((id) =>
-          memberships.has(id) ? [{ userId: memberships.get(id)! }] : [],
+          // the client-account lookup (it filters on grants) answers only for the client member
+          args.where.grants
+            ? id === 'm-client'
+              ? [{ id }]
+              : []
+            : memberships.has(id)
+              ? [{ id, userId: memberships.get(id)! }]
+              : [],
         ),
     },
   } as unknown as Tx;
@@ -68,6 +76,43 @@ describe('ApprovalNotifier', () => {
       title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
       link: `/approvals/requests/${REQUEST}`,
       dedupKey: `approval:${REQUEST}:1:0`,
+    });
+  });
+
+  it('sends the client step of a content approval to the portal, and no other content step', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'client',
+        approverMembershipIds: ['m-client'],
+      }),
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'qa',
+        approverMembershipIds: ['m-approver'],
+        eventKey: `${REQUEST}:1:1`,
+      }),
+    ]);
+    expect(calls.map((c) => c.link)).toEqual([
+      '/portal/approvals',
+      `/approvals/requests/${REQUEST}`,
+    ]);
+  });
+
+  it('a client approver of the content client step gets the portal link, staff on the same step the staff link', async () => {
+    const { calls, tx, notifier } = setup();
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'content_post',
+        stepKey: 'client',
+        approverMembershipIds: ['m-approver', 'm-client'],
+      }),
+    ]);
+    const byLink = Object.fromEntries(calls.map((c) => [c.link, c.recipients]));
+    expect(byLink).toEqual({
+      [`/approvals/requests/${REQUEST}`]: ['u-approver'],
+      '/portal/approvals': ['u-client'],
     });
   });
 

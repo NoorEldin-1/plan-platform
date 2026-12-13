@@ -118,6 +118,37 @@ export interface ClientAccessOverview {
   }[];
 }
 
+export interface PortalContentItem {
+  requestId: string;
+  status: string;
+  revision: number;
+  versionNo: number;
+  title: string;
+  brandName: string;
+  channels: { provider: string; accountName: string }[];
+  requestedAt: string;
+  reviewable: boolean;
+  canDecide: boolean;
+  myDecision: PortalDecision | null;
+}
+
+export interface PortalContentDetail extends PortalContentItem {
+  brief: string | null;
+  caption: string;
+  variants: {
+    provider: string;
+    accountName: string;
+    copy: string;
+    media: {
+      fileId: string;
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+      kind: 'image' | 'video' | 'document';
+    }[];
+  }[];
+}
+
 export type ShareableType = 'milestone' | 'deliverable' | 'comment';
 
 export interface PortalApi {
@@ -129,6 +160,14 @@ export interface PortalApi {
     input: { decision: ClientDecision; reason?: string; resourceRevision: number },
   ): Promise<{ requestId: string; status: string }>;
   download(projectId: string, deliverableId: string): Promise<PortalDownload>;
+  // content approvals (task 3.3b)
+  listContentApprovals(): Promise<{ items: PortalContentItem[] }>;
+  getContentApproval(requestId: string): Promise<PortalContentDetail>;
+  decideContent(
+    requestId: string,
+    input: { decision: 'approve' | 'request_changes'; reason?: string; resourceRevision: number },
+  ): Promise<{ requestId: string; status: string }>;
+  downloadContentFile(requestId: string, fileId: string): Promise<PortalDownload>;
   // staff side
   accessOverview(projectId: string): Promise<ClientAccessOverview>;
   grantAccess(
@@ -179,6 +218,12 @@ export function createHttpPortalApi(transport: OrgTransport): PortalApi {
     decide: (rid, input) => call('POST', `/portal/approvals/${id(rid)}/decisions`, input),
     download: (pid, did) =>
       call('GET', `/portal/projects/${id(pid)}/deliverables/${id(did)}/download`),
+    listContentApprovals: () => call('GET', '/portal/content-approvals'),
+    getContentApproval: (rid) => call('GET', `/portal/content-approvals/${id(rid)}`),
+    decideContent: (rid, input) =>
+      call('POST', `/portal/content-approvals/${id(rid)}/decisions`, input),
+    downloadContentFile: (rid, fid) =>
+      call('GET', `/portal/content-approvals/${id(rid)}/files/${id(fid)}/download`),
     accessOverview: (pid) => call('GET', access(pid)),
     grantAccess: (pid, input) => call('POST', `${access(pid)}/grants`, input),
     revokeAccess: async (pid, gid) => {

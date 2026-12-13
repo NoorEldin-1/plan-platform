@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../testing/org-access-harness.js';
 import { DepartmentsService } from './departments/departments.service.js';
 import { GrantsService } from './members/grants.service.js';
+import { MemberLifecycleHooks } from './members/member-lifecycle.hooks.js';
 import { MembersService } from './members/members.service.js';
 import { OrganizationsService } from './organizations/organizations.service.js';
 import { RolesService } from './roles/roles.service.js';
@@ -23,7 +24,7 @@ beforeAll(async () => {
   orgs = new OrganizationsService(h.db);
   depts = new DepartmentsService(h.db);
   teams = new TeamsService(h.db);
-  members = new MembersService(h.db);
+  members = new MembersService(h.db, new MemberLifecycleHooks());
   grants = new GrantsService(h.db);
   roles = new RolesService(h.db);
 });
