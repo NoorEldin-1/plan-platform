@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OrgApiError, type OrgTransport } from './org';
-import { createHttpAutomationApi, isReplayable, isRunStatus } from './automation';
+import {
+  WORKFLOW_LIST_CAP,
+  createHttpAutomationApi,
+  isReplayable,
+  isRunStatus,
+  listAllWorkflows,
+} from './automation';
 
 const transport = (status: number, body: unknown) => {
   const request = vi.fn(async () => ({ status, body }));
@@ -79,5 +85,31 @@ describe('run helpers', () => {
     expect(isReplayable(run('blocked', 'intake_capped'))).toBe(false);
     expect(isRunStatus('failed')).toBe(true);
     expect(isRunStatus('nope')).toBe(false);
+  });
+});
+
+describe('listAllWorkflows', () => {
+  const page = (n: number, next: string | null) => ({
+    items: Array.from({ length: n }, (_, i) => ({ id: `w${i}` }) as never),
+    nextCursor: next,
+  });
+
+  it('follows cursors until the last page', async () => {
+    const listWorkflows = vi
+      .fn()
+      .mockResolvedValueOnce(page(100, 'c1'))
+      .mockResolvedValueOnce(page(3, null));
+    const r = await listAllWorkflows({ listWorkflows });
+    expect(r.items).toHaveLength(103);
+    expect(r.truncated).toBe(false);
+    expect(listWorkflows).toHaveBeenLastCalledWith({ cursor: 'c1' });
+  });
+
+  it('stops at the cap and says the list is truncated', async () => {
+    const listWorkflows = vi.fn().mockResolvedValue(page(100, 'more'));
+    const r = await listAllWorkflows({ listWorkflows });
+    expect(r.items).toHaveLength(WORKFLOW_LIST_CAP);
+    expect(r.truncated).toBe(true);
+    expect(listWorkflows).toHaveBeenCalledTimes(10);
   });
 });

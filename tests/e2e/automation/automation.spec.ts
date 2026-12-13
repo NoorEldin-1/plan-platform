@@ -184,6 +184,19 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
   // The canvas shows the same steps.
   await expect(page.getByTestId('workflow-canvas').locator('.au-node')).toHaveCount(3);
 
+  // A value that does not parse is never saved: the field says so and Save refuses until it is fixed or removed.
+  await chooseByKeys(page, 'new-action-key', 'Request', 'approval.request');
+  await press(page, 'add-action');
+  await typeInto(page, 'input-resourceRevision', 'abc');
+  await expect(page.getByText('Enter a number or a reference')).toBeVisible();
+  await press(page, 'save');
+  await expect(page.getByTestId('field-errors')).toBeVisible();
+  await expect(page.getByTestId('published-version')).toHaveText('Never published');
+  await page.getByRole('button', { name: 'Remove Action 2' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('field-errors')).toHaveCount(0);
+  await expect(steps).toHaveCount(3);
+
   await press(page, 'validate');
   await expect(page.getByTestId('validation-ok')).toBeVisible();
 
@@ -206,7 +219,7 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
     page.getByTestId('run-row').filter({ has: page.locator('[data-status="succeeded"]') }),
   );
   const row = page.getByTestId('run-row').first();
-  await expect(row).toContainText('Event: task.created');
+  await expect(row).toContainText('Event: Task created');
   await expect(row).toContainText('v1');
   ids.okRun = (await row.getAttribute('data-run-id'))!;
   await row.getByRole('link').click();
@@ -328,6 +341,7 @@ test('a failed run lands in the failed-run queue and is replayed after a confirm
 
 test('webhook hooks: the secret is shown once, rotation asks first', async ({ browser }) => {
   const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const page = await context.newPage();
   await page.goto('/automation');
   await ready(page);
@@ -338,7 +352,16 @@ test('webhook hooks: the secret is shown once, rotation asks first', async ({ br
   await expect(dialog).toContainText('Copy the secret now');
   const first = await dialog.getByTestId('hook-secret').inputValue();
   expect(first).toMatch(/^whsec_/);
-  await dialog.getByRole('button', { name: 'Done' }).click();
+  // Esc and the close button do not lose the secret: the dialog stays and reminds the user to copy it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog.getByTestId('secret-warning')).toBeVisible();
+  await expect(dialog.getByTestId('hook-secret')).toHaveValue(first);
+  await dialog.getByTestId('copy-secret').click();
+  await expect(dialog.getByTestId('copy-status')).toHaveText('Copied to the clipboard.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+  await dialog.getByRole('button', { name: 'I have copied the secret' }).click();
   await expect(page.getByTestId('hook-secret')).toHaveCount(0);
   // The secret is not on the page any more.
   await expect(page.locator('body')).not.toContainText(first);
@@ -360,7 +383,7 @@ test('webhook hooks: the secret is shown once, rotation asks first', async ({ br
   expect(second).not.toBe(first);
   await page
     .getByRole('dialog', { name: 'Copy the secret now' })
-    .getByRole('button', { name: 'Done' })
+    .getByRole('button', { name: 'I have copied the secret' })
     .click();
   await context.close();
 });
@@ -405,7 +428,12 @@ test('with the automation flag off the pages are a 404 and the entry is hidden',
       )
       .toBeGreaterThan(0);
     await expect(page.locator('nav.sidebar [data-nav="automation"]')).toHaveCount(0);
-    for (const path of ['/automation/new', '/automation/failed']) {
+    for (const path of [
+      '/automation/new',
+      '/automation/failed',
+      '/automation/00000000-0000-4000-8000-000000000000',
+      '/automation/00000000-0000-4000-8000-000000000000/runs',
+    ]) {
       await page.goto(path);
       await ready(page);
       await expect(page.getByRole('heading', { level: 1, name: /not found/i })).toHaveCount(1);

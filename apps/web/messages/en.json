@@ -4419,7 +4419,8 @@
       "updated": "Updated",
       "emptyTitle": "No workflows",
       "emptyText": "Create a workflow to react to events, schedules or webhooks.",
-      "noMatch": "No workflow matches these filters."
+      "noMatch": "No workflow matches these filters.",
+      "truncated": "Only the first {n} workflows are listed; filters apply to those only."
     },
     "state": {
       "all": "All (not archived)",
@@ -4493,7 +4494,7 @@
       "assigneeMembershipIds": "Assignee member IDs",
       "dueDate": "Due date",
       "taskId": "Task ID",
-      "to": "Target status",
+      "to": "To",
       "reason": "Reason",
       "recipientMembershipIds": "Recipient member IDs",
       "body": "Message",
@@ -4506,7 +4507,13 @@
       "destinationId": "Destination ID",
       "payload": "Payload (JSON)",
       "type": "Report type",
-      "format": "Format"
+      "format": "Format",
+      "from": "From",
+      "granularity": "Granularity",
+      "workspaceId": "Workspace ID",
+      "departmentId": "Department ID",
+      "currency": "Currency",
+      "brandId": "Brand ID"
     },
     "form": {
       "listHint": "Separate values with commas.",
@@ -4563,7 +4570,11 @@
       "enable": "Enable",
       "disable": "Disable",
       "enabledToast": "Workflow enabled",
-      "disabledToast": "Workflow disabled"
+      "disabledToast": "Workflow disabled",
+      "trigger": "Trigger",
+      "definition": "Workflow definition",
+      "issueText": "missing or not valid",
+      "fieldErrors": "Some fields hold values that are not valid. Fix them before saving."
     },
     "runs": {
       "title": "Run history",
@@ -4634,7 +4645,12 @@
       "secretText": "This secret is shown only once. Store it in the sending system; it cannot be shown again.",
       "secretLabel": "Secret",
       "endpoint": "Endpoint",
-      "secretDone": "Done"
+      "secretDone": "I have copied the secret",
+      "secretClose": "Close",
+      "copy": "Copy secret",
+      "copied": "Copied to the clipboard.",
+      "copyFailed": "Copying failed. Select the secret and copy it yourself.",
+      "secretWarning": "Copy the secret first: it cannot be shown again. When it is stored, choose “I have copied the secret”."
     },
     "new": {
       "title": "New workflow",
@@ -4658,6 +4674,80 @@
       "FORBIDDEN": "You do not have permission to do this.",
       "VALIDATION_FAILED": "Some values are not valid.",
       "NOT_FOUND": "It no longer exists."
+    },
+    "events": {
+      "project_created": "Project created",
+      "project_updated": "Project updated",
+      "project_status_changed": "Project status changed",
+      "project_member_added": "Project member added",
+      "project_member_removed": "Project member removed",
+      "task_created": "Task created",
+      "task_updated": "Task updated",
+      "task_assigned": "Task assigned",
+      "task_status_changed": "Task status changed",
+      "task_submitted": "Task submitted",
+      "task_completed": "Task completed",
+      "task_reopened": "Task reopened",
+      "task_deleted": "Task deleted",
+      "approval_request_submitted": "Approval requested",
+      "approval_request_closed": "Approval request closed",
+      "approval_finalized": "Approval finalized",
+      "content_approved": "Content approved",
+      "publication_confirmed": "Publication confirmed",
+      "timesheet_submitted": "Timesheet submitted",
+      "timesheet_approved": "Timesheet approved",
+      "integration_disconnected": "Integration disconnected",
+      "social_account_disconnected": "Social account disconnected"
+    },
+    "values": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent",
+      "backlog": "Backlog",
+      "todo": "To do",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "in_review": "In review",
+      "pending_approval": "Pending approval",
+      "changes_requested": "Changes requested",
+      "completed": "Completed",
+      "blocked": "Blocked",
+      "cancelled": "Cancelled",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "csv": "CSV",
+      "true": "Yes",
+      "false": "No"
+    },
+    "permissions": {
+      "task_create": "Create tasks",
+      "task_transition": "Move tasks between states",
+      "automation_manage": "Manage automations",
+      "approval_request": "Request approvals",
+      "report_export": "Export reports"
+    },
+    "runErrors": {
+      "LOOP_DETECTED": "The workflow would start itself again (loop).",
+      "DEPTH_EXCEEDED": "Too many automations started each other in a chain.",
+      "RATE_LIMITED": "The workflow started too many runs this minute.",
+      "INTAKE_CAPPED": "Triggers beyond the per-minute limit were dropped.",
+      "FEATURE_DISABLED": "Automation is turned off for this organization.",
+      "WORKFLOW_DISABLED": "The workflow was disabled.",
+      "CONDITIONS_NOT_MET": "The conditions did not match.",
+      "IDENTITY_REVOKED": "The identity the workflow runs as no longer has access.",
+      "ACTION_DENIED": "The action was not allowed.",
+      "ACTION_INPUT_INVALID": "The action input is not valid.",
+      "UNSUPPORTED_ACTION": "The action is not supported.",
+      "TIMEOUT": "The step ran out of time.",
+      "ACTION_FAILED": "The action failed.",
+      "DEFINITION_INVALID": "The workflow definition is not valid.",
+      "NOT_FOUND": "Something the action refers to was not found.",
+      "FORBIDDEN": "The run identity is not allowed to do this.",
+      "VALIDATION_FAILED": "Some values were not valid.",
+      "STALE_VERSION": "The record was changed by someone else.",
+      "CONFLICT": "The change conflicts with the current state."
     }
   }
 }

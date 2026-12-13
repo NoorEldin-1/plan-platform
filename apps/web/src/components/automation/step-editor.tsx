@@ -19,7 +19,7 @@ import {
   type TriggerType,
 } from './definition';
 import { fieldsOf, fromFieldText, setInput, toFieldText, type FieldSpec } from './schema-form';
-import { actionName } from './step-label';
+import { actionName, eventLabel, permissionLabel, valueLabel } from './step-label';
 
 const CONDITION_PATHS = [
   'resourceId',
@@ -75,7 +75,7 @@ function TriggerEditor({
             disabled={disabled}
             testId="trigger-event"
             placeholder={t('builder.choose')}
-            options={AUTOMATION_TRIGGER_EVENTS.map((e) => ({ value: e, label: e }))}
+            options={AUTOMATION_TRIGGER_EVENTS.map((e) => ({ value: e, label: eventLabel(t, e) }))}
             onChange={(event) => set({ type: 'event', event })}
           />
         </Field>
@@ -180,21 +180,34 @@ function ConditionEditor({
   );
 }
 
+/** Identity of one generated field of one action (changes when the action type changes). */
+export const fieldKey = (action: Pick<ActionDraft, 'id' | 'key'>, name: string): string =>
+  `${action.id}:${action.key}:${name}`;
+
 /** One generated field. It keeps the typed text locally, so a half-typed value is never lost or rewritten. */
 function SchemaField({
   spec,
   value,
   disabled,
+  pendingText,
   onValue,
+  onInvalid,
 }: {
   spec: FieldSpec;
   value: unknown;
   disabled: boolean;
+  /** Text that did not parse when the field was last edited (kept by the builder so it survives reselection). */
+  pendingText: string | undefined;
   onValue: (value: unknown) => void;
+  /** Reports text that does not parse (it blocks saving) or null once the field parses again. */
+  onInvalid: (text: string | null) => void;
 }) {
   const t = useTranslations('automation');
-  const [text, setText] = useState(() => toFieldText(spec, value));
-  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState(() => pendingText ?? toFieldText(spec, value));
+  const [error, setError] = useState<string | null>(() => {
+    const r = pendingText === undefined ? {} : fromFieldText(spec, pendingText);
+    return r.error && r.error !== 'required' ? t(`form.errors.${r.error}`) : null;
+  });
   const label = t.has(`fields.${spec.name}`) ? t(`fields.${spec.name}`) : spec.name;
   const hint =
     spec.kind === 'list'
@@ -210,6 +223,8 @@ function SchemaField({
     setText(next);
     const r = fromFieldText(spec, next);
     setError(r.error ? t(`form.errors.${r.error}`) : null);
+    // A value that does not parse is never stored, and the builder refuses to save until it is fixed.
+    onInvalid(r.error && r.error !== 'required' ? next : null);
     if (!r.error) onValue(r.value);
     else if (r.error === 'required') onValue(undefined);
   };
@@ -223,7 +238,7 @@ function SchemaField({
           testId={`input-${spec.name}`}
           placeholder={spec.required ? t('builder.choose') : t('form.none')}
           options={(spec.kind === 'boolean' ? ['true', 'false'] : (spec.options ?? [])).map(
-            (o) => ({ value: o, label: o }),
+            (o) => ({ value: o, label: valueLabel(t, o) }),
           )}
           onChange={change}
         />
@@ -255,12 +270,16 @@ function ActionEditor({
   catalogue,
   disabled,
   onChange,
+  invalidFields,
+  onFieldInvalid,
 }: {
   state: BuilderState;
   action: ActionDraft;
   catalogue: ActionInfo[];
   disabled: boolean;
   onChange: (s: BuilderState) => void;
+  invalidFields: ReadonlyMap<string, string>;
+  onFieldInvalid: (key: string, text: string | null) => void;
 }) {
   const t = useTranslations('automation');
   const info = catalogue.find((a) => a.key === action.key);
@@ -269,7 +288,11 @@ function ActionEditor({
     <div className="stack">
       <Field
         label={t('action.key')}
-        hint={info ? t('action.needs', { permission: info.requiredPermission }) : undefined}
+        hint={
+          info
+            ? t('action.needs', { permission: permissionLabel(t, info.requiredPermission) })
+            : undefined
+        }
         required
       >
         <NativeSelect
@@ -289,6 +312,8 @@ function ActionEditor({
           spec={spec}
           value={action.input[spec.name]}
           disabled={disabled}
+          pendingText={invalidFields.get(fieldKey(action, spec.name))}
+          onInvalid={(text) => onFieldInvalid(fieldKey(action, spec.name), text)}
           onValue={(v) =>
             onChange(
               updateAction(state, action.id, { input: setInput(action.input, spec.name, v) }),
@@ -308,6 +333,8 @@ export function StepEditor({
   catalogue,
   disabled,
   onChange,
+  invalidFields,
+  onFieldInvalid,
 }: {
   state: BuilderState;
   step: StepRef;
@@ -315,6 +342,8 @@ export function StepEditor({
   catalogue: ActionInfo[];
   disabled: boolean;
   onChange: (s: BuilderState) => void;
+  invalidFields: ReadonlyMap<string, string>;
+  onFieldInvalid: (key: string, text: string | null) => void;
 }) {
   if (step.kind === 'trigger')
     return <TriggerEditor state={state} hooks={hooks} disabled={disabled} onChange={onChange} />;
@@ -336,6 +365,8 @@ export function StepEditor({
       catalogue={catalogue}
       disabled={disabled}
       onChange={onChange}
+      invalidFields={invalidFields}
+      onFieldInvalid={onFieldInvalid}
     />
   );
 }

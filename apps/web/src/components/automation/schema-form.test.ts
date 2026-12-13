@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldsOf, fromFieldText, missingRequired, setInput, toFieldText } from './schema-form';
+import { fieldsOf, fromFieldText, setInput, toFieldText } from './schema-form';
 
 // The shape `z.toJSONSchema(..., { io: 'input' })` produces for the task.create action.
 const taskCreate = {
@@ -86,11 +86,9 @@ describe('field text <-> stored value', () => {
     expect(toFieldText(f('title'), undefined)).toBe('');
   });
 
-  it('sets and clears keys and reports missing required fields', () => {
-    let input = setInput({}, 'title', 'x');
-    expect(missingRequired(taskCreate, input)).toEqual(['projectId']);
-    input = setInput(input, 'projectId', '{{trigger.payload.projectId}}');
-    expect(missingRequired(taskCreate, input)).toEqual([]);
+  it('sets and clears keys', () => {
+    const input = setInput({}, 'title', 'x');
+    expect(input).toEqual({ title: 'x' });
     expect(setInput(input, 'title', undefined)).not.toHaveProperty('title');
   });
 });

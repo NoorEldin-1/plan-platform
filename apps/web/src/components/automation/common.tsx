@@ -31,7 +31,7 @@ export function useAutomationError(): (error: { code: string; message?: string }
   return (error) => (t.has(error.code) ? t(error.code) : t('generic'));
 }
 
-/** A UTC timestamp with seconds (run timelines need them). */
+/** A timestamp with seconds (run timelines need them). `f.date` formats in UTC, as every date of the app. */
 export function Stamp({ value }: { value: string | null }) {
   const f = useFormat();
   if (!value) return <span className="muted">—</span>;
@@ -55,11 +55,14 @@ export function SanitizedErrorText({
 }: {
   error: { code: string; message: string | null } | null;
 }) {
+  const t = useTranslations('automation.runErrors');
   if (!error) return null;
+  // Known codes read in the user's language; the engine's own (sanitized, English) text is the fallback.
+  const known = t.has(error.code);
   return (
-    <span className="au-error" data-testid="sanitized-error">
+    <span className="au-error" data-testid="sanitized-error" data-code={error.code}>
       <code>{error.code}</code>
-      {error.message ? <span> {error.message}</span> : null}
+      {known ? <span> {t(error.code)}</span> : error.message ? <span> {error.message}</span> : null}
     </span>
   );
 }

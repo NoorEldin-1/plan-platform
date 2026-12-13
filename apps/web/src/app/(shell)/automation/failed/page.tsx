@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Card } from '@plan/ui';
 import { RunsTable } from '../../../../components/automation/runs-table';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
+import { listAllWorkflows } from '../../../../lib/api/automation';
 import { getAutomationApi } from '../../../../lib/api/automation.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
@@ -38,7 +39,7 @@ export default async function FailedRunsPage({ searchParams }: { searchParams: S
   const cursor = raw?.slice(0, 512) || undefined;
   const [runs, workflows] = await Promise.all([
     load(async () => (await getAutomationApi()).listFailedRuns(cursor ? { cursor } : {})),
-    load(async () => (await getAutomationApi()).listWorkflows()),
+    load(async () => listAllWorkflows(await getAutomationApi())),
   ]);
   if (runs.kind === 'noAccess')
     return (

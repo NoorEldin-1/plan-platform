@@ -4419,7 +4419,8 @@
       "updated": "آخر تحديث",
       "emptyTitle": "لا توجد مسارات عمل",
       "emptyText": "أنشئ مسار عمل للاستجابة للأحداث أو الجداول أو الويبهوك.",
-      "noMatch": "لا يطابق أي مسار عمل هذه المرشحات."
+      "noMatch": "لا يطابق أي مسار عمل هذه المرشحات.",
+      "truncated": "تُعرض أول {n} مسارات عمل فقط؛ تنطبق المرشحات عليها فقط."
     },
     "state": {
       "all": "الكل (غير المؤرشفة)",
@@ -4493,7 +4494,7 @@
       "assigneeMembershipIds": "معرّفات المكلّفين",
       "dueDate": "تاريخ الاستحقاق",
       "taskId": "معرّف المهمة",
-      "to": "الحالة المستهدفة",
+      "to": "إلى",
       "reason": "السبب",
       "recipientMembershipIds": "معرّفات المستلمين",
       "body": "الرسالة",
@@ -4506,7 +4507,13 @@
       "destinationId": "معرّف الوجهة",
       "payload": "الحمولة (JSON)",
       "type": "نوع التقرير",
-      "format": "الصيغة"
+      "format": "الصيغة",
+      "from": "من",
+      "granularity": "الدقة",
+      "workspaceId": "معرّف مساحة العمل",
+      "departmentId": "معرّف القسم",
+      "currency": "العملة",
+      "brandId": "معرّف العلامة"
     },
     "form": {
       "listHint": "افصل القيم بفواصل.",
@@ -4563,7 +4570,11 @@
       "enable": "تفعيل",
       "disable": "تعطيل",
       "enabledToast": "تم تفعيل مسار العمل",
-      "disabledToast": "تم تعطيل مسار العمل"
+      "disabledToast": "تم تعطيل مسار العمل",
+      "trigger": "المشغّل",
+      "definition": "تعريف مسار العمل",
+      "issueText": "مفقود أو غير صالح",
+      "fieldErrors": "بعض الحقول تحتوي على قيم غير صالحة. أصلحها قبل الحفظ."
     },
     "runs": {
       "title": "سجل التشغيل",
@@ -4634,7 +4645,12 @@
       "secretText": "يظهر هذا السر مرة واحدة فقط. احفظه في النظام المرسل؛ لا يمكن عرضه مرة أخرى.",
       "secretLabel": "السر",
       "endpoint": "نقطة الاستقبال",
-      "secretDone": "تم"
+      "secretDone": "نسخت السر",
+      "secretClose": "إغلاق",
+      "copy": "نسخ السر",
+      "copied": "تم النسخ إلى الحافظة.",
+      "copyFailed": "فشل النسخ. حدّد السر وانسخه بنفسك.",
+      "secretWarning": "انسخ السر أولاً: لا يمكن عرضه مرة أخرى. بعد حفظه اختر «نسخت السر»."
     },
     "new": {
       "title": "مسار عمل جديد",
@@ -4658,6 +4674,80 @@
       "FORBIDDEN": "ليست لديك صلاحية للقيام بذلك.",
       "VALIDATION_FAILED": "بعض القيم غير صالحة.",
       "NOT_FOUND": "لم يعد موجوداً."
+    },
+    "events": {
+      "project_created": "تم إنشاء مشروع",
+      "project_updated": "تم تحديث مشروع",
+      "project_status_changed": "تغيّرت حالة مشروع",
+      "project_member_added": "أُضيف عضو إلى مشروع",
+      "project_member_removed": "أُزيل عضو من مشروع",
+      "task_created": "تم إنشاء مهمة",
+      "task_updated": "تم تحديث مهمة",
+      "task_assigned": "تم إسناد مهمة",
+      "task_status_changed": "تغيّرت حالة مهمة",
+      "task_submitted": "تم تسليم مهمة",
+      "task_completed": "اكتملت مهمة",
+      "task_reopened": "أُعيد فتح مهمة",
+      "task_deleted": "حُذفت مهمة",
+      "approval_request_submitted": "تم طلب موافقة",
+      "approval_request_closed": "أُغلق طلب موافقة",
+      "approval_finalized": "اكتملت موافقة",
+      "content_approved": "تمت الموافقة على محتوى",
+      "publication_confirmed": "تم تأكيد نشر",
+      "timesheet_submitted": "تم تسليم جدول وقت",
+      "timesheet_approved": "تمت الموافقة على جدول وقت",
+      "integration_disconnected": "انقطع تكامل",
+      "social_account_disconnected": "انقطع حساب تواصل اجتماعي"
+    },
+    "values": {
+      "low": "منخفضة",
+      "normal": "عادية",
+      "high": "عالية",
+      "urgent": "عاجلة",
+      "backlog": "قائمة الانتظار",
+      "todo": "للتنفيذ",
+      "in_progress": "قيد التنفيذ",
+      "submitted": "مُسلّمة",
+      "in_review": "قيد المراجعة",
+      "pending_approval": "بانتظار الموافقة",
+      "changes_requested": "مطلوب تعديلات",
+      "completed": "مكتملة",
+      "blocked": "متوقفة",
+      "cancelled": "ملغاة",
+      "day": "يوم",
+      "week": "أسبوع",
+      "month": "شهر",
+      "csv": "CSV",
+      "true": "نعم",
+      "false": "لا"
+    },
+    "permissions": {
+      "task_create": "إنشاء المهام",
+      "task_transition": "نقل المهام بين الحالات",
+      "automation_manage": "إدارة الأتمتة",
+      "approval_request": "طلب الموافقات",
+      "report_export": "تصدير التقارير"
+    },
+    "runErrors": {
+      "LOOP_DETECTED": "كان مسار العمل سيبدأ نفسه مجدداً (حلقة).",
+      "DEPTH_EXCEEDED": "بدأت أتمتات كثيرة بعضها في سلسلة.",
+      "RATE_LIMITED": "بدأ مسار العمل تشغيلات كثيرة في هذه الدقيقة.",
+      "INTAKE_CAPPED": "أُسقطت مشغّلات تجاوزت الحد في الدقيقة.",
+      "FEATURE_DISABLED": "الأتمتة معطلة لهذه المؤسسة.",
+      "WORKFLOW_DISABLED": "تم تعطيل مسار العمل.",
+      "CONDITIONS_NOT_MET": "لم تتحقق الشروط.",
+      "IDENTITY_REVOKED": "لم تعد لهوية التشغيل صلاحية.",
+      "ACTION_DENIED": "لم يُسمح بالإجراء.",
+      "ACTION_INPUT_INVALID": "مدخلات الإجراء غير صالحة.",
+      "UNSUPPORTED_ACTION": "الإجراء غير مدعوم.",
+      "TIMEOUT": "انتهى وقت الخطوة.",
+      "ACTION_FAILED": "فشل الإجراء.",
+      "DEFINITION_INVALID": "تعريف مسار العمل غير صالح.",
+      "NOT_FOUND": "لم يُعثر على شيء يشير إليه الإجراء.",
+      "FORBIDDEN": "لا يُسمح لهوية التشغيل بذلك.",
+      "VALIDATION_FAILED": "بعض القيم غير صالحة.",
+      "STALE_VERSION": "غيّر شخص آخر السجل.",
+      "CONFLICT": "يتعارض التغيير مع الحالة الحالية."
     }
   }
 }

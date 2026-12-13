@@ -128,14 +128,3 @@ export function setInput(
   else next[name] = value;
   return next;
 }
-
-/** Required fields of the schema that the input does not fill yet (checked before saving or publishing). */
-export function missingRequired(schema: unknown, input: Record<string, unknown>): string[] {
-  return fieldsOf(schema)
-    .filter((f) => f.required)
-    .filter((f) => {
-      const v = input[f.name];
-      return v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
-    })
-    .map((f) => f.name);
-}

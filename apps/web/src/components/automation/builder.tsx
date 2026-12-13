@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Field, Input, useConfirm, useToast } from '@plan/ui';
 import {
   publishWorkflowAction,
@@ -29,7 +29,7 @@ import {
   type BuilderState,
 } from './definition';
 import { StepEditor } from './step-editor';
-import { actionName, describeStep } from './step-label';
+import { actionName, describeStep, issueLocation } from './step-label';
 
 /**
  * The workflow builder (task 4.2). The draft is edited on a React Flow canvas or, equivalently and keyboard-only,
@@ -65,6 +65,28 @@ export function WorkflowBuilder({
   const [issues, setIssues] = useState<ValidationIssue[] | null>(null);
   const [newAction, setNewAction] = useState('');
   const [status, setStatus] = useState('');
+  /** Fields whose text does not parse, with that text (`fieldKey` -> text). They block saving. */
+  const [invalidFields, setInvalidFields] = useState<ReadonlyMap<string, string>>(new Map());
+  const onFieldInvalid = (key: string, text: string | null) =>
+    setInvalidFields((m) => {
+      if (text === null ? !m.has(key) : m.get(key) === text) return m;
+      const next = new Map(m);
+      if (text === null) next.delete(key);
+      else next.set(key, text);
+      return next;
+    });
+  // Only fields of actions that still exist (with the same action type) count.
+  const blocking = [...invalidFields.keys()]
+    .map((k) => state.actions.find((a) => k.startsWith(`${a.id}:${a.key}:`)))
+    .filter((a): a is (typeof state.actions)[number] => !!a);
+
+  // Leaving the page with unsaved changes asks first (the browser's own prompt).
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const steps = stepsOf(state);
   const step = steps.find((s) => s.id === selected) ?? steps[0]!;
@@ -86,6 +108,12 @@ export function WorkflowBuilder({
 
   /** Saves the draft when it changed; resolves with the row version to send next, or null on failure. */
   async function save(): Promise<number | null> {
+    if (blocking.length) {
+      // Never save a value different from the one on screen.
+      toast(t('builder.fieldErrors'), { tone: 'red', icon: 'alert' });
+      setSelected(blocking[0]!.id);
+      return null;
+    }
     if (!dirty) return version;
     if (!name.trim()) {
       toast(t('builder.nameRequired'), { tone: 'red', icon: 'alert' });
@@ -139,8 +167,7 @@ export function WorkflowBuilder({
 
   const onPublish = () =>
     run(async () => {
-      const v = await save();
-      if (v === null) return;
+      // Ask first: cancelling leaves the draft exactly as it was (nothing is saved).
       const next = published + 1;
       const ok = await confirm({
         title: t('builder.publishTitle', { v: next }),
@@ -148,6 +175,8 @@ export function WorkflowBuilder({
         confirmLabel: t('builder.publish'),
       });
       if (!ok) return;
+      const v = await save();
+      if (v === null) return;
       const r = await publishWorkflowAction(workflow.id, v);
       if (!r.ok) {
         const details = r.error.details as { issues?: ValidationIssue[] } | undefined;
@@ -238,6 +267,12 @@ export function WorkflowBuilder({
         {status}
       </div>
 
+      {blocking.length ? (
+        <div className="banner au-issues" role="alert" data-testid="field-errors">
+          {t('builder.fieldErrors')}
+        </div>
+      ) : null}
+
       {issues && issues.length > 0 ? (
         <div className="banner au-issues" role="alert" data-testid="validation-issues">
           <div>
@@ -245,16 +280,18 @@ export function WorkflowBuilder({
             <ul>
               {issues.map((i, n) => {
                 const id = stepOfIssue(state, i.path);
+                const where = issueLocation(t, i.path);
                 return (
-                  <li key={n}>
+                  <li key={n} data-testid="validation-issue">
                     {id ? (
                       <button type="button" className="au-link" onClick={() => select(id)}>
-                        <code>{i.path}</code>
+                        {where}
                       </button>
                     ) : (
-                      <code>{i.path}</code>
-                    )}{' '}
-                    {i.message}
+                      where
+                    )}
+                    {': '}
+                    {t('builder.issueText')}
                   </li>
                 );
               })}
@@ -417,6 +454,8 @@ export function WorkflowBuilder({
             data-testid="step-editor"
           >
             <StepEditor
+              invalidFields={invalidFields}
+              onFieldInvalid={onFieldInvalid}
               state={state}
               step={step}
               hooks={hooks}

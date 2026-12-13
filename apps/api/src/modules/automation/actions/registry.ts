@@ -44,6 +44,7 @@ export class AutomationRegistry {
     if (this.byKey.has(action.key))
       throw new Error(`Automation action ${action.key} is already registered`);
     this.byKey.set(action.key, action);
+    this.described = undefined;
   }
 
   get(key: string): AutomationAction<unknown> | undefined {
@@ -54,12 +55,20 @@ export class AutomationRegistry {
     return [...this.byKey.keys()].sort();
   }
 
+  /** Cached result of `describe` (cleared by `register`). */
+  private described?: {
+    key: string;
+    requiredPermission: string;
+    inputSchema: Record<string, unknown>;
+  }[];
+
   /**
    * The catalogue the builder UI renders (task 4.2): each action's input as JSON Schema (input side, so defaults and
    * coercions read as the author types them). Gap addition for 4.2: the side-panel forms are generated from it.
    */
   describe(): { key: string; requiredPermission: string; inputSchema: Record<string, unknown> }[] {
-    return this.keys().map((key) => {
+    // The schemas are static: convert them once, not on every request.
+    this.described ??= this.keys().map((key) => {
       const action = this.byKey.get(key)!;
       return {
         key,
@@ -70,5 +79,6 @@ export class AutomationRegistry {
         }) as Record<string, unknown>,
       };
     });
+    return this.described;
   }
 }

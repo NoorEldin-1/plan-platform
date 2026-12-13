@@ -197,3 +197,21 @@ export function createHttpAutomationApi(transport: OrgTransport): AutomationApi 
     disableHook: (id) => call('POST', `/automation/hooks/${seg(id)}/disable`),
   };
 }
+
+/** At most this many workflows are listed (10 pages of 100); the list says so when there are more. */
+export const WORKFLOW_LIST_CAP = 1000;
+
+/** Every workflow up to {@link WORKFLOW_LIST_CAP}; `truncated` when the API has more. */
+export async function listAllWorkflows(
+  api: Pick<AutomationApi, 'listWorkflows'>,
+): Promise<{ items: Workflow[]; truncated: boolean }> {
+  const items: Workflow[] = [];
+  let cursor: string | undefined;
+  while (items.length < WORKFLOW_LIST_CAP) {
+    const page = await api.listWorkflows(cursor ? { cursor } : {});
+    items.push(...page.items);
+    if (!page.nextCursor) return { items, truncated: false };
+    cursor = page.nextCursor;
+  }
+  return { items: items.slice(0, WORKFLOW_LIST_CAP), truncated: true };
+}

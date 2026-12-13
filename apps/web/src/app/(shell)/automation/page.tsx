@@ -10,7 +10,7 @@ import {
   workflowState,
 } from '../../../components/automation/list-logic';
 import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
-import type { Workflow } from '../../../lib/api/automation';
+import { WORKFLOW_LIST_CAP, listAllWorkflows } from '../../../lib/api/automation';
 import { getAutomationApi } from '../../../lib/api/automation.server';
 import { hasPermission } from '../../../lib/permissions';
 import { getFormat } from '../../../lib/server-format';
@@ -30,20 +30,6 @@ const STATE_TONE: Record<string, BadgeTone> = {
   draft: 'amber',
   archived: 'gray',
 };
-
-/** Every workflow of the organization (the API pages them; a few pages cover any realistic organization). */
-async function allWorkflows(): Promise<Workflow[]> {
-  const api = await getAutomationApi();
-  const items: Workflow[] = [];
-  let cursor: string | undefined;
-  for (let i = 0; i < 10; i++) {
-    const page = await api.listWorkflows(cursor ? { cursor } : {});
-    items.push(...page.items);
-    if (!page.nextCursor) break;
-    cursor = page.nextCursor;
-  }
-  return items;
-}
 
 /**
  * Automation (task 4.2): the organization's workflows with filters in the URL, the failed-run queue entry and the
@@ -87,7 +73,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: S
     );
   const filters = parseWorkflowFilters(sp);
   const [workflows, hooks] = await Promise.all([
-    load(allWorkflows),
+    load(async () => listAllWorkflows(await getAutomationApi())),
     load(async () => (await getAutomationApi()).listHooks()),
   ]);
   if (workflows.kind === 'noAccess')
@@ -104,12 +90,17 @@ export default async function AutomationPage({ searchParams }: { searchParams: S
         <LoadFailed />
       </>
     );
-  const shown = filterWorkflows(workflows.data, filters);
+  const shown = filterWorkflows(workflows.data.items, filters);
   return (
     <>
       {head}
       <div className="au-page">
         <Card title={t('list.title')} sub={t('list.sub')}>
+          {workflows.data.truncated ? (
+            <div className="banner" role="status" data-testid="list-truncated">
+              {t('list.truncated', { n: WORKFLOW_LIST_CAP })}
+            </div>
+          ) : null}
           <form className="au-filters" method="get" action="/automation" role="search">
             <label className="au-filter">
               <span className="label">{t('list.search')}</span>
@@ -143,7 +134,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: S
           {shown.length === 0 ? (
             <EmptyState
               title={t('list.emptyTitle')}
-              description={workflows.data.length ? t('list.noMatch') : t('list.emptyText')}
+              description={workflows.data.items.length ? t('list.noMatch') : t('list.emptyText')}
             />
           ) : (
             <div className="table-wrap">

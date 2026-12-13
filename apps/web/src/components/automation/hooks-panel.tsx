@@ -36,6 +36,28 @@ export function HooksPanel({ hooks, canManage }: { hooks: Hook[]; canManage: boo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ hook: Hook; secret: string } | null>(null);
+  const [warn, setWarn] = useState(false);
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
+
+  function showSecret(value: { hook: Hook; secret: string }) {
+    setWarn(false);
+    setCopied(null);
+    setSecret(value);
+  }
+  function closeSecret() {
+    setSecret(null);
+    setWarn(false);
+    setCopied(null);
+  }
+  async function copy() {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret.secret);
+      setCopied('ok');
+    } catch {
+      setCopied('failed');
+    }
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -53,7 +75,7 @@ export function HooksPanel({ hooks, canManage }: { hooks: Hook[]; canManage: boo
       return;
     }
     setName('');
-    setSecret(r.data);
+    showSecret(r.data);
     router.refresh();
   }
 
@@ -70,7 +92,7 @@ export function HooksPanel({ hooks, canManage }: { hooks: Hook[]; canManage: boo
       toast(message(r.error), { tone: 'red', icon: 'alert' });
       return;
     }
-    setSecret(r.data);
+    showSecret(r.data);
     router.refresh();
   }
 
@@ -137,10 +159,13 @@ export function HooksPanel({ hooks, canManage }: { hooks: Hook[]; canManage: boo
       ) : null}
       <Modal
         open={secret !== null}
-        onClose={() => setSecret(null)}
+        // The secret is shown once: Esc, a click outside and the close button only remind the user to copy it.
+        dismissible={false}
+        onClose={() => setWarn(true)}
+        closeLabel={t('secretClose')}
         title={t('secretTitle')}
         footer={
-          <Button variant="dark" onClick={() => setSecret(null)}>
+          <Button variant="dark" onClick={closeSecret} data-testid="secret-done">
             {t('secretDone')}
           </Button>
         }
@@ -149,11 +174,30 @@ export function HooksPanel({ hooks, canManage }: { hooks: Hook[]; canManage: boo
           <div className="stack">
             <p className="muted">{t('secretText')}</p>
             <Field label={t('secretLabel')}>
-              <Input readOnly value={secret.secret} data-testid="hook-secret" className="mono" />
+              <Input
+                readOnly
+                value={secret.secret}
+                data-testid="hook-secret"
+                className="mono"
+                dir="ltr"
+              />
             </Field>
+            <div className="row">
+              <Button size="sm" onClick={() => void copy()} data-testid="copy-secret">
+                {t('copy')}
+              </Button>
+              <span role="status" aria-live="polite" className="muted" data-testid="copy-status">
+                {copied === 'ok' ? t('copied') : copied === 'failed' ? t('copyFailed') : ''}
+              </span>
+            </div>
             <Field label={t('endpoint')}>
-              <Input readOnly value={secret.hook.path} className="mono" />
+              <Input readOnly value={secret.hook.path} className="mono" dir="ltr" />
             </Field>
+            {warn ? (
+              <p className="error-text" role="alert" data-testid="secret-warning">
+                {t('secretWarning')}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Modal>

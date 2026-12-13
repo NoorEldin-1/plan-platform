@@ -44,3 +44,60 @@ export function describeStep(
   const a = s.actions[step.index]!;
   return { title: t('builder.actionN', { n: step.index + 1 }), summary: actionName(t, a.key) };
 }
+
+const TRIGGER_FIELD: Record<string, string> = {
+  event: 'trigger.event',
+  cron: 'trigger.cron',
+  at: 'trigger.at',
+  hookId: 'trigger.hook',
+  type: 'trigger.type',
+};
+const CONDITION_FIELD: Record<string, string> = {
+  path: 'condition.path',
+  op: 'condition.op',
+  value: 'condition.value',
+};
+
+/**
+ * Where a validation issue from the API points (`actions.1.input.title` -> "Action 2 · Title"), in the user's
+ * language. The API's own message is English and technical, so the builder shows this instead.
+ */
+export function issueLocation(t: T, path: string): string {
+  const [head, second, third, fourth] = path.split('.');
+  const n = Number(second);
+  if (head === 'trigger') {
+    const field = second && TRIGGER_FIELD[second];
+    return field ? `${t('builder.trigger')} · ${t(field)}` : t('builder.trigger');
+  }
+  if (head === 'conditions' && Number.isInteger(n)) {
+    const field = third && CONDITION_FIELD[third];
+    const step = t('builder.conditionN', { n: n + 1 });
+    return field ? `${step} · ${t(field)}` : step;
+  }
+  if (head === 'actions' && Number.isInteger(n)) {
+    const step = t('builder.actionN', { n: n + 1 });
+    if (third === 'key') return `${step} · ${t('action.key')}`;
+    if (third === 'input' && fourth)
+      return `${step} · ${t.has(`fields.${fourth}`) ? t(`fields.${fourth}`) : fourth}`;
+    return step;
+  }
+  return t('builder.definition');
+}
+
+/** A translated label for a known option value (priorities, statuses, booleans...); the raw value otherwise. */
+export function valueLabel(t: T, value: string): string {
+  const k = `values.${value}`;
+  return t.has(k) ? t(k) : value;
+}
+
+/** A translated name for a trigger event key (`task.created` -> "Task created"). */
+export function eventLabel(t: T, event: string): string {
+  const k = `events.${event.replace(/\./g, '_')}`;
+  return t.has(k) ? t(k) : event;
+}
+
+/** A translated name for a permission key (`task.create` -> "Create tasks"). */
+export function permissionLabel(t: T, key: string): string {
+  const k = `permissions.${key.replace(/\./g, '_')}`;
+  return t.has(k) ? t(k) : key;
+}

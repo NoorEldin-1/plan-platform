@@ -12,7 +12,9 @@ export function triggerText(
 ): string {
   const type = run.trigger.type;
   const label = has(`trigger.types.${type}`) ? t(`trigger.types.${type}`) : type;
-  return run.trigger.eventType ? `${label}: ${run.trigger.eventType}` : label;
+  if (!run.trigger.eventType) return label;
+  const ev = `events.${run.trigger.eventType.replace(/\./g, '_')}`;
+  return `${label}: ${has(ev) ? t(ev) : run.trigger.eventType}`;
 }
 
 /** Run history rows (server-rendered). Every row links to the run's timeline. */

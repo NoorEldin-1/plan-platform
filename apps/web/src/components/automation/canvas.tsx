@@ -116,6 +116,10 @@ export function WorkflowCanvas({
           else onChange(next);
         }}
         nodesConnectable={false}
+        // The ordered step list is the keyboard path: React Flow's own arrow-key moves would displace a node
+        // without reordering it, so canvas nodes are pointer-only.
+        nodesFocusable={false}
+        disableKeyboardA11y
         edgesFocusable={false}
         elementsSelectable={false}
         zoomOnScroll={false}
