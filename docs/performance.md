@@ -108,7 +108,7 @@ activity numbers below were measured under the first, closed-loop load of 42 VUs
 - **`task_assignees_task_idx`** `(task_id)` for the assignees of a task page. Prisma loads the composite relation
   with one IN list per column; the primary key did not serve it and the planner chose a parallel sequential scan of
   all assignments (about 2,300 blocks, 90 ms mean under load).
-**Not an index: the project activity feed.** `GET /projects/:id/activity` finds rows by resource OR by
+**`audit_logs_project_ref_idx` and the generated `project_ref` column: the project activity feed.** `GET /projects/:id/activity` finds rows by resource OR by
 `summary.projectId`, newest first. Without help the planner walks the org's whole audit log by date and filters (about
 54,000 rows removed per page, 75 to 175 ms mean under load, the largest single consumer of database time). An
 expression index on `summary #> '{projectId}'` is chosen by the planner for a superuser but **never under row-level
@@ -116,8 +116,8 @@ security**: the jsonb operators are not leakproof, so PostgreSQL may not evaluat
 the index is unusable for `plan_app` (verified both ways). The fix that works under RLS is a stored generated `uuid`
 column derived from `summary.projectId` with a partial index `(organization_id, project_ref, created_at DESC, id
 DESC)`, and the activity query filtering on that column (uuid equality is leakproof). Verified locally as `plan_app`:
-BitmapOr of the two indexes, about 10 ms cold instead of a 54,000-row walk. It is a schema change on `audit_logs`
-plus an ActivityService change, so it is left for a decision (see Status).
+BitmapOr of the two indexes, about 10 ms cold instead of a 54,000-row walk. Adopted: the migration adds the column (one rewrite of `audit_logs`) and the index, ActivityService filters on
+`project_ref`, and the migration test checks the derivation, tenant isolation and the plan under RLS.
 
 Existing coverage, confirmed by reading the code (the plans will be attached with the results):
 
@@ -161,6 +161,8 @@ own. It aggregates over every project in the organisation and is the first candi
 ## Status
 
 - Targets are the proposed defaults, pending owner decision R8.
-- Open decision: the project activity feed fix (generated `project_ref` column on `audit_logs`, see Index review).
+- Executive dashboard: computed results are cached per organization and visible scope for at most 30 s
+  (`apps/api/src/modules/dashboards/dashboards.cache.ts`). Authorization is recomputed on every request and is part
+  of the key; the organization's latest audit row is the version, so any audited write invalidates the entry.
 - Completion pass after the W2 merges: extend the seed and scenarios to AI, search, support access, automation and
   admin screens, re-run EXPLAIN and finalise this page.

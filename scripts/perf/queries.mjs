@@ -61,7 +61,7 @@ export const HOT_QUERIES = [
     source: 'GET /projects/:id/activity',
     sql: `SELECT * FROM audit_logs
            WHERE organization_id = $1 AND outcome = 'success'
-             AND ((resource_type = 'project' AND resource_id = $2) OR summary #> '{projectId}' = to_jsonb($2::text))
+             AND ((resource_type = 'project' AND resource_id = $2) OR project_ref = $2)
            ORDER BY created_at DESC, id DESC LIMIT 26`,
     params: (c) => [c.org, c.project],
   },
