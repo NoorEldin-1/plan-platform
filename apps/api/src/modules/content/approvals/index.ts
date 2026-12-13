@@ -3,6 +3,7 @@ export {
   ClientApprovers,
   explicitMembershipResolver,
   type ClientApproverContext,
+  type ClientRecipientsChanged,
   type ClientRequestEnded,
   type ClientRequestOpened,
   type ClientApproverResolver,

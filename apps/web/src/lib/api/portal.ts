@@ -127,6 +127,7 @@ export interface PortalContentItem {
   brandName: string;
   channels: { provider: string; accountName: string }[];
   requestedAt: string;
+  reviewable: boolean;
   canDecide: boolean;
   myDecision: PortalDecision | null;
 }

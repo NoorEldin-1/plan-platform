@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Put, Query } from '@nestjs/common';
 import { CurrentActor, type Actor } from '../../organizations/actor.js';
 import { RequireAnyScope } from '../../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../../organizations/zod.pipe.js';
@@ -52,5 +52,13 @@ export class ContentApprovalsController {
     @Body(new ZodPipe(putApprovalSettingsBody)) body: PutApprovalSettingsBody,
   ) {
     return this.svc.putSettings(actor, brandId, body);
+  }
+
+  /** Takes the frozen version of a post away from the clients it was shared with (audited). */
+  @Delete('posts/:postId/client-share')
+  @HttpCode(204)
+  @RequireAnyScope('social.manage_brand')
+  unshare(@CurrentActor() actor: Actor, @Param('postId', UuidPipe) postId: string): Promise<void> {
+    return this.svc.unshareFromClients(actor, postId);
   }
 }

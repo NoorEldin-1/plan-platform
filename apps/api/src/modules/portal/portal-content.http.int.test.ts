@@ -1,12 +1,12 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { withSystem, withTenant } from '@plan/database';
-import type { ActingClient } from '@plan/testing';
+import type { ActingClient, UserHandle } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
-import type { PostApprovalDto } from '../content/approvals/index.js';
 import type { PostDetailDto } from '../content/posts.service.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
+import { ContentApprovalsService, type PostApprovalDto } from '../content/approvals/index.js';
 import type { PortalContentDetailDto, PortalContentItemDto } from './portal-content.service.js';
 
 // Task 3.3b: a real client approves content through the portal. The suite's job is the negative space again: only
@@ -34,6 +34,7 @@ let seq = 0;
 const uniq = (): string => `${Date.now()}-${++seq}`;
 
 interface Person {
+  user: UserHandle;
   id: string;
   userId: string;
   api: ActingClient;
@@ -48,11 +49,13 @@ interface World {
   clientB: Person; // a client of the same organization nobody named
   brandId: string;
   accountId: string;
+  employeeRoleId: string;
 }
 
 async function buildWorld(): Promise<World> {
   const t = await h.freshOrg(`PC ${uniq()}`);
   const person = (m: Awaited<ReturnType<typeof t.addMember>>): Person => ({
+    user: m.user,
     id: m.membership.id,
     userId: m.user.id,
     api: h.api.as(m.user, t.org.id),
@@ -106,6 +109,7 @@ async function buildWorld(): Promise<World> {
     clientB,
     brandId: brand.body.id,
     accountId: account.id,
+    employeeRoleId: t.roles.employee.id,
   };
 }
 
@@ -387,8 +391,20 @@ describe('the decision goes through the approval engine', () => {
     const item = (await portalList(w.clientA)).find((i) => i.requestId === requestId)!;
     expect(item).toMatchObject({ status: 'approved', canDecide: false });
     expect(item.myDecision).toMatchObject({ decision: 'approve' });
-    // one decision per step: deciding again is refused
-    expect((await clientDecide(w.clientA, requestId, revision)).status).toBe(409);
+    // least privilege: the version closes with the decision. The client keeps a read-only record, no preview,
+    // no media and no second decision
+    expect(item).toMatchObject({ reviewable: false, channels: [] });
+    await expectErr(
+      await w.clientA.api.get(`portal/content-approvals/${requestId}`),
+      404,
+      'NOT_FOUND',
+    );
+    await expectErr(await clientDecide(w.clientA, requestId, revision), 404, 'NOT_FOUND');
+    expect(
+      (await sharesOf(w.orgId))
+        .filter((x) => x.resourceId === post.currentVersionId)
+        .every((x) => x.unsharedAt !== null),
+    ).toBe(true);
     expect((await kit.audit(w.orgId, 'approval.decision.approve')).length).toBeGreaterThanOrEqual(
       3,
     );
@@ -463,6 +479,18 @@ describe('the decision goes through the approval engine', () => {
     );
     const requestId = list.body.items[0]!.requestId;
     await expectErr(await clientDecide(w.clientA, requestId, sub.body.revision), 404, 'NOT_FOUND');
+    // the share exists already (the request is open) but nothing is listed, previewed or downloadable yet
+    expect((await portalList(w.clientA)).find((i) => i.requestId === requestId)).toBeUndefined();
+    await expectErr(
+      await w.clientA.api.get(`portal/content-approvals/${requestId}`),
+      404,
+      'NOT_FOUND',
+    );
+    await expectErr(
+      await w.clientA.api.get(`portal/content-approvals/${requestId}/files/${uuid0}/download`),
+      404,
+      'NOT_FOUND',
+    );
   });
 });
 
@@ -520,35 +548,100 @@ describe('access ends, the version changes', () => {
     );
   });
 
-  it('unsharing the version at the database level removes the item and blocks the decision', async () => {
-    const { post, requestId, revision } = await atClientStep(w);
-    await withSystem(
-      (tx) =>
-        tx.clientShare.updateMany({
-          where: { resourceType: 'content_version', resourceId: post.currentVersionId! },
-          data: { unsharedAt: new Date(), unsharedByMembershipId: w.owner.id },
-        }),
-      { db: h.systemDb, context: { orgId: w.orgId } },
+  it('removing the client from the brand recipients ends their access to the open request at once', async () => {
+    const w2 = await buildWorld();
+    const cur = await w2.author.api.get<{ version: number }>(
+      `content/brands/${w2.brandId}/approval-settings`,
     );
-    expect((await portalList(w.clientA)).find((i) => i.requestId === requestId)).toBeUndefined();
-    await expectErr(await clientDecide(w.clientA, requestId, revision), 404, 'NOT_FOUND');
+    // name both clients, then drop A while B keeps the pending request
+    const v2 = (
+      await w2.author.api.put<{ version: number }>(
+        `content/brands/${w2.brandId}/approval-settings`,
+        {
+          templateKey: null,
+          brandApprovalRequired: false,
+          brandApproverMembershipIds: [],
+          clientApprovalRequired: true,
+          clientRecipientIds: [w2.clientA.id, w2.clientB.id],
+          expectedVersion: cur.body.version,
+        },
+      )
+    ).body.version;
+    const { requestId, revision } = await atClientStep(w2);
+    expect((await portalList(w2.clientA)).some((i) => i.requestId === requestId)).toBe(true);
+    expect((await portalList(w2.clientB)).some((i) => i.requestId === requestId)).toBe(true);
+    const drop = await w2.author.api.put(`content/brands/${w2.brandId}/approval-settings`, {
+      templateKey: null,
+      brandApprovalRequired: false,
+      brandApproverMembershipIds: [],
+      clientApprovalRequired: true,
+      clientRecipientIds: [w2.clientB.id],
+      expectedVersion: v2,
+    });
+    expect(drop.status, drop.text).toBe(200);
+    expect((await portalList(w2.clientA)).some((i) => i.requestId === requestId)).toBe(false);
+    await expectErr(
+      await w2.clientA.api.get(`portal/content-approvals/${requestId}`),
+      404,
+      'NOT_FOUND',
+    );
+    await expectErr(await clientDecide(w2.clientA, requestId, revision), 404, 'NOT_FOUND');
+    // the client that is still named keeps access
+    expect((await w2.clientB.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
+    expect((await clientDecide(w2.clientB, requestId, revision)).status).toBe(200);
   });
 
-  it('a suspended client account is refused before anything is read (403)', async () => {
-    const { requestId, revision } = await atClientStep(w);
-    await withSystem(
-      (tx) => tx.membership.update({ where: { id: w.clientA.id }, data: { status: 'suspended' } }),
-      { db: h.systemDb, context: { orgId: w.orgId } },
+  it('a staff member unshares the version (permission-gated, audited); the request stays open', async () => {
+    const { post, requestId, revision } = await atClientStep(w);
+    const url = `content/posts/${post.id}/client-share`;
+    // not allowed without brand management; unknown post 404; clients are locked out
+    expect((await w.qa.api.delete(url)).status).toBe(403);
+    await expectErr(
+      await w.owner.api.delete(`content/posts/${uuid0}/client-share`),
+      404,
+      'NOT_FOUND',
     );
-    try {
-      expect((await w.clientA.api.get('portal/content-approvals')).status).toBe(403);
-      expect((await clientDecide(w.clientA, requestId, revision)).status).toBe(403);
-    } finally {
-      await withSystem(
-        (tx) => tx.membership.update({ where: { id: w.clientA.id }, data: { status: 'active' } }),
-        { db: h.systemDb, context: { orgId: w.orgId } },
-      );
-    }
+    expect((await w.clientA.api.delete(url)).status).toBe(403);
+    const res = await w.owner.api.delete(url);
+    expect(res.status, res.text).toBe(204);
+    expect((await portalList(w.clientA)).find((i) => i.requestId === requestId)).toBeUndefined();
+    await expectErr(
+      await w.clientA.api.get(`portal/content-approvals/${requestId}`),
+      404,
+      'NOT_FOUND',
+    );
+    await expectErr(await clientDecide(w.clientA, requestId, revision), 404, 'NOT_FOUND');
+    expect((await kit.audit(w.orgId, 'content.client_share.remove')).length).toBeGreaterThanOrEqual(
+      1,
+    );
+    // nothing left to unshare once it is closed? the request is still open, so a repeat is idempotent
+    expect((await w.owner.api.delete(url)).status).toBe(204);
+  });
+
+  it('a suspended client account is refused before anything is read (403), and works again once reactivated', async () => {
+    const { requestId, revision } = await atClientStep(w);
+    expect(
+      (await w.owner.api.post(`members/${w.clientA.id}/suspend`, { reason: 'x' })).status,
+    ).toBe(200);
+    expect((await w.clientA.api.get('portal/content-approvals')).status).toBe(403);
+    expect((await clientDecide(w.clientA, requestId, revision)).status).toBe(403);
+    expect((await w.owner.api.post(`members/${w.clientA.id}/reactivate`, {})).status).toBe(200);
+    expect((await w.clientA.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
+  });
+
+  it('a client who is given a staff role while a request is pending can no longer use the portal', async () => {
+    const w3 = await buildWorld();
+    const { requestId, revision } = await atClientStep(w3);
+    expect((await w3.clientA.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
+    const grant = await w3.owner.api.post(`memberships/${w3.clientA.id}/grants`, {
+      roleId: w3.employeeRoleId,
+      scopeType: 'organization',
+    });
+    expect(grant.status, grant.text).toBe(201);
+    const list = await w3.clientA.api.get('portal/content-approvals');
+    expect(list.status).toBe(403);
+    expect((list.body as { error: { code: string } }).error.code).toBe('STAFF_ONLY');
+    expect((await clientDecide(w3.clientA, requestId, revision)).status).toBe(403);
   });
 
   it('an earlier request of an edited post cannot be decided even by a stale client revision (409/404)', async () => {
@@ -616,5 +709,87 @@ describe('tenant isolation', () => {
       422,
       'CONTENT_APPROVAL_NO_CLIENT_APPROVER',
     );
+  });
+});
+
+describe('hardening', () => {
+  it('a client whose client role was revoked is no valid recipient and gets no share', async () => {
+    const w = await buildWorld();
+    const grants = await w.owner.api.get<{ id: string }[]>(`memberships/${w.clientB.id}/grants`);
+    for (const g of grants.body)
+      expect((await w.owner.api.delete(`memberships/${w.clientB.id}/grants/${g.id}`)).status).toBe(
+        204,
+      );
+    const cur = await w.author.api.get<{ version: number }>(
+      `content/brands/${w.brandId}/approval-settings`,
+    );
+    const res = await w.author.api.put(`content/brands/${w.brandId}/approval-settings`, {
+      templateKey: null,
+      brandApprovalRequired: false,
+      brandApproverMembershipIds: [],
+      clientApprovalRequired: true,
+      clientRecipientIds: [w.clientA.id, w.clientB.id],
+      expectedVersion: cur.body.version,
+    });
+    expect(res.status, res.text).toBe(422);
+    expect((res.body as { error: { code: string } }).error.code).toBe(
+      'CONTENT_APPROVAL_APPROVER_INVALID',
+    );
+  });
+
+  it('the file grant is bound to the request: another request freezing other files grants nothing', async () => {
+    const w = await buildWorld();
+    const mk = async (name: string) => {
+      const asset = await w.author.api.post<{ id: string }>('content/media', {
+        brandId: w.brandId,
+        name: `Asset ${uniq()}`,
+        kind: 'image',
+      });
+      expect(asset.status, asset.text).toBe(201);
+      const fileId = randomUUID();
+      const versionId = randomUUID();
+      await withSystem(
+        async (tx) => {
+          await tx.$executeRaw`INSERT INTO files (id, organization_id, uploaded_by_membership_id, resource_type, resource_id, file_name, declared_mime, detected_mime, size_bytes, sha256, storage_key, status, scanned_at, expires_at, completed_at)
+            VALUES (${fileId}::uuid, ${w.orgId}::uuid, ${w.author.id}::uuid, 'media_asset', ${asset.body.id}::uuid, ${name}, 'image/png', 'image/png', 10, ${'c'.repeat(64)}, ${`k/${fileId}`}, 'clean', now(), now(), now())`;
+          await tx.$executeRaw`INSERT INTO media_asset_versions (id, organization_id, asset_id, version_no, file_id, created_by_membership_id)
+            VALUES (${versionId}::uuid, ${w.orgId}::uuid, ${asset.body.id}::uuid, 1, ${fileId}::uuid, ${w.author.id}::uuid)`;
+        },
+        { db: h.systemDb, context: { orgId: w.orgId } },
+      );
+      return { assetId: asset.body.id, fileId, versionId };
+    };
+    const fa = await mk('a.png');
+    const fb = await mk('b.png');
+    const a = await atClientStep(w, { media: [{ assetVersionId: fa.versionId }] });
+    const b = await atClientStep(w, { media: [{ assetVersionId: fb.versionId }] });
+    const svc = h.app.get(ContentApprovalsService, { strict: false });
+    const actor = await h.actor(w.orgId, w.clientA.user);
+    const may = (asset: string, file: string, request: string | null) =>
+      withTenant(
+        w.orgId,
+        w.clientA.user.id,
+        (tx) => svc.mayOpenFile(tx, actor, asset, file, request),
+        { db: h.db },
+      );
+    expect(await may(fa.assetId, fa.fileId, a.requestId)).toBe(true);
+    expect(await may(fa.assetId, fa.fileId, b.requestId)).toBe(false);
+    expect(await may(fb.assetId, fb.fileId, b.requestId)).toBe(true);
+    expect(await may(fb.assetId, fb.fileId, a.requestId)).toBe(false);
+    // and over http: request A never serves the file frozen into request B
+    await expectErr(
+      await w.clientA.api.get(
+        `portal/content-approvals/${a.requestId}/files/${fb.fileId}/download`,
+      ),
+      404,
+      'NOT_FOUND',
+    );
+    expect(
+      (
+        await w.clientA.api.get(
+          `portal/content-approvals/${a.requestId}/files/${fa.fileId}/download`,
+        )
+      ).status,
+    ).toBe(200);
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge, Button, Card, Field, Textarea } from '@plan/ui';
@@ -17,6 +18,7 @@ const tone = (status: string): 'amber' | 'green' | 'gray' =>
 export function PortalContentList({ items }: { items: PortalContentItem[] }) {
   const t = useTranslations('portal.content');
   const tp = useTranslations('portal.project');
+  const td = useTranslations('portal.decision');
   const f = useFormat();
   const group = (list: PortalContentItem[], heading: string, id: string) =>
     list.length > 0 ? (
@@ -37,12 +39,21 @@ export function PortalContentList({ items }: { items: PortalContentItem[] }) {
                   {' · '}
                   {f.dateLong(c.requestedAt)}
                 </p>
-                <div>
-                  <Link href={`/portal/approvals/content/${c.requestId}`}>
-                    {t('review')}
-                    <span className="sr-only">: {c.title}</span>
-                  </Link>
-                </div>
+                {c.reviewable ? (
+                  <div>
+                    <Link href={`/portal/approvals/content/${c.requestId}`}>
+                      {t('review')}
+                      <span className="sr-only">: {c.title}</span>
+                    </Link>
+                  </div>
+                ) : c.myDecision ? (
+                  <p className="muted" style={{ margin: 0 }} data-testid="content-record">
+                    {td('decided', { decision: td(`kind.${c.myDecision.decision}`) })}
+                    {' · '}
+                    {f.dateLong(c.myDecision.decidedAt)}
+                    {c.myDecision.reason ? ` — ${c.myDecision.reason}` : ''}
+                  </p>
+                ) : null}
               </Card>
             </li>
           ))}
@@ -71,12 +82,14 @@ export function PortalContentDetailView({ data }: { data: PortalContentDetail })
   const td = useTranslations('portal.decision');
   const tp = useTranslations('portal.project');
   const { exec } = usePortalActions();
+  const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
 
-  const send = (decision: 'approve' | 'request_changes', text?: string) =>
-    exec(
+  // once decided the version closes for the client: go back to the list, which keeps the read-only record
+  const send = async (decision: 'approve' | 'request_changes', text?: string) => {
+    const r = await exec(
       decideContentAction(data.requestId, {
         decision,
         ...(text ? { reason: text } : {}),
@@ -84,6 +97,9 @@ export function PortalContentDetailView({ data }: { data: PortalContentDetail })
       }),
       td('sent'),
     );
+    if (r.ok) router.push('/portal/approvals');
+    return r;
+  };
 
   async function open(fileId: string) {
     const r = await exec(downloadContentFileAction(data.requestId, fileId), null);

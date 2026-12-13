@@ -207,7 +207,8 @@ export class ContentApprovalHook implements ContentHook {
   /** The engine's final word, in the decision's transaction. */
   private async onOutcome(ctx: OutcomeContext<Tx>): Promise<void> {
     const { tx, organizationId } = ctx;
-    if (ctx.outcome === 'superseded' || ctx.outcome === 'cancelled') await this.endClientStep(ctx);
+    // the request is over (decided or withdrawn): the client's window onto the frozen version closes with it
+    await this.endClientStep(ctx);
     if (ctx.outcome === 'superseded') return;
     const post = await tx.contentPost.findFirst({
       where: { id: ctx.resourceId, organizationId },

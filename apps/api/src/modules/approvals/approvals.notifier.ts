@@ -65,31 +65,67 @@ export class ApprovalNotifier {
     };
   }
 
-  private async stepActivated(tx: Tx, ctx: Context, p: Payload): Promise<void> {
-    const recipients = await this.userIds(tx, ctx, strings(p.approverMembershipIds));
-    if (recipients.length === 0) return;
-    const b = this.base(ctx, p);
-    // A client decides in the portal: the staff approval screens are closed to them.
-    if (str(p.resourceType) === CLIENT_RESOURCE_TYPE) b.link = '/portal/approvals';
-    // the client step of a content approval is decided in the portal as well
-    if (str(p.resourceType) === 'content_post' && str(p.stepKey) === 'client')
-      b.link = '/portal/approvals';
-    await this.notifications.notify(tx, b.notifyCtx, {
-      eventType: 'approval.requested',
-      recipients,
-      title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
-      body: {
-        en: `A ${str(p.resourceType) ?? 'request'} is waiting for your decision (step ${str(p.stepKey) ?? ''}).`.replace(
-          ' (step )',
-          '',
-        ),
-        ar: `طلب بانتظار قرارك${str(p.stepKey) ? ` (الخطوة ${str(p.stepKey)})` : ''}.`,
+  /** Members that are client accounts (they hold the client role and nothing else): they decide in the portal. */
+  private async clientMembers(
+    tx: Tx,
+    ctx: Context,
+    membershipIds: readonly string[],
+  ): Promise<Set<string>> {
+    if (membershipIds.length === 0) return new Set();
+    const rows = await tx.membership.findMany({
+      where: {
+        organizationId: ctx.organizationId,
+        id: { in: [...membershipIds] },
+        grants: {
+          some: { revokedAt: null, role: { key: 'client' } },
+          none: { revokedAt: null, role: { key: { not: 'client' } } },
+        },
       },
-      link: b.link,
-      resource: b.resource,
-      data: b.data,
-      dedupKey: `approval:${str(p.eventKey) ?? b.requestId}`,
+      select: { id: true },
     });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  private async stepActivated(tx: Tx, ctx: Context, p: Payload): Promise<void> {
+    const approvers = strings(p.approverMembershipIds);
+    const b = this.base(ctx, p);
+    // A client decides in the portal: the staff approval screens are closed to them. Everyone else keeps the staff
+    // link, also on the client step of a content approval (staff may be named there too).
+    const portalType = str(p.resourceType) === CLIENT_RESOURCE_TYPE;
+    const portalStep = str(p.resourceType) === 'content_post' && str(p.stepKey) === 'client';
+    const clients = portalType
+      ? new Set(approvers)
+      : portalStep
+        ? await this.clientMembers(tx, ctx, approvers)
+        : new Set<string>();
+    const groups: { ids: string[]; link: string; suffix: string }[] = [
+      { ids: approvers.filter((m) => !clients.has(m)), link: b.link, suffix: '' },
+      {
+        ids: approvers.filter((m) => clients.has(m)),
+        link: '/portal/approvals',
+        suffix: ':portal',
+      },
+    ];
+    for (const g of groups) {
+      const recipients = await this.userIds(tx, ctx, g.ids);
+      if (recipients.length === 0) continue;
+      await this.notifications.notify(tx, b.notifyCtx, {
+        eventType: 'approval.requested',
+        recipients,
+        title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
+        body: {
+          en: `A ${str(p.resourceType) ?? 'request'} is waiting for your decision (step ${str(p.stepKey) ?? ''}).`.replace(
+            ' (step )',
+            '',
+          ),
+          ar: `طلب بانتظار قرارك${str(p.stepKey) ? ` (الخطوة ${str(p.stepKey)})` : ''}.`,
+        },
+        link: g.link,
+        resource: b.resource,
+        data: b.data,
+        dedupKey: `approval:${str(p.eventKey) ?? b.requestId}${g.suffix}`,
+      });
+    }
   }
 
   private async closed(tx: Tx, ctx: Context, p: Payload): Promise<void> {

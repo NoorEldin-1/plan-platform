@@ -27,6 +27,11 @@ export interface PortalContentItemDto {
   brandName: string;
   channels: { provider: string; accountName: string }[];
   requestedAt: string;
+  /**
+   * True while the frozen version is still open to this client (preview, media, decision). Once the request is
+   * decided the client keeps a read-only record (title, decision, date, own comment) and nothing else.
+   */
+  reviewable: boolean;
   /** Pending, the client step is active for this client and the post still is the frozen version. */
   canDecide: boolean;
   myDecision: PortalContentDecisionDto | null;
@@ -50,12 +55,14 @@ export interface PortalContentDetailDto extends PortalContentItemDto {
 }
 
 const VISIBLE_STATUSES = ['pending', 'approved', 'rejected', 'changes_requested'] as const;
+const DECIDED = new Set(['approved', 'rejected', 'changes_requested']);
 const LIST_LIMIT = 200;
 
 type LoadedItem = {
   dto: PortalContentItemDto;
   snapshot: ContentSnapshot;
   assetByFile: Map<string, string>;
+  record: boolean;
 };
 
 /**
@@ -140,9 +147,10 @@ export class PortalContentService {
     );
     const sharedVersions = new Set(shares.filter((s) => mine.has(s.id)).map((s) => s.resourceId));
 
+    // a decided request is a read-only record; an open one needs an active share that still names this client
     const usable = rows.filter((r) => {
       const v = versionOf(r);
-      return !!v && sharedVersions.has(v);
+      return !!v && (DECIDED.has(r.request.status) || sharedVersions.has(v));
     });
     if (usable.length === 0) return out;
     const [versions, posts, decisions] = await Promise.all([
@@ -165,6 +173,11 @@ export class PortalContentService {
       where: { organizationId: org, id: { in: [...new Set(posts.map((p) => p.brandId))] } },
       select: { id: true, name: true },
     });
+    const settings = await tx.contentApprovalSetting.findMany({
+      where: { organizationId: org, brandId: { in: [...new Set(posts.map((p) => p.brandId))] } },
+      select: { brandId: true, clientRecipientIds: true },
+    });
+    const stillNamed = new Map(settings.map((c) => [c.brandId, c.clientRecipientIds]));
     const versionById = new Map(versions.map((v) => [v.id, v]));
     const postById = new Map(posts.map((p) => [p.id, p]));
     const brandName = new Map(brands.map((b) => [b.id, b.name]));
@@ -178,6 +191,9 @@ export class PortalContentService {
       if (!version || !post || version.postId !== post.id) continue;
       const snapshot = version.snapshot as unknown as ContentSnapshot;
       const my = decisionOf.get(row.requestId);
+      const decided = DECIDED.has(row.request.status);
+      // revoked from the brand's recipients (or access ended): an open request is gone for this client
+      if (!decided && !(stillNamed.get(post.brandId) ?? []).includes(actor.membershipId)) continue;
       const live =
         post.revision === row.request.resourceRevision && post.currentVersionId === version.id;
       const assetByFile = new Map<string, string>();
@@ -185,7 +201,8 @@ export class PortalContentService {
         for (const m of v.media) assetByFile.set(m.fileId, m.assetId);
       out.set(row.requestId, {
         snapshot,
-        assetByFile,
+        assetByFile: decided ? new Map() : assetByFile,
+        record: decided,
         dto: {
           requestId: row.requestId,
           status: row.request.status,
@@ -193,10 +210,10 @@ export class PortalContentService {
           versionNo: version.versionNo,
           title: snapshot.title,
           brandName: brandName.get(post.brandId) ?? '',
-          channels: snapshot.variants.map((v) => ({
-            provider: v.provider,
-            accountName: v.accountName,
-          })),
+          channels: decided
+            ? []
+            : snapshot.variants.map((v) => ({ provider: v.provider, accountName: v.accountName })),
+          reviewable: !decided,
           requestedAt: row.request.createdAt.toISOString(),
           canDecide:
             live &&
@@ -223,7 +240,7 @@ export class PortalContentService {
   async get(actor: Actor, requestId: string): Promise<PortalContentDetailDto> {
     return this.run(actor, async (tx) => {
       const item = (await this.load(tx, actor, requestId)).get(requestId);
-      if (!item) throw notFound('Approval');
+      if (!item || item.record) throw notFound('Approval');
       return {
         ...item.dto,
         brief: item.snapshot.brief,
@@ -252,8 +269,8 @@ export class PortalContentService {
     const assetId = await this.run(actor, async (tx) => {
       const item = (await this.load(tx, actor, requestId)).get(requestId);
       const asset = item?.assetByFile.get(fileId);
-      if (!item || !asset) throw notFound('File');
-      if (!(await this.contentApprovals.mayOpenFile(tx, actor, asset, fileId)))
+      if (!item || item.record || !asset) throw notFound('File');
+      if (!(await this.contentApprovals.mayOpenFile(tx, actor, asset, fileId, requestId)))
         throw notFound('File');
       return asset;
     });
@@ -279,7 +296,7 @@ export class PortalContentService {
       async (tx) => {
         // the request is locked; the client must still be addressed by an active share of its exact version
         const item = (await this.load(tx, actor, requestId)).get(requestId);
-        if (!item) throw notFound('Approval');
+        if (!item || item.record) throw notFound('Approval');
       },
     );
     return { requestId: result.id, status: result.status };

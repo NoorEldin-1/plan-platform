@@ -40,6 +40,15 @@ export interface ClientApproverResolver {
   onRequestOpened?(tx: Tx, ctx: ClientRequestOpened): Promise<void>;
   /** Optional: the request was withdrawn or superseded (the frozen version is no longer up for approval). */
   onRequestEnded?(tx: Tx, ctx: ClientRequestEnded): Promise<void>;
+  /** Optional: the brand's recipient list was replaced (same transaction as the settings change). */
+  onRecipientsChanged?(tx: Tx, ctx: ClientRecipientsChanged): Promise<void>;
+}
+
+export interface ClientRecipientsChanged {
+  organizationId: string;
+  brandId: string;
+  recipientIds: readonly string[];
+  actorMembershipId: string;
 }
 
 export interface ClientRequestOpened {
@@ -57,6 +66,8 @@ export interface ClientRequestEnded {
   requestId: string;
   versionId: string;
   actorMembershipId: string;
+  /** Why: a decision closes the version for the client, a withdrawal or staff unshare removes it. */
+  reason?: 'decided' | 'withdrawn' | 'unshared';
 }
 
 /**

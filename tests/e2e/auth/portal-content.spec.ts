@@ -285,8 +285,10 @@ test('the client asks for changes with a comment and the post goes back to the a
   await dialog.getByRole('textbox').fill('Please use the new logo');
   await dialog.getByRole('button', { name: msg('en', 'portal.decision.submit') }).click();
   await expect(page.getByText(msg('en', 'portal.decision.sent'))).toBeVisible();
-  await expect(page.getByTestId('decision-approve')).toHaveCount(0);
-  await expect(page.getByTestId('my-decision')).toContainText('Please use the new logo');
+  // the version closes for the client: back on the list with a read-only record, no review link
+  await expect(page).toHaveURL(/\/portal\/approvals$/);
+  await expect(page.getByTestId('content-record')).toContainText('Please use the new logo');
+  await expect(page.getByRole('link', { name: new RegExp(posts.changes.title) })).toHaveCount(0);
   expect(psql(`SELECT status FROM content_posts WHERE id = ${q(posts.changes.id)}`)).toBe(
     'changes_requested',
   );
@@ -300,8 +302,8 @@ test('the client approves the exact version and sees the outcome', async ({ brow
   await ready(page);
   await page.getByTestId('decision-approve').click();
   await expect(page.getByText(msg('en', 'portal.decision.sent'))).toBeVisible();
-  await expect(page.getByTestId('decision-approve')).toHaveCount(0);
-  await expect(page.getByTestId('my-decision')).toBeVisible();
+  await expect(page).toHaveURL(/\/portal\/approvals$/);
+  await expect(page.getByTestId('content-record').first()).toBeVisible();
   expect(
     psql(
       `SELECT status || '|' || (approved_version_id = ${q(posts.approve.version)})::text FROM content_posts WHERE id = ${q(posts.approve.id)}`,
@@ -310,10 +312,9 @@ test('the client approves the exact version and sees the outcome', async ({ brow
   await context.close();
 });
 
-test('a version that was withdrawn is a not-found page for the client', async ({ browser }) => {
-  psql(
-    `UPDATE client_shares SET unshared_at = now(), unshared_by_membership_id = shared_by_membership_id WHERE resource_type = 'content_version' AND resource_id = ${q(posts.approve.version)}`,
-  );
+test('a decided version is closed: the client gets a not-found page for the client', async ({
+  browser,
+}) => {
   const context = await signInClient(browser, 'en', DESKTOP);
   const page = await context.newPage();
   await page.goto(`/portal/approvals/content/${posts.approve.requestId}`);

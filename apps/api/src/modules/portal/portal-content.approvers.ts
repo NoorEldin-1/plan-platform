@@ -3,6 +3,7 @@ import type { Tx } from '@plan/database';
 import {
   explicitMembershipResolver,
   type ClientApproverResolver,
+  type ClientRecipientsChanged,
   type ClientRequestEnded,
   type ClientRequestOpened,
 } from '../content/approvals/index.js';
@@ -25,7 +26,7 @@ export async function activeClientMemberships(
       status: 'active',
       id: { in: ids },
       grants: {
-        some: { role: { key: 'client' } },
+        some: { revokedAt: null, role: { key: 'client' } },
         none: { revokedAt: null, role: { key: { not: 'client' } } },
       },
     },
@@ -91,6 +92,53 @@ export class PortalContentApprovers implements ClientApproverResolver {
   /** A withdrawn or superseded request takes its version away from the clients. */
   async onRequestEnded(tx: Tx, ctx: ClientRequestEnded): Promise<void> {
     await this.close(tx, ctx.organizationId, ctx.versionId, ctx.actorMembershipId);
+  }
+
+  /**
+   * The brand's named clients changed: a share that names someone no longer named is replaced by one addressed to
+   * the remaining clients only (none left = no share). Runs in the settings transaction.
+   */
+  async onRecipientsChanged(tx: Tx, ctx: ClientRecipientsChanged): Promise<void> {
+    const shares = await tx.$queryRaw<{ id: string; resource_id: string; revision: number }[]>`
+      SELECT s.id, s.resource_id, s.revision
+        FROM client_shares s
+        JOIN content_versions v ON v.organization_id = s.organization_id AND v.id = s.resource_id
+        JOIN content_posts p ON p.organization_id = v.organization_id AND p.id = v.post_id
+       WHERE s.organization_id = ${ctx.organizationId}::uuid
+         AND s.resource_type = ${CONTENT_SHARE_TYPE}
+         AND s.unshared_at IS NULL
+         AND p.brand_id = ${ctx.brandId}::uuid`;
+    const named = new Set(ctx.recipientIds);
+    for (const share of shares) {
+      const recipients = (
+        await tx.clientShareRecipient.findMany({
+          where: { organizationId: ctx.organizationId, shareId: share.id },
+          select: { membershipId: true },
+        })
+      ).map((r) => r.membershipId);
+      const keep = recipients.filter((m) => named.has(m));
+      if (keep.length === recipients.length) continue;
+      await this.close(tx, ctx.organizationId, share.resource_id, ctx.actorMembershipId);
+      if (keep.length === 0) continue;
+      const created = await tx.clientShare.create({
+        data: {
+          organizationId: ctx.organizationId,
+          projectId: null,
+          resourceType: CONTENT_SHARE_TYPE,
+          resourceId: share.resource_id,
+          revision: share.revision,
+          audience: 'named',
+          sharedByMembershipId: ctx.actorMembershipId,
+        },
+      });
+      await tx.clientShareRecipient.createMany({
+        data: keep.map((membershipId) => ({
+          organizationId: ctx.organizationId,
+          shareId: created.id,
+          membershipId,
+        })),
+      });
+    }
   }
 
   private async close(
