@@ -357,6 +357,11 @@ async function arrange() {
     `SELECT id FROM roles WHERE organization_id = ${q(facts.orgId)} AND key = 'employee';`,
   );
   check(/^[0-9a-f-]{36}$/.test(facts.roleId), 'employee role found');
+  facts.departmentId = psql(
+    PG,
+    `SELECT id FROM departments WHERE organization_id = ${q(facts.orgId)} ORDER BY created_at LIMIT 1;`,
+  );
+  check(/^[0-9a-f-]{36}$/.test(facts.departmentId), 'a department to invite into');
 }
 
 async function leavePendingWork() {
@@ -366,7 +371,8 @@ async function leavePendingWork() {
   for (const email of INVITEES) {
     await facts.owner.post(
       `/organizations/${facts.orgId}/invitations`,
-      { email, roleId: facts.roleId },
+      // Employee is never organization-wide: invite into a department, like the invitations acceptance suite.
+      { email, roleId: facts.roleId, scope: { type: 'department', id: facts.departmentId } },
       201,
     );
   }
