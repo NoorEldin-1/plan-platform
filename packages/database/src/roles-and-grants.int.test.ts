@@ -49,6 +49,17 @@ afterAll(async () => {
 
 const code = (r: unknown): string | undefined => (isError(r) ? r.error.code : undefined);
 
+describe('pgvector', () => {
+  it('the vector extension is installed (pgvector/pgvector:pg16 image) and usable for 768-d vectors', async () => {
+    const { rows } = await su.query(`SELECT extname FROM pg_extension WHERE extname = 'vector'`);
+    expect(rows).toEqual([{ extname: 'vector' }]);
+    const v = await su.query(
+      `SELECT vector_dims(('[' || array_to_string(array_fill(0.5::float4, ARRAY[768]), ',') || ']')::vector) AS d`,
+    );
+    expect(v.rows[0]).toEqual({ d: 768 });
+  });
+});
+
 describe('role attributes', () => {
   it('plan_app: no superuser, no BYPASSRLS, no createdb/createrole, not replication', async () => {
     const { rows } = await su.query(
@@ -147,6 +158,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'report_schedule_runs_scan',
           'publishing_scan',
           'metrics_scan',
+          'ai_retention_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -189,6 +201,64 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(rows[0].qual).toMatch(/current_setting\('app\.report_runs'::text, true\) = 'on'::text/);
     expect(rows[1].qual).toMatch(
       /current_setting\('app\.report_schedules'::text, true\) = 'on'::text/,
+    );
+  });
+
+  it('ai_retention_scan: SELECT-only, plan_migrator-only, open only while the AI retention discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_retention_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['ai_policies', 'SELECT', '{plan_migrator}'],
+      ['ai_usage', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows) {
+      expect(r.qual).toMatch(/current_setting\('app\.ai_retention'::text, true\) = 'on'::text/);
+    }
+  });
+
+  it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
+    const { rows } = await su.query(
+      `SELECT c.column_name AS col,
+              has_column_privilege('plan_app', 'public.ai_usage', c.column_name, 'UPDATE') AS app_u,
+              has_column_privilege('plan_worker', 'public.ai_usage', c.column_name, 'UPDATE') AS worker_u,
+              has_column_privilege('plan_worker', 'public.ai_usage', c.column_name, 'SELECT') AS worker_s
+         FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = 'ai_usage'`,
+    );
+    const cols = (key: 'app_u' | 'worker_u' | 'worker_s') =>
+      rows
+        .filter((r) => r[key])
+        .map((r) => r.col as string)
+        .sort();
+    expect(cols('app_u')).toEqual(
+      [
+        'audit_log_id',
+        'completion_tokens',
+        'cost_micros',
+        'error_code',
+        'outcome',
+        'output',
+        'prompt',
+        'prompt_tokens',
+        'redactions',
+        'settled_at',
+        'status',
+      ].sort(),
+    );
+    expect(cols('worker_u')).toEqual(
+      [
+        'content_purged_at',
+        'error_code',
+        'outcome',
+        'output',
+        'prompt',
+        'settled_at',
+        'status',
+      ].sort(),
+    );
+    // The worker never reads prompts or outputs.
+    expect(cols('worker_s')).toEqual(
+      ['content_purged_at', 'created_at', 'id', 'organization_id', 'outcome', 'status'].sort(),
     );
   });
 
@@ -462,6 +532,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       publishing_schedules: 'SIU-',
       publishing_jobs: 'SIU-',
       publishing_job_events: 'SI--',
+      ai_policies: 'SIU-',
+      ai_usage: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -582,6 +654,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       publishing_schedules: 'S---',
       publishing_jobs: 'S---',
       publishing_job_events: 'SI--',
+      ai_policies: 'S---',
+      ai_usage: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -697,6 +771,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },
+      { proname: 'plan_ai_usage_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_request_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_timer_emit', app: false, worker: true, public_: false },

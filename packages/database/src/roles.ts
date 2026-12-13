@@ -28,6 +28,8 @@ export function roleBootstrapSql(o: RoleBootstrapOptions): string[] {
     `GRANT CONNECT ON DATABASE ${db} TO plan_app, plan_worker, plan_migrator`,
     `GRANT CREATE, TEMPORARY ON DATABASE ${db} TO plan_migrator`,
     `ALTER SCHEMA public OWNER TO plan_migrator`,
+    // pgvector is not a trusted extension: the superuser creates it (needs the pgvector/pgvector:pg16 image).
+    `CREATE EXTENSION IF NOT EXISTS vector`,
     `REVOKE ALL ON SCHEMA public FROM PUBLIC`,
     `GRANT USAGE ON SCHEMA public TO plan_app, plan_worker`,
     // Same permissive default privileges as the dev bootstrap: the migration

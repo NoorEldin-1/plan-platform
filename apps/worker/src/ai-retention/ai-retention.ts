@@ -1,0 +1,141 @@
+import type { PrismaClient } from '@plan/database';
+import { describeError, type Logger } from '../logger.js';
+import { inTenant } from '../tenant.js';
+
+export interface AiRetentionOptions {
+  /** Pause between scans. */
+  intervalMs: number;
+  /** Organizations handled per scan (the discovery function caps it at 500). */
+  batchSize: number;
+  /** A reservation still pending after this long was abandoned by a crashed process (60-86400). */
+  pendingSeconds: number;
+}
+
+export interface AiRetentionDeps {
+  db: PrismaClient;
+  logger: Logger;
+  options: AiRetentionOptions;
+  clock?: () => Date;
+}
+
+export interface AiRetentionTickResult {
+  organizations: number;
+  purged: number;
+  abandoned: number;
+  failed: number;
+}
+
+const DEFAULT_RETENTION_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+/**
+ * AI retention (task 4.3): removes stored prompts and outputs once they are older than the tenant's
+ * `ai_policies.retention_days` (default 30; the ledger metadata and the audit rows are kept), and closes usage
+ * reservations abandoned by a crashed process so they stop counting against the budget.
+ *
+ * Discovery (`plan_ai_retention_due`) is a read-only cross-tenant scan returning organization ids only; each tenant is
+ * then handled in its own transaction under RLS with column-level privileges (the worker can null the content but
+ * never read it). Idempotent, safe with any number of workers.
+ */
+export class AiRetentionJob {
+  private timer: NodeJS.Timeout | undefined;
+  private running = false;
+  private stopping = false;
+  private current: Promise<void> = Promise.resolve();
+  private wake: (() => void) | undefined;
+  private consecutiveFailures = 0;
+
+  constructor(private readonly deps: AiRetentionDeps) {}
+
+  async tick(): Promise<AiRetentionTickResult> {
+    const { db, logger, options } = this.deps;
+    const now = (this.deps.clock ?? (() => new Date()))();
+    const result: AiRetentionTickResult = { organizations: 0, purged: 0, abandoned: 0, failed: 0 };
+    const rows = await db.$queryRaw<{ organization_id: string }[]>`
+      SELECT "organization_id"
+        FROM plan_ai_retention_due(${now}::timestamptz, ${options.pendingSeconds}::int, ${options.batchSize}::int)`;
+    result.organizations = rows.length;
+    for (const row of rows) {
+      const orgId = row.organization_id;
+      try {
+        const done = await inTenant(db, orgId, async (tx) => {
+          const policy = await tx.aiPolicy.findFirst({
+            where: { organizationId: orgId },
+            select: { retentionDays: true },
+          });
+          const days = policy?.retentionDays ?? DEFAULT_RETENTION_DAYS;
+          const purged = await tx.aiUsage.updateMany({
+            where: {
+              organizationId: orgId,
+              outcome: 'success',
+              contentPurgedAt: null,
+              createdAt: { lt: new Date(now.getTime() - days * DAY_MS) },
+            },
+            data: { prompt: null, output: null, contentPurgedAt: now },
+          });
+          const abandoned = await tx.aiUsage.updateMany({
+            where: {
+              organizationId: orgId,
+              status: 'pending',
+              createdAt: { lt: new Date(now.getTime() - options.pendingSeconds * 1000) },
+            },
+            data: {
+              status: 'settled',
+              outcome: 'abandoned',
+              errorCode: 'abandoned',
+              settledAt: now,
+            },
+          });
+          return { purged: purged.count, abandoned: abandoned.count };
+        });
+        result.purged += done.purged;
+        result.abandoned += done.abandoned;
+        if (done.purged || done.abandoned)
+          logger.info('ai retention applied', { organizationId: orgId, ...done });
+      } catch (error) {
+        result.failed += 1;
+        logger.error('ai retention failed', { organizationId: orgId, error: describeError(error) });
+      }
+    }
+    return result;
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.stopping = false;
+    this.current = this.loop();
+  }
+
+  async stop(): Promise<void> {
+    this.stopping = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.wake?.();
+    await this.current;
+    this.running = false;
+  }
+
+  private async loop(): Promise<void> {
+    const { logger, options } = this.deps;
+    while (!this.stopping) {
+      let delay = options.intervalMs;
+      try {
+        const r = await this.tick();
+        this.consecutiveFailures = 0;
+        if (r.organizations >= options.batchSize && r.failed === 0) delay = 0; // more is waiting
+      } catch (error) {
+        this.consecutiveFailures += 1;
+        delay = Math.min(600_000, options.intervalMs * 2 ** Math.min(this.consecutiveFailures, 5));
+        logger.error('ai retention scan failed', { error: describeError(error), retryInMs: delay });
+      }
+      if (this.stopping) break;
+      if (delay > 0) {
+        await new Promise<void>((resolve) => {
+          this.wake = resolve;
+          this.timer = setTimeout(resolve, delay);
+        });
+        this.wake = undefined;
+      }
+    }
+  }
+}

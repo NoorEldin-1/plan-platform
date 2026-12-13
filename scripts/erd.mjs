@@ -128,6 +128,7 @@ const SECTIONS = [
     'Studio: scheduling and publishing jobs (3.6)',
     ['PublishingSchedule', 'PublishingJob', 'PublishingJobEvent'],
   ],
+  ['AI gateway (4.3)', ['AiPolicy', 'AiUsage']],
 ];
 
 const SCALAR = {

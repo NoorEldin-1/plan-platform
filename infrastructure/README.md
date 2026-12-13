@@ -15,7 +15,7 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 
 ## Services
 
-- postgres (`postgres:16`) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
+- postgres (`pgvector/pgvector:pg16`: PostgreSQL 16 with the pgvector extension) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
   - `plan_migrator` / `plan_migrator_dev`: owns the database and `public` schema, creates objects (use for `DATABASE_MIGRATION_URL`).
   - `plan_app` / `plan_app_dev`: runtime role, `NOBYPASSRLS`, not an owner, cannot create. Gets DML on tables created by `plan_migrator` through default privileges (`DATABASE_URL`).
   - `plan_worker` / `plan_worker_dev`: the background worker's role (`WORKER_DATABASE_URL`), same attributes as `plan_app`, but the only role allowed to call `plan_outbox_claim()` and holding DML on `outbox_events` (select, update) and `idempotency_keys` only. An existing dev volume created before this role existed needs `pnpm dev:reset` (the role is created by the bootstrap SQL, which runs only on a fresh volume).

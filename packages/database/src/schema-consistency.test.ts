@@ -125,6 +125,8 @@ describe('schema/migration consistency', () => {
         'publishing_schedules',
         'publishing_jobs',
         'publishing_job_events',
+        'ai_policies',
+        'ai_usage',
         'users',
         'workspaces',
       ].sort(),
