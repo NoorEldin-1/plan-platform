@@ -751,6 +751,9 @@ importers:
       '@plan/permissions':
         specifier: workspace:^
         version: link:../../packages/permissions
+      '@plan/search':
+        specifier: workspace:^
+        version: link:../../packages/search
       '@plan/social-connectors':
         specifier: workspace:^
         version: link:../../packages/social-connectors

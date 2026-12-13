@@ -20,10 +20,19 @@ export const OUTBOX_HANDLER_FACTORIES = [
   'createFileScanHandler',
   'createInvitationEmailHandler',
   'createNotificationHandler',
+  'createSearchIndexHandler',
 ] as const;
 
 export const OUTBOX_EVENTS: Readonly<
-  Record<string, { note: string; foreignPayload(a: ForeignIds): Record<string, unknown> }>
+  Record<
+    string,
+    {
+      note: string;
+      foreignPayload(a: ForeignIds): Record<string, unknown>;
+      /** Table whose Org A id the Org B replay carries as the event's resourceId. */
+      resourceTable?: string;
+    }
+  >
 > = {
   'approval.approver.withdrawn': {
     note: 'deletes the approver notifications of ONE request inside the event org',
@@ -78,6 +87,42 @@ export const OUTBOX_EVENTS: Readonly<
     }),
   },
 };
+
+const SEARCH_CONTENT = [
+  'knowledge.document.created',
+  'knowledge.document.updated',
+  'knowledge.document.submit',
+  'knowledge.document.review',
+  'knowledge.document.archive',
+  'knowledge.document.revise',
+];
+const SEARCH_ACCESS = [
+  'member.updated',
+  'member.suspended',
+  'member.reactivated',
+  'member.removed',
+  'member.grant_created',
+  'member.grant_revoked',
+  'role.updated',
+  'role.deleted',
+  'department.updated',
+  'department.deleted',
+  'tenant.feature_flags.updated',
+];
+for (const t of SEARCH_CONTENT)
+  (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
+    note: 'search index: re-syncs ONE document of the event org from the database (payload ignored)',
+    foreignPayload: () => ({}),
+    resourceTable: 'knowledge_documents',
+  };
+for (const t of SEARCH_ACCESS)
+  (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
+    note: 'search index: rebuilds the event org index from its own rows',
+    foreignPayload: () =>
+      t === 'tenant.feature_flags.updated'
+        ? { changes: { 'search.meilisearch': { from: false, to: true } } }
+        : {},
+  };
 
 export const WORKER_JOBS: Readonly<Record<string, string>> = {
   dispatcher: 'claims due outbox events across tenants (plan_outbox_claim) and enqueues ids only',
