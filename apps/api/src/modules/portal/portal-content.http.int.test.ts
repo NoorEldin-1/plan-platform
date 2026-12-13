@@ -725,6 +725,88 @@ describe('access ends, the version changes', () => {
     expect((await clientDecide(w5.clientB, requestId, revision)).body.status).toBe('approved');
   });
 
+  it('withdrawing a client completes the step of a brand-specific template and fires the outcome hook', async () => {
+    const w7 = await buildWorld();
+    const key = `clients-only-${uniq()}`;
+    const tpl = await w7.owner.api.post('approvals/templates', {
+      key,
+      name: 'Clients only',
+      resourceType: 'content_post',
+      definition: {
+        exceptionOwner: { type: 'role', roleKey: 'owner' },
+        separationOfDuties: true,
+        steps: [
+          {
+            key: 'client',
+            name: 'Client',
+            rule: { mode: 'all' },
+            approvers: [{ type: 'request_list', field: 'clientApproverIds' }],
+          },
+        ],
+      },
+    });
+    expect(tpl.status, tpl.text).toBe(201);
+    const settingsUrl = `content/brands/${w7.brandId}/approval-settings`;
+    const settings = (clientRecipientIds: string[], expectedVersion: number) =>
+      w7.author.api.put<{ version: number; effectiveTemplateKey: string }>(settingsUrl, {
+        templateKey: key,
+        brandApprovalRequired: false,
+        brandApproverMembershipIds: [],
+        clientApprovalRequired: true,
+        clientRecipientIds,
+        expectedVersion,
+      });
+    const cur = await w7.author.api.get<{ version: number }>(settingsUrl);
+    const put = await settings([w7.clientA.id, w7.clientB.id], cur.body.version);
+    expect(put.status, put.text).toBe(200);
+    expect(put.body.effectiveTemplateKey).toBe(key);
+
+    // The brand's route has no QA/marketing step: the client step is active right after the submission.
+    const post = await mkPost(w7);
+    const sub = await w7.author.api.post<PostDetailDto>(`content/posts/${post.id}/submit`, {});
+    expect(sub.status, sub.text).toBe(200);
+    const [request] = (
+      await w7.owner.api.get<{ items: PostApprovalDto[] }>(`content/posts/${post.id}/approvals`)
+    ).body.items;
+    const requestId = request!.requestId;
+    const steps = await withSystem(
+      (tx) => tx.approvalRequestStep.findMany({ where: { requestId } }),
+      { db: h.systemDb, context: { orgId: w7.orgId } },
+    );
+    expect(steps.map((x) => x.stepKey)).toEqual(['client']);
+
+    // Client B approves; the step still waits for client A ("all").
+    const b = await clientDecide(w7.clientB, requestId, sub.body.revision);
+    expect(b.status, b.text).toBe(200);
+    expect(b.body.status).toBe('pending');
+
+    // The brand drops client A: A is withdrawn from the step, which is now complete, so the request is approved and
+    // the content hook moves the post on and closes the share, in the same transaction as the settings change.
+    const again = await settings([w7.clientB.id], put.body.version);
+    expect(again.status, again.text).toBe(200);
+    const after = await withSystem(
+      async (tx) => ({
+        request: await tx.approvalRequest.findFirstOrThrow({ where: { id: requestId } }),
+        approverA: await tx.approvalStepApprover.findFirstOrThrow({
+          where: { requestId, membershipId: w7.clientA.id },
+        }),
+      }),
+      { db: h.systemDb, context: { orgId: w7.orgId } },
+    );
+    expect(after.approverA.status).toBe('closed');
+    expect(after.request.status).toBe('approved');
+    expect((await w7.owner.api.get<PostDetailDto>(`content/posts/${post.id}`)).body.status).toBe(
+      'approved',
+    );
+    expect(
+      (await sharesOf(w7.orgId)).filter(
+        (x) => x.resourceId === sub.body.currentVersionId && x.unsharedAt === null,
+      ),
+    ).toHaveLength(0);
+    expect(await portalList(w7.clientA)).toHaveLength(0);
+    await expectErr(await clientDecide(w7.clientA, requestId, sub.body.revision), 404, 'NOT_FOUND');
+  });
+
   it('a suspended client account is refused before anything is read (403), and works again once reactivated', async () => {
     const { requestId, revision } = await atClientStep(w);
     expect(

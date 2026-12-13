@@ -221,8 +221,9 @@ export function createNotificationHandler(deps: NotificationHandlerDeps): EventH
         where: { organizationId: orgId, userId: recipient.userId, category: req.category },
         select: { category: true, channel: true, enabled: true },
       });
-      const inApp = channelEnabled(req.category, 'in_app', prefs);
-      const email = channelEnabled(req.category, 'email', prefs);
+      const withdrawn = await withdrawnApprover(tx, orgId, recipient.userId, req);
+      const inApp = !withdrawn && channelEnabled(req.category, 'in_app', prefs);
+      const email = !withdrawn && channelEnabled(req.category, 'email', prefs);
       if (!inApp)
         return {
           inApp,
@@ -327,6 +328,29 @@ export function createNotificationHandler(deps: NotificationHandlerDeps): EventH
       }
     },
   };
+}
+
+/**
+ * A "please decide" ask for an approver who was withdrawn from the request before the ask was delivered (task 3.3b,
+ * e.g. a client whose access to the content was removed): nothing is stored or sent, so the member never opens a
+ * request that now answers 404. Pairs with the `approval.approver.withdrawn` retraction handler, which removes an
+ * ask that was already delivered; between them the outcome does not depend on the order the two events run in.
+ */
+async function withdrawnApprover(
+  tx: Tx,
+  orgId: string,
+  userId: string,
+  req: NotificationRequest,
+): Promise<boolean> {
+  if (req.eventType !== 'approval.requested' || req.resource?.type !== 'approval_request')
+    return false;
+  const rows = await tx.$queryRaw<{ status: string }[]>`
+    SELECT a.status::text AS status
+      FROM approval_step_approvers a
+      JOIN memberships m ON m.organization_id = a.organization_id AND m.id = a.membership_id
+     WHERE a.organization_id = ${orgId}::uuid AND a.request_id = ${req.resource.id}::uuid
+       AND m.user_id = ${userId}::uuid`;
+  return rows.some((r) => r.status === 'closed') && !rows.some((r) => r.status === 'pending');
 }
 
 /** FK violation on (organization_id, recipient_user_id) -> memberships: the member left in the meantime. */

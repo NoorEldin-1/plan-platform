@@ -8,3 +8,8 @@ ALTER TABLE "client_shares" ALTER COLUMN "project_id" DROP NOT NULL;
 ALTER TABLE "client_shares"
   ADD CONSTRAINT "client_shares_project_required" CHECK ("project_id" IS NOT NULL OR "resource_type" = 'content_version'),
   ADD CONSTRAINT "client_shares_content_shape" CHECK ("resource_type" <> 'content_version' OR ("audience" = 'named' AND "revision" IS NOT NULL AND "project_id" IS NULL));
+
+-- An approver withdrawn from a request (a client whose access was removed) must not keep the "please decide"
+-- notification for it: the worker deletes that one notification (approval.approver.withdrawn handler). It still
+-- runs as the recipient, so the recipient-only RLS policy confines the delete to that member's inbox.
+GRANT DELETE ON "notifications" TO plan_worker;

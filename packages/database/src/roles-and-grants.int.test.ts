@@ -506,7 +506,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       project_templates: '----',
       outbox_events: 'S-U-',
       idempotency_keys: 'SIUD',
-      notifications: 'SI--',
+      notifications: 'SI-D',
       notification_preferences: 'S---',
       notification_deliveries: 'SIU-',
       comments: '----',

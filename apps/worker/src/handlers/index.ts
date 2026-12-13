@@ -11,3 +11,8 @@ export {
   type NotificationHandlerDeps,
 } from './notification.js';
 export { FILE_SCAN_EVENT, createFileScanHandler, type FileScanHandlerDeps } from './file-scan.js';
+export {
+  APPROVER_WITHDRAWN_EVENT,
+  createApprovalRetractionHandler,
+  type ApprovalRetractionHandlerDeps,
+} from './approval-retraction.js';
