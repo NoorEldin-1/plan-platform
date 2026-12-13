@@ -17,6 +17,7 @@ import { routes } from './support/routes.js';
 import {
   addPerson,
   dispatchOutbox,
+  noonZone,
   setOrgTimeZone,
   createProject,
   createTask,
@@ -72,8 +73,9 @@ afterAll(async () => {
   await s3?.stop();
 });
 
-const day = (offset: number): string =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+// every organization that is sensitive to "today" reports in a zone where it is about noon, so the local day is stable
+const clock = noonZone();
+const day = (offset: number): string => clock.localDay(offset);
 const today = day(0);
 
 const setZone = (orgId: string, zone: string) =>
@@ -125,6 +127,7 @@ const run = async (api: Person['client'], query: Record<string, string>) =>
 beforeAll(async () => {
   pm = seeded(w, t.orgA, 'project_manager');
   owner = seeded(w, t.orgA, 'owner');
+  await setOrgTimeZone(owner.client, t.orgA.id, clock.zone);
   exec = seeded(w, t.orgA, 'executive');
   employee = seeded(w, t.orgA, 'employee');
   d2 = (await w.factories.department(t.orgA.id, { name: uniq('Second department') })).id;
@@ -432,6 +435,7 @@ describe('DR-4 available time from capacity feeds the dashboard', () => {
       pm: seeded(w, own.orgA, 'project_manager'),
       exec: seeded(w, own.orgA, 'executive'),
     };
+    await setOrgTimeZone(fx.owner.client, own.orgA.id, clock.zone);
     const proj = await createProject(fx.owner.client, fx.pm.membershipId, []);
     await createTask(fx.pm.client, proj.id, {
       title: 'Late',
@@ -454,7 +458,7 @@ describe('DR-4 available time from capacity feeds the dashboard', () => {
     });
     const schedule = await fx.owner.client.post(v1('capacity/schedules'), {
       name: 'Dashboard office',
-      timeZone: 'UTC',
+      timeZone: clock.zone,
       isDefault: true,
       days: OFFICE_DAYS,
     });
@@ -635,18 +639,16 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     expect(String(r.totals[0].values.hours)).toBe('3.33');
   });
 
-  it('DR-5c the dashboard evaluates today and the overdue boundary in the organization zone (UTC+14)', async () => {
-    const zone = 'Pacific/Kiritimati';
+  it('DR-5c the dashboard evaluates today and the overdue boundary in the organization zone', async () => {
+    const zone = clock.zone;
     await setZone(kiritimati.orgA.id, zone);
     const o = seeded(w, kiritimati.orgA, 'owner');
     const manager = seeded(w, kiritimati.orgA, 'project_manager');
     const reader = seeded(w, kiritimati.orgA, 'executive');
     const p = await createProject(o.client, manager.membershipId, []);
-    const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+    const local = clock.localDay();
     await createTask(manager.client, p.id, { title: 'Due today locally', dueDate: local });
-    const yesterday = new Date(new Date(`${local}T00:00:00Z`).getTime() - 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+    const yesterday = clock.localDay(-1);
     await createTask(manager.client, p.id, { title: 'Due yesterday locally', dueDate: yesterday });
     const dash = await dashboard(reader.client);
     expect(dash.timeZone).toBe(zone);

@@ -164,3 +164,24 @@ export async function dispatchOutbox(w: World, orgIds: string[]): Promise<void> 
         tx.$executeRaw`UPDATE outbox_events SET dispatched_at = now() WHERE organization_id = ${orgId}::uuid AND dispatched_at IS NULL`,
     );
 }
+
+/**
+ * A fixed-offset reporting zone in which it is about noon right now, so the organization's local calendar day cannot
+ * change while a run lasts (results never depend on when CI happens to run). `localDay(n)` is the local date n days
+ * from now.
+ */
+export function noonZone(now: Date = new Date()): {
+  zone: string;
+  localDay: (offset?: number) => string;
+} {
+  const hours = now.getUTCHours() + now.getUTCMinutes() / 60;
+  let east = Math.round(12 - hours);
+  if (east > 14) east -= 24;
+  if (east < -12) east += 24;
+  const zone = east === 0 ? 'UTC' : `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east)}`;
+  const format = new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+  return {
+    zone,
+    localDay: (offset = 0) => format.format(new Date(Date.now() + offset * 86_400_000)),
+  };
+}

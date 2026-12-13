@@ -12,6 +12,8 @@ import {
 import {
   addPerson,
   dispatchOutbox,
+  noonZone,
+  setOrgTimeZone,
   createApprovalTemplate,
   createProject,
   createTask,
@@ -39,6 +41,8 @@ beforeAll(async () => {
   w = await bootWorld();
   t = await w.freshTenants();
   cap = await w.freshTenants();
+  // the organization's local day stays the same for the whole run
+  await setOrgTimeZone(seeded(w, t.orgA, 'owner').client, t.orgA.id, clock.zone);
 });
 afterAll(async () => {
   if (w)
@@ -53,7 +57,8 @@ afterAll(async () => {
 });
 
 const entriesPath = v1('time/entries');
-const today = (): string => new Date().toISOString().slice(0, 10);
+const clock = noonZone();
+const today = (): string => clock.localDay();
 
 async function projectWith(
   org: TwoOrgsFixture['orgA'],
