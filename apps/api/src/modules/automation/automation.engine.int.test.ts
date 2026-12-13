@@ -613,7 +613,7 @@ describe('step idempotency: an effect that committed is never repeated', () => {
     }
   });
 
-  it('an error after the effect committed (lost connection) makes the retry skip the step', async () => {
+  it('an error after the effect committed (lost connection) never repeats the step', async () => {
     const w = await world('Lost ack');
     const wf = await live(w.owner, {
       trigger: { type: 'event', event: 'task.created' },
@@ -642,16 +642,12 @@ describe('step idempotency: an effect that committed is never repeated', () => {
     try {
       await createTask(w, 'Seed ack');
       await runner.drain(later());
-      let [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
-      expect(run).toMatchObject({ status: 'queued', attempts: 1 });
-      expect(await madeBy(w, 'Acked once')).toBe(1);
-      await runner.drain(new Date(new Date(run!.nextAttemptAt!).getTime() + 1000));
-      [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
-      expect(run!.status).toBe('succeeded');
-      expect(run!.steps.map((x) => [x.attempt, x.status])).toEqual([
-        [1, 'succeeded'],
-        [2, 'skipped'],
-      ]);
+      const [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+      // the error reached the engine, but the step was sealed with the task: it counts as done, nothing is redone
+      expect(run).toMatchObject({ status: 'succeeded', attempts: 1 });
+      expect(run!.steps.map((x) => [x.attempt, x.status])).toEqual([[1, 'succeeded']]);
+      expect(failures).toBe(1);
+      await runner.drain(new Date(Date.now() + 3_600_000));
       expect(await madeBy(w, 'Acked once')).toBe(1);
     } finally {
       spy.mockRestore();
