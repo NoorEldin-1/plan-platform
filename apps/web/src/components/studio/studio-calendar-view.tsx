@@ -522,12 +522,6 @@ export function StudioCalendarView({
                   type="button"
                   className={`sp-chip${s.status === 'cancelled' ? ' is-cancelled' : ''}`}
                   data-testid="calendar-chip"
-                  aria-label={t('chip', {
-                    time: localClock(s.localTime),
-                    zone: s.timeZone,
-                    title: titleOf(s),
-                    status: statusOf(s),
-                  })}
                   onClick={() => setOpen(s)}
                 >
                   <strong>{localClock(s.localTime)}</strong> {titleOf(s)}
