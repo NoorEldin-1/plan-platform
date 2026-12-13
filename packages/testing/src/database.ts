@@ -40,6 +40,11 @@ export interface TestDatabase {
   factories: Factories;
   /** True when TEST_DATABASE_URL was used instead of a container. */
   reused: boolean;
+  /**
+   * Connection string of the container's superuser (BYPASSRLS): inspection only, for suites that must see every
+   * tenant's rows at once (the cross-tenant penetration suite). Undefined when an existing database is reused.
+   */
+  superUrl?: string;
   /** Disconnects the clients and stops the container (no-op for the container when reused). */
   stop: () => Promise<void>;
 }
@@ -67,6 +72,7 @@ function connect(
   workerUrl: string,
   reused: boolean,
   stopContainer: () => Promise<void>,
+  superUrl?: string,
 ): TestDatabase {
   const appDb = createDb({ connectionString: appUrl, max: 5, applicationName: 'plan-test-app' });
   const systemDb = createSystemDb({
@@ -82,6 +88,7 @@ function connect(
     systemDb,
     factories: createFactories(systemDb),
     reused,
+    ...(superUrl ? { superUrl } : {}),
     stop: async () => {
       await Promise.all([appDb.$disconnect(), systemDb.$disconnect()]);
       await stopContainer();
@@ -150,6 +157,7 @@ export async function startTestDatabase(): Promise<TestDatabase> {
       async () => {
         await container.stop();
       },
+      url(SUPER.user, SUPER.password),
     );
   } catch (e) {
     await container.stop().catch(() => undefined);

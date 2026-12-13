@@ -1,0 +1,38 @@
+{
+  "name": "@plan/security",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-tenant penetration suite (task 4.8b): generated from the OpenAPI document, the Prisma schema, the realtime and the job registries",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:security": "vitest run --config vitest.security.config.ts"
+  },
+  "devDependencies": {
+    "@plan/api": "workspace:^",
+    "@plan/database": "workspace:^",
+    "@plan/notifications": "workspace:^",
+    "@plan/observability": "workspace:^",
+    "@plan/permissions": "workspace:^",
+    "@plan/social-connectors": "workspace:^",
+    "@plan/storage": "workspace:^",
+    "@plan/testing": "workspace:^",
+    "@plan/types": "workspace:^",
+    "@plan/worker": "workspace:^",
+    "@swc/core": "^1.16.30",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "ioredis": "^6.1.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "socket.io-client": "^4.8.4",
+    "testcontainers": "^12.2.2",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "catalog:"
+  }
+}

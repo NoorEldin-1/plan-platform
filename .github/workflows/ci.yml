@@ -400,9 +400,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Cross-tenant penetration suite (task 4.8b): every OpenAPI operation x {anonymous, other-org member, same-org
+  # without permission, other-org owner}, RLS direct-role probes on every tenant table, every Socket.IO type/event,
+  # every worker job replayed with a foreign organization, signed URLs, search and webhooks. Generated from
+  # docs/api/openapi.json, the Prisma schema and the realtime/job registries: an item without an expectation fails.
+  security:
+    name: Security (cross-tenant penetration suite)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: security
+      # Docker is preinstalled on ubuntu-latest: PostgreSQL, the S3 store and Valkey run as Testcontainers.
+      - name: Pull the PostgreSQL image (Testcontainers)
+        run: docker pull pgvector/pgvector:pg16
+      - run: pnpm test:security
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-results
+          path: tests/security/results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -451,7 +478,7 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, security]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5
