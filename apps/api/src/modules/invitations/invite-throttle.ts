@@ -88,7 +88,7 @@ export class InviteThrottleGuard implements CanActivate {
     const req = http.getRequest<ThrottledRequest>();
     // Signed-in callers are limited per person; anonymous ones per real client address (see ClientIpResolver:
     // the web server forwards the visitor's address, trusted only together with the internal shared secret).
-    const client = req.auth?.user?.id ?? this.clientIp.resolve(req);
+    const client = req.auth?.user?.id ?? this.clientIp.rateKey(req);
     const decision = await this.limiter.consume(`invite-token:${client}`);
     if (decision.allowed) return true;
     http

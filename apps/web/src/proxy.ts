@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isSameOriginRequest } from './lib/auth/csrf';
 import { tryReadAuthEnv } from './lib/auth/env';
-import { clientIpFromForwardedFor } from './lib/auth/forward';
+import { visitorAddress } from './lib/auth/forward';
 import { RecordingJar, renewSession } from './lib/auth/proxy-session';
 import { getAuthRuntime } from './lib/auth/server';
-import { AuthRateLimiter, authRateLimit } from './lib/security/auth-rate-limit';
+import { createAuthRateLimiter, type AuthRateLimiter } from './lib/security/auth-rate-limit';
+import { rateLimitAddress } from './lib/security/client-address';
 import { buildCsp, createNonce, staticSecurityHeaders } from './lib/security/csp';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -12,7 +13,24 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const AUTH_LIMITED = new Set(['/auth/login', '/auth/callback']);
 
 let limiter: AuthRateLimiter | undefined;
-const authLimiter = (): AuthRateLimiter => (limiter ??= new AuthRateLimiter(authRateLimit()));
+const authLimiter = (): AuthRateLimiter => (limiter ??= createAuthRateLimiter());
+
+/**
+ * The origin state-changing requests must come from: `APP_URL` (review M-9: never the Host-derived origin when the
+ * public origin is configured). Only a development server without `APP_URL` falls back to its own origin.
+ */
+function expectedOrigin(request: NextRequest, appOrigin: string | undefined): string {
+  if (appOrigin) return appOrigin;
+  const configured = process.env.APP_URL?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // fall through: readAuthEnv reports the malformed value
+    }
+  }
+  return request.nextUrl.origin;
+}
 
 /** Answers of the proxy itself (refusals) carry the same security headers as every other response. */
 function refusal(
@@ -42,20 +60,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const path = request.nextUrl.pathname;
 
   if (!SAFE_METHODS.has(request.method.toUpperCase())) {
-    const origins = [env?.appOrigin, request.nextUrl.origin].filter(
-      (o): o is string => typeof o === 'string',
-    );
-    if (!origins.some((origin) => isSameOriginRequest(request, origin))) {
+    if (!isSameOriginRequest(request, expectedOrigin(request, env?.appOrigin))) {
       return refusal(403, 'CSRF_REJECTED', 'Cross-site request refused');
     }
   }
 
   if (env && AUTH_LIMITED.has(path)) {
-    const ip = clientIpFromForwardedFor(
-      request.headers.get('x-forwarded-for'),
-      env.trustedProxyHops,
-    );
-    const retryAfter = ip ? authLimiter().hit(ip) : 0;
+    const ip = visitorAddress(request.headers, env);
+    const retryAfter = ip ? await authLimiter().hit(rateLimitAddress(ip)) : 0;
     if (retryAfter > 0) {
       return refusal(429, 'RATE_LIMITED', 'Too many sign-in attempts', {
         'Retry-After': String(retryAfter),

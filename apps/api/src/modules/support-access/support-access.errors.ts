@@ -10,6 +10,7 @@ export const SUPPORT_ACCESS_ERROR = {
   HOURS_EXCEEDED: 'SUPPORT_ACCESS_HOURS_EXCEEDED',
   SCOPE_INVALID: 'SUPPORT_ACCESS_SCOPE_INVALID',
   READ_ONLY: 'SUPPORT_ACCESS_READ_ONLY',
+  AUDIT_UNAVAILABLE: 'SUPPORT_ACCESS_AUDIT_UNAVAILABLE',
 } as const;
 
 const err = (status: HttpStatus, code: string, message: string, details?: unknown): HttpException =>
@@ -55,3 +56,11 @@ export const scopeInvalid = (invalid: string[]): HttpException =>
   );
 export const readOnly = (): HttpException =>
   err(HttpStatus.FORBIDDEN, SUPPORT_ACCESS_ERROR.READ_ONLY, 'Support access is read-only');
+
+/** The `support_access.use` row could not be written: the request is not served (fail closed, review M-3). */
+export const auditUnavailable = (): HttpException =>
+  err(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    SUPPORT_ACCESS_ERROR.AUDIT_UNAVAILABLE,
+    'Support access is unavailable while its audit trail cannot be written',
+  );

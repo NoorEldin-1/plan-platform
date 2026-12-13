@@ -136,4 +136,4 @@ Production identity activation adds MFA for privileged actions:
 2. Set `MFA_ENFORCEMENT=enforce` on the API (review `MFA_PRIVILEGED_PERMISSIONS` / `MFA_PRIVILEGED_ROLES`; defaults in docs/security.md).
 3. Live check: an owner without OTP is sent to `/mfa-required`, configures OTP, and the privileged action then succeeds.
 
-Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, and grant `support_access.manage` to the owner role of organizations created before this release (permission sync adds the key, not role grants).
+Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, set `TRUSTED_PROXY_HOPS` and `VALKEY_URL` for the web app (production refuses to start without them), and assign `plan-owner`, `plan-admin` or `plan-finance` in Keycloak to the people who must use a second factor. Existing owner roles receive `support_access.manage` in migration 20261214000600.

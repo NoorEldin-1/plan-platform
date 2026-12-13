@@ -13,6 +13,7 @@ import {
 } from './support-access.config.js';
 import {
   alreadyOpen,
+  auditUnavailable,
   grantNotFound,
   hoursExceeded,
   notActive,
@@ -315,14 +316,19 @@ export class SupportAccessService {
     };
   }
 
-  /** One audit row per request made under a grant (`support_access.use`), with the grant id. Never throws. */
+  /**
+   * Audit rows of a request made under a grant (`support_access.use`, with the grant id). `phase: 'start'` is
+   * written BEFORE the request is served and throws when it cannot be written (the caller refuses the request);
+   * the `end` row carries the final status and never throws (the response is already on its way).
+   */
   async auditUse(entry: {
     organizationId: string;
     userId: string;
     grantId: string;
     method: string;
     path: string;
-    status: number;
+    phase: 'start' | 'end';
+    status?: number;
     outcome: 'success' | 'failure' | 'denied';
     correlationId?: string;
   }): Promise<void> {
@@ -342,7 +348,8 @@ export class SupportAccessService {
                 grantId: entry.grantId,
                 method: entry.method,
                 path: entry.path,
-                status: entry.status,
+                phase: entry.phase,
+                ...(entry.status !== undefined ? { status: entry.status } : {}),
               },
               outcome: entry.outcome,
               correlationId: entry.correlationId ?? null,
@@ -356,6 +363,7 @@ export class SupportAccessService {
           error instanceof Error ? error.message : 'unknown error'
         }`,
       );
+      if (entry.phase === 'start') throw auditUnavailable();
     }
   }
 

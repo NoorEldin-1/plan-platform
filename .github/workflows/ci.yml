@@ -409,6 +409,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
       - uses: ./.github/actions/setup
         with:
           turbo-key: security
@@ -416,22 +418,30 @@ jobs:
         run: node scripts/security/dependency-audit.mjs
       - name: License policy (production dependencies)
         run: node scripts/security/license-check.mjs
-      - name: Secret scan (gitleaks, working tree)
+      - name: Secret scan (gitleaks, working tree and full git history)
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.2 \
-            detect --no-git --source /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+          set -euo pipefail
+          # safe.directory: the checkout belongs to the runner user, the container runs as another one.
+          gitleaks() {
+            docker run --rm -v "$PWD:/repo" -w /repo \
+              -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+              zricethezav/gitleaks:v8.24.2 "$@"
+          }
+          gitleaks dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+          gitleaks git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
       - name: Image scan (Trivy) of every image built from this repository, plus the lockfile
         run: |
           set -euo pipefail
           trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 "$@"; }
-          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 --pkg-types library pnpm-lock.yaml
+          # Fails on HIGH/CRITICAL with a fix available; exceptions in .trivyignore (reason + expiry each).
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --pkg-types library --ignorefile .trivyignore pnpm-lock.yaml
           found=0
           while IFS= read -r dockerfile; do
             found=1
             tag="plan-scan/$(echo "$dockerfile" | tr '/.' '--' | tr 'A-Z' 'a-z'):ci"
             echo "::group::build and scan $dockerfile"
             docker build -f "$dockerfile" -t "$tag" .
-            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$tag"
+            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore "$tag"
             echo "::endgroup::"
           done < <(git ls-files '*Dockerfile*' | grep -v node_modules || true)
           if [ "$found" = 0 ]; then echo "No Dockerfile in the repository yet (images arrive with task 4.10): lockfile scanned only."; fi

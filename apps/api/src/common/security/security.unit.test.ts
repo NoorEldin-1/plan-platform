@@ -113,6 +113,35 @@ describe('loadRateLimitConfig', () => {
     expect(() => loadRateLimitConfig({ RATE_LIMIT_AI_PER_MINUTE: '1.5' })).toThrow();
     expect(loadRateLimitConfig({ RATE_LIMIT_EXPORT_PER_MINUTE: '3' }).buckets.export).toBe(3);
   });
+
+  it('refuses to start in production without the proxy trust set-up (one bucket for every visitor otherwise)', () => {
+    const secret = 'a-production-proxy-secret-0123456789abcdef';
+    const prod = { NODE_ENV: 'production' };
+    expect(() => loadRateLimitConfig({ ...prod, TRUSTED_PROXY_HOPS: '1' })).toThrow(
+      /INTERNAL_PROXY_SECRET/,
+    );
+    expect(() =>
+      loadRateLimitConfig({ ...prod, TRUSTED_PROXY_HOPS: '1', INTERNAL_PROXY_SECRET: 'short' }),
+    ).toThrow(/INTERNAL_PROXY_SECRET/);
+    expect(() =>
+      loadRateLimitConfig({
+        ...prod,
+        TRUSTED_PROXY_HOPS: '1',
+        INTERNAL_PROXY_SECRET: 'dev-only-internal-proxy-secret-change-me-0123456789',
+      }),
+    ).toThrow(/INTERNAL_PROXY_SECRET/);
+    for (const hops of [undefined, '', '0', '6', '1.5', 'x']) {
+      expect(() =>
+        loadRateLimitConfig({ ...prod, INTERNAL_PROXY_SECRET: secret, TRUSTED_PROXY_HOPS: hops }),
+      ).toThrow(/TRUSTED_PROXY_HOPS/);
+    }
+    expect(
+      loadRateLimitConfig({ ...prod, INTERNAL_PROXY_SECRET: secret, TRUSTED_PROXY_HOPS: '2' })
+        .enabled,
+    ).toBe(true);
+    // Outside production the forwarding stays optional.
+    expect(loadRateLimitConfig({ NODE_ENV: 'development' }).enabled).toBe(true);
+  });
 });
 
 describe('rate limit 429 contract', () => {
@@ -364,6 +393,8 @@ describe('MFA policy', () => {
     expect(hasMfa({ amr: ['pwd', 'otp'] }, c)).toBe(true);
     expect(hasMfa({ amr: ['hwk'] }, c)).toBe(true);
     expect(hasMfa({ amr: ['pwd'] }, c)).toBe(false);
+    // RFC 8176 swk is proof of a software key, not a second factor by itself.
+    expect(hasMfa({ amr: ['pwd', 'swk'] }, c)).toBe(false);
     expect(hasMfa({ amr: 'otp' }, c)).toBe(false); // must be an array (RFC 8176)
     expect(hasMfa({ acr: 'mfa' }, c)).toBe(true);
     expect(hasMfa({ acr: '1' }, c)).toBe(false);

@@ -49,7 +49,7 @@ export class WebhookThrottleGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
     const decision = await this.limiter.consume(
-      `webhook:${this.clientIp.resolve(http.getRequest<ThrottledRequest>())}`,
+      `webhook:${this.clientIp.rateKey(http.getRequest<ThrottledRequest>())}`,
     );
     if (decision.allowed) return true;
     http

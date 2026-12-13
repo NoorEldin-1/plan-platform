@@ -4,6 +4,8 @@ import {
   loadSupportAccessConfig,
   SUPPORT_SCOPABLE_PERMISSIONS,
 } from './support-access.config.js';
+import { SupportAccessResolver } from './support-access.access.js';
+import { auditUnavailable } from './support-access.errors.js';
 import { approveSupportRequestBody, createSupportRequestBody } from './support-access.schemas.js';
 
 describe('support access configuration', () => {
@@ -73,5 +75,58 @@ describe('support access request bodies', () => {
       true,
     );
     expect(approveSupportRequestBody.safeParse({ status: 'active' }).success).toBe(false);
+  });
+});
+
+describe('support access use audit (fail closed)', () => {
+  const config = { maxHours: 8, operatorRole: 'plan-platform-ops' };
+  const grant = { supportGrant: { id: 'g1', expiresAt: '2027-01-01T00:00:00Z', scope: [] } };
+  const req = (method: string) => {
+    const listeners: Record<string, () => void> = {};
+    return {
+      method,
+      originalUrl: '/api/v1/projects?q=secret',
+      auth: { identity: { claims: { realm_access: { roles: ['plan-platform-ops'] } } } },
+      res: {
+        statusCode: 200,
+        once: (event: string, cb: () => void) => (listeners[event] = cb),
+      },
+      listeners,
+    };
+  };
+  const user = { id: 'u1' } as never;
+
+  it('writes the start row before serving, then the final status', async () => {
+    const calls: unknown[] = [];
+    const service = {
+      operatorOrganization: async () => grant,
+      auditUse: async (e: unknown) => void calls.push(e),
+    };
+    const r = req('GET');
+    const out = await new SupportAccessResolver(service as never, config).resolve(
+      r as never,
+      user,
+      'o1',
+    );
+    expect(out).toBe(grant);
+    expect(calls).toEqual([
+      expect.objectContaining({ phase: 'start', grantId: 'g1', path: '/api/v1/projects' }),
+    ]);
+    r.listeners.finish?.();
+    expect(calls[1]).toMatchObject({ phase: 'end', status: 200, outcome: 'success' });
+  });
+
+  it('refuses to serve when the start row cannot be written', async () => {
+    const service = {
+      operatorOrganization: async () => grant,
+      auditUse: async () => {
+        throw auditUnavailable();
+      },
+    };
+    const r = req('GET');
+    await expect(
+      new SupportAccessResolver(service as never, config).resolve(r as never, user, 'o1'),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(r.listeners.finish).toBeUndefined();
   });
 });

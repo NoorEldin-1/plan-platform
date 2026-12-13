@@ -132,3 +132,25 @@ END
 $$;
 REVOKE ALL ON FUNCTION "plan_support_access_expire"(timestamptz, integer) FROM PUBLIC, plan_app;
 GRANT EXECUTE ON FUNCTION "plan_support_access_expire"(timestamptz, integer) TO plan_worker;
+
+-- Existing organizations (review M-5): give their system owner role `support_access.manage`, so the owner can see and
+-- decide support-access requests from day one. Idempotent (ON CONFLICT DO NOTHING). Same pattern as the template
+-- backfill: plan_migrator is NOBYPASSRLS, so FORCE is lifted only inside this one statement.
+INSERT INTO "permissions" ("key", "description")
+VALUES ('support_access.manage', 'Grant, deny and revoke time-limited support access for platform operators')
+ON CONFLICT ("key") DO NOTHING;
+
+DO $$
+BEGIN
+  ALTER TABLE "roles" NO FORCE ROW LEVEL SECURITY;
+  ALTER TABLE "role_permissions" NO FORCE ROW LEVEL SECURITY;
+  INSERT INTO "role_permissions" ("organization_id", "role_id", "permission_id")
+  SELECT r."organization_id", r."id", p."id"
+  FROM "roles" r
+  CROSS JOIN "permissions" p
+  WHERE r."is_system" AND r."key" = 'owner' AND p."key" = 'support_access.manage'
+  ON CONFLICT DO NOTHING;
+  ALTER TABLE "roles" FORCE ROW LEVEL SECURITY;
+  ALTER TABLE "role_permissions" FORCE ROW LEVEL SECURITY;
+END
+$$;

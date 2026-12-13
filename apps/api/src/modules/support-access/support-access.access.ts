@@ -53,6 +53,7 @@ export class SupportAccessResolver implements NonMemberAccess {
         grantId: granted.supportGrant.id,
         method,
         path: pathOf(req),
+        phase: 'start',
         status: 403,
         outcome: 'denied',
         ...(req.correlationId ? { correlationId: req.correlationId } : {}),
@@ -67,6 +68,8 @@ export class SupportAccessResolver implements NonMemberAccess {
       path: pathOf(req),
       ...(req.correlationId ? { correlationId: req.correlationId } : {}),
     };
+    // Written before anything is served; if it cannot be written the request is refused (fail closed).
+    await this.service.auditUse({ ...audit, phase: 'start', outcome: 'success' });
     let written = false;
     const write = (aborted: boolean): void => {
       if (written) return;
@@ -74,6 +77,7 @@ export class SupportAccessResolver implements NonMemberAccess {
       const status = aborted ? 499 : (req.res?.statusCode ?? 0);
       void this.service.auditUse({
         ...audit,
+        phase: 'end',
         status,
         outcome: status < 400 ? 'success' : status === 401 || status === 403 ? 'denied' : 'failure',
       });

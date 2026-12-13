@@ -53,6 +53,7 @@ export function loadRateLimitConfig(
   if (!enabled && env.NODE_ENV === 'production') {
     throw new Error('RATE_LIMIT_ENABLED=false is not allowed in production');
   }
+  if (enabled && env.NODE_ENV === 'production') assertProxyTrustConfigured(env);
   return {
     enabled,
     windowMs: 60_000,
@@ -64,4 +65,25 @@ export function loadRateLimitConfig(
       export: positiveInt(env, 'RATE_LIMIT_EXPORT_PER_MINUTE'),
     },
   };
+}
+
+/**
+ * Production guard (review I-1): every page render and server action reaches the API from the web server, so
+ * without the forwarding set-up (the shared `INTERNAL_PROXY_SECRET`, and `TRUSTED_PROXY_HOPS` so the web server
+ * knows which `x-forwarded-for` entry is real) all visitors would share the web server's per-address bucket and a
+ * handful of busy users would rate-limit the whole site. Refuse to start instead.
+ */
+export function assertProxyTrustConfigured(env: Record<string, string | undefined>): void {
+  const secret = env.INTERNAL_PROXY_SECRET?.trim() ?? '';
+  if (secret.length < 32 || /dev-only|change-me/i.test(secret)) {
+    throw new Error(
+      'Rate limiting in production needs INTERNAL_PROXY_SECRET (at least 32 characters, not the development value)',
+    );
+  }
+  const hops = Number(env.TRUSTED_PROXY_HOPS?.trim() ?? '');
+  if (!Number.isInteger(hops) || hops < 1 || hops > 5) {
+    throw new Error(
+      'Rate limiting in production needs TRUSTED_PROXY_HOPS (an integer from 1 to 5: the reverse proxies in front of the web app)',
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 
 /** Header proving to the API that a request comes from this web server (value: INTERNAL_PROXY_SECRET). */
@@ -41,6 +42,37 @@ export function buildForwardHeaders(
   incoming: { get(name: string): string | null },
 ): Record<string, string> {
   if (!env.internalProxySecret) return {};
-  const ip = clientIpFromForwardedFor(incoming.get('x-forwarded-for'), env.trustedProxyHops);
+  const ip = visitorAddress(incoming, env);
   return ip ? { [PROXY_SECRET_HEADER]: env.internalProxySecret, [CLIENT_IP_HEADER]: ip } : {};
+}
+
+interface HeaderSource {
+  get(name: string): string | null;
+}
+
+const sha256 = (value: string): Buffer => createHash('sha256').update(value).digest();
+
+/** True when the request carries our `INTERNAL_PROXY_SECRET` (compared in constant time). */
+export function carriesProxySecret(headers: HeaderSource, secret: string | undefined): boolean {
+  if (!secret) return false;
+  const presented = headers.get(PROXY_SECRET_HEADER);
+  return presented !== null && timingSafeEqual(sha256(presented), sha256(secret));
+}
+
+/**
+ * The visitor's address, from what our own infrastructure vouches for:
+ *  1. `x-plan-client-ip` when the request also carries `x-internal-proxy-secret` (the reverse proxy sets both and
+ *     strips client copies; same contract as the API);
+ *  2. otherwise the `x-forwarded-for` entry written by the outermost of `TRUSTED_PROXY_HOPS` proxies.
+ * `undefined` when neither is trustworthy: nothing is guessed.
+ */
+export function visitorAddress(
+  headers: HeaderSource,
+  env: { internalProxySecret: string | undefined; trustedProxyHops: number },
+): string | undefined {
+  if (carriesProxySecret(headers, env.internalProxySecret)) {
+    const vouched = headers.get(CLIENT_IP_HEADER)?.trim();
+    if (vouched && isIP(vouched) !== 0) return vouched;
+  }
+  return clientIpFromForwardedFor(headers.get('x-forwarded-for'), env.trustedProxyHops);
 }

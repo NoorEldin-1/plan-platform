@@ -380,12 +380,19 @@ async function main() {
   await waitFor('keycloak login page', loginPage, { timeoutMs: 120_000, ready: true });
   console.log(`[e2e-stack] keycloak realm and login page ready after ${Date.now() - realmStart}ms`);
   await enableDirectAccessGrants();
-  // Task 4.8a: the realm MFA policy (amr references on the password and OTP forms).
+  // Task 4.8a: the realm MFA policy (amr references on the password and OTP forms) and, as MFA_ENFORCEMENT is on
+  // in this stack, the second factor REQUIRED for holders of plan-mfa-required (plan-owner/plan-admin/plan-finance).
   {
-    const { adminToken, applyMfaPolicy } =
+    const { adminToken, applyMfaPolicy, applyRequiredSecondFactor } =
       await import('../infrastructure/keycloak/mfa-policy.mjs');
     const origin = new URL(ISSUER).origin;
-    await applyMfaPolicy({ origin, token: await adminToken(origin) });
+    const token = await adminToken(origin);
+    await applyMfaPolicy({ origin, token });
+    await applyRequiredSecondFactor({
+      origin,
+      token,
+      enforce: appEnv.MFA_ENFORCEMENT === 'enforce',
+    });
   }
   // migrate also syncs the permission catalog: it runs the compiled sync (dist) of @plan/database, which reads the
   // built @plan/permissions.

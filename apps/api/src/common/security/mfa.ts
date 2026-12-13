@@ -51,7 +51,7 @@ export const DEFAULT_MFA_PRIVILEGED_PERMISSIONS = [
   'support_access.manage',
 ] as const;
 
-const DEFAULT_AMR = ['otp', 'totp', 'hwk', 'swk', 'mfa', 'webauthn'];
+const DEFAULT_AMR = ['otp', 'totp', 'hwk', 'mfa', 'webauthn'];
 
 const list = (raw: string | undefined, fallback: readonly string[]): ReadonlySet<string> =>
   new Set(

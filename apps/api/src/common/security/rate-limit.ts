@@ -73,7 +73,7 @@ export function ipRateLimitMiddleware(
   return (req, res, next) => {
     if (!config.enabled || isRateLimitExempt(req.originalUrl ?? req.url ?? '/')) return next();
     store
-      .hit(`ip:${clientIp.resolve(req)}`, config.perIp, config.windowMs)
+      .hit(`ip:${clientIp.rateKey(req)}`, config.perIp, config.windowMs)
       .then((decision) => {
         if (decision.allowed) return next();
         const correlationId = req.correlationId ?? resolveCorrelationId(undefined);
@@ -123,7 +123,7 @@ export class RateLimitGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
     if (bucket) {
-      const who = userId ? `user:${userId}` : `ip:${this.clientIp.resolve(req)}`;
+      const who = userId ? `user:${userId}` : `ip:${this.clientIp.rateKey(req)}`;
       checks.push([bucket, `${bucket}:${who}`, this.config.buckets[bucket]]);
     }
     for (const [scope, key, limit] of checks) {

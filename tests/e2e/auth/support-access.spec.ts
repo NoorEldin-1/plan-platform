@@ -299,3 +299,81 @@ test('an owner signed in with password + TOTP approves support access', async ({
     await context.close();
   }
 });
+
+/** RFC 4648 base32 (what Keycloak shows as the manual TOTP key, grouped by spaces) to bytes. */
+function base32(text: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of text.replace(/[\s=]/g, '').toUpperCase()) {
+    const v = alphabet.indexOf(ch);
+    expect(v, `base32 character ${ch}`).toBeGreaterThanOrEqual(0);
+    bits += v.toString(2).padStart(5, '0');
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+
+function totpFromKey(key: Buffer, now = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
+  const mac = createHmac('sha1', key).update(counter).digest();
+  const offset = (mac[mac.length - 1] as number) & 0xf;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+test('with MFA enforcement on, an admin without a second factor must register one before sign-in completes', async ({
+  browser,
+}) => {
+  // An administrator in the realm (plan-admin, which carries plan-mfa-required), password only.
+  const admin = `mfa-admin-${Date.now()}@orga.test`;
+  const headers = await keycloakAdmin();
+  const res = await fetch(`${KEYCLOAK}/admin/realms/plan/partialImport`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      ifResourceExists: 'OVERWRITE',
+      users: [
+        {
+          username: admin,
+          email: admin,
+          emailVerified: true,
+          enabled: true,
+          firstName: 'Mfa',
+          lastName: 'Admin',
+          realmRoles: ['plan-admin'],
+          credentials: [{ type: 'password', value: PASSWORD, temporary: false }],
+        },
+      ],
+    }),
+  });
+  expect(res.ok, `partialImport ${res.status} ${await res.text()}`).toBe(true);
+
+  const context = await browser.newContext();
+  try {
+    await seedPrefs(context, BASE, { locale: 'en' });
+    const page = await context.newPage();
+    await page.goto('/login');
+    await ready(page);
+    await page.getByRole('button', { name: /Continue with SSO/ }).click();
+    await page.waitForURL(/\/realms\/plan\/protocol\/openid-connect\/auth/);
+    await page.locator('#username').fill(admin);
+    await page.locator('#password').fill(PASSWORD);
+    await page.locator('#kc-login').click();
+
+    // The password alone does not sign in: Keycloak requires an authenticator first.
+    await expect(page.locator('#totp')).toBeVisible();
+    expect(new URL(page.url()).origin).toBe(KEYCLOAK);
+
+    await page.getByRole('link', { name: /Unable to scan/ }).click();
+    const key = base32((await page.locator('#kc-totp-secret-key').innerText()).trim());
+    await page.locator('#totp').fill(totpFromKey(key));
+    await page.getByRole('button', { name: 'Submit' }).click();
+
+    // Registered: the sign-in completes and comes back to the app.
+    await page.waitForURL((url) => url.origin === new URL(BASE).origin);
+    expect(page.url()).not.toMatch(/error/);
+  } finally {
+    await context.close();
+  }
+});

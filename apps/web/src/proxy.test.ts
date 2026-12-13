@@ -69,6 +69,15 @@ describe('CSRF (cookie-authenticated web endpoints: server actions, route handle
     }
   });
 
+  it('compares against APP_URL only, never the Host the request names', async () => {
+    const proxy = await load();
+    const other = new NextRequest('http://attacker-host.example/projects', {
+      method: 'POST',
+      headers: { origin: 'http://attacker-host.example' },
+    });
+    expect((await proxy(other)).status).toBe(403);
+  });
+
   it('never checks safe methods', async () => {
     const proxy = await load();
     const res = await proxy(req('/projects', { headers: { origin: 'https://evil.example' } }));
@@ -105,6 +114,33 @@ describe('sign-in rate limit', () => {
     expect((await proxy(req('/auth/login', from('203.0.113.6')))).status).toBe(200);
     // Other pages are not in this bucket.
     expect((await proxy(req('/health', from('203.0.113.5')))).status).toBe(200);
+  });
+
+  it('trusts the address the reverse proxy vouches for with the proxy secret, without any hop count', async () => {
+    const secret = 'a-test-internal-proxy-secret-0123456789';
+    vi.stubEnv('TRUSTED_PROXY_HOPS', '0');
+    vi.stubEnv('INTERNAL_PROXY_SECRET', secret);
+    const proxy = await load();
+    const vouched = (ip: string, s = secret) => ({
+      headers: { 'x-internal-proxy-secret': s, 'x-plan-client-ip': ip },
+    });
+    expect((await proxy(req('/auth/login', vouched('198.51.100.1')))).status).toBe(200);
+    expect((await proxy(req('/auth/login', vouched('198.51.100.1')))).status).toBe(200);
+    expect((await proxy(req('/auth/login', vouched('198.51.100.1')))).status).toBe(429);
+    // A wrong secret vouches for nothing (and there is no trusted hop): never limited on a guess.
+    for (let i = 0; i < 4; i++) {
+      expect(
+        (await proxy(req('/auth/login', vouched('198.51.100.2', 'wrong-secret')))).status,
+      ).toBe(200);
+    }
+  });
+
+  it('counts every IPv6 address of one /64 together', async () => {
+    const proxy = await load();
+    const from = (ip: string) => ({ headers: { 'x-forwarded-for': ip } });
+    expect((await proxy(req('/auth/login', from('2001:db8:1:2::1')))).status).toBe(200);
+    expect((await proxy(req('/auth/login', from('2001:db8:1:2::2')))).status).toBe(200);
+    expect((await proxy(req('/auth/login', from('2001:db8:1:2::3')))).status).toBe(429);
   });
 
   it('never limits on a guessed address (no trusted proxy hop)', async () => {
