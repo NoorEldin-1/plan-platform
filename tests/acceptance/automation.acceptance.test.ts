@@ -167,11 +167,13 @@ describe('Automation and AI: workflow automation', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ status: 'pending', submitterMembershipId: o.membershipId });
     // the reviewer's notification was raised by the run (its correlation id) for the reviewer only
-    const notes = await w.inOrg(t.orgA.id, (tx) =>
+    // (the approval engine's own approver notification may share the correlation id: not counted here)
+    const raised = await w.inOrg(t.orgA.id, (tx) =>
       tx.outboxEvent.findMany({
         where: { eventType: 'notification.requested', correlationId: m.correlationId },
       }),
     );
+    const notes = raised.filter((e) => JSON.stringify(e.payload).includes('Please review'));
     expect(notes).toHaveLength(1);
     expect((notes[0]!.payload as any).recipients.map((r: any) => r.userId)).toEqual([
       reviewer.user.id,
