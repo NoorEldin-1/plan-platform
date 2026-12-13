@@ -107,9 +107,10 @@ preflight_pg() { # <url> <dump> <label>
   local url=$1 dump=$2 label=$3 roles tables
   [ -n "$url" ] || die "$label: no target database URL (RESTORE_DATABASE_URL / RESTORE_KEYCLOAK_DATABASE_URL)"
   require_cmd psql pg_restore
+  # Reachability first, so a connection problem is reported as such (not as a missing role).
+  tables=$(user_table_count "$url") || die "$label: cannot connect to the target database"
   mapfile -t roles < <(dump_owner_roles "$dump")
   [ "${#roles[@]}" -eq 0 ] || require_roles "$url" "${roles[@]}"
-  tables=$(user_table_count "$url") || die "$label: cannot connect to the target database"
   if [ "$tables" != 0 ] && [ "$FORCE" != 1 ]; then
     die "$label: the target database is not empty ($tables tables); use --force to replace it"
   fi
@@ -128,8 +129,10 @@ if has objects; then
     tar -C "$WORK/objects" -xf "$SET/objects.tar"
     [ ! -s "$SET/objects-manifest.tsv" ] || (cd "$WORK/objects" && sha256sum --check --quiet "$SET/objects-manifest.tsv") ||
       die "objects: archive content does not match its manifest"
-    listing=$(aws_src s3 ls "s3://$S3_BUCKET/" --recursive) || [ -z "$listing" ] ||
-      die "objects: cannot list bucket $S3_BUCKET"
+    # list-objects-v2 exits 0 on an empty bucket; any non-zero exit is an error, with or without output.
+    listing=$(aws_src s3api list-objects-v2 --bucket "$S3_BUCKET" --max-items 1 --output text \
+      --query 'Contents[].Key') || die "objects: cannot list bucket $S3_BUCKET"
+    [ "$listing" != None ] || listing=""
     if [ "$FORCE" != 1 ] && [ -n "$listing" ]; then
       die "objects: the target bucket $S3_BUCKET is not empty; use --force to overwrite"
     fi

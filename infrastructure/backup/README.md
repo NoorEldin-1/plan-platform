@@ -81,7 +81,11 @@ it no backup can be restored. Key files readable by the group or other users are
    targets are refused unless `--force`.
 4. Start **Keycloak**, then run `pnpm db:migrate` (no-op when the set is at the current migration head; upgrades an
    older set), then start the **API** and the **worker**. Pending outbox events, due publishing jobs and automation timers resume and
-   complete exactly once (idempotency keys and claim tokens live in the restored database).
+   complete after the restore (idempotency keys and claim tokens live in the restored database).
+   "Exactly once" holds for work that had not started, or had been claimed but not yet sent, at backup time.
+   Limits: an e-mail sent but not yet marked dispatched when the snapshot was taken is sent again (SMTP has no
+   idempotency key); a provider send cut off mid-way is recovered through the attempt ledger and may go to
+   manual reconciliation (the post is never published twice by the worker, but an operator may have to confirm it).
 5. Check: sign-in, a file download, the admin audit log, and the worker's `/ready`.
 
 ## Targets (pending owner decision R8)
@@ -99,6 +103,6 @@ CI job `recovery` (GitHub-hosted runner only; never a real server):
 - `tests/recovery/drill.mjs`: real stack, real data (uploaded file, approved post with a publishing job), worker
   stopped with pending outbox events, a due publishing job, a publishing job claimed mid-send and a due automation timer; backup to a directory and to S3; every PLAN
   container and volume destroyed; wrong-key restore refused; restore; every table identical; sign-in, download,
-  each pending job done exactly once, also after a worker restart.
+  each pending job done exactly once (within the limits above), also after a worker restart.
 - `tests/recovery/upgrade-drill.mjs`: a database from the previous release tag is backed up, restored and migrated
   to head without losing rows.
