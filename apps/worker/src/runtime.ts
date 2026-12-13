@@ -30,6 +30,7 @@ import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { AutomationTimersJob } from './automation/index.js';
+import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
   MetricsPuller,
@@ -215,6 +216,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const automationTimers = new AutomationTimersJob({
     db,
     logger,
+    flags: createWorkerFeatureFlags(db),
     options: {
       intervalMs: config.automationTimersIntervalMs,
       batchSize: config.automationTimersBatchSize,

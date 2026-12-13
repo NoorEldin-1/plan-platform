@@ -17,6 +17,7 @@ import {
   SIGNATURE_HEADER,
   TIMESTAMP_HEADER,
 } from '../automation/hmac.js';
+import { FeatureCheckedInHandler } from '../tenant-settings/index.js';
 import { WebhookThrottleGuard } from './webhook-throttle.js';
 import {
   WEBHOOK_ERROR,
@@ -36,6 +37,7 @@ export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
   @Post('automation/:hookId')
+  @FeatureCheckedInHandler('automation')
   @HttpCode(202)
   async automation(
     @Param('hookId') hookId: string,

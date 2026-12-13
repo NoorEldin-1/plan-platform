@@ -15,6 +15,7 @@ import {
 import { AutomationRegistry } from './actions/registry.js';
 import type { RunDto, StepDto, WorkflowDto } from './automation.service.js';
 import { TasksService } from '../tasks/index.js';
+import { FeatureFlagsService } from '../tenant-settings/index.js';
 import { AutomationExecutor } from './engine/executor.js';
 import { AutomationRunner } from './engine/runner.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
@@ -61,6 +62,27 @@ beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
   runner = h.app.get(AutomationRunner);
   const registry = h.app.get(AutomationRegistry);
+  // A test-only action that switches the automation feature off for the run's organization (between two steps).
+  registry.register({
+    key: 'test.disable_automation',
+    inputSchema: z.strictObject({}),
+    requiredPermission: 'automation.manage',
+    async execute({ actor }) {
+      await withSystem(
+        (tx) =>
+          tx.tenantFeatureFlag.upsert({
+            where: {
+              organizationId_key: { organizationId: actor.organizationId, key: 'automation' },
+            },
+            create: { organizationId: actor.organizationId, key: 'automation', enabled: false },
+            update: { enabled: false },
+          }),
+        { db: h.systemDb, context: { orgId: actor.organizationId } },
+      );
+      h.app.get(FeatureFlagsService).invalidate(actor.organizationId);
+      return { disabled: true };
+    },
+  });
   // A test-only action that revokes the run identity's grants (entitlement revoked between two steps).
   registry.register({
     key: 'test.revoke_identity',
@@ -863,5 +885,40 @@ describe('loop prevention across HTTP (webhook-triggered runs)', () => {
     expect((await deliver('{"n":2}', { 'x-plan-chain': forged })).body).toMatchObject({ runs: 1 });
     const fresh = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
     expect(fresh).toHaveLength(2);
+  });
+});
+
+describe('feature flag during execution', () => {
+  it('automation switched off for org A stops its run at the next step; org B runs on', async () => {
+    const a = await world('Flag run A');
+    const b = await world('Flag run B');
+    const steps = (w: World, first: unknown) => ({
+      trigger: { type: 'event', event: 'task.created' },
+      conditions: [{ path: 'payload.code', op: 'exists' }],
+      actions: [first, reminderTo(w.ownerMembershipId, 'After the switch')],
+    });
+    const wfA = await live(a.owner, steps(a, { key: 'test.disable_automation', input: {} }));
+    const wfB = await live(b.owner, steps(b, reminderTo(b.ownerMembershipId, 'First')));
+    try {
+      await createTask(a, 'Flag A');
+      await createTask(b, 'Flag B');
+      await runner.drain(later());
+      const [runA] = await a.sys((tx) =>
+        tx.workflowRun.findMany({ where: { workflowId: wfA.id, depth: 0 } }),
+      );
+      expect(runA).toMatchObject({ status: 'blocked', errorCode: 'FEATURE_DISABLED' });
+      const stepsA = await a.sys((tx) =>
+        tx.workflowAction.findMany({ where: { runId: runA!.id }, orderBy: { stepIndex: 'asc' } }),
+      );
+      expect(stepsA.map((x) => [x.stepIndex, x.status])).toEqual([
+        [0, 'succeeded'],
+        [1, 'denied'],
+      ]);
+      const [runB] = await runsOf(b, wfB.id);
+      expect(runB).toMatchObject({ status: 'succeeded' });
+      expect(runB!.steps.map((x) => x.status)).toEqual(['succeeded', 'succeeded']);
+    } finally {
+      await a.owner.patch('settings/feature-flags', { flags: { automation: true } });
+    }
   });
 });

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { silentLogger } from '../logger.js';
 import { createHarness, type Harness } from '../testing/harness.js';
 import '../testing/provided.js';
+import { createWorkerFeatureFlags } from '../feature-flags.js';
 import { AutomationTimersJob } from './timers.js';
 
 // Task 4.1: timed automation triggers. The worker records exactly one run per due instant, under each tenant's own
@@ -84,12 +85,35 @@ const workflowRow = (orgId: string, id: string) =>
 const job = (now: Date, db = h.workerDb) =>
   new AutomationTimersJob({
     db,
+    flags: createWorkerFeatureFlags(db),
     logger: silentLogger,
     options: { intervalMs: 1000, batchSize: 500 },
     clock: () => now,
   });
 
 describe('automation timers', () => {
+  it('an organization with automation switched off records no timer runs; other organizations fire', async () => {
+    const off = await h.newOrg();
+    const on = await h.newOrg();
+    await withSystem(
+      (tx) =>
+        tx.tenantFeatureFlag.create({
+          data: { organizationId: off, key: 'automation', enabled: false },
+        }),
+      { db: h.systemDb, context: { orgId: off } },
+    );
+    const due = new Date('2030-03-01T10:00:00.000Z');
+    const offId = await workflow(off, { type: 'schedule', cron: '0 * * * *' }, due);
+    const onId = await workflow(on, { type: 'schedule', cron: '0 * * * *' }, due);
+    await job(new Date('2030-03-01T10:00:30.000Z')).tick();
+    expect(await runsOf(off, offId)).toHaveLength(0);
+    // the schedule still advances: the missed slot is not fired when the feature comes back
+    expect((await workflowRow(off, offId)).nextFireAt?.toISOString()).toBe(
+      '2030-03-01T11:00:00.000Z',
+    );
+    expect(await runsOf(on, onId)).toHaveLength(1);
+  });
+
   it('records one run per due instant, advances a cron schedule, and is idempotent across schedulers', async () => {
     const orgId = await h.newOrg();
     const due = new Date('2030-01-14T10:00:00.000Z');

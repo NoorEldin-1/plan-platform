@@ -1,13 +1,10 @@
 import { createHash } from 'node:crypto';
-import { CanActivate, type ExecutionContext, Inject, Injectable, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { parseKeyring, openToken, sealToken, type TokenKeyring } from '@plan/social-connectors';
-import type { AuthenticatedRequest } from '../../auth/auth.types.js';
-import { featureDisabled } from './automation.errors.js';
 
 // ---------------------------------------------------------------------------------------------------------------
-// Feature flag. The contract is `FeatureFlagsService.isEnabled(orgId, 'automation')` (tenant settings, task 4.6a).
-// Until that service is wired in, this gate answers with the contract default for `automation` (on). Swapping the
-// provider is the only change needed: every route, the run executor and the webhook endpoint ask this gate.
+// Feature flag `automation` (FeatureFlagsService, task 4.6a). The executor asks it before every step and the webhook
+// endpoint before accepting a delivery; the routes use @RequireFeature('automation').
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface AutomationFeature {
@@ -15,23 +12,6 @@ export interface AutomationFeature {
 }
 
 export const AUTOMATION_FEATURE = Symbol('AUTOMATION_FEATURE');
-
-export const defaultAutomationFeature: AutomationFeature = {
-  isEnabled: () => Promise.resolve(true),
-};
-
-/** 404 FEATURE_DISABLED for every automation route of an organization that has the feature off. */
-@Injectable()
-export class AutomationFeatureGuard implements CanActivate {
-  constructor(@Inject(AUTOMATION_FEATURE) private readonly feature: AutomationFeature) {}
-
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const org = context.switchToHttp().getRequest<AuthenticatedRequest>().auth?.organization;
-    if (!org) return true; // the global guards already refused an unauthenticated / org-less request
-    if (!(await this.feature.isEnabled(org.organizationId))) throw featureDisabled();
-    return true;
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Secrets of incoming hooks and outbound destinations: sealed with AES-256-GCM (AUTOMATION_SECRET_KEYS, same

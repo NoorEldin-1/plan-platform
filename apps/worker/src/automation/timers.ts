@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@plan/database';
 import { nextCronTime, workflowDefinition } from '@plan/validation';
 import { describeError, type Logger } from '../logger.js';
+import type { WorkerFeatureFlags } from '../feature-flags.js';
 import { inTenant } from '../tenant.js';
 
 export interface AutomationTimersOptions {
@@ -15,6 +16,11 @@ export interface AutomationTimersDeps {
   options: AutomationTimersOptions;
   /** Injected by tests; the system clock otherwise. */
   clock?: () => Date;
+  /**
+   * Tenant feature flags (4.6a). An organization with `automation` off records no timer runs: its schedules still
+   * advance (a missed slot is not fired later when the feature comes back on).
+   */
+  flags?: WorkerFeatureFlags;
 }
 
 export interface AutomationTimersTickResult {
@@ -57,6 +63,9 @@ export class AutomationTimersJob {
     result.due = rows.length;
     for (const row of rows) {
       try {
+        const off =
+          this.deps.flags !== undefined &&
+          !(await this.deps.flags.isEnabled(row.organization_id, 'automation'));
         const fired = await inTenant(db, row.organization_id, async (tx) => {
           const locked = await tx.$queryRaw<
             {
@@ -83,7 +92,9 @@ export class AutomationTimersJob {
             occurredAt: instant.toISOString(),
             payload: { scheduledFor: instant.toISOString() },
           });
-          const inserted = await tx.$executeRaw`
+          const inserted = off
+            ? 0
+            : await tx.$executeRaw`
             INSERT INTO workflow_runs (organization_id, workflow_id, workflow_version_id, run_as_membership_id,
                                        trigger_type, trigger_key, trigger_snapshot)
             VALUES (${row.organization_id}::uuid, ${row.workflow_id}::uuid, ${w.current_version_id}::uuid,

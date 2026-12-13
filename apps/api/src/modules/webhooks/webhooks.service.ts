@@ -22,6 +22,7 @@ import {
 } from '../automation/automation.config.js';
 import { secretsUnavailable } from '../automation/automation.errors.js';
 import { hookAad } from '../automation/automation.service.js';
+import { featureDisabled } from '../tenant-settings/index.js';
 import { ENGINE_LIMITS } from '../automation/engine/guards.js';
 import { readChainMarker, verifySignature } from '../automation/hmac.js';
 
@@ -108,7 +109,8 @@ export class WebhooksService {
       SELECT plan_webhook_hook_org(${hookId}::uuid)::text AS org`;
     const orgId = found[0]?.org;
     if (!orgId) throw hookNotFound();
-    if (!(await this.feature.isEnabled(orgId))) throw hookNotFound();
+    // The organization has automation switched off: the same answer as its other automation routes.
+    if (!(await this.feature.isEnabled(orgId))) throw featureDisabled('automation');
 
     const raw = Buffer.isBuffer(w.body) ? w.body : Buffer.alloc(0);
     const hook = await inOrg(this.db, orgId, (tx) =>

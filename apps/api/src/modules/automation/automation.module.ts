@@ -7,10 +7,10 @@ import { AutomationRegistry } from './actions/registry.js';
 import {
   AUTOMATION_FEATURE,
   AUTOMATION_SECRETS,
-  AutomationFeatureGuard,
-  defaultAutomationFeature,
   loadAutomationSecrets,
+  type AutomationFeature,
 } from './automation.config.js';
+import { FeatureFlagsService } from '../tenant-settings/index.js';
 import { AutomationController } from './automation.controller.js';
 import { AutomationService } from './automation.service.js';
 import { AutomationExecutor } from './engine/executor.js';
@@ -26,11 +26,16 @@ import { MembershipService } from '../../auth/membership.service.js';
   imports: [TasksModule, TaskTransitionsModule, ApprovalsModule, ReportsModule],
   controllers: [AutomationController],
   providers: [
-    { provide: AUTOMATION_FEATURE, useValue: defaultAutomationFeature },
+    {
+      provide: AUTOMATION_FEATURE,
+      inject: [FeatureFlagsService],
+      useFactory: (flags: FeatureFlagsService): AutomationFeature => ({
+        isEnabled: (organizationId) => flags.isEnabled(organizationId, 'automation'),
+      }),
+    },
     { provide: AUTOMATION_SECRETS, useFactory: () => loadAutomationSecrets() },
     { provide: OUTBOUND_CONFIG, useFactory: () => loadOutboundConfig() },
     MembershipService,
-    AutomationFeatureGuard,
     AutomationRegistry,
     AutomationService,
     AutomationExecutor,

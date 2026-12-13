@@ -2,13 +2,12 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { withSystem } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   bootOrgAccess,
   type OrgAccessHarness,
   type TestOrg,
 } from '../../testing/org-access-harness.js';
-import { AUTOMATION_FEATURE, type AutomationFeature } from './automation.config.js';
 import { getMetrics } from '@plan/observability';
 import { AutomationExecutor } from './engine/executor.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
@@ -300,14 +299,18 @@ describe('workflow drafts, validation, publishing and enabling', () => {
 });
 
 describe('feature flag', () => {
-  it('a disabled automation feature hides every route (404 FEATURE_DISABLED) and leaves other orgs alone', async () => {
+  it('automation switched off for org A (tenant settings): its routes and its webhook are 404 FEATURE_DISABLED; org B is unaffected', async () => {
     const a = await world('Flag A');
     const b = await world('Flag B');
     const wf = await draft(a);
-    const feature = h.app.get<AutomationFeature>(AUTOMATION_FEATURE);
-    const spy = vi
-      .spyOn(feature, 'isEnabled')
-      .mockImplementation((orgId: string) => Promise.resolve(orgId !== a.orgId));
+    const hookA = await a.owner.post<{ hook: { id: string }; secret: string }>('automation/hooks', {
+      name: 'A hook',
+    });
+    const hookB = await b.owner.post<{ hook: { id: string }; secret: string }>('automation/hooks', {
+      name: 'B hook',
+    });
+    const off = await a.owner.patch('settings/feature-flags', { flags: { automation: false } });
+    expect(off.status, off.text).toBe(200);
     try {
       for (const res of [
         await a.owner.get('automation/workflows'),
@@ -319,10 +322,28 @@ describe('feature flag', () => {
         expect(res.status).toBe(404);
         expect(code(res)).toBe('FEATURE_DISABLED');
       }
+      const sendTo = (hookId: string, secret: string) => {
+        const ts = Math.floor(Date.now() / 1000);
+        const deliveryId = randomUUID();
+        return h.api.anonymous(null).post(`webhooks/automation/${hookId}`, '{"a":1}', {
+          headers: {
+            'content-type': 'application/json',
+            'x-plan-timestamp': String(ts),
+            'x-plan-delivery': deliveryId,
+            'x-plan-signature': signPayload(secret, ts, deliveryId, '{"a":1}'),
+          },
+        });
+      };
+      const hookOff = await sendTo(hookA.body.hook.id, hookA.body.secret);
+      expect(hookOff.status).toBe(404);
+      expect(code(hookOff)).toBe('FEATURE_DISABLED');
+      // org B keeps its routes and its webhook
       expect((await b.owner.get('automation/workflows')).status).toBe(200);
+      expect((await sendTo(hookB.body.hook.id, hookB.body.secret)).status).toBe(202);
     } finally {
-      spy.mockRestore();
+      await a.owner.patch('settings/feature-flags', { flags: { automation: true } });
     }
+    expect((await a.owner.get('automation/workflows')).status).toBe(200);
   });
 });
 

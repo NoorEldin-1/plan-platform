@@ -1,4 +1,4 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { conflict, unprocessable } from '../organizations/errors.js';
 
 /** Machine-readable codes of the automation API (part of the contract). */
@@ -29,13 +29,6 @@ export const RUN_ERROR = {
   ACTION_FAILED: 'ACTION_FAILED',
   DEFINITION_INVALID: 'DEFINITION_INVALID',
 } as const;
-
-/** A disabled feature hides its routes entirely. */
-export const featureDisabled = (): NotFoundException =>
-  new NotFoundException({
-    code: AUTOMATION_ERROR.FEATURE_DISABLED,
-    message: 'This feature is not enabled for the organization',
-  });
 
 export interface DefinitionIssue {
   path: string;

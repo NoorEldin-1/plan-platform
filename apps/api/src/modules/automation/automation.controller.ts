@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Param,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   createDestinationBody,
   createHookBody,
@@ -29,7 +18,7 @@ import {
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
-import { AutomationFeatureGuard } from './automation.config.js';
+import { RequireFeature } from '../tenant-settings/index.js';
 import { AutomationService } from './automation.service.js';
 
 /**
@@ -38,7 +27,7 @@ import { AutomationService } from './automation.service.js';
  * outbound destination `integration.manage`. The service re-checks each at organization level.
  */
 @Controller('automation')
-@UseGuards(AutomationFeatureGuard)
+@RequireFeature('automation')
 export class AutomationController {
   constructor(private readonly automation: AutomationService) {}
 
