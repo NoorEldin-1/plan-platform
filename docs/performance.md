@@ -144,4 +144,23 @@ The hot read paths load related rows in batches, not one query per row:
 
 ## Results
 
-_Pending the full run after the W2 merges._
+Early run (GitHub-hosted runner, full scale, arrival-rate load of about 43 requests/s, 5 minutes). It covers the
+modules on main before the W2 merges and is repeated in the completion pass.
+
+| Measure          | With indexes | Without (baseline) | Target   |
+| ---------------- | ------------ | ------------------ | -------- |
+| API reads p95    | 93 ms        | 611 ms             | < 300 ms |
+| API writes p95   | 155 ms       | 625 ms             | < 600 ms |
+| Queue age p95    | 0.9 s        | 1.0 s              | < 30 s   |
+| Failed requests  | 0.00%        | 0.00%              | < 1%     |
+| Executive dashboard p95 | 1.17 s | 4.34 s            | (read)   |
+
+The executive dashboard is the slowest endpoint; it is inside the aggregate read target but still above 300 ms on its
+own. It aggregates over every project in the organisation and is the first candidate for caching or a summary table.
+
+## Status
+
+- Targets are the proposed defaults, pending owner decision R8.
+- Open decision: the project activity feed fix (generated `project_ref` column on `audit_logs`, see Index review).
+- Completion pass after the W2 merges: extend the seed and scenarios to AI, search, support access, automation and
+  admin screens, re-run EXPLAIN and finalise this page.
