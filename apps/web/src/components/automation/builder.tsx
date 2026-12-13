@@ -14,7 +14,7 @@ import {
 import type { ActionInfo, Hook, ValidationIssue, WorkflowDetail } from '../../lib/api/automation';
 import { NativeSelect } from '../approvals/controls';
 import { WorkflowCanvas } from './canvas';
-import { useAutomationError } from './common';
+import { useAutomationError, useFormatAt } from './common';
 import {
   TRIGGER_ID,
   addAction,
@@ -49,6 +49,7 @@ export function WorkflowBuilder({
   canManage: boolean;
 }) {
   const t = useTranslations('automation');
+  const formatAt = useFormatAt();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -87,6 +88,35 @@ export function WorkflowBuilder({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  // In-app navigation (any same-origin link: the toolbar, the breadcrumbs, the sidebar) asks first as well. The
+  // capture listener runs before Next's Link handler, so a cancelled navigation never starts.
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+        return;
+      const a = (e.target as Element | null)?.closest?.('a[href]');
+      if (!(a instanceof HTMLAnchorElement) || a.target === '_blank' || a.hasAttribute('download'))
+        return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search)
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      void confirm({
+        title: t('builder.leaveTitle'),
+        text: t('builder.leaveText'),
+        confirmLabel: t('builder.leave'),
+        danger: true,
+      }).then((ok) => {
+        if (ok) router.push(`${url.pathname}${url.search}${url.hash}`);
+      });
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [dirty, confirm, router, t]);
 
   const steps = stepsOf(state);
   const step = steps.find((s) => s.id === selected) ?? steps[0]!;
@@ -338,7 +368,7 @@ export function WorkflowBuilder({
             ) : null}
             <ol className="au-steps" data-testid="step-list" aria-label={t('builder.stepsTitle')}>
               {steps.map((s) => {
-                const d = describeStep(t, state, s, hooks);
+                const d = describeStep(t, state, s, hooks, formatAt);
                 const active = s.id === step.id;
                 return (
                   <li
@@ -449,7 +479,7 @@ export function WorkflowBuilder({
           </Card>
 
           <Card
-            title={describeStep(t, state, step, hooks).title}
+            title={describeStep(t, state, step, hooks, formatAt).title}
             sub={t('builder.editorSub')}
             data-testid="step-editor"
           >

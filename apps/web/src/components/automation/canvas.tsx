@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon, type IconName } from '@plan/ui';
 import type { Hook } from '../../lib/api/automation';
 import { orderFromPositions, toGraph, type BuilderState, type StepRef } from './definition';
+import { useFormatAt } from './common';
 import { describeStep } from './step-label';
 
 type StepNodeData = StepRef & {
@@ -78,6 +79,7 @@ export function WorkflowCanvas({
   onChange: (next: BuilderState) => void;
 }) {
   const t = useTranslations('automation');
+  const formatAt = useFormatAt();
   const graph = useMemo(() => {
     const g = toGraph(state);
     return {
@@ -86,14 +88,14 @@ export function WorkflowCanvas({
         draggable: editable && n.data.kind !== 'trigger',
         data: {
           ...n.data,
-          ...describeStep(t, state, n.data, hooks),
+          ...describeStep(t, state, n.data, hooks, formatAt),
           active: n.id === selected,
           invalid: invalid.has(n.id),
         },
       })),
       edges: g.edges.map((e) => ({ ...e, focusable: false, selectable: false })),
     };
-  }, [state, hooks, selected, invalid, editable, t]);
+  }, [state, hooks, selected, invalid, editable, t, formatAt]);
   const [nodes, setNodes] = useState<StepNode[]>(graph.nodes);
   useEffect(() => setNodes(graph.nodes), [graph.nodes]);
 

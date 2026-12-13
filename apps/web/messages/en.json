@@ -4574,7 +4574,10 @@
       "trigger": "Trigger",
       "definition": "Workflow definition",
       "issueText": "missing or not valid",
-      "fieldErrors": "Some fields hold values that are not valid. Fix them before saving."
+      "fieldErrors": "Some fields hold values that are not valid. Fix them before saving.",
+      "leaveTitle": "Leave without saving?",
+      "leaveText": "Your changes to this draft are not saved yet. If you leave now they are lost.",
+      "leave": "Leave"
     },
     "runs": {
       "title": "Run history",

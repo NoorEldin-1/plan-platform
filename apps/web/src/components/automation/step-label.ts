@@ -18,17 +18,23 @@ export function describeStep(
   s: BuilderState,
   step: StepRef,
   hooks: Hook[],
+  /** Locale formatting of a one-time trigger's instant (never the raw ISO string). */
+  formatDate: (iso: string) => string,
 ): { title: string; summary: string } {
   if (step.kind === 'trigger') {
     const tr = s.trigger;
     const title = t(`trigger.types.${tr.type}`);
     const summary =
       tr.type === 'event'
-        ? tr.event || t('builder.notSet')
+        ? tr.event
+          ? eventLabel(t, tr.event)
+          : t('builder.notSet')
         : tr.type === 'schedule'
           ? tr.cron || t('builder.notSet')
           : tr.type === 'at'
-            ? tr.at || t('builder.notSet')
+            ? tr.at && !Number.isNaN(Date.parse(tr.at))
+              ? formatDate(tr.at)
+              : t('builder.notSet')
             : (hooks.find((h) => h.id === tr.hookId)?.name ?? (tr.hookId || t('builder.notSet')));
     return { title, summary };
   }

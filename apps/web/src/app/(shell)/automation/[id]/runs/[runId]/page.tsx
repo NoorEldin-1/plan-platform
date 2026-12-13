@@ -8,7 +8,7 @@ import {
   SanitizedErrorText,
   Stamp,
 } from '../../../../../../components/automation/common';
-import { ReplayButton } from '../../../../../../components/automation/replay-button';
+import { ReplayGate } from '../../../../../../components/automation/replay-gate';
 import { triggerText } from '../../../../../../components/automation/runs-table';
 import { actionName } from '../../../../../../components/automation/step-label';
 import {
@@ -16,7 +16,7 @@ import {
   NoAccess,
   PageHead,
 } from '../../../../../../components/organization/page-state';
-import { isReplayable, type Step } from '../../../../../../lib/api/automation';
+import { type Step } from '../../../../../../lib/api/automation';
 import { getAutomationApi } from '../../../../../../lib/api/automation.server';
 import { getOrgApi } from '../../../../../../lib/api/org.server';
 import { hasPermission } from '../../../../../../lib/permissions';
@@ -78,7 +78,6 @@ export default async function RunPage({
       : undefined;
   const attempts = new Map<number, Step[]>();
   for (const s of r.steps) attempts.set(s.attempt, [...(attempts.get(s.attempt) ?? []), s]);
-  const canReplay = hasPermission(session.permissions, 'automation.replay') && isReplayable(r);
   const workflowName = workflow.kind === 'ok' ? workflow.data.name : id.slice(0, 8);
 
   return (
@@ -93,7 +92,7 @@ export default async function RunPage({
       <PageHead
         title={t('run.title')}
         sub={t('run.sub')}
-        actions={canReplay ? <ReplayButton runId={r.id} workflowId={id} /> : undefined}
+        actions={<ReplayGate permissions={session.permissions} run={r} />}
       />
       <div className="au-run">
         <Card title={t('run.summary')}>

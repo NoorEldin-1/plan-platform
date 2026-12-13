@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useCallback } from 'react';
 import { Badge, type BadgeTone } from '@plan/ui';
 import { useFormat } from '../../lib/use-format';
 
@@ -64,5 +65,15 @@ export function SanitizedErrorText({
       <code>{error.code}</code>
       {known ? <span> {t(error.code)}</span> : error.message ? <span> {error.message}</span> : null}
     </span>
+  );
+}
+
+/** Formats a trigger instant for step summaries, in the user's locale (UTC, labelled as such). */
+export function useFormatAt(): (iso: string) => string {
+  const f = useFormat();
+  return useCallback(
+    (iso: string) =>
+      `${f.date(iso, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC`,
+    [f],
   );
 }
