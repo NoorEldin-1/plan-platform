@@ -896,7 +896,7 @@ describe('knowledge retrieval', () => {
       (tx) =>
         tx.$executeRaw`INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index",
                           "title", "content", "content_hash", "embedding", "model")
-                       SELECT ${big.org.id}::uuid, 'task', gen_random_uuid(), 0, 'Noise ' || g, 'Noise', md5(g::text),
+                       SELECT ${big.org.id}::uuid, 'task', gen_random_uuid(), 0, 'Noise ' || g, 'Noise', encode(sha256(g::text::bytea), 'hex'),
                               (SELECT array_agg(s.r)::vector FROM (SELECT random() AS r FROM generate_series(1, 768) WHERE g > 0) s), 'mock-embed'
                          FROM generate_series(1, 4000) AS g`,
     );
