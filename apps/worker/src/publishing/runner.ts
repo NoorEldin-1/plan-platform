@@ -159,14 +159,29 @@ export class PublishingRunner {
 
   constructor(private readonly deps: PublishingRunnerDeps) {}
 
-  /** Jobs claimed but not finished within the stuck threshold (the `plan_publishing_jobs_stalled` gauge). */
+  /**
+   * Jobs claimed but not finished within the stuck threshold (the `plan_publishing_jobs_stalled` gauge): a dedicated,
+   * unlimited count (`plan_publishing_stalled_count`), not the capped due-scan.
+   */
   async countStalled(): Promise<number> {
     const { db, config } = this.deps;
-    const rows = await db.$queryRaw<DueRow[]>`
-      SELECT "organization_id"::text, "job_id"::text, "kind"
-        FROM plan_publishing_due(${config.stuckAfterSeconds}::int, ${10_000}::int)`;
-    return rows.filter((row) => row.kind === 'stuck').length;
+    const rows = await db.$queryRaw<{ n: number }[]>`
+      SELECT plan_publishing_stalled_count(${config.stuckAfterSeconds}::int) AS "n"`;
+    return Number(rows[0]?.n ?? 0);
   }
+
+  /** Runs `fn` in the tenant's transaction; side effects registered with `afterCommit` run only once it committed. */
+  private async tenantTx<T>(org: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    const hooks: (() => void)[] = [];
+    const result = await inTenant(this.deps.db, org, (tx) => {
+      hooks.length = 0;
+      this.commitHooks.set(tx, hooks);
+      return fn(tx);
+    });
+    for (const hook of hooks) hook();
+    return result;
+  }
+  private readonly commitHooks = new WeakMap<object, (() => void)[]>();
 
   // ---- scan ---------------------------------------------------------------------------------------------
 
@@ -253,7 +268,7 @@ export class PublishingRunner {
   // ---- building blocks ------------------------------------------------------------------------------------
 
   private runner(org: string): TenantSqlRunner {
-    return (fn) => inTenant(this.deps.db, org, (tx) => fn(tx));
+    return (fn) => this.tenantTx(org, (tx) => fn(tx));
   }
 
   private attempts(org: string): PgAttemptStore {
@@ -338,7 +353,7 @@ export class PublishingRunner {
     });
     await this.event(tx, job, change.event, change.status, change.code, change.message);
     if (change.code !== null && TOKEN_FAILURE_CODES.has(change.code)) {
-      getMetrics().socialTokenFailures.inc();
+      this.commitHooks.get(tx)?.push(() => getMetrics().socialTokenFailures.inc());
     }
     if (
       (change.status === 'failed' || change.status === 'reconciliation_required') &&
@@ -442,7 +457,7 @@ export class PublishingRunner {
     };
     // a failed recheck is work done too (the job was settled), not "nothing to do"
     let rechecked = false;
-    const claim = await inTenant(this.deps.db, org, async (tx): Promise<Claim | null> => {
+    const claim = await this.tenantTx(org, async (tx): Promise<Claim | null> => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return null;
       const { post, job, now } = locked;
@@ -608,7 +623,7 @@ export class PublishingRunner {
     }
 
     // ---- finish (fenced on our claim) ----
-    await inTenant(this.deps.db, org, async (tx) => {
+    await this.tenantTx(org, async (tx) => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return;
       const { job, now } = locked;
@@ -814,7 +829,7 @@ export class PublishingRunner {
   /** A provider lookup for an uncertain send or a status poll of an async provider job. */
   async reconcileJob(org: string, jobId: string): Promise<boolean> {
     type Claim = { job: JobRow; adapter: ProviderAdapter | undefined; text: string | undefined };
-    const claim = await inTenant(this.deps.db, org, async (tx): Promise<Claim | null> => {
+    const claim = await this.tenantTx(org, async (tx): Promise<Claim | null> => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return null;
       const { job, now } = locked;
@@ -864,7 +879,7 @@ export class PublishingRunner {
       }
     }
 
-    await inTenant(this.deps.db, org, async (tx) => {
+    await this.tenantTx(org, async (tx) => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return;
       const { job, now } = locked;
@@ -929,7 +944,7 @@ export class PublishingRunner {
   /** Recovers a job whose worker died after claiming it, from the attempt ledger. */
   async recoverStuck(org: string, jobId: string): Promise<boolean> {
     const { stuckAfterSeconds } = this.deps.config;
-    const job = await inTenant(this.deps.db, org, (tx) =>
+    const job = await this.tenantTx(org, (tx) =>
       tx.publishingJob.findFirst({ where: { organizationId: org, id: jobId, status: 'running' } }),
     );
     if (!job) return false;
@@ -943,7 +958,7 @@ export class PublishingRunner {
     );
     const rec = await store.get(job.socialAccountId, job.idempotencyKey);
 
-    return inTenant(this.deps.db, org, async (tx) => {
+    return this.tenantTx(org, async (tx) => {
       const locked = await this.lockJob(tx, org, jobId);
       if (!locked) return false;
       const { job: current, now } = locked;

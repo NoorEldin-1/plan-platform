@@ -13,6 +13,7 @@ import {
   type UserHandle,
 } from '@plan/testing';
 import { createDb, createSystemDb, withSystem, type PrismaClient, type Tx } from '@plan/database';
+import type { PinoLogger } from '@plan/observability';
 import { expect, inject } from 'vitest';
 import { createTestApp, type TestApp } from '../../../apps/api/src/testing/app.js';
 
@@ -56,17 +57,17 @@ export interface Newcomer {
 let counter = 0;
 
 /** Boots the real API against the shared test database and seeds two isolated organizations. */
-export async function bootWorld(): Promise<World> {
+export async function bootWorld(options: { apiLogger?: PinoLogger } = {}): Promise<World> {
   process.env.APP_URL = APP_URL;
   process.env.INVITATION_SEAL_KEY = SEAL_SECRET;
   const infra = inject('infra');
 
   const idp = await createTestIssuer();
-  const api = await createTestApp(infra, {
-    issuer: idp.issuer,
-    audience: idp.audience,
-    clockToleranceSeconds: 5,
-  });
+  const api = await createTestApp(
+    infra,
+    { issuer: idp.issuer, audience: idp.audience, clockToleranceSeconds: 5 },
+    options.apiLogger ? { logger: options.apiLogger } : {},
+  );
   const appDb = createDb({ connectionString: infra.appUrl, max: 5 });
   const workerDb = createDb({ connectionString: infra.workerUrl, max: 3 });
   const systemDb = createSystemDb({ connectionString: infra.migratorUrl, max: 5 });

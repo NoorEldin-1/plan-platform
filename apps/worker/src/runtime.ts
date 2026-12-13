@@ -26,6 +26,7 @@ import {
   type FileScanHandlerDeps,
 } from './handlers/index.js';
 import { createLogger, describeError, type Logger } from './logger.js';
+import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
@@ -276,20 +277,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     publishing,
     registry,
     checks,
-    async sampleMetrics() {
-      const metrics = getMetrics();
-      try {
-        const [oldest] = await outboxQueue.queue.getWaiting(0, 0);
-        metrics.queueOldestJobAge.set(
-          { queue: config.queueName },
-          oldest ? Math.max(0, (Date.now() - oldest.timestamp) / 1000) : 0,
-        );
-        if (publishing) metrics.publishingJobsStalled.set(await publishing.countStalled());
-      } catch (error) {
-        // A failed sample must not break the scrape: the previous value stays and `up`/target alerts cover outages.
-        logger.warn('metrics sampling failed', { error: describeError(error) });
-      }
-    },
+    sampleMetrics: () =>
+      sampleMetrics({
+        metrics: getMetrics(),
+        logger,
+        queueName: config.queueName,
+        oldestWaiting: () => oldestWaitingTimestamp(outboxQueue.queue),
+        countStalled: publishing ? () => publishing.countStalled() : undefined,
+      }),
     stop() {
       stopping ??= (async () => {
         logger.info('worker stopping');

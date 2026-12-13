@@ -577,6 +577,30 @@ describe('races between people and the worker', () => {
 });
 
 describe('crash after claim', () => {
+  it('a job stuck in running makes the stalled gauge positive, and recovery clears it', async () => {
+    const { createMetrics } = await import('@plan/observability');
+    const { sampleMetrics } = await import('../../apps/worker/src/metrics-sampler.js');
+    const before = await runner.countStalled();
+    const { post } = await approvedPost(1);
+    const id = (await schedule(post)).jobs[0]!.id;
+    await w.inOrg(A(), async (tx) => {
+      await tx.$executeRaw`UPDATE publishing_jobs SET status = 'running', run_at = NULL,
+        claim_token = gen_random_uuid(), claimed_at = now() - interval '1 hour' WHERE id = ${id}::uuid`;
+    });
+    expect(await runner.countStalled()).toBe(before + 1);
+    const metrics = createMetrics();
+    await sampleMetrics({
+      metrics,
+      logger: quiet,
+      queueName: 'outbox',
+      oldestWaiting: async () => undefined,
+      countStalled: () => runner.countStalled(),
+    });
+    expect(await metrics.registry.metrics()).toMatch(/plan_publishing_jobs_stalled [1-9]/);
+    expect(await runner.recoverStuck(A(), id)).toBe(true);
+    expect(await runner.countStalled()).toBe(before);
+  });
+
   it('a worker that died before sending: recovered and published once', async () => {
     const { post } = await approvedPost(1);
     const id = (await schedule(post)).jobs[0]!.id;

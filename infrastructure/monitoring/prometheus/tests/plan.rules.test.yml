@@ -9,6 +9,8 @@ tests:
         values: '1 1 0 0 0 0'
       - series: 'up{job="plan-worker",instance="b"}'
         values: '1x5'
+      - series: 'up{job="node",instance="n"}'
+        values: '1 1 0 0 0 0'
     alert_rule_test:
       - eval_time: 1m
         alertname: PlanTargetDown
@@ -20,6 +22,10 @@ tests:
             exp_annotations:
               summary: 'plan-api is down'
               description: 'Prometheus could not scrape plan-api for 2 minutes.'
+          - exp_labels: { severity: critical, job: node, instance: n }
+            exp_annotations:
+              summary: 'node is down'
+              description: 'Prometheus could not scrape node for 2 minutes.'
   - interval: 1m
     name: error rate alert needs both a high ratio and real traffic
     input_series:
@@ -73,6 +79,19 @@ tests:
             exp_annotations:
               summary: 'Publishing jobs are stalled'
               description: '2 publishing job(s) were claimed but did not finish within the stuck threshold.'
+  - interval: 1m
+    name: sampler failures
+    input_series:
+      - series: 'plan_metrics_sample_failures_total{sampler="publishing_stalled"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: PlanMetricsSamplingFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, sampler: publishing_stalled }
+            exp_annotations:
+              summary: 'Queue/publishing gauges cannot be sampled'
+              description: 'Sampler publishing_stalled keeps failing, so its gauge may be stale: check the worker logs.'
   - interval: 1m
     name: token failures
     input_series:

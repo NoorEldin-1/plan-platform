@@ -1,7 +1,7 @@
 import { trace } from '@opentelemetry/api';
 import { pino, type DestinationStream, type Logger as PinoLogger } from 'pino';
 import { currentCorrelationId } from './correlation.js';
-import { REDACT_PATHS, redactValue } from './redact.js';
+import { REDACT_PATHS, redactText, redactValue } from './redact.js';
 
 export type { PinoLogger };
 
@@ -40,6 +40,15 @@ export function createLogger(options: LoggerOptions): PinoLogger {
         log: (object) => redactValue(object) as Record<string, unknown>,
       },
       mixin: contextFields,
+      hooks: {
+        // Free-text messages can carry credentials too (provider errors, URLs).
+        logMethod(args, method) {
+          return method.apply(
+            this,
+            args.map((a) => (typeof a === 'string' ? redactText(a) : a)) as typeof args,
+          );
+        },
+      },
       redact: { paths: [...REDACT_PATHS], censor: '[REDACTED]' },
     },
     options.destination,

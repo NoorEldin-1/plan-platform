@@ -63,3 +63,16 @@ describe('redactText', () => {
     expect(text).toContain('a=1');
   });
 });
+
+describe('free text and personal data', () => {
+  it('redacts credentials and e-mail addresses inside string values and messages', () => {
+    const out = redactValue({
+      error: 'Request failed: Bearer abc.def https://x/cb?access_token=SECRET by jane@example.com',
+      email: 'jane@example.com',
+      nested: { recipient: 'a@b.co', note: 'ok' },
+    }) as { error: string; email: string; nested: { recipient: string; note: string } };
+    expect(out.error).not.toMatch(/abc\.def|SECRET|jane@/);
+    expect(out.email).toBe(REDACTED);
+    expect(out.nested).toEqual({ recipient: REDACTED, note: 'ok' });
+  });
+});

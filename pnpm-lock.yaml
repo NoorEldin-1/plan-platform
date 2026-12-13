@@ -634,6 +634,9 @@ importers:
       '@plan/notifications':
         specifier: workspace:^
         version: link:../../packages/notifications
+      '@plan/observability':
+        specifier: workspace:^
+        version: link:../../packages/observability
       '@plan/permissions':
         specifier: workspace:^
         version: link:../../packages/permissions

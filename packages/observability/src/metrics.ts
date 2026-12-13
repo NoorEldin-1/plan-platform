@@ -10,6 +10,8 @@ export const METRIC_NAMES = {
   socialTokenFailures: 'plan_social_token_failures_total',
   automationRuns: 'plan_automation_runs_total',
   aiRequests: 'plan_ai_requests_total',
+  /** Failures of the pull-style samplers (queue age, stalled jobs): a stuck gauge must never look healthy. */
+  metricsSampleFailures: 'plan_metrics_sample_failures_total',
   /** Written by the backup job as a textfile-collector file (node-exporter), not by an app process. */
   backupLastSuccess: 'plan_backup_last_success_timestamp_seconds',
 } as const;
@@ -23,6 +25,7 @@ export interface PlanMetrics {
   readonly socialTokenFailures: Counter;
   readonly automationRuns: Counter<'status'>;
   readonly aiRequests: Counter<'outcome'>;
+  readonly metricsSampleFailures: Counter<'sampler'>;
 }
 
 export interface MetricsOptions {
@@ -75,6 +78,12 @@ export function createMetrics(options: MetricsOptions = {}): PlanMetrics {
       name: METRIC_NAMES.aiRequests,
       help: 'AI gateway requests by outcome.',
       labelNames: ['outcome'],
+      registers: [registry],
+    }),
+    metricsSampleFailures: new Counter({
+      name: METRIC_NAMES.metricsSampleFailures,
+      help: 'Failed samples of pull-style gauges by sampler.',
+      labelNames: ['sampler'],
       registers: [registry],
     }),
   };

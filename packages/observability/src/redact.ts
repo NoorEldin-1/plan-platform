@@ -5,6 +5,9 @@ const SENSITIVE_KEY =
   /(authorization|cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key|credential|signature)/i;
 
 /** Names that look sensitive but carry only an identifier or a count. */
+/** Personal contact data (spec p.16: redact logs). */
+const PII_KEY = /^(e-?mail|phone|mobile|recipient|to|cc|bcc)$/i;
+
 const SAFE_KEY = /^(tokenId|token_id|tokenCount|tokensUsed|tokens|inputTokens|outputTokens)$/;
 
 /** pino `redact` paths: a second, structural layer on top of {@link redactValue}. */
@@ -39,6 +42,7 @@ const MAX_DEPTH = 8;
 
 /** Deep copy with the value of every sensitive key replaced. Never mutates its input; cycles are cut. */
 export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+  if (typeof value === 'string') return redactText(value);
   if (value === null || typeof value !== 'object') return value;
   if (value instanceof Date) return value;
   if (seen.has(value)) return '[Circular]';
@@ -51,17 +55,18 @@ export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     out[key] =
-      SENSITIVE_KEY.test(key) && !SAFE_KEY.test(key)
+      (SENSITIVE_KEY.test(key) && !SAFE_KEY.test(key)) || PII_KEY.test(key)
         ? REDACTED
         : redactValue(item, depth + 1, seen);
   }
   return out;
 }
 
-/** Bearer/Basic credentials and JWT-looking strings inside free text (error messages, URLs). */
+/** Bearer/Basic credentials, JWTs, token query params and e-mail addresses inside free text (messages, errors). */
 export function redactText(text: string): string {
   return text
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, `$1 ${REDACTED}`)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, REDACTED)
     .replace(
       /([?&](?:access_token|refresh_token|token|api_key|apikey|secret)=)[^&\s]+/gi,

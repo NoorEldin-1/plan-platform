@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { PinoLogger } from '@plan/observability';
 import { createDb, createSystemDb, type PrismaClient } from '@plan/database';
 import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
@@ -18,7 +19,11 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function createTestApp(infra: TestInfra, auth: AuthConfig): Promise<TestApp> {
+export async function createTestApp(
+  infra: TestInfra,
+  auth: AuthConfig,
+  options: { logger?: PinoLogger } = {},
+): Promise<TestApp> {
   const db = createDb({ connectionString: infra.appUrl, max: 5 });
   const systemDb = createSystemDb({ connectionString: infra.migratorUrl });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, ProbeModule] })
@@ -28,7 +33,7 @@ export async function createTestApp(infra: TestInfra, auth: AuthConfig): Promise
     .useValue(auth)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
-  configureApp(app);
+  configureApp(app, options.logger ? { logger: options.logger } : {});
   await app.listen(0, '127.0.0.1');
   const baseUrl = await app.getUrl();
 

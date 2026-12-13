@@ -15,6 +15,7 @@ const KNOWN = new Set([
   'plan_automation_runs_total',
   'plan_ai_requests_total',
   'plan_backup_last_success_timestamp_seconds',
+  'plan_metrics_sample_failures_total',
 ]);
 const errors = [];
 const uids = new Set();

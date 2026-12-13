@@ -59,3 +59,11 @@ describe('correlation', () => {
     expect(runWithCorrelation('c', () => currentCorrelationId())).toBe('c');
   });
 });
+
+describe('message redaction', () => {
+  it('redacts credentials in the log message itself', () => {
+    const { lines, logger } = collect();
+    logger.error('upstream said Bearer abc123 for ?access_token=zzz');
+    expect(JSON.stringify(lines[0])).not.toMatch(/abc123|zzz/);
+  });
+});

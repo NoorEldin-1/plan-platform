@@ -1,4 +1,4 @@
-import { contextFields, redactValue } from '@plan/observability';
+import { contextFields, redactText, redactValue } from '@plan/observability';
 
 export interface Logger {
   info(message: string, fields?: Record<string, unknown>): void;
@@ -16,7 +16,7 @@ export function createLogger(
         level,
         time: new Date().toISOString(),
         service: 'plan-worker',
-        message,
+        message: redactText(message),
         ...contextFields(),
         ...(redactValue(fields) as Record<string, unknown>),
       }),
@@ -37,5 +37,5 @@ export const silentLogger: Logger = {
 /** Short, single-line, bounded error text for logs and `outbox_events.last_error`. */
 export function describeError(error: unknown, max = 500): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  return text.replace(/\s+/g, ' ').trim().slice(0, max);
+  return redactText(text.replace(/\s+/g, ' ').trim()).slice(0, max);
 }

@@ -2,7 +2,7 @@ groups:
   - name: plan-availability
     rules:
       - alert: PlanTargetDown
-        expr: up{job=~"plan-api|plan-worker"} == 0
+        expr: up{job=~"plan-api|plan-worker|node"} == 0
         for: 2m
         labels: { severity: critical }
         annotations:
@@ -34,6 +34,13 @@ groups:
         annotations:
           summary: 'Publishing jobs are stalled'
           description: '{{ $value }} publishing job(s) were claimed but did not finish within the stuck threshold.'
+      - alert: PlanMetricsSamplingFailing
+        expr: increase(plan_metrics_sample_failures_total[10m]) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Queue/publishing gauges cannot be sampled'
+          description: 'Sampler {{ $labels.sampler }} keeps failing, so its gauge may be stale: check the worker logs.'
       - alert: PlanSocialTokenFailures
         expr: increase(plan_social_token_failures_total[15m]) > 3
         labels: { severity: warning }
