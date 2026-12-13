@@ -3,7 +3,9 @@
 # It changes nothing about the application images; it only supplies what a real deployment gets from the outside:
 #   - a throw-away CA that signed the self-signed TLS certificate (trusted by Node through NODE_EXTRA_CA_CERTS),
 #   - an SMTP relay double (Mailpit with STARTTLS + auth, because production requires TLS or authenticated STARTTLS),
-#   - no freshclam download at boot (the image ships a signature database).
+#   - no freshclam download at boot (the image ships a signature database),
+#   - BACKUP_ALLOW_EMPTY for the backup runner: the drill's database is a fresh install with no tenant yet, which the
+#     4.11 sanity check otherwise refuses (it guards production against backing up the wrong, empty database).
 x-ca: &ca
   NODE_EXTRA_CA_CERTS: /etc/plan-ci/ca.crt
 
@@ -26,6 +28,10 @@ services:
       <<: *ca
     volumes:
       - ./prod/ci/out/ca/ca.crt:/etc/plan-ci/ca.crt:ro
+
+  backup:
+    environment:
+      BACKUP_ALLOW_EMPTY: '1'
 
   clamav:
     environment:
