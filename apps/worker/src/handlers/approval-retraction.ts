@@ -42,15 +42,23 @@ export function createApprovalRetractionHandler(deps: ApprovalRetractionHandlerD
         if (!member) return 0;
         // The recipient-only RLS policy needs app.user_id = the recipient for the delete to see the rows.
         await setTenantContext(tx, { orgId: event.organizationId, userId: member.userId });
-        const res = await tx.notification.deleteMany({
-          where: {
-            organizationId: event.organizationId,
-            recipientUserId: member.userId,
-            eventType: 'approval.requested',
-            resourceType: 'approval_request',
-            resourceId: requestId,
-          },
+        const where = {
+          organizationId: event.organizationId,
+          recipientUserId: member.userId,
+          eventType: 'approval.requested',
+          resourceType: 'approval_request',
+          resourceId: requestId,
+        };
+        const ids = (await tx.notification.findMany({ where, select: { id: true } })).map(
+          (n) => n.id,
+        );
+        if (ids.length === 0) return 0;
+        // The e-mail delivery record stays (administrators' ledger); it just stops pointing at the removed notification.
+        await tx.notificationDelivery.updateMany({
+          where: { organizationId: event.organizationId, notificationId: { in: ids } },
+          data: { notificationId: null },
         });
+        const res = await tx.notification.deleteMany({ where: { ...where, id: { in: ids } } });
         return res.count;
       });
       logger?.info('approval notification retracted', { eventId: event.id, removed });

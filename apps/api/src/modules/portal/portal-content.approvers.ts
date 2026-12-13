@@ -161,6 +161,17 @@ export class PortalContentApprovers implements ClientApproverResolver {
         'Client is no longer a recipient',
       );
       if (keep.length === 0) continue;
+      // The withdrawal may have completed the client step and decided the request (its outcome hook already ended
+      // the share): a decided request is never shared again.
+      const stillOpen = await tx.approvalRequest.count({
+        where: {
+          organizationId: ctx.organizationId,
+          resourceType: 'content_post',
+          status: 'pending',
+          data: { path: ['versionId'], equals: share.resource_id },
+        },
+      });
+      if (stillOpen === 0) continue;
       const created = await tx.clientShare.create({
         data: {
           organizationId: ctx.organizationId,
