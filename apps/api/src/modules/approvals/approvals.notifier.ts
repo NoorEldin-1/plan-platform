@@ -90,9 +90,10 @@ export class ApprovalNotifier {
     const approvers = strings(p.approverMembershipIds);
     const b = this.base(ctx, p);
     // A client decides in the portal: the staff approval screens are closed to them. Everyone else keeps the staff
-    // link, also on the client step of a content approval (staff may be named there too).
+    // link. On a content approval the approvers are sorted by who they are (client accounts), not by the step key, so
+    // an organization that renames or adds a client step still sends its clients to the portal.
     const portalType = str(p.resourceType) === CLIENT_RESOURCE_TYPE;
-    const portalStep = str(p.resourceType) === 'content_post' && str(p.stepKey) === 'client';
+    const portalStep = str(p.resourceType) === 'content_post';
     const clients = portalType
       ? new Set(approvers)
       : portalStep

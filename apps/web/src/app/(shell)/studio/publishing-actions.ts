@@ -22,6 +22,13 @@ export async function createScheduleAction(
 ): Promise<ActionResult<unknown>> {
   return run((api) => api.createSchedule(postId, input));
 }
+/** Accounts that already published a post (any revision): the schedule dialog leaves them out by default. */
+export async function publishedAccountsAction(postId: string): Promise<ActionResult<string[]>> {
+  return run(async (api) => {
+    const jobs = await api.listJobs({ postId, status: 'published', limit: 200 });
+    return [...new Set(jobs.items.map((j) => j.socialAccountId))];
+  });
+}
 export async function rescheduleAction(
   scheduleId: string,
   expectedVersion: number,

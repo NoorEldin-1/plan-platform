@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import '../../../../components/studio/publishing.css';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { PublishingNav } from '../../../../components/studio/publishing-nav';
 import { StudioCalendarView } from '../../../../components/studio/studio-calendar-view';
 import { OrgApiError } from '../../../../lib/api/org';
 import { postTitles } from '../../../../lib/api/publishing';
@@ -74,7 +73,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
     return (
       <>
         {head}
-        <PublishingNav />
         <StudioCalendarView
           view={view}
           anchor={anchor}

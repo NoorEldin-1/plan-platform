@@ -18,7 +18,6 @@ import { usePermissions } from '../../lib/session-context';
 import { FormModal } from '../organization/form-modal';
 import { PAGE_SIZE } from './content-logic';
 import { Pager } from './pager';
-import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
 export const statusTone = (s: ContentStatus): 'gray' | 'blue' | 'green' | 'amber' | 'red' =>
@@ -93,7 +92,6 @@ export function ContentListView({
 
   return (
     <>
-      <StudioContentTabs />
       <div className="row wrap mb" style={{ justifyContent: 'space-between' }}>
         <div className="row wrap">
           <form className="search og-search" role="search" onSubmit={submitSearch}>

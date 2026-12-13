@@ -161,6 +161,13 @@ export const needsTargetSelection = (account: { targetSelectionRequired: boolean
  * The accounts whose publishing needs a target selection: the account says so (newest send attempt) or the newest
  * publishing job of this post for that account failed with it.
  */
+/** Accounts that already carry this post (a published job at any revision): scheduling leaves them out by default. */
+export function publishedAccounts(
+  jobs: readonly Pick<PublishJob, 'socialAccountId' | 'status'>[],
+): Set<string> {
+  return new Set(jobs.filter((j) => j.status === 'published').map((j) => j.socialAccountId));
+}
+
 export function targetSelectionAccounts(
   accounts: readonly { id: string; targetSelectionRequired: boolean }[],
   jobs: readonly Pick<PublishJob, 'socialAccountId' | 'lastErrorCode' | 'updatedAt'>[],

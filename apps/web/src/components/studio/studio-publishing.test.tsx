@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../app/(shell)/studio/publishing-actions', () => ({
   createScheduleAction: vi.fn(),
+  publishedAccountsAction: vi.fn(async () => ({ ok: true, data: [] })),
   rescheduleAction: vi.fn(),
   cancelScheduleAction: vi.fn(),
   retryJobAction: vi.fn(),
@@ -32,6 +33,7 @@ import {
   cancelJobAction,
   createScheduleAction,
   getJobAction,
+  publishedAccountsAction,
   rescheduleAction,
   resolveJobAction,
   retryJobAction,
@@ -124,6 +126,24 @@ describe('queue', () => {
     expect(screen.getByText('Launch post')).toBeInTheDocument();
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText(/The caption was refused/)).toBeInTheDocument();
+  });
+
+  it('shows the job an alert links to first and highlighted, even when it is not on this page', () => {
+    const linked = job({ id: 'j9', postId: 'p1', status: 'reconciliation_required' });
+    wrap(['social.read'], queue([job({ id: 'j1', status: 'published' })], { focus: linked }));
+    const rows = screen.getAllByTestId('queue-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute('data-focused', 'true');
+    expect(rows[0]).toHaveAttribute('id', 'job-j9');
+    expect(rows[1]).not.toHaveAttribute('data-focused');
+  });
+
+  it('does not list the linked job twice when it is on this page', () => {
+    const linked = job({ id: 'j1' });
+    wrap(['social.read'], queue([job({ id: 'j2' }), linked], { focus: linked }));
+    const rows = screen.getAllByTestId('queue-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute('id', 'job-j1');
   });
 
   it('offers only the actions the API allows', () => {
@@ -444,6 +464,84 @@ describe('calendar', () => {
         versionId: 'v9',
         expectedRevision: 4,
         localTime: '2026-12-14T09:00',
+      }),
+    );
+  });
+});
+
+describe('scheduling after a partial publish', () => {
+  const calendar = () => (
+    <StudioCalendarView
+      view="week"
+      anchor="2026-12-14"
+      today="2026-12-13"
+      days={['2026-12-14']}
+      schedules={[]}
+      posts={{}}
+      approvedPosts={[
+        {
+          id: 'p9',
+          title: 'Fixed caption',
+          brandId: 'b1',
+          status: 'approved',
+          revision: 5,
+          approvedVersionId: 'v9',
+          targets: [
+            { socialAccountId: 'a1', provider: 'test' },
+            { socialAccountId: 'a2', provider: 'test' },
+          ],
+        },
+      ]}
+      accounts={{ a1: 'Live account', a2: 'Failed account' }}
+      brands={[{ id: 'b1', name: 'Acme', timezone: 'Africa/Cairo' }]}
+      brandId=""
+      status="active"
+    />
+  );
+
+  it('leaves out an account that already published the post and marks it', async () => {
+    vi.mocked(publishedAccountsAction).mockResolvedValue({ ok: true, data: ['a1'] });
+    vi.mocked(createScheduleAction).mockResolvedValue({ ok: true, data: {} });
+    wrap(['social.read', 'social.schedule'], calendar());
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule a post' }));
+    const live = await screen.findByRole('checkbox', { name: 'Live account (already published)' });
+    expect(live).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Failed account' })).toBeChecked();
+    expect(screen.queryByTestId('republish-confirm')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() =>
+      expect(createScheduleAction).toHaveBeenLastCalledWith('p9', {
+        versionId: 'v9',
+        expectedRevision: 5,
+        localTime: '2026-12-14T09:00',
+        accountIds: ['a2'],
+      }),
+    );
+  });
+
+  it('publishes to it again only after an explicit confirmation', async () => {
+    vi.mocked(publishedAccountsAction).mockResolvedValue({ ok: true, data: ['a1'] });
+    vi.mocked(createScheduleAction).mockResolvedValue({ ok: true, data: {} });
+    wrap(['social.read', 'social.schedule'], calendar());
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule a post' }));
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'Live account (already published)' }),
+    );
+    expect(screen.getByTestId('republish-confirm')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Publish again to accounts that already have this post',
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() =>
+      expect(createScheduleAction).toHaveBeenLastCalledWith('p9', {
+        versionId: 'v9',
+        expectedRevision: 5,
+        localTime: '2026-12-14T09:00',
+        accountIds: ['a2', 'a1'],
+        republish: true,
       }),
     );
   });

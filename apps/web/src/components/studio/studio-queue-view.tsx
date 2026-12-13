@@ -185,6 +185,7 @@ export function StudioQueueView({
   offset,
   limit,
   filter,
+  focus = null,
   posts,
   accounts,
 }: {
@@ -193,6 +194,8 @@ export function StudioQueueView({
   offset: number;
   limit: number;
   filter: QueueFilter;
+  /** The job a failure alert links to (`?job=`): shown first and highlighted even when it is not on this page. */
+  focus?: PublishingJob | null;
   posts: Record<string, string>;
   accounts: Record<string, string>;
 }) {
@@ -214,6 +217,7 @@ export function StudioQueueView({
     const status = params.status ?? filter;
     if (status !== 'all') sp.set('status', status);
     if (params.offset) sp.set('offset', String(params.offset));
+    // paging or filtering leaves the alert's job behind on purpose
     router.replace(sp.size ? `${pathname}?${sp}` : pathname);
   };
   const when = (iso: string | null) =>
@@ -247,14 +251,18 @@ export function StudioQueueView({
     if (ok) await act(job, () => cancelJobAction(job.id, job.version), t('cancelToast'));
   }
 
-  const resolveJob = jobs.find((j) => j.id === resolving && j.actions.canResolve);
-  const needReconcile = jobs.filter((j) => j.status === 'reconciliation_required').length;
+  const rows = focus ? [focus, ...jobs.filter((j) => j.id !== focus.id)] : jobs;
+  useEffect(() => {
+    if (focus) document.getElementById(`job-${focus.id}`)?.scrollIntoView?.({ block: 'center' });
+  }, [focus]);
+  const resolveJob = rows.find((j) => j.id === resolving && j.actions.canResolve);
+  const needReconcile = rows.filter((j) => j.status === 'reconciliation_required').length;
   const from = total === 0 ? 0 : offset + 1;
   const to = Math.min(total, offset + jobs.length);
 
   return (
     <>
-      {jobs.some((j) => j.testMode) ? (
+      {rows.some((j) => j.testMode) ? (
         <div className="sp-banner" role="note" data-testid="test-mode-banner">
           <Badge tone="amber">{tc('testMode')}</Badge> {tc('testModeBanner')}
         </div>
@@ -284,7 +292,7 @@ export function StudioQueueView({
         />
       </div>
 
-      {jobs.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState icon="clock" title={t('empty')} description={t('emptyText')} />
       ) : (
         <div className="table-wrap" role="region" aria-label={t('listLabel')} tabIndex={0}>
@@ -300,11 +308,19 @@ export function StudioQueueView({
               </tr>
             </thead>
             <tbody>
-              {jobs.map((j) => {
+              {rows.map((j) => {
                 const a = j.actions;
                 const reason = [j.lastErrorCode, j.lastErrorMessage].filter(Boolean).join(': ');
                 return (
-                  <tr key={j.id} data-testid="queue-row" data-status={j.status}>
+                  <tr
+                    key={j.id}
+                    id={`job-${j.id}`}
+                    data-testid="queue-row"
+                    data-status={j.status}
+                    data-focused={focus?.id === j.id ? 'true' : undefined}
+                    aria-current={focus?.id === j.id ? 'true' : undefined}
+                    className={focus?.id === j.id ? 'sp-focus' : undefined}
+                  >
                     <td className="sp-cell">{posts[j.postId] ?? tc('unknownPost')}</td>
                     <td className="sp-cell">
                       {accounts[j.socialAccountId] ?? tc('unknownAccount')}{' '}

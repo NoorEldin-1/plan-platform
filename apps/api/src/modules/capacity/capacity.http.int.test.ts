@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { withSystem, withTenant, type Tx } from '@plan/database';
 import {
   crossTenantMatrix,
@@ -8,6 +10,7 @@ import {
   type ActingClient,
   type MatrixResource,
 } from '@plan/testing';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   bootOrgAccess,
@@ -941,6 +944,107 @@ describe('leave requests through the approval engine', () => {
     );
     const list = await w.owner.get<{ items: unknown[] }>('capacity/leave');
     expect(list.body.items).toHaveLength(1);
+  });
+
+  // An organization that existed before the leave / content templates (any v0.1.0 or dev database): its default
+  // templates are removed again as the table owner, which is the state those older migrations left behind.
+  const backfillSql = readFileSync(
+    join(
+      import.meta.dirname,
+      '../../../../../packages/database/prisma/migrations/20261214000870_backfill_org_approval_templates/migration.sql',
+    ),
+    'utf8',
+  );
+  async function asMigrator<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
+    const c = new pg.Client({ connectionString: inject('infra').migratorUrl });
+    await c.connect();
+    try {
+      return await fn(c);
+    } finally {
+      await c.end();
+    }
+  }
+  const DEFAULT_KEYS = ['leave-request', 'content-default'];
+  async function dropDefaultTemplates(orgId: string): Promise<void> {
+    await asMigrator(async (c) => {
+      await c.query('BEGIN');
+      await c.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+      await c.query(
+        `DELETE FROM approval_template_versions v USING approval_templates t
+          WHERE v.template_id = t.id AND t.organization_id = $1 AND t.key = ANY($2)`,
+        [orgId, DEFAULT_KEYS],
+      );
+      await c.query(`DELETE FROM approval_templates WHERE organization_id = $1 AND key = ANY($2)`, [
+        orgId,
+        DEFAULT_KEYS,
+      ]);
+      await c.query('COMMIT');
+    });
+  }
+  const templateKeys = (orgId: string): Promise<string[]> =>
+    asMigrator(async (c) => {
+      await c.query('BEGIN');
+      await c.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+      const { rows } = await c.query<{ key: string }>(
+        `SELECT key FROM approval_templates WHERE organization_id = $1 AND key = ANY($2) ORDER BY key`,
+        [orgId, DEFAULT_KEYS],
+      );
+      await c.query('COMMIT');
+      return rows.map((r) => r.key);
+    });
+
+  it('the backfill migration gives organizations created before it their default templates; leave then works', async () => {
+    const before = await world('LeavePreMigration');
+    const other = await world('LeavePreMigration2');
+    await dropDefaultTemplates(before.orgId);
+    await dropDefaultTemplates(other.orgId);
+    expect(await templateKeys(before.orgId)).toEqual([]);
+    // the old backfill, run as the migration role, sees no organization at all (FORCE RLS, no tenant context)
+    const seen = await asMigrator(
+      async (c) => (await c.query('SELECT id FROM organizations')).rowCount,
+    );
+    expect(seen).toBe(0);
+
+    await asMigrator((c) => c.query(backfillSql)); // as plan_migrator, exactly like `prisma migrate deploy`
+    expect(await templateKeys(before.orgId)).toEqual(['content-default', 'leave-request']);
+    expect(await templateKeys(other.orgId)).toEqual(['content-default', 'leave-request']);
+    // FORCE is back on: the owner sees no organization without a tenant context again
+    const forced = await asMigrator(async (c) => {
+      const { rows } = await c.query<{ f: boolean }>(
+        `SELECT relforcerowsecurity AS f FROM pg_class WHERE oid = 'organizations'::regclass`,
+      );
+      return rows[0]?.f;
+    });
+    expect(forced).toBe(true);
+    // idempotent: a second run changes nothing and does not fail
+    await asMigrator((c) => c.query(backfillSql));
+    expect(await templateKeys(before.orgId)).toEqual(['content-default', 'leave-request']);
+
+    const leave = await request(before);
+    expect(leave).toMatchObject({ status: 'pending', source: 'requested' });
+    expect(leave.approvalRequestId).not.toBeNull();
+  });
+
+  it('without the backfill, submitting leave provisions the missing template on the spot', async () => {
+    const w = await world('LeaveLazyTemplate');
+    await dropDefaultTemplates(w.orgId);
+    expect(await templateKeys(w.orgId)).toEqual([]);
+    const leave = await request(w);
+    expect(leave).toMatchObject({ status: 'pending', source: 'requested' });
+    expect(leave.approvalRequestId).not.toBeNull();
+    expect(await templateKeys(w.orgId)).toContain('leave-request');
+    // the fallback is tenant-bound: it refuses any organization other than the one in the tenant context
+    await expect(
+      asMigrator(async (c) => {
+        await c.query('BEGIN');
+        try {
+          await c.query(`SELECT set_config('app.org_id', $1, true)`, [w.orgId]);
+          await c.query('SELECT plan_ensure_leave_template($1::uuid)', [randomUUID()]);
+        } finally {
+          await c.query('ROLLBACK');
+        }
+      }),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('a request is pending and counts for nothing until approved; approval takes the time off and tells the member', async () => {

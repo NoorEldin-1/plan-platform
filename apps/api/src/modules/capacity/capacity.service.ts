@@ -528,6 +528,9 @@ export class CapacityService {
           createdByMembershipId: actor.membershipId,
         },
       });
+      // organizations created before the leave template existed (or restored from a backup) get it now; an archived
+      // template counts as present, so a deliberate deactivation still refuses below
+      await tx.$executeRaw`SELECT plan_ensure_leave_template(${actor.organizationId}::uuid)`;
       let requestId: string;
       try {
         requestId = await this.approvals.submitInTx(tx, actor, {

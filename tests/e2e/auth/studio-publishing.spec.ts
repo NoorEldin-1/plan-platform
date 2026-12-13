@@ -58,8 +58,8 @@ test('owner reaches every publishing screen and moves between them', async ({ br
   await ready(page);
   for (const p of PAGES) {
     await page
-      .getByRole('navigation', { name: 'Publishing sections' })
-      .getByRole('link', { name: p.en })
+      .getByRole('navigation', { name: 'Studio sections' })
+      .getByRole('link', { name: p.en, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`${p.path}$`));
     await expect(page.getByRole('heading', { level: 1, name: p.en })).toBeVisible();

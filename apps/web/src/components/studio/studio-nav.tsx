@@ -1,39 +1,48 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { usePermissions } from '../../lib/session-context';
+import { TransitionLink } from '../../lib/view-transitions';
 
-/** Sub-navigation of the Studio. Only routes that exist are listed; each is hidden without its permission. */
-const LINKS = [
-  { href: '/studio/dashboard', key: 'overview' },
-  { href: '/studio/brands', key: 'brands' },
-  { href: '/studio/campaigns', key: 'campaigns' },
-  { href: '/studio/accounts', key: 'accounts' },
+/**
+ * The one sub-navigation of the Studio (reference `.subnav`), rendered by the Studio layout above every Studio page.
+ * It lists all eleven Studio sections; each link is hidden without the permission its page asks for. A section is
+ * current on its own route and on every route below it (a brand, a campaign, a post).
+ */
+export const STUDIO_SECTIONS = [
+  { href: '/studio/dashboard', key: 'overview', permission: 'studio.read' },
+  { href: '/studio/brands', key: 'brands', permission: 'studio.read' },
+  { href: '/studio/campaigns', key: 'campaigns', permission: 'studio.read' },
+  { href: '/studio/accounts', key: 'accounts', permission: 'studio.read' },
+  { href: '/studio/ideas', key: 'ideas', permission: 'studio.read' },
+  { href: '/studio/media', key: 'media', permission: 'studio.read' },
+  { href: '/studio/content', key: 'content', permission: 'studio.read' },
+  { href: '/studio/calendar', key: 'calendar', permission: 'social.read' },
+  { href: '/studio/queue', key: 'queue', permission: 'social.read' },
+  { href: '/studio/analytics', key: 'analytics', permission: 'social.read' },
+  { href: '/studio/inbox', key: 'inbox', permission: 'social.read' },
 ] as const;
 
 export function StudioNav() {
   const t = useTranslations('studioHub.nav');
   const pathname = usePathname();
   const { can } = usePermissions();
-  if (!can('studio.read')) return null;
+  const links = STUDIO_SECTIONS.filter((l) => can(l.permission));
+  if (links.length === 0) return null;
   return (
-    <nav aria-label={t('label')} className="row wrap mb" data-testid="studio-nav">
-      {LINKS.map((l) => {
-        const active =
-          'exact' in l
-            ? pathname === l.href
-            : pathname === l.href || pathname.startsWith(`${l.href}/`);
+    <nav aria-label={t('label')} className="subnav" data-testid="studio-nav">
+      {links.map((l) => {
+        const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
         return (
-          <Link
+          <TransitionLink
             key={l.href}
             href={l.href}
-            className={`btn btn-sm${active ? ' btn-dark' : ''}`}
+            className="chip"
             aria-current={active ? 'page' : undefined}
           >
             {t(l.key)}
-          </Link>
+          </TransitionLink>
         );
       })}
     </nav>

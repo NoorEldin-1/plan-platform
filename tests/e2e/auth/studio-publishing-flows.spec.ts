@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { ready, seedPrefs } from '../shell/helpers';
+import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 
 /**
  * Studio calendar and queue (task 3.7b) end to end against the REAL stack: Keycloak sign-in, the web server
@@ -167,17 +167,22 @@ interface ApprovedPost {
   revision: number;
 }
 /** A post authored by the owner and approved by QA then marketing, as the content approval flow requires. */
-async function approvedPost(label: string): Promise<ApprovedPost> {
+async function approvedPost(label: string, accounts = [accountId]): Promise<ApprovedPost> {
   const title = `Pub ${MARK} ${label}`;
   const created = ok(
     await owner.post('/content/posts', {
       brandId,
       title,
       caption: `Caption for ${label}`,
-      variants: [{ socialAccountId: accountId }],
+      variants: accounts.map((socialAccountId) => ({ socialAccountId })),
     }),
     201,
   );
+  return approve(created.id, title);
+}
+/** Submits the post and has QA then marketing approve it. */
+async function approve(postId: string, title: string): Promise<ApprovedPost> {
+  const created = { id: postId };
   const submitted = ok(await owner.post(`/content/posts/${created.id}/submit`, {}));
   const requests = ok(await owner.get(`/content/posts/${created.id}/approvals`));
   const requestId = requests.items[0].requestId as string;
@@ -261,7 +266,14 @@ test.beforeAll(async () => {
   accountId = await connectAccount();
 });
 
+let publisherSuspended = false;
+
 test.afterAll(async () => {
+  // a failure between suspend and reactivate must not leave the seeded publisher suspended for later specs
+  if (publisherSuspended) {
+    ok(await owner.post(`/members/${publisherMembershipId}/reactivate`, {}), 200);
+    publisherSuspended = false;
+  }
   try {
     await mock.reset();
   } catch {
@@ -413,6 +425,7 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
   // resolution, so the worker's recheck of the resent job (which can run right after Save) finds no active member
   // who may publish and refuses the resend
   ok(await owner.post(`/members/${publisherMembershipId}/suspend`, {}), 200);
+  publisherSuspended = true; // afterAll reactivates the seeded publisher if this test stops midway
 
   const { context, page } = await session(browser);
   await page.goto('/studio/queue?status=reconciliation_required');
@@ -432,6 +445,7 @@ test('queue: an uncertain send resolved as not published, a failed recheck, then
 
   // the member is reactivated through the API, then the person retries from the queue
   ok(await owner.post(`/members/${publisherMembershipId}/reactivate`, {}), 200);
+  publisherSuspended = false;
   await page.goto('/studio/queue?status=failed');
   await ready(page);
   const row = rowOf(page, post.title);
@@ -566,5 +580,118 @@ test('analytics: after a mock publish the worker pulls the provider readings and
   await expect(page.getByTestId('analytics-row').first()).toContainText('No campaign');
   const api = ok(await owner.get(`/social/metrics?accountId=${accountId}`));
   expect(api.items.find((i: any) => i.metric === 'impressions' && i.value === 4321)).toBeTruthy();
+  await context.close();
+});
+
+// ---- the failure alert's link opens that job -------------------------------------------------------------------
+
+test('queue: the failure alert link (?job=) shows that job highlighted even when the filter or page would hide it', async ({
+  browser,
+}) => {
+  const post = await approvedPost('alert-link');
+  const jobId = await scheduledJob(post);
+  await mock.script(['invalid']);
+  makeDue(jobId);
+  await expect.poll(() => statusOf(jobId)).toBe('failed');
+
+  const { context, page } = await session(browser);
+  // exactly the link the worker puts in the alert
+  await page.goto(`/studio/queue?job=${jobId}`);
+  await ready(page);
+  const focused = page.locator('[data-testid="queue-row"][data-focused="true"]');
+  await expect(focused).toHaveCount(1);
+  await expect(focused).toContainText(post.title);
+  await expect(focused).toContainText('invalid_content');
+  await expect(focused).toBeInViewport();
+  // a filter that excludes it (as a later page would): the linked job is still fetched and shown first
+  await page.goto(`/studio/queue?status=scheduled&job=${jobId}`);
+  await ready(page);
+  await expect(page.getByTestId('queue-row').first()).toHaveAttribute('data-focused', 'true');
+  await expect(page.getByTestId('queue-row').first()).toContainText(post.title);
+  await expect(focused.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await context.close();
+});
+
+// ---- a new revision after a partial publish never posts twice where it is live ---------------------------------
+
+test('partial publish: the fixed revision skips the account that already published, the editor marks it, reposting needs a confirmation', async ({
+  browser,
+}) => {
+  const second = await connectAccount();
+  const post = await approvedPost('partial', [accountId, second]);
+  const s = ok(
+    await publisher.post(`/publishing/posts/${post.id}/schedules`, {
+      versionId: post.versionId,
+      expectedRevision: post.revision,
+      localTime: '2030-06-02T10:00',
+    }),
+    201,
+  );
+  const jobOn = (account: string) =>
+    (s.jobs as { id: string; socialAccountId: string }[]).find(
+      (j) => j.socialAccountId === account,
+    )!.id;
+  // the first account publishes, the second fails: the post settles as failed
+  await mock.script(['success']);
+  makeDue(jobOn(accountId));
+  await expect.poll(() => statusOf(jobOn(accountId))).toBe('published');
+  await mock.script(['invalid']);
+  makeDue(jobOn(second));
+  await expect.poll(() => statusOf(jobOn(second))).toBe('failed');
+  await expect
+    .poll(async () => ok(await owner.get(`/content/posts/${post.id}`)).status)
+    .toBe('failed');
+
+  // the author fixes the caption (new revision) and it is approved again
+  const current = ok(await owner.get(`/content/posts/${post.id}`));
+  ok(
+    await owner.patch(`/content/posts/${post.id}`, {
+      expectedVersion: current.version,
+      caption: 'Fixed caption',
+    }),
+  );
+  const fixed = await approve(post.id, post.title);
+  expect(fixed.revision).toBe(post.revision + 1);
+
+  const { context, page } = await session(browser);
+  // the editor marks the account the post is already live on
+  await page.goto(`/studio/content/${post.id}`);
+  await ready(page);
+  await expect(page.getByTestId('target-published')).toHaveCount(1);
+  await expect(page.getByTestId('target-published')).toHaveText('Already published');
+
+  // the schedule dialog leaves it out by default and asks for a confirmation to include it
+  await page.goto('/studio/calendar?view=week&date=2030-06-03');
+  await ready(page);
+  await page.getByRole('button', { name: 'Schedule a post' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: /^Post/ }).click();
+  await page.getByRole('option', { name: post.title }).click();
+  const live = dialog.getByRole('checkbox', { name: /\(already published\)$/ });
+  await expect(live).toHaveCount(1);
+  await expect(live).not.toBeChecked();
+  await live.check();
+  await expect(dialog.getByTestId('republish-confirm')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Schedule', exact: true })).toBeDisabled();
+  await live.uncheck();
+  await expect(dialog.getByTestId('republish-confirm')).toHaveCount(0);
+  await dialog.getByLabel(/^Local time/).fill('2030-06-03T10:00');
+  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  // only the account that missed out got a job for the new revision
+  const jobs = ok(await owner.get(`/publishing/jobs?postId=${post.id}&limit=50`));
+  const fresh = jobs.items.filter((j: any) => j.revision === fixed.revision);
+  expect(fresh.map((j: any) => j.socialAccountId)).toEqual([second]);
+  // the API refuses naming the live account without the explicit confirmation
+  const refused = await publisher.post(`/publishing/posts/${post.id}/schedules`, {
+    versionId: fixed.versionId,
+    expectedRevision: fixed.revision,
+    localTime: '2030-06-04T10:00',
+    accountIds: [accountId],
+  });
+  expect(refused.status).toBe(409);
+  expect(refused.body.error.code).toBe('PUBLISHING_ALREADY_PUBLISHED');
   await context.close();
 });

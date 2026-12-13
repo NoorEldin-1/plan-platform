@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import '../../../../components/studio/publishing.css';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { PublishingNav } from '../../../../components/studio/publishing-nav';
 import { StudioInboxView } from '../../../../components/studio/studio-inbox-view';
 import { OrgApiError } from '../../../../lib/api/org';
 import { getPublishingApi } from '../../../../lib/api/publishing.server';
@@ -30,7 +29,6 @@ export default async function InboxPage() {
     return (
       <>
         {head}
-        <PublishingNav />
         <StudioInboxView accounts={accounts.items.filter((a) => a.status !== 'disconnected')} />
       </>
     );

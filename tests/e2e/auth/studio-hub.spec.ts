@@ -28,6 +28,21 @@ const orgOf = (email: string) =>
 
 test.describe.configure({ mode: 'serial' });
 
+const STUDIO_SECTIONS = [
+  { path: '/studio/dashboard', en: 'Overview', ar: 'نظرة عامة' },
+  { path: '/studio/brands', en: 'Brands', ar: 'العلامات التجارية' },
+  { path: '/studio/campaigns', en: 'Campaigns', ar: 'الحملات' },
+  { path: '/studio/accounts', en: 'Accounts', ar: 'الحسابات' },
+  { path: '/studio/ideas', en: 'Ideas', ar: 'الأفكار' },
+  { path: '/studio/media', en: 'Media', ar: 'الوسائط' },
+  { path: '/studio/content', en: 'Content', ar: 'المحتوى' },
+  { path: '/studio/calendar', en: 'Calendar', ar: 'التقويم' },
+  { path: '/studio/queue', en: 'Queue', ar: 'قائمة الانتظار' },
+  { path: '/studio/analytics', en: 'Analytics', ar: 'التحليلات' },
+  { path: '/studio/inbox', en: 'Inbox', ar: 'صندوق الوارد' },
+] as const;
+const NO_ACCESS = { en: "You don't have access", ar: 'ليس لديك صلاحية' } as const;
+
 // ---- the real API, acting as a seeded user (the web client's password grant is enabled once by the E2E stack setup) ----
 
 interface ApiResult<T = any> {
@@ -188,8 +203,10 @@ test('owner creates a brand and a campaign, then opens the dashboard', async ({ 
   await expect(page.getByTestId('pipe-draft')).toBeVisible();
   await expect(page.getByTestId('upcoming')).toContainText('Nothing scheduled');
   await expect(page.getByTestId('section-unavailable')).toHaveCount(0);
-  // only routes that exist are offered
-  await expect(page.getByTestId('studio-nav').getByRole('link')).toHaveCount(4);
+  // one sub-navigation offers every Studio section
+  await expect(page.getByTestId('studio-nav').getByRole('link')).toHaveCount(
+    STUDIO_SECTIONS.length,
+  );
   await context.close();
 });
 
@@ -524,6 +541,49 @@ test('the dashboard lists the soonest scheduled job (scheduled through the API o
   await expectNoSeriousA11yViolations(page);
   await context.close();
 });
+
+// Every Studio page is reached by clicking: the sidebar opens the Studio, its sub-navigation every section, the
+// dashboard links into the publishing pages and the content list into the editor. No direct URL below /studio.
+for (const locale of ['en', 'ar'] as const) {
+  test(`every Studio page is reached by clicking from the sidebar (${locale})`, async ({
+    browser,
+  }) => {
+    const { context, page } = await session(browser, OWNER, { locale });
+    await page.goto('/dashboard');
+    await ready(page);
+    await page.locator('[data-nav="studio"]').click();
+    await expect(page).toHaveURL(/\/studio\/dashboard$/);
+    await ready(page);
+    const nav = page.getByTestId('studio-nav');
+    await expect(nav.getByRole('link')).toHaveCount(STUDIO_SECTIONS.length);
+    const link = (s: (typeof STUDIO_SECTIONS)[number]) =>
+      nav.getByRole('link', { name: s[locale], exact: true });
+    for (const s of STUDIO_SECTIONS) {
+      await link(s).click();
+      await expect(page).toHaveURL(new RegExp(`${s.path}$`));
+      await expect(link(s)).toHaveAttribute('aria-current', 'page');
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: NO_ACCESS[locale] })).toHaveCount(0);
+    }
+
+    // the content list opens the editor; Content stays the current section there
+    const content = STUDIO_SECTIONS.find((s) => s.path === '/studio/content')!;
+    await link(content).click();
+    await expect(page).toHaveURL(/\/studio\/content$/);
+    await page.getByTestId('post-card').first().getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/studio\/content\/[0-9a-f-]{36}$/);
+    await expect(link(content)).toHaveAttribute('aria-current', 'page');
+
+    // the dashboard links into the publishing pages
+    await link(STUDIO_SECTIONS[0]).click();
+    await expect(page).toHaveURL(/\/studio\/dashboard$/);
+    await page.getByTestId('kpi-attention').getByRole('link').click();
+    await expect(page).toHaveURL(/\/studio\/queue\?status=attention$/);
+    await expectNoSeriousA11yViolations(page);
+    await context.close();
+  });
+}
 
 test('partial permissions: a reader sees data but no controls; no access sees nothing', async ({
   browser,

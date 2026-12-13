@@ -119,6 +119,8 @@ export interface ScheduleInput {
   timeZone?: string;
   disambiguation?: Disambiguation;
   accountIds?: string[];
+  /** Confirms publishing again to accounts that already published this post. */
+  republish?: boolean;
 }
 
 export interface RescheduleInput {
@@ -133,6 +135,7 @@ export type ResolveInput =
 
 export interface JobListQuery {
   status?: JobStatus;
+  postId?: string;
   attention?: boolean;
   brandId?: string;
   accountId?: string;

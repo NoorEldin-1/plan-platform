@@ -35,14 +35,15 @@ import {
   issuesFor,
   mediaInputs,
   patchFromDraft,
+  publishedAccounts,
   reconcileDraft,
   setVariantCopy,
   setVariantMedia,
   targetSelectionAccounts,
   toggleTarget,
+  type Draft,
   variantHasData,
   variantInputs,
-  type Draft,
 } from './content-logic';
 import { StatusBadge } from './content-list-view';
 import {
@@ -52,7 +53,6 @@ import {
   TargetPicker,
   VariantCard,
 } from './post-editor-parts';
-import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
 export interface PostEditorProps {
@@ -200,7 +200,6 @@ export function PostEditor({
 
   return (
     <>
-      <StudioContentTabs />
       <div className="row wrap mb" style={{ justifyContent: 'space-between' }}>
         <div className="row wrap">
           <StatusBadge status={post.status} />
@@ -396,6 +395,7 @@ export function PostEditor({
               readOnly={readOnly}
               busy={busy}
               flagged={targetSelectionAccounts(accounts, jobs)}
+              published={publishedAccounts(jobs)}
               onToggle={(accountId) => void toggle(accountId)}
             />
             <div className="col" style={{ gap: 12, marginTop: 12 }} data-testid="variants">

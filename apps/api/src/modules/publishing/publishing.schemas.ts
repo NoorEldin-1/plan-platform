@@ -32,6 +32,11 @@ export const createScheduleBody = z.strictObject({
   disambiguation: disambiguation.optional(),
   /** Target accounts (default: every target channel of the approved version). */
   accountIds: z.array(id).min(1).max(20).optional(),
+  /**
+   * Explicit confirmation to publish again to accounts that already published this post (at any revision). Without it
+   * the default targets leave those accounts out and naming one of them is refused (duplicate prevention).
+   */
+  republish: z.boolean().optional(),
 });
 export type CreateScheduleBody = z.output<typeof createScheduleBody>;
 

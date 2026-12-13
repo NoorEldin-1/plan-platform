@@ -3392,12 +3392,6 @@
     }
   },
   "studioContent": {
-    "tabs": {
-      "label": "محتوى الاستوديو",
-      "ideas": "الأفكار",
-      "media": "الوسائط",
-      "content": "المحتوى"
-    },
     "common": {
       "brandFilter": "تصفية حسب العلامة",
       "allBrands": "كل العلامات",
@@ -3685,7 +3679,8 @@
       },
       "chooseVersion": "الإصدارات",
       "hideVersions": "إخفاء الإصدارات",
-      "attachVersion": "إرفاق الإصدار {no}"
+      "attachVersion": "إرفاق الإصدار {no}",
+      "alreadyPublished": "منشور بالفعل"
     },
     "approval": {
       "title": "الموافقة",
@@ -3761,13 +3756,6 @@
     }
   },
   "studioPublishing": {
-    "nav": {
-      "label": "أقسام النشر",
-      "calendar": "التقويم",
-      "queue": "قائمة الانتظار",
-      "analytics": "التحليلات",
-      "inbox": "صندوق الوارد"
-    },
     "common": {
       "testMode": "وضع الاختبار",
       "testModeBanner": "وضع الاختبار: هذه الحسابات محاكاة ولا يصل شيء إلى أي شبكة حقيقية.",
@@ -3790,6 +3778,7 @@
       "PUBLISHING_TARGET_NOT_READY": "أحد الحسابات المستهدفة غير متصل أو غير جاهز للنشر.",
       "PUBLISHING_TARGET_NOT_IN_VERSION": "حساب مختار ليس هدفا في النسخة المعتمدة.",
       "PUBLISHING_DUPLICATE_TARGET": "لهذا المنشور مهمة مفتوحة على أحد هذه الحسابات.",
+      "PUBLISHING_ALREADY_PUBLISHED": "هذا المنشور منشور بالفعل على أحد هذه الحسابات. أكّد لنشره عليه مرة أخرى.",
       "PUBLISHING_SCHEDULE_NOT_ACTIVE": "هذه الجدولة لم تعد نشطة.",
       "PUBLISHING_NOTHING_PENDING": "لا توجد مهام تنتظر الإرسال في هذه الجدولة.",
       "PUBLISHING_JOB_STATE": "تغيّرت حالة المهمة في الأثناء. تم تحديثها.",
@@ -3860,7 +3849,10 @@
         "cancelled": "ملغاة",
         "invalidated": "مُبطلة",
         "all": "كل الحالات"
-      }
+      },
+      "alreadyPublished": "{account} (منشور بالفعل)",
+      "republish": "انشر مرة أخرى على الحسابات التي نُشر عليها هذا المنشور",
+      "republishHint": "هذا المنشور منشور بالفعل على الحسابات المعلَّمة. لن تُضمَّن إلا إذا أكّدت."
     },
     "queue": {
       "title": "قائمة الانتظار",
@@ -4007,7 +3999,14 @@
       "overview": "نظرة عامة",
       "brands": "العلامات التجارية",
       "campaigns": "الحملات",
-      "accounts": "الحسابات"
+      "accounts": "الحسابات",
+      "ideas": "الأفكار",
+      "media": "الوسائط",
+      "content": "المحتوى",
+      "calendar": "التقويم",
+      "queue": "قائمة الانتظار",
+      "analytics": "التحليلات",
+      "inbox": "صندوق الوارد"
     },
     "pager": {
       "label": "الصفحات",
