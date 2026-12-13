@@ -102,6 +102,11 @@ export function PostEditor({
   );
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  // set by a successful write: the next write must wait for the refreshed post, or it sends a stale version
+  const refreshPending = useRef(false);
+  const versionRef = useRef(post.version);
+  const versionWaiters = useRef<Array<() => void>>([]);
+  versionRef.current = post.version;
 
   // A newer post arrived (an action, or a conflict): never overwrite what the user is typing.
   useEffect(() => {
@@ -114,19 +119,46 @@ export function PostEditor({
     // only a new post version is a reason to compare; typing must not re-run this
   }, [post.version]);
 
+  useEffect(() => {
+    const waiters = versionWaiters.current;
+    versionWaiters.current = [];
+    for (const wake of waiters) wake();
+  }, [post.version]);
+
   const dirty = isDirty(post, draft);
   const patch = (body: Parameters<typeof updatePostAction>[2], toast: string) =>
-    exec(updatePostAction(post.id, post.version, body), toast);
+    execWrite(updatePostAction(post.id, post.version, body), toast);
   const variants = variantInputs(post.variants);
   const shownIssues = issues ?? post.issues;
+
+  async function execWrite<T>(...args: Parameters<typeof exec<T>>) {
+    const r = await exec(...args);
+    if (r.ok) refreshPending.current = true;
+    return r;
+  }
 
   /** One write at a time: a second click before the refresh landed would send a stale version. */
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     if (busyRef.current) return undefined;
     busyRef.current = true;
     setBusy(true);
+    const startVersion = versionRef.current;
     try {
-      return await fn();
+      const out = await fn();
+      if (refreshPending.current) {
+        refreshPending.current = false;
+        // stay busy until the refreshed post is rendered (bounded, so a failed refresh cannot lock the editor)
+        if (versionRef.current === startVersion) {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 8000);
+            versionWaiters.current.push(() => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+        }
+      }
+      return out;
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -452,7 +484,7 @@ export function PostEditor({
             busy={busy}
             onSubmit={() =>
               void run(async () => {
-                const r = await exec(
+                const r = await execWrite(
                   submitPostAction(post.id, post.version, note.trim() || undefined),
                   isResubmit(post) ? t('resubmittedToast') : t('submittedToast'),
                 );
@@ -460,7 +492,9 @@ export function PostEditor({
               })
             }
             onWithdraw={() =>
-              void run(() => exec(withdrawPostAction(post.id, post.version), t('withdrawnToast')))
+              void run(() =>
+                execWrite(withdrawPostAction(post.id, post.version), t('withdrawnToast')),
+              )
             }
           />
 

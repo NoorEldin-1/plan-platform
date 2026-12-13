@@ -8,8 +8,7 @@ import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helper
  * Studio ideas, media library and the post editor (task 3.7c) against the REAL stack: Keycloak sign-in, web server
  * actions, the API (RLS, permissions, the approval engine, the file scan worker) and Postgres.
  *
- * Seed (SQL, as the other auth specs do): a brand with two connected accounts, one of which recorded a
- * `target_selection_required` failure, and a one-step approval route whose approver is Member A. Everything else
+ * Seed (SQL, as the other auth specs do): a brand with connected accounts and a one-step approval route whose approver is Member A. Everything else
  * (idea, asset upload, post, submission) is done through the UI.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
