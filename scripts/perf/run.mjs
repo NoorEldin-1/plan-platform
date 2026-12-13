@@ -331,6 +331,8 @@ function writeSummary(result) {
     `| Queue age (worst series) | ${result.queueAge.p95.toFixed(1)} s | < ${TARGETS.queueAgeP95Seconds} s | ${result.queueAge.pass ? 'pass' : 'FAIL'} |`,
     `| Failed requests | ${(k.errorRate * 100).toFixed(2)}% | < ${TARGETS.maxErrorRate * 100}% | ${k.errorRate < TARGETS.maxErrorRate ? 'pass' : 'FAIL'} |`,
     '',
+    `Load: ${k.requests} requests (${k.requestRate.toFixed(1)}/s), ${k.droppedIterations} dropped iterations (k6 could not keep the arrival rate).`,
+    '',
     '## Per endpoint',
     '',
     '| Endpoint | kind | count | p50 | p95 | p99 | max |',
@@ -391,6 +393,8 @@ function readK6(writes) {
     writeP95: trend('http_req_duration{kind:write}')['p(95)'],
     errorRate: failed.rate ?? 0,
     requests: m.http_reqs?.values?.count ?? 0,
+    requestRate: m.http_reqs?.values?.rate ?? 0,
+    droppedIterations: m.dropped_iterations?.values?.count ?? 0,
     endpoints,
   };
 }
@@ -483,7 +487,7 @@ async function main() {
         PERF_OUT_DIR: OUT,
         PERF_PROJECTS: String(L.projects),
         PERF_TASKS_PER_PROJECT: String(L.tasksPerProject),
-        PERF_VU_FACTOR: scale === 'smoke' ? '0.5' : '1',
+        PERF_RATE_FACTOR: process.env.PERF_RATE_FACTOR ?? '1',
       }).flatMap(([k, v]) => ['--env', `${k}=${v}`]),
       'tests/load/main.js',
     ]);

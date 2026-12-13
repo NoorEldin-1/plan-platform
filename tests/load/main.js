@@ -5,6 +5,10 @@
 // Scenarios (all at once, like a working day): browse lists, task updates, approvals (submit + decide), timer
 // start/stop, reports + executive dashboard, publish queue. Thresholds are the documented targets in targets.json
 // (proposed, pending owner decision R8): reads p95 < readP95Ms, writes p95 < writeP95Ms, error rate < maxErrorRate.
+//
+// Load model (docs/performance.md): open arrival rates, not closed loops. The large org has 500 members; at peak half
+// of them are active and each makes about one API call every 10 s, i.e. ~25 requests/s. The rates below give about
+// 42 requests/s (1.7x that peak); PERF_RATE_FACTOR scales them all (stress runs).
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
@@ -14,7 +18,7 @@ import { perfId, projectId, projectNo, taskId, taskNo } from './lib/ids.js';
 const T = JSON.parse(open('./targets.json'));
 const DURATION = __ENV.PERF_DURATION || '5m';
 const RUN = __ENV.PERF_RUN_ID || 'local';
-const vus = (n) => Math.max(1, Math.round(n * Number(__ENV.PERF_VU_FACTOR || 1)));
+const FACTOR = Number(__ENV.PERF_RATE_FACTOR || 1);
 
 const READS = [
   'projects list',
@@ -33,22 +37,30 @@ const READS = [
 ];
 const WRITES = ['task update', 'approval submit', 'approval decide', 'timer start', 'timer stop'];
 
-const scenario = (fn, n) => ({
-  executor: 'constant-vus',
+/**
+ * `rate` iterations per second for the whole run. Every VU is one load-test identity (k6 idInTest), so the VU pools
+ * are fixed (maxVUs = preAllocatedVUs, 50 in total, within the 60 seeded owners); a pool that is too small shows up as
+ * dropped_iterations in the summary instead of a silently lower load.
+ */
+const scenario = (fn, rate, vus) => ({
+  executor: 'constant-arrival-rate',
   exec: fn,
-  vus: vus(n),
+  rate: Math.max(1, Math.round(rate * FACTOR * 100)),
+  timeUnit: '100s',
   duration: DURATION,
+  preAllocatedVUs: vus,
+  maxVUs: vus,
 });
 
 export const options = {
   scenarios: {
-    browse: scenario('browse', 20),
-    tasks: scenario('taskUpdates', 8),
-    approvals_submit: scenario('approvalSubmit', 3),
-    approvals_decide: scenario('approvalDecide', 2),
-    timer: scenario('timer', 5),
-    reports: scenario('reports', 2),
-    publish_queue: scenario('publishQueue', 2),
+    browse: scenario('browse', 5, 20), // 6 reads per iteration: 30 req/s
+    tasks: scenario('taskUpdates', 3, 10), // read + write: 6 req/s
+    approvals_submit: scenario('approvalSubmit', 1, 4),
+    approvals_decide: scenario('approvalDecide', 1, 3), // 2 inbox reads + decide
+    timer: scenario('timer', 0.5, 6), // start, current, stop
+    reports: scenario('reports', 0.25, 4), // report + executive dashboard
+    publish_queue: scenario('publishQueue', 0.5, 3), // 3 queue reads
   },
   thresholds: {
     [`http_req_duration{kind:read}`]: [`p(95)<${T.readP95Ms}`],
@@ -95,7 +107,6 @@ export function browse() {
     'project activity',
   );
   ok(get(me, '/notifications?limit=25', 'notifications'), 'notifications');
-  sleep(1);
 }
 
 export function taskUpdates() {
@@ -104,7 +115,7 @@ export function taskUpdates() {
   const p = projectNo(s);
   const id = taskId(p, taskNo(s));
   const res = get(me, `/tasks/${id}`, 'task detail');
-  if (!ok(res, 'task detail')) return sleep(1);
+  if (!ok(res, 'task detail')) return;
   const { version } = res.json();
   // 409 = another VU won the optimistic-concurrency race on the same task: a correct answer, not a failure.
   const upd = send(
@@ -116,7 +127,6 @@ export function taskUpdates() {
     [200, 409],
   );
   check(upd, { 'task update ok': (r) => r.status === 200 || r.status === 409 });
-  sleep(1);
 }
 
 export function approvalSubmit() {
@@ -134,7 +144,6 @@ export function approvalSubmit() {
     'approval submit',
   );
   ok(res, 'approval submit');
-  sleep(2);
 }
 
 export function approvalDecide() {
@@ -142,7 +151,7 @@ export function approvalDecide() {
   // The seeded backlog (perf_seeded) is read as a whole; decisions only touch requests this run submitted.
   ok(get(me, '/approvals/inbox?limit=25', 'approvals inbox'), 'approvals inbox');
   const inbox = get(me, '/approvals/inbox?limit=25&resourceType=perf_item', 'approvals inbox');
-  if (!ok(inbox, 'approvals inbox')) return sleep(1);
+  if (!ok(inbox, 'approvals inbox')) return;
   const item = pick(inbox.json().items ?? []);
   if (item) {
     // 409/422: another approver decided first (rule "any"); still a correct answer under concurrency.
@@ -160,7 +169,6 @@ export function approvalDecide() {
     );
     check(res, { 'approval decide ok': (r) => r.status < 500 });
   }
-  sleep(1);
 }
 
 export function timer() {
@@ -175,10 +183,9 @@ export function timer() {
     'timer start',
   );
   ok(start, 'timer start');
-  sleep(2);
+  sleep(2); // a running timer for a moment: the arrival rate paces everything else
   ok(get(me, '/time/current', 'time current'), 'time current');
   ok(send('POST', me, '/time/stop', {}, 'timer stop'), 'timer stop');
-  sleep(1);
 }
 
 const REPORTS = ['projects_overview', 'task_throughput', 'time_by_period'];
@@ -187,7 +194,6 @@ export function reports() {
   const type = REPORTS[exec.vu.iterationInScenario % REPORTS.length];
   ok(get(me, `/reports/run?type=${type}`, 'report run'), 'report run');
   ok(get(me, '/dashboards/executive', 'executive dashboard'), 'executive dashboard');
-  sleep(2);
 }
 
 export function publishQueue() {
@@ -195,7 +201,6 @@ export function publishQueue() {
   ok(get(me, '/publishing/jobs', 'publishing jobs'), 'publishing jobs');
   ok(get(me, '/publishing/jobs?attention=true', 'publishing jobs'), 'publishing jobs');
   ok(get(me, '/publishing/schedules', 'publishing schedules'), 'publishing schedules');
-  sleep(2);
 }
 
 export function handleSummary(data) {

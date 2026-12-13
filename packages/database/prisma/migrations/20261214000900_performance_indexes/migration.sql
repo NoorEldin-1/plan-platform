@@ -17,9 +17,3 @@ CREATE INDEX "tasks_subtask_counts_idx" ON "tasks" ("organization_id", "parent_i
 -- column, which the primary key (organization_id, task_id, membership_id) did not serve, so the planner fell back to a
 -- parallel sequential scan of all assignments (~2,300 blocks, ~90 ms mean under load) on every task list.
 CREATE INDEX "task_assignees_task_idx" ON "task_assignees" ("task_id");
-
--- GET /projects/:id/activity: rows of the project are found by resource (existing index) OR by summary.projectId,
--- newest first. Without an index on the JSON path the planner walked the organization's whole audit log by date and
--- filtered (~54,000 rows removed per page, 175 ms mean). Prisma's parameters are inlined in the custom plan, so the
--- filter `summary #> '{projectId}' = '"<id>"'` matches this expression.
-CREATE INDEX "audit_logs_project_feed_idx" ON "audit_logs" ("organization_id", ("summary" #> '{projectId}'), "created_at" DESC, "id" DESC);

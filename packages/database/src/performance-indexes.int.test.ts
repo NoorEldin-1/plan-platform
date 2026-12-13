@@ -89,9 +89,6 @@ describe('migration 20261214000900_performance_indexes', () => {
       'USING btree (organization_id, parent_id, status) WHERE ((parent_id IS NOT NULL) AND (deleted_at IS NULL))',
     );
     expect(defs.task_assignees_task_idx).toContain('USING btree (task_id)');
-    expect(defs.audit_logs_project_feed_idx).toContain(
-      "USING btree (organization_id, ((summary #> '{projectId}'::text[])), created_at DESC, id DESC)",
-    );
   });
 
   it('serves the publishing queue order (GET /publishing/jobs) from its index under RLS', async () => {

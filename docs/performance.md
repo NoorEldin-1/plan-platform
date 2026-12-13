@@ -56,13 +56,21 @@ owner server. The run has these steps:
    `auto_explain`. Every statement slower than 100 ms is logged with its EXPLAIN ANALYZE and BUFFERS output.
 2. Migrate the database, run the dev seed, then load the performance dataset.
 3. Start the API and the worker from their production builds.
-4. Run k6 (`tests/load/main.js`) for 5 minutes. All scenarios run at the same time:
-   - browse lists: projects, tasks, filtered tasks, my tasks, activity and notifications (20 VUs);
-   - task updates with optimistic concurrency (8 VUs);
-   - approvals: submit (3 VUs) and inbox + decide (2 VUs);
-   - timer start, current and stop (5 VUs);
-   - reports and the executive dashboard (2 VUs);
-   - the publish queue (2 VUs).
+4. Run k6 (`tests/load/main.js`) for 5 minutes. All scenarios run at the same time, at fixed arrival rates
+   (iterations per second):
+   - browse lists: projects, tasks, filtered tasks, my tasks, activity and notifications (5/s, 30 requests/s);
+   - task updates with optimistic concurrency: detail + update (3/s);
+   - approvals: submit (1/s), inbox + decide (1/s);
+   - timer start, current and stop (0.5/s);
+   - reports and the executive dashboard (0.25/s);
+   - the publish queue (0.5/s).
+
+   **Load model.** The large org has 500 members. At peak, assume half of them are active and each makes about one
+   API call every 10 seconds: about 25 requests/s. The rates above give about 42 requests/s, 1.7 times that peak.
+   `PERF_RATE_FACTOR` scales every rate for stress runs. Each k6 VU is its own load-test identity, so VU pools are
+   fixed; if a pool is too small, k6 reports dropped iterations instead of silently applying less load. (The first
+   runs used 42 closed-loop VUs with 1 s think time, about 85 requests/s; on a shared 4-vCPU runner that saturated
+   the API's 10-connection pool, and even single-query endpoints queued for about 200 ms.)
 5. During the load, sample the queue age every second from three sources: the worker's
    `plan_queue_oldest_job_age_seconds` gauge, the oldest undelivered outbox event, and the oldest due publishing
    job.
@@ -88,7 +96,7 @@ security on the indexed tables is still forced, and that the planner can use eac
 RLS.
 
 Each index was chosen from the plans and `pg_stat_statements` of a full run (first evidence run: the dashboard and
-activity numbers below are under load, 42 VUs).
+activity numbers below were measured under the first, closed-loop load of 42 VUs).
 
 - **`publishing_jobs_org_updated_idx`** `(organization_id, updated_at DESC, id)` for `GET /publishing/jobs`. No
   existing index served the default order, so each request read and sorted all of the org's jobs (7.3 ms, 10,000
@@ -100,10 +108,16 @@ activity numbers below are under load, 42 VUs).
 - **`task_assignees_task_idx`** `(task_id)` for the assignees of a task page. Prisma loads the composite relation
   with one IN list per column; the primary key did not serve it and the planner chose a parallel sequential scan of
   all assignments (about 2,300 blocks, 90 ms mean under load).
-- **`audit_logs_project_feed_idx`** `(organization_id, (summary #> '{projectId}'), created_at DESC, id DESC)` for
-  `GET /projects/:id/activity`. Without it the planner walked the org's whole audit log by date and filtered (54,000
-  rows removed per page, 175 ms mean). Prisma's parameters are inlined in the custom plan, so the JSON filter
-  matches the expression.
+**Not an index: the project activity feed.** `GET /projects/:id/activity` finds rows by resource OR by
+`summary.projectId`, newest first. Without help the planner walks the org's whole audit log by date and filters (about
+54,000 rows removed per page, 75 to 175 ms mean under load, the largest single consumer of database time). An
+expression index on `summary #> '{projectId}'` is chosen by the planner for a superuser but **never under row-level
+security**: the jsonb operators are not leakproof, so PostgreSQL may not evaluate them below the tenant policy, and
+the index is unusable for `plan_app` (verified both ways). The fix that works under RLS is a stored generated `uuid`
+column derived from `summary.projectId` with a partial index `(organization_id, project_ref, created_at DESC, id
+DESC)`, and the activity query filtering on that column (uuid equality is leakproof). Verified locally as `plan_app`:
+BitmapOr of the two indexes, about 10 ms cold instead of a 54,000-row walk. It is a schema change on `audit_logs`
+plus an ActivityService change, so it is left for a decision (see Status).
 
 Existing coverage, confirmed by reading the code (the plans will be attached with the results):
 
