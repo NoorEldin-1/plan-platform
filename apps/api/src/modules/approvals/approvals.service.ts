@@ -609,6 +609,45 @@ export class ApprovalsService {
     }
   }
 
+  /**
+   * Takes one undecided approver out of a pending request's active step, INSIDE the caller's transaction (the
+   * resource module removed that person's access to the resource). The engine re-evaluates the step: it may be
+   * satisfied, become impossible, or be routed to the template's exception owner. No-op when the request is not
+   * pending or the member is not an undecided approver of its active step.
+   */
+  async withdrawApproverInTx(
+    tx: Tx,
+    actor: Actor,
+    requestId: string,
+    membershipId: string,
+    reason: string | null,
+  ): Promise<void> {
+    try {
+      const loaded = await loadRequest(tx, actor.organizationId, requestId, { lock: true });
+      if (!loaded || loaded.state.status !== 'pending' || loaded.state.currentStepIndex === null)
+        return;
+      const open = loaded.state.steps[loaded.state.currentStepIndex]?.approvers.some(
+        (a) =>
+          a.membershipId === membershipId &&
+          a.decision === null &&
+          a.status === 'pending' &&
+          a.source !== 'escalation',
+      );
+      if (!open) return;
+      const result = await this.engine(tx, actor).withdrawApprover(loaded.state, {
+        membershipId,
+        actorId: actor.membershipId,
+        reason,
+      });
+      await this.persist(tx, actor, loaded, result, actor.membershipId, {
+        operation: 'approval.approver.withdraw',
+        summary: { membershipId, reason },
+      });
+    } catch (e) {
+      throw this.mapEngineError(e);
+    }
+  }
+
   /** Supersedes a pending request (a newer revision replaces it). Runs in the caller's transaction. */
   private async supersede(
     tx: Tx,

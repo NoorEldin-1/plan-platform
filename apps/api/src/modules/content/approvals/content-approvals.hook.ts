@@ -266,6 +266,7 @@ export class ContentApprovalHook implements ContentHook {
       requestId: ctx.requestId,
       versionId,
       actorMembershipId,
+      reason: ctx.outcome === 'cancelled' || ctx.outcome === 'superseded' ? 'withdrawn' : 'decided',
     });
   }
 

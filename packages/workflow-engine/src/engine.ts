@@ -356,7 +356,8 @@ export class ApprovalEngine {
     const state = clone(current);
     const step = state.steps[state.currentStepIndex!]!;
     const approver = step.approvers.find((a) => a.membershipId === approverId);
-    if (!approver) {
+    // a withdrawn approver (closed without deciding) is no longer assigned
+    if (!approver || (approver.status === 'closed' && approver.decision === null)) {
       throw new EngineError(
         ENGINE_ERROR.NOT_ASSIGNED,
         'The approver is not assigned to the active step',
@@ -433,6 +434,90 @@ export class ApprovalEngine {
     } else {
       // Final rejection / change request closes everything still pending.
       this.close(state, outcome, reason, input.actorId, now, effects);
+    }
+    return { state, effects };
+  }
+
+  // -------------------------------------------------------------------------
+  // Withdrawing an approver from the open step (access to the resource was taken away)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Takes a still-undecided approver out of the ACTIVE step. The group rule is re-evaluated without them:
+   * the step may now be satisfied (approved), be impossible (the request is rejected), or have nobody left, in
+   * which case it is routed to the template's exception owner (and stays unroutable if there is none) exactly as
+   * at activation. No effect when the member is not an undecided approver of the active step.
+   */
+  async withdrawApprover(
+    current: RequestState,
+    input: { membershipId: string; actorId: string; reason?: string | null },
+  ): Promise<EngineResult> {
+    const now = this.clock();
+    const state = clone(current);
+    const effects: EngineEffect[] = [];
+    if (state.status !== 'pending' || state.currentStepIndex === null) return { state, effects };
+    const step = state.steps[state.currentStepIndex]!;
+    const approver = step.approvers.find(
+      (a) =>
+        a.membershipId === input.membershipId &&
+        a.decision === null &&
+        a.status === 'pending' &&
+        a.source !== 'escalation',
+    );
+    if (!approver) return { state, effects };
+    approver.status = 'closed';
+
+    const evaluation = evaluateGroup(step.rule, step.approvers);
+    const reason = input.reason?.trim() || null;
+    if (evaluation.total === 0) {
+      const submitter = await this.directory.getMember(state.submitterId);
+      const owners = (
+        await this.resolveOwner(
+          state.definition.exceptionOwner,
+          submitter,
+          state.definition.separationOfDuties,
+          state.data,
+        )
+      ).filter((id) => !step.approvers.some((a) => a.membershipId === id));
+      for (const id of owners)
+        step.approvers.push({
+          membershipId: id,
+          source: 'exception_owner',
+          status: 'pending',
+          decision: null,
+        });
+      step.exceptionRouted = true;
+      step.unroutable = owners.length === 0;
+      effects.push({
+        type: 'step_activated',
+        stepIndex: step.index,
+        approverIds: owners,
+        exceptionRouted: true,
+        unroutable: step.unroutable,
+      });
+      return { state, effects };
+    }
+    if (evaluation.outcome === 'pending') return { state, effects };
+
+    const ruleResult = { ...evaluation, decidedBy: 'group', withdrawn: input.membershipId };
+    step.status = evaluation.outcome;
+    step.ruleResult = ruleResult;
+    step.completedAt = now;
+    for (const a of step.approvers) if (a.decision === null) a.status = 'closed';
+    effects.push({
+      type: 'step_completed',
+      stepIndex: step.index,
+      outcome: evaluation.outcome,
+      ruleResult,
+    });
+    if (evaluation.outcome === 'approved') {
+      const submitter = await this.directory.getMember(state.submitterId);
+      await this.advance(state, step.index, submitter, effects, {
+        actorId: input.actorId,
+        reason,
+      });
+    } else {
+      this.close(state, evaluation.outcome, reason, input.actorId, now, effects);
     }
     return { state, effects };
   }

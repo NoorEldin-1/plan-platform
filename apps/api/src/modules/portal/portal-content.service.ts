@@ -192,6 +192,8 @@ export class PortalContentService {
       const snapshot = version.snapshot as unknown as ContentSnapshot;
       const my = decisionOf.get(row.requestId);
       const decided = DECIDED.has(row.request.status);
+      // a decided request is a record of THIS client's own decision, nothing else
+      if (decided && !my) continue;
       // revoked from the brand's recipients (or access ended): an open request is gone for this client
       if (!decided && !(stillNamed.get(post.brandId) ?? []).includes(actor.membershipId)) continue;
       const live =

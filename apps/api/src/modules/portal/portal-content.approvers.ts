@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '@plan/database';
+import type { Principal } from '@plan/permissions';
+import { ApprovalsService } from '../approvals/index.js';
+import type { Actor } from '../organizations/actor.js';
 import {
   explicitMembershipResolver,
   type ClientApproverResolver,
@@ -45,6 +48,8 @@ export async function activeClientMemberships(
  */
 @Injectable()
 export class PortalContentApprovers implements ClientApproverResolver {
+  constructor(private readonly approvals: ApprovalsService) {}
+
   async resolve(tx: Tx, ctx: Parameters<ClientApproverResolver['resolve']>[1]): Promise<string[]> {
     const [clients, staff] = await Promise.all([
       activeClientMemberships(tx, ctx.organizationId, ctx.recipientIds),
@@ -91,6 +96,34 @@ export class PortalContentApprovers implements ClientApproverResolver {
 
   /** A withdrawn or superseded request takes its version away from the clients. */
   async onRequestEnded(tx: Tx, ctx: ClientRequestEnded): Promise<void> {
+    if (ctx.reason === 'unshared') {
+      // staff took the version away: the clients also leave the open client step (the engine re-evaluates it)
+      const share = await tx.clientShare.findFirst({
+        where: {
+          organizationId: ctx.organizationId,
+          resourceType: CONTENT_SHARE_TYPE,
+          resourceId: ctx.versionId,
+          unsharedAt: null,
+        },
+        select: { id: true },
+      });
+      const recipients = share
+        ? await tx.clientShareRecipient.findMany({
+            where: { organizationId: ctx.organizationId, shareId: share.id },
+            select: { membershipId: true },
+          })
+        : [];
+      await this.close(tx, ctx.organizationId, ctx.versionId, ctx.actorMembershipId);
+      await this.withdraw(
+        tx,
+        ctx.organizationId,
+        ctx.versionId,
+        recipients.map((r) => r.membershipId),
+        ctx.actorMembershipId,
+        'Client access was removed',
+      );
+      return;
+    }
     await this.close(tx, ctx.organizationId, ctx.versionId, ctx.actorMembershipId);
   }
 
@@ -119,6 +152,14 @@ export class PortalContentApprovers implements ClientApproverResolver {
       const keep = recipients.filter((m) => named.has(m));
       if (keep.length === recipients.length) continue;
       await this.close(tx, ctx.organizationId, share.resource_id, ctx.actorMembershipId);
+      await this.withdraw(
+        tx,
+        ctx.organizationId,
+        share.resource_id,
+        recipients.filter((m) => !named.has(m)),
+        ctx.actorMembershipId,
+        'Client is no longer a recipient',
+      );
       if (keep.length === 0) continue;
       const created = await tx.clientShare.create({
         data: {
@@ -139,6 +180,49 @@ export class PortalContentApprovers implements ClientApproverResolver {
         })),
       });
     }
+  }
+
+  /** Removes clients from the open client step of the request about this version (through the engine). */
+  private async withdraw(
+    tx: Tx,
+    organizationId: string,
+    versionId: string,
+    membershipIds: readonly string[],
+    byMembershipId: string,
+    reason: string,
+  ): Promise<void> {
+    if (membershipIds.length === 0) return;
+    const requests = await tx.approvalRequest.findMany({
+      where: {
+        organizationId,
+        resourceType: 'content_post',
+        status: 'pending',
+        data: { path: ['versionId'], equals: versionId },
+      },
+      select: { id: true },
+    });
+    if (requests.length === 0) return;
+    const m = await tx.membership.findFirstOrThrow({
+      where: { id: byMembershipId, organizationId },
+      select: { userId: true },
+    });
+    const principal: Principal = {
+      userId: m.userId,
+      organizationId,
+      membershipId: byMembershipId,
+      status: 'active',
+      membershipType: 'internal',
+      grants: [],
+    };
+    const actor: Actor = {
+      userId: m.userId,
+      organizationId,
+      membershipId: byMembershipId,
+      principal,
+    };
+    for (const r of requests)
+      for (const id of membershipIds)
+        await this.approvals.withdrawApproverInTx(tx, actor, r.id, id, reason);
   }
 
   private async close(

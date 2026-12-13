@@ -260,9 +260,9 @@ describe('the share and the list', () => {
     expect(
       (await post({ decision: 'request_changes', resourceRevision: revision })).status,
       'a change request needs a comment',
-    ).toBe(400);
+    ).toBe(422);
     expect((await post({ decision: 'approve', resourceRevision: revision, extra: 1 })).status).toBe(
-      400,
+      422,
     );
     // nothing above decided anything
     expect((await portalList(w.clientA)).find((i) => i.requestId === requestId)!.canDecide).toBe(
@@ -589,6 +589,12 @@ describe('access ends, the version changes', () => {
     // the client that is still named keeps access
     expect((await w2.clientB.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
     expect((await clientDecide(w2.clientB, requestId, revision)).status).toBe(200);
+    // a removed client never sees the decided record of somebody else's decision (only own decisions are records)
+    expect((await portalList(w2.clientA)).find((i) => i.requestId === requestId)).toBeUndefined();
+    expect((await portalList(w2.clientB)).find((i) => i.requestId === requestId)).toMatchObject({
+      status: 'approved',
+      reviewable: false,
+    });
   });
 
   it('a staff member unshares the version (permission-gated, audited); the request stays open', async () => {
@@ -614,8 +620,28 @@ describe('access ends, the version changes', () => {
     expect((await kit.audit(w.orgId, 'content.client_share.remove')).length).toBeGreaterThanOrEqual(
       1,
     );
-    // nothing left to unshare once it is closed? the request is still open, so a repeat is idempotent
+    // a repeat is idempotent
     expect((await w.owner.api.delete(url)).status).toBe(204);
+    // the client left the client step through the engine: with nobody left it follows the template's exception
+    // owner (the organization owner), who can still complete the request
+    const req = await w.owner.api.get<{
+      steps: {
+        key: string;
+        approvers: { membershipId: string; source: string; status: string }[];
+      }[];
+    }>(`approvals/requests/${requestId}`);
+    const clientStep = req.body.steps.find((x) => x.key === 'client')!;
+    expect(clientStep.approvers.find((a) => a.membershipId === w.clientA.id)?.status).toBe(
+      'closed',
+    );
+    expect(clientStep.approvers.find((a) => a.source === 'exception_owner')?.membershipId).toBe(
+      w.owner.id,
+    );
+    const done = await decideStaff(w.owner.api, requestId, revision);
+    expect(done.status, done.text).toBe(200);
+    expect((await w.owner.api.get<PostDetailDto>(`content/posts/${post.id}`)).body.status).toBe(
+      'approved',
+    );
   });
 
   it('a suspended client account is refused before anything is read (403), and works again once reactivated', async () => {
@@ -629,19 +655,17 @@ describe('access ends, the version changes', () => {
     expect((await w.clientA.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
   });
 
-  it('a client who is given a staff role while a request is pending can no longer use the portal', async () => {
+  it('a client cannot be turned into staff through the API while a request is pending', async () => {
     const w3 = await buildWorld();
     const { requestId, revision } = await atClientStep(w3);
-    expect((await w3.clientA.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
     const grant = await w3.owner.api.post(`memberships/${w3.clientA.id}/grants`, {
       roleId: w3.employeeRoleId,
       scopeType: 'organization',
     });
-    expect(grant.status, grant.text).toBe(201);
-    const list = await w3.clientA.api.get('portal/content-approvals');
-    expect(list.status).toBe(403);
-    expect((list.body as { error: { code: string } }).error.code).toBe('STAFF_ONLY');
-    expect((await clientDecide(w3.clientA, requestId, revision)).status).toBe(403);
+    // the grants API refuses to mix a client account with staff roles, so the client stays a client
+    await expectErr(grant, 403, 'DELEGATION_DENIED');
+    expect((await w3.clientA.api.get(`portal/content-approvals/${requestId}`)).status).toBe(200);
+    expect((await clientDecide(w3.clientA, requestId, revision)).status).toBe(200);
   });
 
   it('an earlier request of an edited post cannot be decided even by a stale client revision (409/404)', async () => {
@@ -715,11 +739,15 @@ describe('tenant isolation', () => {
 describe('hardening', () => {
   it('a client whose client role was revoked is no valid recipient and gets no share', async () => {
     const w = await buildWorld();
-    const grants = await w.owner.api.get<{ id: string }[]>(`memberships/${w.clientB.id}/grants`);
-    for (const g of grants.body)
-      expect((await w.owner.api.delete(`memberships/${w.clientB.id}/grants/${g.id}`)).status).toBe(
-        204,
-      );
+    // fixture: the grants API refuses to touch a client account, so the revoked role is set up directly
+    await withSystem(
+      (tx) =>
+        tx.membershipRoleGrant.updateMany({
+          where: { membershipId: w.clientB.id },
+          data: { revokedAt: new Date() },
+        }),
+      { db: h.systemDb, context: { orgId: w.orgId } },
+    );
     const cur = await w.author.api.get<{ version: number }>(
       `content/brands/${w.brandId}/approval-settings`,
     );
