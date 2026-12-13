@@ -217,6 +217,7 @@ describe('401 / 400 / 403 / 404', () => {
     ['POST', `publishing/schedules/${uuid0}/cancel`],
     ['POST', `publishing/schedules/${uuid0}/reschedule`],
     ['GET', 'publishing/jobs'],
+    ['GET', 'publishing/analytics'],
     ['GET', `publishing/jobs/${uuid0}`],
     ['POST', `publishing/jobs/${uuid0}/cancel`],
     ['POST', `publishing/jobs/${uuid0}/retry`],
@@ -341,7 +342,11 @@ describe('scheduling the approved version', () => {
       timeZone: 'Africa/Cairo', // the brand zone by default
       localTime: '2027-07-01T09:30',
       testMode: true,
+      actions: { canReschedule: true, canCancel: true },
     });
+    // a viewer who may not schedule sees the same schedule with no actions
+    const viewer = await as('marketing_manager').get<ScheduleDto>(`publishing/schedules/${s.id}`);
+    expect(viewer.body.actions).toEqual({ canReschedule: false, canCancel: false });
     // Cairo observes summer time in July 2027 (+03:00)
     expect(s.utcOffset).toBe('+03:00');
     expect(s.scheduledAt).toBe('2027-07-01T06:30:00.000Z');
@@ -1067,5 +1072,214 @@ describe('tenant isolation', () => {
         { db: h.db },
       ),
     ).rejects.toThrow(/final/);
+  });
+});
+
+// ---- analytics (3.7b): grouped in SQL, paged by group, no silent cap ----------------------------------------------
+
+interface AnalyticsBody {
+  groupBy: string;
+  total: number;
+  items: {
+    key: string;
+    label: string | null;
+    published: number;
+    failed: number;
+    metricsLinkPending: number;
+    lastPublishedAt: string | null;
+    metrics: Record<string, number>;
+  }[];
+}
+
+describe('analytics grouping', () => {
+  /** A post whose `n` jobs are published with provider ids and readings (fixtures: the worker does this in prod). */
+  async function publishedPost(n: number, campaignId?: string) {
+    const { brandId, accounts, post } = await approvedPost(n);
+    const s = await schedule(post);
+    if (campaignId) {
+      await withSystem(
+        (tx) =>
+          tx.contentPost.update({
+            where: { organizationId_id: { organizationId: A(), id: post.id } },
+            data: { campaignId },
+          }),
+        { db: h.systemDb, context: { orgId: A() } },
+      );
+    }
+    const readings: Prisma.SocialMetricCreateManyInput[] = [];
+    for (const [i, j] of s.jobs.entries()) {
+      await forceJob(j.id, {
+        status: 'published',
+        publishedAt: new Date(Date.UTC(2026, 11, 1, 10, i)),
+        providerPostId: `pp-${j.id}`,
+        runAt: null,
+      });
+      // an old and a newer reading: only the newer one counts
+      for (const [day, likes] of [
+        [1, 1],
+        [2, 10],
+      ] as const) {
+        readings.push({
+          organizationId: A(),
+          socialAccountId: j.socialAccountId,
+          provider: 'mock',
+          providerPostId: `pp-${j.id}`,
+          metric: 'likes',
+          value: likes,
+          snapshotAt: new Date(Date.UTC(2026, 11, day, 12)),
+        });
+      }
+    }
+    await withSystem((tx) => tx.socialMetric.createMany({ data: readings }), {
+      db: h.systemDb,
+      context: { orgId: A() },
+    });
+    return { brandId, accounts, post, jobs: s.jobs };
+  }
+
+  it('groups by platform, brand, campaign, content item and account over more rows than a page', async () => {
+    const campaign = await withSystem(
+      async (tx) => {
+        const brandId = await mkBrand();
+        return tx.campaign.create({
+          data: {
+            organizationId: A(),
+            brandId,
+            name: `Camp ${uniq()}`,
+            startDate: new Date('2026-12-01'),
+            endDate: new Date('2026-12-31'),
+            ownerMembershipId: h.fx.orgA.memberships.owner.id,
+            createdByMembershipId: h.fx.orgA.memberships.owner.id,
+          },
+        });
+      },
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    const a = await publishedPost(20, campaign.id);
+    const failedPost = await approvedPost(1);
+    const fs = await schedule(failedPost.post);
+    await failJob(fs.jobs[0] as JobDto, 'invalid_content');
+
+    const byAccount = async (offset: number) =>
+      (
+        await mm().get<AnalyticsBody>(
+          `publishing/analytics?groupBy=account&brandId=${a.brandId}&limit=8&offset=${offset}`,
+        )
+      ).body;
+    const pages = [await byAccount(0), await byAccount(8), await byAccount(16)];
+    expect(pages.map((p) => p.items.length)).toEqual([8, 8, 4]);
+    expect(pages.every((p) => p.total === 20)).toBe(true);
+    const keys = pages.flatMap((p) => p.items.map((i) => i.key));
+    expect(new Set(keys).size).toBe(20);
+    expect(new Set(keys)).toEqual(new Set(a.accounts));
+    // a page past the last group is empty but the total is still right
+    const past = await byAccount(40);
+    expect(past.items).toEqual([]);
+    expect(past.total).toBe(20);
+    for (const i of pages.flatMap((p) => p.items)) {
+      expect(i).toMatchObject({
+        published: 1,
+        failed: 0,
+        metricsLinkPending: 0,
+        label: 'Mock account',
+      });
+      expect(i.metrics).toEqual({ likes: 10 });
+    }
+
+    const brand = (
+      await mm().get<AnalyticsBody>(`publishing/analytics?groupBy=brand&brandId=${a.brandId}`)
+    ).body;
+    expect(brand.items).toHaveLength(1);
+    expect(brand.items[0]).toMatchObject({
+      key: a.brandId,
+      published: 20,
+      failed: 0,
+      metrics: { likes: 200 },
+    });
+    expect(brand.items[0]?.label).toMatch(/^Pub brand /);
+
+    const camp = (
+      await mm().get<AnalyticsBody>(
+        `publishing/analytics?groupBy=campaign&campaignId=${campaign.id}`,
+      )
+    ).body;
+    expect(camp.items).toEqual([
+      expect.objectContaining({
+        key: campaign.id,
+        label: campaign.name,
+        published: 20,
+        metrics: { likes: 200 },
+      }),
+    ]);
+
+    const content = (
+      await mm().get<AnalyticsBody>(`publishing/analytics?groupBy=content&brandId=${a.brandId}`)
+    ).body;
+    expect(content.items).toEqual([
+      expect.objectContaining({
+        key: a.post.id,
+        label: a.post.title,
+        published: 20,
+        metrics: { likes: 200 },
+      }),
+    ]);
+
+    const platform = (
+      await mm().get<AnalyticsBody>('publishing/analytics?groupBy=platform&provider=mock')
+    ).body;
+    expect(platform.items).toHaveLength(1);
+    expect(platform.items[0]).toMatchObject({ key: 'mock', label: 'mock' });
+    expect(platform.items[0]!.published).toBeGreaterThanOrEqual(20);
+    expect(platform.items[0]!.failed).toBeGreaterThanOrEqual(1);
+
+    // failed jobs are counted but have no readings
+    const failedGroup = (
+      await mm().get<AnalyticsBody>(
+        `publishing/analytics?groupBy=brand&brandId=${failedPost.brandId}`,
+      )
+    ).body;
+    expect(failedGroup.items[0]).toMatchObject({ published: 0, failed: 1, metrics: {} });
+  });
+
+  it('a published job without a provider post id counts as metrics link pending and has no metrics', async () => {
+    const { brandId, post } = await approvedPost(1);
+    const s = await schedule(post);
+    await forceJob((s.jobs[0] as JobDto).id, {
+      status: 'published',
+      publishedAt: new Date(),
+      lastErrorCode: 'metrics_link_pending',
+      runAt: null,
+    });
+    const r = (
+      await mm().get<AnalyticsBody>(`publishing/analytics?groupBy=brand&brandId=${brandId}`)
+    ).body;
+    expect(r.items[0]).toMatchObject({ published: 1, metricsLinkPending: 1, metrics: {} });
+  });
+
+  it('hides brands the viewer cannot see, other organizations, and refuses bad queries', async () => {
+    const { brandId, post } = await approvedPost(1);
+    const s = await schedule(post);
+    await forceJob((s.jobs[0] as JobDto).id, {
+      status: 'published',
+      publishedAt: new Date(),
+      providerPostId: 'hid-1',
+      runAt: null,
+    });
+    const c = as('creator_designer');
+    const hidden = await c.get<AnalyticsBody>(
+      `publishing/analytics?groupBy=brand&brandId=${brandId}`,
+    );
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.items).toEqual([]);
+    const other = await as('publisher', h.fx.orgB).get<AnalyticsBody>(
+      'publishing/analytics?groupBy=brand&limit=100',
+    );
+    expect(other.body.items.map((i) => i.key)).not.toContain(brandId);
+    await expectErr(await pub().get('publishing/analytics?groupBy=nope'), 422, 'VALIDATION_FAILED');
+    await expectErr(await pub().get('publishing/analytics?limit=0'), 422, 'VALIDATION_FAILED');
+    await expectErr(await pub().get('publishing/analytics?limit=101'), 422, 'VALIDATION_FAILED');
+    await expectErr(await pub().get('publishing/analytics?brandId=nope'), 422, 'VALIDATION_FAILED');
+    await expectErr(await pub().get('publishing/analytics?bogus=1'), 422, 'VALIDATION_FAILED');
+    expectForbidden(await as('employee').get('publishing/analytics'));
   });
 });

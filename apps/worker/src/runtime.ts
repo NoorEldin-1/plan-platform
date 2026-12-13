@@ -30,6 +30,7 @@ import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
+  MetricsPuller,
   PublishingRunner,
   loadPublishingConfig,
   type PublishingConfig,
@@ -52,6 +53,8 @@ export interface WorkerRuntime {
   readonly reportSchedules: ReportSchedulesJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
   readonly publishing: PublishingRunner | undefined;
+  /** Pulls provider metrics for published posts; present with publishing. */
+  readonly metrics: MetricsPuller | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
@@ -202,6 +205,9 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         ...(deps.files ? { objectStore: deps.files.store } : {}),
       })
     : undefined;
+  const metrics = deps.publishing
+    ? new MetricsPuller({ db, logger, config: deps.publishing })
+    : undefined;
   if (!publishing) {
     logger.warn(
       'social publishing is not configured (no SOCIAL_TOKEN_ENCRYPTION_KEYS): scheduled posts are not sent',
@@ -234,6 +240,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers.start();
     reportSchedules.start();
     publishing?.start();
+    metrics?.start();
   }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
@@ -275,6 +282,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers,
     reportSchedules,
     publishing,
+    metrics,
     registry,
     checks,
     sampleMetrics: () =>
@@ -299,6 +307,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('approval-timers', () => approvalTimers.stop());
         await step('report-schedules', () => reportSchedules.stop());
         if (publishing) await step('publishing', () => publishing.stop());
+        if (metrics) await step('metrics', () => metrics.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');

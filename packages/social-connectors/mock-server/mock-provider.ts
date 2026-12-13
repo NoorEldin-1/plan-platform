@@ -23,6 +23,8 @@ export interface MockProviderState {
   requests: Record<string, number>;
   revokedAccounts: string[];
   refreshGrants: number;
+  /** Metrics requests received (test-only visibility). */
+  metricsRequests: number;
 }
 
 interface Post {
@@ -44,6 +46,13 @@ export interface MockProvider {
   setAccessTokenTtlSeconds(seconds: number): void;
   /** Delays every token endpoint answer (simulates a slow provider). */
   setTokenDelayMs(ms: number): void;
+  /**
+   * Values the metrics endpoint reports for every completed post (test-only). Defaults: 100 impressions, 10 likes.
+   * The endpoint reports the posts the account really created; an account without any keeps the legacy fixed pages.
+   */
+  setMetricValues(values: { impressions?: number; likes?: number }): void;
+  /** The next metrics requests answer with these outcomes (`rate_limit` = 429 + Retry-After, `transient` = 503). */
+  scriptMetrics(outcomes: ('rate_limit' | 'transient')[]): void;
   reset(): void;
 }
 
@@ -66,9 +75,12 @@ export async function startMockProvider(
   const jobs = new Map<string, string>(); // job id -> key
   let queue: PublishScenario[] = [];
   const accountQueues = new Map<string, PublishScenario[]>();
+  let metricQueue: ('rate_limit' | 'transient')[] = [];
+  let metricValues = { impressions: 100, likes: 10 };
   let ttl = 3600;
   let tokenDelayMs = 0;
   let refreshGrants = 0;
+  let metricsRequests = 0;
   let creations: Record<string, number> = {};
   let requests: Record<string, number> = {};
 
@@ -145,6 +157,25 @@ export async function startMockProvider(
       );
     }
     return { items, next_cursor: cursor < 2 ? String(cursor + 1) : null };
+  };
+
+  /** Metrics of the posts this account really created (completed ones), one page. */
+  const postMetrics = (account: string): Record<string, unknown> | undefined => {
+    const mine = [...posts.values()].filter((p) => p.account === account && p.done);
+    if (mine.length === 0) return undefined;
+    const collectedAt = new Date().toISOString();
+    return {
+      items: mine.flatMap((p) => [
+        {
+          providerPostId: p.id,
+          metric: 'impressions',
+          value: metricValues.impressions,
+          collectedAt,
+        },
+        { providerPostId: p.id, metric: 'likes', value: metricValues.likes, collectedAt },
+      ]),
+      next_cursor: null,
+    };
   };
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -230,6 +261,19 @@ export async function startMockProvider(
         else queue = list;
         return json(res, 200, { queued: list.length });
       }
+      if (path === '/__control/metrics') {
+        metricValues = {
+          impressions: Number(b.impressions ?? metricValues.impressions),
+          likes: Number(b.likes ?? metricValues.likes),
+        };
+        return json(res, 200, metricValues);
+      }
+      if (path === '/__control/metrics_script') {
+        metricQueue = [
+          ...((b as unknown as { outcomes?: ('rate_limit' | 'transient')[] }).outcomes ?? []),
+        ];
+        return json(res, 200, { queued: metricQueue.length });
+      }
       if (path === '/__control/revoke') {
         revoked.add(String(b.account));
         return json(res, 200, {});
@@ -254,7 +298,8 @@ export async function startMockProvider(
         id: account,
         name: `Mock ${account}`,
         handle: `@${account}`,
-        type: 'test',
+        // the login hint `unverified-metrics-*` makes an account whose metrics capability is not verified
+        type: account.startsWith('unverified-metrics-') ? 'metrics_unverified' : 'test',
       });
     }
 
@@ -318,6 +363,16 @@ export async function startMockProvider(
     }
 
     if (method === 'GET' && (path === '/v1/metrics' || path === '/v1/inbox')) {
+      if (path === '/v1/metrics') {
+        metricsRequests += 1;
+        const next = metricQueue.shift();
+        if (next === 'rate_limit') {
+          return json(res, 429, { error: 'rate_limited' }, { 'retry-after': '90' });
+        }
+        if (next === 'transient') return json(res, 503, { error: 'temporarily_unavailable' });
+        const real = postMetrics(account);
+        if (real) return json(res, 200, real);
+      }
       const cursor = Number(url.searchParams.get('cursor') ?? '0');
       return json(
         res,
@@ -335,6 +390,7 @@ export async function startMockProvider(
       requests: { ...requests },
       revokedAccounts: [...revoked],
       refreshGrants,
+      metricsRequests,
     };
   }
   function reset(): void {
@@ -347,8 +403,11 @@ export async function startMockProvider(
     jobs.clear();
     queue = [];
     accountQueues.clear();
+    metricQueue = [];
+    metricValues = { impressions: 100, likes: 10 };
     ttl = 3600;
     tokenDelayMs = 0;
+    metricsRequests = 0;
     refreshGrants = 0;
     creations = {};
     requests = {};
@@ -376,6 +435,12 @@ export async function startMockProvider(
     },
     revokeAccount: (a) => {
       revoked.add(a);
+    },
+    setMetricValues: (v) => {
+      metricValues = { ...metricValues, ...v };
+    },
+    scriptMetrics: (o) => {
+      metricQueue = [...o];
     },
     setTokenDelayMs: (ms) => {
       tokenDelayMs = ms;

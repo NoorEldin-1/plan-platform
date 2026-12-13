@@ -206,6 +206,15 @@ const MOCK: ProviderCapabilities = {
   testMode: true,
   accountTypes: [
     entry('test', ['text', 'image', 'video'], {}, limits(5000, 10, {}, true), 'verified'),
+    // An account whose metrics are not verified (the mock login hint `unverified-metrics-*`): everything works except
+    // collecting metrics, so the not-verified path of the metrics pull can be driven through the real connect flow.
+    entry(
+      'metrics_unverified',
+      ['text'],
+      { analytics: 'not_verified' },
+      limits(5000, 10, {}, true),
+      'verified',
+    ),
   ],
 };
 

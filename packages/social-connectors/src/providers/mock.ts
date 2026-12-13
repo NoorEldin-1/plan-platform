@@ -157,7 +157,7 @@ export class MockProviderAdapter implements ProviderAdapter {
 
   validate(accountType: string, scopes: readonly string[], req: PublishRequest): ValidationResult {
     const issues: ValidationIssue[] = [];
-    if (accountType !== 'test')
+    if (accountType !== 'test' && accountType !== 'metrics_unverified')
       issues.push({ code: 'account_type_unsupported', message: 'Unsupported account type' });
     if (!scopes.includes('publish'))
       issues.push({ code: 'scope_missing', message: 'The publish scope was not granted' });

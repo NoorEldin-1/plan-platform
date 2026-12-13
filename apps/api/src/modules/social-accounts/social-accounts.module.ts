@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BrandsModule } from '../brands/index.js';
 import { SOCIAL_RUNTIME, loadSocialRuntime } from './social-accounts.config.js';
 import { SocialAccountsController } from './social-accounts.controller.js';
 import { SocialAccountsService } from './social-accounts.service.js';
@@ -9,6 +10,7 @@ import { SocialPublishService } from './social-publish.service.js';
  * (global guards). Exports the services the publishing jobs build on.
  */
 @Module({
+  imports: [BrandsModule],
   controllers: [SocialAccountsController],
   providers: [
     { provide: SOCIAL_RUNTIME, useFactory: () => loadSocialRuntime() },

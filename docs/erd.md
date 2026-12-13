@@ -953,6 +953,30 @@ erDiagram
     text owner
     timestamptz lease_until
   }
+  social_metrics {
+    uuid id PK
+    uuid organization_id
+    uuid social_account_id
+    text provider
+    text provider_post_id
+    text metric
+    float value
+    timestamptz snapshot_at
+    timestamptz window_start "nullable"
+    timestamptz window_end "nullable"
+    text provider_event_id "nullable"
+    timestamptz created_at
+  }
+  social_metric_pulls {
+    uuid organization_id
+    uuid social_account_id
+    timestamptz last_attempt_at
+    timestamptz next_pull_at
+    text last_status
+    text last_error_code "nullable"
+    int consecutive_failures
+    int readings_stored
+  }
 ```
 
 ## Goals and knowledge base (3.13)

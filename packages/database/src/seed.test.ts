@@ -8,9 +8,12 @@ describe('seed data', () => {
       'capacitya@orga.test',
       'journeya@orga.test',
       'leada@orga.test',
+      'marketinga@orga.test',
       'membera@orga.test',
       'ownera@orga.test',
       'ownerb@orgb.test',
+      'publishera@orga.test',
+      'qaa@orga.test',
       'reviewera@orga.test',
     ]);
   });

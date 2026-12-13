@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JOB_STATUSES } from '@plan/social-connectors';
+import { JOB_STATUSES, PROVIDER_IDS } from '@plan/social-connectors';
 import { normalizeTimeZone } from '../brands/brands.schemas.js';
 
 const id = z.guid().transform((s) => s.toLowerCase());
@@ -105,3 +105,18 @@ export const scheduleListQuery = z
     path: ['to'],
   });
 export type ScheduleListQuery = z.output<typeof scheduleListQuery>;
+
+export const ANALYTICS_GROUPS = ['content', 'platform', 'brand', 'campaign', 'account'] as const;
+/**
+ * Results grouped (spec "Measure": by content item, platform, brand and campaign; plus by account). Aggregated in
+ * SQL over every published and failed job, then paged by group, so there is no silent cap.
+ */
+export const analyticsQuery = z.strictObject({
+  groupBy: z.enum(ANALYTICS_GROUPS).default('platform'),
+  brandId: id.optional(),
+  provider: z.enum(PROVIDER_IDS).optional(),
+  campaignId: id.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+export type AnalyticsQuery = z.output<typeof analyticsQuery>;
