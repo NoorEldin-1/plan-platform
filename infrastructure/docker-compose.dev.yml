@@ -245,6 +245,22 @@ services:
     volumes:
       - plan_ollamadata:/root/.ollama
 
+  # Task 4.5 (optional): Meilisearch for tenant-scoped search at scale. `docker compose --profile meilisearch up -d meilisearch`,
+  # then set MEILISEARCH_URL=http://localhost:7700 and MEILISEARCH_API_KEY=dev-meili-master-key for the API and worker and
+  # turn the `search.meilisearch` flag on per tenant. DEV-ONLY key.
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    profiles: ['meilisearch']
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:-dev-meili-master-key}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - '127.0.0.1:${MEILISEARCH_PORT:-7700}:7700'
+    volumes:
+      - plan_meilidata:/meili_data
+
 volumes:
   plan_pgdata:
   plan_valkeydata:
@@ -252,3 +268,4 @@ volumes:
   plan_seaweeddata:
   plan_clamavdata:
   plan_ollamadata:
+  plan_meilidata:

@@ -130,7 +130,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Task 4.5: the optional search backend; the search adapter contract and reindex suites run against it.
+      meilisearch:
+        image: getmeili/meilisearch:v1.12
+        env:
+          MEILI_MASTER_KEY: ci-meili-master-key-0123456789
+          MEILI_ENV: development
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
     env:
+      MEILISEARCH_URL: http://localhost:7700
+      MEILISEARCH_API_KEY: ci-meili-master-key-0123456789
       DATABASE_URL: postgresql://plan_app:plan_app_dev@localhost:5432/plan
       DATABASE_MIGRATION_URL: postgresql://plan_migrator:plan_migrator_dev@localhost:5432/plan
       WORKER_DATABASE_URL: postgresql://plan_worker:plan_worker_dev@localhost:5432/plan

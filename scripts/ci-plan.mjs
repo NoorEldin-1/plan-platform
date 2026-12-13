@@ -15,7 +15,7 @@ export const JOBS = {
   worker: { name: 'worker', cmd: 'pnpm exec turbo run test:int --filter=@plan/worker' },
   packages: {
     name: 'packages',
-    cmd: 'pnpm exec turbo run test:int --filter=@plan/notifications --filter=@plan/storage --filter=@plan/testing',
+    cmd: 'pnpm exec turbo run test:int --filter=@plan/notifications --filter=@plan/storage --filter=@plan/search --filter=@plan/testing',
   },
   acceptance: { name: 'acceptance', cmd: 'pnpm test:acceptance' },
 };
