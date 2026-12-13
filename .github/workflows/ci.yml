@@ -171,7 +171,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-key: build
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: next-cache
         with:
           path: apps/web/.next-*/cache
@@ -189,7 +189,7 @@ jobs:
           name: openapi-generated
           retention-days: 2
           path: docs/api/openapi.json
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always() && steps.next-cache.outputs.cache-hit != 'true'
         with:
           path: apps/web/.next-*/cache
@@ -233,7 +233,7 @@ jobs:
       - name: Resolve versions for cache keys
         id: ver
         run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: pw-cache
         with:
           path: ~/.cache/ms-playwright
@@ -245,7 +245,7 @@ jobs:
           else
             pnpm exec playwright install --with-deps chromium
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always() && steps.pw-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.cache/ms-playwright
@@ -254,7 +254,7 @@ jobs:
       - name: Week number (refreshes the images that use a moving tag)
         id: week
         run: echo "w=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: img-cache
         with:
           path: ~/docker-images.tar
@@ -267,7 +267,7 @@ jobs:
             docker compose -f infrastructure/docker-compose.dev.yml pull
             docker save -o ~/docker-images.tar $(docker compose -f infrastructure/docker-compose.dev.yml config --images | sort -u)
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always() && steps.img-cache.outputs.cache-hit != 'true'
         with:
           path: ~/docker-images.tar
@@ -474,7 +474,7 @@ jobs:
       - name: Resolve versions for cache keys
         id: ver
         run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: pw-cache
         with:
           path: ~/.cache/ms-playwright
