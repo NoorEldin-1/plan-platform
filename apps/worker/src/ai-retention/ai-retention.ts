@@ -31,7 +31,8 @@ const DAY_MS = 86_400_000;
 /**
  * AI retention (task 4.3): removes stored prompts and outputs once they are older than the tenant's
  * `ai_policies.retention_days` (default 30; the ledger metadata and the audit rows are kept), and closes usage
- * reservations abandoned by a crashed process so they stop counting against the budget.
+ * reservations abandoned by a crashed process (closed as `abandoned`; they keep counting their reserved
+ * estimate against the budget, since the provider may have answered).
  *
  * Discovery (`plan_ai_retention_due`) is a read-only cross-tenant scan returning organization ids only; each tenant is
  * then handled in its own transaction under RLS with column-level privileges (the worker can null the content but
