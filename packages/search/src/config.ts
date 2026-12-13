@@ -2,7 +2,10 @@ import { SearchConfigError } from './types.js';
 
 export interface MeilisearchConfig {
   url: string;
+  /** Admin key (index writes): the worker. */
   apiKey: string | undefined;
+  /** Search-only key for the API (falls back to the admin key when unset). */
+  searchKey: string | undefined;
 }
 
 /**
@@ -25,5 +28,6 @@ export function loadMeilisearchConfig(
   const apiKey = env.MEILISEARCH_API_KEY?.trim() || undefined;
   if (env.NODE_ENV === 'production' && !apiKey)
     throw new SearchConfigError('MEILISEARCH_API_KEY is required in production');
-  return { url: url.toString().replace(/\/+$/, ''), apiKey };
+  const searchKey = env.MEILISEARCH_SEARCH_KEY?.trim() || undefined;
+  return { url: url.toString().replace(/\/+$/, ''), apiKey, searchKey };
 }

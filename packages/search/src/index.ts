@@ -1,7 +1,13 @@
 export const packageName = '@plan/search' as const;
 
 export { loadMeilisearchConfig, type MeilisearchConfig } from './config.js';
-export { MeilisearchAdapter, MeilisearchError, buildFilter, indexUid } from './meilisearch.js';
+export {
+  MeilisearchAdapter,
+  MeilisearchError,
+  buildFilter,
+  indexUid,
+  readyUid,
+} from './meilisearch.js';
 export type { MeilisearchOptions } from './meilisearch.js';
 export { PostgresSearchAdapter, type SqlRunner } from './postgres.js';
 export {

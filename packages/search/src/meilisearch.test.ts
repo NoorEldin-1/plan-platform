@@ -212,7 +212,15 @@ describe('loadMeilisearchConfig', () => {
     expect(loadMeilisearchConfig({ MEILISEARCH_URL: 'http://localhost:7700/' })).toEqual({
       url: 'http://localhost:7700',
       apiKey: undefined,
+      searchKey: undefined,
     });
+    expect(
+      loadMeilisearchConfig({
+        MEILISEARCH_URL: 'http://m',
+        MEILISEARCH_SEARCH_KEY: 's',
+        MEILISEARCH_API_KEY: 'a',
+      }),
+    ).toMatchObject({ apiKey: 'a', searchKey: 's' });
     expect(() => loadMeilisearchConfig({ MEILISEARCH_URL: 'ftp://x' })).toThrow();
     expect(() => loadMeilisearchConfig({ MEILISEARCH_URL: 'not a url' })).toThrow();
     expect(() =>

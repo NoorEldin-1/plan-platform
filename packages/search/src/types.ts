@@ -49,6 +49,13 @@ export interface SearchHit {
 
 export interface SearchAdapter {
   readonly name: 'postgres' | 'meilisearch';
+  /**
+   * Per-tenant "ready" marker: true only after a COMPLETE build succeeded. Callers must answer from this adapter only
+   * while it is ready (the API uses PostgreSQL otherwise) and builders resume the full build while it is not.
+   */
+  isReady(organizationId: string): Promise<boolean>;
+  markReady(organizationId: string): Promise<void>;
+  markNotReady(organizationId: string): Promise<void>;
   /** Creates the tenant's index when missing; `created` tells the worker a backfill is due. */
   ensureIndex(organizationId: string): Promise<{ created: boolean }>;
   /** Idempotent upsert by id. */

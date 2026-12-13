@@ -38,6 +38,9 @@ const PAGE = 1000;
 export const indexUid = (organizationId: string): string =>
   `kb_${assertUuid(organizationId, 'organizationId').replaceAll('-', '')}`;
 
+/** The marker index: it exists only while the tenant's main index is completely built. */
+export const readyUid = (organizationId: string): string => `${indexUid(organizationId)}_ready`;
+
 /** Meilisearch filter string literal; only UUIDs / fixed enums ever reach it. */
 const lit = (v: string): string => `"${v}"`;
 
@@ -169,6 +172,39 @@ export class MeilisearchAdapter implements SearchAdapter {
       if (Date.now() > deadline)
         throw new MeilisearchError(`Meilisearch task ${task.taskUid} timed out`, 504, null);
       await new Promise((r) => setTimeout(r, this.pollMs));
+    }
+  }
+
+  async isReady(organizationId: string): Promise<boolean> {
+    try {
+      // A search (not an index read): works with a search-only API key.
+      await this.call('POST', `/indexes/${readyUid(organizationId)}/search`, { q: '', limit: 0 });
+      return true;
+    } catch (e) {
+      if (e instanceof SearchIndexMissingError) return false;
+      throw e;
+    }
+  }
+
+  async markReady(organizationId: string): Promise<void> {
+    if (await this.isReady(organizationId)) return;
+    await this.finish(
+      await this.call<{ taskUid: number }>('POST', '/indexes', {
+        uid: readyUid(organizationId),
+        primaryKey: 'id',
+      }),
+      true,
+    );
+  }
+
+  async markNotReady(organizationId: string): Promise<void> {
+    try {
+      await this.finish(
+        await this.call<{ taskUid: number }>('DELETE', `/indexes/${readyUid(organizationId)}`),
+        true,
+      );
+    } catch (e) {
+      if (!(e instanceof SearchIndexMissingError)) throw e;
     }
   }
 

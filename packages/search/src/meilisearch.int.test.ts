@@ -64,4 +64,19 @@ describe('Meilisearch reconcile', () => {
     const hits = await a.query({ organizationId: org, visibility: vis, q: 'dugong', limit: 10 });
     expect(hits.map((h) => h.id)).toEqual([keep.id]);
   });
+
+  it('keeps a per-tenant ready marker: absent until marked, idempotent, removable', async () => {
+    const a = adapter();
+    const org = randomUUID();
+    expect(await a.isReady(org)).toBe(false);
+    await a.ensureIndex(org);
+    expect(await a.isReady(org)).toBe(false);
+    await a.markReady(org);
+    await a.markReady(org);
+    expect(await a.isReady(org)).toBe(true);
+    expect(await a.isReady(randomUUID())).toBe(false);
+    await a.markNotReady(org);
+    await a.markNotReady(org);
+    expect(await a.isReady(org)).toBe(false);
+  });
 });

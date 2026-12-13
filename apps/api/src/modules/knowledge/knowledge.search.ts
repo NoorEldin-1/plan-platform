@@ -34,7 +34,8 @@ export class KnowledgeSearchBackend {
   async candidates(tx: Tx, args: SearchQueryArgs, useMeili: boolean): Promise<SearchHit[]> {
     if (useMeili && this.meili) {
       try {
-        return await this.meili.query(args);
+        // Until the tenant's complete build succeeded (marker), PostgreSQL answers instead of a partial index.
+        if (await this.meili.isReady(args.organizationId)) return await this.meili.query(args);
       } catch (error) {
         // Index not built yet, or Meilisearch unreachable: search keeps working on Postgres.
         this.log.warn(`Meilisearch unavailable, using PostgreSQL: ${String(error)}`);

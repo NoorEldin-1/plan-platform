@@ -27,6 +27,11 @@ export class PostgresSearchAdapter implements SearchAdapter {
   readonly name = 'postgres' as const;
   constructor(private readonly run: SqlRunner) {}
 
+  async isReady(): Promise<boolean> {
+    return true;
+  }
+  async markReady(): Promise<void> {}
+  async markNotReady(): Promise<void> {}
   async ensureIndex(): Promise<{ created: boolean }> {
     return { created: false };
   }

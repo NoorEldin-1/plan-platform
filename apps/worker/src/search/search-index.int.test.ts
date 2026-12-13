@@ -57,14 +57,19 @@ const putDoc = (orgId: string, authorMembershipId: string, title: string) =>
     { db: h.systemDb, context: { orgId } },
   );
 
-const event = (orgId: string, eventType: string, resourceId: string | null): OutboxRecord => ({
+const event = (
+  orgId: string,
+  eventType: string,
+  resourceId: string | null,
+  payload: unknown = {},
+): OutboxRecord => ({
   id: randomUUID(),
   organizationId: orgId,
   eventType,
   resourceId,
   revision: 1,
   schemaVersion: 1,
-  payload: {},
+  payload,
   correlationId: null,
   attempts: 1,
   createdAt: new Date(),
@@ -77,6 +82,7 @@ const handler = () =>
     flags: createWorkerFeatureFlags(h.workerDb, {}),
   });
 
+const FLAG_ON = { changes: { 'search.meilisearch': { from: false, to: true } } };
 const vis: SearchVisibility = { membershipId: randomUUID(), read: 'all', manage: 'all' };
 const found = async (orgId: string, q: string) =>
   (await adapter.query({ organizationId: orgId, visibility: vis, q, limit: 20 }))
@@ -167,9 +173,62 @@ describe('search index handler', () => {
     const one = await putDoc(orgId, membershipId, 'Backfill okapi one');
     const two = await putDoc(orgId, membershipId, 'Backfill okapi two');
     // Flag still off: the flag event is ignored.
-    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null));
+    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null, FLAG_ON));
     await flagsOn(orgId);
-    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null));
+    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null, FLAG_ON));
     expect(await found(orgId, 'okapi')).toEqual([one.id, two.id].sort());
+  });
+
+  it('stays not ready until a full build succeeded, resumes a failed backfill, and tolerates concurrent builds', async () => {
+    const { orgId, membershipId } = await orgWithAuthor();
+    await flagsOn(orgId);
+    const docs = [];
+    for (let i = 0; i < 5; i++) docs.push(await putDoc(orgId, membershipId, `Resume tarsier ${i}`));
+    // A backfill that dies half way (index created, only some documents written, no marker).
+    const flaky = new Proxy(adapter, {
+      get(t, k, r) {
+        if (k === 'reconcile')
+          return async (o: string, d: unknown[]) => {
+            await t.index(o, d.slice(0, 2) as never);
+            throw new Error('meilisearch went away');
+          };
+        return Reflect.get(t, k, r);
+      },
+    });
+    const broken = createSearchIndexHandler({
+      db: h.workerDb,
+      adapter: flaky,
+      flags: createWorkerFeatureFlags(h.workerDb, {}),
+    });
+    await expect(
+      broken.handle(event(orgId, 'knowledge.document.updated', docs[0]!.id)),
+    ).rejects.toThrow();
+    expect(await adapter.isReady(orgId)).toBe(false);
+    expect(await found(orgId, 'tarsier')).toHaveLength(2);
+
+    // The retry sees "not ready" and runs the FULL build (not just the one document), even though the index exists.
+    // Two workers racing on it converge on the same complete index.
+    const ev = event(orgId, 'knowledge.document.updated', docs[0]!.id);
+    await Promise.all([handler().handle(ev), handler().handle(ev)]);
+    expect(await adapter.isReady(orgId)).toBe(true);
+    expect(await found(orgId, 'tarsier')).toEqual(docs.map((d) => d.id).sort());
+  });
+
+  it('a rebuild triggered by switching the flag on starts from not ready and ignores other flag changes', async () => {
+    const { orgId, membershipId } = await orgWithAuthor();
+    await flagsOn(orgId);
+    const d = await putDoc(orgId, membershipId, 'Rebuild numbat');
+    await handler().handle(event(orgId, 'knowledge.document.created', d.id));
+    expect(await adapter.isReady(orgId)).toBe(true);
+    await adapter.markNotReady(orgId);
+    // An unrelated flag change does nothing (no rebuild, still not ready).
+    await handler().handle(
+      event(orgId, 'tenant.feature_flags.updated', null, {
+        changes: { ai: { from: true, to: false } },
+      }),
+    );
+    expect(await adapter.isReady(orgId)).toBe(false);
+    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null, FLAG_ON));
+    expect(await adapter.isReady(orgId)).toBe(true);
   });
 });

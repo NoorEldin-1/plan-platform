@@ -17,7 +17,9 @@ import { KnowledgeService } from './knowledge.service.js';
       provide: MEILISEARCH_ADAPTER,
       useFactory: () => {
         const config = loadMeilisearchConfig();
-        return config ? new MeilisearchAdapter({ url: config.url, apiKey: config.apiKey }) : null;
+        return config
+          ? new MeilisearchAdapter({ url: config.url, apiKey: config.searchKey ?? config.apiKey })
+          : null;
       },
     },
   ],

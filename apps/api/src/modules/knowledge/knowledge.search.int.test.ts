@@ -139,7 +139,10 @@ describe('knowledge search through the adapter seam', () => {
       ).body.items.map((i) => i.id);
     return { t, orgId, d1, d2, owner, f1, f2, mk, flag, hits };
   }
-  const rebuild = async (orgId: string) => meili.reconcile(orgId, (await dbDocs(orgId)).map(toDoc));
+  const rebuild = async (orgId: string) => {
+    await meili.reconcile(orgId, (await dbDocs(orgId)).map(toDoc));
+    await meili.markReady(orgId);
+  };
   const meiliIndexExists = async (orgId: string) =>
     (
       await fetch(`${meiliUrl}/indexes/${indexUid(orgId)}`, {
@@ -175,6 +178,18 @@ describe('knowledge search through the adapter seam', () => {
     const d = await s.mk('Fallback pangolin guide', null);
     await s.flag(true);
     expect(await s.hits(s.owner, 'pangolin')).toEqual([d.id]);
+  });
+
+  it('flag on, index exists but the build is not complete (no ready marker): PostgreSQL answers, never the partial index', async () => {
+    const s = await fixture();
+    const one = await s.mk('Partial thylacine one', null);
+    const two = await s.mk('Partial thylacine two', null);
+    await s.flag(true);
+    const rows = await dbDocs(s.orgId);
+    await meili.index(s.orgId, [toDoc(rows.find((r) => r.id === one.id)!)]);
+    expect((await s.hits(s.owner, 'thylacine')).sort()).toEqual([one.id, two.id].sort());
+    await rebuild(s.orgId);
+    expect((await s.hits(s.owner, 'thylacine')).sort()).toEqual([one.id, two.id].sort());
   });
 
   it('flag on and index built: Meilisearch supplies the candidates, the database row supplies the answer', async () => {
