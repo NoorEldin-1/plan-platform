@@ -28,6 +28,23 @@ const DOC = {
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'security probe' }] }],
 };
 
+/** Runs one statement as the worker role in `orgId`'s tenant context, the way the worker writes. */
+async function asWorker(w: World, orgId: string, sql: string, params: unknown[]): Promise<void> {
+  const c = await w.su.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL ROLE plan_worker');
+    await c.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+    await c.query(sql, params);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 export async function seedOrgA(w: World): Promise<Seeded> {
   const A = w.fx.orgA;
   const m = A.memberships;
@@ -185,7 +202,8 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       }),
       'line',
     );
-    ok(await owner.post(v1(`budget/lines/${line.id}/expenses`), { amount: '10.00' }), 'expense');
+    const lineId = line.lines?.find((l: any) => l.name === 'Line')?.id ?? line.id;
+    ok(await owner.post(v1(`budget/lines/${lineId}/expenses`), { amount: '10.00' }), 'expense');
   });
   await step('comment', async () => {
     need('task');
@@ -254,12 +272,81 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       const done = ok(await owner.post(v1(`files/${ticket.file.id}/complete`), {}), 'complete');
       ids[`file_${target.resourceType}`] = done.id;
       // The scan belongs to the worker (ClamAV): the verdict is recorded the way it would be.
-      await w.inOrg(
+      await asWorker(
+        w,
         A.id,
-        (tx) =>
-          tx.$executeRaw`UPDATE files SET status = 'clean', scanned_at = now() WHERE id = ${done.id}::uuid`,
+        `UPDATE files SET status = 'clean', scanned_at = now() WHERE id = $1::uuid`,
+        [done.id],
       );
     }
+  });
+
+  // ---- task life cycle, sprint, mentions, shares, settings ---------------------------------------------------
+  await step('task transition + submission', async () => {
+    need('task');
+    const emp = as('employee');
+    const t = ok(await emp.get(v1(`tasks/${ids.task}`)), 'task detail');
+    const moved = ok(
+      await emp.post(v1(`tasks/${ids.task}/transitions`), {
+        to: 'in_progress',
+        expectedVersion: t.version,
+      }),
+      'transition',
+    );
+    ok(
+      await emp.post(v1(`tasks/${ids.task}/submit`), {
+        expectedVersion: moved.version ?? t.version + 1,
+        note: 'probe',
+        fileIds: ids.file_project ? [ids.file_project] : [],
+      }),
+      'submit',
+    );
+  });
+  await step('sprint membership', async () => {
+    need('task2', 'sprint');
+    const t = ok(await owner.get(v1(`tasks/${ids.task2}`)), 'task2 detail');
+    ok(
+      await owner.patch(v1(`tasks/${ids.task2}`), {
+        expectedVersion: t.version,
+        sprintId: ids.sprint,
+      }),
+      'sprint move',
+    );
+  });
+  await step('mention comment', async () => {
+    need('task');
+    ok(
+      await owner.post(v1('comments'), {
+        resourceType: 'task',
+        resourceId: ids.task,
+        body: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'mention', attrs: { id: A.users.employee.id, label: 'E' } }],
+            },
+          ],
+        },
+      }),
+      'mention',
+    );
+  });
+  await step('named share', async () => {
+    need('project', 'deliverable');
+    ok(
+      await owner.put(v1(`projects/${ids.project}/client-access/shares`), {
+        resourceType: 'deliverable',
+        resourceId: ids.deliverable,
+        audience: 'named',
+        membershipIds: [m.client.id],
+      }),
+      'named share',
+    );
+  });
+  await step('tenant settings + flags', async () => {
+    ok(await owner.patch(v1('settings'), { notificationDigestHour: 7 }), 'settings');
+    ok(await owner.patch(v1('settings/feature-flags'), { flags: { automation: true } }), 'flags');
   });
 
   // ---- goals, knowledge ----------------------------------------------------------------------------------
@@ -278,6 +365,13 @@ export async function seedOrgA(w: World): Promise<Seeded> {
         targetValue: 10,
       }),
       'key result',
+    );
+    ok(
+      await owner.patch(v1(`goals/objectives/${o.id}`), {
+        expectedVersion: o.version ?? 1,
+        status: 'active',
+      }),
+      'activate objective',
     );
     ok(await owner.post(v1(`goals/key-results/${kr.id}/check-ins`), { value: 5 }), 'check-in');
   });
@@ -348,6 +442,24 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       'time entry',
     );
     ok(await owner.put(v1('timesheets/settings'), { period: 'weekly' }), 'timesheet settings');
+    ok(
+      await owner.post(v1('approvals/templates'), {
+        key: `sec-ts-${Date.now().toString(36)}`,
+        name: 'Sec timesheet approval',
+        resourceType: 'timesheet',
+        definition: {
+          exceptionOwner: { type: 'person', membershipId: m.owner.id },
+          steps: [
+            {
+              key: 'manager',
+              name: 'Manager',
+              approvers: [{ type: 'person', membershipId: m.owner.id }],
+            },
+          ],
+        },
+      }),
+      'timesheet template',
+    );
     ok(await emp.post(v1('timesheets/period/2026-06-02/submit'), {}), 'timesheet');
   });
 
@@ -372,8 +484,8 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       'approval template',
     );
     ok(
-      await as('team_lead').post(v1('approvals/delegations'), {
-        delegateMembershipId: m.department_manager.id,
+      await as('department_manager').post(v1('approvals/delegations'), {
+        delegateMembershipId: m.team_lead.id,
         endsAt: '2030-01-01T00:00:00Z',
       }),
       'delegation',
@@ -484,9 +596,14 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     );
   });
   await step('second content post (pending approval)', async () => {
-    need('brand');
+    need('brand', 'socialAccount');
     const created = ok(
-      await owner.post(v1('content/posts'), { brandId: ids.brand, title: 'Sec post 2' }),
+      await owner.post(v1('content/posts'), {
+        brandId: ids.brand,
+        title: 'Sec post 2',
+        caption: 'Security probe 2',
+        variants: [{ socialAccountId: ids.socialAccount }],
+      }),
       'post2',
     );
     ok(await owner.post(v1(`content/posts/${created.id}/submit`), {}), 'submit2');
@@ -525,7 +642,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
           workflowVersionId: v.id,
           runAsMembershipId: m.owner.id,
           status: 'failed',
-          triggerType: 'manual',
+          triggerType: 'event',
           triggerKey: `sec-${randomUUID()}`,
           finishedAt: new Date(),
           errorCode: 'SEC_PROBE',
@@ -581,20 +698,15 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       }),
       'preference',
     );
-    for (const userId of [A.users.owner.id, w.bare.user.id]) {
-      await w.inOrg(A.id, (tx) =>
-        tx.notification.create({
-          data: {
-            organizationId: A.id,
-            recipientUserId: userId,
-            eventType: 'task.assigned',
-            category: 'task',
-            dedupKey: `sec-${randomUUID()}`,
-            title: { en: 'Probe', ar: 'Probe' },
-          },
-        }),
+    // Notifications are written by the worker only (plan_app has no INSERT).
+    for (const userId of [A.users.owner.id, w.bare.user.id])
+      await asWorker(
+        w,
+        A.id,
+        `INSERT INTO notifications (organization_id, recipient_user_id, event_type, category, dedup_key, title)
+         VALUES ($1::uuid, $2::uuid, 'task.assigned', 'task', $3, '{"en":"Probe","ar":"Probe"}'::jsonb)`,
+        [A.id, userId, `sec-${randomUUID()}`],
       );
-    }
   });
 
   return { failures, ids };

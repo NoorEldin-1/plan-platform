@@ -129,7 +129,23 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
  * Tenant tables that may legitimately hold no Org A row after seeding (their probes then run on structure only).
  * Each needs a reason; an entry whose table DOES have rows is reported as stale.
  */
-export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {};
+export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
+  ai_usage:
+    'written by AI calls only; no AI producer reachable on main without a provider (4.4 pending)',
+  content_approval_files: 'written only when a client approval carries files (portal flow)',
+  content_media_refs:
+    'written only when a post references media versions; seeding posts carry no media',
+  deliverable_versions: 'written by the deliverable upload flow, not reached by the seed',
+  idempotency_keys: 'written by worker side effects (automation actions / publishing) only',
+  notification_deliveries: 'written by the worker delivery fan-out only',
+  report_schedule_runs: 'written by the report-schedule worker tick only',
+  social_account_locks: 'held transiently by the publishing worker only',
+  social_metric_pulls: 'written by the metrics worker job only',
+  social_metrics: 'written by the metrics worker job only',
+  social_publish_attempts: 'written by the publishing worker job only',
+  webhook_receipts: 'written by provider webhook intake only',
+  workflow_actions: 'written by the automation executor only',
+};
 
 /**
  * RLS policies other than the org-anchored ones. A policy qualifies as org-anchored when its USING (and WITH CHECK)

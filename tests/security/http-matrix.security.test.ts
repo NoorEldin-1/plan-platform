@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operations, type Operation } from './inventory/openapi.js';
 import { tables } from './inventory/schema.js';
 import { describeOutcome, type Outcome } from './ledger/expect.js';
+import { BODY_OVERRIDES } from './ledger/bodies.js';
 import { HTTP_LEDGER } from './ledger/http.js';
 import { paramSource } from './ledger/params.js';
 import { leakedIds } from './support/leaks.js';
@@ -42,13 +43,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // A machine-readable trace for triage (uploaded by the CI job): observed status per operation and caller.
-  mkdirSync('.results', { recursive: true });
-  writeFileSync('.results/http-matrix.json', JSON.stringify(results, null, 1));
+  mkdirSync('results', { recursive: true });
+  writeFileSync('results/http-matrix.json', JSON.stringify(results, null, 1));
   const byKey = new Map<string, Partial<Record<Persona, number>>>();
   for (const r of results) byKey.set(r.key, { ...byKey.get(r.key), [r.persona]: r.status });
   const failing = new Set(results.filter((r) => !r.pass).map((r) => r.key));
   writeFileSync(
-    '.results/http-observed.txt',
+    'results/http-observed.txt',
     [...byKey]
       .filter(([k]) => failing.has(k))
       .map(([k, s]) => `  '${k}': x(${PERSONAS.map((p) => s[p] ?? '?').join(', ')}),`)
@@ -82,7 +83,9 @@ function buildRequest(op: Operation): {
     path = path.replace(`{${p}}`, encodeURIComponent(v));
   }
   const ctx = { opKey: op.key, idFor };
-  const body = synthBody(op, ctx);
+  const synth = synthBody(op, ctx);
+  const extra = BODY_OVERRIDES[op.key]?.(idFor);
+  const body = extra ? { ...(synth as Record<string, unknown> | undefined), ...extra } : synth;
   const query = synthQuery(op, ctx);
   return {
     path,
@@ -141,6 +144,25 @@ describe.each(ops)('$key', (op) => {
     if (persona !== 'noPermission' && res.status >= 200 && res.status < 300) {
       expect(leakedIds(res.text, orgAIds, req.sent), `Org A ids in the answer`).toEqual([]);
     }
+  });
+});
+
+/**
+ * The portal answers STAFF_ONLY to every staff caller above, so the cross-tenant case that matters there is a CLIENT of
+ * Org B, in Org B, aiming at Org A's portal ids: it must get 404 and nothing of Org A.
+ */
+describe('portal: a client of Org B', () => {
+  const portalOps = ops.filter((o) => o.path.startsWith('/portal/') && o.pathParams.length > 0);
+  it.each(portalOps.map((o) => [o.key, o] as const))('%s', async (_key, op) => {
+    const req = buildRequest(op);
+    const res = await w
+      .as(w.fx.orgB.users.client, w.fx.orgB.id)
+      .request(op.method, urlOf(req.path), {
+        ...(req.body !== undefined ? { body: req.body } : {}),
+        query: req.query,
+      });
+    expect(res.status, `${op.method} ${req.path}: ${res.text.slice(0, 300)}`).toBe(404);
+    expect(leakedIds(res.text, orgAIds, req.sent)).toEqual([]);
   });
 });
 

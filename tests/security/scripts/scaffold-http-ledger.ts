@@ -22,7 +22,8 @@ export function defaultExpectation(op: Operation): [Outcome, Outcome, Outcome, O
   const foreignIds = tableParams.length > 0;
   const idor = hasUuid(op.body) || op.query.some((q) => hasUuid(q.schema));
   if (op.access === 'public') return [404, 404, 404, 404];
-  const owner: Outcome = foreignIds ? 404 : idor ? 'denied' : 'own';
+  // A GET list filtered by an Org A id answers an empty Org B page (leak-checked); a write must refuse it.
+  const owner: Outcome = foreignIds ? 404 : idor && op.method !== 'GET' ? 'denied' : 'own';
   if (op.access === 'identity') return [401, 'own', 'own', owner];
   if (op.access === 'authenticated') return [401, 403, foreignIds ? 404 : 'own', owner];
   return [401, 403, 403, owner];
