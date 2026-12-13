@@ -30,6 +30,8 @@ export const SEARCH_ACCESS_EVENTS = [
   'role.deleted',
   'department.updated',
   'department.deleted',
+  // A tenant switching the flag: build (or refresh) its index in full; Postgres answers until it exists.
+  'tenant.feature_flags.updated',
 ] as const;
 
 export interface SearchIndexHandlerDeps {

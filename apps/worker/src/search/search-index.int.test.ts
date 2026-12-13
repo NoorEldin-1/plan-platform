@@ -161,4 +161,15 @@ describe('search index handler', () => {
     expect(await found(a.orgId, 'kiwi')).toEqual([da.id]);
     expect(await found(b.orgId, 'kiwi')).toEqual([db.id]);
   });
+
+  it('backfills a tenant that turns the flag on, from the existing rows', async () => {
+    const { orgId, membershipId } = await orgWithAuthor();
+    const one = await putDoc(orgId, membershipId, 'Backfill okapi one');
+    const two = await putDoc(orgId, membershipId, 'Backfill okapi two');
+    // Flag still off: the flag event is ignored.
+    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null));
+    await flagsOn(orgId);
+    await handler().handle(event(orgId, 'tenant.feature_flags.updated', null));
+    expect(await found(orgId, 'okapi')).toEqual([one.id, two.id].sort());
+  });
 });

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { INVITATION_EVENT_TYPES } from '@plan/notifications';
 import { createInvitationEmailHandler } from './invitation-email.js';
 import { HandlerRegistry } from './registry.js';
-import { handlerFor } from '../testing/fakes.js';
+import { PermanentDeliveryError } from '../errors.js';
+import { createInMemoryLedger } from '@plan/notifications';
+import { handlerFor, record } from '../testing/fakes.js';
 
 describe('HandlerRegistry', () => {
   it('routes by event type', () => {
@@ -17,9 +19,65 @@ describe('HandlerRegistry', () => {
     expect(r.eventTypes()).toEqual(['a.created', 'a.updated', 'b.created']);
   });
 
-  it('refuses two handlers for one event type (a duplicate consumer would double-deliver)', () => {
+  it('refuses the same handler registered twice for one event type', () => {
     const r = new HandlerRegistry().register(handlerFor(['x']));
-    expect(() => r.register(handlerFor(['x']))).toThrowError(/already handled/);
+    expect(() => r.register(handlerFor(['x']))).toThrowError(/already registered/);
+  });
+});
+
+describe('HandlerRegistry fan-out', () => {
+  const named = (name: string, types: string[], handle: () => Promise<void>) => ({
+    name,
+    eventTypes: types,
+    handle,
+  });
+
+  it('runs every handler of a shared event type', async () => {
+    const calls: string[] = [];
+    const r = new HandlerRegistry()
+      .register(named('a', ['x'], async () => void calls.push('a')))
+      .register(named('b', ['x'], async () => void calls.push('b')));
+    await r.get('x')!.handle(record({ eventType: 'x' }));
+    expect(calls).toEqual(['a', 'b']);
+    expect(r.eventTypes()).toEqual(['x']);
+  });
+
+  it('one failure does not block the others and a retry does not re-run the ones that finished', async () => {
+    const calls: string[] = [];
+    let bFails = true;
+    const r = new HandlerRegistry({ ledger: () => ledger }).register(
+      named('a', ['x'], async () => void calls.push('a')),
+    );
+    const ledger = createInMemoryLedger();
+    r.register(
+      named('b', ['x'], async () => {
+        calls.push('b');
+        if (bFails) throw new Error('boom');
+      }),
+    ).register(named('c', ['x'], async () => void calls.push('c')));
+    const ev = record({ eventType: 'x' });
+    await expect(r.get('x')!.handle(ev)).rejects.toThrow(/b: boom/);
+    expect(calls).toEqual(['a', 'b', 'c']);
+    bFails = false;
+    await r.get('x')!.handle(ev);
+    expect(calls).toEqual(['a', 'b', 'c', 'b']);
+  });
+
+  it('is permanent only when every failure is permanent, and settles permanent ones', async () => {
+    const calls: string[] = [];
+    const ledger = createInMemoryLedger();
+    const r = new HandlerRegistry({ ledger: () => ledger })
+      .register(
+        named('p', ['x'], async () => {
+          calls.push('p');
+          throw new PermanentDeliveryError('bad payload');
+        }),
+      )
+      .register(named('q', ['x'], async () => void calls.push('q')));
+    const ev = record({ eventType: 'x' });
+    await expect(r.get('x')!.handle(ev)).rejects.toBeInstanceOf(PermanentDeliveryError);
+    await r.get('x')!.handle(ev);
+    expect(calls).toEqual(['p', 'q']);
   });
 });
 

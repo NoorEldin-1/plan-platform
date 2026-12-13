@@ -154,6 +154,22 @@ describe('knowledge search through the adapter seam', () => {
     expect(await meiliIndexExists(s.orgId)).toBe(false);
   });
 
+  it('turning the flag on enqueues a backfill event for the tenant (and a no-op change enqueues none)', async () => {
+    const s = await fixture();
+    const count = () =>
+      withSystem(
+        (tx) =>
+          tx.outboxEvent.count({
+            where: { organizationId: s.orgId, eventType: 'tenant.feature_flags.updated' },
+          }),
+        { db: h.systemDb, context: { orgId: s.orgId } },
+      );
+    await s.flag(true);
+    expect(await count()).toBe(1);
+    await s.flag(true);
+    expect(await count()).toBe(1);
+  });
+
   it('flag on but index not built yet: falls back to PostgreSQL instead of returning nothing', async () => {
     const s = await fixture();
     const d = await s.mk('Fallback pangolin guide', null);

@@ -31,6 +31,7 @@ import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { AutomationTimersJob } from './automation/index.js';
+import { createDbDeliveryLedger } from './delivery-ledger.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createSearchIndexHandler } from './search/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
@@ -146,7 +147,9 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const connection = deps.connection ?? createValkeyConnection({ valkeyUrl: config.valkeyUrl });
   const ownsConnection = !deps.connection;
 
-  const registry = new HandlerRegistry()
+  const registry = new HandlerRegistry({
+    ledger: (organizationId) => createDbDeliveryLedger(db, organizationId),
+  })
     .register(
       createInvitationEmailHandler({
         db,
