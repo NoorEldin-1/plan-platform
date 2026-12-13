@@ -112,7 +112,13 @@ describe('the outcome hook protects the frozen version', () => {
 
   it('refuses to approve when the stored version no longer hashes to what was frozen', async () => {
     const engineTransition = vi.fn();
-    const hook = new ContentApprovalHook({} as never, { engineTransition } as never, {} as never);
+    const hook = new ContentApprovalHook(
+      {} as never,
+      { engineTransition } as never,
+      {
+        current: {},
+      } as never,
+    );
     const tx = world({
       postId,
       revision: 3,
@@ -128,7 +134,13 @@ describe('the outcome hook protects the frozen version', () => {
   it('reports a post that moved under the decision as a stale version, not a bare invalid transition', async () => {
     const invalid = new HttpException({ code: 'CONTENT_INVALID_TRANSITION', message: 'no' }, 409);
     const engineTransition = vi.fn().mockRejectedValue(invalid);
-    const hook = new ContentApprovalHook({} as never, { engineTransition } as never, {} as never);
+    const hook = new ContentApprovalHook(
+      {} as never,
+      { engineTransition } as never,
+      {
+        current: {},
+      } as never,
+    );
     const tx = world({ postId, revision: 3, contentHash: 'frozen-hash', snapshot: {} });
     for (const outcome of ['changes_requested', 'rejected']) {
       const err = await hook.resourceHook.onOutcome!(ctx(tx, outcome)).catch((e: unknown) => e);

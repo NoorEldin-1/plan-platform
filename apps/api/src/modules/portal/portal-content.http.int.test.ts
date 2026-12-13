@@ -250,13 +250,13 @@ describe('the share and the list', () => {
     await expectErr(await clientDecide(w.clientA, uuid0, 1), 404, 'NOT_FOUND');
   });
 
-  it('every malformed call is refused: bad ids 400, bad bodies 400', async () => {
+  it('every malformed call is refused: bad ids 400, bad bodies 422', async () => {
     const { requestId, revision } = await atClientStep(w);
     expect((await w.clientA.api.get('portal/content-approvals/not-a-uuid')).status).toBe(400);
     const post = (body: unknown) =>
       w.clientA.api.post(`portal/content-approvals/${requestId}/decisions`, body);
-    expect((await post({ decision: 'approve' })).status).toBe(400);
-    expect((await post({ decision: 'reject', resourceRevision: revision })).status).toBe(400);
+    expect((await post({ decision: 'approve' })).status).toBe(422);
+    expect((await post({ decision: 'reject', resourceRevision: revision })).status).toBe(422);
     expect(
       (await post({ decision: 'request_changes', resourceRevision: revision })).status,
       'a change request needs a comment',
