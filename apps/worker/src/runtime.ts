@@ -210,6 +210,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       intervalMs: config.aiRetentionIntervalMs,
       batchSize: config.aiRetentionBatchSize,
       pendingSeconds: config.aiRetentionPendingSeconds,
+    },
+  });
   const automationTimers = new AutomationTimersJob({
     db,
     logger,
