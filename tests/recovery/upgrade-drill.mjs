@@ -80,7 +80,9 @@ async function main() {
     cwd: OLD,
     env: { ...dbEnv, HUSKY: '0' },
   });
-  run('pnpm', ['--filter', '@plan/database', 'exec', 'prisma', 'generate'], {
+  // Build the database package and everything it depends on, exactly as that release's own scripts expect (its
+  // migrate script may run compiled helpers from dist/, e.g. the permission catalog sync since v0.2.0).
+  run('pnpm', ['--filter', '@plan/database...', '--if-present', 'run', 'build'], {
     cwd: OLD,
     env: dbEnv,
   });
