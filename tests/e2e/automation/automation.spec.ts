@@ -408,7 +408,7 @@ test('with the automation flag off the pages are a 404 and the entry is hidden',
     for (const path of ['/automation/new', '/automation/failed']) {
       await page.goto(path);
       await ready(page);
-      await expect(page.getByRole('heading', { name: /not found/i })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: /not found/i })).toHaveCount(1);
     }
   } finally {
     psql(
