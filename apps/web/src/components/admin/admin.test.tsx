@@ -157,7 +157,7 @@ describe('integrations view', () => {
       <IntegrationsView
         data={{
           items: [
-            { id: 'email', state: 'test_mode', owner: null, details: { host: 'mailpit' } },
+            { id: 'email', state: 'test_mode', owner: null, details: {} },
             { id: 'backup', state: 'not_configured', owner: 'Dana', details: {} },
           ],
           hooks: null,

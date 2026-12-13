@@ -2,8 +2,9 @@ import { FEATURE_FLAG_KEYS } from '@plan/types';
 
 /**
  * Read-only readiness of the platform integrations (task 4.6b). A pure function of the process environment, so it
- * is unit-testable and can never leak a secret by accident: only booleans, counts and enumerations
- * are ever copied (never a host name either: it would expose platform topology to tenants) into the answer (never a URL, key, token, password, path or any credential).
+ * is unit-testable and cannot leak a secret by accident: only booleans, counts and enumerations are copied into the
+ * answer. Never a URL, host name, key, token, password, path or any credential (host names would expose platform
+ * topology to tenants).
  */
 export const INTEGRATION_IDS = [
   'email',
