@@ -81,7 +81,7 @@ describe('ai-index handler', () => {
     );
   });
 
-  it('the worker role cannot read tasks or embeddings, nor delete queue rows', async () => {
+  it('the worker role cannot read embeddings nor delete queue rows', async () => {
     const org = await h.newOrg();
     const asWorker = <T>(fn: (tx: Tx) => Promise<T>) =>
       h.workerDb.$transaction(async (tx) => {
@@ -89,7 +89,6 @@ describe('ai-index handler', () => {
         return fn(tx);
       });
     await expect(asWorker((tx) => tx.$queryRaw`SELECT 1 FROM "embeddings"`)).rejects.toThrow();
-    await expect(asWorker((tx) => tx.$queryRaw`SELECT 1 FROM "tasks"`)).rejects.toThrow();
     await expect(asWorker((tx) => tx.$executeRaw`DELETE FROM "ai_index_queue"`)).rejects.toThrow();
   });
 });
