@@ -267,6 +267,40 @@ test.describe('Studio content with a real Keycloak session', () => {
     await expect(page.getByTestId('approval-history')).toContainText('Version 1');
     await axe(page);
 
+    // the approver requests changes; resubmitting the same content is refused with a friendly message
+    const approver = await session(browser, MEMBER);
+    await approver.page.goto('/approvals/inbox');
+    await ready(approver.page);
+    await approver.page
+      .getByTestId('inbox-item')
+      .filter({ hasText: BRAND })
+      .getByTestId('inbox-open')
+      .click();
+    await ready(approver.page);
+    await approver.page.getByTestId('decision-request_changes').click();
+    await approver.page.getByTestId('decision-reason').fill('Please change the caption');
+    await approver.page.getByTestId('decision-submit').click();
+    await expect(approver.page.getByTestId('request-status')).toHaveText('Changes requested');
+    await approver.context.close();
+
+    await page.reload();
+    await ready(page);
+    await expect(page.getByTestId('post-status')).toHaveText('Changes requested');
+    await page.getByRole('button', { name: 'Resubmit for approval' }).click();
+    await expect(
+      page.getByText('This content was already reviewed. Change it before submitting it again.'),
+    ).toBeVisible();
+    await expect(page.getByTestId('post-status')).toHaveText('Changes requested');
+
+    // after an edit the resubmission goes through as a new version
+    await page.getByLabel('Caption').fill('Spring is here: 25% off everything.');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    // a material edit reopens the post for production, so it is a plain submission again
+    await page.getByRole('button', { name: /submit for approval/i }).click();
+    await expect(page.getByTestId('post-status')).toHaveText('In review');
+    await expect(page.getByTestId('post-versions')).toContainText('Version 2');
+
     // withdraw: back to production, editable again
     await page.getByRole('button', { name: 'Withdraw submission' }).click();
     await expect(page.getByTestId('post-status')).toHaveText('In production');
