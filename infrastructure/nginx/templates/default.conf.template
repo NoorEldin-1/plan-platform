@@ -9,6 +9,10 @@
 # any duplicate the upstream sends, so each header appears exactly once.
 
 server_tokens off;
+# Upstream timeouts (http level, so a location such as /realtime can override them).
+proxy_connect_timeout 5s;
+proxy_read_timeout 60s;
+proxy_send_timeout 60s;
 
 map $http_upgrade $connection_upgrade {
   default upgrade;

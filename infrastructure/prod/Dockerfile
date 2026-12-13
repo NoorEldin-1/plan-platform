@@ -119,6 +119,8 @@ COPY infrastructure/prod/migrate/check-migrations.mjs packages/database/
 # One-shot: `check-migrations.mjs` (refuses a database that is ahead of this image or has a failed migration), then
 # `prisma migrate deploy` and the permission catalog sync, all as plan_migrator (DATABASE_MIGRATION_URL).
 FROM runtime AS migrate
+# The Prisma schema engine links against OpenSSL (absent from the slim base); only this tool image gets it.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=migrate-build /m /app
 ARG PLAN_VERSION=dev
 LABEL org.opencontainers.image.title="plan-migrate" org.opencontainers.image.version="${PLAN_VERSION}"
