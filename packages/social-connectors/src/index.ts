@@ -14,6 +14,6 @@ export {
   ProviderNotConfiguredError,
   type RealProviderId,
 } from './providers/registry.js';
-export type { RealProviderOptions } from './providers/common.js';
+export { TargetSelectionError, type RealProviderOptions } from './providers/common.js';
 export * from './pg-stores.js';
 export * from './publishing-jobs.js';

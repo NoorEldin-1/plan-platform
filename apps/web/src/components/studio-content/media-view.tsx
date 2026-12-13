@@ -297,14 +297,19 @@ function AssetDialog({
       ) : (
         <div className="col" style={{ gap: 14 }}>
           {canUpload && asset.canWrite && asset.status === 'active' ? (
-            <FileUpload
-              resourceType="media_asset"
-              resourceId={asset.id}
-              label={t('uploadLabel')}
-              testId="media-upload"
-              onUploaded={() => void load()}
-              onClean={() => void load()}
-            />
+            <>
+              <p className="muted" data-testid="upload-kind-hint">
+                {t(`uploadKindHint.${asset.kind}`)}
+              </p>
+              <FileUpload
+                resourceType="media_asset"
+                resourceId={asset.id}
+                label={t('uploadLabel')}
+                testId="media-upload"
+                onUploaded={() => void load()}
+                onClean={() => void load()}
+              />
+            </>
           ) : null}
           <h3 className="h3">{t('versionsTitle')}</h3>
           {asset.versions.length === 0 ? (

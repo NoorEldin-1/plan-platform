@@ -386,6 +386,11 @@ test.describe('Studio content with a real Keycloak session', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
+    // our own save is not a concurrent change: once the refreshed post has landed (the editor is free again) no
+    // conflict banner shows
+    await expect(page.getByRole('checkbox', { name: /E2E Page/ })).toBeEnabled();
+    await expect(page.getByTestId('conflict-banner')).toHaveCount(0);
+
     // the target picker: choose the brand's account
     await page.getByLabel(/E2E Page/).click();
     await expect(page.getByLabel(/E2E Page/)).toBeChecked();
@@ -575,7 +580,6 @@ test.describe('Studio content with a real Keycloak session', () => {
       const orgId = psql(`SELECT ${orgOf(OWNER)}`);
       const owner = await apiAs(OWNER, orgId);
       const approver = await apiAs(MEMBER, orgId);
-      await fetch(`${MOCK}/__control/reset`, { method: 'POST' });
 
       const start = okBody(
         await owner.post('/social/accounts/connect', {
@@ -631,7 +635,8 @@ test.describe('Studio content with a real Keycloak session', () => {
       await fetch(`${MOCK}/__control/script`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ outcomes: ['target_selection'] }),
+        // scoped to this test's own provider account, so other publishing specs never consume it
+        body: JSON.stringify({ outcomes: ['target_selection'], account: `ts-${MARK}` }),
       });
       psql(
         `UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)}`,
@@ -653,7 +658,11 @@ test.describe('Studio content with a real Keycloak session', () => {
       await axe(page);
       await context.close();
     } finally {
-      await fetch(`${MOCK}/__control/reset`, { method: 'POST' });
+      await fetch(`${MOCK}/__control/script`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ outcomes: [], account: `ts-${MARK}` }),
+      });
       await set(direct);
     }
   });

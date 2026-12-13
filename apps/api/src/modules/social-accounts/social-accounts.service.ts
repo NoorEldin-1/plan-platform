@@ -11,6 +11,7 @@ import { orgResource } from '@plan/permissions';
 import {
   CAPABILITY_MATRIX,
   ProviderError,
+  TargetSelectionError,
   capabilitiesFor,
   codeChallengeS256,
   createCodeVerifier,
@@ -403,7 +404,7 @@ export class SocialAccountsService {
           message: 'The provider could not be reached; start the connection again',
         });
       }
-      if (e instanceof ProviderError && e.message.startsWith('target_selection_required')) {
+      if (e instanceof TargetSelectionError) {
         throw unprocessable(
           SOCIAL_ERROR.TARGET_SELECTION_REQUIRED,
           'The grant covers more than one Page, location or board; grant exactly one and connect again',

@@ -3546,6 +3546,11 @@
       "loadFailed": "The asset could not be loaded.",
       "loading": "Loading",
       "uploadLabel": "Upload a new version",
+      "uploadKindHint": {
+        "image": "Choose an image file (PNG, JPEG, GIF or WebP). Every file is scanned before it can be used.",
+        "video": "Choose a video file (MP4 or WebM). Every file is scanned before it can be used.",
+        "document": "Choose a document (PDF or text). Every file is scanned before it can be used."
+      },
       "versionsTitle": "Versions",
       "noVersions": "No versions yet",
       "versionNo": "Version {no}",

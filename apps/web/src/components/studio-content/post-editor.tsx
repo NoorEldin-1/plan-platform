@@ -35,7 +35,7 @@ import {
   issuesFor,
   mediaInputs,
   patchFromDraft,
-  sameDraft,
+  reconcileDraft,
   setVariantCopy,
   setVariantMedia,
   targetSelectionAccounts,
@@ -111,9 +111,9 @@ export function PostEditor({
   // A newer post arrived (an action, or a conflict): never overwrite what the user is typing.
   useEffect(() => {
     const next = draftOf(post);
-    if (sameDraft(baseline.current, next)) return;
-    if (sameDraft(draft, baseline.current)) setDraft(next);
-    else setConflict(true);
+    const r = reconcileDraft(baseline.current, draft, next);
+    if (r.draft !== draft) setDraft(r.draft);
+    if (r.conflict) setConflict(true);
     baseline.current = next;
     setIssues(null);
     // only a new post version is a reason to compare; typing must not re-run this

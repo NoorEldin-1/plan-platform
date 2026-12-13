@@ -10,6 +10,7 @@ import {
   fromDateTimeInput,
   ideaColumn,
   isDirty,
+  reconcileDraft,
   isReadOnly,
   isResubmit,
   isStaleCode,
@@ -27,6 +28,7 @@ import {
   variantHasData,
   variantInputs,
   weekColumns,
+  type Draft,
 } from './content-logic';
 
 const post = (status: string, canWrite = true, allowedNext: string[] = ['in_production']) =>
@@ -305,5 +307,33 @@ describe('monthly idea plan', () => {
   it('moves an idea to the first day of a week or back to unscheduled', () => {
     expect(dateForColumn('w3', '2027-02')).toBe('2027-02-15');
     expect(dateForColumn('unscheduled', '2027-02')).toBeNull();
+  });
+});
+
+describe('reconcileDraft', () => {
+  const base: Draft = {
+    title: 'T',
+    brief: '',
+    caption: 'c',
+    campaignId: '',
+    ownerMembershipId: 'm1',
+    dueAt: '',
+  };
+  it('our own save arriving is not a conflict', () => {
+    const typed = { ...base, caption: 'new' };
+    expect(reconcileDraft(base, typed, typed)).toEqual({ draft: typed, conflict: false });
+  });
+  it('a clean draft follows a newer post', () => {
+    const next = { ...base, caption: 'theirs' };
+    expect(reconcileDraft(base, base, next)).toEqual({ draft: next, conflict: false });
+  });
+  it('unsaved edits survive a different concurrent change and are flagged', () => {
+    const typed = { ...base, caption: 'mine' };
+    const next = { ...base, title: 'theirs' };
+    expect(reconcileDraft(base, typed, next)).toEqual({ draft: typed, conflict: true });
+  });
+  it('an unrelated refresh changes nothing', () => {
+    const typed = { ...base, caption: 'mine' };
+    expect(reconcileDraft(base, typed, base)).toEqual({ draft: typed, conflict: false });
   });
 });

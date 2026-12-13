@@ -38,7 +38,8 @@ export interface MockProvider {
   url: string;
   close(): Promise<void>;
   state(): MockProviderState;
-  script(outcomes: PublishScenario[]): void;
+  /** Queues publish outcomes; with `account` only that provider account's publishes consume them. */
+  script(outcomes: PublishScenario[], account?: string): void;
   revokeAccount(account: string): void;
   setAccessTokenTtlSeconds(seconds: number): void;
   /** Delays every token endpoint answer (simulates a slow provider). */
@@ -64,6 +65,7 @@ export async function startMockProvider(
   const posts = new Map<string, Post>(); // by idempotency key
   const jobs = new Map<string, string>(); // job id -> key
   let queue: PublishScenario[] = [];
+  const accountQueues = new Map<string, PublishScenario[]>();
   let ttl = 3600;
   let tokenDelayMs = 0;
   let refreshGrants = 0;
@@ -222,8 +224,11 @@ export async function startMockProvider(
       if (method === 'GET' && path === '/__control/state') return json(res, 200, state());
       const b = method === 'POST' ? await readBody(req) : {};
       if (path === '/__control/script') {
-        queue = [...((b as unknown as { outcomes?: PublishScenario[] }).outcomes ?? [])];
-        return json(res, 200, { queued: queue.length });
+        const body = b as unknown as { outcomes?: PublishScenario[]; account?: string };
+        const list = [...(body.outcomes ?? [])];
+        if (body.account) accountQueues.set(body.account, list);
+        else queue = list;
+        return json(res, 200, { queued: list.length });
       }
       if (path === '/__control/revoke') {
         revoked.add(String(b.account));
@@ -258,7 +263,7 @@ export async function startMockProvider(
       if (!key) return json(res, 400, { error: 'idempotency_key_required' });
       const b = await readBody(req);
       requests[key] = (requests[key] ?? 0) + 1;
-      const scenario = queue.shift() ?? 'success';
+      const scenario = accountQueues.get(account)?.shift() ?? queue.shift() ?? 'success';
       switch (scenario) {
         case 'transient':
           return json(res, 503, { error: 'temporarily_unavailable' });
@@ -341,6 +346,7 @@ export async function startMockProvider(
     posts.clear();
     jobs.clear();
     queue = [];
+    accountQueues.clear();
     ttl = 3600;
     tokenDelayMs = 0;
     refreshGrants = 0;
@@ -364,8 +370,9 @@ export async function startMockProvider(
     url: `http://${opts.host ?? '127.0.0.1'}:${port}`,
     state,
     reset,
-    script: (o) => {
-      queue = [...o];
+    script: (o, account) => {
+      if (account) accountQueues.set(account, [...o]);
+      else queue = [...o];
     },
     revokeAccount: (a) => {
       revoked.add(a);

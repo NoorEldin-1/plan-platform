@@ -204,6 +204,21 @@ export const sameDraft = (a: Draft, b: Draft): boolean =>
   a.ownerMembershipId === b.ownerMembershipId &&
   a.dueAt === b.dueAt;
 
+/**
+ * A newer post arrived. `baseline` is what the draft was last in step with, `next` what the post holds now.
+ * Our own save lands as `draft === next` (no conflict); a real concurrent change while the user has unsaved edits
+ * is a conflict and keeps the draft.
+ */
+export function reconcileDraft(
+  baseline: Draft,
+  draft: Draft,
+  next: Draft,
+): { draft: Draft; conflict: boolean } {
+  if (sameDraft(draft, next) || sameDraft(baseline, next)) return { draft, conflict: false };
+  if (sameDraft(draft, baseline)) return { draft: next, conflict: false };
+  return { draft, conflict: true };
+}
+
 /** True when the draft differs from what the post holds (so Save can stay disabled). */
 export const isDirty = (post: Parameters<typeof draftOf>[0], draft: Draft): boolean =>
   !sameDraft(draftOf(post), draft);

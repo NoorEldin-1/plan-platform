@@ -146,6 +146,14 @@ describe('publishing scenarios', () => {
     expect(mock.state().creations).toEqual({});
   });
 
+  it('a script scoped to one account is not consumed by another account', async () => {
+    const other = await connect();
+    mock.script(['target_selection'], 'someone-else');
+    expect(await adapter.publish(other.tokens.accessToken, req())).toMatchObject({
+      status: 'published',
+    });
+  });
+
   it('uncertain: a dropped connection is uncertain; the lookup tells applied from lost', async () => {
     const { tokens } = await connect();
     mock.script(['uncertain_applied', 'uncertain_lost']);
