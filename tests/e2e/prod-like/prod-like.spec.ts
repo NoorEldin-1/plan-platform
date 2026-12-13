@@ -88,7 +88,10 @@ test.describe('production stack behind nginx', () => {
     await page.locator('#username').fill(EMAIL);
     await page.locator('#password').fill(PASSWORD);
     await page.locator('#kc-login').click();
-    await page.waitForURL((url) => url.origin === new URL(baseURL!).origin);
+    // Back on the app AFTER the callback (the callback response is the one that sets the session cookie).
+    await page.waitForURL(
+      (url) => url.origin === new URL(baseURL!).origin && !url.pathname.startsWith('/auth/'),
+    );
     expect(page.url()).not.toContain('error=');
     const session = (await context.cookies()).find((c) => c.name.startsWith('__Host-plan-session'));
     expect(session, 'secure host-only session cookie').toBeDefined();
