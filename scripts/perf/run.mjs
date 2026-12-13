@@ -266,6 +266,41 @@ function queueAgeStats(samples) {
   };
 }
 
+function spawnAsync(cmd, args) {
+  return new Promise((done, fail) => {
+    const child = spawn(cmd, args, { cwd: root, stdio: 'inherit' });
+    child.once('error', fail);
+    child.once('exit', (status, signal) => done({ status: status ?? signal }));
+  });
+}
+
+/** One identity through the real login and two API reads before the load: a broken setup fails here, loudly. */
+async function preflight() {
+  const res = await fetch(`${ISSUER}/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: appEnv.OIDC_CLIENT_ID,
+      client_secret: appEnv.OIDC_CLIENT_SECRET,
+      username: vuOwnerEmail(1),
+      password: PERF_PASSWORD,
+      scope: 'openid email profile',
+    }),
+  });
+  const body = await res.json();
+  if (!body.access_token)
+    throw new Error(`preflight login: HTTP ${res.status} ${JSON.stringify(body)}`);
+  const headers = { authorization: `Bearer ${body.access_token}`, 'x-org-id': DEV_ORG_A };
+  for (const path of ['/me', '/projects?limit=1']) {
+    const r = await fetch(`${API}${path}`, { headers });
+    const text = await r.text();
+    if (r.status !== 200)
+      throw new Error(`preflight GET ${path}: HTTP ${r.status} ${text.slice(0, 500)}`);
+  }
+  log('preflight: login and API reads OK');
+}
+
 async function topStatements(pool) {
   const { rows } = await pool.query(`
     SELECT calls, round(total_exec_time::numeric, 1) AS total_ms, round(mean_exec_time::numeric, 2) AS mean_ms,
@@ -424,30 +459,28 @@ async function main() {
       workflow: (await su.query("SELECT md5('perf:workflow:a:1')::uuid::text AS id")).rows[0].id,
     };
 
+    await preflight();
     await su.query('SELECT pg_stat_statements_reset()');
     const sampler = startQueueSampler(su);
     log(`k6: ${scale} dataset, ${DURATION}`);
-    const k6 = spawnSync(
-      'k6',
-      [
-        'run',
-        '--quiet',
-        ...Object.entries({
-          API_URL: API,
-          OIDC_ISSUER: ISSUER,
-          PERF_ORG_ID: DEV_ORG_A,
-          PERF_PASSWORD,
-          PERF_DURATION: DURATION,
-          PERF_RUN_ID: runId,
-          PERF_OUT_DIR: OUT,
-          PERF_PROJECTS: String(L.projects),
-          PERF_TASKS_PER_PROJECT: String(L.tasksPerProject),
-          PERF_VU_FACTOR: scale === 'smoke' ? '0.5' : '1',
-        }).flatMap(([k, v]) => ['--env', `${k}=${v}`]),
-        'tests/load/main.js',
-      ],
-      { cwd: root, stdio: 'inherit' },
-    );
+    // Asynchronous on purpose: the queue-age sampler must keep sampling while k6 runs.
+    const k6 = await spawnAsync('k6', [
+      'run',
+      '--quiet',
+      ...Object.entries({
+        API_URL: API,
+        OIDC_ISSUER: ISSUER,
+        PERF_ORG_ID: DEV_ORG_A,
+        PERF_PASSWORD,
+        PERF_DURATION: DURATION,
+        PERF_RUN_ID: runId,
+        PERF_OUT_DIR: OUT,
+        PERF_PROJECTS: String(L.projects),
+        PERF_TASKS_PER_PROJECT: String(L.tasksPerProject),
+        PERF_VU_FACTOR: scale === 'smoke' ? '0.5' : '1',
+      }).flatMap(([k, v]) => ['--env', `${k}=${v}`]),
+      'tests/load/main.js',
+    ]);
     // Drain: what is still queued when the load stops must be delivered too (counted in the samples).
     await sleep(10_000);
     const samples = await sampler.stop();

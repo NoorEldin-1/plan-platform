@@ -65,7 +65,16 @@ export const options = {
 };
 
 const seed = (salt = 0) => exec.vu.idInTest * 7919 + exec.vu.iterationInScenario * 104729 + salt;
-const ok = (res, name) => check(res, { [`${name} ok`]: (r) => r.status >= 200 && r.status < 300 });
+const reported = {};
+/** A 2xx check; the first failure per endpoint and VU is printed with its status and body (diagnosis in CI logs). */
+const ok = (res, name) => {
+  const pass = check(res, { [`${name} ok`]: (r) => r.status >= 200 && r.status < 300 });
+  if (!pass && !reported[name]) {
+    reported[name] = true;
+    console.warn(`${name}: HTTP ${res.status} ${String(res.body).slice(0, 300)}`);
+  }
+  return pass;
+};
 
 export function browse() {
   const me = ownerEmail();
