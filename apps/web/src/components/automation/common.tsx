@@ -1,0 +1,64 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { Badge, type BadgeTone } from '@plan/ui';
+import { useFormat } from '../../lib/use-format';
+
+const RUN_TONE: Record<string, BadgeTone> = {
+  queued: 'gray',
+  running: 'blue',
+  succeeded: 'green',
+  skipped: 'gray',
+  failed: 'red',
+  blocked: 'amber',
+  cancelled: 'gray',
+};
+
+/** Status of a run or of a step (same vocabulary). */
+export function RunStatusBadge({ status }: { status: string }) {
+  const t = useTranslations('automation.status');
+  return (
+    <Badge tone={RUN_TONE[status] ?? 'gray'} dot data-testid="run-status" data-status={status}>
+      {t.has(status) ? t(status) : status}
+    </Badge>
+  );
+}
+
+/** Message for an API failure code (falls back to a generic message for codes we do not know). */
+export function useAutomationError(): (error: { code: string; message?: string }) => string {
+  const t = useTranslations('automation.errors');
+  return (error) => (t.has(error.code) ? t(error.code) : t('generic'));
+}
+
+/** A UTC timestamp with seconds (run timelines need them). */
+export function Stamp({ value }: { value: string | null }) {
+  const f = useFormat();
+  if (!value) return <span className="muted">—</span>;
+  return (
+    <time dateTime={value}>
+      {f.date(value, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })}
+    </time>
+  );
+}
+
+/** A sanitized error recorded by the engine: its code, and its message when there is one. */
+export function SanitizedErrorText({
+  error,
+}: {
+  error: { code: string; message: string | null } | null;
+}) {
+  if (!error) return null;
+  return (
+    <span className="au-error" data-testid="sanitized-error">
+      <code>{error.code}</code>
+      {error.message ? <span> {error.message}</span> : null}
+    </span>
+  );
+}

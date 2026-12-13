@@ -283,9 +283,9 @@ describe('workflow drafts, validation, publishing and enabling', () => {
   });
 
   it('lists the action registry with the permission each action needs', async () => {
-    const res = await w.reader.get<{ items: { key: string; requiredPermission: string }[] }>(
-      'automation/actions',
-    );
+    const res = await w.reader.get<{
+      items: { key: string; requiredPermission: string; inputSchema: Record<string, unknown> }[];
+    }>('automation/actions');
     expect(res.status).toBe(200);
     expect(res.body.items.map((i) => i.key)).toEqual([
       'approval.request',
@@ -295,6 +295,16 @@ describe('workflow drafts, validation, publishing and enabling', () => {
       'task.create',
       'task.transition',
     ]);
+    // Each action carries its input as JSON Schema: the builder UI (task 4.2) generates its forms from it.
+    const create = res.body.items.find((i) => i.key === 'task.create')!;
+    expect(create.inputSchema).toMatchObject({
+      type: 'object',
+      required: expect.arrayContaining(['projectId', 'title']),
+      properties: expect.objectContaining({
+        title: expect.objectContaining({ type: 'string' }),
+        priority: expect.objectContaining({ enum: expect.any(Array) }),
+      }),
+    });
   });
 });
 

@@ -131,7 +131,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/automation',
     group: 'insight',
     order: 72,
-    permission: 'project.manage',
+    permission: ['automation.read', 'automation.manage'],
     feature: 'automation',
   },
   {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@plan/database';
+import { z } from 'zod';
 import { DB } from '../../../database/database.module.js';
 import { ApprovalsService } from '../../approvals/index.js';
 import { NotificationsService } from '../../notifications/index.js';
@@ -53,10 +54,21 @@ export class AutomationRegistry {
     return [...this.byKey.keys()].sort();
   }
 
-  describe(): { key: string; requiredPermission: string }[] {
-    return this.keys().map((key) => ({
-      key,
-      requiredPermission: this.byKey.get(key)!.requiredPermission,
-    }));
+  /**
+   * The catalogue the builder UI renders (task 4.2): each action's input as JSON Schema (input side, so defaults and
+   * coercions read as the author types them). Gap addition for 4.2: the side-panel forms are generated from it.
+   */
+  describe(): { key: string; requiredPermission: string; inputSchema: Record<string, unknown> }[] {
+    return this.keys().map((key) => {
+      const action = this.byKey.get(key)!;
+      return {
+        key,
+        requiredPermission: action.requiredPermission,
+        inputSchema: z.toJSONSchema(action.inputSchema, {
+          io: 'input',
+          unrepresentable: 'any',
+        }) as Record<string, unknown>,
+      };
+    });
   }
 }

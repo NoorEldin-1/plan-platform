@@ -30,11 +30,17 @@ describe('visibleNav', () => {
     expect(e).toContain('time');
   });
 
-  it('manager sees automation and organization but not admin', () => {
+  it('manager sees organization but not admin', () => {
     const m = ids('manager');
-    expect(m).toContain('automation');
     expect(m).toContain('organization');
     expect(m).not.toContain('admin');
+  });
+
+  it('automation needs automation.read or automation.manage (task 4.2), not project.manage', () => {
+    const only = (permission: string) => visibleNav(NAV_ITEMS, [permission]).map((i) => i.id);
+    expect(only('project.manage')).not.toContain('automation');
+    expect(only('automation.read')).toContain('automation');
+    expect(only('automation.manage')).toContain('automation');
   });
 
   it('client sees only the open items', () => {

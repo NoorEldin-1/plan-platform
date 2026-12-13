@@ -156,3 +156,25 @@ X-Plan-Chain: v1.<run correlation id>.<hex HMAC-SHA256(platform chain key, "<org
 - The connection is pinned to the vetted address.
 - Redirects are refused.
 - Request and response bodies are limited to 64 KB each, and the request has a timeout.
+
+### Builder UI (task 4.2)
+
+Code: `apps/web/src/app/(shell)/automation`, `apps/web/src/components/automation`, `apps/web/src/lib/api/automation.ts`.
+Every screen sits behind the `automation` flag (404 when off) and the sidebar entry needs `automation.read` or
+`automation.manage`.
+
+- `/automation`: the workflows, filtered by name and state (`?q=&state=`), and the incoming webhook hooks. A hook
+  secret is shown once, when the hook is created or rotated. Rotation asks for confirmation.
+- `/automation/new`, then `/automation/<id>`: the builder.
+  - A React Flow canvas shows trigger -> conditions -> actions. Dragging a condition or an action reorders it within
+    its group.
+  - The ordered step list next to it does the same with the keyboard: add, move up or down, remove.
+  - The side panel form of an action is generated from its input JSON Schema. `GET /automation/actions` returns it
+    as `inputSchema`.
+  - Save stores the draft. Validate and Publish ask the API. Publishing shows the new version. Enable and disable
+    work after the first publish.
+- `/automation/<id>/runs` (status filter in the URL) and `/automation/<id>/runs/<runId>`: run history and one run.
+  A run shows its definition version, the identity it ran as, its trigger, timestamps, retry count, each step's
+  outcome per attempt, and sanitized errors.
+- `/automation/failed`: the failed-run queue. Replay needs `automation.replay` and a confirmation. Intake-cap markers
+  are never offered for replay.
