@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
@@ -14,7 +15,7 @@ import { ActionError, toStepError } from './engine/sanitize.js';
 import { conditionsHold, readPath, resolveTemplate } from './engine/template.js';
 import { validateDefinition } from './engine/validator.js';
 import type { AutomationAction } from './actions/types.js';
-import { signPayload, verifySignature } from './hmac.js';
+import { chainMarker, readChainMarker, signPayload, verifySignature } from './hmac.js';
 import { OutboundError, loadOutboundConfig, sendOutbound } from './outbound/http-client.js';
 import { isBlockedAddress, isBlockedHostname, resolveSafeAddress } from './outbound/ssrf.js';
 import { webhookRawBody } from '../webhooks/raw-body.js';
@@ -66,56 +67,82 @@ describe('HMAC signatures', () => {
   const body = Buffer.from('{"a":1}');
   const now = new Date('2026-12-14T10:00:00Z');
   const ts = Math.floor(now.getTime() / 1000);
+  const deliveryId = 'd-1';
+  const verify = (over: Partial<Parameters<typeof verifySignature>[0]> = {}) =>
+    verifySignature({
+      secret,
+      timestamp: String(ts),
+      signature: signPayload(secret, ts, deliveryId, body),
+      deliveryId,
+      body,
+      now,
+      ...over,
+    });
 
   it('accepts the exact bytes it signed, within the tolerance', () => {
-    const signature = signPayload(secret, ts, body);
-    expect(signature).toMatch(/^v1=[0-9a-f]{64}$/);
-    expect(verifySignature({ secret, timestamp: String(ts), signature, body, now })).toBe('ok');
+    expect(signPayload(secret, ts, deliveryId, body)).toMatch(/^v1=[0-9a-f]{64}$/);
+    expect(verify()).toBe('ok');
     expect(
-      verifySignature({
-        secret,
+      verify({
         timestamp: String(ts - 299),
-        signature: signPayload(secret, ts - 299, body),
-        body,
-        now,
+        signature: signPayload(secret, ts - 299, deliveryId, body),
       }),
     ).toBe('ok');
   });
 
+  it('signs the delivery id: the same request under another delivery id does not verify', () => {
+    expect(verify({ deliveryId: 'd-2' })).toBe('mismatch');
+  });
+
   it('refuses another body, another secret, another timestamp, stale or malformed input', () => {
-    const signature = signPayload(secret, ts, body);
-    expect(
-      verifySignature({
-        secret,
-        timestamp: String(ts),
-        signature,
-        body: Buffer.from('{"a":2}'),
-        now,
-      }),
-    ).toBe('mismatch');
-    expect(verifySignature({ secret: 'other', timestamp: String(ts), signature, body, now })).toBe(
-      'mismatch',
-    );
-    expect(verifySignature({ secret, timestamp: String(ts + 1), signature, body, now })).toBe(
-      'mismatch',
-    );
+    expect(verify({ body: Buffer.from('{"a":2}') })).toBe('mismatch');
+    expect(verify({ secret: 'other' })).toBe('mismatch');
+    expect(verify({ timestamp: String(ts + 1) })).toBe('mismatch');
     const old = ts - 301;
     expect(
-      verifySignature({
-        secret,
-        timestamp: String(old),
-        signature: signPayload(secret, old, body),
-        body,
-        now,
-      }),
+      verify({ timestamp: String(old), signature: signPayload(secret, old, deliveryId, body) }),
     ).toBe('stale');
-    expect(verifySignature({ secret, timestamp: undefined, signature, body, now })).toBe(
-      'malformed',
+    // a stale timestamp under a WRONG signature is a mismatch: only a holder of the secret learns "stale"
+    expect(verify({ timestamp: String(old) })).toBe('mismatch');
+    expect(verify({ timestamp: undefined })).toBe('malformed');
+    expect(verify({ timestamp: 'abc' })).toBe('malformed');
+    expect(verify({ signature: 'sha256=00' })).toBe('malformed');
+  });
+});
+
+describe('loop-prevention marker (X-Plan-Chain)', () => {
+  const key = 'k'.repeat(64);
+  const org = '11111111-1111-4111-8111-111111111111';
+  const corr = `wfr-${'a'.repeat(32)}`;
+
+  it('round-trips only for the organization and key that minted it', () => {
+    const m = chainMarker(key, org, corr);
+    expect(readChainMarker(key, org, m)).toBe(corr);
+    expect(readChainMarker(key, '22222222-2222-4222-8222-222222222222', m)).toBeNull();
+    expect(readChainMarker('other', org, m)).toBeNull();
+    expect(readChainMarker(key, org, `${m.slice(0, -1)}${m.endsWith('0') ? '1' : '0'}`)).toBeNull();
+    expect(readChainMarker(key, org, undefined)).toBeNull();
+    expect(readChainMarker(key, org, 'v1.not-a-run.' + '0'.repeat(64))).toBeNull();
+  });
+
+  it('the secrets loader derives a stable chain key from the key material', () => {
+    const a = loadAutomationSecrets({ NODE_ENV: 'test' })!;
+    const b = loadAutomationSecrets({ NODE_ENV: 'test' })!;
+    expect(a.chainKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.chainKey).toBe(b.chainKey);
+  });
+});
+
+describe('intake cap', () => {
+  it('the outbox intake trigger uses ENGINE_LIMITS.maxIntakePerMinute', () => {
+    const sql = readFileSync(
+      new URL(
+        '../../../../../packages/database/prisma/migrations/20261214000100_automation/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
     );
-    expect(verifySignature({ secret, timestamp: 'abc', signature, body, now })).toBe('malformed');
-    expect(
-      verifySignature({ secret, timestamp: String(ts), signature: 'sha256=00', body, now }),
-    ).toBe('malformed');
+    expect(sql).toContain(`) >= ${ENGINE_LIMITS.maxIntakePerMinute};`);
   });
 });
 
@@ -144,6 +171,8 @@ describe('SSRF guard', () => {
       '::ffff:169.254.169.254',
       '::ffff:7f00:1',
       '64:ff9b::a9fe:a9fe',
+      '64:ff9b:1::808:808',
+      '64:ff9b:1:abcd::1',
       '2001:db8::1',
       '2002:7f00:1::1',
       'not-an-ip',
@@ -230,6 +259,7 @@ describe('outbound requests', () => {
         secret: 's3cret',
         timestamp: h['x-plan-timestamp'] as string,
         signature: h['x-plan-signature'] as string,
+        deliveryId: h['x-plan-delivery'] as string,
         body: Buffer.from(last!.body),
         now: new Date(),
       }),

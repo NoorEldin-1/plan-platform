@@ -1,9 +1,10 @@
 import 'reflect-metadata';
-import { createServer, type Server } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { withSystem, type Tx } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { z } from 'zod';
 import { getMetrics } from '@plan/observability';
 import {
@@ -13,8 +14,11 @@ import {
 } from '../../testing/org-access-harness.js';
 import { AutomationRegistry } from './actions/registry.js';
 import type { RunDto, StepDto, WorkflowDto } from './automation.service.js';
+import { TasksService } from '../tasks/index.js';
+import { AutomationExecutor } from './engine/executor.js';
 import { AutomationRunner } from './engine/runner.js';
 import { ENGINE_LIMITS } from './engine/guards.js';
+import { signPayload } from './hmac.js';
 
 /** plan_automation_runs_total{status="succeeded"} as the process exposes it. */
 async function succeededRuns(): Promise<number> {
@@ -31,7 +35,7 @@ let h: OrgAccessHarness;
 let runner: AutomationRunner;
 let receiver: Server;
 let receiverUrl: string;
-const received: { path: string; body: string }[] = [];
+const received: { path: string; body: string; headers: IncomingHttpHeaders }[] = [];
 /** Paths the test double answers with 503. */
 const failing = new Set<string>();
 
@@ -42,7 +46,7 @@ beforeAll(async () => {
     let body = '';
     req.on('data', (c: Buffer) => (body += c.toString()));
     req.on('end', () => {
-      received.push({ path: req.url ?? '', body });
+      received.push({ path: req.url ?? '', body, headers: req.headers });
       res.writeHead(failing.has(req.url ?? '') ? 503 : 204).end();
     });
   });
@@ -553,5 +557,274 @@ describe('loop prevention', () => {
     expect(
       await w.sys((tx) => tx.task.count({ where: { organizationId: w.orgId, title: 'Echo' } })),
     ).toBe(1);
+  });
+});
+
+describe('step idempotency: an effect that committed is never repeated', () => {
+  const madeBy = (w: World, title: string) =>
+    w.sys((tx) => tx.task.count({ where: { organizationId: w.orgId, title } }));
+
+  it('a step that times out but commits afterwards is not executed again by the retry', async () => {
+    const w = await world('Slow step');
+    const wf = await live(w.owner, {
+      trigger: { type: 'event', event: 'task.created' },
+      conditions: [{ path: 'payload.code', op: 'exists' }],
+      actions: [
+        {
+          key: 'task.create',
+          input: { projectId: '{{trigger.payload.projectId}}', title: 'Slow made' },
+        },
+      ],
+    });
+    const tasks = h.app.get(TasksService);
+    const original = tasks.create.bind(tasks);
+    const late: Promise<unknown>[] = [];
+    const spy = vi.spyOn(tasks, 'create').mockImplementation((actor, projectId, input, options) => {
+      if (input.title !== 'Slow made') return original(actor, projectId, input, options);
+      // keeps running after the step deadline, then commits (like a slow database)
+      const p = new Promise((r) => setTimeout(r, 600)).then(() =>
+        original(actor, projectId, input, options),
+      );
+      late.push(p.catch(() => undefined));
+      return p;
+    });
+    const limits = ENGINE_LIMITS as { stepTimeoutMs: number };
+    const stepTimeout = limits.stepTimeoutMs;
+    limits.stepTimeoutMs = 150;
+    try {
+      await createTask(w, 'Seed slow');
+      const now = later();
+      await runner.drain(now);
+      let [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+      expect(run).toMatchObject({ status: 'queued', attempts: 1, error: { code: 'TIMEOUT' } });
+      await Promise.all(late); // the first attempt's effect commits after its deadline
+      expect(await madeBy(w, 'Slow made')).toBe(1);
+      await runner.drain(new Date(new Date(run!.nextAttemptAt!).getTime() + 1000));
+      [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+      expect(run!.status).toBe('succeeded');
+      expect(run!.steps.map((x) => [x.attempt, x.status])).toEqual([
+        [1, 'succeeded'], // sealed by the late commit, in the transaction that created the task
+        [2, 'skipped'],
+      ]);
+      expect(await madeBy(w, 'Slow made')).toBe(1);
+    } finally {
+      limits.stepTimeoutMs = stepTimeout;
+      spy.mockRestore();
+    }
+  });
+
+  it('an error after the effect committed (lost connection) makes the retry skip the step', async () => {
+    const w = await world('Lost ack');
+    const wf = await live(w.owner, {
+      trigger: { type: 'event', event: 'task.created' },
+      conditions: [{ path: 'payload.code', op: 'exists' }],
+      actions: [
+        {
+          key: 'task.create',
+          input: { projectId: '{{trigger.payload.projectId}}', title: 'Acked once' },
+        },
+      ],
+    });
+    const tasks = h.app.get(TasksService);
+    const original = tasks.create.bind(tasks);
+    let failures = 0;
+    const spy = vi
+      .spyOn(tasks, 'create')
+      .mockImplementation(async (actor, projectId, input, options) => {
+        const res = await original(actor, projectId, input, options);
+        if (input.title === 'Acked once' && failures++ === 0) {
+          const e = new Error('Connection terminated unexpectedly');
+          e.name = 'DriverAdapterError';
+          throw e; // the task committed, the caller never hears about it
+        }
+        return res;
+      });
+    try {
+      await createTask(w, 'Seed ack');
+      await runner.drain(later());
+      let [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+      expect(run).toMatchObject({ status: 'queued', attempts: 1 });
+      expect(await madeBy(w, 'Acked once')).toBe(1);
+      await runner.drain(new Date(new Date(run!.nextAttemptAt!).getTime() + 1000));
+      [run] = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+      expect(run!.status).toBe('succeeded');
+      expect(run!.steps.map((x) => [x.attempt, x.status])).toEqual([
+        [1, 'succeeded'],
+        [2, 'skipped'],
+      ]);
+      expect(await madeBy(w, 'Acked once')).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('volume and depth limits (integration)', () => {
+  it('a burst of events records at most the intake cap and executes at most the rate limit, even concurrently', async () => {
+    const w = await world('Burst');
+    const wf = await live(w.owner, {
+      trigger: { type: 'event', event: 'task.created' },
+      conditions: [],
+      actions: [reminderTo(w.ownerMembershipId, 'Burst')],
+    });
+    // one bulk transaction writes 100 events (a bulk update of many tasks)
+    await w.sys(
+      (tx) => tx.$executeRaw`
+        INSERT INTO outbox_events (organization_id, event_type, payload)
+        SELECT ${w.orgId}::uuid, 'task.created', jsonb_build_object('code', 'B-' || g)
+          FROM generate_series(1, 100) g`,
+    );
+    const ids = (
+      await w.sys((tx) =>
+        tx.workflowRun.findMany({ where: { workflowId: wf.id }, select: { id: true } }),
+      )
+    ).map((r) => r.id);
+    expect(ids).toHaveLength(ENGINE_LIMITS.maxIntakePerMinute);
+
+    // several executors claim the burst at the same time: the limit is decided atomically
+    const executor = h.app.get(AutomationExecutor);
+    const now = later();
+    for (let i = 0; i < ids.length; i += 6)
+      await Promise.all(ids.slice(i, i + 6).map((id) => executor.execute(w.orgId, id, now)));
+    await runner.drain(now); // anything another runner left behind
+    const runs = await w.sys((tx) =>
+      tx.workflowRun.findMany({
+        where: { workflowId: wf.id },
+        select: { status: true, errorCode: true },
+      }),
+    );
+    expect(runs.filter((r) => r.status === 'succeeded')).toHaveLength(
+      ENGINE_LIMITS.maxRunsPerMinute,
+    );
+    const blocked = runs.filter((r) => r.status === 'blocked');
+    expect(blocked).toHaveLength(ENGINE_LIMITS.maxIntakePerMinute - ENGINE_LIMITS.maxRunsPerMinute);
+    expect(new Set(blocked.map((r) => r.errorCode))).toEqual(new Set(['RATE_LIMITED']));
+  });
+
+  it('a run deeper than the depth limit is blocked before any step', async () => {
+    const w = await world('Deep');
+    const parentWf = await live(w.owner, {
+      trigger: { type: 'event', event: 'project.updated' },
+      conditions: [],
+      actions: [reminderTo(w.ownerMembershipId, 'Parent')],
+    });
+    const child = await live(w.owner, {
+      trigger: { type: 'event', event: 'task.created' },
+      conditions: [],
+      actions: [reminderTo(w.ownerMembershipId, 'Too deep')],
+    });
+    const p = await w.sys((tx) =>
+      tx.workflow.findUniqueOrThrow({
+        where: { id: parentWf.id },
+        select: { currentVersionId: true, runAsMembershipId: true },
+      }),
+    );
+    // the last run of a chain that is already at the depth limit
+    const parent = await w.sys((tx) =>
+      tx.workflowRun.create({
+        data: {
+          organizationId: w.orgId,
+          workflowId: parentWf.id,
+          workflowVersionId: p.currentVersionId!,
+          runAsMembershipId: p.runAsMembershipId!,
+          triggerType: 'event',
+          triggerKey: `test:${randomUUID()}`,
+          status: 'succeeded',
+          depth: ENGINE_LIMITS.maxDepth,
+        },
+      }),
+    );
+    // ... whose action caused an event
+    await w.sys((tx) =>
+      tx.outboxEvent.create({
+        data: {
+          organizationId: w.orgId,
+          eventType: 'task.created',
+          correlationId: parent.correlationId,
+          payload: { code: 'DEEP-1' },
+        },
+      }),
+    );
+    await runner.drain(later());
+    const [run] = await runsOf(w, child.id);
+    expect(run).toMatchObject({
+      status: 'blocked',
+      depth: ENGINE_LIMITS.maxDepth + 1,
+      parentRunId: parent.id,
+      error: { code: 'DEPTH_EXCEEDED' },
+    });
+    expect(run!.steps).toEqual([]);
+  });
+});
+
+describe('loop prevention across HTTP (webhook-triggered runs)', () => {
+  it('a webhook workflow whose outbound request comes back to its own hook is blocked as a loop', async () => {
+    const w = await world('HTTP loop');
+    const hook = await w.owner.post<{ hook: { id: string }; secret: string }>('automation/hooks', {
+      name: 'Inbound',
+    });
+    expect(hook.status, hook.text).toBe(201);
+    const path = `/relay/${w.orgId}`;
+    const dest = await w.owner.post<{ destination: { id: string } }>('automation/destinations', {
+      name: 'Relay',
+      url: `${receiverUrl}${path}`,
+    });
+    const wf = await live(w.owner, {
+      trigger: { type: 'webhook', hookId: hook.body.hook.id },
+      conditions: [],
+      actions: [
+        {
+          key: 'http.request',
+          input: {
+            destinationId: dest.body.destination.id,
+            payload: { echo: '{{trigger.payload.n}}' },
+          },
+        },
+      ],
+    });
+    const deliver = (body: string, extra: Record<string, string> = {}) => {
+      const ts = Math.floor(Date.now() / 1000);
+      const deliveryId = randomUUID();
+      return h.api
+        .anonymous(null)
+        .post<{ status: string; runs: number }>(`webhooks/automation/${hook.body.hook.id}`, body, {
+          headers: {
+            'content-type': 'application/json',
+            'x-plan-timestamp': String(ts),
+            'x-plan-delivery': deliveryId,
+            'x-plan-signature': signPayload(hook.body.secret, ts, deliveryId, body),
+            ...extra,
+          },
+        });
+    };
+
+    expect((await deliver('{"n":1}')).body).toMatchObject({ status: 'accepted', runs: 1 });
+    await runner.drain(later());
+    const sent = received.filter((r) => r.path === path);
+    expect(sent).toHaveLength(1);
+    const marker = sent[0]!.headers['x-plan-chain'] as string;
+    expect(marker).toMatch(/^v1\.wfr-[0-9a-f]{32}\.[0-9a-f]{64}$/);
+
+    // a relay that knows the hook secret forwards the request (and its headers) back to the same hook
+    const back = await deliver(sent[0]!.body, { 'x-plan-chain': marker });
+    expect(back.body).toMatchObject({ status: 'accepted', runs: 1 });
+    await runner.drain(later());
+    const runs = await runsOf(w, wf.id);
+    const first = runs.find((r) => r.depth === 0)!;
+    const loop = runs.find((r) => r.depth === 1)!;
+    expect(first.status).toBe('succeeded');
+    expect(loop).toMatchObject({
+      status: 'blocked',
+      parentRunId: first.id,
+      error: { code: 'LOOP_DETECTED' },
+    });
+    expect(loop.steps).toEqual([]);
+    expect(received.filter((r) => r.path === path)).toHaveLength(1);
+
+    // a marker that the platform did not mint (tampered) is ignored: the delivery starts a fresh chain
+    const forged = `${marker.slice(0, -4)}0000`;
+    expect((await deliver('{"n":2}', { 'x-plan-chain': forged })).body).toMatchObject({ runs: 1 });
+    const fresh = (await runsOf(w, wf.id)).filter((r) => r.depth === 0);
+    expect(fresh).toHaveLength(2);
   });
 });

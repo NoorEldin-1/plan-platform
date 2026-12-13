@@ -1,3 +1,4 @@
+import type { Tx } from '@plan/database';
 import type { Permission } from '@plan/permissions';
 import type { z } from 'zod';
 import type { Actor } from '../../organizations/actor.js';
@@ -19,6 +20,13 @@ export interface ActionContext<I> {
   trigger: TriggerSnapshot;
   now: Date;
   signal: AbortSignal;
+  /**
+   * Records the step as succeeded INSIDE the transaction that performs the side effect. An action whose effect is
+   * not naturally idempotent (task.create, report.export) must call it there: the effect and the step record then
+   * commit together, so a timeout, a lost connection after the commit or a concurrent attempt can never repeat it
+   * (a second seal of the same idempotency key violates `workflow_actions_done_key` and rolls the effect back).
+   */
+  seal(tx: Tx, output: Record<string, unknown>): Promise<void>;
 }
 
 /**

@@ -42,6 +42,11 @@ export class AutomationFeatureGuard implements CanActivate {
 export interface AutomationSecrets {
   seal(plaintext: string, aad: string): string;
   open(blob: string, aad: string): string;
+  /**
+   * Platform-level HMAC key of the loop-prevention marker (`X-Plan-Chain`, see hmac.ts), derived from the same key
+   * material. Never leaves the platform: only the platform can mint a marker that it later accepts.
+   */
+  readonly chainKey: string;
 }
 
 export const AUTOMATION_SECRETS = Symbol('AUTOMATION_SECRETS');
@@ -55,8 +60,11 @@ export function loadAutomationSecrets(
 ): AutomationSecrets | null {
   const spec = env.AUTOMATION_SECRET_KEYS?.trim();
   let keyring: TokenKeyring;
-  if (spec) keyring = parseKeyring(spec);
-  else if (env.NODE_ENV === 'production') {
+  let material: string;
+  if (spec) {
+    keyring = parseKeyring(spec);
+    material = spec;
+  } else if (env.NODE_ENV === 'production') {
     new Logger('Automation').error(
       'AUTOMATION_SECRET_KEYS is not set: webhook hooks and outbound destinations are unavailable',
     );
@@ -65,9 +73,11 @@ export function loadAutomationSecrets(
     if (env.NODE_ENV !== 'test')
       new Logger('Automation').warn('AUTOMATION_SECRET_KEYS is not set: using the development key');
     keyring = parseKeyring(`dev:${DEV_KEY}`);
+    material = `dev:${DEV_KEY}`;
   }
   return {
     seal: (plaintext, aad) => sealToken(keyring, plaintext, aad),
     open: (blob, aad) => openToken(keyring, blob, aad),
+    chainKey: createHash('sha256').update('plan-automation-chain\0').update(material).digest('hex'),
   };
 }

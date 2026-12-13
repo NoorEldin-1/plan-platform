@@ -2,7 +2,13 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { DELIVERY_HEADER, SIGNATURE_HEADER, TIMESTAMP_HEADER, signPayload } from '../hmac.js';
+import {
+  CHAIN_HEADER,
+  DELIVERY_HEADER,
+  SIGNATURE_HEADER,
+  TIMESTAMP_HEADER,
+  signPayload,
+} from '../hmac.js';
 import { DestinationBlockedError, resolveSafeAddress, type Lookup } from './ssrf.js';
 
 export interface OutboundConfig {
@@ -58,6 +64,8 @@ export interface OutboundRequest {
   secret: string;
   body: string;
   deliveryId: string;
+  /** Loop-prevention marker of the sending run (X-Plan-Chain). */
+  chain?: string;
   now: Date;
   signal?: AbortSignal;
 }
@@ -120,8 +128,9 @@ export async function sendOutbound(
           'content-length': String(body.length),
           'user-agent': 'PLAN-Automation/1',
           [TIMESTAMP_HEADER]: String(ts),
-          [SIGNATURE_HEADER]: signPayload(req.secret, ts, body),
+          [SIGNATURE_HEADER]: signPayload(req.secret, ts, req.deliveryId, body),
           [DELIVERY_HEADER]: req.deliveryId,
+          ...(req.chain ? { [CHAIN_HEADER]: req.chain } : {}),
         },
         ...(req.signal ? { signal: req.signal } : {}),
       },

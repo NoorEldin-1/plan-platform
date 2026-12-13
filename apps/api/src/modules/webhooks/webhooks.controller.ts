@@ -1,7 +1,22 @@
-import { Controller, Headers, HttpCode, NotFoundException, Param, Post, Req } from '@nestjs/common';
+import {
+  Controller,
+  Headers,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { SkipPermissionCheck } from '@plan/permissions/nest';
 import { Public } from '../../auth/decorators.js';
-import { DELIVERY_HEADER, SIGNATURE_HEADER, TIMESTAMP_HEADER } from '../automation/hmac.js';
+import {
+  CHAIN_HEADER,
+  DELIVERY_HEADER,
+  SIGNATURE_HEADER,
+  TIMESTAMP_HEADER,
+} from '../automation/hmac.js';
+import { WebhookThrottleGuard } from './webhook-throttle.js';
 import { WEBHOOK_ERROR, WebhooksService } from './webhooks.service.js';
 
 /**
@@ -11,6 +26,7 @@ import { WEBHOOK_ERROR, WebhooksService } from './webhooks.service.js';
 @Controller('webhooks')
 @Public()
 @SkipPermissionCheck()
+@UseGuards(WebhookThrottleGuard)
 export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
@@ -23,6 +39,7 @@ export class WebhooksController {
     @Headers(TIMESTAMP_HEADER) timestamp: string | undefined,
     @Headers(SIGNATURE_HEADER) signature: string | undefined,
     @Headers(DELIVERY_HEADER) deliveryId: string | undefined,
+    @Headers(CHAIN_HEADER) chain: string | undefined,
   ) {
     return this.webhooks.receiveAutomation({
       hookId,
@@ -31,6 +48,7 @@ export class WebhooksController {
       timestamp,
       signature,
       deliveryId,
+      chain,
     });
   }
 

@@ -68,7 +68,17 @@ export class AutomationExecutor {
     @Inject(AUTOMATION_FEATURE) private readonly feature: AutomationFeature,
   ) {}
 
-  private claim(orgId: string, runId: string, now: Date): Promise<RunRow | 'exhausted' | null> {
+  /**
+   * Claims the run (row lock + lease). The volume limit is decided here, atomically: the first attempt of a run takes
+   * a per-workflow advisory lock, counts the runs of the workflow admitted in the last minute and either admits this
+   * one (sets `started_at`, which the next claimer counts) or blocks it, all in this transaction. Concurrent runners
+   * and a tick that claims a whole burst therefore never admit more than `maxRunsPerMinute`.
+   */
+  private claim(
+    orgId: string,
+    runId: string,
+    now: Date,
+  ): Promise<RunRow | 'exhausted' | 'rate_limited' | null> {
     return inOrg(this.db, orgId, async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM workflow_runs
@@ -90,6 +100,31 @@ export class AutomationExecutor {
           },
         });
         return 'exhausted';
+      }
+      if (run.attempts === 0) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`automation-rate:${run.workflowId}`}, 0))`;
+        const recent = await tx.workflowRun.count({
+          where: {
+            organizationId: run.organizationId,
+            workflowId: run.workflowId,
+            id: { not: run.id },
+            startedAt: { gt: new Date(now.getTime() - 60_000) },
+          },
+        });
+        if (overRateLimit(recent)) {
+          await tx.workflowRun.update({
+            where: { id: runId },
+            data: {
+              status: 'blocked',
+              attempts: { increment: 1 },
+              leaseUntil: null,
+              finishedAt: now,
+              errorCode: RUN_ERROR.RATE_LIMITED,
+              errorMessage: `A workflow may start at most ${ENGINE_LIMITS.maxRunsPerMinute} runs per minute`,
+            },
+          });
+          return 'rate_limited';
+        }
       }
       return tx.workflowRun.update({
         where: { id: runId },
@@ -176,6 +211,10 @@ export class AutomationExecutor {
     const claimed = await this.claim(orgId, runId, now);
     if (claimed === null) return 'not_claimed';
     if (claimed === 'exhausted') return 'failed';
+    if (claimed === 'rate_limited') {
+      getMetrics().automationRuns.inc({ status: 'blocked' });
+      return 'blocked';
+    }
     const run = claimed;
     try {
       return await this.attempt(run, now);
@@ -206,18 +245,7 @@ export class AutomationExecutor {
       const version = await tx.workflowVersion.findFirst({
         where: { id: run.workflowVersionId, organizationId: run.organizationId },
       });
-      const recent =
-        run.attempts === 1
-          ? await tx.workflowRun.count({
-              where: {
-                organizationId: run.organizationId,
-                workflowId: run.workflowId,
-                id: { not: run.id },
-                startedAt: { gt: new Date(now.getTime() - 60_000) },
-              },
-            })
-          : 0;
-      return { workflow, version, recent };
+      return { workflow, version };
     });
 
     // A replay is an explicit, audited decision of an administrator: it runs even if the workflow was disabled since.
@@ -231,13 +259,6 @@ export class AutomationExecutor {
     const chain = chainVerdict(run);
     if (!chain.ok) {
       await this.settle(run, 'blocked', now, { code: chain.code, message: chain.message });
-      return 'blocked';
-    }
-    if (overRateLimit(gate.recent)) {
-      await this.settle(run, 'blocked', now, {
-        code: RUN_ERROR.RATE_LIMITED,
-        message: `A workflow may start at most ${ENGINE_LIMITS.maxRunsPerMinute} runs per minute`,
-      });
       return 'blocked';
     }
     const parsed = workflowDefinition.safeParse(gate.version?.definition);
@@ -260,19 +281,23 @@ export class AutomationExecutor {
 
     for (const [i, step] of definition.actions.entries()) {
       const idempotencyKey = `${run.idempotencyRoot}:${i}`;
-      const done = await inOrg(this.db, run.organizationId, (tx) =>
-        tx.workflowAction.findFirst({
-          where: { organizationId: run.organizationId, idempotencyKey, status: 'succeeded' },
-          select: { id: true },
-        }),
-      );
-      if (done) {
+      if (await this.alreadyDone(run.organizationId, idempotencyKey)) {
         await this.record(run, i, step.key, idempotencyKey, 'skipped', now, {
           output: { alreadyDone: true },
         });
         continue;
       }
 
+      // Entitlements are re-checked before every step: the feature switched off mid-run stops the run here.
+      if (i > 0 && !(await this.feature.isEnabled(run.organizationId))) {
+        const err = {
+          code: RUN_ERROR.FEATURE_DISABLED,
+          message: 'Automation is not enabled for the organization',
+        };
+        await this.record(run, i, step.key, idempotencyKey, 'denied', now, { error: err });
+        await this.settle(run, 'blocked', now, err);
+        return 'blocked';
+      }
       const actor = await this.identity(run);
       if (!actor) {
         const err = {
@@ -319,6 +344,18 @@ export class AutomationExecutor {
 
       const remaining = deadline - Date.now();
       const rowId = await this.record(run, i, step.key, idempotencyKey, 'running', now);
+      const seal = async (tx: Tx, output: Record<string, unknown>): Promise<void> => {
+        await tx.workflowAction.update({
+          where: { id: rowId },
+          data: {
+            status: 'succeeded',
+            finishedAt: new Date(),
+            output: boundedOutput(output),
+            errorCode: null,
+            errorMessage: null,
+          },
+        });
+      };
       try {
         if (remaining <= 0)
           throw new ActionError(RUN_ERROR.TIMEOUT, 'The run ran out of time', { retryable: true });
@@ -338,10 +375,19 @@ export class AutomationExecutor {
               trigger,
               now,
               signal,
+              seal,
             }),
         );
         await this.finishStep(run.organizationId, rowId, 'succeeded', { output });
       } catch (e) {
+        // The effect may have committed although this attempt saw an error (a step that timed out but finished,
+        // a concurrent attempt that sealed the same key first): a sealed step is done, never repeated.
+        if (await this.alreadyDone(run.organizationId, idempotencyKey)) {
+          await this.finishStep(run.organizationId, rowId, 'skipped', {
+            output: { alreadyDone: true },
+          });
+          continue;
+        }
         const err = toStepError(e);
         await this.finishStep(run.organizationId, rowId, err.denied ? 'denied' : 'failed', {
           error: err,
@@ -387,15 +433,27 @@ export class AutomationExecutor {
     return row.id;
   }
 
+  private alreadyDone(organizationId: string, idempotencyKey: string): Promise<boolean> {
+    return inOrg(this.db, organizationId, async (tx) =>
+      Boolean(
+        await tx.workflowAction.findFirst({
+          where: { organizationId, idempotencyKey, status: 'succeeded' },
+          select: { id: true },
+        }),
+      ),
+    );
+  }
+
+  /** Settles a step row that is still `running`; a row the action sealed (or a late seal) is never overwritten. */
   private async finishStep(
     organizationId: string,
     rowId: string,
-    status: 'succeeded' | 'failed' | 'denied',
+    status: 'succeeded' | 'failed' | 'denied' | 'skipped',
     extra: { output?: Record<string, unknown>; error?: { code: string; message: string } },
   ): Promise<void> {
     await inOrg(this.db, organizationId, (tx) =>
-      tx.workflowAction.update({
-        where: { id: rowId },
+      tx.workflowAction.updateMany({
+        where: { id: rowId, organizationId, status: 'running' },
         data: {
           status,
           finishedAt: new Date(),

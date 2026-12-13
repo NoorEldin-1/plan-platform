@@ -416,14 +416,15 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
     over: { ts?: number; deliveryId?: string; signature?: string; contentType?: string } = {},
   ) => {
     const ts = over.ts ?? Math.floor(Date.now() / 1000);
+    const deliveryId = over.deliveryId ?? randomUUID();
     return h.api
       .anonymous(null)
       .post<{ status: string; runs: number }>(`webhooks/automation/${hookId}`, body, {
         headers: {
           'content-type': over.contentType ?? 'application/json',
           'x-plan-timestamp': String(ts),
-          'x-plan-signature': over.signature ?? signPayload(secret, ts, body),
-          ...(over.deliveryId !== '' ? { 'x-plan-delivery': over.deliveryId ?? randomUUID() } : {}),
+          'x-plan-signature': over.signature ?? signPayload(secret, ts, deliveryId, body),
+          ...(deliveryId !== '' ? { 'x-plan-delivery': deliveryId } : {}),
         },
       });
   };
@@ -482,15 +483,48 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
     expect(runs.body.items).toHaveLength(1);
     expect(runs.body.items[0]!.trigger.type).toBe('webhook');
 
-    // tampered body, wrong secret, stale timestamp, missing delivery id, not JSON
+    // replay of a captured delivery: same bytes, same timestamp, same signature. Under the same delivery id it is a
+    // duplicate (never processed twice); under a NEW delivery id the signature no longer matches (the delivery id
+    // is signed), so it is refused like an unknown hook.
+    const capturedTs = Math.floor(Date.now() / 1000);
+    const capturedId = randomUUID();
+    const capturedSig = signPayload(secret, capturedTs, capturedId, body);
+    const first = await deliver(hook.id, secret, body, {
+      ts: capturedTs,
+      deliveryId: capturedId,
+      signature: capturedSig,
+    });
+    expect(first.body).toMatchObject({ status: 'accepted', runs: 1 });
+    const replayedSame = await deliver(hook.id, secret, body, {
+      ts: capturedTs,
+      deliveryId: capturedId,
+      signature: capturedSig,
+    });
+    expect(replayedSame.status).toBe(202);
+    expect(replayedSame.body).toMatchObject({ status: 'duplicate', runs: 0 });
+    const replayedNewId = await deliver(hook.id, secret, body, {
+      ts: capturedTs,
+      deliveryId: randomUUID(),
+      signature: capturedSig,
+    });
+    expect(replayedNewId.status).toBe(404);
+    expect(code(replayedNewId)).toBe('NOT_FOUND');
     expect(
-      code(
-        await deliver(hook.id, secret, body, {
-          signature: signPayload(secret, Math.floor(Date.now() / 1000), '{}'),
-        }),
-      ),
-    ).toBe('WEBHOOK_SIGNATURE_INVALID');
-    expect(code(await deliver(hook.id, 'whsec_wrong', body))).toBe('WEBHOOK_SIGNATURE_INVALID');
+      (
+        await w.owner.get<{ items: unknown[] }>('automation/runs', {
+          query: { workflowId: wf.id },
+        })
+      ).body.items,
+    ).toHaveLength(2);
+
+    // tampered body or wrong secret: the same 404 as an unknown hook (nothing reveals that the hook exists);
+    // stale timestamp under a valid signature, missing delivery id, not JSON
+    const tampered = await deliver(hook.id, secret, body, {
+      signature: signPayload(secret, Math.floor(Date.now() / 1000), 'other-delivery', '{}'),
+    });
+    expect(tampered.status).toBe(404);
+    expect(code(tampered)).toBe('NOT_FOUND');
+    expect((await deliver(hook.id, 'whsec_wrong', body)).status).toBe(404);
     const old = Math.floor(Date.now() / 1000) - 3600;
     const stale = await deliver(hook.id, secret, body, { ts: old });
     expect(stale.status).toBe(401);
@@ -506,7 +540,7 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
     const rotated = await w.owner.post<{ secret: string }>(`automation/hooks/${hook.id}/rotate`);
     expect(rotated.status).toBe(200);
     expect(rotated.body.secret).not.toBe(secret);
-    expect((await deliver(hook.id, secret, body)).status).toBe(401);
+    expect((await deliver(hook.id, secret, body)).status).toBe(404);
     expect((await deliver(hook.id, rotated.body.secret, body)).status).toBe(202);
 
     // disabled / unknown / malformed hook ids are all the same 404
@@ -522,7 +556,7 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
     expect(code(unknown)).toBe('WEBHOOK_PROVIDER_UNKNOWN');
   });
 
-  it("a delivery to another organization's hook only works with that hook's secret and only reaches that org", async () => {
+  it("a delivery to another organization's hook id is a 404 unless signed with that hook's own secret", async () => {
     const other = await world('Hooks other');
     const mine = await w.owner.post<{ hook: { id: string }; secret: string }>('automation/hooks', {
       name: 'Mine',
@@ -534,8 +568,16 @@ describe('hooks, destinations and the incoming-webhook endpoint', () => {
       },
     );
     const body = '{"a":1}';
-    // signed with my secret, sent to their hook id
-    expect((await deliver(theirs.body.hook.id, mine.body.secret, body)).status).toBe(401);
+    // signed with my secret, sent to their hook id: indistinguishable from an unknown hook
+    const cross = await deliver(theirs.body.hook.id, mine.body.secret, body);
+    expect(cross.status).toBe(404);
+    expect(code(cross)).toBe('NOT_FOUND');
+    expect(
+      await withSystem(
+        (tx) => tx.webhookReceipt.count({ where: { hookId: theirs.body.hook.id } }),
+        { db: h.systemDb, context: { orgId: other.orgId } },
+      ),
+    ).toBe(0);
     const ok = await deliver(theirs.body.hook.id, theirs.body.secret, body);
     expect(ok.status).toBe(202);
     const receipts = await withSystem(

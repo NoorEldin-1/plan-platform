@@ -160,6 +160,7 @@ CREATE UNIQUE INDEX "workflow_runs_trigger_key" ON "workflow_runs"("workflow_id"
 CREATE UNIQUE INDEX "workflow_runs_correlation_id_key" ON "workflow_runs"("correlation_id");
 CREATE INDEX "workflow_runs_org_created_idx" ON "workflow_runs"("organization_id", "created_at" DESC, "id" DESC);
 CREATE INDEX "workflow_runs_workflow_started_idx" ON "workflow_runs"("workflow_id", "started_at");
+CREATE INDEX "workflow_runs_workflow_created_idx" ON "workflow_runs"("workflow_id", "created_at");
 CREATE INDEX "workflow_runs_due_idx" ON "workflow_runs"("next_attempt_at") WHERE "status" = 'queued';
 CREATE INDEX "workflow_runs_lease_idx" ON "workflow_runs"("lease_until") WHERE "status" = 'running';
 CREATE UNIQUE INDEX "workflow_actions_organization_id_id_key" ON "workflow_actions"("organization_id", "id");
@@ -286,6 +287,9 @@ GRANT INSERT ("organization_id", "workflow_id", "workflow_version_id", "run_as_m
 -- Domain-event intake: a run per enabled event workflow, recorded in the transaction that wrote the outbox event.
 -- An event written by an automation carries the run's correlation id: the new run records its parent, the chain of
 -- workflows above it and its depth, and the executor refuses loops and over-deep chains.
+-- Intake volume cap: a workflow records at most 60 runs per minute from events (twice the execution rate limit of
+-- 30 / minute, ENGINE_LIMITS.maxIntakePerMinute). A burst beyond that (a bulk update of thousands of tasks) is not
+-- recorded at all, so it can neither flood the run table nor drown real failures in the failed-run queue.
 -- The function reads and writes ONLY rows of the event's own organization (policy automation_intake, keyed on the
 -- event's organization id, open only while the function runs).
 -- ---------------------------------------------------------------------------------------------------------------
@@ -331,6 +335,10 @@ BEGIN
        WHERE f."organization_id" = NEW."organization_id" AND f."enabled" AND f."trigger_type" = 'event'
          AND f."trigger_event_type" = NEW."event_type"
     LOOP
+      CONTINUE WHEN (
+        SELECT count(*) FROM public."workflow_runs" r
+         WHERE r."workflow_id" = w."id" AND r."created_at" > now() - interval '1 minute'
+      ) >= 60;
       INSERT INTO public."workflow_runs" (
         "organization_id", "workflow_id", "workflow_version_id", "run_as_membership_id", "trigger_type",
         "trigger_key", "trigger_event_id", "trigger_event_type", "trigger_snapshot", "trigger_correlation_id",

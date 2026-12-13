@@ -6,6 +6,11 @@ export const ENGINE_LIMITS = {
   maxDepth: 5,
   /** Runs one workflow may start per minute (volume limit; runs above it are blocked, never executed). */
   maxRunsPerMinute: 30,
+  /**
+   * Runs one workflow may RECORD per minute from events and webhooks (intake cap, enforced by the outbox intake
+   * trigger and the webhook endpoint). A burst beyond it is dropped instead of queued.
+   */
+  maxIntakePerMinute: 60,
   /** Wall-clock budget of one attempt of a run, all steps together. */
   runTimeLimitMs: 60_000,
   /** One step never waits longer than this. */

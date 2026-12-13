@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
   UnsupportedMediaTypeException,
@@ -19,12 +20,13 @@ import {
 } from '../automation/automation.config.js';
 import { secretsUnavailable } from '../automation/automation.errors.js';
 import { hookAad } from '../automation/automation.service.js';
-import { verifySignature } from '../automation/hmac.js';
+import { ENGINE_LIMITS } from '../automation/engine/guards.js';
+import { readChainMarker, verifySignature } from '../automation/hmac.js';
 
 export const WEBHOOK_ERROR = {
   NOT_FOUND: 'NOT_FOUND',
   PROVIDER_UNKNOWN: 'WEBHOOK_PROVIDER_UNKNOWN',
-  SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+  RATE_LIMITED: 'RATE_LIMITED',
   TIMESTAMP_STALE: 'WEBHOOK_TIMESTAMP_STALE',
   DELIVERY_ID_REQUIRED: 'WEBHOOK_DELIVERY_ID_REQUIRED',
   PAYLOAD_INVALID: 'WEBHOOK_PAYLOAD_INVALID',
@@ -34,7 +36,10 @@ export const WEBHOOK_ERROR = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DELIVERY_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
-/** Unknown hook, disabled hook, another organization's hook and a malformed id are all the same 404. */
+/**
+ * Unknown hook, disabled hook, another organization's hook, a malformed id and a request that is not signed with the
+ * hook's own secret are all the same 404: without the secret nobody can tell whether a hook exists.
+ */
 const hookNotFound = () =>
   new NotFoundException({ code: WEBHOOK_ERROR.NOT_FOUND, message: 'Webhook not found' });
 
@@ -45,6 +50,8 @@ export interface IncomingWebhook {
   timestamp: string | undefined;
   signature: string | undefined;
   deliveryId: string | undefined;
+  /** X-Plan-Chain: loop-prevention marker of a platform run that sent this request (see hmac.ts). */
+  chain?: string | undefined;
 }
 
 export interface WebhookAccepted {
@@ -55,12 +62,16 @@ export interface WebhookAccepted {
 
 /**
  * Generic incoming webhooks (`webhook_receipts`). The automation provider (`/webhooks/automation/:hookId`) verifies a
- * per-hook HMAC over the raw bytes and the timestamp tolerance BEFORE parsing, persists the receipt (unique per
- * provider + receipt id: a re-delivery is acknowledged but never processed twice), and queues one run per enabled
- * workflow bound to the hook. The payload is untrusted data from then on.
+ * per-hook HMAC over the timestamp, the delivery id and the raw bytes BEFORE parsing and before answering anything
+ * hook-specific, then the timestamp tolerance; it persists the receipt (unique per provider + receipt id: a
+ * re-delivery, or a captured request replayed, is acknowledged but never processed twice) and queues one run per
+ * enabled workflow bound to the hook (at most `maxIntakePerMinute` per workflow). The payload is untrusted data from
+ * then on.
  */
 @Injectable()
 export class WebhooksService {
+  private readonly logger = new Logger(WebhooksService.name);
+
   constructor(
     @Inject(DB) private readonly db: PrismaClient,
     @Inject(AUTOMATION_SECRETS) private readonly secrets: AutomationSecrets | null,
@@ -69,14 +80,15 @@ export class WebhooksService {
 
   async receiveAutomation(w: IncomingWebhook, now = new Date()): Promise<WebhookAccepted> {
     if (!UUID.test(w.hookId)) throw hookNotFound();
+    // Without secret storage no hook can be verified: the same 503 for every id, whether a hook exists or not.
+    const secrets = this.secrets;
+    if (!secrets) throw secretsUnavailable();
     const hookId = w.hookId.toLowerCase();
     const found = await this.db.$queryRaw<{ org: string | null }[]>`
       SELECT plan_webhook_hook_org(${hookId}::uuid)::text AS org`;
     const orgId = found[0]?.org;
     if (!orgId) throw hookNotFound();
     if (!(await this.feature.isEnabled(orgId))) throw hookNotFound();
-    const secrets = this.secrets;
-    if (!secrets) throw secretsUnavailable();
 
     const raw = Buffer.isBuffer(w.body) ? w.body : Buffer.alloc(0);
     const hook = await inOrg(this.db, orgId, (tx) =>
@@ -86,25 +98,27 @@ export class WebhooksService {
     let secret: string;
     try {
       secret = secrets.open(hook.secretCiphertext, hookAad(orgId, hookId));
-    } catch {
-      throw secretsUnavailable();
+    } catch (e) {
+      // A key that cannot open this hook's secret (rotated away, misconfigured): logged, and to the sender the hook
+      // is simply not there.
+      this.logger.error(
+        `webhook hook secret could not be opened: ${e instanceof Error ? e.name : 'error'}`,
+      );
+      throw hookNotFound();
     }
     const verdict = verifySignature({
       secret,
       timestamp: w.timestamp,
       signature: w.signature,
+      deliveryId: w.deliveryId ?? '',
       body: raw,
       now,
     });
+    if (verdict === 'malformed' || verdict === 'mismatch') throw hookNotFound();
     if (verdict === 'stale')
       throw new UnauthorizedException({
         code: WEBHOOK_ERROR.TIMESTAMP_STALE,
         message: 'The webhook timestamp is outside the accepted window',
-      });
-    if (verdict !== 'ok')
-      throw new UnauthorizedException({
-        code: WEBHOOK_ERROR.SIGNATURE_INVALID,
-        message: 'The webhook signature is not valid',
       });
 
     // Authentic from here on, but still untrusted content.
@@ -129,6 +143,7 @@ export class WebhooksService {
         code: WEBHOOK_ERROR.PAYLOAD_INVALID,
         message: 'The webhook payload must be a JSON object',
       });
+    const parentCorrelation = readChainMarker(secrets.chainKey, orgId, w.chain);
 
     const receiptId = `${hookId}:${w.deliveryId}`;
     try {
@@ -144,6 +159,19 @@ export class WebhooksService {
             receivedAt: now,
           },
         });
+        // A request sent by one of this organization's runs continues that run's chain (loop prevention).
+        const parent = parentCorrelation
+          ? await tx.workflowRun.findFirst({
+              where: { organizationId: orgId, correlationId: parentCorrelation },
+              select: {
+                id: true,
+                workflowId: true,
+                depth: true,
+                originRunId: true,
+                chainWorkflowIds: true,
+              },
+            })
+          : null;
         const workflows = await tx.workflow.findMany({
           where: {
             organizationId: orgId,
@@ -156,7 +184,16 @@ export class WebhooksService {
           },
           select: { id: true, currentVersionId: true, runAsMembershipId: true },
         });
-        for (const wf of workflows)
+        let runs = 0;
+        for (const wf of workflows) {
+          const recent = await tx.workflowRun.count({
+            where: {
+              organizationId: orgId,
+              workflowId: wf.id,
+              createdAt: { gt: new Date(Date.now() - 60_000) },
+            },
+          });
+          if (recent >= ENGINE_LIMITS.maxIntakePerMinute) continue; // intake cap: the burst is not recorded
           await tx.workflowRun.create({
             data: {
               organizationId: orgId,
@@ -172,9 +209,20 @@ export class WebhooksService {
                 occurredAt: now.toISOString(),
                 payload: payload as Prisma.InputJsonValue,
               },
+              ...(parent
+                ? {
+                    triggerCorrelationId: parentCorrelation,
+                    parentRunId: parent.id,
+                    originRunId: parent.originRunId ?? parent.id,
+                    depth: parent.depth + 1,
+                    chainWorkflowIds: [...parent.chainWorkflowIds, parent.workflowId],
+                  }
+                : {}),
             },
           });
-        return { status: 'accepted' as const, receiptId, runs: workflows.length };
+          runs++;
+        }
+        return { status: 'accepted' as const, receiptId, runs };
       });
     } catch (e) {
       if (uniqueViolationText(e) !== null) return { status: 'duplicate', receiptId, runs: 0 };

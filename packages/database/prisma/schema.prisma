@@ -2604,6 +2604,7 @@ model WorkflowRun {
   @@unique([organizationId, id])
   @@unique([workflowId, triggerKey], map: "workflow_runs_trigger_key")
   @@index([workflowId, startedAt], map: "workflow_runs_workflow_started_idx")
+  @@index([workflowId, createdAt], map: "workflow_runs_workflow_created_idx")
   @@map("workflow_runs")
 }
 

@@ -399,7 +399,16 @@ export class TasksService {
 
   // ---- create ------------------------------------------------------------------------------------
 
-  async create(actor: Actor, projectId: string, input: CreateTaskInput): Promise<TaskDetailDto> {
+  /**
+   * `options.inTransaction` runs inside the creating transaction (after the task is written): a caller that must
+   * record the creation atomically with it (automation step idempotency) does so there.
+   */
+  async create(
+    actor: Actor,
+    projectId: string,
+    input: CreateTaskInput,
+    options: { inTransaction?: (tx: Tx, taskId: string) => Promise<void> } = {},
+  ): Promise<TaskDetailDto> {
     return this.run(actor, async (tx) => {
       const project = await this.projects.loadWritable(tx, actor, projectId, 'task.create');
       const people = [
@@ -509,6 +518,7 @@ export class TasksService {
         eventType: 'task.created',
         payload: { taskId: created.id, projectId, code },
       });
+      if (options.inTransaction) await options.inTransaction(tx, created.id);
 
       const loaded = await this.loadTask(tx, actor, created.id);
       await this.notifyAssigned(tx, actor, loaded, assigneeIds);

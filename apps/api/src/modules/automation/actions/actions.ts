@@ -10,6 +10,7 @@ import type { ReportsService } from '../../reports/index.js';
 import type { TasksService } from '../../tasks/index.js';
 import type { TaskTransitionsService } from '../../tasks/transitions/index.js';
 import type { AutomationSecrets } from '../automation.config.js';
+import { chainMarker } from '../hmac.js';
 import { sendOutbound, type OutboundConfig } from '../outbound/http-client.js';
 import { ActionError } from '../engine/sanitize.js';
 import type { AutomationAction } from './types.js';
@@ -60,9 +61,11 @@ function createTaskAction(d: ActionDeps): AutomationAction<z.output<typeof creat
     key: 'task.create',
     inputSchema: createTaskInput,
     requiredPermission: 'task.create',
-    async execute({ actor, input }) {
+    async execute({ actor, input, seal }) {
       const { projectId, ...rest } = input;
-      const task = await d.tasks.create(actor, projectId, createTask.parse(rest));
+      const task = await d.tasks.create(actor, projectId, createTask.parse(rest), {
+        inTransaction: (tx, taskId) => seal(tx, { taskId }),
+      });
       return { taskId: task.id, code: task.code };
     },
   };
@@ -81,6 +84,8 @@ function transitionAction(d: ActionDeps): AutomationAction<z.output<typeof trans
     key: 'task.transition',
     inputSchema: transitionInput,
     requiredPermission: 'task.transition',
+    // Idempotent by itself: a retry finds the task already in the target state (and `expectedVersion` refuses a
+    // transition based on a stale read), so it is never applied twice.
     async execute({ actor, input }) {
       // Detail through the tasks module (visibility enforced: an unknown or hidden task is a 404 = denied).
       const task = await d.tasks.get(actor, input.taskId);
@@ -119,7 +124,7 @@ function reminderAction(d: ActionDeps): AutomationAction<z.output<typeof reminde
     key: 'notification.send',
     inputSchema: reminderInput,
     requiredPermission: 'automation.manage',
-    async execute({ actor, input, idempotencyKey }) {
+    async execute({ actor, input, idempotencyKey, seal }) {
       return inOrg(d.db, actor.organizationId, async (tx) => {
         // Recipients must be ACTIVE members of this organization (another tenant's ids simply match nothing).
         const members = await tx.membership.findMany({
@@ -142,7 +147,9 @@ function reminderAction(d: ActionDeps): AutomationAction<z.output<typeof reminde
             dedupKey: `automation:${idempotencyKey}`,
           },
         );
-        return { recipients: result.recipientCount };
+        const output = { recipients: result.recipientCount };
+        await seal(tx, output);
+        return output;
       });
     },
   };
@@ -194,8 +201,10 @@ function exportAction(d: ActionDeps): AutomationAction<z.output<typeof createExp
     key: 'report.export',
     inputSchema: createExportBody,
     requiredPermission: 'report.export',
-    async execute({ actor, input }) {
-      const job = await d.reports.createExport(actor, input);
+    async execute({ actor, input, seal }) {
+      const job = await d.reports.createExport(actor, input, {
+        inTransaction: (tx, exportJobId) => seal(tx, { exportJobId }),
+      });
       return { exportJobId: job.id, status: job.status };
     },
   };
@@ -261,6 +270,7 @@ function httpAction(d: ActionDeps): AutomationAction<z.output<typeof httpInput>>
         secret,
         body,
         deliveryId: idempotencyKey,
+        chain: chainMarker(d.secrets.chainKey, actor.organizationId, run.correlationId),
         now,
         signal,
       });

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AutomationModule } from '../automation/index.js';
+import { WebhookThrottleGuard, webhookRateLimiterProvider } from './webhook-throttle.js';
 import { WebhooksController } from './webhooks.controller.js';
 import { WebhooksService } from './webhooks.service.js';
 
@@ -7,6 +8,6 @@ import { WebhooksService } from './webhooks.service.js';
 @Module({
   imports: [AutomationModule],
   controllers: [WebhooksController],
-  providers: [WebhooksService],
+  providers: [WebhooksService, webhookRateLimiterProvider, WebhookThrottleGuard],
 })
 export class WebhooksModule {}

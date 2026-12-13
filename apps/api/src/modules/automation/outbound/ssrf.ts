@@ -88,6 +88,7 @@ function isBlockedV6(ip: string): boolean {
   // 64:ff9b::/96 NAT64
   if (a === 0x64 && b === 0xff9b && g.slice(2, 6).every((x) => x === 0))
     return isBlockedV4(embedded(g[6]!, g[7]!));
+  if (a === 0x64 && b === 0xff9b && g[2] === 1) return true; // 64:ff9b:1::/48 local-use NAT64 (RFC 8215)
   if ((a & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local (incl. fd00:ec2::254)
   if ((a & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
   if ((a & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)

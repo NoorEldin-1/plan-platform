@@ -21,4 +21,130 @@ Draft -> Submitted (frozen revision, approval engine) -> Changes Requested -> Ap
 Created for org + email + role -> email sent -> accepted once by matching authenticated email -> membership created and audited. Expired or reused tokens are rejected.
 
 ## Automation
-Workflow -> immutable version -> run -> actions, with idempotency keys, bounded retries, failed-run queue, audited replay, depth/volume limits.
+Workflow -> immutable version -> run -> actions, with idempotency keys, bounded retries, failed-run queue, audited replay, depth/volume limits. Engine rules (task 4.1) follow.
+
+Task 4.1. Code: `apps/api/src/modules/automation` (engine, actions, outbound client),
+`apps/api/src/modules/webhooks` (incoming hooks), `apps/worker/src/automation` (timers). Configuration and
+activation notes are in [integrations.md](integrations.md).
+
+### Lifecycle
+
+- A workflow has an editable draft. Publishing freezes the draft as an immutable `workflow_versions` row and records
+  the publisher as the run identity.
+- A run pins the version that was current when it was recorded. Publishing a new version never changes a run
+  that already exists.
+- Triggers:
+  - Domain events: an `AFTER INSERT` trigger on `outbox_events` records the run in the same transaction as the
+    business change.
+  - Timers: the worker fires `schedule` (cron, UTC) and `at` triggers. The database is the source of truth.
+  - Incoming webhooks.
+- The API runner claims due runs with `FOR UPDATE SKIP LOCKED` and a lease, so any number of API instances can run.
+
+### Safe-execution limits (`ENGINE_LIMITS`, `engine/guards.ts`)
+
+| Limit | Value | Effect |
+|---|---|---|
+| `maxDepth` | 5 | A run caused by an automation is one level deeper than its parent. Deeper runs are `blocked` with `DEPTH_EXCEEDED`. |
+| Chain | n/a | A workflow that appears in its own chain (A -> A, A -> B -> A) is `blocked` with `LOOP_DETECTED`. |
+| `maxRunsPerMinute` | 30 | Runs one workflow may start per minute. Decided atomically at claim time under a per-workflow advisory lock. Runs above the limit are `blocked` with `RATE_LIMITED`. |
+| `maxIntakePerMinute` | 60 | Runs one workflow may record per minute from events and webhooks. A burst beyond the cap is not recorded at all, so a bulk change cannot flood the run table or the failed-run queue. |
+| `runTimeLimitMs` / `stepTimeoutMs` | 60 s / 30 s | Time budget of one attempt and of one step. |
+| `maxAttempts` | 3 | Attempts before a run lands in the failed-run queue. Backoff is exponential from 30 s, capped at 15 min. |
+
+Blocked, failed and cancelled runs appear in the failed-run queue. Only the audited replay action
+(`automation.replay`) runs them again.
+
+### Run identity and entitlements
+
+Before every step, the engine checks the following again from the database:
+
+- the organization's `automation` feature flag;
+- the active organization and the active membership;
+- the identity's current grants, including `automation.manage`;
+- the action's own required permission.
+
+The services that actions call then check resource scope (project, task, report) exactly as for an interactive
+request. A denial fails the step with a sanitized error.
+
+A replay runs as the workflow's current run identity, with the original run's pinned version. The identity is
+checked again as above, so a replay never runs with more access than the current publisher has.
+
+Webhook payload values can fill action inputs through `{{trigger.payload.*}}` placeholders. Anyone who holds a hook
+secret can therefore make the workflow act, with the run identity's reach, on any resource inside the organization
+that the identity can reach. Treat hook secrets like credentials of the publisher.
+
+### Idempotency
+
+- Per trigger: `workflow_runs (workflow_id, trigger_key)` is unique. Trigger keys are `event:<id>`,
+  `timer:<instant>` and `webhook:<hook>:<delivery>`.
+- Per step: the key is `<idempotency root>:<step index>`, the same across retries and replays. A step that succeeded
+  under its key never runs again. The partial unique index `workflow_actions_done_key` enforces this.
+- Effects that are not idempotent by themselves are sealed. `task.create` and `report.export` mark the step
+  `succeeded` inside the transaction that creates the task or the export job, through `ActionContext.seal`. The
+  following cases therefore never repeat the effect:
+  - a step that times out but commits later;
+  - an error after the commit, such as a lost connection;
+  - a concurrent attempt after a lease expired. A second seal of the same key violates the index and rolls its own
+    effect back.
+- `notification.send` seals as well, in its own transaction, and also uses a notification dedup key.
+- `task.transition` is idempotent by itself: a task that is already in the target state is left unchanged, and
+  `expectedVersion` refuses a stale transition.
+- `approval.request` relies on the approval engine's duplicate rule. A duplicate counts as success.
+- `http.request` cannot be transactional. Each request carries the step key as `X-Plan-Delivery`, and receivers
+  must deduplicate on it.
+
+### Signatures
+
+Incoming hooks and outgoing requests use the same scheme:
+
+```
+X-Plan-Timestamp: <unix seconds>
+X-Plan-Delivery:  <delivery id, [A-Za-z0-9._:-]{1,128}>
+X-Plan-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<delivery id>.<raw body>")>
+```
+
+- The delivery id is signed. A captured request cannot be replayed under a new delivery id, and the receiver
+  processes each delivery id only once.
+- The receiver checks the signature over the raw bytes before parsing, then the 300 s timestamp window.
+- Only a holder of the secret can learn that a hook exists. Each of these answers the same `404 NOT_FOUND`:
+  - an unknown hook;
+  - a disabled hook;
+  - another organization's hook;
+  - a malformed id;
+  - a missing or wrong signature;
+  - a hook secret that cannot be opened.
+- A valid signature with a stale timestamp answers `401 WEBHOOK_TIMESTAMP_STALE`.
+- Without `AUTOMATION_SECRET_KEYS` in production, every hook id answers 503, whether the hook exists or not.
+- `/api/v1/webhooks/*` is limited per client address (`WEBHOOK_RATE_LIMIT_PER_MINUTE`, default 300). Excess
+  requests get 429 `RATE_LIMITED`.
+
+### Loop prevention across HTTP
+
+Events that an automation writes carry the run's correlation id (`wfr-...`). The intake records the parent, the
+chain and the depth from it.
+
+Outbound requests carry the same information as a marker that only the platform can mint:
+
+```
+X-Plan-Chain: v1.<run correlation id>.<hex HMAC-SHA256(platform chain key, "<organization id>.<correlation id>")>
+```
+
+- The chain key is derived from `AUTOMATION_SECRET_KEYS`.
+- When a request comes back to one of the organization's own hooks with a valid marker, the new run continues the
+  sender's chain. This covers a request sent directly and one sent through a relay that forwards the header. A
+  webhook workflow that calls itself is then blocked as `LOOP_DETECTED`.
+- A marker that is invalid, tampered or from another organization is ignored.
+- A relay that strips the header starts a fresh chain. The volume limits above still bound such a loop.
+
+### Outbound HTTP (SSRF guard)
+
+- Only administrator-approved destinations (`integration.manage`) are allowed.
+- The URL must be https and must not carry credentials.
+- Every resolved address must be public. The guard refuses these ranges:
+  - loopback, private, CGNAT and link-local, including the cloud metadata address;
+  - multicast, reserved and documentation ranges;
+  - unique-local addresses;
+  - 6to4 and NAT64, including the `64:ff9b:1::/48` local-use prefix.
+- The connection is pinned to the vetted address.
+- Redirects are refused.
+- Request and response bodies are limited to 64 KB each, and the request has a timeout.

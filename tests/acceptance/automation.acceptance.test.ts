@@ -334,7 +334,7 @@ describe('Automation and AI: workflow automation', () => {
         headers: {
           'content-type': 'application/json',
           'x-plan-timestamp': String(ts),
-          'x-plan-signature': signPayload(hook.secret, ts, body),
+          'x-plan-signature': signPayload(hook.secret, ts, 'delivery-1', body),
           'x-plan-delivery': 'delivery-1',
         },
       });
