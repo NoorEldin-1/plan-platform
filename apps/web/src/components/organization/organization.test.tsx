@@ -45,6 +45,7 @@ const session = (permissions: string[]): Session => ({
   roleLabel: 'Owner',
   roles: [],
   permissions,
+  featureFlags: ['automation', 'ai'],
 });
 
 const member = (over: Partial<Member>): Member => ({

@@ -97,6 +97,7 @@ describe('permission catalog', () => {
       'admin.settings',
       'integration.manage',
       'ai.manage_policy',
+      'settings.manage',
     ] as const) {
       expect(PERMISSION_DEFINITIONS[p].narrowestScope).toBe('org');
     }
@@ -183,6 +184,7 @@ describe('default roles', () => {
         'audit.read',
         'integration.manage',
         'ai.manage_policy',
+        'settings.manage',
       ] as const) {
         expect(DEFAULT_ROLES[key].permissions).not.toContain(p);
       }

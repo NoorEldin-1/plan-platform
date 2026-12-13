@@ -29,6 +29,7 @@
     "@plan/auth": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/ui": "workspace:^",
+    "@plan/types": "workspace:^",
     "@plan/validation": "workspace:^",
     "@tiptap/extension-mention": "^3.35.2",
     "@tiptap/extension-placeholder": "^3.35.2",

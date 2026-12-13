@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import type { FeatureFlagKey } from '@plan/types';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -15,6 +16,7 @@ import {
   type MapOptions,
 } from './auth/session-mapper';
 import { isDevToolsEnabled } from './dev-tools';
+import { DEFAULT_ENABLED_FEATURE_FLAGS, fetchEnabledFeatureFlags } from './feature-flags';
 import { COOKIES } from './prefs';
 import {
   MOCK_ORGS,
@@ -40,6 +42,8 @@ interface RealState {
   /** `me` fetched for the chosen organization (permissions included), when one could be chosen. */
   meForOrg: ApiMe | null;
   opts: MapOptions;
+  /** Feature flags of the active organization (fetched once per request). */
+  featureFlags: FeatureFlagKey[];
   preferredOrgId: string | undefined;
 }
 
@@ -76,7 +80,11 @@ const loadRealState = cache(async (): Promise<RealState | null> => {
     meForOrg = await fetchMe(env.apiBaseUrl, data.at, chosen, undefined, forward);
     if (!meForOrg) return null;
   }
-  return { me, meForOrg, opts, preferredOrgId };
+  const activeOrgId = meForOrg?.activeOrganization?.organizationId;
+  const featureFlags = activeOrgId
+    ? await fetchEnabledFeatureFlags(env.apiBaseUrl, data.at, activeOrgId, undefined, forward)
+    : [...DEFAULT_ENABLED_FEATURE_FLAGS];
+  return { me, meForOrg, opts, featureFlags, preferredOrgId };
 });
 
 async function mockSession(): Promise<Session> {
@@ -109,6 +117,7 @@ async function mockSession(): Promise<Session> {
     roleLabel: roleDef.label[l],
     roles: MOCK_ROLES.map((r) => ({ id: r.id, label: r.label[l] })),
     permissions: roleDef.permissions,
+    featureFlags: [...DEFAULT_ENABLED_FEATURE_FLAGS],
   };
 }
 
@@ -116,7 +125,12 @@ async function mockSession(): Promise<Session> {
 export const getOptionalSession = cache(async (): Promise<Session | null> => {
   const real = await loadRealState();
   if (real) {
-    return real.meForOrg ? toSession(real.meForOrg, real.preferredOrgId, real.opts) : null;
+    return real.meForOrg
+      ? toSession(real.meForOrg, real.preferredOrgId, {
+          ...real.opts,
+          featureFlags: real.featureFlags,
+        })
+      : null;
   }
   // The mock is a dev/demo tool: it must never stand in for a real user in production.
   if (!isDevToolsEnabled()) return null;

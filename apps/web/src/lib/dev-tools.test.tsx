@@ -102,6 +102,7 @@ const session: Session = {
   roleLabel: 'Owner',
   roles: MOCK_ROLES.map((r) => ({ id: r.id, label: r.label.en })),
   permissions: owner.permissions,
+  featureFlags: ['automation', 'ai'],
 };
 
 function renderApp(ui: ReactElement) {

@@ -41,6 +41,7 @@
     "@plan/reports": "workspace:^",
     "@plan/social-connectors": "workspace:^",
     "@plan/storage": "workspace:^",
+    "@plan/types": "workspace:^",
     "@plan/validation": "workspace:^",
     "@plan/workflow-engine": "workspace:^",
     "ioredis": "^6.1.1",

@@ -1,3 +1,5 @@
+import type { FeatureFlagKey } from '@plan/types';
+
 /** Session contract shared by server and client code. Task 1.7 must keep this shape (or migrate callers). */
 
 export type RoleId =
@@ -37,6 +39,8 @@ export interface Session {
   roles: { id: RoleId; label: string }[];
   /** Permission keys granted in the current organization ('*' = everything). */
   permissions: string[];
+  /** Feature flags that are on for the current organization (hidden navigation; the API enforces them). */
+  featureFlags: FeatureFlagKey[];
   /** Per-session token for state-changing requests (real sessions only; see lib/auth/csrf.ts). */
   csrfToken?: string;
 }

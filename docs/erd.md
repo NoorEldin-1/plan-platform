@@ -1508,6 +1508,32 @@ erDiagram
   }
 ```
 
+## Tenant settings and feature flags (4.6a)
+
+```mermaid
+erDiagram
+  tenant_settings {
+    uuid id PK
+    uuid organization_id
+    text support_email "nullable"
+    int notification_digest_hour
+    boolean allow_guest_invites
+    uuid updated_by_user_id "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  tenant_feature_flags {
+    uuid id PK
+    uuid organization_id
+    text key
+    boolean enabled
+    uuid updated_by_user_id "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

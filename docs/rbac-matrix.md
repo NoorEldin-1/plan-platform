@@ -85,6 +85,7 @@ Where each default role can be granted (`grantableScopes`): Owner - organization
 | `automation.manage` | Y | - | - | - | - | - | - | - | - | - |
 | `ai.use` | Y | Y | Y | Y | Y | Y | Y | Y | - | - |
 | `ai.manage_policy` | Y | - | - | - | - | - | - | - | - | - |
+| `settings.manage` | Y | - | - | - | - | - | - | - | - | - |
 <!-- rbac-matrix:end -->
 
 ## Rules
