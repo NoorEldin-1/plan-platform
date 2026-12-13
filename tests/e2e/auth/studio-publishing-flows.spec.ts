@@ -671,10 +671,13 @@ test('partial publish: the fixed revision skips the account that already publish
   const live = dialog.getByRole('checkbox', { name: /\(already published\)$/ });
   await expect(live).toHaveCount(1);
   await expect(live).not.toBeChecked();
-  await live.check();
+  // the @plan/ui checkbox draws its box over the input: click the label, as a person does
+  await dialog.getByText(/\(already published\)$/).click();
+  await expect(live).toBeChecked();
   await expect(dialog.getByTestId('republish-confirm')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Schedule', exact: true })).toBeDisabled();
-  await live.uncheck();
+  await dialog.getByText(/\(already published\)$/).click();
+  await expect(live).not.toBeChecked();
   await expect(dialog.getByTestId('republish-confirm')).toHaveCount(0);
   await dialog.getByLabel(/^Local time/).fill('2030-06-03T10:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
