@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ClientIpModule } from './common/client-ip.js';
 import { AuthModule } from './auth/auth.module.js';
+import { SecurityModule } from './common/security/security.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
 import { MetricsController } from './metrics.controller.js';
@@ -40,6 +41,7 @@ import { AiGatewayModule } from './modules/ai-gateway/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
+import { SupportAccessModule } from './modules/support-access/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -49,6 +51,8 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     ClientIpModule,
     ReadinessModule,
     AuthModule,
+    // Right after AuthModule: its global guards need the authenticated caller (see SecurityModule).
+    SecurityModule,
     OrgAccessModule,
     InvitationsModule,
     AuditModule,
@@ -86,6 +90,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     TenantSettingsModule,
     AutomationModule,
     WebhooksModule,
+    SupportAccessModule,
   ],
   controllers: [HealthController, MetricsController],
 })

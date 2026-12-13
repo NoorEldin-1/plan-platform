@@ -71,6 +71,13 @@ describe('authorization request', () => {
     expect(new URL(req.url).searchParams.get('login_hint')).toBe('ana@example.test');
   });
 
+  it('can ask the identity provider to register a second factor (kc_action)', async () => {
+    const req = await client.createAuthorizationRequest({ action: 'CONFIGURE_TOTP' });
+    expect(new URL(req.url).searchParams.get('kc_action')).toBe('CONFIGURE_TOTP');
+    const plain = await client.createAuthorizationRequest();
+    expect(new URL(plain.url).searchParams.has('kc_action')).toBe(false);
+  });
+
   it('supports forcing a fresh login prompt', async () => {
     const req = await client.createAuthorizationRequest({ prompt: 'login' });
     expect(new URL(req.url).searchParams.get('prompt')).toBe('login');

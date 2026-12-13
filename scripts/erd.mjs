@@ -142,6 +142,7 @@ const SECTIONS = [
       'AutomationDestination',
     ],
   ],
+  ['Support access (4.8a)', ['SupportAccessGrant']],
 ];
 
 const SCALAR = {

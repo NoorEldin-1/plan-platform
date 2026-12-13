@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '../../components/shell/app-shell';
 import { NotificationsProvider } from '../../components/notifications/notifications-provider';
+import { SupportAccessBanner } from '../../components/security/support-access-banner';
 import { getNotificationsApi } from '../../lib/notifications/api.server';
 import { getSession } from '../../lib/session';
 
@@ -21,7 +22,10 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   const unread = await initialUnread();
   return (
     <NotificationsProvider initialUnread={unread} realtime={!session.mock}>
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        <SupportAccessBanner />
+        {children}
+      </AppShell>
     </NotificationsProvider>
   );
 }

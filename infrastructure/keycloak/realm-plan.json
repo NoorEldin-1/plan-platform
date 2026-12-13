@@ -46,6 +46,17 @@
             "access.token.claim": "true",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -287,5 +298,41 @@
         }
       ]
     }
-  ]
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "plan-platform-ops",
+        "description": "Platform operator: may request time-limited support access to an organization (task 4.8a). Never assigned to tenant users."
+      },
+      {
+        "name": "plan-mfa-required",
+        "description": "Must sign in with a second factor when MFA enforcement is on (mfa-policy.mjs). Granted through plan-owner, plan-admin and plan-finance."
+      },
+      {
+        "name": "plan-owner",
+        "description": "Organization owners (second factor required when MFA enforcement is on).",
+        "composite": true,
+        "composites": { "realm": ["plan-mfa-required"] }
+      },
+      {
+        "name": "plan-admin",
+        "description": "Organization administrators (second factor required when MFA enforcement is on).",
+        "composite": true,
+        "composites": { "realm": ["plan-mfa-required"] }
+      },
+      {
+        "name": "plan-finance",
+        "description": "Finance approvers (second factor required when MFA enforcement is on).",
+        "composite": true,
+        "composites": { "realm": ["plan-mfa-required"] }
+      }
+    ]
+  },
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "webAuthnPolicyUserVerificationRequirement": "preferred"
 }

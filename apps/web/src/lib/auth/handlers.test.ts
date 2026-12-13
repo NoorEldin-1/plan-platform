@@ -95,6 +95,17 @@ describe('GET /auth/login', () => {
     expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
   });
 
+  it('MFA step-up: step=mfa forces a fresh sign-in, step=mfa-setup asks the IdP to register a second factor', async () => {
+    await handleLogin(req('/auth/login?step=mfa&returnTo=/admin/support-access'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({ prompt: 'login' });
+    await handleLogin(req('/auth/login?step=mfa-setup'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
+      action: 'CONFIGURE_TOTP',
+    });
+    await handleLogin(req('/auth/login?step=other'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
+  });
+
   it('sanitizes returnTo (no open redirect)', async () => {
     const res = await handleLogin(req('/auth/login?returnTo=https://evil.test/'), runtime);
     const cb = await handleCallback(

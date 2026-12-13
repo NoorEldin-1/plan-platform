@@ -30,6 +30,7 @@ import { createLogger, describeError, type Logger } from './logger.js';
 import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
+import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
 import { createDbDeliveryLedger } from './delivery-ledger.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
@@ -59,6 +60,7 @@ export interface WorkerRuntime {
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
   readonly aiRetention: AiRetentionJob;
+  readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
@@ -231,6 +233,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       pendingSeconds: config.aiRetentionPendingSeconds,
     },
   });
+  const supportAccessExpiry = new SupportAccessExpiryJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.supportAccessExpiryIntervalMs,
+      batchSize: config.supportAccessExpiryBatchSize,
+    },
+  });
   const automationTimers = new AutomationTimersJob({
     db,
     logger,
@@ -283,6 +293,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers.start();
     reportSchedules.start();
     aiRetention.start();
+    supportAccessExpiry.start();
     automationTimers.start();
     publishing?.start();
     metrics?.start();
@@ -327,6 +338,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     approvalTimers,
     reportSchedules,
     aiRetention,
+    supportAccessExpiry,
     automationTimers,
     publishing,
     metrics,
@@ -354,6 +366,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('approval-timers', () => approvalTimers.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
+        await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());

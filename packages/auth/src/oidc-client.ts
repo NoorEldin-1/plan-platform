@@ -63,6 +63,11 @@ export interface OidcClient {
     prompt?: 'login' | 'none' | 'consent';
     /** Pre-fills the username at the IdP (OIDC `login_hint`). */
     loginHint?: string;
+    /**
+     * Keycloak application-initiated action (`kc_action`): asks the signed-in user to complete an account action,
+     * here registering a second factor (`CONFIGURE_TOTP` or `webauthn-register`), task 4.8a MFA step-up.
+     */
+    action?: 'CONFIGURE_TOTP' | 'webauthn-register';
   }): Promise<AuthorizationRequest>;
   exchangeCode(input: { code: string; codeVerifier: string; nonce: string }): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
@@ -227,6 +232,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
       url.searchParams.set('code_challenge_method', 'S256');
       if (opts.prompt) url.searchParams.set('prompt', opts.prompt);
       if (opts.loginHint) url.searchParams.set('login_hint', opts.loginHint);
+      if (opts.action) url.searchParams.set('kc_action', opts.action);
       return { url: url.toString(), state, nonce, codeVerifier };
     },
 

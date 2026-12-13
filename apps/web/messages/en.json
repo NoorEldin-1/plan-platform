@@ -4752,5 +4752,44 @@
       "STALE_VERSION": "The record was changed by someone else.",
       "CONFLICT": "The change conflicts with the current state."
     }
+  },
+  "security": {
+    "supportAccess": {
+      "title": "Support access",
+      "sub": "Platform operators ask for time-limited, read-only access to this organization. You decide, and every use is audited.",
+      "empty": "No support access requests.",
+      "caption": "Support access requests and grants",
+      "operator": "Operator",
+      "reason": "Reason",
+      "scope": "Scope",
+      "status": "Status",
+      "expires": "Ends",
+      "actions": "Actions",
+      "hoursFor": "Duration for {who}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "approve": "Approve",
+      "deny": "Deny",
+      "revoke": "Revoke",
+      "failed": "The change could not be saved. Refresh and try again.",
+      "statuses": {
+        "requested": "Requested",
+        "active": "Active",
+        "denied": "Denied",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      }
+    },
+    "banner": {
+      "title": "Support access is active.",
+      "text": "{count, plural, one {A platform operator has} other {# platform operators have}} read-only access until {until}.",
+      "manage": "Manage support access"
+    },
+    "mfa": {
+      "title": "Second factor required",
+      "text": "This action is protected. Sign in again and confirm with your second factor (authenticator app or security key).",
+      "signInAgain": "Sign in again",
+      "setUp": "Set up a second factor",
+      "hint": "You will return to the page you came from."
+    }
   }
 }

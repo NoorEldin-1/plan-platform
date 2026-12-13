@@ -121,6 +121,12 @@ export const PERMISSION_DEFINITIONS = {
 
   // Tenant settings and feature flags
   'settings.manage': def('Manage tenant settings and feature flags', 'org'),
+
+  // Support access (operator access to this organization)
+  'support_access.manage': def(
+    'Grant, deny and revoke time-limited support access for platform operators',
+    'org',
+  ),
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSION_DEFINITIONS;

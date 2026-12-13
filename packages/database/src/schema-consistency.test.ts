@@ -33,6 +33,7 @@ describe('schema/migration consistency', () => {
     expect(models.map((m) => m.table).sort()).toEqual(
       [
         'automation_destinations',
+        'support_access_grants',
         'webhook_hooks',
         'webhook_receipts',
         'workflow_actions',

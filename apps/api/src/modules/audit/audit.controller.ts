@@ -1,5 +1,7 @@
 import { Controller, Get, Query, Res, StreamableFile } from '@nestjs/common';
 import { RequirePermission } from '@plan/permissions/nest';
+import { RequireMfa } from '../../common/security/mfa.js';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { Readable } from 'node:stream';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { ZodPipe } from '../organizations/zod.pipe.js';
@@ -37,6 +39,9 @@ export class AuditController {
    * audit log, is tenant-scoped, capped, and streamed in batches. Declared before any `:id` route.
    */
   @Get('export')
+  @RateLimit('export')
+  // Bulk read of the audit trail: privileged even though it is a GET.
+  @RequireMfa('audit.export')
   @RequirePermission('audit.export')
   async export(
     @CurrentActor() actor: Actor,

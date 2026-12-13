@@ -163,6 +163,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'automation_runs_scan',
           'automation_timers_scan',
           'webhook_hooks_lookup',
+          'support_access_expiry_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -205,6 +206,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(rows[0].qual).toMatch(/current_setting\('app\.report_runs'::text, true\) = 'on'::text/);
     expect(rows[1].qual).toMatch(
       /current_setting\('app\.report_schedules'::text, true\) = 'on'::text/,
+    );
+  });
+
+  it('support_access_expiry_scan: SELECT-only, plan_migrator-only, open only while the expiry function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'support_access_expiry_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['support_access_grants', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.support_access_expiry'::text, true\) = 'on'::text/,
     );
   });
 
@@ -591,6 +604,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_hooks: 'SIU-',
       webhook_receipts: 'SI--',
       automation_destinations: 'SIU-',
+      support_access_grants: 'SIU-',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -722,6 +736,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_hooks: '----',
       webhook_receipts: '----',
       automation_destinations: '----',
+      support_access_grants: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -885,6 +900,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_social_account_mark_reauth', app: true, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_support_access_expire', app: false, worker: true, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_guard', app: false, worker: false, public_: false },
