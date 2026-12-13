@@ -80,6 +80,7 @@ cat >"$OUT/secrets/s3.json" <<JSON
 {"identities":[{"name":"plan","credentials":[{"accessKey":"$S3_ACCESS","secretKey":"$S3_SECRET"}],"actions":["Admin","Read","List","Tagging","Write"]}]}
 JSON
 chmod 644 "$OUT/secrets/"*
+chmod 600 "$OUT/secrets/backup_key" # backup.sh refuses a key readable by others (the backup image runs as root)
 OIDC_SECRET=$(secret)
 cat >"$OUT/infra-overrides.env" <<ENV
 PLAN_APP_ENV_FILE=$PLAN_APP_ENV_FILE
