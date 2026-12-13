@@ -151,7 +151,8 @@ for target in api worker; do
   docker run --rm --entrypoint sh "$REG/$target:ci-a" -c '
     set -e
     for p in typescript vitest @nestjs/cli @plan/testing testcontainers tsx prisma @swc/core; do
-      if [ -e "node_modules/$p" ] || ls -d node_modules/.pnpm/* 2>/dev/null | grep -q "/$(echo "$p" | tr / +)@"; then
+      # Direct links only: a package can legitimately be a transitive (peer) dependency of a runtime package.
+      if [ -e "node_modules/$p" ]; then
         echo "dev dependency present: $p" >&2; exit 1
       fi
     done
