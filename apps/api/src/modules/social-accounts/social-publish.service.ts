@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { withTenant, type PrismaClient } from '@plan/database';
 import { orgResource } from '@plan/permissions';
 import {
   IdempotencyKeyReuseError,
@@ -8,10 +8,7 @@ import {
   publishIdempotent,
   reconcileAttempt,
   resolveManually,
-  type AttemptPatch,
   type AttemptRecord,
-  type AttemptStatus,
-  type AttemptStore,
   type ProviderId,
   type PublishRequest,
   type PublishResult,
@@ -23,129 +20,7 @@ import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
 import { conflict, notFound, unprocessable } from '../organizations/errors.js';
 import { SocialAccountsService, SOCIAL_ERROR } from './social-accounts.service.js';
-import type { TenantCtx } from './social-accounts.tokens.js';
-
-type AttemptRow = Awaited<ReturnType<Tx['socialPublishAttempt']['findFirstOrThrow']>>;
-
-const toRecord = (r: AttemptRow): AttemptRecord => ({
-  accountId: r.socialAccountId,
-  idempotencyKey: r.idempotencyKey,
-  payloadHash: r.payloadHash,
-  status: r.status as AttemptStatus,
-  attemptCount: r.attemptCount,
-  ...(r.providerPostId ? { providerPostId: r.providerPostId } : {}),
-  ...(r.providerJobId ? { providerJobId: r.providerJobId } : {}),
-  ...(r.providerUrl ? { providerUrl: r.providerUrl } : {}),
-  ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}),
-  ...(r.lastErrorCode ? { lastErrorCode: r.lastErrorCode } : {}),
-  claimedAt: r.claimedAt,
-});
-
-/** The attempt ledger on PostgreSQL. Every call is its own short transaction: no lock is held across the provider call. */
-class PgAttemptStore implements AttemptStore {
-  constructor(
-    private readonly db: PrismaClient,
-    private readonly ctx: TenantCtx,
-  ) {}
-
-  private run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return withTenant(this.ctx.organizationId, this.ctx.userId, fn, { db: this.db });
-  }
-
-  get(accountId: string, key: string): Promise<AttemptRecord | undefined> {
-    return this.run(async (tx) => {
-      const r = await tx.socialPublishAttempt.findFirst({
-        where: {
-          organizationId: this.ctx.organizationId,
-          socialAccountId: accountId,
-          idempotencyKey: key,
-        },
-      });
-      return r ? toRecord(r) : undefined;
-    });
-  }
-
-  claim(accountId: string, key: string, payloadHash: string, now: Date) {
-    const org = this.ctx.organizationId;
-    return this.run(async (tx) => {
-      // Atomic create-or-reclaim: the unique (org, account, key) index decides who sends.
-      const created = await tx.$executeRaw`
-        INSERT INTO social_publish_attempts (organization_id, social_account_id, idempotency_key, payload_hash, status, attempt_count)
-        VALUES (${org}::uuid, ${accountId}::uuid, ${key}, ${payloadHash}, 'in_flight', 1)
-        ON CONFLICT (organization_id, social_account_id, idempotency_key) DO NOTHING`;
-      if (created === 1) {
-        const r = await tx.socialPublishAttempt.findFirstOrThrow({
-          where: { organizationId: org, socialAccountId: accountId, idempotencyKey: key },
-        });
-        return { claimed: true, record: toRecord(r) };
-      }
-      const reclaimed = await tx.socialPublishAttempt.updateMany({
-        where: {
-          organizationId: org,
-          socialAccountId: accountId,
-          idempotencyKey: key,
-          payloadHash,
-          status: 'retryable',
-          OR: [{ retryAfter: null }, { retryAfter: { lte: now } }],
-        },
-        data: { status: 'in_flight', attemptCount: { increment: 1 }, claimedAt: now },
-      });
-      const r = await tx.socialPublishAttempt.findFirstOrThrow({
-        where: { organizationId: org, socialAccountId: accountId, idempotencyKey: key },
-      });
-      return { claimed: reclaimed.count === 1, record: toRecord(r) };
-    });
-  }
-
-  expireLease(
-    accountId: string,
-    key: string,
-    now: Date,
-    leaseMs: number,
-  ): Promise<AttemptRecord | undefined> {
-    return this.run(async (tx) => {
-      const where = {
-        organizationId: this.ctx.organizationId,
-        socialAccountId: accountId,
-        idempotencyKey: key,
-      };
-      // One conditional UPDATE: only a claim older than the lease moves, and only to reconciliation (never retryable).
-      const res = await tx.socialPublishAttempt.updateMany({
-        where: {
-          ...where,
-          status: 'in_flight',
-          claimedAt: { lt: new Date(now.getTime() - leaseMs) },
-        },
-        data: { status: 'reconciliation_required', lastErrorCode: 'lease_expired' },
-      });
-      if (res.count === 0) return undefined;
-      return toRecord(await tx.socialPublishAttempt.findFirstOrThrow({ where }));
-    });
-  }
-
-  update(accountId: string, key: string, patch: AttemptPatch): Promise<AttemptRecord> {
-    return this.run(async (tx) => {
-      const where = {
-        organizationId: this.ctx.organizationId,
-        socialAccountId: accountId,
-        idempotencyKey: key,
-      };
-      await tx.socialPublishAttempt.updateMany({
-        where,
-        data: {
-          status: patch.status,
-          // Evidence fields are only ever overwritten with a value; a null never erases a stored provider id.
-          ...(patch.providerPostId !== undefined ? { providerPostId: patch.providerPostId } : {}),
-          ...(patch.providerJobId !== undefined ? { providerJobId: patch.providerJobId } : {}),
-          ...(patch.providerUrl !== undefined ? { providerUrl: patch.providerUrl } : {}),
-          retryAfter: patch.retryAfter ?? null,
-          lastErrorCode: patch.lastErrorCode ?? null,
-        },
-      });
-      return toRecord(await tx.socialPublishAttempt.findFirstOrThrow({ where }));
-    });
-  }
-}
+import { attemptStore, type TenantCtx } from './social-accounts.tokens.js';
 
 export interface PublishAccountInfo {
   accountId: string;
@@ -180,7 +55,7 @@ export class SocialPublishService {
     return {
       row,
       adapter,
-      store: new PgAttemptStore(this.db, ctx),
+      store: attemptStore(this.db, ctx),
       tokens: new TokenManager({ lock: this.accounts.lockFor(ctx) }),
     };
   }
@@ -219,12 +94,14 @@ export class SocialPublishService {
     ctx: TenantCtx,
     accountId: string,
     idempotencyKey: string,
+    sent?: { text?: string },
   ): Promise<ReconcileResult> {
     const d = await this.deps(ctx, accountId);
     return reconcileAttempt(
       { store: d.store, tokens: d.tokens, adapter: d.adapter },
       accountId,
       idempotencyKey,
+      sent,
     );
   }
 
@@ -237,7 +114,7 @@ export class SocialPublishService {
       { outcome: 'published'; providerPostId: string; url?: string } | { outcome: 'not_published' },
   ): Promise<AttemptRecord> {
     authorize(actor.principal, 'social.publish', orgResource(actor.organizationId));
-    const store = new PgAttemptStore(this.db, {
+    const store = attemptStore(this.db, {
       organizationId: actor.organizationId,
       userId: actor.userId,
     });
@@ -276,6 +153,6 @@ export class SocialPublishService {
     accountId: string,
     idempotencyKey: string,
   ): Promise<AttemptRecord | undefined> {
-    return new PgAttemptStore(this.db, ctx).get(accountId, idempotencyKey);
+    return attemptStore(this.db, ctx).get(accountId, idempotencyKey);
   }
 }
