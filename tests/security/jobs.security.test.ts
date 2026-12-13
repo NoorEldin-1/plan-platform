@@ -195,7 +195,7 @@ describe('per-tenant entry points replayed with a foreign organization', () => {
           workflowVersionId: run.workflowVersionId,
           runAsMembershipId: run.runAsMembershipId,
           status: 'queued',
-          triggerType: 'manual',
+          triggerType: 'event',
           triggerKey: `sec-${runId}`,
         },
       });

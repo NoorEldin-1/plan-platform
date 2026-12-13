@@ -29,12 +29,19 @@ const DOC = {
 };
 
 /** Runs one statement as the worker role in `orgId`'s tenant context, the way the worker writes. */
-async function asWorker(w: World, orgId: string, sql: string, params: unknown[]): Promise<void> {
+async function asWorker(
+  w: World,
+  orgId: string,
+  sql: string,
+  params: unknown[],
+  userId?: string,
+): Promise<void> {
   const c = await w.su.connect();
   try {
     await c.query('BEGIN');
     await c.query('SET LOCAL ROLE plan_worker');
     await c.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+    if (userId) await c.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
     await c.query(sql, params);
     await c.query('COMMIT');
   } catch (e) {
@@ -251,6 +258,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     for (const target of [
       { resourceType: 'project', resourceId: ids.project! },
       { resourceType: 'deliverable', resourceId: ids.deliverable! },
+      ...(ids.task ? [{ resourceType: 'task', resourceId: ids.task }] : []),
     ]) {
       const bytes = Buffer.from(`security probe ${randomUUID()}`);
       const ticket = ok(
@@ -297,7 +305,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       await emp.post(v1(`tasks/${ids.task}/submit`), {
         expectedVersion: moved.version ?? t.version + 1,
         note: 'probe',
-        fileIds: ids.file_project ? [ids.file_project] : [],
+        fileIds: ids.file_task ? [ids.file_task] : [],
       }),
       'submit',
     );
@@ -306,9 +314,11 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     need('task2', 'sprint');
     const t = ok(await owner.get(v1(`tasks/${ids.task2}`)), 'task2 detail');
     ok(
-      await owner.patch(v1(`tasks/${ids.task2}`), {
+      await owner.post(v1(`projects/${ids.project}/backlog/move`), {
+        taskId: ids.task2,
         expectedVersion: t.version,
         sprintId: ids.sprint,
+        afterTaskId: null,
       }),
       'sprint move',
     );
@@ -486,7 +496,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     ok(
       await as('department_manager').post(v1('approvals/delegations'), {
         delegateMembershipId: m.team_lead.id,
-        endsAt: '2030-01-01T00:00:00Z',
+        endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       }),
       'delegation',
     );
@@ -706,6 +716,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
         `INSERT INTO notifications (organization_id, recipient_user_id, event_type, category, dedup_key, title)
          VALUES ($1::uuid, $2::uuid, 'task.assigned', 'task', $3, '{"en":"Probe","ar":"Probe"}'::jsonb)`,
         [A.id, userId, `sec-${randomUUID()}`],
+        userId,
       );
   });
 
