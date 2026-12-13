@@ -226,6 +226,17 @@ const sends = async (jobId: string) => {
     .reduce((n, [, c]) => n + c, 0);
 };
 const jobOf = async (id: string) => ok(await owner.get(`/publishing/jobs/${id}`));
+// the manual "not published" resolution is recorded in the job history as a move to retry_wait (the status itself is
+// transient: the resend is due at once and the worker may already have run it)
+const resolvedForResend = async (id: string) =>
+  (
+    (await jobOf(id)).events as { kind: string; toStatus: string | null; code: string | null }[]
+  ).some(
+    (e) =>
+      e.kind === 'resolved' &&
+      e.toStatus === 'retry_wait' &&
+      e.code === 'manually_resolved_not_published',
+  );
 const statusOf = async (id: string) => (await jobOf(id)).status as string;
 
 test.beforeAll(async () => {
@@ -477,12 +488,10 @@ test('queue: resolving as not published resends under the same key and the worke
   await dialog.getByLabel(/^Note/).fill('nothing on the account');
   await dialog.getByRole('button', { name: 'Save resolution' }).click();
   await expect(dialog).toBeHidden();
-  expect(await jobOf(jobId)).toMatchObject({
-    status: 'retry_wait',
-    lastErrorCode: 'manually_resolved_not_published',
-  });
   makeDue(jobId);
   await expect.poll(() => statusOf(jobId)).toBe('published');
+  expect(await resolvedForResend(jobId)).toBe(true);
+  expect(await sends(jobId)).toBe(1);
   await context.close();
 });
 
