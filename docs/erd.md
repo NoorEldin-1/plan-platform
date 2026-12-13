@@ -1534,6 +1534,123 @@ erDiagram
   }
 ```
 
+## Workflow automation (4.1)
+
+```mermaid
+erDiagram
+  workflows {
+    uuid id PK
+    uuid organization_id
+    text name
+    text description "nullable"
+    jsonb definition
+    boolean enabled
+    int latest_version
+    uuid current_version_id "nullable"
+    text trigger_type "nullable"
+    text trigger_event_type "nullable"
+    uuid hook_id "nullable"
+    timestamptz next_fire_at "nullable"
+    uuid run_as_membership_id "nullable"
+    uuid created_by_membership_id
+    timestamptz archived_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  workflow_versions {
+    uuid id PK
+    uuid organization_id
+    uuid workflow_id
+    int version
+    jsonb definition
+    uuid published_by_membership_id
+    timestamptz published_at
+  }
+  workflow_runs {
+    uuid id PK
+    uuid organization_id
+    uuid workflow_id
+    uuid workflow_version_id
+    uuid run_as_membership_id
+    text status
+    text trigger_type
+    text trigger_key
+    uuid trigger_event_id "nullable"
+    text trigger_event_type "nullable"
+    jsonb trigger_snapshot
+    text trigger_correlation_id "nullable"
+    text correlation_id
+    uuid parent_run_id "nullable"
+    uuid origin_run_id "nullable"
+    int depth
+    uuid idempotency_root
+    uuid replay_of_run_id "nullable"
+    uuid replayed_by_membership_id "nullable"
+    int attempts
+    int max_attempts
+    timestamptz next_attempt_at
+    timestamptz lease_until "nullable"
+    text error_code "nullable"
+    text error_message "nullable"
+    timestamptz started_at "nullable"
+    timestamptz finished_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  workflow_actions {
+    uuid id PK
+    uuid organization_id
+    uuid run_id
+    int step_index
+    text action_key
+    text idempotency_key
+    int attempt
+    text status
+    jsonb output "nullable"
+    text error_code "nullable"
+    text error_message "nullable"
+    timestamptz started_at
+    timestamptz finished_at "nullable"
+  }
+  webhook_hooks {
+    uuid id PK
+    uuid organization_id
+    text name
+    text secret_ciphertext
+    boolean enabled
+    uuid created_by_membership_id
+    timestamptz rotated_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  webhook_receipts {
+    uuid id PK
+    uuid organization_id
+    text provider
+    text receipt_id
+    uuid hook_id "nullable"
+    text payload_sha256
+    jsonb payload
+    timestamptz received_at
+  }
+  automation_destinations {
+    uuid id PK
+    uuid organization_id
+    text name
+    text url
+    text secret_ciphertext
+    boolean enabled
+    uuid approved_by_membership_id
+    timestamptz approved_at
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

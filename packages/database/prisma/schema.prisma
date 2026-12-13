@@ -2521,3 +2521,160 @@ model TenantFeatureFlag {
   @@unique([organizationId, key], map: "tenant_feature_flags_org_key_key")
   @@map("tenant_feature_flags")
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Workflow automation (task 4.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/// A workflow: the editable draft definition plus the pointer to its current published version.
+model Workflow {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  name                  String
+  description           String?
+  definition            Json      @default("{}") @db.JsonB
+  enabled               Boolean   @default(false)
+  latestVersion         Int       @default(0) @map("latest_version")
+  currentVersionId      String?   @map("current_version_id") @db.Uuid
+  triggerType           String?   @map("trigger_type")
+  triggerEventType      String?   @map("trigger_event_type")
+  hookId                String?   @map("hook_id") @db.Uuid
+  nextFireAt            DateTime? @map("next_fire_at") @db.Timestamptz(3)
+  runAsMembershipId     String?   @map("run_as_membership_id") @db.Uuid
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt, id], map: "workflows_org_created_idx")
+  @@map("workflows")
+}
+
+/// An immutable published definition. Runs are pinned to the version they started with.
+model WorkflowVersion {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String   @map("organization_id") @db.Uuid
+  workflowId              String   @map("workflow_id") @db.Uuid
+  version                 Int
+  definition              Json     @db.JsonB
+  publishedByMembershipId String   @map("published_by_membership_id") @db.Uuid
+  publishedAt             DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([workflowId, version], map: "workflow_versions_workflow_version_key")
+  @@map("workflow_versions")
+}
+
+/// One execution of a workflow version: identity, trigger snapshot (untrusted), retries, chain (loop prevention).
+model WorkflowRun {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  workflowId             String    @map("workflow_id") @db.Uuid
+  workflowVersionId      String    @map("workflow_version_id") @db.Uuid
+  runAsMembershipId      String    @map("run_as_membership_id") @db.Uuid
+  status                 String    @default("queued")
+  triggerType            String    @map("trigger_type")
+  triggerKey             String    @map("trigger_key")
+  triggerEventId         String?   @map("trigger_event_id") @db.Uuid
+  triggerEventType       String?   @map("trigger_event_type")
+  triggerSnapshot        Json      @default("{}") @map("trigger_snapshot") @db.JsonB
+  triggerCorrelationId   String?   @map("trigger_correlation_id")
+  correlationId          String    @unique(map: "workflow_runs_correlation_id_key") @default(dbgenerated("('wfr-'::text || replace((gen_random_uuid())::text, '-'::text, ''::text))")) @map("correlation_id")
+  parentRunId            String?   @map("parent_run_id") @db.Uuid
+  originRunId            String?   @map("origin_run_id") @db.Uuid
+  depth                  Int       @default(0)
+  chainWorkflowIds       String[]  @default([]) @map("chain_workflow_ids") @db.Uuid
+  idempotencyRoot        String    @default(dbgenerated("gen_random_uuid()")) @map("idempotency_root") @db.Uuid
+  replayOfRunId          String?   @map("replay_of_run_id") @db.Uuid
+  replayedByMembershipId String?   @map("replayed_by_membership_id") @db.Uuid
+  attempts               Int       @default(0)
+  maxAttempts            Int       @default(3) @map("max_attempts")
+  nextAttemptAt          DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  leaseUntil             DateTime? @map("lease_until") @db.Timestamptz(3)
+  errorCode              String?   @map("error_code")
+  errorMessage           String?   @map("error_message")
+  startedAt              DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt             DateTime? @map("finished_at") @db.Timestamptz(3)
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([workflowId, triggerKey], map: "workflow_runs_trigger_key")
+  @@index([workflowId, startedAt], map: "workflow_runs_workflow_started_idx")
+  @@map("workflow_runs")
+}
+
+/// The outcome of one step attempt of a run (sanitized errors only).
+model WorkflowAction {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  runId          String    @map("run_id") @db.Uuid
+  stepIndex      Int       @map("step_index")
+  actionKey      String    @map("action_key")
+  idempotencyKey String    @map("idempotency_key")
+  attempt        Int
+  status         String
+  output         Json?     @db.JsonB
+  errorCode      String?   @map("error_code")
+  errorMessage   String?   @map("error_message")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([runId, stepIndex, attempt], map: "workflow_actions_attempt_key")
+  @@map("workflow_actions")
+}
+
+/// An incoming-webhook endpoint of an organization (`POST /webhooks/automation/:hookId`) with its sealed secret.
+model WebhookHook {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  name                  String
+  secretCiphertext      String    @map("secret_ciphertext")
+  enabled               Boolean   @default(true)
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  rotatedAt             DateTime? @map("rotated_at") @db.Timestamptz(3)
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("webhook_hooks")
+}
+
+/// One accepted webhook delivery. Unique per provider + receipt id (replays of a delivery are refused).
+model WebhookReceipt {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  provider       String
+  receiptId      String   @map("receipt_id")
+  hookId         String?  @map("hook_id") @db.Uuid
+  payloadSha256  String   @map("payload_sha256")
+  payload        Json     @db.JsonB
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([provider, receiptId], map: "webhook_receipts_provider_receipt_key")
+  @@map("webhook_receipts")
+}
+
+/// An outbound-request destination an administrator approved (the only targets of the HTTP action).
+model AutomationDestination {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String   @map("organization_id") @db.Uuid
+  name                   String
+  url                    String
+  secretCiphertext       String   @map("secret_ciphertext")
+  enabled                Boolean  @default(true)
+  approvedByMembershipId String   @map("approved_by_membership_id") @db.Uuid
+  approvedAt             DateTime @default(now()) @map("approved_at") @db.Timestamptz(3)
+  version                Int      @default(1)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("automation_destinations")
+}

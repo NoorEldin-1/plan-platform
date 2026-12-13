@@ -49,6 +49,8 @@ describe('permission catalog', () => {
       'client.portal_access',
       'ai.use',
       'automation.manage',
+      'automation.read',
+      'automation.replay',
       'admin.settings',
     ]) {
       expect(isPermission(name), name).toBe(true);

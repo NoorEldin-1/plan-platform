@@ -32,6 +32,13 @@ describe('schema/migration consistency', () => {
   it('finds the expected tables', () => {
     expect(models.map((m) => m.table).sort()).toEqual(
       [
+        'automation_destinations',
+        'webhook_hooks',
+        'webhook_receipts',
+        'workflow_actions',
+        'workflow_runs',
+        'workflow_versions',
+        'workflows',
         'approval_decisions',
         'approval_delegations',
         'approval_request_steps',

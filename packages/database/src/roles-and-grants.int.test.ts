@@ -159,6 +159,10 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'publishing_scan',
           'metrics_scan',
           'ai_retention_scan',
+          'automation_intake',
+          'automation_runs_scan',
+          'automation_timers_scan',
+          'webhook_hooks_lookup',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -282,6 +286,50 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       ['social_metric_pulls', 'SELECT', '{plan_migrator}'],
     ]);
     expect(rows[0].qual).toMatch(/current_setting\('app\.metrics_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('automation policies: plan_migrator-only, open only while their function runs (intake bound to the event org)', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, policyname, cmd, roles, qual FROM pg_policies
+        WHERE policyname IN ('automation_intake', 'automation_runs_scan', 'automation_timers_scan', 'webhook_hooks_lookup')
+        ORDER BY tablename, policyname`,
+    );
+    expect(rows.map((r) => [r.tablename, r.policyname, r.cmd, r.roles])).toEqual([
+      ['webhook_hooks', 'webhook_hooks_lookup', 'SELECT', '{plan_migrator}'],
+      ['workflow_runs', 'automation_intake', 'ALL', '{plan_migrator}'],
+      ['workflow_runs', 'automation_runs_scan', 'SELECT', '{plan_migrator}'],
+      ['workflows', 'automation_intake', 'SELECT', '{plan_migrator}'],
+      ['workflows', 'automation_timers_scan', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.webhook_hook_lookup'::text, true\) = 'on'::text/,
+    );
+    expect(rows[1].qual).toMatch(/current_setting\('app\.automation_intake'::text, true\)/);
+    expect(rows[2].qual).toMatch(
+      /current_setting\('app\.automation_runs'::text, true\) = 'on'::text/,
+    );
+    expect(rows[3].qual).toMatch(/current_setting\('app\.automation_intake'::text, true\)/);
+    expect(rows[4].qual).toMatch(
+      /current_setting\('app\.automation_timers'::text, true\) = 'on'::text/,
+    );
+  });
+
+  it('workflow versions, webhook receipts and step rows are append-only for plan_app; plan_worker only records timer runs', async () => {
+    const { rows } = await su.query(
+      `SELECT table_name, privilege_type, string_agg(column_name, ',' ORDER BY column_name) AS cols
+         FROM information_schema.column_privileges
+        WHERE grantee = 'plan_worker' AND table_name IN ('workflows', 'workflow_versions', 'workflow_runs')
+          AND privilege_type IN ('INSERT', 'UPDATE')
+        GROUP BY table_name, privilege_type ORDER BY 1, 2`,
+    );
+    expect(rows.map((r) => [r.table_name, r.privilege_type, r.cols])).toEqual([
+      [
+        'workflow_runs',
+        'INSERT',
+        'organization_id,run_as_membership_id,trigger_key,trigger_snapshot,trigger_type,workflow_id,workflow_version_id',
+      ],
+      ['workflows', 'UPDATE', 'next_fire_at,updated_at,version'],
+    ]);
   });
 
   it('audit_logs only has SELECT and INSERT policies (no UPDATE/DELETE/ALL)', async () => {
@@ -536,6 +584,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       publishing_job_events: 'SI--',
       ai_policies: 'SIU-',
       ai_usage: 'SI--',
+      workflows: 'SIU-',
+      workflow_versions: 'SI--',
+      workflow_runs: 'SIU-',
+      workflow_actions: 'SIU-',
+      webhook_hooks: 'SIU-',
+      webhook_receipts: 'SI--',
+      automation_destinations: 'SIU-',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -660,6 +715,13 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       publishing_job_events: 'SI--',
       ai_policies: 'S---',
       ai_usage: '----',
+      workflows: '----',
+      workflow_versions: '----',
+      workflow_runs: '----',
+      workflow_actions: '----',
+      webhook_hooks: '----',
+      webhook_receipts: '----',
+      automation_destinations: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -782,6 +844,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_approval_timer_emit', app: false, worker: true, public_: false },
       { proname: 'plan_approval_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_assert_project_writable', app: true, worker: false, public_: false },
+      { proname: 'plan_automation_event_intake', app: false, worker: false, public_: false },
+      { proname: 'plan_automation_runs_due', app: true, worker: false, public_: false },
+      { proname: 'plan_automation_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
@@ -829,6 +894,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_time_entry_period_lock', app: false, worker: false, public_: false },
       { proname: 'plan_timesheet_guard', app: false, worker: false, public_: false },
       { proname: 'plan_timesheet_overlap_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_webhook_hook_org', app: true, worker: false, public_: false },
     ]);
   });
 

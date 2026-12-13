@@ -36,6 +36,9 @@ export interface WorkerConfig {
   aiRetentionIntervalMs: number;
   aiRetentionBatchSize: number;
   aiRetentionPendingSeconds: number;
+  /** Pause between scans for due automation timers (schedule / one-shot workflows), and workflows per scan. */
+  automationTimersIntervalMs: number;
+  automationTimersBatchSize: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -97,5 +100,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     aiRetentionIntervalMs: int(env, 'AI_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
     aiRetentionBatchSize: int(env, 'AI_RETENTION_BATCH_SIZE', 100, 1, 500),
     aiRetentionPendingSeconds: int(env, 'AI_RETENTION_PENDING_SECONDS', 900, 60, 86_400),
+    automationTimersIntervalMs: int(env, 'AUTOMATION_TIMERS_INTERVAL_MS', 30_000, 1000, 3_600_000),
+    automationTimersBatchSize: int(env, 'AUTOMATION_TIMERS_BATCH_SIZE', 100, 1, 500),
   };
 }
