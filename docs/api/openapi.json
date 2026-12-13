@@ -1853,26 +1853,6 @@
               "type": "string",
               "maxLength": 120
             }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 24,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 500
-            }
           }
         ],
         "responses": {
@@ -2518,26 +2498,6 @@
             "schema": {
               "type": "string",
               "maxLength": 200
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 24,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 500
             }
           }
         ],
@@ -6451,6 +6411,51 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/content/posts/{postId}/client-share": {
+      "delete": {
+        "operationId": "delete_content_posts_postId_client_share",
+        "summary": "unshare",
+        "tags": [
+          "content"
+        ],
+        "x-source": "apps/api/src/modules/content/approvals/content-approvals.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.manage_brand"
+        ],
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -10906,6 +10911,202 @@
       "get": {
         "operationId": "get_portal_approvals",
         "summary": "approvals",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/content-approvals/{requestId}/decisions": {
+      "post": {
+        "operationId": "post_portal_content_approvals_requestId_decisions",
+        "summary": "decideContent",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "request_changes"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "resourceRevision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "decision",
+                  "resourceRevision"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "contentDecisionBody"
+            }
+          }
+        }
+      }
+    },
+    "/portal/content-approvals/{requestId}/files/{fileId}/download": {
+      "get": {
+        "operationId": "get_portal_content_approvals_requestId_files_fileId_download",
+        "summary": "contentFile",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/content-approvals/{requestId}": {
+      "get": {
+        "operationId": "get_portal_content_approvals_requestId",
+        "summary": "contentApproval",
+        "tags": [
+          "portal"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/portal/content-approvals": {
+      "get": {
+        "operationId": "get_portal_content_approvals",
+        "summary": "contentApprovals",
         "tags": [
           "portal"
         ],
@@ -17484,51 +17685,6 @@
               },
               "x-zod-schema": "updateSavedViewBody"
             }
-          }
-        }
-      }
-    },
-    "/social/accounts/{id}/check": {
-      "post": {
-        "operationId": "post_social_accounts_id_check",
-        "summary": "check",
-        "tags": [
-          "social"
-        ],
-        "x-source": "apps/api/src/modules/social-accounts/social-accounts.controller.ts",
-        "x-access": "permission",
-        "x-required-permissions-any-of": [
-          "social.connect_account"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/OrgId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
