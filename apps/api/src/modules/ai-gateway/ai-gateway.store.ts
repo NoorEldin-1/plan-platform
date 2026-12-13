@@ -13,6 +13,9 @@ import {
   type UsageSettlement,
 } from '@plan/ai-sdk';
 
+/** One logger for the AI gateway module (store, settle reconciliation). */
+export const aiGatewayLogger = new Logger('AiGateway');
+
 type PolicyRow = Awaited<ReturnType<Tx['aiPolicy']['findFirstOrThrow']>>;
 
 /** Maps a stored policy row to the gateway's policy (no row = platform defaults). */
@@ -195,7 +198,7 @@ export class PrismaAiGatewayStore implements AiGatewayStore {
       );
     } catch (error) {
       // Auditing a refusal must never turn the refusal into a 500, but it is logged.
-      new Logger('AiGateway').warn(`ai.denied audit row could not be written: ${String(error)}`);
+      aiGatewayLogger.warn(`ai.denied audit row could not be written: ${String(error)}`);
     }
   }
 }

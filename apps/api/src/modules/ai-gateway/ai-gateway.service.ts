@@ -1,5 +1,5 @@
 import { getMetrics, type PlanMetrics } from '@plan/observability';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@plan/database';
 import {
   AiGateway,
@@ -14,7 +14,7 @@ import {
 import { DB } from '../../database/database.module.js';
 import { toHttpError } from './ai-gateway.errors.js';
 import { AI_FEATURE_FLAGS } from './ai-gateway.flags.js';
-import { PrismaAiGatewayStore } from './ai-gateway.store.js';
+import { PrismaAiGatewayStore, aiGatewayLogger } from './ai-gateway.store.js';
 
 /** Injection token of the process-wide {@link AiGateway} (one circuit breaker per provider per process). */
 export const AI_GATEWAY = Symbol.for('plan:ai-gateway');
@@ -33,6 +33,23 @@ export function aiOutcomeMetricsListener(
   return (outcome) => metrics.aiRequests.inc({ outcome });
 }
 
+/**
+ * Gateway hooks of the API: outcomes go to the metrics listener (the gateway reports exactly one per request);
+ * a usage row that could not be settled is only logged for reconciliation (it stays pending, and the retention job
+ * closes it as abandoned at its reserved estimate) and is NOT counted again as an outcome.
+ */
+export function gatewayHooks(onOutcome?: AiOutcomeListener): {
+  onOutcome?: AiOutcomeListener;
+  onSettleError: (error: unknown, usageId: string) => void;
+} {
+  return {
+    ...(onOutcome ? { onOutcome } : {}),
+    onSettleError: (error, usageId) => {
+      aiGatewayLogger.error(`ai usage ${usageId} could not be settled: ${String(error)}`);
+    },
+  };
+}
+
 export function createAiGateway(
   db: PrismaClient,
   flags: AiFeatureFlags,
@@ -47,16 +64,7 @@ export function createAiGateway(
     flags,
     timeoutMs: config.timeoutMs,
     breaker: config.breaker,
-    ...(onOutcome ? { onOutcome } : {}),
-    onSettleError: (error, usageId) => {
-      // The row stays pending: the retention job closes it as abandoned; logged for reconciliation.
-      new Logger('AiGateway').error(`ai usage ${usageId} could not be settled: ${String(error)}`);
-      try {
-        onOutcome?.('error');
-      } catch {
-        // metrics never break a request
-      }
-    },
+    ...gatewayHooks(onOutcome),
   });
 }
 

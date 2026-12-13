@@ -474,6 +474,24 @@ describe('review fixes', () => {
     });
   });
 
+  it('a chat answer without completion tokens bills the rest of the reservation for that part', async () => {
+    const store = new InMemoryAiGatewayStore();
+    const promptOnly: AiProvider = {
+      ...noUsage(),
+      chat: async () => ({
+        content: 'ok',
+        toolCalls: [],
+        finishReason: 'stop',
+        usage: { promptTokens: 3, completionTokens: 0 },
+      }),
+    };
+    const res = await base([promptOnly], store).complete(req({ maxTokens: 50 }));
+    const row = store.usage[0]!;
+    expect(row.reservedTokens).toBeGreaterThan(50);
+    expect(res.usage).toEqual({ promptTokens: 3, completionTokens: row.reservedTokens - 3 });
+    expect(row.settlement!.usage).toEqual(res.usage);
+  });
+
   class FailingSettleStore extends InMemoryAiGatewayStore {
     override async settle(): Promise<void> {
       throw new Error('db down');

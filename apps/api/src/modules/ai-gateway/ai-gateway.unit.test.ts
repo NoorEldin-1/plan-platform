@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { toErrorResponse } from '../../common/error.filter.js';
 import { toHttpError } from './ai-gateway.errors.js';
 import { PlatformDefaultAiFlags } from './ai-gateway.flags.js';
-import { aiOutcomeMetricsListener, createAiGateway } from './ai-gateway.service.js';
+import { aiOutcomeMetricsListener, createAiGateway, gatewayHooks } from './ai-gateway.service.js';
 import { policyFromRow } from './ai-gateway.store.js';
 
 const response = (e: unknown) => toErrorResponse(toHttpError(e), 'corr-1');
@@ -154,5 +154,47 @@ describe('plan_ai_requests_total', () => {
       'mock',
     ])
       expect(text).not.toContain(secret);
+  });
+});
+
+describe('settle failure and plan_ai_requests_total', () => {
+  class FailingSettleStore extends InMemoryAiGatewayStore {
+    override async settle(): Promise<void> {
+      throw new Error('db down');
+    }
+  }
+  const gatewayWith = (metrics: ReturnType<typeof createMetrics>, provider: MockAiProvider) =>
+    new AiGateway({
+      providers: [provider],
+      store: new FailingSettleStore(),
+      flags: new PlatformDefaultAiFlags(),
+      timeoutMs: 500,
+      breaker: { failureThreshold: 3, cooldownMs: 60_000 },
+      ...gatewayHooks(aiOutcomeMetricsListener(metrics)),
+    });
+  const req = {
+    orgId: '7d1f3b2a-1111-4c2d-9e8f-0123456789ab',
+    actorId: 'u',
+    purpose: 'assistant.summary',
+    messages: [{ role: 'user' as const, content: 'hi' }],
+    correlationId: 'c',
+  };
+  const total = async (m: ReturnType<typeof createMetrics>) =>
+    (await m.aiRequests.get()).values.map((v) => [v.labels.outcome, v.value]);
+
+  it('a success whose usage write fails is counted exactly once, as success', async () => {
+    const metrics = createMetrics();
+    await gatewayWith(metrics, new MockAiProvider()).complete(req);
+    expect(await total(metrics)).toEqual([['success', 1]]);
+  });
+
+  it('a provider failure whose usage write fails is counted exactly once, as unavailable', async () => {
+    const metrics = createMetrics();
+    const provider = new MockAiProvider();
+    provider.script('server_error');
+    await expect(gatewayWith(metrics, provider).complete(req)).rejects.toBeInstanceOf(
+      AiUnavailableError,
+    );
+    expect(await total(metrics)).toEqual([['unavailable', 1]]);
   });
 });

@@ -349,9 +349,19 @@ export class AiGateway {
         controller?.abort();
       }
       breaker.onSuccess();
-      // A provider that reports no usage is charged the reserved estimate, never 0.
-      if (outcome.usage.promptTokens + outcome.usage.completionTokens === 0) {
+      // Missing usage is charged at the reserved estimate, never 0: a chat answer without completion tokens bills
+      // the rest of the reservation for that part; any answer without usage at all bills the whole estimate.
+      const reported = outcome.usage;
+      if (reported.promptTokens + reported.completionTokens === 0) {
         outcome = { ...outcome, usage: { promptTokens: prepared.estimate, completionTokens: 0 } };
+      } else if (kind === 'chat' && reported.completionTokens === 0) {
+        outcome = {
+          ...outcome,
+          usage: {
+            promptTokens: reported.promptTokens,
+            completionTokens: Math.max(0, prepared.estimate - reported.promptTokens),
+          },
+        };
       }
       await settle('success', outcome.usage, null, outcome.outputText);
       this.report('success');
