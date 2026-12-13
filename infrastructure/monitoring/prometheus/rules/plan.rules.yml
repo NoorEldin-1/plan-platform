@@ -1,0 +1,57 @@
+groups:
+  - name: plan-availability
+    rules:
+      - alert: PlanTargetDown
+        expr: up{job=~"plan-api|plan-worker"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.job }} is down'
+          description: 'Prometheus could not scrape {{ $labels.job }} for 2 minutes.'
+      - alert: PlanApiHighErrorRate
+        expr: |
+          sum(rate(plan_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(plan_http_requests_total[5m])), 1e-9) > 0.05
+          and sum(rate(plan_http_requests_total[5m])) > 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'API 5xx rate above 5%'
+          description: 'More than 5% of API requests failed with a 5xx status over the last 5 minutes.'
+  - name: plan-jobs
+    rules:
+      - alert: PlanQueueBacklogAge
+        expr: max by (queue) (plan_queue_oldest_job_age_seconds) > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Queue {{ $labels.queue }} is backed up'
+          description: 'The oldest waiting job in {{ $labels.queue }} is older than 5 minutes.'
+      - alert: PlanPublishingJobsStalled
+        expr: plan_publishing_jobs_stalled > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Publishing jobs are stalled'
+          description: '{{ $value }} publishing job(s) were claimed but did not finish within the stuck threshold.'
+      - alert: PlanSocialTokenFailures
+        expr: increase(plan_social_token_failures_total[15m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: 'Social account token failures'
+          description: 'More than 3 social token failures in 15 minutes: accounts may need to be reconnected.'
+  - name: plan-backup
+    rules:
+      - alert: PlanBackupTooOld
+        expr: time() - plan_backup_last_success_timestamp_seconds > 129600
+        labels: { severity: critical }
+        annotations:
+          summary: 'No successful backup for over 36 hours'
+          description: 'The last successful backup finished more than 36 hours ago.'
+      - alert: PlanBackupNeverRan
+        expr: absent(plan_backup_last_success_timestamp_seconds)
+        for: 36h
+        labels: { severity: critical }
+        annotations:
+          summary: 'No backup has ever been recorded'
+          description: 'plan_backup_last_success_timestamp_seconds has been absent for 36 hours.'

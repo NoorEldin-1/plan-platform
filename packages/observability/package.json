@@ -1,0 +1,40 @@
+{
+  "name": "@plan/observability",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/instrumentation-http": "^0.302.0",
+    "@opentelemetry/instrumentation-ioredis": "^0.74.1",
+    "@opentelemetry/instrumentation-nestjs-core": "^0.73.1",
+    "@opentelemetry/instrumentation-pg": "^0.79.1",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "pino": "^10.4.0",
+    "prom-client": "^15.1.3"
+  }
+}

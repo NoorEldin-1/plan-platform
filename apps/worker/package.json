@@ -25,6 +25,7 @@
   "dependencies": {
     "@plan/database": "workspace:^",
     "@plan/notifications": "workspace:^",
+    "@plan/observability": "workspace:^",
     "@plan/permissions": "workspace:^",
     "@plan/reports": "workspace:^",
     "@plan/social-connectors": "workspace:^",

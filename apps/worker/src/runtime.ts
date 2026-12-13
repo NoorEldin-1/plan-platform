@@ -14,6 +14,7 @@ import {
   loadStorageConfig,
   loadUploadPolicy,
 } from '@plan/storage';
+import { getMetrics } from '@plan/observability';
 import type { Redis } from 'ioredis';
 import { type WorkerConfig } from './config.js';
 import {
@@ -52,6 +53,8 @@ export interface WorkerRuntime {
   readonly publishing: PublishingRunner | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
+  /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
+  sampleMetrics(): Promise<void>;
   /** Graceful stop: no new claims, in-flight jobs finish (bounded), connections closed. Idempotent. */
   stop(): Promise<void>;
 }
@@ -273,6 +276,20 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     publishing,
     registry,
     checks,
+    async sampleMetrics() {
+      const metrics = getMetrics();
+      try {
+        const [oldest] = await outboxQueue.queue.getWaiting(0, 0);
+        metrics.queueOldestJobAge.set(
+          { queue: config.queueName },
+          oldest ? Math.max(0, (Date.now() - oldest.timestamp) / 1000) : 0,
+        );
+        if (publishing) metrics.publishingJobsStalled.set(await publishing.countStalled());
+      } catch (error) {
+        // A failed sample must not break the scrape: the previous value stays and `up`/target alerts cover outages.
+        logger.warn('metrics sampling failed', { error: describeError(error) });
+      }
+    },
     stop() {
       stopping ??= (async () => {
         logger.info('worker stopping');

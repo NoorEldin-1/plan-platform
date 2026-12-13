@@ -1,0 +1,17 @@
+# Alertmanager. Local default: every alert is e-mailed to Mailpit (http://127.0.0.1:8025). Real channels (on-call
+# e-mail, chat, pager) are an operator task, see docs/integrations.md (readiness R7); alert text carries no secrets.
+route:
+  receiver: mailpit
+  group_by: [alertname, queue, job]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: mailpit
+    email_configs:
+      - to: ops@plan.local
+        from: alertmanager@plan.local
+        smarthost: mailpit:1025
+        require_tls: false
+        send_resolved: true

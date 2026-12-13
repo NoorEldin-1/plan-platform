@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import { authorizeMetrics } from '@plan/observability';
 import type { ReadinessCheck } from './runtime.js';
 
 export interface HealthServerOptions {
@@ -6,6 +7,11 @@ export interface HealthServerOptions {
   checks?: () => readonly ReadinessCheck[];
   /** When true `/ready` answers 503 (graceful shutdown in progress). */
   draining?: () => boolean;
+  /**
+   * Prometheus exposition on `GET /metrics`, protected by a bearer token (this port is internal, but never open).
+   * Without a token the endpoint does not exist (404).
+   */
+  metrics?: { token: string | undefined; render: () => Promise<string> };
 }
 
 interface CheckResult {
@@ -21,6 +27,24 @@ export function createHealthServer(options: HealthServerOptions = {}): Server {
     };
     const path = (req.url ?? '/').split('?')[0];
     if (req.method === 'GET' && path === '/health') return send(200, { status: 'ok' });
+    if (req.method === 'GET' && path === '/metrics' && options.metrics) {
+      const access = authorizeMetrics(req.headers.authorization, options.metrics.token);
+      if (access === 'denied')
+        return send(401, { error: { code: 'unauthorized', message: 'Unauthorized' } });
+      if (access === 'ok') {
+        options.metrics.render().then(
+          (body) => {
+            res.writeHead(200, {
+              'content-type': 'text/plain; version=0.0.4; charset=utf-8',
+              'cache-control': 'no-store',
+            });
+            res.end(body);
+          },
+          () => send(500, { error: { code: 'metrics_failed', message: 'Metrics unavailable' } }),
+        );
+        return;
+      }
+    }
     if (req.method === 'GET' && path === '/ready') {
       if (options.draining?.()) return send(503, { status: 'draining', checks: [] });
       const probes = options.checks?.() ?? [];

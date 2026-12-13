@@ -1,3 +1,4 @@
+import { runWithCorrelation } from '@plan/observability';
 import { backoffDelayMs, type BackoffOptions } from '../backoff.js';
 import { PermanentDeliveryError } from '../errors.js';
 import type { HandlerRegistry } from '../handlers/registry.js';
@@ -62,7 +63,8 @@ export function createOutboxProcessor(
     try {
       if (!handler)
         throw new PermanentDeliveryError(`No handler registered for ${event.eventType}`);
-      await handler.handle(event);
+      // Every log line a handler writes carries the correlation id of the API request that caused the event.
+      await runWithCorrelation(event.correlationId, () => handler.handle(event));
     } catch (error) {
       const text = describeError(error);
       const permanent = error instanceof PermanentDeliveryError;

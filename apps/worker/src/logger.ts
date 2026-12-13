@@ -1,3 +1,5 @@
+import { contextFields, redactValue } from '@plan/observability';
+
 export interface Logger {
   info(message: string, fields?: Record<string, unknown>): void;
   warn(message: string, fields?: Record<string, unknown>): void;
@@ -15,7 +17,8 @@ export function createLogger(
         time: new Date().toISOString(),
         service: 'plan-worker',
         message,
-        ...fields,
+        ...contextFields(),
+        ...(redactValue(fields) as Record<string, unknown>),
       }),
     );
   return {

@@ -1,3 +1,4 @@
+import { getMetrics } from '@plan/observability';
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient, Tx } from '@plan/database';
 import { validateNotifyContent } from '@plan/notifications';
@@ -112,6 +113,12 @@ interface JobChange {
 /** Runs of one job that may end in an error on our side before the job fails (and alerts) instead of looping. */
 export const MAX_WORKER_ERROR_RUNS = 10;
 const WORKER_ERROR_CODES = new Set(['worker_error']);
+/** Outcomes caused by the social account's token (counted for the token-failure alert). */
+const TOKEN_FAILURE_CODES = new Set([
+  'reauthorization_required',
+  'account_disconnected',
+  'token_refresh_failed',
+]);
 
 class RecheckFailure extends Error {
   constructor(
@@ -151,6 +158,15 @@ export class PublishingRunner {
   private consecutiveFailures = 0;
 
   constructor(private readonly deps: PublishingRunnerDeps) {}
+
+  /** Jobs claimed but not finished within the stuck threshold (the `plan_publishing_jobs_stalled` gauge). */
+  async countStalled(): Promise<number> {
+    const { db, config } = this.deps;
+    const rows = await db.$queryRaw<DueRow[]>`
+      SELECT "organization_id"::text, "job_id"::text, "kind"
+        FROM plan_publishing_due(${config.stuckAfterSeconds}::int, ${10_000}::int)`;
+    return rows.filter((row) => row.kind === 'stuck').length;
+  }
 
   // ---- scan ---------------------------------------------------------------------------------------------
 
@@ -321,6 +337,9 @@ export class PublishingRunner {
       },
     });
     await this.event(tx, job, change.event, change.status, change.code, change.message);
+    if (change.code !== null && TOKEN_FAILURE_CODES.has(change.code)) {
+      getMetrics().socialTokenFailures.inc();
+    }
     if (
       (change.status === 'failed' || change.status === 'reconciliation_required') &&
       job.status !== change.status

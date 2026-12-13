@@ -59,3 +59,9 @@ A 5xx after the create call is always `uncertain`, never retried blindly. When a
 In-memory (buffered) media is capped separately by `SOCIAL_<PROVIDER>_MAX_BUFFERED_BYTES` (default 100 MiB): images and Pinterest video.
 
 Known gaps, deliberately left for the live-check phase: LinkedIn organizations, Instagram carousels, inbox/messages for providers other than Facebook, Instagram and YouTube, webhooks (R9).
+
+## Observability and alert routes (task 4.7, R7)
+
+Prepared in code: OpenTelemetry tracing (OTLP/HTTP, no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set), pino JSON logs with correlation id, trace id and redaction (tokens, secrets, authorization, cookies), Prometheus metrics on the API (`GET /metrics`) and the worker health port (`GET /metrics`), plus `infrastructure/monitoring/` (Prometheus scrape config, alert rules with `promtool` unit tests, Alertmanager, Grafana dashboards). Locally: `docker compose -f infrastructure/docker-compose.dev.yml --profile monitoring up`, set `METRICS_TOKEN=dev-metrics-token` for the API and the worker; Grafana on :3300, Prometheus on :9090, alerts land in Mailpit.
+
+Activation (owner provides alert channels): set a strong `METRICS_TOKEN` on the API and worker, put the same value in the Prometheus `credentials_file`, point `OTEL_EXPORTER_OTLP_ENDPOINT` at a collector if traces are wanted, then replace the `mailpit` receiver in `infrastructure/monitoring/alertmanager/alertmanager.yml` with the real e-mail/chat/pager receiver and send a test alert (`amtool alert add`). The endpoint is token-protected and must additionally stay off the public reverse-proxy routes. `plan_backup_last_success_timestamp_seconds` comes from the backup job's textfile (`backup_last_success.prom`) through node-exporter. Status stays READY-PENDING until a real alert reaches a real channel.

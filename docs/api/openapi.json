@@ -77,6 +77,9 @@
       "name": "memberships"
     },
     {
+      "name": "metrics"
+    },
+    {
       "name": "notifications"
     },
     {
@@ -8379,6 +8382,33 @@
           "health"
         ],
         "x-source": "apps/api/src/health.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "summary": "metrics",
+        "tags": [
+          "metrics"
+        ],
+        "x-source": "apps/api/src/metrics.controller.ts",
         "x-access": "public",
         "parameters": [],
         "responses": {

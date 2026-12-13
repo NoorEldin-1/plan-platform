@@ -3,6 +3,7 @@ import { ClientIpModule } from './common/client-ip.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
+import { MetricsController } from './metrics.controller.js';
 import { ActivityModule } from './modules/activity/index.js';
 import { ApprovalsModule } from './modules/approvals/index.js';
 import { AuditModule } from './modules/audit/index.js';
@@ -78,6 +79,6 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     ContentApprovalsModule,
     PublishingModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MetricsController],
 })
 export class AppModule {}
