@@ -3,13 +3,16 @@
 // Refuses to continue (exit 1) when:
 //   - the database records a migration this image does not ship (the database is AHEAD of the image: deploying an
 //     older image over a newer schema needs the documented recovery path, never an automatic migrate), or
-//   - a migration is recorded as started but neither finished nor rolled back (a failed migration needs an operator).
+//   - a migration is recorded as started but neither finished nor rolled back (a failed migration needs an operator),
+//   - a PENDING migration is a contract (backward-incompatible) step (migration-safety.mjs) and the operator did not
+//     opt in with PLAN_ALLOW_CONTRACT_MIGRATION=true (deploy.sh then also disables the automatic image rollback).
 // Prints the pending migrations otherwise. A fresh database (no _prisma_migrations table) is fine.
 // Connects as DATABASE_MIGRATION_URL (plan_migrator); reads only Prisma's bookkeeping table.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { classifyMigration } from './migration-safety.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const url = process.env.DATABASE_MIGRATION_URL;
@@ -58,6 +61,30 @@ try {
   console.log(
     `[check-migrations] ${applied.size} applied, ${pending.length} pending${pending.length ? `: ${pending.join(', ')}` : ''}`,
   );
+  const contract = pending
+    .map((name) => ({
+      name,
+      ...classifyMigration(
+        readFileSync(join(here, 'prisma', 'migrations', name, 'migration.sql'), 'utf8'),
+      ),
+    }))
+    .filter((m) => m.breaking);
+  if (contract.length) {
+    for (const m of contract)
+      console.error(
+        `[check-migrations] CONTRACT migration ${m.name}: ${m.contract ? 'marked -- plan:contract' : m.reasons.join('; ')}`,
+      );
+    if (process.env.PLAN_ALLOW_CONTRACT_MIGRATION !== 'true') {
+      console.error(
+        '[check-migrations] refusing: the previous release may not work on this schema (no safe image rollback). ' +
+          'Take/verify a backup, then deploy with PLAN_ALLOW_CONTRACT_MIGRATION=true (disables the automatic rollback).',
+      );
+      process.exit(1);
+    }
+    console.error(
+      '[check-migrations] PLAN_ALLOW_CONTRACT_MIGRATION=true: operator opted in, continuing',
+    );
+  }
 } finally {
   await client.end();
 }

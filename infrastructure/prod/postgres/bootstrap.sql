@@ -19,13 +19,18 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keycloak') \gexec
 -- plan_backup (task 4.11): read-only, BYPASSRLS (FORCE RLS applies even to table owners), used only by the backup job.
 SELECT format('CREATE ROLE plan_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD %L', :'backup_password')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'plan_backup') \gexec
-SELECT format('ALTER ROLE plan_backup PASSWORD %L', :'backup_password') \gexec
 GRANT pg_read_all_data TO plan_backup;
 
-SELECT format('ALTER ROLE plan_migrator PASSWORD %L', :'migrator_password') \gexec
-SELECT format('ALTER ROLE plan_app PASSWORD %L', :'app_password') \gexec
-SELECT format('ALTER ROLE plan_worker PASSWORD %L', :'worker_password') \gexec
-SELECT format('ALTER ROLE keycloak PASSWORD %L', :'keycloak_password') \gexec
+-- Attributes and passwords are RE-ASSERTED on every run, so a role created by hand or by an older version is brought
+-- back to the intended privileges (runtime roles never bypass RLS; only plan_backup does).
+-- Password rotation: re-applying an unchanged value is harmless. A CHANGED value takes effect here, before the
+-- application containers are recreated: running pools keep their sessions, but new connections of the old containers
+-- fail until `up` recreates them a moment later (deploy.sh). Rotate during a deploy, not on a running stack alone.
+SELECT format('ALTER ROLE plan_migrator LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'migrator_password') \gexec
+SELECT format('ALTER ROLE plan_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'app_password') \gexec
+SELECT format('ALTER ROLE plan_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'worker_password') \gexec
+SELECT format('ALTER ROLE keycloak LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'keycloak_password') \gexec
+SELECT format('ALTER ROLE plan_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD %L', :'backup_password') \gexec
 
 -- Identity provider database (Keycloak), owned by its own role, isolated from the application database.
 SELECT 'CREATE DATABASE keycloak OWNER keycloak'

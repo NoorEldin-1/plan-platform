@@ -12,7 +12,7 @@
 # never copied; the web app is built WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (inlined at build time, so it cannot be
 # switched on later). `migrate` is a one-shot tool image (Prisma CLI + migrations) that runs as plan_migrator.
 
-ARG NODE_IMAGE=node:22.19.0-bookworm-slim
+ARG NODE_IMAGE=node:22.19.0-bookworm-slim@sha256:4a4884e8a44826194dff92ba316264f392056cbe243dcc9fd3551e71cea02b90
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS base
@@ -117,7 +117,7 @@ COPY --from=build /repo/packages/permissions/dist packages/permissions/dist
 COPY --from=build /repo/packages/database/dist packages/database/dist
 COPY packages/database/prisma packages/database/prisma
 COPY packages/database/prisma.config.ts packages/database/
-COPY infrastructure/prod/migrate/check-migrations.mjs packages/database/
+COPY infrastructure/prod/migrate/check-migrations.mjs infrastructure/prod/migrate/migration-safety.mjs packages/database/
 
 # ---------------------------------------------------------------------------------------------------------------------
 # One-shot: `check-migrations.mjs` (refuses a database that is ahead of this image or has a failed migration), then

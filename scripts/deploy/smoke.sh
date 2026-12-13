@@ -2,9 +2,12 @@
 # Post-deploy smoke tests (task 4.10). Exercises the deployment the way users reach it (through nginx, over https)
 # plus the internal readiness endpoints, and checks the exposure rules. Exit 1 on the first failure.
 #
-#   PLAN_ENV_FILE=/etc/plan/.env.production scripts/deploy/smoke.sh
+#   PLAN_ENV_FILE=/etc/plan/.env.production PLAN_APP_ENV_FILE=/etc/plan/app.env scripts/deploy/smoke.sh
 #
 # SMOKE_CA_FILE (optional): a CA bundle for curl (the CI job's self-signed CA). Never use --insecure.
+# Edge mode (PLAN_PROXY_MODE=edge): the checks target nginx's loopback port (EDGE_PORT, plain HTTP; the public names
+# are pinned to 127.0.0.1 with --connect-to, so the public DNS and the edge are not involved). HSTS and the http->https
+# redirect belong to the edge then (nginx must send no HSTS there).
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=scripts/deploy/lib.sh
@@ -18,11 +21,20 @@ HTTP_PORT=$(env_get HTTP_PORT)
 HTTPS_PORT=$(env_get HTTPS_PORT)
 HTTP_PORT=${HTTP_PORT:-80}
 HTTPS_PORT=${HTTPS_PORT:-443}
-WEB="https://$PLAN_DOMAIN:$HTTPS_PORT"
-AUTH="https://$AUTH_DOMAIN:$HTTPS_PORT"
-FILES="https://$FILES_DOMAIN:$HTTPS_PORT"
-
+MODE=$(proxy_mode)
 CURL=(curl -sS --max-time 20 --proto '=http,https')
+if [ "$MODE" = edge ]; then
+  EDGE_PORT=$(env_get EDGE_PORT)
+  EDGE_PORT=${EDGE_PORT:-8090}
+  WEB="http://$PLAN_DOMAIN"
+  AUTH="http://$AUTH_DOMAIN"
+  FILES="http://$FILES_DOMAIN"
+  CURL+=(--connect-to "::127.0.0.1:$EDGE_PORT")
+else
+  WEB="https://$PLAN_DOMAIN:$HTTPS_PORT"
+  AUTH="https://$AUTH_DOMAIN:$HTTPS_PORT"
+  FILES="https://$FILES_DOMAIN:$HTTPS_PORT"
+fi
 if [ -n "${SMOKE_CA_FILE:-}" ]; then CURL+=(--cacert "$SMOKE_CA_FILE"); fi
 
 failures=0
@@ -40,12 +52,16 @@ expect_status() {
 
 log "smoke tests against $WEB"
 
-# 1. HTTP is only a redirect to HTTPS.
+# 1. HTTP is only a redirect to HTTPS (standalone; in edge mode the edge redirects).
+if [ "$MODE" = edge ]; then
+  pass "edge mode: http->https redirect and HSTS are the edge's"
+else
 location=$("${CURL[@]}" -o /dev/null -w '%{http_code} %{redirect_url}' "http://$PLAN_DOMAIN:$HTTP_PORT/login" || true)
 case "$location" in
   "301 https://$PLAN_DOMAIN/login" | "301 https://$PLAN_DOMAIN:$HTTPS_PORT/login") pass "http -> $location" ;;
   *) fail "http://$PLAN_DOMAIN/login -> '$location' (expected 301 to https)" ;;
 esac
+fi
 
 # 2. The web app, the API and the identity provider answer through the proxy.
 expect_status 200 "$WEB/health"
@@ -66,13 +82,25 @@ esac
 # 3. Security headers on the web host.
 headers=$("${CURL[@]}" -D - -o /dev/null "$WEB/login" | tr -d '\r' | tr '[:upper:]' '[:lower:]' || true)
 # HSTS is the proxy's; every other security header belongs to the apps (task 4.8a).
-if printf '%s\n' "$headers" | grep -q '^strict-transport-security: max-age=31536000'; then pass "header HSTS"; else fail "missing HSTS"; fi
+hsts=$(printf '%s\n' "$headers" | grep -c '^strict-transport-security:' || true)
+if [ "$MODE" = edge ]; then
+  # HSTS is set exactly once: by the edge, never by nginx's plain listener.
+  if [ "$hsts" = 0 ]; then pass "no HSTS from nginx (edge mode)"; else fail "nginx sends HSTS in edge mode"; fi
+elif [ "$hsts" = 1 ] && printf '%s\n' "$headers" | grep -q '^strict-transport-security: max-age=31536000'; then
+  pass "header HSTS (once)"
+else
+  fail "HSTS missing or duplicated ($hsts)"
+fi
 if printf '%s\n' "$headers" | grep -q '^x-powered-by:'; then fail "x-powered-by leaks"; else pass "no x-powered-by"; fi
 
 # 4. Internal surfaces stay internal: /metrics and readiness details are never served publicly; no dev tools.
 expect_status 404 "$WEB/metrics"
 expect_status 404 "$WEB/api/v1/metrics"
 expect_status 404 "$WEB/ready"
+expect_status 404 "$WEB/api/ready"
+expect_status 404 "$WEB/api/v1/ready"
+expect_status 404 "$AUTH/admin/master/console/"
+expect_status 404 "$AUTH/realms/master/protocol/openid-connect/token"
 expect_status 404 "$AUTH/metrics"
 expect_status 404 "$FILES/metrics"
 expect_status 404 "$WEB/components"
@@ -98,9 +126,14 @@ for svc in api:4000 worker:4100; do
   fi
 done
 
-# 7. Exposure: only nginx publishes host ports.
+# 7. Exposure: only nginx publishes host ports, and the Keycloak administration port is bound to loopback only.
 published=$(compose ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | grep -v '^nginx ' || true)
 if [ -z "$published" ]; then pass "only nginx publishes ports"; else fail "services publish ports: $published"; fi
+admin=$(compose ps --format '{{.Ports}}' nginx | tr ',' '\n' | grep -- '->8081/' || true)
+case "$admin" in
+  *127.0.0.1:*) pass "keycloak admin port on loopback only" ;;
+  *) fail "keycloak admin port not bound to 127.0.0.1: '$admin'" ;;
+esac
 
 if [ "$failures" -gt 0 ]; then
   log "smoke tests: $failures failure(s)"

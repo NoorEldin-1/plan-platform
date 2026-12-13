@@ -3,6 +3,8 @@
 #
 # Inputs (environment):
 #   PLAN_ENV_FILE           required: the deployment env file (a filled copy of .env.production.example / .env.staging.example)
+#   PLAN_APP_ENV_FILE       required: the application env file (a filled copy of .env.app.example); may also be set
+#                           inside PLAN_ENV_FILE
 #   PLAN_COMPOSE_OVERRIDE   optional: an extra compose file layered on top (the CI prod-like job uses one)
 #   COMPOSE_PROJECT_NAME    optional: defaults to the file's `name:` (plan-prod); use plan-staging for staging
 # shellcheck shell=bash
@@ -16,35 +18,80 @@ die() {
   exit 1
 }
 
-# Last value of KEY in the env file (quotes stripped). Empty when absent.
-env_get() {
-  local key=$1 line
-  line=$(grep -E "^${key}=" "$PLAN_ENV_FILE" | tail -n 1 || true)
+# Last value of KEY in FILE (quotes stripped). Empty when absent.
+file_get() {
+  local file=$1 key=$2 line
+  [ -f "$file" ] || return 0
+  line=$(grep -E "^${key}=" "$file" | tail -n 1 || true)
   line=${line#*=}
   line=${line%\"}
   line=${line#\"}
   printf '%s' "$line"
 }
 
+app_env_file() {
+  local f=${PLAN_APP_ENV_FILE:-}
+  [ -n "$f" ] || f=$(file_get "$PLAN_ENV_FILE" PLAN_APP_ENV_FILE)
+  printf '%s' "$f"
+}
+
+# Value of KEY as compose sees it: the application file wins over the deployment file (later --env-file).
+env_get() {
+  local v
+  v=$(file_get "$(app_env_file)" "$1")
+  [ -n "$v" ] || v=$(file_get "$PLAN_ENV_FILE" "$1")
+  printf '%s' "$v"
+}
+
+proxy_mode() {
+  local m
+  m=$(env_get PLAN_PROXY_MODE)
+  printf '%s' "${m:-standalone}"
+}
+
 compose() {
   local files=(-f "$PLAN_COMPOSE_FILE")
+  if [ "$(proxy_mode)" = edge ]; then files+=(-f "$PLAN_ROOT/infrastructure/prod/compose.edge.yml"); fi
   if [ -n "${PLAN_COMPOSE_OVERRIDE:-}" ]; then files+=(-f "$PLAN_COMPOSE_OVERRIDE"); fi
-  docker compose --env-file "$PLAN_ENV_FILE" "${files[@]}" "$@"
+  PLAN_APP_ENV_FILE=$(app_env_file) docker compose --env-file "$PLAN_ENV_FILE" --env-file "$(app_env_file)" \
+    "${files[@]}" "$@"
 }
+
+# Secrets that belong to the infrastructure only. The application env file (loaded by the api, worker and web
+# containers) must never carry them; compose passes each app container only its own role's connection string.
+INFRA_ONLY_KEYS='POSTGRES_SUPERUSER_PASSWORD PLAN_MIGRATOR_PASSWORD PLAN_APP_PASSWORD PLAN_WORKER_PASSWORD
+PLAN_BACKUP_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_USER KEYCLOAK_ADMIN_PASSWORD VALKEY_PASSWORD
+GRAFANA_ADMIN_PASSWORD BACKUP_ENCRYPTION_KEY_HOST_FILE BACKUP_ENCRYPTION_KEY_FILE DATABASE_MIGRATION_URL
+BACKUP_DATABASE_URL KEYCLOAK_DATABASE_URL'
 
 # Refuses an env file that is missing, still holds template placeholders or development values, or enables a test
 # double / dev surface. Production processes never run with mocks (each app also refuses them at startup).
 validate_env_file() {
   [ -n "${PLAN_ENV_FILE:-}" ] || die "PLAN_ENV_FILE is not set"
   [ -f "$PLAN_ENV_FILE" ] || die "PLAN_ENV_FILE does not exist: $PLAN_ENV_FILE"
-  case "$PLAN_ENV_FILE" in
-    "$PLAN_ROOT"/*) log "warning: the env file lives inside the repository checkout; keep secrets outside it" ;;
-  esac
-  local bad
-  bad=$(grep -nE '^[A-Z][A-Z0-9_]*=' "$PLAN_ENV_FILE" | grep -vE '^[0-9]+:EMAIL_FROM=' |
-    grep -E '=.*(<|change-me|dev-only|_dev(@|$|:))' || true)
-  [ -z "$bad" ] || die "the env file still has template or development values:
+  local app
+  app=$(app_env_file)
+  [ -n "$app" ] || die "PLAN_APP_ENV_FILE is not set (environment or deployment file)"
+  [ -f "$app" ] || die "PLAN_APP_ENV_FILE does not exist: $app"
+  local f bad
+  for f in "$PLAN_ENV_FILE" "$app"; do
+    case "$f" in
+      "$PLAN_ROOT"/*) log "warning: $f lives inside the repository checkout; keep secrets outside it" ;;
+    esac
+    bad=$(grep -nE '^[A-Z][A-Z0-9_]*=' "$f" | grep -vE '^[0-9]+:EMAIL_FROM=' |
+      grep -E '=.*(<|change-me|dev-only|_dev(@|$|:))' || true)
+    [ -z "$bad" ] || die "$f still has template or development values:
 $(printf '%s\n' "$bad" | cut -d= -f1)"
+  done
+  local key leaked=''
+  for key in $INFRA_ONLY_KEYS; do
+    if grep -qE "^${key}=" "$app"; then leaked="$leaked $key"; fi
+  done
+  [ -z "${leaked:-}" ] || die "the application env file must not hold infrastructure secrets:$leaked"
+  case "$(proxy_mode)" in
+    standalone | edge) ;;
+    *) die "PLAN_PROXY_MODE must be standalone or edge" ;;
+  esac
   [ "$(env_get NODE_ENV)" = production ] || die "NODE_ENV must be production (staging too)"
   case "$(env_get NEXT_PUBLIC_ENABLE_DEV_TOOLS)" in
     '' | false | 0) ;;

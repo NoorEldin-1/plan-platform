@@ -8,14 +8,19 @@ import { ready } from '../shell/helpers';
  * Nothing is mocked and the browser never ignores certificate errors.
  */
 const AUTH_ORIGIN = process.env.E2E_PROD_LIKE_AUTH_URL ?? '';
+// Keycloak administration is reachable only on the loopback listener (never through the public identity host).
+const ADMIN_ORIGIN = process.env.E2E_PROD_LIKE_KC_ADMIN_URL ?? '';
 const ADMIN_USER = process.env.E2E_PROD_LIKE_KC_ADMIN ?? '';
 const ADMIN_PASSWORD = process.env.E2E_PROD_LIKE_KC_ADMIN_PASSWORD ?? '';
 const EMAIL = `prodlike-${Date.now()}@example.com`;
 const PASSWORD = 'Prod-like-Sign1n-Check!';
 
-/** Creates one verified user in the production realm through the Keycloak admin API (no demo users exist there). */
+/**
+ * Creates one verified user in the production realm through the Keycloak admin API on the loopback administration
+ * listener (no demo users exist in the production realm).
+ */
 async function createRealmUser(): Promise<void> {
-  const token = await fetch(`${AUTH_ORIGIN}/realms/master/protocol/openid-connect/token`, {
+  const token = await fetch(`${ADMIN_ORIGIN}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -30,7 +35,7 @@ async function createRealmUser(): Promise<void> {
     authorization: `Bearer ${(await token.json()).access_token}`,
     'content-type': 'application/json',
   };
-  const created = await fetch(`${AUTH_ORIGIN}/admin/realms/plan/users`, {
+  const created = await fetch(`${ADMIN_ORIGIN}/admin/realms/plan/users`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -47,7 +52,7 @@ async function createRealmUser(): Promise<void> {
   expect(created.status, 'user created').toBe(201);
   // Default required actions (VERIFY_EMAIL) may be attached on creation: clear them for this verified user.
   const id = created.headers.get('location')!.split('/').pop()!;
-  const cleared = await fetch(`${AUTH_ORIGIN}/admin/realms/plan/users/${id}`, {
+  const cleared = await fetch(`${ADMIN_ORIGIN}/admin/realms/plan/users/${id}`, {
     method: 'PUT',
     headers,
     body: JSON.stringify({ requiredActions: [], emailVerified: true }),
@@ -72,6 +77,19 @@ test.describe('production stack behind nginx', () => {
       expect((await request.get(path)).status(), path).toBe(404);
     }
     expect((await request.get('/api/v1/me')).status()).toBe(401);
+  });
+
+  test('identity administration is not reachable through the public identity host', async ({
+    request,
+  }) => {
+    for (const path of [
+      '/admin/',
+      '/admin/master/console/',
+      '/admin/realms/plan/users',
+      '/realms/master/protocol/openid-connect/token',
+    ]) {
+      expect((await request.get(`${AUTH_ORIGIN}${path}`)).status(), path).toBe(404);
+    }
   });
 
   test('sign-in runs the real OIDC code flow against the production realm over https', async ({

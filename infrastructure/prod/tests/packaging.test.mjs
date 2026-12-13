@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
+// Deployment files (compose interpolation + deploy scripts, never loaded by a container), one per environment, and the
+// application file shared by both environments (the only env_file of the api, worker and web containers).
 const TEMPLATES = ['.env.production.example', '.env.staging.example'];
+const APP_TEMPLATE = '.env.app.example';
+const ALL_TEMPLATES = [...TEMPLATES, APP_TEMPLATE];
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Environment variables read by the applications.
@@ -93,6 +97,7 @@ const NOT_DEPLOYMENT_CONFIG = new Map([
   ['HOSTNAME', 'platform (Next.js standalone bind address, set in the image)'],
   ['NEXT_DIST_DIR', 'build-time switch for parallel E2E builds'],
   ['NEXT_OUTPUT', 'build-time switch of the production image'],
+  ['DATABASE_MIGRATION_URL', 'built by docker-compose.prod.yml for the migrate container only'],
 ]);
 
 const declared = (template) =>
@@ -103,24 +108,45 @@ const assigned = (template) => {
   return out;
 };
 
-test('every variable read by the applications appears in both deployment templates', () => {
+test('every variable read by the applications is documented in the application template', () => {
   const vars = variablesReadByApps();
   assert.ok(
     vars.size > 60,
     `expected the scan to find the application variables (found ${vars.size})`,
   );
-  for (const file of TEMPLATES) {
-    const names = declared(read(file));
-    const missing = [...vars]
-      .filter(([name]) => !NOT_DEPLOYMENT_CONFIG.has(name) && !names.has(name))
-      .map(([name, where]) => `${name} (read in ${where})`);
-    assert.deepEqual(missing, [], `${file} is missing variables`);
-  }
+  // One application template serves production and staging, so a new variable is added in ONE place: as an assignment
+  // when every deployment must set it, or as a commented `# NAME=` line when the application default applies.
+  const names = declared(read(APP_TEMPLATE));
+  const missing = [...vars].filter(
+    ([name]) => !NOT_DEPLOYMENT_CONFIG.has(name) && !names.has(name),
+  );
+  assert.deepEqual(
+    missing.map(([name]) => name),
+    [],
+    `${APP_TEMPLATE} does not document these variables. Add (in the matching section):\n${missing
+      .map(([name, where]) => `  # ${name}=        (read in ${where})`)
+      .join('\n')}\nor, for a test-only switch, list it in NOT_DEPLOYMENT_CONFIG with the reason.`,
+  );
+});
+
+test('the application template documents only variables an application reads (no stale entries)', () => {
+  const vars = variablesReadByApps();
+  const compose = composeVariables();
+  // Compose-built connection strings are documented as comments for the reader.
+  const documentedOnly = new Set(['DATABASE_URL', 'WORKER_DATABASE_URL', 'VALKEY_URL']);
+  const stale = [...declared(read(APP_TEMPLATE))].filter(
+    (n) => !vars.has(n) && !compose.has(n) && !documentedOnly.has(n),
+  );
+  assert.deepEqual(stale, [], `${APP_TEMPLATE} documents variables nothing reads`);
 });
 
 test('the templates never enable a test double or a dev surface', () => {
-  for (const file of TEMPLATES) {
+  for (const file of ALL_TEMPLATES) {
     const values = assigned(read(file));
+    assert.ok(
+      !values.has('PLAN_SKIP_PREDEPLOY_BACKUP'),
+      `${file}: the pre-deploy backup is mandatory`,
+    );
     for (const mock of [
       'AI_MOCK_URL',
       'AI_MOCK_INPROCESS',
@@ -130,9 +156,14 @@ test('the templates never enable a test double or a dev surface', () => {
       'AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION',
     ])
       assert.ok(!values.has(mock), `${file} sets ${mock}`);
-    assert.equal(values.get('NODE_ENV'), 'production', `${file} NODE_ENV`);
-    assert.equal(values.get('NEXT_PUBLIC_ENABLE_DEV_TOOLS'), 'false', `${file} dev tools`);
-    assert.equal(values.get('PLAN_SKIP_PREDEPLOY_BACKUP'), 'false', `${file} pre-deploy backup`);
+    if (file === APP_TEMPLATE) {
+      assert.equal(values.get('NODE_ENV'), 'production', `${file} NODE_ENV`);
+      assert.equal(values.get('NEXT_PUBLIC_ENABLE_DEV_TOOLS'), 'false', `${file} dev tools`);
+    }
+    assert.ok(
+      !values.has('PLAN_ALLOW_CONTRACT_MIGRATION'),
+      `${file}: contract opt-in is per deploy, never preset`,
+    );
     for (const [name, value] of values)
       assert.ok(
         !/dev-only|change-me|_dev\b/.test(value),
@@ -141,25 +172,94 @@ test('the templates never enable a test double or a dev surface', () => {
   }
 });
 
-test('every variable docker-compose.prod.yml interpolates is in both templates', () => {
-  const compose = read('infrastructure/docker-compose.prod.yml')
-    .split('\n')
-    .filter((l) => !l.trimStart().startsWith('#'))
-    .join('\n');
-  const used = new Set(
-    [...compose.matchAll(/\$\{([A-Z][A-Z0-9_]+)(?::?[-?][^}]*)?\}/g)].map((m) => m[1]),
-  );
-  assert.ok(used.has('PLAN_IMAGE_TAG') && used.has('BACKUP_DESTINATION'));
+const COMPOSE_FILES = [
+  'infrastructure/docker-compose.prod.yml',
+  'infrastructure/prod/compose.edge.yml',
+];
+
+/** Variables interpolated by the production compose file and the edge overlay. */
+function composeVariables() {
+  const text = COMPOSE_FILES.map((f) =>
+    read(f)
+      .split('\n')
+      .filter((l) => !l.trimStart().startsWith('#'))
+      .join('\n'),
+  ).join('\n');
+  return new Set([...text.matchAll(/\$\{([A-Z][A-Z0-9_]+)(?::?[-?][^}]*)?\}/g)].map((m) => m[1]));
+}
+
+test('every variable the compose files interpolate is in the deployment or the application template', () => {
+  const used = composeVariables();
+  assert.ok(used.has('PLAN_IMAGE_TAG') && used.has('BACKUP_DESTINATION') && used.has('EDGE_PORT'));
+  const app = declared(read(APP_TEMPLATE));
   for (const file of TEMPLATES) {
     const names = declared(read(file));
-    const missing = [...used].filter((n) => !names.has(n));
-    assert.deepEqual(missing, [], `${file} lacks compose variables`);
+    const missing = [...used].filter((n) => !names.has(n) && !app.has(n));
+    assert.deepEqual(missing, [], `${file} + ${APP_TEMPLATE} lack compose variables`);
   }
 });
 
-test('staging and production templates have the same variables', () => {
+test('staging and production deployment templates have the same variables', () => {
   const [prod, staging] = TEMPLATES.map((f) => [...declared(read(f))].sort());
   assert.deepEqual(staging, prod);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Least privilege for secrets.
+
+/** Infrastructure-only secrets, from scripts/deploy/lib.sh (the same list deploy.sh enforces at runtime). */
+function infraOnlyKeys() {
+  const lib = read('scripts/deploy/lib.sh');
+  const m = /INFRA_ONLY_KEYS='([^']+)'/.exec(lib);
+  assert.ok(m, 'INFRA_ONLY_KEYS in lib.sh');
+  return m[1].split(/\s+/).filter(Boolean);
+}
+
+test('application containers get only their own secrets', () => {
+  const infra = infraOnlyKeys();
+  for (const key of [
+    'POSTGRES_SUPERUSER_PASSWORD',
+    'PLAN_BACKUP_DB_PASSWORD',
+    'KEYCLOAK_ADMIN_PASSWORD',
+  ])
+    assert.ok(infra.includes(key), `${key} is infrastructure-only`);
+  // The application template never holds an infrastructure secret, not even as a commented example.
+  const app = declared(read(APP_TEMPLATE));
+  assert.deepEqual(
+    infra.filter((k) => app.has(k)),
+    [],
+    `${APP_TEMPLATE} carries infrastructure secrets`,
+  );
+  // No value is defined in both kinds of file (one source per value, no drift).
+  const appAssigned = assigned(read(APP_TEMPLATE));
+  for (const file of TEMPLATES) {
+    const overlap = [...assigned(read(file)).keys()].filter((k) => appAssigned.has(k));
+    assert.deepEqual(overlap, [], `${file} and ${APP_TEMPLATE} both assign`);
+  }
+  const svc = services();
+  const compose = read('infrastructure/docker-compose.prod.yml');
+  // The only env_file in the stack is the application file, on the x-app anchor (api, worker, web).
+  assert.deepEqual(
+    [...compose.matchAll(/env_file:\n\s+- path: \$\{([A-Z_]+)/g)].map((m) => m[1]),
+    ['PLAN_APP_ENV_FILE'],
+  );
+  assert.doesNotMatch(compose, /path: \$\{PLAN_ENV_FILE/);
+  const own = {
+    api: ['PLAN_APP_PASSWORD', 'VALKEY_PASSWORD'],
+    worker: ['PLAN_WORKER_PASSWORD', 'VALKEY_PASSWORD'],
+    web: [],
+  };
+  for (const [name, allowed] of Object.entries(own)) {
+    const block = svc.get(name);
+    assert.match(block, /<<: \*app/, `${name} uses the application anchor`);
+    const leaked = infra.filter((k) => !allowed.includes(k) && block.includes(`\${${k}`));
+    assert.deepEqual(leaked, [], `${name} receives infrastructure secrets`);
+  }
+  assert.match(svc.get('api'), /DATABASE_URL: postgresql:\/\/plan_app:/);
+  assert.doesNotMatch(svc.get('api'), /plan_worker|plan_migrator|plan_backup/);
+  assert.match(svc.get('worker'), /WORKER_DATABASE_URL: postgresql:\/\/plan_worker:/);
+  assert.doesNotMatch(svc.get('worker'), /plan_app:|plan_migrator|plan_backup/);
+  assert.doesNotMatch(svc.get('web'), /postgresql:|redis:/);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -209,16 +309,68 @@ test('only nginx publishes ports; no test double is part of the production stack
 test('migrations run as plan_migrator, runtime as plan_app / plan_worker, pgvector image everywhere', () => {
   const svc = services();
   assert.match(svc.get('migrate'), /DATABASE_MIGRATION_URL: postgresql:\/\/plan_migrator:/);
-  const compose = read('infrastructure/docker-compose.prod.yml');
-  assert.match(compose, /DATABASE_URL: postgresql:\/\/plan_app:/);
-  assert.match(compose, /WORKER_DATABASE_URL: postgresql:\/\/plan_worker:/);
-  assert.match(svc.get('postgres'), /image: pgvector\/pgvector:pg16/);
+  assert.match(svc.get('api'), /DATABASE_URL: postgresql:\/\/plan_app:/);
+  assert.match(svc.get('worker'), /WORKER_DATABASE_URL: postgresql:\/\/plan_worker:/);
+  assert.match(svc.get('postgres'), /image: pgvector\/pgvector:pg16@sha256:/);
   assert.match(
     read('infrastructure/prod/postgres/bootstrap.sql'),
     /CREATE EXTENSION IF NOT EXISTS vector;/,
   );
   for (const name of ['api', 'worker', 'web', 'migrate'])
     assert.doesNotMatch(svc.get(name), /plan_migrator.*\n.*plan_app/);
+});
+
+test('every service has memory and CPU caps; heaps and Valkey memory follow them', () => {
+  const svc = services();
+  const bytes = (v) => {
+    const m = /^(\d+)([kmg])b?$/i.exec(v);
+    return Number(m[1]) * { k: 1024, m: 1024 ** 2, g: 1024 ** 3 }[m[2].toLowerCase()];
+  };
+  const dflt = (block, key) => {
+    const m = new RegExp(`${key}: \\$\\{[A-Z_]+:-([^}]+)\\}|${key}: ([0-9.]+[a-z]*)`).exec(block);
+    return m?.[1] ?? m?.[2];
+  };
+  for (const [name, block] of svc) {
+    assert.ok(dflt(block, 'mem_limit'), `${name}: mem_limit`);
+    assert.ok(dflt(block, 'cpus'), `${name}: cpus`);
+  }
+  for (const name of ['api', 'worker', 'web']) {
+    const heap = Number(/--max-old-space-size=\$\{[A-Z_]+:-(\d+)\}/.exec(svc.get(name))?.[1]);
+    assert.ok(heap > 0, `${name}: Node heap cap`);
+    assert.ok(
+      heap * 1024 ** 2 < bytes(dflt(svc.get(name), 'mem_limit')) * 0.8,
+      `${name}: heap below the cap`,
+    );
+  }
+  const kc = svc.get('keycloak');
+  const kcHeap = /-Xmx\$\{KEYCLOAK_HEAP_MAX:-(\d+m)\}/.exec(kc)?.[1];
+  assert.ok(
+    kcHeap && bytes(kcHeap) < bytes(dflt(kc, 'mem_limit')) * 0.7,
+    'Keycloak heap below the cap',
+  );
+  const valkey = svc.get('valkey');
+  assert.match(valkey, /maxmemory-policy noeviction/, 'BullMQ needs noeviction');
+  assert.ok(
+    bytes(/VALKEY_MAXMEMORY: \$\{VALKEY_MAXMEMORY:-(\d+mb)\}/.exec(valkey)[1].replace('mb', 'm')) <
+      bytes(dflt(valkey, 'mem_limit')),
+    'Valkey maxmemory below the cap',
+  );
+  assert.doesNotMatch(valkey, /--requirepass/, 'the Valkey password stays off the command line');
+});
+
+test('every image is pinned by digest', () => {
+  for (const file of [...COMPOSE_FILES, 'infrastructure/prod/ci/compose.ci.yml']) {
+    for (const m of read(file).matchAll(/^\s+image: (\S+)$/gm)) {
+      if (m[1].startsWith('${PLAN_IMAGE_REGISTRY')) continue; // the images this repository builds
+      assert.match(m[1], /^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$/, `${file}: ${m[1]}`);
+    }
+  }
+  assert.match(
+    read('infrastructure/prod/Dockerfile'),
+    /^ARG NODE_IMAGE=node:[^@\s]+@sha256:[0-9a-f]{64}$/m,
+  );
+  for (const m of read('infrastructure/backup/Dockerfile').matchAll(/^FROM (\S+)/gm))
+    assert.match(m[1], /@sha256:[0-9a-f]{64}$/, `backup Dockerfile: ${m[1]}`);
 });
 
 test('backup service follows the 4.11 contract (profile backup, env, textfile collector)', () => {
@@ -319,6 +471,35 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
     /limit_req zone=plan_webhooks/,
   );
   assert.match(read('infrastructure/nginx/snippets/proxy.conf'), /X-Forwarded-For \$remote_addr;/);
+  assert.doesNotMatch(conf, /\$proxy_add_x_forwarded_for/, 'one X-Forwarded-For hop on every host');
+  // Edge mode: real client address from exactly one trusted hop; HSTS only on the TLS listener.
+  assert.match(conf, /set_real_ip_from \$\{EDGE_TRUSTED_PROXY\};/);
+  assert.match(conf, /real_ip_header X-Forwarded-For;/);
+  assert.match(conf, /real_ip_recursive off;/);
+  assert.match(
+    conf,
+    /map \$server_port \$plan_hsts \{\n\s+443 "max-age=31536000; includeSubDomains";\n\s+default "";/,
+  );
+  assert.match(headers, /add_header Strict-Transport-Security \$plan_hsts always;/);
+  for (const s of named) assert.match(s, /listen 8080;/, 'edge listener');
+  const edge = read('infrastructure/prod/compose.edge.yml');
+  assert.match(
+    edge,
+    /ports: !override\n\s+- '127\.0\.0\.1:\$\{EDGE_PORT:-\d+\}:8080'\n\s+- '127\.0\.0\.1:/,
+  );
+  // Keycloak administration: refused on the public identity host, served only on the loopback-bound listener.
+  const auth = named[1];
+  assert.match(auth, /location \^~ \/admin \{ return 404; \}/);
+  assert.match(auth, /location \^~ \/realms\/master \{ return 404; \}/);
+  assert.match(conf, /listen 8081 default_server;/);
+  assert.match(
+    read('infrastructure/docker-compose.prod.yml'),
+    /- '127\.0\.0\.1:\$\{KEYCLOAK_ADMIN_PORT:-8081\}:8081'/,
+  );
+  assert.match(
+    conf,
+    /location ~ \^\/\(api\/\(\[\^\/\]\+\/\)\?\)\?\(metrics\|ready\)\/\?\$ \{ return 404; \}/,
+  );
   const compose = read('infrastructure/docker-compose.prod.yml');
   const filter = /NGINX_ENVSUBST_FILTER: \^\(([^)]+)\)/.exec(compose)[1].split('|');
   const templated = new Set([...conf.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1]));
@@ -348,4 +529,56 @@ test('Dockerfile: pinned base, non-root runtime, healthchecks, no dev tools in t
   assert.match(df, /deploy --prod \/out\/api/);
   assert.match(df, /deploy --prod \/out\/worker/);
   assert.ok(statSync(join(root, 'infrastructure/prod/Dockerfile.dockerignore')).isFile());
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Migration safety (expand/contract).
+
+const { classifyMigration } = await import('../migrate/migration-safety.mjs');
+
+test('migration safety: contract statements are flagged unless marked', () => {
+  const flagged = [
+    'ALTER TABLE "posts" DROP COLUMN "title";',
+    'DROP TABLE "legacy";',
+    'ALTER TABLE "posts" RENAME COLUMN "a" TO "b";',
+    'ALTER TABLE "posts" ALTER COLUMN "a" SET DATA TYPE TEXT;',
+    'ALTER TABLE "posts" ALTER COLUMN "a" SET NOT NULL;',
+  ];
+  for (const sql of flagged) {
+    const r = classifyMigration(sql);
+    assert.ok(r.breaking && r.reasons.length === 1, sql);
+    assert.equal(
+      classifyMigration(`-- plan:expand-safe column unused since 1.4\n${sql}`).breaking,
+      false,
+      sql,
+    );
+    assert.equal(classifyMigration(`-- plan:contract drop after 1.4\n${sql}`).contract, true, sql);
+  }
+  for (const sql of [
+    'CREATE TABLE "t" ("a" TEXT);\nALTER TABLE "t" ALTER COLUMN "a" SET NOT NULL;',
+    'ALTER TABLE "posts" ADD COLUMN "b" TEXT;',
+    'DROP INDEX "x"; CREATE INDEX "x" ON "posts" ("a");',
+    'DROP POLICY IF EXISTS p ON "posts"; CREATE POLICY p ON "posts" USING (true);',
+    '-- DROP TABLE "commented";\nSELECT 1;',
+  ])
+    assert.equal(classifyMigration(sql).breaking, false, sql);
+  assert.equal(classifyMigration('-- plan:contract\nSELECT 1;').breaking, true, 'explicit marker');
+});
+
+test('migration safety: every shipped migration is expand-only or explicitly marked', () => {
+  const dir = join(root, 'packages/database/prisma/migrations');
+  const offenders = readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => [
+      d.name,
+      classifyMigration(readFileSync(join(dir, d.name, 'migration.sql'), 'utf8')),
+    ])
+    .filter(([, r]) => r.reasons.length && !r.contract && !r.expandSafe)
+    .map(([name, r]) => `${name}: ${r.reasons.join('; ')}`);
+  assert.deepEqual(
+    offenders,
+    [],
+    'backward-incompatible statements need "-- plan:contract <why>" (refused at deploy unless the operator opts in) ' +
+      'or "-- plan:expand-safe <reason>" (docs/deployment.md "Migration safety")',
+  );
 });

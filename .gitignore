@@ -20,4 +20,5 @@ next-env.d.ts
 undefined/
 !.env.staging.example
 !.env.production.example
+!.env.app.example
 infrastructure/prod/ci/out/

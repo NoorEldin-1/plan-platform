@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Deploys image tag <tag> of PLAN with docker-compose.prod.yml (task 4.10, spec p.18 "Deployment").
 #
-#   PLAN_ENV_FILE=/etc/plan/.env.production scripts/deploy/deploy.sh <tag>
+#   PLAN_ENV_FILE=/etc/plan/.env.production PLAN_APP_ENV_FILE=/etc/plan/app.env scripts/deploy/deploy.sh <tag>
 #
 # Order (each step stops the deploy on failure):
-#   1. validate the env file (no placeholders, no dev values, no test doubles) and the compose file
+#   1. validate both env files (no placeholders, no dev values, no test doubles, no infrastructure secret in the
+#      application file) and the compose file
 #   2. make sure the images of <tag> exist (pull otherwise)
 #   3. start the data services
-#   4. pre-deploy BACKUP (task 4.11 contract: the `backup` service) when a previous deployment exists
+#   4. pre-deploy BACKUP (task 4.11: the `backup` service) when a previous deployment exists. Mandatory.
 #   5. db-bootstrap (superuser: roles, extensions incl. pgvector), then migrate (plan_migrator): check-migrations
-#      refuses a database that is ahead of the image or has a failed migration, then `prisma migrate deploy`
+#      refuses a database that is ahead of the image, a failed migration, or a pending CONTRACT (backward-incompatible)
+#      migration unless the operator opted in (PLAN_ALLOW_CONTRACT_MIGRATION=true), then `prisma migrate deploy`
 #   6. start everything, wait for every healthcheck
-#   7. record the tags (previous -> rollback target), run smoke.sh
-#   8. smoke failure -> automatic image rollback to the previous tag (PLAN_AUTO_ROLLBACK=false disables it), exit 1
+#   7. smoke.sh; only then are the tags recorded (current -> previous = rollback target)
+#   8. a failed health wait or failed smoke tests -> automatic image rollback to the previous good tag
+#      (PLAN_AUTO_ROLLBACK=false disables it), exit 1. The recorded tags are left untouched.
 #
-# Image rollback never reverts the schema. Migrations are expand/contract (the previous image keeps working on the new
-# schema); an irreversible schema change is recovered with the backup taken in step 4 (infrastructure/backup).
+# Image rollback never reverts the schema. Migrations are expand/contract (docs/deployment.md "Migration safety"): the
+# previous image keeps working on the new schema. A contract migration breaks that promise, so opting in to one also
+# disables the automatic rollback for that deploy; recovery is then the pre-deploy backup of step 4.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=scripts/deploy/lib.sh
@@ -27,21 +31,27 @@ TAG=${1:-}
 export PLAN_IMAGE_TAG=$TAG
 
 validate_env_file
-compose config -q || die "docker-compose.prod.yml does not validate with this env file"
+compose config -q || die "docker-compose.prod.yml does not validate with these env files"
 ensure_images "$TAG"
 
 previous=$(state_get current_tag)
-log "deploying $TAG (currently deployed: ${previous:-nothing})"
+log "deploying $TAG (currently deployed: ${previous:-nothing}, proxy mode: $(proxy_mode))"
+
+auto_rollback=${PLAN_AUTO_ROLLBACK:-true}
+allow_contract=${PLAN_ALLOW_CONTRACT_MIGRATION:-$(env_get PLAN_ALLOW_CONTRACT_MIGRATION)}
+if [ "$allow_contract" = true ]; then
+  log "WARNING: PLAN_ALLOW_CONTRACT_MIGRATION=true: backward-incompatible migrations may run. The previous image may"
+  log "WARNING: not work on the new schema, so the automatic image rollback is DISABLED for this deploy. Recovery is"
+  log "WARNING: the pre-deploy backup (infrastructure/backup/restore.sh) plus the previous image."
+  auto_rollback=false
+fi
 
 log "starting data services"
 compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs ||
   die "data services did not become healthy"
 
-skip_backup=${PLAN_SKIP_PREDEPLOY_BACKUP:-$(env_get PLAN_SKIP_PREDEPLOY_BACKUP)}
 if [ -z "$previous" ]; then
   log "first deployment: nothing to back up yet"
-elif [ "$skip_backup" = true ]; then
-  log "WARNING: pre-deploy backup skipped (PLAN_SKIP_PREDEPLOY_BACKUP=true)"
 else
   [ -x "$PLAN_ROOT/infrastructure/backup/backup.sh" ] ||
     die "infrastructure/backup/backup.sh is missing: the pre-deploy backup is mandatory"
@@ -52,24 +62,30 @@ fi
 log "database bootstrap (roles, extensions)"
 compose run --rm db-bootstrap || die "database bootstrap failed"
 log "migrations"
-compose run --rm migrate || die "migrations failed or the database is not compatible with $TAG"
+compose run --rm -e "PLAN_ALLOW_CONTRACT_MIGRATION=${allow_contract:-false}" migrate ||
+  die "migrations failed or were refused for $TAG (see check-migrations above); the running release is unchanged"
 log "object storage bucket"
 compose run --rm seaweedfs-init || die "bucket initialisation failed"
+state_set attempted_tag "$TAG"
+
+# Steps 6-8. Any failure from here on puts the previous good images back (when allowed) and keeps the recorded tags.
+failed() {
+  log "deploy of $TAG FAILED: $*"
+  if [ -n "$previous" ] && [ "$previous" != "$TAG" ] && [ "$auto_rollback" != false ]; then
+    log "automatic rollback to the previous good tag $previous"
+    PLAN_ROLLBACK_ALLOW_SAME=1 "$HERE/rollback.sh" "$previous" || log "ROLLBACK FAILED: manual intervention required"
+  elif [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
+    log "automatic rollback disabled: run scripts/deploy/rollback.sh $previous (or restore the pre-deploy backup)"
+  fi
+  exit 1
+}
 
 log "starting the stack"
 compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" --remove-orphans ||
-  die "the stack did not become healthy"
+  failed "the stack did not become healthy"
+
+"$HERE/smoke.sh" || failed "smoke tests failed"
 
 if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then state_set previous_tag "$previous"; fi
 state_set current_tag "$TAG"
-
-if "$HERE/smoke.sh"; then
-  log "deployed $TAG"
-  exit 0
-fi
-log "smoke tests FAILED for $TAG"
-if [ -n "$previous" ] && [ "$previous" != "$TAG" ] && [ "${PLAN_AUTO_ROLLBACK:-true}" != false ]; then
-  log "rolling back to $previous"
-  "$HERE/rollback.sh" "$previous" || log "ROLLBACK FAILED: manual intervention required"
-fi
-exit 1
+log "deployed $TAG"
