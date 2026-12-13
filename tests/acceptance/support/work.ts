@@ -81,7 +81,7 @@ export async function createTask(
   api: ActingClient,
   projectId: string,
   over: Record<string, unknown> = {},
-): Promise<{ id: string; code: string }> {
+): Promise<{ id: string; code: string; version: number }> {
   const res = await api.post(v1(`projects/${projectId}/tasks`), { title: 'Task', ...over });
   expect(res.status, res.text).toBe(201);
   return bodyOf(res);
@@ -140,3 +140,27 @@ export const OFFICE_DAYS = [1, 2, 3, 4, 5].map((weekday) => ({
   endMinute: 1020,
   breakMinutes: 60,
 }));
+
+/** Sets the organization reporting time zone through the organization settings API. */
+export async function setOrgTimeZone(
+  owner: ActingClient,
+  orgId: string,
+  timeZone: string,
+): Promise<void> {
+  const org = expectOk(await owner.get(v1(`organizations/${orgId}`)));
+  const res = await owner.patch(v1(`organizations/${orgId}`), {
+    timeZone,
+    expectedUpdatedAt: org.updatedAt,
+  });
+  expect(res.status, res.text).toBe(200);
+}
+
+/** Marks the outbox events of the given organizations dispatched (no dispatcher runs in this suite). */
+export async function dispatchOutbox(w: World, orgIds: string[]): Promise<void> {
+  for (const orgId of orgIds)
+    await w.inOrg(
+      orgId,
+      (tx) =>
+        tx.$executeRaw`UPDATE outbox_events SET dispatched_at = now() WHERE organization_id = ${orgId}::uuid AND dispatched_at IS NULL`,
+    );
+}

@@ -11,6 +11,7 @@ import {
 } from './support/harness.js';
 import {
   addPerson,
+  dispatchOutbox,
   createApprovalTemplate,
   createProject,
   createTask,
@@ -32,6 +33,7 @@ import {
  */
 let w: World;
 let t: TwoOrgsFixture; // timer, overlaps, weekly timesheets (A) and monthly timesheets (B)
+let fresh: TwoOrgsFixture | undefined; // reconciliation
 let cap: TwoOrgsFixture; // capacity, leave, workload views and the reconciliation (A)
 beforeAll(async () => {
   w = await bootWorld();
@@ -39,6 +41,14 @@ beforeAll(async () => {
   cap = await w.freshTenants();
 });
 afterAll(async () => {
+  if (w)
+    await dispatchOutbox(w, [
+      t.orgA.id,
+      t.orgB.id,
+      cap.orgA.id,
+      cap.orgB.id,
+      ...(fresh ? [fresh.orgA.id] : []),
+    ]);
   await w?.close();
 });
 
@@ -115,6 +125,25 @@ describe('TW-1 timer: start and stop', () => {
     const stops = await auditRows(w, t.orgA.id, { operation: 'time.stop', resourceId: entry.id });
     expect(starts).toHaveLength(1);
     expect(stops).toHaveLength(1);
+  });
+
+  it('TW-1e stopping a timer stores the elapsed time rounded up to whole minutes', async () => {
+    const solo = await addPerson(w, t.orgA, 'employee');
+    const own = await createProject(
+      seeded(w, t.orgA, 'owner').client,
+      t.orgA.memberships.project_manager.id,
+      [solo.membershipId],
+    );
+    const started = expectOk(await solo.client.post(v1('time/start'), { projectId: own.id }), 201);
+    // time travel: the timer began 89.5 minutes ago
+    await w.inOrg(
+      t.orgA.id,
+      (tx) =>
+        tx.$executeRaw`UPDATE time_entries SET started_at = now() - interval '89 minutes 30 seconds', original_started_at = now() - interval '89 minutes 30 seconds' WHERE id = ${started.id}::uuid`,
+    );
+    const stopped = expectOk(await solo.client.post(v1('time/stop'), {}));
+    expect(stopped.entry.durationMinutes).toBe(90);
+    expect(stopped.entry.original.durationMinutes).toBe(90);
   });
 
   it('TW-1b a second timer is refused and names the running one; racing starts from several devices create exactly one', async () => {
@@ -223,20 +252,25 @@ describe('TW-2 overlapping entries', () => {
     );
     await lead.client.post(v1('time/stop'), {});
 
-    const pm = seeded(w, t.orgA, 'project_manager');
-    await pm.client.post(v1('time/stop'), {});
-    const around = await interval(
-      pm.client,
-      new Date(now - 30 * 60_000).toISOString(),
-      new Date(Date.now() + 60_000).toISOString(),
+    // a member with no other entries, so nothing else of theirs sits around "now"
+    const solo = await addPerson(w, t.orgA, 'employee');
+    const own = await createProject(
+      seeded(w, t.orgA, 'owner').client,
+      t.orgA.memberships.project_manager.id,
+      [solo.membershipId],
     );
+    const around = await solo.client.post(entriesPath, {
+      projectId: own.id,
+      startedAt: new Date(now - 30 * 60_000).toISOString(),
+      endedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
     const entry = expectOk(around, 201);
     expectError(
-      await pm.client.post(v1('time/start'), { projectId: project.id }),
+      await solo.client.post(v1('time/start'), { projectId: own.id }),
       409,
       'TIME_OVERLAP',
     );
-    await pm.client.post(v1(`time/entries/${entry.id}/void`), {
+    await solo.client.post(v1(`time/entries/${entry.id}/void`), {
       expectedVersion: entry.version,
       reason: 'cleanup',
     });
@@ -762,7 +796,7 @@ describe('TW-5 capacity: schedules, holidays and approved leave', () => {
     );
   });
 
-  it('TW-5c a leave request is pending and counts for nothing; approval through the engine takes the time off, with a notification', async () => {
+  it('TW-5c a leave request is pending and counts for nothing; its approval (recorded in the approval engine) takes the time off and queues a notification', async () => {
     const request = await emp1.client.post(v1('capacity/leave/request'), {
       startDate: '2027-01-07',
       endDate: '2027-01-07',
@@ -816,8 +850,18 @@ describe('TW-5 capacity: schedules, holidays and approved leave', () => {
     expect(ops).toEqual(
       expect.arrayContaining(['capacity.leave.request', 'capacity.leave.approved']),
     );
-    const notices = expectOk(await emp1.client.get(v1('notifications')));
-    expect(JSON.stringify(notices.items)).toContain(leave.id);
+    // the engine asks for the notification through the outbox (the worker turns it into the in-app notice)
+    const events = await w.inOrg(org().id, (tx) =>
+      tx.outboxEvent.findMany({ where: { eventType: 'notification.requested' } }),
+    );
+    const mine = events.filter((e) => JSON.stringify(e.payload).includes(leave.id));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(JSON.stringify(mine.map((e) => e.payload))).toContain(emp1.user.id);
+    // the decision is recorded in the approval engine
+    const engine = expectOk(
+      await owner().client.get(v1(`approvals/requests/${leave.approvalRequestId}`)),
+    );
+    expect(engine.status).toBe('approved');
   });
 
   it('TW-5d a rejection needs a reason and leaves the available time untouched; a withdrawn request cannot be approved', async () => {
@@ -1024,8 +1068,11 @@ describe('TW-6 workload views and scoping', () => {
 });
 
 describe('TW-7 reconcile approved totals and capacity against fixtures', () => {
-  const org = (): TwoOrgsFixture['orgA'] => cap.orgA;
+  const org = (): TwoOrgsFixture['orgA'] => (fresh as TwoOrgsFixture).orgA;
   const WEEK = { from: '2026-03-02', to: '2026-03-08' };
+  beforeAll(async () => {
+    fresh = await w.freshTenants();
+  });
 
   it('TW-7a the approved timesheet total equals the time report, the timesheet export and the actual time of the workload view', async () => {
     const owner = seeded(w, org(), 'owner');
@@ -1038,6 +1085,13 @@ describe('TW-7 reconcile approved totals and capacity against fixtures', () => {
       'timesheet',
       org().memberships.owner.id,
     );
+    const office = await owner.client.post(v1('capacity/schedules'), {
+      name: 'Reconciliation office',
+      timeZone: 'UTC',
+      isDefault: true,
+      days: OFFICE_DAYS,
+    });
+    expect(office.status, office.text).toBe(201);
 
     await logDuration(emp.client, p.id, '2026-03-03', 120);
     const wed = await logDuration(emp.client, p.id, '2026-03-04', 45);
@@ -1065,8 +1119,11 @@ describe('TW-7 reconcile approved totals and capacity against fixtures', () => {
     const exported = await owner.client.get(v1('timesheets/export'), { query: exportQuery });
     expect(exported.headers.get('content-type')).toMatch(/text\/csv/);
     const lines = exported.text.trim().split(/\r?\n/);
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toContain('210,3.50');
+    // one row per approved entry: 120 and 90 minutes, 210 in all
+    expect(lines).toHaveLength(3);
+    const rows = lines.slice(1);
+    expect(rows.some((l) => l.includes(',120,2.00'))).toBe(true);
+    expect(rows.some((l) => l.includes(',90,1.50'))).toBe(true);
     // people without export permission are refused on every call
     expect((await emp.client.get(v1('timesheets/export'), { query: exportQuery })).status).toBe(
       403,

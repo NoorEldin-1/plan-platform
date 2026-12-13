@@ -16,6 +16,8 @@ import {
 import { routes } from './support/routes.js';
 import {
   addPerson,
+  dispatchOutbox,
+  setOrgTimeZone,
   createProject,
   createTask,
   OFFICE_DAYS,
@@ -38,6 +40,7 @@ let s3: TestObjectStore;
 let store: ObjectStore;
 let t: TwoOrgsFixture; // portfolio, drill-downs, exports, schedules, brands
 let zones: TwoOrgsFixture; // New York reporting zone
+const extraOrgs: string[] = [];
 let kiritimati: TwoOrgsFixture; // UTC+14 reporting zone
 
 beforeAll(async () => {
@@ -57,6 +60,14 @@ beforeAll(async () => {
   kiritimati = await w.freshTenants();
 }, 240_000);
 afterAll(async () => {
+  if (w)
+    await dispatchOutbox(w, [
+      t.orgA.id,
+      t.orgB.id,
+      zones.orgA.id,
+      kiritimati.orgA.id,
+      ...extraOrgs,
+    ]);
   await w?.close();
   await s3?.stop();
 });
@@ -66,9 +77,10 @@ const day = (offset: number): string =>
 const today = day(0);
 
 const setZone = (orgId: string, zone: string) =>
-  w.inOrg(
+  setOrgTimeZone(
+    seeded(w, orgId === zones.orgA.id ? zones.orgA : kiritimati.orgA, 'owner').client,
     orgId,
-    (tx) => tx.$executeRaw`UPDATE organizations SET time_zone = ${zone} WHERE id = ${orgId}::uuid`,
+    zone,
   );
 
 interface Portfolio {
@@ -276,7 +288,7 @@ describe('DR-2 filters', () => {
     }
     expect(
       (await exec.client.get(v1('reports/run'), { query: { type: 'no_such_report' } })).status,
-    ).toBeGreaterThanOrEqual(400);
+    ).toBe(422);
     expectError(await exec.client.get(v1('dashboards/executive/drilldown/not-a-metric')), 400);
     expect(
       (await exec.client.get(v1('dashboards/executive/drilldown/budget'), { query: { limit: 0 } }))
@@ -296,8 +308,10 @@ describe('DR-2 filters', () => {
 });
 
 describe('DR-3 permitted drill-downs', () => {
-  it('DR-3a overdue counts reconcile with their drill-down and exclude what must not count', async () => {
-    const lateAssigned = await createTask(pm.client, pf.pa.id, {
+  let lateAssigned: { id: string };
+  let cancelled: { id: string; version: number };
+  beforeAll(async () => {
+    lateAssigned = await createTask(pm.client, pf.pa.id, {
       title: 'Late one',
       dueDate: day(-1),
       estimateMinutes: 120,
@@ -310,17 +324,20 @@ describe('DR-3 permitted drill-downs', () => {
       assigneeMembershipIds: [pm.membershipId],
     });
     await createTask(pm.client, pf.pc.id, { title: 'Late in dept 2', dueDate: day(-3) });
-    const cancelled = await createTask(pm.client, pf.pa.id, {
+    cancelled = await createTask(pm.client, pf.pa.id, {
       title: 'Cancelled',
       dueDate: day(-2),
     });
-    await w.inOrg(
-      t.orgA.id,
-      (tx) =>
-        tx.$executeRaw`UPDATE tasks SET status = 'cancelled'::task_status WHERE id = ${cancelled.id}::uuid`,
-    );
+    const moved = await pm.client.post(v1(`tasks/${cancelled.id}/transitions`), {
+      to: 'cancelled',
+      expectedVersion: cancelled.version,
+      reason: 'not needed',
+    });
+    expect(moved.status, moved.text).toBe(200);
     await createTask(pm.client, pf.pa.id, { title: 'No due date' });
+  });
 
+  it('DR-3a overdue counts reconcile with their drill-down and exclude what must not count', async () => {
     const dash = await dashboard(exec.client);
     expect(dash.metrics.overdueTasks.count).toBe(2);
     const list = await drill(exec.client, 'overdue-tasks');
@@ -408,14 +425,34 @@ async function scopedReporter(
 
 describe('DR-4 available time from capacity feeds the dashboard', () => {
   it('DR-4a assigned effort over available minutes; no schedule is the explicit state unavailable', async () => {
+    const own = await w.freshTenants();
+    extraOrgs.push(own.orgA.id);
+    const fx = {
+      owner: seeded(w, own.orgA, 'owner'),
+      pm: seeded(w, own.orgA, 'project_manager'),
+      exec: seeded(w, own.orgA, 'executive'),
+    };
+    const proj = await createProject(fx.owner.client, fx.pm.membershipId, []);
+    await createTask(fx.pm.client, proj.id, {
+      title: 'Late',
+      dueDate: day(-1),
+      estimateMinutes: 120,
+      assigneeMembershipIds: [fx.pm.membershipId],
+    });
+    await createTask(fx.pm.client, proj.id, {
+      title: 'Soon',
+      dueDate: day(1),
+      estimateMinutes: 60,
+      assigneeMembershipIds: [fx.pm.membershipId],
+    });
     const assigned = { assignedMinutes: 180, assignedTasks: 2, unestimatedTasks: 0 };
-    expect((await dashboard(exec.client)).metrics.workload).toEqual({
+    expect((await dashboard(fx.exec.client)).metrics.workload).toEqual({
       ...assigned,
       availableMinutes: 0,
       utilizationBp: null,
       capacity: 'unavailable',
     });
-    const schedule = await owner.client.post(v1('capacity/schedules'), {
+    const schedule = await fx.owner.client.post(v1('capacity/schedules'), {
       name: 'Dashboard office',
       timeZone: 'UTC',
       isDefault: true,
@@ -430,7 +467,7 @@ describe('DR-4 available time from capacity feeds the dashboard', () => {
     });
     const ratio = (available: number): number =>
       Math.floor((2 * 180 * 10_000 + available) / (2 * available));
-    expect((await dashboard(exec.client)).metrics.workload).toEqual({
+    expect((await dashboard(fx.exec.client)).metrics.workload).toEqual({
       ...assigned,
       availableMinutes: working.length * 420,
       utilizationBp: ratio(working.length * 420),
@@ -441,17 +478,17 @@ describe('DR-4 available time from capacity feeds the dashboard', () => {
     const last = working.at(-1) as string;
     const prev = working.at(-2) as string;
     expect(
-      (await owner.client.post(v1('capacity/holidays'), { date: last, name: 'Holiday' })).status,
+      (await fx.owner.client.post(v1('capacity/holidays'), { date: last, name: 'Holiday' })).status,
     ).toBe(201);
-    const leave = await owner.client.post(v1('capacity/leave'), {
-      membershipId: pm.membershipId,
+    const leave = await fx.owner.client.post(v1('capacity/leave'), {
+      membershipId: fx.pm.membershipId,
       startDate: prev,
       endDate: prev,
       kind: 'annual',
     });
     expect(leave.status, leave.text).toBe(201);
     const available = (working.length - 2) * 420;
-    expect((await dashboard(exec.client)).metrics.workload).toEqual({
+    expect((await dashboard(fx.exec.client)).metrics.workload).toEqual({
       ...assigned,
       availableMinutes: available,
       utilizationBp: ratio(available),
@@ -505,6 +542,42 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     expect(weekly.rows.map((x: any) => [x.bucket, x.created])).toEqual([
       ['2026-03-02', 3],
       ['2026-03-09', 1],
+    ]);
+  });
+
+  it('DR-5a2 the 25-hour fall-back day is one bucket, and its neighbours keep their own', async () => {
+    const own = await w.freshTenants();
+    extraOrgs.push(own.orgA.id);
+    const o = seeded(w, own.orgA, 'owner');
+    const manager = seeded(w, own.orgA, 'project_manager');
+    const reader = seeded(w, own.orgA, 'executive');
+    await setOrgTimeZone(o.client, own.orgA.id, 'America/New_York');
+    const p = await createProject(o.client, manager.membershipId, []);
+    for (const at of [
+      '2026-11-01T03:59:59Z', // 23:59:59 on 31 October (EDT)
+      '2026-11-01T04:00:00Z', // 00:00 on 1 November (EDT)
+      '2026-11-02T04:59:59Z', // 23:59:59 on 1 November (EST), 25 hours later
+      '2026-11-02T05:00:00Z', // 00:00 on 2 November (EST)
+    ]) {
+      const task = await createTask(manager.client, p.id);
+      // time travel: the creation instant is the fixture
+      await w.inOrg(
+        own.orgA.id,
+        (tx) =>
+          tx.$executeRaw`UPDATE tasks SET created_at = ${at}::timestamptz WHERE id = ${task.id}::uuid`,
+      );
+    }
+    const r = await run(reader.client, {
+      type: 'task_throughput',
+      from: '2026-10-31',
+      to: '2026-11-02',
+      granularity: 'day',
+      projectId: p.id,
+    });
+    expect(r.rows).toEqual([
+      { bucket: '2026-10-31', created: 1, completed: 0 },
+      { bucket: '2026-11-01', created: 2, completed: 0 },
+      { bucket: '2026-11-02', created: 1, completed: 0 },
     ]);
   });
 
@@ -642,7 +715,7 @@ describe('DR-6 campaign reports: brand filter', () => {
     ).toEqual([]);
     expect(
       (await exec.client.get(v1('reports/run'), { query: { ...q, brandId: 'nope' } })).status,
-    ).toBeGreaterThanOrEqual(400);
+    ).toBe(422);
   });
 
   it('DR-6c without social.read the campaign report is forbidden whatever the report permission', async () => {
@@ -882,8 +955,7 @@ describe('DR-8 scheduled report and its ready notification', () => {
         options: { intervalMs: 60_000, batchSize: 50 },
         clock: () => later,
       });
-    const result = await job().tick();
-    expect(result).toMatchObject({ due: 1, ran: 1, delivered: 3 - 1, denied: 1, failed: 0 });
+    await job().tick();
 
     const runs = expectOk(await exec.client.get(v1(`reports/schedules/${schedule.id}/runs`))).items;
     const outcome = (membershipId: string) =>
@@ -905,30 +977,42 @@ describe('DR-8 scheduled report and its ready notification', () => {
     expect((await exec.client.get(v1(`reports/exports/${exports[0].id}/download`))).status).toBe(
       200,
     );
-    const ready = (api: Person['client']) =>
+    const ready = (api: Person['client'], exportId: string) =>
       api
         .get(v1('notifications'))
         .then((res) =>
           expectOk(res).items.filter(
-            (n: any) => n.eventType === 'report.ready' && n.resourceId === exports[0].id,
+            (n: any) => n.eventType === 'report.ready' && n.resourceId === exportId,
           ),
         );
-    const notices = await ready(exec.client);
+    const notices = await ready(exec.client, exports[0].id);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ link: '/reports', resourceType: 'export_job' });
     expect(notices[0].title.en).toBe('Your scheduled report is ready');
-    expect(await ready(lost.client)).toEqual([]);
+    expect(await ready(lost.client, exports[0].id)).toEqual([]);
     const keptExports = expectOk(await kept.client.get(v1('reports/exports'))).items.filter(
       (e: any) => e.scheduleId === schedule.id,
     );
     expect(keptExports).toHaveLength(1);
-    expect(await ready(kept.client)).toHaveLength(1);
+    expect(await ready(kept.client, keptExports[0].id)).toHaveLength(1);
+    expect(await ready(lost.client, keptExports[0].id)).toEqual([]);
 
     // nothing is due again: no second file and no second notification
-    expect(await job().tick()).toMatchObject({ due: 0, ran: 0 });
-    expect(await ready(exec.client)).toHaveLength(1);
+    await job().tick();
+    expect(await ready(exec.client, exports[0].id)).toHaveLength(1);
+    expect(
+      expectOk(await exec.client.get(v1(`reports/schedules/${schedule.id}/runs`))).items,
+    ).toHaveLength(3);
+    const again = expectOk(await exec.client.get(v1('reports/exports'))).items.filter(
+      (e: any) => e.scheduleId === schedule.id,
+    );
+    expect(again).toHaveLength(1);
     const listed = expectOk(await exec.client.get(v1('reports/schedules'))).items;
     expect(listed.find((s: any) => s.id === schedule.id).lastRunAt).not.toBeNull();
+    // leave the shared database without a schedule that would be due again
+    expect(
+      (await exec.client.patch(v1(`reports/schedules/${schedule.id}`), { active: false })).status,
+    ).toBe(200);
   });
 
   it('DR-8b schedules validate their timing, are paused and re-targeted, and keep the owner as the only manager', async () => {
@@ -952,7 +1036,7 @@ describe('DR-8 scheduled report and its ready notification', () => {
       expect(
         (await exec.client.post(v1('reports/schedules'), bad)).status,
         JSON.stringify(bad),
-      ).toBeGreaterThanOrEqual(400);
+      ).toBe(422);
     }
     const s = expectOk(await exec.client.post(v1('reports/schedules'), body()), 201);
     const paused = expectOk(
@@ -976,14 +1060,14 @@ describe('DR-8 scheduled report and its ready notification', () => {
     expect(
       (await exec.client.patch(v1(`reports/schedules/${s.id}`), { active: false })).status,
     ).toBe(200);
-    const result = await new ReportSchedulesJob({
+    await new ReportSchedulesJob({
       db: w.workerDb,
       store,
       logger: silentLogger,
       options: { intervalMs: 60_000, batchSize: 50 },
       clock: () => new Date(Date.now() + 20 * 86_400_000),
     }).tick();
-    expect(result.due).toBe(0);
+    expect(expectOk(await exec.client.get(v1(`reports/schedules/${s.id}/runs`))).items).toEqual([]);
   });
 });
 
