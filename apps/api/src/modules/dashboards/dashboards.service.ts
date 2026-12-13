@@ -533,10 +533,11 @@ export class DashboardsService {
     const [agg, unestimated, people] = await Promise.all([
       tx.task.aggregate({ where, _sum: { estimateMinutes: true }, _count: { _all: true } }),
       tx.task.count({ where: { ...where, estimateMinutes: null } }),
-      tx.taskAssignee.findMany({
+      // GROUP BY in SQL: Prisma's `distinct` deduplicates in memory, which shipped every assignment of the scope
+      // (~95,000 rows on the representative dataset) to the API on each dashboard load (docs/performance.md).
+      tx.taskAssignee.groupBy({
+        by: ['membershipId'],
         where: { organizationId: org, task: where },
-        distinct: ['membershipId'],
-        select: { membershipId: true },
       }),
     ]);
     const assignedMinutes = agg._sum.estimateMinutes ?? 0;
