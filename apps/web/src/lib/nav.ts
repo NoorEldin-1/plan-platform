@@ -160,7 +160,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/admin/settings',
     group: 'admin',
     order: 85,
-    permission: 'org.settings',
+    permission: ['settings.manage', 'ai.manage_policy', 'integration.manage'],
   },
   {
     id: 'audit',

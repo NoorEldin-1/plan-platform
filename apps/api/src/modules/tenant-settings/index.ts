@@ -17,3 +17,10 @@ export type {
   FeatureFlagsDto,
   TenantSettingsDto,
 } from './tenant-settings.service.js';
+export { buildIntegrationStatus } from './integrations.status.js';
+export type {
+  IntegrationId,
+  IntegrationState,
+  IntegrationStatusDto,
+  IntegrationsDto,
+} from './integrations.status.js';

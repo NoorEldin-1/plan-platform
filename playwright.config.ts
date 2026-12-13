@@ -10,7 +10,7 @@ const STACK = process.env.E2E_STACK === '1';
 /** A production web build made WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (see tests/e2e/shell/dev-tools-prod.spec.ts). */
 const PROD_BASE_URL = process.env.E2E_PROD_BASE_URL;
 
-const STACK_ONLY = /[\\/](auth|acceptance|invitations)[\\/]/;
+const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin)[\\/]/;
 const PROD_ONLY = /dev-tools-prod\.spec\.ts$/;
 
 /**

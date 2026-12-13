@@ -65,7 +65,11 @@ describe('activeNavId / placeholders', () => {
     expect(isKnownPlaceholder('/projects')).toBe(true);
     expect(isKnownPlaceholder('/projects/p1/board')).toBe(true);
     expect(isKnownPlaceholder('/totally/unknown')).toBe(false);
-    expect(permissionForPath('/admin/settings')).toBe('org.settings');
+    expect(permissionForPath('/admin/settings')).toEqual([
+      'settings.manage',
+      'ai.manage_policy',
+      'integration.manage',
+    ]);
     expect(permissionForPath('/notifications')).toBeUndefined();
   });
 });
