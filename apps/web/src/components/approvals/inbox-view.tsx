@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Avatar, Badge, Button, Card, EmptyState, Icon } from '@plan/ui';
 import type { InboxItem } from '../../lib/api/approvals';
+import type { ContentApprovalSummary } from '../../lib/api/content-approvals';
 import { useFormat } from '../../lib/use-format';
 import { DecideDialog } from './decide-dialog';
 import type { DecisionKind } from '../../lib/api/approvals';
@@ -22,11 +23,14 @@ export function InboxView({
   nextCursor,
   filters,
   resourceTypes,
+  contentSummaries = [],
 }: {
   items: InboxItem[];
   nextCursor: string | null;
   filters: InboxFilters;
   resourceTypes: string[];
+  /** Descriptions of the content entries (the exact-version preview is one click away). */
+  contentSummaries?: ContentApprovalSummary[];
 }) {
   const t = useTranslations('approvals');
   const router = useRouter();
@@ -42,6 +46,7 @@ export function InboxView({
     if (merged.cursor) sp.set('cursor', merged.cursor);
     router.replace(sp.size ? `${pathname}?${sp}` : pathname);
   };
+  const content = new Map(contentSummaries.map((c) => [c.requestId, c]));
   const filtered = filters.overdue || Boolean(filters.resourceType);
 
   return (
@@ -87,6 +92,7 @@ export function InboxView({
           {items.map((item) => {
             const submitter =
               item.request.submitter.displayName ?? shortId(item.request.submitter.membershipId);
+            const summary = content.get(item.request.id);
             return (
               <li
                 key={`${item.request.id}:${item.step.id}:${item.approverMembershipId}`}
@@ -99,12 +105,20 @@ export function InboxView({
                   <div className="ap-row-body">
                     <Link
                       className="ap-row-title ap-link"
-                      href={`/approvals/requests/${item.request.id}`}
+                      href={
+                        summary
+                          ? `/approvals/content/${item.request.id}`
+                          : `/approvals/requests/${item.request.id}`
+                      }
                       data-testid="inbox-open"
                     >
-                      <span>
-                        {item.request.resourceType} · {shortId(item.request.resourceId)}
-                      </span>
+                      {summary ? (
+                        <span dir="auto">{summary.title}</span>
+                      ) : (
+                        <span>
+                          {item.request.resourceType} · {shortId(item.request.resourceId)}
+                        </span>
+                      )}
                     </Link>
                     <div className="ap-row-meta muted">
                       <span>{t('inbox.from', { name: submitter })}</span>
@@ -112,6 +126,20 @@ export function InboxView({
                         {t('revisionShort', { n: item.request.resourceRevision })}
                       </Badge>
                       <span className="ap-stage">{item.step.name}</span>
+                      {summary ? (
+                        <>
+                          <Badge tone="blue" data-testid="inbox-content-kind">
+                            {t('content.inboxKind')}
+                          </Badge>
+                          <span dir="auto">
+                            {t('content.inboxMeta', {
+                              brand: summary.brandName,
+                              n: summary.versionNo,
+                              channels: summary.channels.length,
+                            })}
+                          </span>
+                        </>
+                      ) : null}
                       {item.viaDelegationId ? (
                         <Badge tone="violet" data-testid="via-delegation">
                           {t('inbox.viaDelegation')}
@@ -159,7 +187,9 @@ export function InboxView({
       {deciding ? (
         <DecideDialog
           title={t('decide.title', {
-            name: `${deciding.item.request.resourceType} · ${shortId(deciding.item.request.resourceId)}`,
+            name:
+              content.get(deciding.item.request.id)?.title ??
+              `${deciding.item.request.resourceType} · ${shortId(deciding.item.request.resourceId)}`,
           })}
           initial={deciding.kind}
           target={{

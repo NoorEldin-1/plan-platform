@@ -6,6 +6,7 @@ import { ContentHooks } from './content.hooks.js';
 import { IdeasController } from './ideas.controller.js';
 import { IdeasService } from './ideas.service.js';
 import { MediaController } from './media.controller.js';
+import { MediaReadGrants } from './media.read-grants.js';
 import { MEDIA_RESOURCE_TYPE, MediaService } from './media.service.js';
 import { PostsController } from './posts.controller.js';
 import { PostsService } from './posts.service.js';
@@ -18,8 +19,15 @@ import { PostsService } from './posts.service.js';
 @Module({
   imports: [BrandsModule, FilesModule],
   controllers: [IdeasController, PostsController, MediaController],
-  providers: [ContentAccess, ContentHooks, IdeasService, PostsService, MediaService],
-  exports: [ContentHooks, PostsService, MediaService],
+  providers: [
+    ContentAccess,
+    ContentHooks,
+    IdeasService,
+    PostsService,
+    MediaService,
+    MediaReadGrants,
+  ],
+  exports: [ContentAccess, ContentHooks, PostsService, MediaService, MediaReadGrants],
 })
 export class ContentModule implements OnModuleInit {
   constructor(
@@ -31,7 +39,7 @@ export class ContentModule implements OnModuleInit {
   onModuleInit(): void {
     this.registry.register({
       resourceType: MEDIA_RESOURCE_TYPE,
-      authorizeRead: (tx, actor, id) => this.media.authorizeFileRead(tx, actor, id),
+      authorizeRead: (tx, actor, id, fileId) => this.media.authorizeFileRead(tx, actor, id, fileId),
       authorizeUpload: (tx, actor, id) => this.media.authorizeFileUpload(tx, actor, id),
     });
     this.lifecycle.register({

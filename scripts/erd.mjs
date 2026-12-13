@@ -104,6 +104,8 @@ const SECTIONS = [
       'ContentVariant',
       'ContentMediaRef',
       'ContentVersion',
+      'ContentApprovalSetting',
+      'ContentApprovalFile',
     ],
   ],
   ['Client portal (3.11)', ['ClientAccessGrant', 'ClientShare', 'ClientShareRecipient']],

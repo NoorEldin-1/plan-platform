@@ -25,7 +25,13 @@ export const CONDITION_OPS: readonly ConditionOp[] = [
   'nin',
   'exists',
 ];
-export const APPROVER_TYPES = ['person', 'role', 'reporting_line', 'department_manager'] as const;
+export const APPROVER_TYPES = [
+  'person',
+  'role',
+  'reporting_line',
+  'department_manager',
+  'request_list',
+] as const;
 export type ApproverType = (typeof APPROVER_TYPES)[number];
 
 /** A step's condition as the builder edits it: one comparison, or an opaque composite kept as is. */
@@ -40,6 +46,8 @@ export interface EditorApprover {
   membershipId: string;
   roleKey: string;
   level: string;
+  /** `request_list`: the request data field that holds the member ids (written by the resource module). */
+  field: string;
 }
 export interface EditorOwner {
   type: 'person' | 'role';
@@ -74,6 +82,7 @@ export const emptyApprover = (type: ApproverType = 'person'): EditorApprover => 
   membershipId: '',
   roleKey: '',
   level: '1',
+  field: '',
 });
 export const emptyOwner = (): EditorOwner => ({ type: 'person', membershipId: '', roleKey: '' });
 
@@ -111,6 +120,7 @@ function approverToEditor(a: ApproverSpec): EditorApprover {
   if (a.type === 'person') base.membershipId = a.membershipId;
   else if (a.type === 'role') base.roleKey = a.roleKey;
   else if (a.type === 'reporting_line') base.level = String(a.level);
+  else if (a.type === 'request_list') base.field = a.field;
   return base;
 }
 
@@ -179,6 +189,7 @@ function approverToSpec(a: EditorApprover): ApproverSpec {
   if (a.type === 'person') return { type: 'person', membershipId: a.membershipId };
   if (a.type === 'role') return { type: 'role', roleKey: a.roleKey.trim() };
   if (a.type === 'reporting_line') return { type: 'reporting_line', level: toInt(a.level) ?? 1 };
+  if (a.type === 'request_list') return { type: 'request_list', field: a.field.trim() };
   return { type: 'department_manager' };
 }
 
@@ -265,7 +276,8 @@ export function validateEditor(state: EditorState): Problem[] {
         (a.type === 'person' && !a.membershipId) ||
         (a.type === 'role' && !a.roleKey.trim()) ||
         (a.type === 'reporting_line' &&
-          !((toInt(a.level) ?? 0) >= 1 && (toInt(a.level) ?? 0) <= 10));
+          !((toInt(a.level) ?? 0) >= 1 && (toInt(a.level) ?? 0) <= 10)) ||
+        (a.type === 'request_list' && !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(a.field.trim()));
       if (missing) add(`approver-${j}`, 'approverMissing');
     });
     if (s.mode === 'quorum') {

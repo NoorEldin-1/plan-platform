@@ -2263,3 +2263,37 @@ model Allocation {
   @@index([organizationId, projectId], map: "allocations_project_idx")
   @@map("allocations")
 }
+
+/// Per-brand override of the content approval route (task 3.3): an alternative template and the optional brand /
+/// client approval steps with their explicit approver and recipient lists.
+model ContentApprovalSetting {
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId             String   @map("organization_id") @db.Uuid
+  brandId                    String   @map("brand_id") @db.Uuid
+  templateKey                String?  @map("template_key")
+  brandApprovalRequired      Boolean  @default(false) @map("brand_approval_required")
+  brandApproverMembershipIds String[] @default([]) @map("brand_approver_membership_ids") @db.Uuid
+  clientApprovalRequired     Boolean  @default(false) @map("client_approval_required")
+  clientRecipientIds         String[] @default([]) @map("client_recipient_ids") @db.Uuid
+  updatedByMembershipId      String   @map("updated_by_membership_id") @db.Uuid
+  version                    Int      @default(1)
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, brandId])
+  @@map("content_approval_settings")
+}
+
+/// The media files a content approval request froze (task 3.3): the exact asset versions its approvers may open.
+model ContentApprovalFile {
+  organizationId String   @map("organization_id") @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  fileId         String   @map("file_id") @db.Uuid
+  assetVersionId String   @map("asset_version_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([requestId, fileId])
+  @@index([organizationId, fileId], map: "content_approval_files_file_idx")
+  @@map("content_approval_files")
+}

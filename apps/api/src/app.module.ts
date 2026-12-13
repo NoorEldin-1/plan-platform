@@ -33,6 +33,7 @@ import { BrandsModule } from './modules/brands/index.js';
 import { CampaignsModule } from './modules/campaigns/index.js';
 import { ContentModule } from './modules/content/index.js';
 import { PortalModule } from './modules/portal/index.js';
+import { ContentApprovalsModule } from './modules/content/approvals/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 
@@ -73,6 +74,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     CampaignsModule,
     ContentModule,
     PortalModule,
+    ContentApprovalsModule,
   ],
   controllers: [HealthController],
 })

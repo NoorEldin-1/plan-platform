@@ -38,7 +38,7 @@ function ruleText(t: ReturnType<typeof useTranslations>, step: ApprovalStep): st
   return t(`rule.${step.rule.mode === 'any' ? 'any' : 'all'}`, { total });
 }
 
-function StepProgress({ request }: { request: ApprovalRequest }) {
+export function StepProgress({ request }: { request: ApprovalRequest }) {
   const t = useTranslations('approvals.detail');
   const ts = useTranslations('approvals.stepStatus');
   const td = useTranslations('approvals.decide.kind');
@@ -310,7 +310,7 @@ function HistoryCard({ request }: { request: ApprovalRequest }) {
   );
 }
 
-function DecisionPanel({ request }: { request: ApprovalRequest }) {
+export function DecisionPanel({ request }: { request: ApprovalRequest }) {
   const t = useTranslations('approvals.detail');
   const router = useRouter();
   const toast = useToast();
@@ -392,7 +392,19 @@ export function RequestDetail({
           </div>
         </div>
         <div className="row wrap">
-          {request.status === 'changes_requested' && canSubmit ? (
+          {request.resourceType === 'content_post' ? (
+            <Link
+              className="btn"
+              href={`/approvals/content/${request.id}`}
+              data-testid="open-content-preview"
+            >
+              <Icon name="eye" size={15} />
+              <span>{t('content.openPreview')}</span>
+            </Link>
+          ) : null}
+          {request.status === 'changes_requested' &&
+          canSubmit &&
+          request.resourceType !== 'content_post' ? (
             <Button
               variant="dark"
               icon="send"

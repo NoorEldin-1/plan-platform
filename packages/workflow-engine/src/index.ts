@@ -17,7 +17,7 @@ export {
   readPath,
 } from './conditions.js';
 export { evaluateGroup, groupMembers, requiredApprovals } from './group.js';
-export { resolveApproverSpec, scopeFromData } from './resolve.js';
+export { excludedFromData, resolveApproverSpec, scopeFromData } from './resolve.js';
 export {
   isDelegationEffective,
   findEffectiveDelegation,

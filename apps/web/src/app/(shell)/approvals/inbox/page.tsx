@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { InboxView } from '../../../../components/approvals/inbox-view';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
 import { getApprovalsApi } from '../../../../lib/api/approvals.server';
+import { getContentApprovalsApi } from '../../../../lib/api/content-approvals.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
 import { load } from '../load';
@@ -43,7 +44,21 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
       // The type filter is a convenience: a failure there must not take the inbox down.
       api.listTemplates({ limit: 100 }).catch(() => ({ items: [] })),
     ]);
-    return { page, types: [...new Set(templates.items.map((x) => x.resourceType))].sort() };
+    // Content entries are described (title, version, channels) and link to the exact-version preview. A failure
+    // there leaves them as plain entries: the inbox itself must not go down.
+    const contentIds = [
+      ...new Set(
+        page.items
+          .filter((i) => i.request.resourceType === 'content_post')
+          .map((i) => i.request.id),
+      ),
+    ];
+    const summaries = await (await getContentApprovalsApi()).summaries(contentIds).catch(() => []);
+    return {
+      page,
+      summaries,
+      types: [...new Set(templates.items.map((x) => x.resourceType))].sort(),
+    };
   });
   if (result.kind === 'noAccess')
     return (
@@ -67,6 +82,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
         nextCursor={result.data.page.nextCursor}
         filters={filters}
         resourceTypes={result.data.types}
+        contentSummaries={result.data.summaries}
       />
     </>
   );

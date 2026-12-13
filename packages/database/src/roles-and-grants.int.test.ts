@@ -431,6 +431,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       holidays: 'SI-D',
       leave_entries: 'SIU-',
       allocations: 'SIUD',
+      content_approval_settings: 'SIU-',
+      content_approval_files: 'SI--',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -544,6 +546,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       holidays: '----',
       leave_entries: '----',
       allocations: '----',
+      content_approval_settings: '----',
+      content_approval_files: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -629,12 +633,24 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
       { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
+      {
+        proname: 'plan_ensure_content_approval_templates',
+        app: true,
+        worker: false,
+        public_: false,
+      },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_project_children_writable', app: false, worker: false, public_: false },
       { proname: 'plan_project_row_writable', app: false, worker: false, public_: false },
       { proname: 'plan_provision_leave_template', app: false, worker: false, public_: false },
+      {
+        proname: 'plan_provision_org_content_templates',
+        app: false,
+        worker: false,
+        public_: false,
+      },
       { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },

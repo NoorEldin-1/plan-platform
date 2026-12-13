@@ -432,7 +432,7 @@ export class FilesService {
     const authorizer = this.authorizerFor(row.resourceType);
     if (!authorizer) throw notFound('File');
     try {
-      await authorizer.authorizeRead(tx, actor, row.resourceId);
+      await authorizer.authorizeRead(tx, actor, row.resourceId, row.id);
     } catch (e) {
       // "you may not read this resource" must not reveal that the file exists
       if ((e as { getStatus?: () => number }).getStatus?.() === 403) throw notFound('File');

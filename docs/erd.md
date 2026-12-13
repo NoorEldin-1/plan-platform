@@ -1168,6 +1168,25 @@ erDiagram
     uuid frozen_by_membership_id
     timestamptz created_at
   }
+  content_approval_settings {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    text template_key "nullable"
+    boolean brand_approval_required
+    boolean client_approval_required
+    uuid updated_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_approval_files {
+    uuid organization_id
+    uuid request_id
+    uuid file_id
+    uuid asset_version_id
+    timestamptz created_at
+  }
 ```
 
 ## Client portal (3.11)

@@ -15,6 +15,16 @@ export function scopeFromData(data: Record<string, unknown>): ResourceScope {
   };
 }
 
+/**
+ * Members who may never decide this request (conflict of interest beyond the submitter, e.g. the author of the
+ * content), read from `data.excludedApproverIds`. Like the scope, the resource module writes it over whatever
+ * the submitter sent. Anything that is not a UUID is ignored.
+ */
+export function excludedFromData(data: Record<string, unknown>): ReadonlySet<string> {
+  const raw = Object.hasOwn(data, 'excludedApproverIds') ? data.excludedApproverIds : null;
+  return new Set(Array.isArray(raw) ? raw.flatMap((v) => idOrNull(v) ?? []) : []);
+}
+
 /** Walks `level` steps up the reporting line. Cycle-safe; null when the line ends first. */
 async function reportingLine(
   dir: DirectoryPort,
@@ -43,6 +53,7 @@ export async function resolveApproverSpec(
   submitter: MemberInfo,
   dir: DirectoryPort,
   scope: ResourceScope = {},
+  data: Record<string, unknown> = {},
 ): Promise<string[]> {
   switch (spec.type) {
     case 'person': {
@@ -63,6 +74,12 @@ export async function resolveApproverSpec(
       if (!managerId) return [];
       const manager = await dir.getMember(managerId);
       return manager?.active ? [manager.id] : [];
+    }
+    case 'request_list': {
+      const raw = Object.hasOwn(data, spec.field) ? data[spec.field] : null;
+      const ids = Array.isArray(raw) ? [...new Set(raw.flatMap((v) => idOrNull(v) ?? []))] : [];
+      const found = await Promise.all(ids.map((id) => dir.getMember(id)));
+      return found.flatMap((m) => (m?.active ? [m.id] : [])).sort();
     }
   }
 }
