@@ -148,6 +148,8 @@ services:
       PORT: '3000'
       HOSTNAME: 0.0.0.0
       API_URL: http://api:4000
+      # Shared sign-in rate limit (the web server refuses to start in production without it).
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:?}@valkey:6379
       NODE_OPTIONS: --max-old-space-size=${WEB_NODE_HEAP_MB:-256}
     mem_limit: ${WEB_MEM:-448m}
     cpus: ${WEB_CPUS:-1.0}
@@ -156,6 +158,8 @@ services:
       - /app/apps/web/.next/cache
     depends_on:
       api:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
 
   # ------------------------------------------------------------------------------------------------------------------
