@@ -393,7 +393,7 @@ describe('MFA policy', () => {
     const guard = new MfaGuard(new Reflector(), loadMfaConfig({ MFA_ENFORCEMENT: 'enforce' }));
     const plain = () => undefined;
     const marked = () => undefined;
-    Reflect.defineMetadata(REQUIRE_MFA_KEY, true, marked);
+    Reflect.defineMetadata(REQUIRE_MFA_KEY, 'audit.export', marked);
     const perm = () => undefined;
     Reflect.defineMetadata(PERMISSION_REQUIREMENTS_KEY, [{ permission: 'role.manage' }], perm);
 
@@ -422,10 +422,20 @@ describe('MFA policy', () => {
     expect(guard.canActivate(mfaCtx('PATCH', ['employee'], {}, plain))).toBe(true);
   });
 
+  it('a marked route is privileged only while its key is in MFA_PRIVILEGED_PERMISSIONS', () => {
+    const guard = new MfaGuard(
+      new Reflector(),
+      loadMfaConfig({ MFA_ENFORCEMENT: 'enforce', MFA_PRIVILEGED_PERMISSIONS: 'support_access.manage' }),
+    );
+    const marked = () => undefined;
+    Reflect.defineMetadata(REQUIRE_MFA_KEY, 'audit.export', marked);
+    expect(guard.canActivate(mfaCtx('GET', ['employee'], {}, marked))).toBe(true);
+  });
+
   it('checks nothing when off', () => {
     const guard = new MfaGuard(new Reflector(), loadMfaConfig({}));
     const marked = () => undefined;
-    Reflect.defineMetadata(REQUIRE_MFA_KEY, true, marked);
+    Reflect.defineMetadata(REQUIRE_MFA_KEY, 'audit.export', marked);
     expect(guard.canActivate(mfaCtx('POST', ['owner'], {}, marked))).toBe(true);
   });
 });

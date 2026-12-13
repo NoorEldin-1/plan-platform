@@ -41,7 +41,7 @@ export class AuditController {
   @Get('export')
   @RateLimit('export')
   // Bulk read of the audit trail: privileged even though it is a GET.
-  @RequireMfa()
+  @RequireMfa('audit.export')
   @RequirePermission('audit.export')
   async export(
     @CurrentActor() actor: Actor,

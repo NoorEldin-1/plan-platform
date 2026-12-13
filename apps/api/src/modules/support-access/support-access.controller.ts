@@ -55,7 +55,7 @@ export class SupportAccessController {
   @Post('grants/:id/approve')
   @HttpCode(200)
   @RequirePermission('support_access.manage')
-  @RequireMfa()
+  @RequireMfa('support_access.manage')
   approve(
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,

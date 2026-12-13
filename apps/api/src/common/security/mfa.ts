@@ -14,14 +14,18 @@ import type { AuthenticatedRequest } from '../../auth/auth.types.js';
 export const MFA_CONFIG = Symbol.for('plan:mfa-config');
 export const REQUIRE_MFA_KEY = 'plan:require-mfa';
 
-/** Marks a route as privileged: the caller's token must prove multi-factor authentication when enforced. */
-export const RequireMfa = (): MethodDecorator & ClassDecorator =>
-  SetMetadata(REQUIRE_MFA_KEY, true);
+/**
+ * Marks a route as a privileged operation named `key` (a permission key) whatever its HTTP method: when `key` is in
+ * `MFA_PRIVILEGED_PERMISSIONS` and MFA is enforced, the caller's token must prove a second factor. Used for privileged
+ * reads (the bulk audit export); state-changing routes are covered by their `@RequirePermission` already.
+ */
+export const RequireMfa = (key: string): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRE_MFA_KEY, key);
 
 export interface MfaConfig {
   /** `enforce`: privileged operations without MFA are refused with 403 MFA_REQUIRED. `off`: not checked. */
   enforcement: 'off' | 'enforce';
-  /** State-changing routes requiring any of these permissions are privileged (`@RequireMfa()` marks any route). */
+  /** State-changing routes requiring any of these permissions are privileged, and so is any `@RequireMfa(key)` route. */
   privilegedPermissions: ReadonlySet<string>;
   /** Members holding any of these roles need MFA for every state-changing request. */
   privilegedRoles: ReadonlySet<string>;
@@ -125,7 +129,8 @@ export class MfaGuard implements CanActivate {
     req: AuthenticatedRequest & { method?: string },
   ): boolean {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(REQUIRE_MFA_KEY, targets) === true) return true;
+    const marked = this.reflector.getAllAndOverride<string | undefined>(REQUIRE_MFA_KEY, targets);
+    if (marked !== undefined && this.config.privilegedPermissions.has(marked)) return true;
     // Reads stay open (an administrator can still look); changes are the privileged operations.
     if (SAFE_METHODS.has((req.method ?? 'GET').toUpperCase())) return false;
     const requirements = this.reflector

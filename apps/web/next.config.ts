@@ -17,6 +17,31 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // @plan/ui ships TypeScript source (just-in-time package).
   transpilePackages: ['@plan/ui'],
+  // No framework banner (`X-Powered-By: Next.js`).
+  poweredByHeader: false,
+  // Security headers on every response, assets included (kept equal to `staticSecurityHeaders` in
+  // src/lib/security/csp.ts by a unit test; this file cannot import app modules). The per-request CSP with its nonce
+  // is set in src/proxy.ts.
+  async headers() {
+    const headers = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      {
+        key: 'Permissions-Policy',
+        value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+      },
+      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+      { key: 'X-DNS-Prefetch-Control', value: 'off' },
+    ];
+    if (process.env.APP_URL?.trim().startsWith('https:')) {
+      headers.push({
+        key: 'Strict-Transport-Security',
+        value: 'max-age=31536000; includeSubDomains',
+      });
+    }
+    return [{ source: '/:path*', headers }];
+  },
 };
 
 export default withNextIntl(nextConfig);

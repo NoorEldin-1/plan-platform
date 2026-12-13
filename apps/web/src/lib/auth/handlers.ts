@@ -45,9 +45,16 @@ export async function handleLogin(
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get('returnTo'));
   const hint = request.nextUrl.searchParams.get('login_hint');
   const loginHint = hint && hint.length <= 254 && !hasControlOrSpace(hint) ? hint : undefined;
+  // MFA step-up (task 4.8a): `step=mfa` re-authenticates (the IdP asks for the registered second factor),
+  // `step=mfa-setup` asks the IdP to register one first.
+  const step = request.nextUrl.searchParams.get('step');
   let auth;
   try {
-    auth = await runtime.oidc.createAuthorizationRequest(loginHint ? { loginHint } : {});
+    auth = await runtime.oidc.createAuthorizationRequest({
+      ...(loginHint ? { loginHint } : {}),
+      ...(step === 'mfa' ? { prompt: 'login' as const } : {}),
+      ...(step === 'mfa-setup' ? { action: 'CONFIGURE_TOTP' as const } : {}),
+    });
   } catch (error) {
     console.error(
       '[auth] could not start login:',
