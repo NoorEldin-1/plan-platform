@@ -240,6 +240,7 @@ export type EngineEffect =
       outcome: 'approved' | 'rejected' | 'changes_requested';
       ruleResult: Record<string, unknown>;
     }
+  | { type: 'approver_withdrawn'; stepIndex: number; approverId: string; reason: string | null }
   | { type: 'request_closed'; status: TerminalStatus }
   | { type: 'reminder_due'; stepIndex: number; approverIds: string[] }
   | { type: 'escalated'; stepIndex: number; approverIds: string[]; unresolved: boolean };

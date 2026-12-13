@@ -26,6 +26,7 @@ export const APPROVAL_EVENT = {
   STEP_ACTIVATED: 'approval.step.activated',
   STEP_SKIPPED: 'approval.step.skipped',
   DECISION_RECORDED: 'approval.decision.recorded',
+  APPROVER_WITHDRAWN: 'approval.approver.withdrawn',
   STEP_COMPLETED: 'approval.step.completed',
   REQUEST_CLOSED: 'approval.request.closed',
   REMINDER_DUE: 'approval.reminder.due',
@@ -89,6 +90,17 @@ export function eventsFromEffects(
             decision: effect.decision,
             reason: effect.reason,
             ruleResult: effect.ruleResult,
+          },
+        };
+      case 'approver_withdrawn':
+        return {
+          eventType: APPROVAL_EVENT.APPROVER_WITHDRAWN,
+          payload: {
+            ...base,
+            eventKey,
+            stepIndex: effect.stepIndex,
+            approverMembershipId: effect.approverId,
+            reason: effect.reason,
           },
         };
       case 'step_completed':

@@ -644,6 +644,87 @@ describe('access ends, the version changes', () => {
     );
   });
 
+  it('withdrawing the client from the step is persisted: approver closed, version bumped, audited, event emitted, post untouched', async () => {
+    const w6 = await buildWorld();
+    const { post, requestId } = await atClientStep(w6);
+    const read = () =>
+      withSystem(
+        async (tx) => ({
+          request: await tx.approvalRequest.findFirstOrThrow({ where: { id: requestId } }),
+          approver: await tx.approvalStepApprover.findFirstOrThrow({
+            where: { requestId, membershipId: w6.clientA.id },
+          }),
+          events: await tx.outboxEvent.findMany({
+            where: { eventType: 'approval.approver.withdrawn' },
+          }),
+        }),
+        { db: h.systemDb, context: { orgId: w6.orgId } },
+      );
+    const before = await read();
+    expect(before.approver.status).toBe('pending');
+    expect((await w6.owner.api.delete(`content/posts/${post.id}/client-share`)).status).toBe(204);
+    const after = await read();
+    expect(after.approver.status).toBe('closed');
+    expect(after.request.version).toBeGreaterThan(before.request.version);
+    expect(after.request.status).toBe('pending'); // a withdrawal never decides
+    expect(after.events.some((e) => JSON.stringify(e.payload).includes(w6.clientA.id))).toBe(true);
+    expect((await kit.audit(w6.orgId, 'approval.approver.withdraw')).length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect((await w6.owner.api.get<PostDetailDto>(`content/posts/${post.id}`)).body.status).toBe(
+      'in_review',
+    );
+    // withdrawing again changes nothing (no version bump)
+    expect((await w6.owner.api.delete(`content/posts/${post.id}/client-share`)).status).toBe(204);
+    expect((await read()).request.version).toBe(after.request.version);
+  });
+
+  it('suspending the only client approver routes the client step to the exception owner (audited)', async () => {
+    const w4 = await buildWorld();
+    const { post, requestId, revision } = await atClientStep(w4);
+    expect(
+      (await w4.owner.api.post(`members/${w4.clientA.id}/suspend`, { reason: 'left' })).status,
+    ).toBe(200);
+    const req = await w4.owner.api.get<{
+      steps: {
+        key: string;
+        approvers: { membershipId: string; source: string; status: string }[];
+      }[];
+    }>(`approvals/requests/${requestId}`);
+    const step = req.body.steps.find((x) => x.key === 'client')!;
+    expect(step.approvers.find((a) => a.membershipId === w4.clientA.id)?.status).toBe('closed');
+    expect(step.approvers.find((a) => a.source === 'exception_owner')?.membershipId).toBe(
+      w4.owner.id,
+    );
+    expect((await kit.audit(w4.orgId, 'approval.approver.withdraw')).length).toBeGreaterThanOrEqual(
+      1,
+    );
+    const done = await decideStaff(w4.owner.api, requestId, revision);
+    expect(done.status, done.text).toBe(200);
+    expect((await w4.owner.api.get<PostDetailDto>(`content/posts/${post.id}`)).body.status).toBe(
+      'approved',
+    );
+  });
+
+  it('suspending one of two named clients leaves the other able to complete the step', async () => {
+    const w5 = await buildWorld();
+    const cur = await w5.author.api.get<{ version: number }>(
+      `content/brands/${w5.brandId}/approval-settings`,
+    );
+    const put = await w5.author.api.put(`content/brands/${w5.brandId}/approval-settings`, {
+      templateKey: null,
+      brandApprovalRequired: false,
+      brandApproverMembershipIds: [],
+      clientApprovalRequired: true,
+      clientRecipientIds: [w5.clientA.id, w5.clientB.id],
+      expectedVersion: cur.body.version,
+    });
+    expect(put.status, put.text).toBe(200);
+    const { requestId, revision } = await atClientStep(w5);
+    expect((await w5.owner.api.post(`members/${w5.clientA.id}/suspend`, {})).status).toBe(200);
+    expect((await clientDecide(w5.clientB, requestId, revision)).body.status).toBe('approved');
+  });
+
   it('a suspended client account is refused before anything is read (403), and works again once reactivated', async () => {
     const { requestId, revision } = await atClientStep(w);
     expect(

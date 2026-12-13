@@ -1,6 +1,8 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ResourceAuthorizers } from '../../realtime/index.js';
 import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
+import { MemberLifecycleHooks } from '../members/member-lifecycle.hooks.js';
+import { OrgAccessModule } from '../org-access.module.js';
 import { ClientApprovers, ContentApprovalsModule } from '../content/approvals/index.js';
 import { FilesModule } from '../files/index.js';
 import { ProjectsModule } from '../projects/index.js';
@@ -20,7 +22,7 @@ import { PortalService } from './portal.service.js';
  * socket may listen to.
  */
 @Module({
-  imports: [ProjectsModule, ApprovalsModule, FilesModule, ContentApprovalsModule],
+  imports: [ProjectsModule, ApprovalsModule, FilesModule, ContentApprovalsModule, OrgAccessModule],
   controllers: [PortalController, PortalAccessController],
   providers: [
     PortalService,
@@ -38,6 +40,7 @@ export class PortalModule implements OnModuleInit {
     private readonly portal: PortalService,
     private readonly clientApprovers: ClientApprovers,
     private readonly contentApprovers: PortalContentApprovers,
+    private readonly memberHooks: MemberLifecycleHooks,
   ) {}
 
   onModuleInit(): void {
@@ -46,6 +49,10 @@ export class PortalModule implements OnModuleInit {
     this.hooks.reserveForOwner(CLIENT_APPROVAL_RESOURCE);
     // Content approvals: the client step asks the clients named by the brand, through the portal.
     this.clientApprovers.use(this.contentApprovers);
+    // a suspended client can no longer decide: they leave the open client step of content approvals
+    this.memberHooks.onSuspended((tx, actor, id) =>
+      this.contentApprovers.onMemberSuspended(tx, actor, id),
+    );
     this.authorizers.register(PORTAL_REALTIME_TYPE, (ctx) => this.portal.canSubscribe(ctx));
   }
 }

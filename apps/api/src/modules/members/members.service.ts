@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { isActiveOwner } from '@plan/permissions';
 import type { MemberActionInput, MemberListQuery, UpdateMemberInput } from '@plan/validation';
+import { MemberLifecycleHooks } from './member-lifecycle.hooks.js';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -98,7 +99,10 @@ export const toMemberDto = (m: Row): MemberDto => ({
 
 @Injectable()
 export class MembersService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly lifecycle: MemberLifecycleHooks,
+  ) {}
 
   private tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
@@ -232,6 +236,7 @@ export class MembersService {
         await assertKeepsOwner(tx, actor.organizationId, id, { status: 'suspended' });
       }
       await tx.membership.update({ where: { id }, data: { status } });
+      if (suspending) await this.lifecycle.runSuspended(tx, actor, id);
       await recordChange(tx, actor, {
         operation: suspending ? 'member.suspend' : 'member.reactivate',
         resourceType: 'membership',

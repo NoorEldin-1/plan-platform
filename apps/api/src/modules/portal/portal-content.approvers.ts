@@ -182,6 +182,29 @@ export class PortalContentApprovers implements ClientApproverResolver {
     }
   }
 
+  /** A suspended member leaves every open client step of content approvals (re-evaluated through the engine). */
+  async onMemberSuspended(tx: Tx, actor: Actor, membershipId: string): Promise<void> {
+    const rows = await tx.approvalStepApprover.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        membershipId,
+        status: 'pending',
+        step: { stepKey: 'client', status: 'active' },
+        request: { resourceType: 'content_post', status: 'pending' },
+      },
+      select: { requestId: true },
+    });
+    for (const r of rows)
+      await this.approvals.withdrawApproverInTx(
+        tx,
+        actor,
+        r.requestId,
+        membershipId,
+        'The member was suspended',
+        { resourceType: 'content_post', stepKey: 'client' },
+      );
+  }
+
   /** Removes clients from the open client step of the request about this version (through the engine). */
   private async withdraw(
     tx: Tx,
@@ -222,7 +245,10 @@ export class PortalContentApprovers implements ClientApproverResolver {
     };
     for (const r of requests)
       for (const id of membershipIds)
-        await this.approvals.withdrawApproverInTx(tx, actor, r.id, id, reason);
+        await this.approvals.withdrawApproverInTx(tx, actor, r.id, id, reason, {
+          resourceType: 'content_post',
+          stepKey: 'client',
+        });
   }
 
   private async close(

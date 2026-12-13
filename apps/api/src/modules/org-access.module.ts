@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DepartmentsController } from './departments/departments.controller.js';
 import { DepartmentsService } from './departments/departments.service.js';
 import { GrantsService } from './members/grants.service.js';
+import { MemberLifecycleHooks } from './members/member-lifecycle.hooks.js';
 import { MembersController } from './members/members.controller.js';
 import { MembersService } from './members/members.service.js';
 import { OrganizationsController } from './organizations/organizations.controller.js';
@@ -31,6 +32,8 @@ import { TeamsService } from './teams/teams.service.js';
     MembersService,
     GrantsService,
     RolesService,
+    MemberLifecycleHooks,
   ],
+  exports: [MemberLifecycleHooks],
 })
 export class OrgAccessModule {}

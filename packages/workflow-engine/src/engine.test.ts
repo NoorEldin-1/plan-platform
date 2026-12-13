@@ -1208,40 +1208,45 @@ describe('role approvers at workspace and project scope', () => {
 });
 
 describe('withdrawApprover', () => {
-  const start = (h: ReturnType<typeof makeHarness>, rl = rule.all, n = 1) =>
-    h
-      .start(
-        template([step('s1', [person('a'), person('b')], { rule: rl }), step('s2', [person('c')])]),
-      )
-      .then((s) => (n === 1 ? s : s));
+  const two = (h: ReturnType<typeof makeHarness>, rl = rule.all) =>
+    h.start(
+      template([step('s1', [person('a'), person('b')], { rule: rl }), step('s2', [person('c')])]),
+    );
+  const w = (h: ReturnType<typeof makeHarness>, s: RequestState, id: string) =>
+    h.engine.withdrawApprover(s, { membershipId: id, actorId: 'sub' });
 
   it('an "all" step completes without the withdrawn approver and advances', async () => {
     const h = makeHarness();
-    let s = await start(h);
+    let s = await two(h);
     s = await h.decide(s, { actorId: 'a' });
-    const r = await h.engine.withdrawApprover(s, { membershipId: 'b', actorId: 'sub' });
+    const r = await w(h, s, 'b');
     expect(r.state.steps[0]!.status).toBe('approved');
     expect(r.state.currentStepIndex).toBe(1);
-    expect(effectTypes(r.effects)).toContain('step_completed');
+    expect(effectTypes(r.effects)).toEqual([
+      'approver_withdrawn',
+      'step_completed',
+      'step_activated',
+    ]);
   });
 
-  it('an "all" step keeps waiting for the others', async () => {
+  it('an "all" step keeps waiting for the others, and the withdrawn approver cannot decide', async () => {
     const h = makeHarness();
-    const s = await start(h);
-    const r = await h.engine.withdrawApprover(s, { membershipId: 'b', actorId: 'sub' });
+    const r = await w(h, await two(h), 'b');
     expect(r.state.status).toBe('pending');
+    expect(effectTypes(r.effects)).toEqual(['approver_withdrawn']);
     expect(active(r.state).approvers.map((a) => [a.membershipId, a.status])).toEqual([
       ['a', 'pending'],
       ['b', 'closed'],
     ]);
-    // the withdrawn approver can no longer decide
     await expectEngineError(h.decide(r.state, { actorId: 'b' }), ENGINE_ERROR.NOT_ASSIGNED);
   });
 
-  it('the last approver withdrawn routes the step to the exception owner', async () => {
+  it('the last approver withdrawn routes the step to the exception owner with fresh timers', async () => {
     const h = makeHarness();
-    const s0 = await h.start(template([step('s1', [person('a')], { rule: rule.any })]));
-    const r = await h.engine.withdrawApprover(s0, { membershipId: 'a', actorId: 'sub' });
+    const s0 = await h.start(
+      template([step('s1', [person('a')], { rule: rule.any, dueInHours: 24 })]),
+    );
+    const r = await w(h, s0, 'a');
     expect(r.state.status).toBe('pending');
     expect(active(r.state).exceptionRouted).toBe(true);
     expect(active(r.state).unroutable).toBe(false);
@@ -1249,19 +1254,101 @@ describe('withdrawApprover', () => {
       ['a', 'resolved', 'closed'],
       ['boss', 'exception_owner', 'pending'],
     ]);
-    const done = await h.decide(r.state, { actorId: 'boss' });
-    expect(done.status).toBe('approved');
+    expect(active(r.state).dueAt).toEqual(new Date(T0.getTime() + 24 * HOURS));
+    expect(effectTypes(r.effects)).toEqual(['approver_withdrawn', 'step_activated']);
+    expect((await h.decide(r.state, { actorId: 'boss' })).status).toBe('approved');
   });
 
-  it('is a no-op for someone who is not an undecided approver', async () => {
+  it('quorum is never lowered: 2 of {a,b,c} with b and c withdrawn needs the exception owner too', async () => {
     const h = makeHarness();
-    let s = await start(h);
+    const s0 = await h.start(
+      template([step('s1', [person('a'), person('b'), person('c')], { rule: rule.quorum(2) })]),
+    );
+    let r = await w(h, s0, 'b');
+    expect(active(r.state).unroutable).toBe(false);
+    r = await w(h, r.state, 'c');
+    // a alone cannot satisfy quorum 2: the exception owner is added instead of approving with one
+    expect(active(r.state).approvers.map((a) => [a.membershipId, a.status])).toEqual([
+      ['a', 'pending'],
+      ['b', 'closed'],
+      ['c', 'closed'],
+      ['boss', 'pending'],
+    ]);
+    let s = await h.decide(r.state, { actorId: 'a' });
+    expect(s.status).toBe('pending');
+    s = await h.decide(s, { actorId: 'boss' });
+    expect(s.status).toBe('approved');
+  });
+
+  it('a withdrawal never rejects the request, even after a rejection was recorded', async () => {
+    const h = makeHarness();
+    const s0 = await h.start(
+      template([step('s1', [person('a'), person('b'), person('c')], { rule: rule.quorum(2) })]),
+    );
+    let s = await h.decide(s0, { actorId: 'a' });
+    s = await h.decide(s, { actorId: 'b', decision: 'reject', reason: 'no' });
+    const r = await w(h, s, 'c');
+    expect(r.state.status).toBe('pending');
+    expect(effectTypes(r.effects)).not.toContain('request_closed');
+  });
+
+  it('with no exception owner the step becomes unroutable and does not auto-approve', async () => {
+    const dir = makeDirectory();
+    const h = makeHarness(dir);
+    const s0 = await h.start(
+      template([step('s1', [person('a')], { rule: rule.any })], { exceptionOwner: role('nobody') }),
+    );
+    const r = await w(h, s0, 'a');
+    expect(active(r.state).unroutable).toBe(true);
+    expect(r.state.status).toBe('pending');
+  });
+
+  it('an unroutable step is not completed by a withdrawal that satisfies the rule', async () => {
+    const dir = makeDirectory();
+    const h = makeHarness(dir);
+    const s0 = await h.start(
+      template([step('s1', [person('a'), person('b')], { rule: rule.all })]),
+    );
+    const s1 = structuredClone(s0);
+    s1.steps[0]!.unroutable = true;
+    const s2 = await h.decide(s1, { actorId: 'a' });
+    const r = await w(h, s2, 'b');
+    expect(r.state.steps[0]!.status).toBe('active');
+    expect(r.state.status).toBe('pending');
+  });
+
+  it('a withdrawn member cannot decide as somebody else delegate either', async () => {
+    const h = makeHarness();
+    const s0 = await two(h);
+    const r = await w(h, s0, 'b');
+    await expectEngineError(
+      h.engine.decide(r.state, {
+        actorId: 'b',
+        onBehalfOf: 'a',
+        resourceRevision: 1,
+        decision: 'approve',
+        delegations: [delegation({ delegatorId: 'a', delegateId: 'b' })],
+      }),
+      ENGINE_ERROR.NOT_ASSIGNED,
+    );
+  });
+
+  it('is a no-op for decided or unknown members and a repeated withdrawal', async () => {
+    const h = makeHarness();
+    let s = await two(h);
     s = await h.decide(s, { actorId: 'a' });
-    expect(
-      (await h.engine.withdrawApprover(s, { membershipId: 'a', actorId: 'sub' })).effects,
-    ).toEqual([]);
-    expect(
-      (await h.engine.withdrawApprover(s, { membershipId: 'zzz', actorId: 'sub' })).effects,
-    ).toEqual([]);
+    expect((await w(h, s, 'a')).effects).toEqual([]);
+    expect((await w(h, s, 'zzz')).effects).toEqual([]);
+    const once = await w(h, s, 'b');
+    expect((await w(h, once.state, 'b')).effects).toEqual([]);
+  });
+
+  it('a withdrawn exception owner is not re-added', async () => {
+    const h = makeHarness();
+    const s0 = await h.start(template([step('s1', [person('a')], { rule: rule.any })]));
+    const routed = await w(h, s0, 'a');
+    const again = await w(h, routed.state, 'boss');
+    expect(active(again.state).approvers.filter((a) => a.membershipId === 'boss')).toHaveLength(1);
+    expect(active(again.state).unroutable).toBe(true);
   });
 });
