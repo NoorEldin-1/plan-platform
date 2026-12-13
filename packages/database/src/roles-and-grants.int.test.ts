@@ -678,7 +678,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       key_results: '----',
       key_result_check_ins: '----',
       knowledge_folders: '----',
-      knowledge_documents: '----',
+      knowledge_documents: 'S---',
       time_entries: '----',
       time_entry_revisions: '----',
       timesheets: '----',
