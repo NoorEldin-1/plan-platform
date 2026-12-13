@@ -1,0 +1,85 @@
+{
+  "uid": "plan-automation",
+  "title": "PLAN / Automation",
+  "tags": ["plan"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Automation runs per minute by status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "sum by (status) (rate(plan_automation_runs_total[5m])) * 60",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Failed run ratio",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "sum(rate(plan_automation_runs_total{status=\"failed\"}[15m])) / clamp_min(sum(rate(plan_automation_runs_total[15m])), 1e-9)",
+          "legendFormat": "failed"
+        }
+      ]
+    }
+  ]
+}

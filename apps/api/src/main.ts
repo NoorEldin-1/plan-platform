@@ -2,8 +2,7 @@ import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
-import { configureApp } from './app.setup.js';
+import { createLogger, initTelemetry } from '@plan/observability';
 
 /**
  * Development convenience: load the repository `.env` (never overrides variables already set). Skipped in production
@@ -21,8 +20,13 @@ function loadDevEnv(): void {
 
 async function bootstrap(): Promise<void> {
   loadDevEnv();
+  // Telemetry first so the instrumentations can patch http/pg/ioredis before the application modules load.
+  const telemetry = await initTelemetry('plan-api');
+  const { AppModule } = await import('./app.module.js');
+  const { configureApp } = await import('./app.setup.js');
   const app = await NestFactory.create(AppModule);
-  configureApp(app);
+  configureApp(app, { logger: createLogger({ service: 'plan-api' }) });
+  process.once('beforeExit', () => void telemetry.shutdown());
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
   await app.listen(port);

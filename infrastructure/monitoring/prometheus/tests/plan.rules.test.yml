@@ -1,0 +1,136 @@
+rule_files:
+  - ../rules/plan.rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: target down fires after two minutes
+    input_series:
+      - series: 'up{job="plan-api",instance="a"}'
+        values: '1 1 0 0 0 0'
+      - series: 'up{job="plan-worker",instance="b"}'
+        values: '1x5'
+      - series: 'up{job="node",instance="n"}'
+        values: '1 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PlanTargetDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: PlanTargetDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: plan-api, instance: a }
+            exp_annotations:
+              summary: 'plan-api is down'
+              description: 'Prometheus could not scrape plan-api for 2 minutes.'
+          - exp_labels: { severity: critical, job: node, instance: n }
+            exp_annotations:
+              summary: 'node is down'
+              description: 'Prometheus could not scrape node for 2 minutes.'
+  - interval: 1m
+    name: error rate alert needs both a high ratio and real traffic
+    input_series:
+      - series: 'plan_http_requests_total{status="200",route="/x"}'
+        values: '0+60x20'
+      - series: 'plan_http_requests_total{status="500",route="/x"}'
+        values: '0+20x20'
+      - series: 'plan_http_requests_total{status="500",route="/quiet"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PlanApiHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'API 5xx rate above 5%'
+              description: 'More than 5% of API requests failed with a 5xx status over the last 5 minutes.'
+  - interval: 1m
+    name: healthy traffic does not alert
+    input_series:
+      - series: 'plan_http_requests_total{status="200"}'
+        values: '0+100x20'
+      - series: 'plan_http_requests_total{status="500"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PlanApiHighErrorRate
+        exp_alerts: []
+  - interval: 1m
+    name: queue age and stalled publishing jobs
+    input_series:
+      - series: 'plan_queue_oldest_job_age_seconds{queue="outbox"}'
+        values: '0 0 400x10'
+      - series: 'plan_publishing_jobs_stalled'
+        values: '0 0 2x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PlanQueueBacklogAge
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: PlanQueueBacklogAge
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: outbox }
+            exp_annotations:
+              summary: 'Queue outbox is backed up'
+              description: 'The oldest waiting job in outbox is older than 5 minutes.'
+      - eval_time: 9m
+        alertname: PlanPublishingJobsStalled
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'Publishing jobs are stalled'
+              description: '2 publishing job(s) were claimed but did not finish within the stuck threshold.'
+  - interval: 1m
+    name: sampler failures
+    input_series:
+      - series: 'plan_metrics_sample_failures_total{sampler="publishing_stalled"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: PlanMetricsSamplingFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, sampler: publishing_stalled }
+            exp_annotations:
+              summary: 'Queue/publishing gauges cannot be sampled'
+              description: 'Sampler publishing_stalled keeps failing, so its gauge may be stale: check the worker logs.'
+  - interval: 1m
+    name: token failures
+    input_series:
+      - series: 'plan_social_token_failures_total'
+        values: '0 0 0 1 2 3 4 5'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: PlanSocialTokenFailures
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: 'Social account token failures'
+              description: 'More than 3 social token failures in 15 minutes: accounts may need to be reconnected.'
+  - interval: 1h
+    name: backup age
+    input_series:
+      - series: 'plan_backup_last_success_timestamp_seconds'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: PlanBackupTooOld
+        exp_alerts: []
+      - eval_time: 40h
+        alertname: PlanBackupTooOld
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'No successful backup for over 36 hours'
+              description: 'The last successful backup finished more than 36 hours ago.'
+  - interval: 1h
+    name: backup metric missing altogether
+    input_series:
+      - series: 'up{job="node"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 40h
+        alertname: PlanBackupNeverRan
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'No backup has ever been recorded'
+              description: 'plan_backup_last_success_timestamp_seconds has been absent for 36 hours.'

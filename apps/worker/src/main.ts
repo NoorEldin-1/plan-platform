@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { closeDb } from '@plan/database';
+import { getMetrics, initTelemetry } from '@plan/observability';
 import { loadWorkerConfig } from './config.js';
 import { createHealthServer } from './health-server.js';
 import { createLogger, describeError } from './logger.js';
@@ -22,6 +23,7 @@ function loadDevEnv(): void {
 
 async function main(): Promise<void> {
   loadDevEnv();
+  const telemetry = await initTelemetry('plan-worker');
   const logger = createLogger();
   const config = loadWorkerConfig();
   const state: { runtime?: WorkerRuntime } = {};
@@ -33,6 +35,13 @@ async function main(): Promise<void> {
         { name: 'startup', check: () => Promise.reject(new Error('starting')) },
       ],
     draining: () => draining,
+    metrics: {
+      token: process.env.METRICS_TOKEN,
+      render: async () => {
+        await state.runtime?.sampleMetrics();
+        return getMetrics().registry.metrics();
+      },
+    },
   });
   await new Promise<void>((done) => server.listen(config.healthPort, done));
   logger.info('worker health listening', { port: config.healthPort });
@@ -50,6 +59,7 @@ async function main(): Promise<void> {
     await state.runtime?.stop();
     await new Promise<void>((done) => server.close(() => done()));
     await closeDb();
+    await telemetry.shutdown().catch(() => undefined);
     process.exit(0);
   };
   for (const signal of ['SIGINT', 'SIGTERM'] as const)

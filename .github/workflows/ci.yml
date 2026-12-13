@@ -316,9 +316,36 @@ jobs:
   # Single required check for branch protection. It is green ONLY in full mode with every job passed (E2E and build
   # may be skipped only when the change is documentation-only). In fast mode (draft PR) it ALWAYS fails with a
   # message that says so, so a draft can never satisfy branch protection. The fast verdict is `fast-result`.
+  # Task 4.7: validates the monitoring assets in containers (promtool, amtool) and lints the Grafana dashboards.
+  monitoring:
+    name: Monitoring assets (promtool, amtool, dashboards)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prometheus config and rules
+        run: |
+          set -euo pipefail
+          cd infrastructure/monitoring/prometheus
+          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0 check rules rules/plan.rules.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0 test rules tests/plan.rules.test.yml
+          # check config needs the referenced files to exist; the token file and rules are in the tree
+          docker run --rm --entrypoint promtool -v "$PWD:/etc/prometheus" -v "$PWD/dev-metrics-token:/etc/prometheus/secrets/metrics_token:ro" -v "$PWD/rules:/etc/prometheus/rules:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+      - name: Alertmanager config
+        run: |
+          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/monitoring/alertmanager:/c" prom/alertmanager:v0.28.1 check-config /c/alertmanager.yml
+      - name: Grafana dashboards
+        run: |
+          node infrastructure/monitoring/scripts/lint-dashboards.mjs
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -367,7 +394,7 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report]
+    needs: [changes, static, integration, build, e2e, e2e-report, monitoring]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5

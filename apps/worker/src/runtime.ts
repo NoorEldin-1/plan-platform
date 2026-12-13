@@ -14,6 +14,7 @@ import {
   loadStorageConfig,
   loadUploadPolicy,
 } from '@plan/storage';
+import { getMetrics } from '@plan/observability';
 import type { Redis } from 'ioredis';
 import { type WorkerConfig } from './config.js';
 import {
@@ -25,6 +26,7 @@ import {
   type FileScanHandlerDeps,
 } from './handlers/index.js';
 import { createLogger, describeError, type Logger } from './logger.js';
+import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
@@ -52,6 +54,8 @@ export interface WorkerRuntime {
   readonly publishing: PublishingRunner | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
+  /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
+  sampleMetrics(): Promise<void>;
   /** Graceful stop: no new claims, in-flight jobs finish (bounded), connections closed. Idempotent. */
   stop(): Promise<void>;
 }
@@ -273,6 +277,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     publishing,
     registry,
     checks,
+    sampleMetrics: () =>
+      sampleMetrics({
+        metrics: getMetrics(),
+        logger,
+        queueName: config.queueName,
+        oldestWaiting: () => oldestWaitingTimestamp(outboxQueue.queue),
+        countStalled: publishing ? () => publishing.countStalled() : undefined,
+      }),
     stop() {
       stopping ??= (async () => {
         logger.info('worker stopping');

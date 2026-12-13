@@ -1,0 +1,117 @@
+{
+  "uid": "plan-publishing",
+  "title": "PLAN / Publishing",
+  "tags": ["plan"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Stalled publishing jobs",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "plan_publishing_jobs_stalled",
+          "legendFormat": "stalled"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Social token failures (15m)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "increase(plan_social_token_failures_total[15m])",
+          "legendFormat": "failures"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Seconds since last successful backup",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "time() - plan_backup_last_success_timestamp_seconds",
+          "legendFormat": "age"
+        }
+      ]
+    }
+  ]
+}

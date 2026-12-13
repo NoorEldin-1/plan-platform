@@ -717,6 +717,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_publishing_lock_post', app: false, worker: true, public_: false },
       { proname: 'plan_publishing_member_grants', app: false, worker: true, public_: false },
       { proname: 'plan_publishing_settle_post', app: true, worker: true, public_: false },
+      { proname: 'plan_publishing_stalled_count', app: false, worker: true, public_: false },
       { proname: 'plan_report_runs_stale', app: false, worker: true, public_: false },
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_social_account_mark_reauth', app: true, worker: true, public_: false },

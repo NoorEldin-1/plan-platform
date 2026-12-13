@@ -1,0 +1,85 @@
+{
+  "uid": "plan-ai",
+  "title": "PLAN / AI gateway",
+  "tags": ["plan"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "AI requests per minute by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(plan_ai_requests_total[5m])) * 60",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Unavailable / budget-exceeded ratio",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "plan-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "plan-prometheus"
+          },
+          "expr": "sum(rate(plan_ai_requests_total{outcome!=\"success\"}[15m])) / clamp_min(sum(rate(plan_ai_requests_total[15m])), 1e-9)",
+          "legendFormat": "not ok"
+        }
+      ]
+    }
+  ]
+}
