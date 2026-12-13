@@ -41,7 +41,8 @@ if (STACK) {
   projects.push({
     name: 'auth',
     use: { ...devices['Desktop Chrome'] },
-    testMatch: STACK_ONLY,
+    // Only the spec files: helper modules beside them (tests/e2e/matrix/routes.ts, support.ts) are not tests.
+    testMatch: (file: string) => STACK_ONLY.test(file) && file.endsWith('.spec.ts'),
   });
 }
 
