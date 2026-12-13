@@ -12,11 +12,12 @@
 //     Privileged users without one are sent by the web app to `/auth/login?step=mfa-setup`, which asks Keycloak to
 //     register one (`kc_action=CONFIGURE_TOTP`).
 //  3. With `enforce` (MFA_ENFORCEMENT=enforce, off by default until readiness R5): REQUIRES a second factor of every
-//     user holding `plan-mfa-required` (through plan-owner, plan-admin or plan-finance). A conditional subflow
+//     user holding `plan-mfa-required` (through plan-owner, plan-admin or plan-finance). Built-in flows cannot be
+//     changed, so a copy of the browser flow (`plan-browser-mfa`) is made and bound as the realm's browser flow;
+//     without `enforce` the built-in flow is bound again. In the copy, a conditional subflow
 //     "PLAN - Required second factor" (Condition - user role -> OTP Form) runs for those users: one with an
 //     authenticator is asked for it, one without must register one before the sign-in completes. The default
-//     "Conditional OTP" step gets a negated role condition so nobody is asked twice. Without `enforce` both
-//     changes are removed again (idempotent either way).
+//     "Conditional OTP" step gets a negated role condition so nobody is asked twice. Idempotent either way.
 // The realm export (realm-plan.json) holds the OTP policy, the `plan-platform-ops` role and the `amr` mapper;
 // execution configs cannot be expressed there without replacing every built-in flow, hence this script.
 
@@ -37,11 +38,11 @@ export async function adminToken(origin, env = process.env) {
   return (await res.json()).access_token;
 }
 
-export async function applyMfaPolicy({ origin, realm = 'plan', token }) {
+export async function applyMfaPolicy({ origin, realm = 'plan', token, flow = 'browser' }) {
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
   const base = `${origin}/admin/realms/${realm}`;
   const executions = await (
-    await fetch(`${base}/authentication/flows/browser/executions`, { headers })
+    await fetch(`${base}/authentication/flows/${encodeURIComponent(flow)}/executions`, { headers })
   ).json();
   if (!Array.isArray(executions)) throw new Error('browser flow executions not readable');
   const applied = [];
@@ -64,7 +65,10 @@ export async function applyMfaPolicy({ origin, realm = 'plan', token }) {
       const post = await fetch(`${base}/authentication/executions/${execution.id}/config`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ alias: `plan-amr-${reference}`, config }),
+        body: JSON.stringify({
+          alias: `plan-amr-${reference}-${execution.id.slice(0, 8)}`,
+          config,
+        }),
       });
       if (!post.ok)
         throw new Error(`could not configure ${execution.providerId} (HTTP ${post.status})`);
@@ -80,6 +84,8 @@ export async function applyMfaPolicy({ origin, realm = 'plan', token }) {
 /** Realm role whose holders must use a second factor (composite of plan-owner, plan-admin, plan-finance). */
 export const MFA_ROLE = 'plan-mfa-required';
 export const REQUIRED_SUBFLOW = 'PLAN - Required second factor';
+/** Built-in flows cannot be changed: enforcement binds a copy of the browser flow instead. */
+export const ENFORCED_FLOW = 'plan-browser-mfa';
 
 /** The browser flow as a list, each entry with the alias of the subflow it belongs to (`parent`). */
 function withParents(executions, topAlias) {
@@ -101,13 +107,27 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
       headers,
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    if (!res.ok) throw new Error(`${method} ${path} failed (HTTP ${res.status})`);
-    return res.status === 204 || res.status === 201 ? null : res.json();
+    if (!res.ok)
+      throw new Error(`${method} ${path} failed (HTTP ${res.status}): ${await res.text()}`);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   };
-  const read = async () =>
-    withParents(await call('GET', '/authentication/flows/browser/executions'), 'browser');
+  const bind = (alias) => call('PUT', '', { realm, browserFlow: alias });
+
+  if (!enforce) {
+    // Back to the built-in browser flow (the copy stays, unused).
+    await bind('browser');
+    return;
+  }
+
+  const flowPath = `/authentication/flows/${encodeURIComponent(ENFORCED_FLOW)}`;
+  const flows = await call('GET', '/authentication/flows');
+  if (!flows.some((f) => f.alias === ENFORCED_FLOW)) {
+    await call('POST', '/authentication/flows/browser/copy', { newName: ENFORCED_FLOW });
+  }
+  const read = async () => withParents(await call('GET', `${flowPath}/executions`), ENFORCED_FLOW);
   const setRequirement = (execution, requirement) =>
-    call('PUT', '/authentication/flows/browser/executions', { ...execution, requirement });
+    call('PUT', `${flowPath}/executions`, { ...execution, requirement });
   const configure = (id, alias, negate) =>
     call('POST', `/authentication/executions/${id}/config`, {
       alias,
@@ -115,7 +135,7 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
     });
 
   let list = await read();
-  // The built-in conditional OTP subflow: the subflow that holds an OTP form, other than ours.
+  // The copied conditional OTP subflow: the subflow that holds an OTP form, other than ours.
   const builtInOtp = list.find(
     (e) => e.providerId === 'auth-otp-form' && e.parent !== REQUIRED_SUBFLOW,
   );
@@ -123,18 +143,8 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
   const builtIn = builtInOtp.parent;
   const forms = list.find((e) => e.authenticationFlow && e.displayName === builtIn)?.parent;
   if (!forms) throw new Error('conditional OTP subflow not found');
-  const negated = list.find(
-    (e) => e.parent === builtIn && e.providerId === 'conditional-user-role',
-  );
-  const ours = list.find((e) => e.authenticationFlow && e.displayName === REQUIRED_SUBFLOW);
 
-  if (!enforce) {
-    if (negated) await call('DELETE', `/authentication/executions/${negated.id}`);
-    if (ours) await call('DELETE', `/authentication/executions/${ours.id}`);
-    return;
-  }
-
-  if (!negated) {
+  if (!list.some((e) => e.parent === builtIn && e.providerId === 'conditional-user-role')) {
     await call(
       'POST',
       `/authentication/flows/${encodeURIComponent(builtIn)}/executions/execution`,
@@ -149,7 +159,7 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
     await setRequirement(added, 'REQUIRED');
     await configure(added.id, 'plan-not-mfa-required', true);
   }
-  if (!ours) {
+  if (!list.some((e) => e.authenticationFlow && e.displayName === REQUIRED_SUBFLOW)) {
     await call('POST', `/authentication/flows/${encodeURIComponent(forms)}/executions/flow`, {
       alias: REQUIRED_SUBFLOW,
       type: 'basic-flow',
@@ -173,12 +183,10 @@ export async function applyRequiredSecondFactor({ origin, realm = 'plan', token,
     await setRequirement(condition, 'REQUIRED');
     await configure(condition.id, 'plan-mfa-required', false);
     await setRequirement(otp, 'REQUIRED');
-    // Same amr reference as the built-in OTP form, so the API sees `otp` in the token.
-    await call('POST', `/authentication/executions/${otp.id}/config`, {
-      alias: 'plan-amr-otp-required',
-      config: { 'default.reference.value': 'otp' },
-    });
   }
+  // amr references on every password and OTP form of the copy (ours included), then use it for browser sign-in.
+  await applyMfaPolicy({ origin, realm, token, flow: ENFORCED_FLOW });
+  await bind(ENFORCED_FLOW);
 }
 
 const isMain =
