@@ -14,6 +14,12 @@ import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helper
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const POSTGRES_CONTAINER = process.env.E2E_POSTGRES_CONTAINER ?? 'plan-postgres-1';
 const PASSWORD = 'Passw0rd!';
+const ISSUER = process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan';
+const KEYCLOAK = new URL(ISSUER).origin;
+const API = process.env.API_URL ?? 'http://localhost:4000';
+const MOCK = `http://localhost:${process.env.MOCK_SOCIAL_PORT ?? '4900'}`;
+const WEB_CLIENT = 'plan-web';
+const WEB_CLIENT_SECRET = process.env.OIDC_CLIENT_SECRET ?? 'plan-web-dev-secret';
 const OWNER = 'ownerA@orga.test';
 const MEMBER = 'memberA@orga.test';
 const MARK = `e2e${Date.now().toString(36)}`;
@@ -47,6 +53,86 @@ const PNG = (fill: number): Buffer =>
   ]);
 
 test.describe.configure({ mode: 'serial' });
+
+// ---- real publishing path: API + worker + mock provider (no DB writes fake the signal) ----------------------------
+
+interface Reply {
+  status: number;
+  body: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+const okBody = (r: Reply, status = 200) => {
+  expect(r.status, JSON.stringify(r.body)).toBe(status);
+  return r.body;
+};
+async function jsonOf(res: Response) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`HTTP ${res.status} ${res.url}: ${text.slice(0, 300)}`);
+  }
+}
+async function kcAdminToken(): Promise<string> {
+  const res = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: 'admin-cli',
+      username: process.env.KEYCLOAK_ADMIN ?? 'admin',
+      password: process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin',
+    }),
+  });
+  expect(res.ok, `Keycloak admin login failed (HTTP ${res.status})`).toBe(true);
+  return (await jsonOf(res)).access_token as string;
+}
+const kcAdmin = (path: string, token: string, init: RequestInit = {}) =>
+  fetch(`${KEYCLOAK}/admin/realms/plan${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+  });
+async function userToken(username: string): Promise<string> {
+  const res = await fetch(`${ISSUER}/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: WEB_CLIENT,
+      client_secret: WEB_CLIENT_SECRET,
+      username,
+      password: PASSWORD,
+      scope: 'openid email profile',
+    }),
+  });
+  const body = await jsonOf(res);
+  expect(
+    body.access_token,
+    `token for ${username}: ${body.error_description ?? res.status}`,
+  ).toBeTruthy();
+  return body.access_token as string;
+}
+async function apiAs(username: string, orgId: string) {
+  const token = await userToken(username);
+  const call = async (method: string, path: string, body?: unknown): Promise<Reply> => {
+    const res = await fetch(`${API}/api/v1${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/json',
+        'x-org-id': orgId,
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : undefined };
+  };
+  return {
+    get: (p: string) => call('GET', p),
+    post: (p: string, b?: unknown) => call('POST', p, b),
+    patch: (p: string, b?: unknown) => call('PATCH', p, b),
+  };
+}
 
 function psql(statement: string): string {
   return execFileSync(
@@ -459,6 +545,117 @@ test.describe('Studio content with a real Keycloak session', () => {
     await expect(page.getByTestId('post-card')).toHaveCount(1);
     await expect(page.getByTestId('post-card')).toContainText(IDEA);
     await context.close();
+  });
+
+  test('a publish that needs a target selection shows the warning in the target picker', async ({
+    browser,
+  }) => {
+    // Real path: the owner schedules an approved post through the API, the worker publishes it to the mock
+    // provider, and the provider answers "target selection required". Only the schedule time is moved (as the
+    // 3.6 acceptance suite does); nothing writes the failure.
+    const adminToken = await kcAdminToken();
+    const clients = (await jsonOf(
+      await kcAdmin(`/clients?clientId=${WEB_CLIENT}`, adminToken),
+    )) as {
+      id: string;
+    }[];
+    const clientId = clients[0]!.id;
+    const client = (await jsonOf(await kcAdmin(`/clients/${clientId}`, adminToken))) as Record<
+      string,
+      unknown
+    >;
+    const direct = client.directAccessGrantsEnabled as boolean;
+    const set = (value: boolean) =>
+      kcAdmin(`/clients/${clientId}`, adminToken, {
+        method: 'PUT',
+        body: JSON.stringify({ ...client, directAccessGrantsEnabled: value }),
+      });
+    expect((await set(true)).status).toBe(204);
+    try {
+      const orgId = psql(`SELECT ${orgOf(OWNER)}`);
+      const owner = await apiAs(OWNER, orgId);
+      const approver = await apiAs(MEMBER, orgId);
+      await fetch(`${MOCK}/__control/reset`, { method: 'POST' });
+
+      const start = okBody(
+        await owner.post('/social/accounts/connect', {
+          provider: 'mock',
+          loginHint: `ts-${MARK}`,
+        }),
+        201,
+      );
+      const redirect = await fetch(start.authorizationUrl, { redirect: 'manual' });
+      const loc = new URL(redirect.headers.get('location') ?? '');
+      const acct = okBody(
+        await owner.post('/social/accounts/callback', {
+          code: loc.searchParams.get('code'),
+          state: loc.searchParams.get('state'),
+        }),
+      );
+      okBody(
+        await owner.patch(`/social/accounts/${acct.id}`, {
+          expectedVersion: acct.version,
+          brandId: ids.brand,
+        }),
+      );
+
+      const title = `Target selection ${MARK}`;
+      const created = okBody(
+        await owner.post('/content/posts', {
+          brandId: ids.brand,
+          title,
+          caption: 'Needs a Page',
+          variants: [{ socialAccountId: acct.id }],
+        }),
+        201,
+      );
+      const submitted = okBody(await owner.post(`/content/posts/${created.id}/submit`, {}));
+      const requests = okBody(await owner.get(`/content/posts/${created.id}/approvals`));
+      okBody(
+        await approver.post(`/approvals/requests/${requests.items[0].requestId}/decisions`, {
+          decision: 'approve',
+          resourceRevision: submitted.revision,
+        }),
+      );
+      const approved = okBody(await owner.get(`/content/posts/${created.id}`));
+      expect(approved.status).toBe('approved');
+      const schedule = okBody(
+        await owner.post(`/publishing/posts/${created.id}/schedules`, {
+          versionId: approved.approvedVersionId,
+          expectedRevision: approved.revision,
+          localTime: '2030-06-01T10:00',
+        }),
+        201,
+      );
+      const jobId = schedule.jobs[0].id as string;
+      await fetch(`${MOCK}/__control/script`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ outcomes: ['target_selection'] }),
+      });
+      psql(
+        `UPDATE publishing_jobs SET run_at = now() - interval '1 second' WHERE id = ${q(jobId)}`,
+      );
+      await expect
+        .poll(async () => okBody(await owner.get(`/publishing/jobs/${jobId}`)).status as string)
+        .toBe('failed');
+
+      const { context, page } = await session(browser, OWNER);
+      await page.goto(`/studio/content/${created.id}`);
+      await ready(page);
+      const option = page
+        .getByTestId('target-option')
+        .filter({ has: page.getByRole('checkbox', { name: new RegExp(acct.displayName) }) });
+      await expect(option.getByTestId('target-selection-required')).toBeVisible();
+      await expect(page.getByTestId('publish-error').first()).toContainText(
+        'cannot tell where to publish',
+      );
+      await axe(page);
+      await context.close();
+    } finally {
+      await fetch(`${MOCK}/__control/reset`, { method: 'POST' });
+      await set(direct);
+    }
   });
 
   test('a stale save keeps the unsaved edits and offers to keep or discard them', async ({

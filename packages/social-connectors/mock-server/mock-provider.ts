@@ -13,6 +13,7 @@ export type PublishScenario =
   | 'uncertain_applied'
   | 'uncertain_lost'
   | 'invalid'
+  | 'target_selection'
   | 'pending';
 
 export interface MockProviderState {
@@ -267,6 +268,12 @@ export async function startMockProvider(
           return json(res, 422, {
             error: 'invalid_content',
             message: 'Text rejected by the provider',
+          });
+        case 'target_selection':
+          // the grant covers several Pages: the provider cannot tell which one to publish to
+          return json(res, 422, {
+            error: 'target_selection_required',
+            message: 'Choose the Page to publish to',
           });
         case 'uncertain_applied':
           create(key, account, b.text ?? '', true);
