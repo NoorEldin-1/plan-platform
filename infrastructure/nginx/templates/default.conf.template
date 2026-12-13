@@ -9,6 +9,9 @@
 # any duplicate the upstream sends, so each header appears exactly once.
 
 server_tokens off;
+# Docker's DNS, re-resolved: upstreams are addressed through variables so a recreated container (deploy, rollback,
+# restart) is found at its new address instead of nginx keeping the one it resolved at startup.
+resolver 127.0.0.11 valid=10s ipv6=off;
 # Upstream timeouts (http level, so a location such as /realtime can override them).
 proxy_connect_timeout 5s;
 proxy_read_timeout 60s;
@@ -73,7 +76,8 @@ server {
 
   location /api/ {
     limit_req zone=plan_api burst=40 nodelay;
-    proxy_pass http://api:4000;
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
     # Trusted forwarding of the visitor address to the API's rate limiter (apps/api/src/common/client-ip.ts): the
@@ -83,7 +87,8 @@ server {
   }
 
   location /realtime/ {
-    proxy_pass http://api:4000;
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
@@ -94,7 +99,8 @@ server {
   }
 
   location / {
-    proxy_pass http://web:3000;
+    set $up_web http://web:3000;
+    proxy_pass $up_web;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
     # The web server derives the visitor address from the right-most x-forwarded-for entry (TRUSTED_PROXY_HOPS=1).
@@ -117,7 +123,8 @@ server {
   location = /metrics { return 404; }
   location / {
     limit_req zone=plan_auth burst=30 nodelay;
-    proxy_pass http://keycloak:8080;
+    set $up_keycloak http://keycloak:8080;
+    proxy_pass $up_keycloak;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
   }
@@ -140,7 +147,8 @@ server {
 
   location = /metrics { return 404; }
   location / {
-    proxy_pass http://seaweedfs:8333;
+    set $up_s3 http://seaweedfs:8333;
+    proxy_pass $up_s3;
     # SigV4 signs the Host header: forward it unchanged.
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
