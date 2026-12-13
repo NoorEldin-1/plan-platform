@@ -359,6 +359,84 @@ describe('ideas', () => {
   });
 });
 
+describe('list pagination and the monthly plan fields', () => {
+  interface PageBody<T> {
+    items: T[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }
+
+  it('pages ideas, assets and posts with a stable order and a total; bad paging is 422', async () => {
+    const brandId = await mkBrand();
+    for (let i = 0; i < 5; i++) {
+      expect((await mm().post('content/ideas', { brandId, title: `Idea ${i}` })).status).toBe(201);
+      expect(
+        (await mm().post('content/media', { brandId, name: `Asset ${i}`, kind: 'image' })).status,
+      ).toBe(201);
+      await mkPost(brandId, { title: `Paged ${i}` });
+    }
+    for (const path of ['content/ideas', 'content/media', 'content/posts']) {
+      const first = await mm().get<PageBody<{ id: string }>>(
+        `${path}?brandId=${brandId}&status=all&pageSize=2&page=1`,
+      );
+      expect(first.status, first.text).toBe(200);
+      expect(first.body).toMatchObject({ total: 5, page: 1, pageSize: 2 });
+      expect(first.body.items).toHaveLength(2);
+      const last = await mm().get<PageBody<{ id: string }>>(
+        `${path}?brandId=${brandId}&status=all&pageSize=2&page=3`,
+      );
+      expect(last.body.items).toHaveLength(1);
+      const seen = new Set<string>();
+      for (const page of [1, 2, 3]) {
+        const r = await mm().get<PageBody<{ id: string }>>(
+          `${path}?brandId=${brandId}&status=all&pageSize=2&page=${page}`,
+        );
+        for (const i of r.body.items) seen.add(i.id);
+      }
+      expect(seen.size).toBe(5);
+      const beyond = await mm().get<PageBody<{ id: string }>>(
+        `${path}?brandId=${brandId}&status=all&pageSize=2&page=9`,
+      );
+      expect(beyond.body.items).toEqual([]);
+      expect(beyond.body.total).toBe(5);
+      for (const bad of ['page=0', 'pageSize=0', 'pageSize=101', 'page=x']) {
+        await expectErr(await mm().get(`${path}?${bad}`), 422, 'VALIDATION_FAILED');
+      }
+    }
+  });
+
+  it('keeps the channels and pillar of an idea and refuses unknown channels (422)', async () => {
+    const brandId = await mkBrand();
+    const created = await mm().post<IdeaDto & { channels: string[]; pillar: string | null }>(
+      'content/ideas',
+      { brandId, title: 'Plan', channels: ['instagram', 'x'], pillar: 'Story' },
+    );
+    expect(created.status, created.text).toBe(201);
+    expect(created.body).toMatchObject({ channels: ['instagram', 'x'], pillar: 'Story' });
+    const upd = await mm().patch<{ channels: string[]; pillar: string | null }>(
+      `content/ideas/${created.body.id}`,
+      { expectedVersion: 1, channels: [], pillar: null, targetDate: '2027-03-09' },
+    );
+    expect(upd.body).toMatchObject({ channels: [], pillar: null });
+    await expectErr(
+      await mm().post('content/ideas', { brandId, title: 'x', channels: ['myspace'] }),
+      422,
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('org B never sees org A content in a page', async () => {
+    const post = await mkPost(await mkBrand(), { title: `Only A ${uniq()}` });
+    const orgB = h.fx.orgB;
+    const res = await h.api
+      .as(orgB.users.owner, orgB.id)
+      .get<PageBody<{ id: string }>>('content/posts?pageSize=100');
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((p) => p.id)).not.toContain(post.id);
+  });
+});
+
 describe('media library', () => {
   it('creates an asset, lists and filters it, renames and archives it with optimistic locking', async () => {
     const brandId = await mkBrand();

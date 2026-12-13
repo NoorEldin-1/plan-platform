@@ -1,36 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import type { Variant } from '../../lib/api/content';
+import type { FrozenVersion, Variant } from '../../lib/api/content';
 import {
   canSubmit,
   canWithdraw,
+  dateForColumn,
+  diffSnapshots,
+  draftOf,
   errorKey,
+  fromDateTimeInput,
+  ideaColumn,
   isDirty,
   isReadOnly,
   isResubmit,
   isStaleCode,
   issuesFor,
   needsTargetSelection,
-  paginate,
+  pageCount,
   patchFromDraft,
   setVariantCopy,
+  setVariantMedia,
+  shiftMonth,
+  toDateTimeInput,
   toggleTarget,
+  validMonth,
+  variantHasData,
   variantInputs,
+  weekColumns,
 } from './content-logic';
 
 const post = (status: string, canWrite = true, allowedNext: string[] = ['in_production']) =>
   ({ status, canWrite, allowedNext }) as never;
 
-describe('paginate', () => {
-  const items = Array.from({ length: 45 }, (_, i) => i);
-  it('slices pages and clamps out-of-range pages', () => {
-    expect(paginate(items, 1).rows).toHaveLength(20);
-    expect(paginate(items, 3).rows).toEqual([40, 41, 42, 43, 44]);
-    expect(paginate(items, 99).page).toBe(3);
-    expect(paginate(items, -4).page).toBe(1);
-    expect(paginate(items, Number.NaN).page).toBe(1);
-  });
-  it('has one empty page for no items', () => {
-    expect(paginate([], 1)).toEqual({ rows: [], page: 1, pages: 1 });
+describe('pageCount', () => {
+  it('has at least one page and rounds up', () => {
+    expect(pageCount(0)).toBe(1);
+    expect(pageCount(20)).toBe(1);
+    expect(pageCount(21)).toBe(2);
+    expect(pageCount(45, 20)).toBe(3);
+    expect(pageCount(100, 100)).toBe(1);
   });
 });
 
@@ -59,17 +66,40 @@ describe('post state rules', () => {
 });
 
 describe('errors', () => {
-  it('maps contract codes to friendly keys and falls back', () => {
+  it('maps contract codes to friendly keys and falls back on the status', () => {
     expect(errorKey('CONTENT_APPROVAL_NO_CHANGES')).toBe('noChanges');
     expect(errorKey('CONTENT_VERSION_STALE')).toBe('versionStale');
     expect(errorKey('STALE_VERSION')).toBe('versionStale');
+    expect(errorKey('CONTENT_APPROVAL_VERSION_MISMATCH')).toBe('versionMismatch');
+    expect(errorKey('CONTENT_APPROVAL_NOT_IN_REVIEW')).toBe('notInReview');
+    expect(errorKey('CONTENT_APPROVAL_NOT_SUBMITTER')).toBe('notSubmitter');
+    expect(errorKey('CONTENT_APPROVAL_APPROVER_INVALID')).toBe('approverInvalid');
+    expect(errorKey('CONTENT_TYPE_MISMATCH')).toBe('typeMismatch');
+    expect(errorKey('MEDIA_NOT_READY')).toBe('mediaNotReadyError');
+    expect(errorKey('MEDIA_ARCHIVED')).toBe('assetArchived');
+    expect(errorKey('MEDIA_TYPE_NOT_ALLOWED')).toBe('mediaTypeNotAllowed');
+    expect(errorKey('MEDIA_TOO_LARGE')).toBe('mediaTooLarge');
+    expect(errorKey('SOCIAL_TARGET_SELECTION_REQUIRED')).toBe('targetSelection');
     expect(errorKey('SOMETHING_ELSE')).toBe('generic');
-    expect(isStaleCode('CONTENT_VERSION_STALE')).toBe(true);
-    expect(isStaleCode('FORBIDDEN')).toBe(false);
+    expect(errorKey('HTTP_401', 401)).toBe('signedOut');
+    expect(errorKey('HTTP_429', 429)).toBe('rateLimited');
+    expect(errorKey('HTTP_502', 502)).toBe('unavailable');
+    expect(errorKey('UNAVAILABLE', 503)).toBe('unavailable');
   });
-  it('recognises a social grant that needs a target selection', () => {
-    expect(needsTargetSelection({ lastErrorCode: 'target_selection_required' })).toBe(true);
-    expect(needsTargetSelection({ lastErrorCode: null })).toBe(false);
+  it('reloads the post when someone or a decision moved it on', () => {
+    for (const c of [
+      'CONTENT_VERSION_STALE',
+      'STALE_VERSION',
+      'CONTENT_APPROVAL_VERSION_MISMATCH',
+      'CONTENT_APPROVAL_NOT_IN_REVIEW',
+    ])
+      expect(isStaleCode(c)).toBe(true);
+    expect(isStaleCode('FORBIDDEN')).toBe(false);
+    expect(isStaleCode('MEDIA_NOT_READY')).toBe(false);
+  });
+  it('recognises an account whose publish needs a target selection', () => {
+    expect(needsTargetSelection({ targetSelectionRequired: true })).toBe(true);
+    expect(needsTargetSelection({ targetSelectionRequired: false })).toBe(false);
   });
 });
 
@@ -105,6 +135,24 @@ describe('variants', () => {
     expect(setVariantCopy(inputs, 'b', 'hello')[1]?.copy).toBe('hello');
     expect(setVariantCopy(inputs, 'a', '')[0]?.copy).toBeNull();
   });
+  it('pins the media of one channel or goes back to the post media', () => {
+    const inputs = variantInputs(variants);
+    expect(setVariantMedia(inputs, 'b', [{ assetVersionId: 'v2' }])[1]?.media).toEqual([
+      { assetVersionId: 'v2' },
+    ]);
+    expect(setVariantMedia(inputs, 'a', null)[0]?.media).toBeNull();
+    expect(setVariantMedia(inputs, 'a', [])[0]?.media).toEqual([]);
+  });
+  it('knows which variants hold work that dropping would lose', () => {
+    expect(variantHasData(variants[0] as Variant)).toBe(true);
+    expect(variantHasData(variants[1] as Variant)).toBe(false);
+    expect(
+      variantHasData({ copy: '  ', mediaMode: 'custom', effectiveMedia: [] } as unknown as Variant),
+    ).toBe(false);
+    expect(
+      variantHasData({ copy: 'x', mediaMode: 'inherit', effectiveMedia: [] } as unknown as Variant),
+    ).toBe(true);
+  });
   it('filters validation issues per account (post-level ones have none)', () => {
     const issues = [
       { code: 'NO_TARGETS', severity: 'error' as const },
@@ -117,19 +165,127 @@ describe('variants', () => {
 });
 
 describe('draft', () => {
-  const p = { title: 'T', brief: null, caption: 'c', campaignId: null };
+  const p = {
+    title: 'T',
+    brief: null,
+    caption: 'c',
+    campaignId: null,
+    ownerMembershipId: 'm1',
+    dueAt: null,
+  };
   it('detects changes and ignores whitespace-only ones', () => {
-    expect(isDirty(p, { title: ' T ', brief: '', caption: 'c', campaignId: '' })).toBe(false);
-    expect(isDirty(p, { title: 'T', brief: 'x', caption: 'c', campaignId: '' })).toBe(true);
-    expect(isDirty(p, { title: 'T', brief: '', caption: 'c2', campaignId: '' })).toBe(true);
-    expect(isDirty(p, { title: 'T', brief: '', caption: 'c', campaignId: 'k' })).toBe(true);
+    const same = draftOf(p);
+    expect(isDirty(p, { ...same, title: ' T ' })).toBe(false);
+    expect(isDirty(p, { ...same, brief: 'x' })).toBe(true);
+    expect(isDirty(p, { ...same, caption: 'c2' })).toBe(true);
+    expect(isDirty(p, { ...same, campaignId: 'k' })).toBe(true);
+    expect(isDirty(p, { ...same, ownerMembershipId: 'm2' })).toBe(true);
+    expect(isDirty(p, { ...same, dueAt: '2027-01-02T10:30' })).toBe(true);
   });
-  it('builds a patch with nulls for empty optionals', () => {
-    expect(patchFromDraft({ title: ' T ', brief: ' ', caption: 'c', campaignId: '' })).toEqual({
+  it('builds a patch with nulls for empty optionals and a UTC due date', () => {
+    expect(
+      patchFromDraft({
+        title: ' T ',
+        brief: ' ',
+        caption: 'c',
+        campaignId: '',
+        ownerMembershipId: 'm1',
+        dueAt: '2027-01-02T10:30',
+      }),
+    ).toEqual({
       title: 'T',
       brief: null,
       caption: 'c',
       campaignId: null,
+      ownerMembershipId: 'm1',
+      dueAt: '2027-01-02T10:30:00.000Z',
     });
+  });
+  it('round-trips the due date as UTC wall time', () => {
+    expect(toDateTimeInput('2027-01-02T10:30:00.000Z')).toBe('2027-01-02T10:30');
+    expect(toDateTimeInput(null)).toBe('');
+    expect(fromDateTimeInput('')).toBeNull();
+    expect(fromDateTimeInput(toDateTimeInput('2027-01-02T10:30:00.000Z'))).toBe(
+      '2027-01-02T10:30:00.000Z',
+    );
+  });
+});
+
+describe('diffSnapshots', () => {
+  const snap = (over: Partial<NonNullable<FrozenVersion['snapshot']>> = {}) =>
+    ({
+      title: 'T',
+      brief: null,
+      caption: 'c',
+      variants: [
+        {
+          socialAccountId: 'a',
+          provider: 'mock',
+          accountName: 'Page',
+          copy: 'hello',
+          media: [{ assetId: 'x', versionNo: 1, fileName: 'a.png' }],
+        },
+      ],
+      ...over,
+    }) as NonNullable<FrozenVersion['snapshot']>;
+
+  it('reports nothing for identical versions', () => {
+    expect(diffSnapshots(snap(), snap())).toEqual([]);
+  });
+  it('reports the text fields, the channel copy and the channel media', () => {
+    const next = snap({
+      caption: 'c2',
+      variants: [
+        {
+          socialAccountId: 'a',
+          provider: 'mock',
+          accountName: 'Page',
+          copy: 'hello again',
+          media: [{ assetId: 'x', versionNo: 2, fileName: 'a.png' }],
+        },
+      ],
+    });
+    const fields = diffSnapshots(snap(), next).map((c) => c.field);
+    expect(fields).toEqual(['caption', 'channel:a:copy', 'channel:a:media']);
+    expect(diffSnapshots(snap(), next)[2]).toMatchObject({
+      accountName: 'Page',
+      before: 'a.png v1',
+      after: 'a.png v2',
+    });
+  });
+  it('reports a change of channels', () => {
+    const next = snap({
+      variants: [
+        { socialAccountId: 'b', provider: 'mock', accountName: 'Other', copy: 'x', media: [] },
+      ],
+    });
+    expect(diffSnapshots(snap(), next).map((c) => c.field)).toEqual(['channels']);
+  });
+});
+
+describe('monthly idea plan', () => {
+  it('validates months and shifts across year ends', () => {
+    expect(validMonth('2027-02')).toBe(true);
+    expect(validMonth('2027-13')).toBe(false);
+    expect(validMonth('27-02')).toBe(false);
+    expect(shiftMonth('2027-12', 1)).toBe('2028-01');
+    expect(shiftMonth('2027-01', -1)).toBe('2026-12');
+  });
+  it('splits a month into four weeks that end on its last day', () => {
+    const cols = weekColumns('2027-02');
+    expect(cols.map((c) => c.id)).toEqual(['w1', 'w2', 'w3', 'w4']);
+    expect(cols[3]).toEqual({ id: 'w4', start: '2027-02-22', end: '2027-02-28' });
+    expect(weekColumns('2028-02')[3]?.end).toBe('2028-02-29');
+  });
+  it('places ideas by their date', () => {
+    expect(ideaColumn(null, '2027-02')).toBe('unscheduled');
+    expect(ideaColumn('2027-02-01', '2027-02')).toBe('w1');
+    expect(ideaColumn('2027-02-14', '2027-02')).toBe('w2');
+    expect(ideaColumn('2027-02-28', '2027-02')).toBe('w4');
+    expect(ideaColumn('2027-03-01', '2027-02')).toBe('other');
+  });
+  it('moves an idea to the first day of a week or back to unscheduled', () => {
+    expect(dateForColumn('w3', '2027-02')).toBe('2027-02-15');
+    expect(dateForColumn('unscheduled', '2027-02')).toBeNull();
   });
 });

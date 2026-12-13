@@ -1113,6 +1113,7 @@ erDiagram
     text status
     uuid owner_membership_id
     date target_date "nullable"
+    text pillar "nullable"
     uuid created_by_membership_id
     int version
     timestamptz created_at

@@ -5,7 +5,17 @@ import { recordChange } from '../organizations/audit.js';
 import { notFound, ORG_ERROR, staleVersion, unprocessable } from '../organizations/errors.js';
 import { ContentAccess } from './content.access.js';
 import { ideaNotOpen } from './content.errors.js';
+import { pageOffset } from './content.schemas.js';
 import type { CreateIdeaBody, IdeaListQuery, UpdateIdeaBody } from './content.schemas.js';
+
+/** A page of a list endpoint. */
+export interface Paged<T> {
+  items: T[];
+  canWrite: boolean;
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export interface IdeaDto {
   id: string;
@@ -16,6 +26,8 @@ export interface IdeaDto {
   status: 'open' | 'converted' | 'discarded';
   ownerMembershipId: string;
   targetDate: string | null;
+  channels: string[];
+  pillar: string | null;
   postId: string | null;
   canWrite: boolean;
   version: number;
@@ -32,12 +44,12 @@ type IdeaRow = {
   status: string;
   ownerMembershipId: string;
   targetDate: Date | null;
+  channels: string[];
+  pillar: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 };
-
-const LIST_LIMIT = 200;
 
 /** Content ideas of a brand's plan (task 3.2): captured, then converted into a post. */
 @Injectable()
@@ -66,6 +78,8 @@ export class IdeasService {
       status: r.status as IdeaDto['status'],
       ownerMembershipId: r.ownerMembershipId,
       targetDate: r.targetDate ? r.targetDate.toISOString().slice(0, 10) : null,
+      channels: r.channels,
+      pillar: r.pillar,
       postId: postOf.get(r.id) ?? null,
       canWrite,
       version: r.version,
@@ -118,26 +132,35 @@ export class IdeasService {
     }
   }
 
-  async list(actor: Actor, q: IdeaListQuery): Promise<{ items: IdeaDto[]; canWrite: boolean }> {
+  async list(actor: Actor, q: IdeaListQuery): Promise<Paged<IdeaDto>> {
     this.access.assertReadPermission(actor);
     return this.access.run(actor, async (tx) => {
       if (q.brandId) await this.access.readableBrand(tx, actor, q.brandId);
       const visible = await this.access.visibleBrandIds(tx, actor);
+      const where = {
+        organizationId: actor.organizationId,
+        ...(q.brandId
+          ? { brandId: q.brandId }
+          : visible === 'all'
+            ? {}
+            : { brandId: { in: visible } }),
+        ...(q.status === 'all' ? {} : { status: q.status }),
+        ...(q.q ? { title: { contains: q.q, mode: 'insensitive' as const } } : {}),
+      };
+      const total = await tx.contentIdea.count({ where });
       const rows = await tx.contentIdea.findMany({
-        where: {
-          organizationId: actor.organizationId,
-          ...(q.brandId
-            ? { brandId: q.brandId }
-            : visible === 'all'
-              ? {}
-              : { brandId: { in: visible } }),
-          ...(q.status === 'all' ? {} : { status: q.status }),
-          ...(q.q ? { title: { contains: q.q, mode: 'insensitive' as const } } : {}),
-        },
+        where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: LIST_LIMIT,
+        skip: pageOffset(q),
+        take: q.pageSize,
       });
-      return { items: await this.toDtos(tx, actor, rows), canWrite: this.access.canWrite(actor) };
+      return {
+        items: await this.toDtos(tx, actor, rows),
+        canWrite: this.access.canWrite(actor),
+        total,
+        page: q.page,
+        pageSize: q.pageSize,
+      };
     });
   }
 
@@ -163,6 +186,8 @@ export class IdeasService {
           description: body.description ?? null,
           ownerMembershipId: body.ownerMembershipId ?? actor.membershipId,
           targetDate: body.targetDate ? new Date(`${body.targetDate}T00:00:00Z`) : null,
+          channels: body.channels ?? [],
+          pillar: body.pillar ?? null,
           createdByMembershipId: actor.membershipId,
         },
       });

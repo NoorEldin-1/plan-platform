@@ -23,7 +23,12 @@ export function useContentActions() {
       if (options.refresh !== false) router.refresh();
       return { ok: true, data: result.data };
     }
-    const text = t(errorKey(result.error.code));
+    // a signed-out session cannot do anything here: go to the sign-in page
+    if (result.error.status === 401) {
+      window.location.assign('/login');
+      return { ok: false, message: t('signedOut') };
+    }
+    const text = t(errorKey(result.error.code, result.error.status));
     toast(text, { tone: 'red', icon: 'alert' });
     if (isStaleCode(result.error.code)) router.refresh();
     return { ok: false, message: text };

@@ -16,7 +16,8 @@ import {
 import { useFormat } from '../../lib/use-format';
 import { usePermissions } from '../../lib/session-context';
 import { FormModal } from '../organization/form-modal';
-import { paginate } from './content-logic';
+import { PAGE_SIZE } from './content-logic';
+import { Pager } from './pager';
 import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
@@ -50,11 +51,13 @@ export interface ContentFilters {
 
 export function ContentListView({
   posts,
+  total,
   brands,
   campaigns,
   filters,
 }: {
   posts: PostSummary[];
+  total: number;
   brands: BrandRef[];
   campaigns: CampaignRef[];
   filters: ContentFilters;
@@ -68,7 +71,6 @@ export function ContentListView({
   const f = useFormat();
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState(filters.q);
-  const view = paginate(posts, filters.page);
   const brandName = (id: string) => brands.find((b) => b.id === id)?.name ?? '';
   const visibleCampaigns = filters.brandId
     ? campaigns.filter((c) => c.brandId === filters.brandId)
@@ -142,12 +144,12 @@ export function ContentListView({
         ) : null}
       </div>
 
-      {posts.length === 0 ? (
+      {total === 0 ? (
         <EmptyState icon="megaphone" title={t('emptyTitle')} description={t('emptyText')} />
       ) : (
         <>
           <div className="col" style={{ gap: 12 }} role="list" aria-label={t('listLabel')}>
-            {view.rows.map((p) => (
+            {posts.map((p) => (
               <Card key={p.id} role="listitem" data-testid="post-card">
                 <div className="row wrap" style={{ justifyContent: 'space-between' }}>
                   <h3 className="h3" style={{ margin: 0 }}>
@@ -163,21 +165,12 @@ export function ContentListView({
               </Card>
             ))}
           </div>
-          <nav className="row mt" aria-label={t('pagination')} style={{ justifyContent: 'center' }}>
-            <Button size="sm" disabled={view.page <= 1} onClick={() => go({ page: view.page - 1 })}>
-              {tc('previous')}
-            </Button>
-            <span className="muted" aria-live="polite">
-              {t('pageOf', { page: f.num(view.page), pages: f.num(view.pages) })}
-            </span>
-            <Button
-              size="sm"
-              disabled={view.page >= view.pages}
-              onClick={() => go({ page: view.page + 1 })}
-            >
-              {tc('next')}
-            </Button>
-          </nav>
+          <Pager
+            page={filters.page}
+            total={total}
+            size={PAGE_SIZE}
+            onPage={(page) => go({ page })}
+          />
         </>
       )}
 

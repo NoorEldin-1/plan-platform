@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
 import { OrgApiError } from '../../../../lib/api/org';
@@ -6,6 +7,7 @@ import { getContentApi } from '../../../../lib/api/content.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
 import { ContentListView } from '../../../../components/studio-content/content-list-view';
+import { PAGE_SIZE } from '../../../../components/studio-content/content-logic';
 import { CONTENT_STATUSES, type ContentStatus } from '../../../../lib/api/content';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -47,6 +49,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
     const [posts, brands, campaigns] = await Promise.all([
       api.listPosts({
         status,
+        page,
+        pageSize: PAGE_SIZE,
         ...(brandId ? { brandId } : {}),
         ...(campaignId ? { campaignId } : {}),
         ...(q ? { q } : {}),
@@ -59,6 +63,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
         {head}
         <ContentListView
           posts={posts.items}
+          total={posts.total}
           brands={brands}
           campaigns={campaigns}
           filters={{ brandId, campaignId, status, q, page }}
@@ -66,6 +71,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
       </>
     );
   } catch (e) {
+    if (e instanceof OrgApiError && e.status === 401) redirect('/login');
     return (
       <>
         {head}

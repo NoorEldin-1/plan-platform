@@ -3429,7 +3429,21 @@
       "kindMismatch": "This asset holds a different kind of file.",
       "forbidden": "You do not have permission to do that.",
       "notFound": "This item no longer exists.",
-      "validation": "Some fields are not valid. Check the values and try again."
+      "validation": "Some fields are not valid. Check the values and try again.",
+      "versionMismatch": "The approval no longer matches this version of the post. It was reloaded; check it and try again.",
+      "notInReview": "The post is no longer in review. It was reloaded.",
+      "notSubmitter": "Only the member who submitted this version can send it for approval.",
+      "approverInvalid": "Some approvers cannot be used. Ask an administrator to check the brand approval route.",
+      "templateInvalid": "The approval route of this brand is not valid. Ask an administrator to fix it.",
+      "typeMismatch": "That file type cannot be used here.",
+      "mediaNotReadyError": "A media file is still being scanned or was rejected, so it cannot be used.",
+      "mediaTypeNotAllowed": "A media file is not accepted by one of the channels.",
+      "mediaTooLarge": "A media file is too large for one of the channels.",
+      "targetSelection": "The grant covers more than one Page, location or board. Connect again with exactly one.",
+      "signedOut": "Your session ended. Sign in again.",
+      "referenceInvalid": "A selected brand, campaign or person is not available.",
+      "rateLimited": "Too many requests. Wait a moment and try again.",
+      "unavailable": "The service is unavailable right now. Try again in a moment."
     },
     "status": {
       "draft": "Draft",
@@ -3466,7 +3480,40 @@
       "reopenedToast": "Idea reopened",
       "openPost": "Open post",
       "createdToast": "Idea created",
-      "savedToast": "Idea saved"
+      "savedToast": "Idea saved",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "summary": "{count} ideas · {converted} converted",
+      "elsewhere": "{count} in other months",
+      "unscheduled": "Unscheduled",
+      "otherMonth": "Another month",
+      "week": {
+        "w1": "Week 1 (1-7)",
+        "w2": "Week 2 (8-14)",
+        "w3": "Week 3 (15-21)",
+        "w4": "Week 4 (22-end)"
+      },
+      "moveTo": "Move \"{title}\" to",
+      "movedToast": "Idea moved",
+      "quickAdd": "Quick add an idea",
+      "quickAddPlaceholder": "Quick add an idea: type and press Enter",
+      "add": "Add",
+      "pillar": "Content pillar",
+      "pillarHint": "The theme this idea belongs to, such as Story or Education.",
+      "channels": "Channels",
+      "show": "Show",
+      "hide": "Hide",
+      "channel": {
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "linkedin": "LinkedIn",
+        "tiktok": "TikTok",
+        "x": "X",
+        "youtube": "YouTube",
+        "threads": "Threads",
+        "pinterest": "Pinterest",
+        "google_business": "Google Business"
+      }
     },
     "media": {
       "title": "Media library",
@@ -3586,7 +3633,53 @@
       "attached": "Attached",
       "submittedToast": "Submitted for approval",
       "resubmittedToast": "Resubmitted for approval",
-      "withdrawnToast": "Post sent back to production"
+      "withdrawnToast": "Post sent back to production",
+      "loading": "Loading",
+      "owner": "Owner",
+      "currentOwner": "Current owner",
+      "dueAt": "Due",
+      "dueAtHint": "Date and time in UTC.",
+      "conflict": {
+        "text": "This post was changed somewhere else while you were editing. Your edits are still here and were not applied.",
+        "keep": "Keep my edits",
+        "discard": "Discard mine and reload"
+      },
+      "dropChannel": {
+        "title": "Remove {name}?",
+        "text": "This channel has its own copy or media. Removing it deletes that work.",
+        "confirm": "Remove channel"
+      },
+      "variantMedia": "Media",
+      "mediaSame": "Same as the post",
+      "mediaOwn": "Own media",
+      "useOwnMedia": "Use own media",
+      "usePostMedia": "Use post media",
+      "preview": {
+        "title": "Preview",
+        "empty": "Nothing to publish yet.",
+        "count": "{count} of {max} characters",
+        "countNoLimit": "{count} characters",
+        "media": "{count, plural, one {# media file} other {# media files}}"
+      },
+      "viewVersion": "View",
+      "compareVersion": "Compare with previous",
+      "versionDialog": "Version {no}",
+      "compareDialog": "Version {no}: changes",
+      "versionLoadFailed": "The version could not be loaded.",
+      "frozenAt": "Frozen {date}",
+      "diff": {
+        "title": "Title",
+        "brief": "Brief",
+        "caption": "Caption",
+        "channels": "Channels",
+        "copy": "Channel copy",
+        "media": "Channel media",
+        "none": "Nothing changed between these versions.",
+        "empty": "(empty)"
+      },
+      "chooseVersion": "Versions",
+      "hideVersions": "Hide versions",
+      "attachVersion": "Attach version {no}"
     },
     "approval": {
       "title": "Approval",
@@ -3616,7 +3709,15 @@
       "progress": "{done} of {total} steps done",
       "requestHidden": "The approval details are visible to the approvers and the submitter.",
       "history": "History",
-      "forVersion": "Version {no}"
+      "forVersion": "Version {no}",
+      "unknownMember": "A member",
+      "approverStatus": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "changes_requested": "Requested changes",
+        "skipped": "Skipped"
+      }
     },
     "issues": {
       "NO_TARGETS": "Choose at least one channel.",

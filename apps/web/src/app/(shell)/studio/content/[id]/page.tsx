@@ -5,7 +5,7 @@ import { OrgApiError } from '../../../../../lib/api/org';
 import { getContentApi } from '../../../../../lib/api/content.server';
 import { hasPermission } from '../../../../../lib/permissions';
 import { getSession } from '../../../../../lib/session';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { PostEditor } from '../../../../../components/studio-content/post-editor';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,12 +34,14 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   try {
     const api = await getContentApi();
     const post = await api.getPost(id);
-    const [brands, campaigns, accounts, versions, approvals] = await Promise.all([
+    const [brands, campaigns, accounts, versions, approvals, members, limits] = await Promise.all([
       api.listBrands(),
       api.listCampaigns(post.brandId),
       api.listAccounts(post.brandId),
       api.listVersions(id),
       api.listPostApprovals(id),
+      api.listMembers(),
+      api.listProviderLimits().catch(() => []),
     ]);
     // the newest request carries the steps and approvers; a caller who may not see it just gets no panel
     const request = approvals[0]
@@ -58,11 +60,14 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           versions={versions}
           approvals={approvals}
           request={request}
+          members={members}
+          limits={limits}
           brandName={brands.find((b) => b.id === post.brandId)?.name ?? ''}
         />
       </>
     );
   } catch (e) {
+    if (e instanceof OrgApiError && e.status === 401) redirect('/login');
     if (e instanceof OrgApiError && e.status === 404) notFound();
     return (
       <>

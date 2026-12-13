@@ -365,6 +365,58 @@ describe('connect (OAuth with PKCE and state)', () => {
   });
 });
 
+describe('target selection (3.7c)', () => {
+  it('a grant that covers several targets is refused at connect with its own code, and no account is created', async () => {
+    const before = (await owner().get<{ items: SocialAccountDto[] }>('social/accounts')).body.items
+      .length;
+    const start = await owner().post<Started>('social/accounts/connect', {
+      provider: 'mock',
+      loginHint: `multi-${hint()}`,
+    });
+    const res = await owner().post(
+      'social/accounts/callback',
+      await consent(start.body.authorizationUrl),
+    );
+    await expectErr(res, 422, 'SOCIAL_TARGET_SELECTION_REQUIRED');
+    const after = (await owner().get<{ items: SocialAccountDto[] }>('social/accounts')).body.items
+      .length;
+    expect(after).toBe(before);
+  });
+
+  it('flags an account whose newest publish attempt needs a target selection, only in its own organization', async () => {
+    const acct = await connectMock();
+    expect(acct.targetSelectionRequired).toBe(false);
+    const insert = (key: string, code: string | null, age: string) =>
+      sql(
+        (tx) =>
+          tx.$executeRaw`INSERT INTO social_publish_attempts (organization_id, social_account_id, idempotency_key, payload_hash, status, last_error_code, updated_at)
+        VALUES (${A()}::uuid, ${acct.id}::uuid, ${key}, 'x', 'failed', ${code}, now() - ${age}::interval)`,
+      );
+    await insert('ts-old', 'target_selection_required', '2 hours');
+    const flagged = await owner().get<SocialAccountDto>(`social/accounts/${acct.id}`);
+    expect(flagged.body.targetSelectionRequired).toBe(true);
+    const listed = await owner().get<{ items: SocialAccountDto[] }>('social/accounts');
+    expect(listed.body.items.find((a) => a.id === acct.id)?.targetSelectionRequired).toBe(true);
+
+    // a newer attempt with another outcome clears the flag
+    await insert('ts-new', null, '1 hour');
+    expect(
+      (await owner().get<SocialAccountDto>(`social/accounts/${acct.id}`)).body
+        .targetSelectionRequired,
+    ).toBe(false);
+
+    // another organization neither sees the account nor its attempts
+    const bOwner = h.api.as(h.fx.orgB.users.owner, B());
+    expect((await bOwner.get(`social/accounts/${acct.id}`)).status).toBe(404);
+    const bList = await bOwner.get<{ items: SocialAccountDto[] }>('social/accounts');
+    expect(bList.body.items.map((a) => a.id)).not.toContain(acct.id);
+  });
+
+  it('members without social.read cannot read the flag', async () => {
+    expectForbidden(await as('employee').get('social/accounts'));
+  });
+});
+
 describe('tenant isolation', () => {
   it('another organization cannot see, change or disconnect an account, and may connect the same provider account', async () => {
     const loginHint = hint();

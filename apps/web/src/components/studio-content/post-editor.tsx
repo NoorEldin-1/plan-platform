@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '@plan/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Badge, Button, Card, Field, Input, Modal, Select, Textarea, useConfirm } from '@plan/ui';
 import {
-  listAssetsAction,
+  getVersionAction,
   submitPostAction,
   updatePostAction,
   validatePostAction,
@@ -14,31 +14,36 @@ import {
 import type { ApprovalRequest } from '../../lib/api/approvals';
 import type {
   AccountRef,
-  Asset,
   CampaignRef,
   ContentVersion,
+  FrozenVersion,
+  MemberRef,
   PostApproval,
   PostDetail,
+  ProviderLimits,
   ValidationIssue,
-  Variant,
 } from '../../lib/api/content';
 import { usePermissions } from '../../lib/session-context';
 import { useFormat } from '../../lib/use-format';
 import {
-  canSubmit,
-  canWithdraw,
+  diffSnapshots,
+  draftOf,
   isDirty,
   isReadOnly,
   isResubmit,
   issuesFor,
   mediaInputs,
-  needsTargetSelection,
   patchFromDraft,
+  sameDraft,
   setVariantCopy,
+  setVariantMedia,
   toggleTarget,
+  variantHasData,
   variantInputs,
+  type Draft,
 } from './content-logic';
 import { StatusBadge } from './content-list-view';
+import { ApprovalPanel, MediaPicker, TargetPicker, VariantCard } from './post-editor-parts';
 import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
@@ -51,7 +56,12 @@ export interface PostEditorProps {
   /** The newest approval request of the post (null when none or not visible). */
   request: ApprovalRequest | null;
   brandName: string;
+  /** Active members for the owner picker (empty when the caller may not list members). */
+  members: MemberRef[];
+  limits: ProviderLimits[];
 }
+
+type MediaTarget = { kind: 'post' } | { kind: 'variant'; accountId: string };
 
 export function PostEditor({
   post,
@@ -61,35 +71,38 @@ export function PostEditor({
   approvals,
   request,
   brandName,
+  members,
+  limits,
 }: PostEditorProps) {
   const t = useTranslations('studioContent.editor');
   const tc = useTranslations('studioContent.common');
-  const ts = useTranslations('studioContent.status');
   const { exec } = useContentActions();
   const { can } = usePermissions();
   const router = useRouter();
+  const confirm = useConfirm();
   const readOnly = isReadOnly(post) || !can('content.create');
-  const [draft, setDraft] = useState({
-    title: post.title,
-    brief: post.brief ?? '',
-    caption: post.caption,
-    campaignId: post.campaignId ?? '',
-  });
+  const [draft, setDraft] = useState<Draft>(() => draftOf(post));
+  const baseline = useRef<Draft>(draftOf(post));
+  const [conflict, setConflict] = useState(false);
   const [note, setNote] = useState('');
   const [issues, setIssues] = useState<ValidationIssue[] | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [pickFor, setPickFor] = useState<MediaTarget | null>(null);
+  const [viewing, setViewing] = useState<{ version: ContentVersion; compare: boolean } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
-  // a refresh after an action (or a stale conflict) delivers a newer post: show it
+  // A newer post arrived (an action, or a conflict): never overwrite what the user is typing.
   useEffect(() => {
-    setDraft({
-      title: post.title,
-      brief: post.brief ?? '',
-      caption: post.caption,
-      campaignId: post.campaignId ?? '',
-    });
+    const next = draftOf(post);
+    if (sameDraft(baseline.current, next)) return;
+    if (sameDraft(draft, baseline.current)) setDraft(next);
+    else setConflict(true);
+    baseline.current = next;
     setIssues(null);
-  }, [post.version, post.title, post.brief, post.caption, post.campaignId]);
+    // only a new post version is a reason to compare; typing must not re-run this
+  }, [post.version]);
 
   const dirty = isDirty(post, draft);
   const patch = (body: Parameters<typeof updatePostAction>[2], toast: string) =>
@@ -97,13 +110,31 @@ export function PostEditor({
   const variants = variantInputs(post.variants);
   const shownIssues = issues ?? post.issues;
 
-  async function run<T>(fn: () => Promise<T>): Promise<T> {
+  /** One write at a time: a second click before the refresh landed would send a stale version. */
+  async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    if (busyRef.current) return undefined;
+    busyRef.current = true;
     setBusy(true);
     try {
       return await fn();
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
+  }
+
+  async function toggle(accountId: string) {
+    const existing = post.variants.find((v) => v.socialAccountId === accountId);
+    if (existing && variantHasData(existing)) {
+      const ok = await confirm({
+        title: t('dropChannel.title', { name: existing.accountName }),
+        text: t('dropChannel.text'),
+        confirmLabel: t('dropChannel.confirm'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    await run(() => patch({ variants: toggleTarget(variants, accountId) }, t('targetsSavedToast')));
   }
 
   const reasonKey = !can('content.create')
@@ -115,6 +146,15 @@ export function PostEditor({
         : isReadOnly(post)
           ? 'locked'
           : null;
+
+  const variantMediaIds = (accountId: string): string[] =>
+    post.variants
+      .find((v) => v.socialAccountId === accountId)
+      ?.effectiveMedia.map((m) => m.assetVersionId) ?? [];
+  const attachedIds =
+    pickFor?.kind === 'variant'
+      ? variantMediaIds(pickFor.accountId)
+      : post.media.map((m) => m.assetVersionId);
 
   return (
     <>
@@ -136,6 +176,25 @@ export function PostEditor({
       {post.status === 'changes_requested' ? (
         <div className="banner warn mb" role="status">
           {t('changesRequested')}
+        </div>
+      ) : null}
+      {conflict ? (
+        <div className="banner warn mb" role="alert" data-testid="conflict-banner">
+          <p>{t('conflict.text')}</p>
+          <div className="row wrap">
+            <Button size="sm" variant="dark" onClick={() => setConflict(false)}>
+              {t('conflict.keep')}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setDraft(draftOf(post));
+                setConflict(false);
+              }}
+            >
+              {t('conflict.discard')}
+            </Button>
+          </div>
         </div>
       ) : null}
 
@@ -181,12 +240,40 @@ export function PostEditor({
                   ]}
                 />
               </Field>
+              {members.length > 0 ? (
+                <Field label={t('owner')}>
+                  <Select
+                    value={draft.ownerMembershipId}
+                    disabled={readOnly}
+                    onChange={(v) => setDraft({ ...draft, ownerMembershipId: v })}
+                    options={[
+                      ...(members.some((m) => m.id === draft.ownerMembershipId)
+                        ? []
+                        : [{ value: draft.ownerMembershipId, label: t('currentOwner') }]),
+                      ...members.map((m) => ({ value: m.id, label: m.displayName })),
+                    ]}
+                  />
+                </Field>
+              ) : null}
+              <Field label={t('dueAt')} hint={t('dueAtHint')}>
+                <Input
+                  type="datetime-local"
+                  value={draft.dueAt}
+                  readOnly={readOnly}
+                  onChange={(e) => setDraft({ ...draft, dueAt: e.target.value })}
+                />
+              </Field>
               {!readOnly ? (
                 <div>
                   <Button
                     variant="dark"
                     disabled={!dirty || draft.title.trim() === '' || busy}
-                    onClick={() => void run(() => patch(patchFromDraft(draft), t('savedToast')))}
+                    onClick={() =>
+                      void run(async () => {
+                        const r = await patch(patchFromDraft(draft), t('savedToast'));
+                        if (r.ok) setConflict(false);
+                      })
+                    }
                   >
                     {tc('save')}
                   </Button>
@@ -199,7 +286,12 @@ export function PostEditor({
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 className="h3">{t('mediaTitle')}</h2>
               {!readOnly ? (
-                <Button size="sm" icon="plus" onClick={() => setPicking(true)}>
+                <Button
+                  size="sm"
+                  icon="plus"
+                  disabled={busy}
+                  onClick={() => setPickFor({ kind: 'post' })}
+                >
                   {t('attachMedia')}
                 </Button>
               ) : null}
@@ -219,7 +311,10 @@ export function PostEditor({
                     style={{ justifyContent: 'space-between' }}
                   >
                     <span>
-                      {m.assetName} <span className="muted">· {m.fileName}</span>{' '}
+                      {m.assetName}{' '}
+                      <span className="muted">
+                        · {t('versionNo', { no: m.versionNo })} · {m.fileName}
+                      </span>{' '}
                       <Badge tone={m.usable ? 'green' : 'amber'}>
                         {m.usable ? t('mediaReady') : t('mediaNotReady')}
                       </Badge>
@@ -227,6 +322,7 @@ export function PostEditor({
                     {!readOnly ? (
                       <Button
                         size="sm"
+                        disabled={busy}
                         onClick={() =>
                           void run(() =>
                             patch(
@@ -256,11 +352,8 @@ export function PostEditor({
               accounts={accounts}
               selected={variants.map((v) => v.socialAccountId)}
               readOnly={readOnly}
-              onToggle={(accountId) =>
-                void run(() =>
-                  patch({ variants: toggleTarget(variants, accountId) }, t('targetsSavedToast')),
-                )
-              }
+              busy={busy}
+              onToggle={(accountId) => void toggle(accountId)}
             />
             <div className="col" style={{ gap: 12, marginTop: 12 }} data-testid="variants">
               {post.variants.map((v) => (
@@ -268,7 +361,11 @@ export function PostEditor({
                   key={v.id}
                   variant={v}
                   readOnly={readOnly}
+                  busy={busy}
                   issues={issuesFor(shownIssues, v.socialAccountId)}
+                  limit={limits.find(
+                    (l) => l.provider === v.provider && l.accountType === v.accountType,
+                  )}
                   onSaveCopy={(copy) =>
                     run(() =>
                       patch(
@@ -277,6 +374,37 @@ export function PostEditor({
                       ),
                     )
                   }
+                  onMediaMode={(own) =>
+                    void run(() =>
+                      patch(
+                        {
+                          variants: setVariantMedia(
+                            variants,
+                            v.socialAccountId,
+                            own ? mediaInputs(v.effectiveMedia) : null,
+                          ),
+                        },
+                        t('variantSavedToast'),
+                      ),
+                    )
+                  }
+                  onRemoveMedia={(assetVersionId) =>
+                    void run(() =>
+                      patch(
+                        {
+                          variants: setVariantMedia(
+                            variants,
+                            v.socialAccountId,
+                            mediaInputs(v.effectiveMedia).filter(
+                              (m) => m.assetVersionId !== assetVersionId,
+                            ),
+                          ),
+                        },
+                        t('mediaRemovedToast'),
+                      ),
+                    )
+                  }
+                  onAttach={() => setPickFor({ kind: 'variant', accountId: v.socialAccountId })}
                 />
               ))}
             </div>
@@ -335,48 +463,198 @@ export function PostEditor({
                 style={{ gap: 6, listStyle: 'none', padding: 0 }}
                 data-testid="post-versions"
               >
-                {versions.map((v) => (
-                  <VersionRow key={v.id} v={v} />
+                {versions.map((v, n) => (
+                  <VersionRow
+                    key={v.id}
+                    v={v}
+                    hasPrevious={n < versions.length - 1}
+                    onView={(compare) => setViewing({ version: v, compare })}
+                  />
                 ))}
               </ul>
             )}
           </Card>
-          <span className="sr-only">{ts(post.status)}</span>
         </div>
       </div>
 
-      {picking ? (
+      {pickFor ? (
         <MediaPicker
           brandId={post.brandId}
-          attached={post.media.map((m) => m.assetVersionId)}
-          onClose={() => setPicking(false)}
+          attached={attachedIds}
+          onClose={() => setPickFor(null)}
           onPick={(assetVersionId) =>
-            patch(
-              { media: [...mediaInputs(post.media), { assetVersionId }] },
-              t('mediaAttachedToast'),
-            )
+            pickFor.kind === 'variant'
+              ? patch(
+                  {
+                    variants: setVariantMedia(variants, pickFor.accountId, [
+                      ...variantMediaIds(pickFor.accountId).map((id) => ({ assetVersionId: id })),
+                      { assetVersionId },
+                    ]),
+                  },
+                  t('mediaAttachedToast'),
+                )
+              : patch(
+                  { media: [...mediaInputs(post.media), { assetVersionId }] },
+                  t('mediaAttachedToast'),
+                )
           }
+        />
+      ) : null}
+      {viewing ? (
+        <VersionDialog
+          postId={post.id}
+          version={viewing.version}
+          previous={
+            viewing.compare
+              ? (versions[versions.findIndex((x) => x.id === viewing.version.id) + 1] ?? null)
+              : null
+          }
+          onClose={() => setViewing(null)}
         />
       ) : null}
     </>
   );
 }
 
-function VersionRow({ v }: { v: ContentVersion }) {
+function VersionRow({
+  v,
+  hasPrevious,
+  onView,
+}: {
+  v: ContentVersion;
+  hasPrevious: boolean;
+  onView: (compare: boolean) => void;
+}) {
   const t = useTranslations('studioContent.editor');
   const f = useFormat();
   return (
-    <li className="row wrap" style={{ justifyContent: 'space-between' }}>
+    <li className="row wrap" style={{ justifyContent: 'space-between' }} data-testid="version-row">
       <span>
         <b className="num">{t('versionNo', { no: f.num(v.versionNo) })}</b>{' '}
         <span className="muted">
-          · {t('revision', { n: v.revision })} · {f.dateLong(v.createdAt)}
+          · {t('revision', { n: v.revision })} · {f.dateLong(v.createdAt)} ·{' '}
+          {v.contentHash.slice(0, 8)}
         </span>
       </span>
-      <Badge tone={v.current ? 'green' : 'gray'}>
-        {v.current ? t('current') : t('superseded')}
-      </Badge>
+      <span className="row">
+        <Badge tone={v.current ? 'green' : 'gray'}>
+          {v.current ? t('current') : t('superseded')}
+        </Badge>
+        <Button size="sm" onClick={() => onView(false)}>
+          {t('viewVersion')}
+        </Button>
+        {hasPrevious ? (
+          <Button size="sm" onClick={() => onView(true)}>
+            {t('compareVersion')}
+          </Button>
+        ) : null}
+      </span>
     </li>
+  );
+}
+
+/** What was frozen in a version, and (when asked) what changed since the version before it. */
+function VersionDialog({
+  postId,
+  version,
+  previous,
+  onClose,
+}: {
+  postId: string;
+  version: ContentVersion;
+  previous: ContentVersion | null;
+  onClose: () => void;
+}) {
+  const t = useTranslations('studioContent.editor');
+  const f = useFormat();
+  const [now, setNow] = useState<FrozenVersion | null>(null);
+  const [before, setBefore] = useState<FrozenVersion | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      const a = await getVersionAction(postId, version.id);
+      const b = previous ? await getVersionAction(postId, previous.id) : null;
+      if (!a.ok || (b && !b.ok)) return setFailed(true);
+      setNow(a.data);
+      setBefore(b?.ok ? b.data : null);
+    })();
+  }, [postId, version.id, previous]);
+  const changes =
+    previous && now?.snapshot && before?.snapshot
+      ? diffSnapshots(before.snapshot, now.snapshot)
+      : null;
+  const label = (field: string): string =>
+    field.startsWith('channel:')
+      ? t(`diff.${field.endsWith(':media') ? 'media' : 'copy'}`)
+      : t(`diff.${field}`);
+  return (
+    <Modal
+      open
+      title={t(previous ? 'compareDialog' : 'versionDialog', { no: f.num(version.versionNo) })}
+      onClose={onClose}
+      width="640px"
+    >
+      {failed ? (
+        <div className="banner danger" role="alert">
+          {t('versionLoadFailed')}
+        </div>
+      ) : !now?.snapshot ? (
+        <p className="muted">{t('loading')}</p>
+      ) : (
+        <div className="col" style={{ gap: 12 }} data-testid="version-detail">
+          <p className="muted">
+            {t('frozenAt', { date: f.dateLong(now.createdAt) })} ·{' '}
+            {t('revision', { n: now.revision })} ·{' '}
+            <span className="num">{now.contentHash.slice(0, 12)}</span>
+          </p>
+          {changes ? (
+            changes.length === 0 ? (
+              <p>{t('diff.none')}</p>
+            ) : (
+              <ul
+                className="col"
+                style={{ gap: 8, listStyle: 'none', padding: 0 }}
+                data-testid="version-diff"
+              >
+                {changes.map((c) => (
+                  <li key={c.field}>
+                    <b>
+                      {label(c.field)}
+                      {c.accountName ? ` · ${c.accountName}` : ''}
+                    </b>
+                    <div className="muted" dir="auto">
+                      − {c.before || t('diff.empty')}
+                    </div>
+                    <div dir="auto">+ {c.after || t('diff.empty')}</div>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <>
+              <h3 className="h3" dir="auto">
+                {now.snapshot.title}
+              </h3>
+              {now.snapshot.brief ? <p dir="auto">{now.snapshot.brief}</p> : null}
+              <p dir="auto">{now.snapshot.caption}</p>
+              <ul className="col" style={{ gap: 8, listStyle: 'none', padding: 0 }}>
+                {now.snapshot.variants.map((v) => (
+                  <li key={v.socialAccountId}>
+                    <b>{v.accountName}</b> <Badge>{v.provider}</Badge>
+                    <div dir="auto">{v.copy}</div>
+                    {v.media.length > 0 ? (
+                      <div className="muted">
+                        {v.media.map((m) => `${m.fileName} (v${m.versionNo})`).join(', ')}
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -398,316 +676,3 @@ function IssueList({ issues, empty }: { issues: ValidationIssue[]; empty: boolea
     </ul>
   );
 }
-
-/** Choose the accounts this post goes to. Accounts that cannot be targeted say why instead of failing later. */
-function TargetPicker({
-  accounts,
-  selected,
-  readOnly,
-  onToggle,
-}: {
-  accounts: AccountRef[];
-  selected: string[];
-  readOnly: boolean;
-  onToggle: (accountId: string) => void;
-}) {
-  const t = useTranslations('studioContent.editor');
-  if (accounts.length === 0) return <p className="muted">{t('noAccounts')}</p>;
-  return (
-    <ul
-      className="col"
-      style={{ gap: 8, listStyle: 'none', padding: 0 }}
-      aria-label={t('targetPicker')}
-      data-testid="target-picker"
-    >
-      {accounts.map((a) => {
-        const checked = selected.includes(a.id);
-        const needsSelection = needsTargetSelection(a);
-        const blocked = a.status !== 'connected' || needsSelection;
-        const inputId = `target-${a.id}`;
-        return (
-          <li key={a.id} className="row wrap" data-testid="target-option">
-            <input
-              id={inputId}
-              type="checkbox"
-              checked={checked}
-              disabled={readOnly || (blocked && !checked)}
-              onChange={() => onToggle(a.id)}
-            />
-            <label htmlFor={inputId}>
-              {a.displayName} <span className="muted">· {a.provider}</span>
-            </label>
-            {a.testMode ? <Badge tone="amber">{t('testMode')}</Badge> : null}
-            {a.status !== 'connected' ? (
-              <Badge tone="red">{t(`accountStatus.${a.status}`)}</Badge>
-            ) : null}
-            {needsSelection ? (
-              <span className="error-text" role="note" data-testid="target-selection-required">
-                {t('targetSelectionRequired')}
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function VariantCard({
-  variant,
-  readOnly,
-  issues,
-  onSaveCopy,
-}: {
-  variant: Variant;
-  readOnly: boolean;
-  issues: ValidationIssue[];
-  onSaveCopy: (copy: string) => Promise<unknown>;
-}) {
-  const t = useTranslations('studioContent.editor');
-  const ti = useTranslations('studioContent.issues');
-  const [copy, setCopy] = useState(variant.copy ?? '');
-  useEffect(() => setCopy(variant.copy ?? ''), [variant.copy]);
-  return (
-    <div className="card" data-testid="variant-card">
-      <div className="row wrap" style={{ justifyContent: 'space-between' }}>
-        <b>{variant.accountName}</b>
-        <span className="row">
-          <Badge>{variant.provider}</Badge>
-          {variant.testMode ? <Badge tone="amber">{t('testMode')}</Badge> : null}
-        </span>
-      </div>
-      <Field label={t('variantCopy')} hint={t('variantCopyHint')}>
-        <Textarea
-          value={copy}
-          rows={3}
-          maxLength={10000}
-          readOnly={readOnly}
-          placeholder={variant.effectiveCopy}
-          onChange={(e) => setCopy(e.target.value)}
-        />
-      </Field>
-      {!readOnly ? (
-        <Button
-          size="sm"
-          disabled={copy === (variant.copy ?? '')}
-          onClick={() => void onSaveCopy(copy)}
-        >
-          {t('saveVariant')}
-        </Button>
-      ) : null}
-      {issues.length > 0 ? (
-        <ul style={{ listStyle: 'none', padding: 0 }} data-testid="variant-issues">
-          {issues.map((i, n) => (
-            <li key={`${i.code}${n}`} className={i.severity === 'error' ? 'error-text' : 'muted'}>
-              {ti.has(i.code) ? ti(i.code) : i.code}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-function MediaPicker({
-  brandId,
-  attached,
-  onClose,
-  onPick,
-}: {
-  brandId: string;
-  attached: string[];
-  onClose: () => void;
-  onPick: (assetVersionId: string) => Promise<{ ok: boolean }>;
-}) {
-  const t = useTranslations('studioContent.editor');
-  const tm = useTranslations('studioContent.media');
-  const [assets, setAssets] = useState<Asset[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    void listAssetsAction(brandId).then((r) => {
-      if (r.ok) setAssets(r.data);
-      else setFailed(true);
-    });
-  }, [brandId]);
-  return (
-    <Modal open title={t('attachMedia')} onClose={onClose} width="520px">
-      {failed ? (
-        <div className="banner danger" role="alert">
-          {tm('loadFailed')}
-        </div>
-      ) : assets === null ? (
-        <p className="muted">{tm('loading')}</p>
-      ) : assets.length === 0 ? (
-        <p className="muted">{t('noAssets')}</p>
-      ) : (
-        <ul
-          className="col"
-          style={{ gap: 8, listStyle: 'none', padding: 0 }}
-          data-testid="media-picker"
-        >
-          {assets.map((a) => {
-            const v = a.latestVersion;
-            const usable = v?.file.usable === true;
-            const done = v ? attached.includes(v.id) : false;
-            return (
-              <li key={a.id} className="row wrap" style={{ justifyContent: 'space-between' }}>
-                <span>
-                  {a.name} <span className="muted">· {v ? v.file.fileName : tm('noVersions')}</span>{' '}
-                  {v ? (
-                    <Badge tone={usable ? 'green' : 'amber'}>
-                      {tm(`fileState.${v.file.status}`)}
-                    </Badge>
-                  ) : null}
-                </span>
-                <Button
-                  size="sm"
-                  disabled={!usable || done}
-                  onClick={async () => {
-                    if (!v) return;
-                    const r = await onPick(v.id);
-                    if (r.ok) onClose();
-                  }}
-                >
-                  {done ? t('attached') : t('attach')}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Modal>
-  );
-}
-
-function ApprovalPanel({
-  post,
-  approvals,
-  request,
-  note,
-  setNote,
-  dirty,
-  busy,
-  onSubmit,
-  onWithdraw,
-}: {
-  post: PostDetail;
-  approvals: PostApproval[];
-  request: ApprovalRequest | null;
-  note: string;
-  setNote: (v: string) => void;
-  dirty: boolean;
-  busy: boolean;
-  onSubmit: () => void;
-  onWithdraw: () => void;
-}) {
-  const t = useTranslations('studioContent.approval');
-  const f = useFormat();
-  const { can } = usePermissions();
-  const write = can('content.create');
-  const submitting = canSubmit(post) && write;
-  const label = (key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
-  return (
-    <Card data-testid="approval-panel">
-      <h2 className="h3">{t('title')}</h2>
-      {submitting ? (
-        <div className="col" style={{ gap: 10 }}>
-          <Field label={t('note')}>
-            <Input value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          {dirty ? <p className="muted">{t('saveFirst')}</p> : null}
-          <div>
-            <Button variant="dark" disabled={dirty || busy} onClick={onSubmit}>
-              {isResubmit(post) ? t('resubmit') : t('submit')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {canWithdraw(post) ? (
-        <div style={{ marginTop: 8 }}>
-          <Button disabled={busy} onClick={onWithdraw}>
-            {post.status === 'approved' ? t('reopen') : t('withdraw')}
-          </Button>
-        </div>
-      ) : null}
-
-      {request ? (
-        <div data-testid="approval-request" style={{ marginTop: 12 }}>
-          <div className="row wrap">
-            <b>{t('request')}</b>
-            <Badge tone={requestTone(request.status)}>
-              {label(`requestStatus.${request.status}`, request.status)}
-            </Badge>
-            <span className="muted">
-              {t('progress', {
-                done: f.num(request.progress.completed),
-                total: f.num(request.progress.total),
-              })}
-            </span>
-          </div>
-          <ol
-            className="col"
-            style={{ gap: 8, paddingInlineStart: 18 }}
-            data-testid="approval-steps"
-          >
-            {request.steps.map((s) => (
-              <li key={s.id}>
-                <b>{s.name}</b> <Badge>{label(`stepStatus.${s.status}`, s.status)}</Badge>
-                <ul style={{ listStyle: 'none', padding: 0 }}>
-                  {s.approvers.map((a) => (
-                    <li key={a.membershipId} className="muted">
-                      {a.displayName ?? a.membershipId} · {a.status}
-                      {a.decision?.reason ? ` — ${a.decision.reason}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : post.status === 'in_review' ? (
-        <p className="muted">{t('requestHidden')}</p>
-      ) : null}
-
-      {approvals.length > 0 ? (
-        <>
-          <h3 className="h3" style={{ marginTop: 12 }}>
-            {t('history')}
-          </h3>
-          <ul
-            className="col"
-            style={{ gap: 6, listStyle: 'none', padding: 0 }}
-            data-testid="approval-history"
-          >
-            {approvals.map((a) => (
-              <li
-                key={a.requestId}
-                className="row wrap"
-                style={{ justifyContent: 'space-between' }}
-              >
-                <span>
-                  {a.versionNo ? t('forVersion', { no: f.num(a.versionNo) }) : t('request')}{' '}
-                  <span className="muted">· {f.dateLong(a.createdAt)}</span>
-                </span>
-                <Badge tone={requestTone(a.status)}>
-                  {label(`requestStatus.${a.status}`, a.status)}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
-const requestTone = (s: string): 'gray' | 'blue' | 'green' | 'amber' | 'red' =>
-  s === 'approved'
-    ? 'green'
-    : s === 'pending'
-      ? 'blue'
-      : s === 'changes_requested'
-        ? 'amber'
-        : s === 'rejected'
-          ? 'red'
-          : 'gray';

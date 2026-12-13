@@ -16,6 +16,8 @@ import { usePermissions } from '../../lib/session-context';
 import { downloadLinkAction } from '../files/actions';
 import { FileUpload } from '../files/file-upload';
 import { FormModal } from '../organization/form-modal';
+import { PAGE_SIZE } from './content-logic';
+import { Pager } from './pager';
 import { StudioContentTabs } from './studio-tabs';
 import { useContentActions } from './use-content-actions';
 
@@ -36,12 +38,16 @@ export function FileStateBadge({ file }: { file: FileItem }) {
 
 export function MediaView({
   assets,
+  total,
+  page,
   brands,
   brandId,
   kind,
   showArchived,
 }: {
   assets: Asset[];
+  total: number;
+  page: number;
   brands: BrandRef[];
   brandId: string;
   kind: string;
@@ -59,7 +65,7 @@ export function MediaView({
   const write = can('content.create');
   const brandName = (id: string) => brands.find((b) => b.id === id)?.name ?? '';
 
-  const go = (next: { brandId?: string; kind?: string; archived?: boolean }) => {
+  const go = (next: { brandId?: string; kind?: string; archived?: boolean; page?: number }) => {
     const sp = new URLSearchParams();
     const b = next.brandId ?? brandId;
     const k = next.kind ?? kind;
@@ -67,6 +73,7 @@ export function MediaView({
     if (b) sp.set('brandId', b);
     if (k) sp.set('kind', k);
     if (a) sp.set('archived', '1');
+    if ((next.page ?? 1) > 1) sp.set('page', String(next.page));
     router.replace(sp.size ? `${pathname}?${sp}` : pathname);
   };
 
@@ -115,7 +122,7 @@ export function MediaView({
         ) : null}
       </div>
 
-      {assets.length === 0 ? (
+      {total === 0 ? (
         <EmptyState icon="image" title={t('emptyTitle')} description={t('emptyText')} />
       ) : (
         <div className="grid g3" role="list" aria-label={t('listLabel')}>
@@ -168,6 +175,8 @@ export function MediaView({
           ))}
         </div>
       )}
+
+      <Pager page={page} total={total} size={PAGE_SIZE} onPage={(p) => go({ page: p })} />
 
       {creating ? (
         <NewAssetDialog

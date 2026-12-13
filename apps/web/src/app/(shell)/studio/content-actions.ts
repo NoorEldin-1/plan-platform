@@ -5,8 +5,10 @@ import type {
   AssetDetail,
   Idea,
   IdeaInput,
+  FrozenVersion,
   IdeaPatch,
   MediaKind,
+  Paged,
   PostDetail,
   PostInput,
   PostPatch,
@@ -54,8 +56,8 @@ export async function updateAssetAction(
 export async function getAssetAction(id: string): Promise<ActionResult<AssetDetail>> {
   return run((api) => api.getAsset(id));
 }
-export async function listAssetsAction(brandId: string): Promise<ActionResult<Asset[]>> {
-  return run((api) => api.listAssets({ brandId, status: 'active' }));
+export async function listAssetsAction(brandId: string): Promise<ActionResult<Paged<Asset>>> {
+  return run((api) => api.listAssets({ brandId, status: 'active', pageSize: 100 }));
 }
 
 export async function createPostAction(input: PostInput): Promise<ActionResult<PostDetail>> {
@@ -85,4 +87,10 @@ export async function withdrawPostAction(
   expectedVersion: number,
 ): Promise<ActionResult<PostDetail>> {
   return run((api) => api.withdrawPost(id, expectedVersion));
+}
+export async function getVersionAction(
+  postId: string,
+  versionId: string,
+): Promise<ActionResult<FrozenVersion>> {
+  return run((api) => api.getVersion(postId, versionId));
 }

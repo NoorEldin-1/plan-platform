@@ -52,6 +52,7 @@ export const SOCIAL_ERROR = {
   INVALID_OAUTH_STATE: 'SOCIAL_INVALID_OAUTH_STATE',
   OAUTH_DENIED: 'SOCIAL_OAUTH_DENIED',
   OAUTH_EXCHANGE_FAILED: 'SOCIAL_OAUTH_EXCHANGE_FAILED',
+  TARGET_SELECTION_REQUIRED: 'SOCIAL_TARGET_SELECTION_REQUIRED',
   ACCOUNT_TYPE_UNSUPPORTED: 'SOCIAL_ACCOUNT_TYPE_UNSUPPORTED',
   ACCOUNT_MISMATCH: 'SOCIAL_ACCOUNT_MISMATCH',
   TOO_MANY_PENDING: 'SOCIAL_TOO_MANY_PENDING',
@@ -77,6 +78,11 @@ export interface SocialAccountDto {
   connectedAt: string;
   disconnectedAt: string | null;
   lastErrorCode: string | null;
+  /**
+   * The newest publish attempt of this account failed with `target_selection_required`: the grant covers several
+   * Pages, locations or boards and the provider cannot tell which one to publish to.
+   */
+  targetSelectionRequired: boolean;
   version: number;
 }
 
@@ -91,7 +97,7 @@ export interface ProviderInfoDto {
 type AccountRow = Awaited<ReturnType<Tx['socialAccount']['findFirstOrThrow']>>;
 
 /** Never includes token material: tokens exist only as encrypted columns and are read by the token store alone. */
-export function toAccountDto(row: AccountRow): SocialAccountDto {
+export function toAccountDto(row: AccountRow, targetSelectionRequired = false): SocialAccountDto {
   const provider = row.provider as ProviderId;
   return {
     id: row.id,
@@ -108,6 +114,7 @@ export function toAccountDto(row: AccountRow): SocialAccountDto {
     connectedAt: row.connectedAt.toISOString(),
     disconnectedAt: row.disconnectedAt?.toISOString() ?? null,
     lastErrorCode: row.lastErrorCode,
+    targetSelectionRequired,
     version: row.version,
   };
 }
@@ -183,7 +190,29 @@ export class SocialAccountsService {
         take: 200,
       }),
     );
-    return { items: rows.map(toAccountDto) };
+    const flagged = await this.targetSelectionFlags(
+      actor,
+      rows.map((r) => r.id),
+    );
+    return { items: rows.map((r) => toAccountDto(r, flagged.has(r.id))) };
+  }
+
+  /** Accounts whose NEWEST publish attempt failed because the grant covers more than one target. */
+  private async targetSelectionFlags(actor: Actor, accountIds: string[]): Promise<Set<string>> {
+    if (accountIds.length === 0) return new Set();
+    const latest = await this.run(actor, (tx) =>
+      tx.socialPublishAttempt.findMany({
+        where: { organizationId: actor.organizationId, socialAccountId: { in: accountIds } },
+        orderBy: [{ socialAccountId: 'asc' }, { updatedAt: 'desc' }, { id: 'desc' }],
+        distinct: ['socialAccountId'],
+        select: { socialAccountId: true, lastErrorCode: true },
+      }),
+    );
+    return new Set(
+      latest
+        .filter((a) => a.lastErrorCode === 'target_selection_required')
+        .map((a) => a.socialAccountId),
+    );
   }
 
   async get(actor: Actor, id: string): Promise<SocialAccountDto> {
@@ -192,7 +221,7 @@ export class SocialAccountsService {
       tx.socialAccount.findFirst({ where: { id, organizationId: actor.organizationId } }),
     );
     if (!row) throw notFound('Social account');
-    return toAccountDto(row);
+    return toAccountDto(row, (await this.targetSelectionFlags(actor, [row.id])).has(row.id));
   }
 
   // ---- connect / callback ---------------------------------------------------------------------------
@@ -373,6 +402,12 @@ export class SocialAccountsService {
           code: SOCIAL_ERROR.OAUTH_EXCHANGE_FAILED,
           message: 'The provider could not be reached; start the connection again',
         });
+      }
+      if (e instanceof ProviderError && e.message.startsWith('target_selection_required')) {
+        throw unprocessable(
+          SOCIAL_ERROR.TARGET_SELECTION_REQUIRED,
+          'The grant covers more than one Page, location or board; grant exactly one and connect again',
+        );
       }
       // Never echo provider messages: they can carry request details.
       throw unprocessable(
