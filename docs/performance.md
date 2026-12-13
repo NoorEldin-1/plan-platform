@@ -87,9 +87,23 @@ Migration `20261214000900_performance_indexes` adds indexes only. It changes no 
 security on the indexed tables is still forced, and that the planner can use each index for its query shape under
 RLS.
 
-| Index                             | Query (API)                                     | Why                                                                        |
-| --------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| `publishing_jobs_org_updated_idx` | `GET /publishing/jobs` (newest updates first)   | The existing indexes cannot serve `ORDER BY updated_at DESC`, so every request sorted all of the org's jobs |
+Each index was chosen from the plans and `pg_stat_statements` of a full run (first evidence run: the dashboard and
+activity numbers below are under load, 42 VUs).
+
+- **`publishing_jobs_org_updated_idx`** `(organization_id, updated_at DESC, id)` for `GET /publishing/jobs`. No
+  existing index served the default order, so each request read and sorted all of the org's jobs (7.3 ms, 10,000
+  rows); the indexed plan reads one page (0.15 ms).
+- **`tasks_subtask_counts_idx`** `(organization_id, parent_id, status) WHERE parent_id IS NOT NULL AND deleted_at IS
+  NULL` for the subtask counts of every task page (task list, task detail). The `(organization_id, project_id,
+  parent_id)` index cannot serve a query without the project, so each call scanned the org's tasks (about 6,000
+  blocks, 150 ms mean under load).
+- **`task_assignees_task_idx`** `(task_id)` for the assignees of a task page. Prisma loads the composite relation
+  with one IN list per column; the primary key did not serve it and the planner chose a parallel sequential scan of
+  all assignments (about 2,300 blocks, 90 ms mean under load).
+- **`audit_logs_project_feed_idx`** `(organization_id, (summary #> '{projectId}'), created_at DESC, id DESC)` for
+  `GET /projects/:id/activity`. Without it the planner walked the org's whole audit log by date and filtered (54,000
+  rows removed per page, 175 ms mean). Prisma's parameters are inlined in the custom plan, so the JSON filter
+  matches the expression.
 
 Existing coverage, confirmed by reading the code (the plans will be attached with the results):
 

@@ -457,6 +457,12 @@ async function main() {
       ).rows[0].id,
       user: (await su.query("SELECT md5('perf:user:a:7')::uuid::text AS id")).rows[0].id,
       workflow: (await su.query("SELECT md5('perf:workflow:a:1')::uuid::text AS id")).rows[0].id,
+      // The first 50 tasks of project 7 (one page of the task list).
+      pageTasks: (
+        await su.query(
+          "SELECT array_agg(md5('perf:task:a:' || (700000 + n))::uuid::text ORDER BY n) AS ids FROM generate_series(1, 50) AS n",
+        )
+      ).rows[0].ids,
     };
 
     await preflight();

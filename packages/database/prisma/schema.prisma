@@ -1185,6 +1185,8 @@ model TaskAssignee {
 
   @@id([organizationId, taskId, membershipId])
   @@index([organizationId, membershipId])
+  // Task 4.9: Prisma relation loads by task id (see docs/performance.md).
+  @@index([taskId], map: "task_assignees_task_idx")
   @@map("task_assignees")
 }
 

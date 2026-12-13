@@ -442,7 +442,8 @@ export function buildSeedSteps({ scale, anchor, issuer }) {
      ON CONFLICT DO NOTHING`,
   );
 
-  step('analyze', 'ANALYZE');
+  // VACUUM as well: a long-lived database has its visibility map set by autovacuum, which index-only scans rely on.
+  step('vacuum analyze', 'VACUUM (ANALYZE)');
   return steps;
 }
 

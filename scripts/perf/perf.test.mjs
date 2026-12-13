@@ -173,6 +173,7 @@ describe('targets, statistics, plans', () => {
       org: 'o',
       project: 'p',
       membership: 'm',
+      pageTasks: ['t1', 't2'],
       approver: 'a',
       user: 'u',
       workflow: 'w',

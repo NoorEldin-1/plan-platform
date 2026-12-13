@@ -75,7 +75,26 @@ describe('migration 20261214000900_performance_indexes', () => {
     }
   });
 
-  it('serves the publishing queue order (GET /publishing/jobs) from the new index under RLS', async () => {
+  it('has exactly the reviewed definitions (columns, order, expression, partial predicate)', async () => {
+    const { rows } = await su.query<{ name: string; def: string }>(
+      `SELECT indexname AS name, indexdef AS def FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname = ANY($1::text[]) ORDER BY indexname`,
+      [declared.map((d) => d.name)],
+    );
+    const defs = Object.fromEntries(rows.map((r) => [r.name, r.def.replace(/\s+/g, ' ')]));
+    expect(defs.publishing_jobs_org_updated_idx).toContain(
+      'USING btree (organization_id, updated_at DESC, id)',
+    );
+    expect(defs.tasks_subtask_counts_idx).toContain(
+      'USING btree (organization_id, parent_id, status) WHERE ((parent_id IS NOT NULL) AND (deleted_at IS NULL))',
+    );
+    expect(defs.task_assignees_task_idx).toContain('USING btree (task_id)');
+    expect(defs.audit_logs_project_feed_idx).toContain(
+      "USING btree (organization_id, ((summary #> '{projectId}'::text[])), created_at DESC, id DESC)",
+    );
+  });
+
+  it('serves the publishing queue order (GET /publishing/jobs) from its index under RLS', async () => {
     const plan = await inTx(app, { orgId: randomUUID(), userId: randomUUID() }, async (c) => {
       // Empty table: forbid the alternatives so the test proves the index CAN serve the order (not cost choices).
       await c.query('SET LOCAL enable_seqscan = off');

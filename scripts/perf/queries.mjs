@@ -23,6 +23,21 @@ export const HOT_QUERIES = [
     params: (c) => [c.org, c.project],
   },
   {
+    name: 'tasks: subtask counts of a page',
+    source: 'GET /projects/:id/tasks, GET /tasks/:id',
+    sql: `SELECT count(*), parent_id, status FROM tasks
+           WHERE organization_id = $1 AND parent_id = ANY($2::uuid[]) AND deleted_at IS NULL
+           GROUP BY parent_id, status`,
+    params: (c) => [c.org, c.pageTasks],
+  },
+  {
+    name: 'tasks: assignees of a page (Prisma relation load)',
+    source: 'GET /projects/:id/tasks',
+    sql: `SELECT * FROM task_assignees
+           WHERE organization_id = ANY($1::uuid[]) AND project_id = ANY($2::uuid[]) AND task_id = ANY($3::uuid[])`,
+    params: (c) => [c.pageTasks.map(() => c.org), c.pageTasks.map(() => c.project), c.pageTasks],
+  },
+  {
     name: 'tasks: my open tasks across projects',
     source: 'GET /me/tasks',
     sql: `SELECT t.* FROM tasks t
