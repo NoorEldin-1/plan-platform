@@ -44,7 +44,10 @@ export function policyFromRow(row: PolicyRow | null): AiPolicy {
   };
 }
 
-/** Month-to-date spend: settled rows count what they used, pending rows what they reserved. */
+/**
+ * Month-to-date spend: settled rows count what they used; pending rows and rows the worker closed as abandoned (the
+ * provider may have answered) count what they reserved, never 0.
+ */
 export async function monthToDate(
   tx: Tx,
   orgId: string,
@@ -52,9 +55,9 @@ export async function monthToDate(
 ): Promise<{ tokens: number; costMicros: number }> {
   const start = budgetPeriodStart(now);
   const rows = await tx.$queryRaw<{ tokens: bigint; cost: bigint }[]>`
-    SELECT COALESCE(SUM(CASE WHEN "status" = 'pending' THEN "reserved_tokens"
+    SELECT COALESCE(SUM(CASE WHEN "status" = 'pending' OR "outcome" = 'abandoned' THEN "reserved_tokens"
                              ELSE "prompt_tokens" + "completion_tokens" END), 0)::bigint AS tokens,
-           COALESCE(SUM(CASE WHEN "status" = 'pending' THEN "reserved_cost_micros"
+           COALESCE(SUM(CASE WHEN "status" = 'pending' OR "outcome" = 'abandoned' THEN "reserved_cost_micros"
                              ELSE "cost_micros" END), 0)::bigint AS cost
       FROM "ai_usage"
      WHERE "organization_id" = ${orgId}::uuid AND "created_at" >= ${start}`;

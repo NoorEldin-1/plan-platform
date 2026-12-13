@@ -511,6 +511,53 @@ describe('gateway requests through the PostgreSQL store', () => {
   });
 });
 
+describe('abandoned reservations', () => {
+  it('a pending row closed as abandoned keeps counting its reservation toward the budget', async () => {
+    const org = await h.freshOrg('AiAbandoned');
+    await setPolicy(org, { monthlyTokenBudget: 150 });
+    // A reservation whose settle never happened (crashed process).
+    const row = await h.db.$transaction(async (tx) => {
+      await setTenantContext(tx, { orgId: org.org.id });
+      return tx.aiUsage.create({
+        data: {
+          organizationId: org.org.id,
+          purpose: 'assistant.summary',
+          permittedAction: 'read_only',
+          kind: 'chat',
+          provider: 'mock',
+          model: 'mock-chat',
+          reservedTokens: 100,
+        },
+        select: { id: true },
+      });
+    });
+    const api = h.api.as(org.owner.user, org.org.id);
+    expect((await api.get<AiUsageDto>('ai/usage')).body.tokensUsed).toBe(100);
+    // What the worker's retention job does to it (same columns, same values).
+    await h.db.$transaction(async (tx) => {
+      await setTenantContext(tx, { orgId: org.org.id });
+      await tx.aiUsage.updateMany({
+        where: { id: row.id },
+        data: {
+          status: 'settled',
+          outcome: 'abandoned',
+          errorCode: 'abandoned',
+          settledAt: new Date(),
+        },
+      });
+    });
+    const after = await api.get<AiUsageDto>('ai/usage');
+    expect(after.body.items[0]).toMatchObject({ outcome: 'abandoned', promptTokens: 0 });
+    expect(after.body.tokensUsed).toBe(100);
+    // 100 used + a 100-token reservation exceeds 150: refused.
+    await expect(
+      gatewayFor([new MockAiProvider()]).complete(
+        ask(org, { messages: [{ role: 'user', content: 'abcd' }], maxTokens: 94 }),
+      ),
+    ).rejects.toBeInstanceOf(AiBudgetExceededError);
+  });
+});
+
 describe('cross-tenant isolation', () => {
   it('usage, audit rows and the policy of one tenant are invisible to another', async () => {
     const a = await h.freshOrg('AiTenantA');
