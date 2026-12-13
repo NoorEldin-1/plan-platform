@@ -76,7 +76,7 @@ services:
           - ${AUTH_DOMAIN:?}
           - ${FILES_DOMAIN:?}
     healthcheck:
-      test: ['CMD-SHELL', 'pgrep -x nginx >/dev/null && nginx -t -q']
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/nginx-health']
       interval: 10s
       timeout: 5s
       retries: 10
