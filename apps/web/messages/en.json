@@ -4435,7 +4435,8 @@
       "skipped": "Skipped",
       "failed": "Failed",
       "blocked": "Blocked",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "denied": "Denied"
     },
     "ops": {
       "eq": "equals",

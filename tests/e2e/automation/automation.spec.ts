@@ -289,7 +289,9 @@ test('a failed run lands in the failed-run queue and is replayed after a confirm
   await expect(page).toHaveURL(new RegExp(`/automation/${wf.id}/runs/${ids.failedRun}$`));
   await ready(page);
   await expect(page.getByTestId('run-error')).not.toBeEmpty();
-  await expect(page.getByTestId('run-step').first()).toHaveAttribute('data-status', 'failed');
+  // A refused call (404) is recorded as a denied step: permanent, never retried.
+  await expect(page.getByTestId('run-step').first()).toHaveAttribute('data-status', 'denied');
+  await expect(page.getByTestId('run-step').first()).toContainText('Denied');
   await expect(page.getByTestId('run-step').getByTestId('sanitized-error')).toBeVisible();
 
   // Cancelling the confirmation does nothing.

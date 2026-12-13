@@ -12,6 +12,7 @@ const RUN_TONE: Record<string, BadgeTone> = {
   failed: 'red',
   blocked: 'amber',
   cancelled: 'gray',
+  denied: 'red',
 };
 
 /** Status of a run or of a step (same vocabulary). */
