@@ -416,6 +416,9 @@ async function main() {
   });
   await prepareKeycloak();
 
+  // The seed runs from source (tsx) and needs the generated Prisma client, which a turbo cache hit on the build does
+  // not restore (src/generated is not a build output). Generate it explicitly.
+  run('pnpm', ['--filter', '@plan/database', 'exec', 'prisma', 'generate']);
   run(process.execPath, [
     createRequire(join(root, 'package.json')).resolve('turbo/bin/turbo'),
     'run',
