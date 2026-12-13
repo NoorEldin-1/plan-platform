@@ -76,3 +76,28 @@ describe('free text and personal data', () => {
     expect(out.nested).toEqual({ recipient: REDACTED, note: 'ok' });
   });
 });
+
+describe('cost and errors', () => {
+  it('scans a 1 MB string without an @ in linear time', () => {
+    const blob = 'a'.repeat(1_000_000);
+    const start = Date.now();
+    expect(redactText(blob)).toBe(blob);
+    expect(redactText(`${blob}@`).length).toBeGreaterThan(0);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('redacts credentials and addresses inside an Error message', () => {
+    const out = redactValue({ err: new Error('failed Bearer tok.en for bob@example.org') }) as {
+      err: { message: string };
+    };
+    expect(out.err.message).not.toMatch(/tok\.en|bob@/);
+  });
+
+  it('keeps a transition key named "to" that is not an address', () => {
+    expect(redactValue({ from: 'draft', to: 'approved' })).toEqual({
+      from: 'draft',
+      to: 'approved',
+    });
+    expect(redactValue({ to: 'x@y.io' })).toEqual({ to: REDACTED });
+  });
+});

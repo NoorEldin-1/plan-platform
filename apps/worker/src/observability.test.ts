@@ -94,3 +94,14 @@ describe('worker GET /metrics', () => {
     ).toBe(404);
   });
 });
+
+describe('describeError', () => {
+  it('bounds the work for a huge error body and redacts credentials', async () => {
+    const { describeError } = await import('./logger.js');
+    const started = Date.now();
+    const text = describeError(new Error(`Bearer abc.def ${'x'.repeat(2_000_000)}`));
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(text.length).toBeLessThanOrEqual(500);
+    expect(text).not.toContain('abc.def');
+  });
+});

@@ -63,4 +63,19 @@ describe('sampleMetrics', () => {
       d.logger.lines.some((l) => l.level === 'error' && l.message === 'metrics sampling failed'),
     ).toBe(true);
   });
+
+  it('a hung sampler times out as a failure instead of stalling the scrape', async () => {
+    const d = base();
+    const started = Date.now();
+    await sampleMetrics({
+      ...d,
+      timeoutMs: 20,
+      oldestWaiting: () => new Promise(() => undefined),
+      countStalled: async () => 1,
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(await d.metrics.registry.metrics()).toContain(
+      'plan_metrics_sample_failures_total{sampler="queue_age"} 1',
+    );
+  });
 });

@@ -11,7 +11,8 @@ export async function oldestWaitingTimestamp(queue: Pick<Queue, 'getWaiting' | '
   const count = await queue.getWaitingCount();
   if (count === 0) return undefined;
   const [head] = await queue.getWaiting(0, 0);
-  const [tail] = await queue.getWaiting(count - 1, count - 1);
+  // `count` can include prioritized jobs that are not in the list: a tail past the end is simply empty.
+  const [tail] = await queue.getWaiting(Math.max(0, count - 1), Math.max(0, count - 1));
   const stamps = [head?.timestamp, tail?.timestamp].filter((t): t is number => t !== undefined);
   return stamps.length > 0 ? Math.min(...stamps) : undefined;
 }
@@ -24,6 +25,8 @@ export interface SamplerDeps {
   /** Absent when publishing is not configured. */
   countStalled: (() => Promise<number>) | undefined;
   now?: () => number;
+  /** Per-sampler budget so a hung dependency never stalls the scrape. Default 2000 ms. */
+  timeoutMs?: number;
 }
 
 /**
@@ -33,12 +36,24 @@ export interface SamplerDeps {
 export async function sampleMetrics(deps: SamplerDeps): Promise<void> {
   const { metrics, logger } = deps;
   const now = deps.now ?? Date.now;
+  const timeoutMs = deps.timeoutMs ?? 2000;
   const run = async (sampler: string, fn: () => Promise<void>): Promise<void> => {
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await fn();
+      await Promise.race([
+        fn(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`sampler timed out after ${timeoutMs} ms`)),
+            timeoutMs,
+          );
+        }),
+      ]);
     } catch (error) {
       metrics.metricsSampleFailures.inc({ sampler });
       logger.error('metrics sampling failed', { sampler, error: describeError(error) });
+    } finally {
+      clearTimeout(timer);
     }
   };
   await run('queue_age', async () => {

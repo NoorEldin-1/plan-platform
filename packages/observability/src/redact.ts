@@ -4,9 +4,10 @@ export const REDACTED = '[REDACTED]';
 const SENSITIVE_KEY =
   /(authorization|cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key|credential|signature)/i;
 
+/** Personal contact data (spec p.16: redact logs). Address-like values under other keys are caught by redactText. */
+const PII_KEY = /^(e-?mail|phone|mobile)$/i;
+
 /** Names that look sensitive but carry only an identifier or a count. */
-/** Personal contact data (spec p.16: redact logs). */
-const PII_KEY = /^(e-?mail|phone|mobile|recipient|to|cc|bcc)$/i;
 
 const SAFE_KEY = /^(tokenId|token_id|tokenCount|tokensUsed|tokens|inputTokens|outputTokens)$/;
 
@@ -50,7 +51,7 @@ export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object
   seen.add(value);
   if (Array.isArray(value)) return value.map((item) => redactValue(item, depth + 1, seen));
   if (value instanceof Error) {
-    return { name: value.name, message: value.message };
+    return { name: value.name, message: redactText(value.message) };
   }
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
@@ -64,9 +65,16 @@ export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object
 
 /** Bearer/Basic credentials, JWTs, token query params and e-mail addresses inside free text (messages, errors). */
 export function redactText(text: string): string {
-  return text
+  // The e-mail rule only runs when there is an '@', and its atoms are length-bounded and left-anchored, so a long
+  // unbroken run (base64, hex, paths) cannot make the scan quadratic.
+  const mailed = text.includes('@')
+    ? text.replace(
+        /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}/g,
+        REDACTED,
+      )
+    : text;
+  return mailed
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, `$1 ${REDACTED}`)
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, REDACTED)
     .replace(
       /([?&](?:access_token|refresh_token|token|api_key|apikey|secret)=)[^&\s]+/gi,
