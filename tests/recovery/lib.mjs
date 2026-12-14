@@ -86,7 +86,8 @@ export function composeOf(project, files) {
           return run('docker', [...base, 'up', '-d', '--wait', ...services]);
         } catch (error) {
           const bad = broken();
-          if (bad.length || attempt >= 3) throw new Error(`${error.message}\n${bad.join('\n')}`);
+          if (bad.length || attempt >= 3)
+            throw new Error(`${error.message}\n${bad.join('\n')}`, { cause: error });
           log(`compose --wait gave up with nothing broken (attempt ${attempt}); waiting again`);
         }
       }
