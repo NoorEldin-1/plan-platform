@@ -1,0 +1,31 @@
+# OpenLiteSpeed virtual host settings for PLAN behind the edge (docs/deployment.md, "Behind an edge proxy").
+# Example text for the PLAN_DOMAIN virtual host (vhconf.conf). The same settings exist in the WebAdmin console:
+# External App, Virtual Host > Context, Virtual Host > WebSocket Proxy. Nothing in the repository applies this file.
+
+extprocessor plan_edge {
+  type                    proxy
+  address                 127.0.0.1:8090
+  maxConns                100
+  pcKeepAliveTimeout      60
+  initTimeout             60
+  retryTimeout            0
+  respBuffer              0
+}
+
+# The socket. A plain proxy context does not complete the websocket handshake (browser error
+# "Connection header value must be Upgrade"); the WebSocket Proxy entry does. It matches the URI prefix, so keep
+# every plain HTTP route out of /realtime/ (the socket ticket is /rt/ticket for that reason).
+websocket /realtime/ {
+  address                 127.0.0.1:8090
+}
+
+# Everything else, ordinary HTTP.
+context / {
+  type                    proxy
+  handler                 plan_edge
+  addDefaultCharset       off
+}
+
+# Header added by the edge (nginx sends no HSTS in edge mode).
+# Add in the virtual host's header settings:
+#   Strict-Transport-Security: max-age=31536000; includeSubDomains

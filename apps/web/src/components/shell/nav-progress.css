@@ -1,0 +1,40 @@
+/* Top progress bar shown from the moment a link is clicked until the next route has rendered. Tokens only. */
+@layer components {
+  .nav-progress {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 3px;
+    z-index: 300;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur, 0.15s) var(--ease, ease);
+  }
+  .nav-progress > span {
+    display: block;
+    height: 100%;
+    background: var(--surface-inv);
+    border-radius: 0 99px 99px 0;
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  [dir='rtl'] .nav-progress > span {
+    transform-origin: right center;
+    border-radius: 99px 0 0 99px;
+  }
+  .nav-progress[data-state='loading'] {
+    opacity: 1;
+  }
+  .nav-progress[data-state='loading'] > span {
+    transform: scaleX(0.85);
+    transition: transform 8s cubic-bezier(0.1, 0.6, 0.2, 1);
+  }
+  .nav-progress[data-state='done'] {
+    opacity: 0;
+    transition: opacity 0.3s var(--ease, ease) 0.1s;
+  }
+  .nav-progress[data-state='done'] > span {
+    transform: scaleX(1);
+    transition: transform 0.15s var(--ease, ease);
+  }
+}

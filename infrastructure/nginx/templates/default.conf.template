@@ -159,6 +159,7 @@ server {
   }
 
   # The socket ticket is a web route (session cookie -> short-lived token); only the socket itself goes to the API.
+  # It is served from /rt/ticket now (outside the edge's WebSocket proxy prefix); this path stays for older pages.
   location = /realtime/ticket {
     set $up_web http://web:3000;
     proxy_pass $up_web;

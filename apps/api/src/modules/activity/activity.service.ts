@@ -35,7 +35,9 @@ export class ActivityService {
       return {
         OR: [
           { resourceType: 'project', resourceId: projectId },
-          { summary: { path: ['projectId'], equals: projectId } },
+          // project_ref is summary.projectId as a generated uuid column (4.9): a jsonb path filter cannot use an
+          // index under RLS, the uuid equality can (audit_logs_project_ref_idx).
+          { projectRef: projectId },
         ],
       };
     });

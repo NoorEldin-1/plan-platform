@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Card, Icon, Input, Progress, Textarea, useToast } from '@plan/ui';
 import {
   addChecklistItemAction,
@@ -39,7 +39,11 @@ export function TaskDetailView({
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const [stale, setStale] = useState<{ current: number; by: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // The task re-renders from the server after a save; keep the form locked until the new version has arrived, so a
+  // second edit cannot be sent with the old expectedVersion (which would raise a false conflict).
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? '');
@@ -60,7 +64,7 @@ export function TaskDetailView({
       const res = await action;
       if (res.ok) {
         if (success) toast(success, { tone: 'green', icon: 'check' });
-        router.refresh();
+        startRefresh(() => router.refresh());
         return true;
       }
       if (res.error.code === 'STALE_VERSION') {
