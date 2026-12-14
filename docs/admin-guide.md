@@ -52,7 +52,7 @@ Integration state and the social capability matrix are shown in `/admin/integrat
 - Read with `GET /api/v1/settings/feature-flags` and change with `PATCH /api/v1/settings/feature-flags`. Changes are audited and take effect within the cache time of the API (seconds).
 - A feature that is off answers 404 `FEATURE_DISABLED` on its routes and its navigation entry is hidden. Turning a feature off never deletes its data.
 - `ai.external_providers` must be on, and the AI policy must allow it, before any hosted provider is used.
-- Screens: `/admin/settings` (needs `settings.manage` or `ai.manage_policy`) has organization settings (support email, digest hour, guest invitations; the digest hour and guest switch are saved but not enforced yet), one switch per feature flag with a confirmation step and a reset to the platform default, and the AI policy form with a month-to-date usage line. Changing flags needs `settings.manage`. `/admin/integrations` (needs `integration.manage`) is described under "Integrations".
+- Screens: `/admin/settings` (needs `settings.manage` or `ai.manage_policy`) has organization settings (support email, digest hour, guest invitations; the daily summary goes out at the digest hour on the organization's clock, and with guests off nobody can invite a guest or client), one switch per feature flag with a confirmation step and a reset to the platform default, and the AI policy form with a month-to-date usage line. Changing flags needs `settings.manage`. `/admin/integrations` (needs `integration.manage`) is described under "Integrations".
 
 ## Legal holds
 
@@ -81,7 +81,7 @@ Releasing a hold needs a reason and lifts the block; the hold stays in the list 
 - The monitoring compose profile starts Prometheus, Alertmanager and Grafana. Alert responses are in `runbook.md`; alert route activation is in `integrations.md` (R7).
 
 ## Support access
-Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. There is no dedicated support access screen yet; see `known-limitations.md`.
+Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. Requests are approved, denied or revoked in `/admin/support-access` (`support_access.manage`); expired grants close automatically.
 
 ## Backup and restore
 Procedures, what a backup set contains, restore order and verification: `infrastructure/backup/README.md`. The deploy script takes a pre-deploy backup automatically. The CI `recovery` job runs the full restore drill (`tests/recovery/drill.mjs`) and the upgrade drill (`tests/recovery/upgrade-drill.mjs`) on every change that touches them. Proposed targets: RPO 24 h, RTO 2 h (owner decision R8). Runbook: `runbook.md`.
