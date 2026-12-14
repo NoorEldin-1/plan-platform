@@ -13,6 +13,9 @@ const PROD_BASE_URL = process.env.E2E_PROD_BASE_URL;
 // Specs in auth/, acceptance/, invitations/, admin/, automation/, ai/ and matrix/ need the real stack (API + Keycloak):
 // anything placed under those folders is stack-only, so mock-only specs must live elsewhere.
 const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin|automation|ai|matrix)[\\/]/;
+/** Only the spec files: helper modules beside them (tests/e2e/matrix/routes.ts, support.ts) are not tests. */
+const STACK_ONLY_SPECS =
+  /[\\/](auth|acceptance|invitations|admin|automation|ai|matrix)[\\/].*\.spec\.ts$/;
 const PROD_ONLY = /dev-tools-prod\.spec\.ts$/;
 /** Task 4.10: the production images behind nginx over https (CI `prod-like` job, infrastructure/prod/ci/prod-like.sh). */
 const PROD_LIKE_BASE_URL = process.env.E2E_PROD_LIKE_BASE_URL;
@@ -44,8 +47,7 @@ if (STACK) {
   projects.push({
     name: 'auth',
     use: { ...devices['Desktop Chrome'] },
-    // Only the spec files: helper modules beside them (tests/e2e/matrix/routes.ts, support.ts) are not tests.
-    testMatch: (file: string) => STACK_ONLY.test(file) && file.endsWith('.spec.ts'),
+    testMatch: STACK_ONLY_SPECS,
   });
 }
 
