@@ -1,5 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { CLIENT_IP_RESOLVER, type ClientIpResolver } from '../../common/client-ip.js';
+import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
+import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
 import {
   INVITE_RATE_LIMITER,
   INVITATIONS_CONFIG,
@@ -13,9 +15,8 @@ export interface RateLimitDecision {
 }
 
 /**
- * Hook point for rate limiting the token endpoints. The default is a per-process fixed window; a
- * multi-instance deployment provides a shared (Valkey-backed) implementation under
- * `INVITE_RATE_LIMITER` without touching the controllers.
+ * Hook point for rate limiting the token endpoints. The default counts in the API's shared rate-limit store
+ * (Valkey-backed across instances when `VALKEY_URL` is set, per process otherwise; see `common/security`).
  */
 export interface InviteRateLimiter {
   consume(key: string): Promise<RateLimitDecision> | RateLimitDecision;
@@ -50,11 +51,20 @@ export class InMemoryInviteRateLimiter implements InviteRateLimiter {
   }
 }
 
+/** A fixed per-minute limit counted in the API's shared rate-limit store (Valkey when configured, task 4.8a). */
+export function storeRateLimiter(
+  store: RateLimitStore,
+  limit: number,
+  windowMs = 60_000,
+): InviteRateLimiter {
+  return { consume: (key) => store.hit(key, limit, windowMs) };
+}
+
 export const defaultRateLimiterProvider = {
   provide: INVITE_RATE_LIMITER,
-  inject: [INVITATIONS_CONFIG],
-  useFactory: (config: InvitationsConfig): InviteRateLimiter =>
-    new InMemoryInviteRateLimiter(config.rateLimitPerMinute),
+  inject: [INVITATIONS_CONFIG, RATE_LIMIT_STORE],
+  useFactory: (config: InvitationsConfig, store: RateLimitStore): InviteRateLimiter =>
+    storeRateLimiter(store, config.rateLimitPerMinute),
 };
 
 interface ThrottledRequest {
@@ -78,7 +88,7 @@ export class InviteThrottleGuard implements CanActivate {
     const req = http.getRequest<ThrottledRequest>();
     // Signed-in callers are limited per person; anonymous ones per real client address (see ClientIpResolver:
     // the web server forwards the visitor's address, trusted only together with the internal shared secret).
-    const client = req.auth?.user?.id ?? this.clientIp.resolve(req);
+    const client = req.auth?.user?.id ?? this.clientIp.rateKey(req);
     const decision = await this.limiter.consume(`invite-token:${client}`);
     if (decision.allowed) return true;
     http

@@ -4,6 +4,7 @@ import { SEED } from './seed-data.js';
 describe('seed data', () => {
   it('matches the Keycloak demo users', () => {
     expect(SEED.users.map((u) => u.email).sort()).toEqual([
+      'aiviewerb@orgb.test',
       'approvera@orga.test',
       'capacitya@orga.test',
       'journeya@orga.test',

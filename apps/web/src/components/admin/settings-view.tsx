@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import type { FeatureFlagKey } from '@plan/types';
-import { Badge, Button, Card, Field, Input, Select, Switch, useConfirm } from '@plan/ui';
+import { Badge, Button, Card, Field, Input, Switch, useConfirm } from '@plan/ui';
 import {
   putAiPolicyAction,
   setFlagAction,
@@ -20,6 +20,7 @@ import type {
 import { parseBudget } from '../../lib/api/admin';
 import { useFormat } from '../../lib/use-format';
 import { useOrgActions } from '../organization/use-org-actions';
+import { Select } from '../controls';
 
 /** Message keys cannot contain dots: `ai.external_providers` is `ai_external_providers`. */
 const msgKey = (k: string): string => k.replace(/\./g, '_');
@@ -70,7 +71,7 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Field label={t('digestHour')} hint={t('notEnforced')} error={errors.hour}>
+        <Field label={t('digestHour')} hint={t('digestHourHint')} error={errors.hour}>
           <Input
             inputMode="numeric"
             value={hour}
@@ -83,7 +84,7 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
           checked={guests}
           onChange={(e) => setGuests(e.target.checked)}
         />
-        <p className="muted">{t('notEnforced')}</p>
+        <p className="muted">{t('allowGuestsHint')}</p>
         <div className="row">
           <Button type="submit" variant="dark" loading={busy}>
             {t('save')}

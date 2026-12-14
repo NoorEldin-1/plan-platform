@@ -55,6 +55,14 @@ import {
 
 type HistoryRow = Prisma.TaskStatusHistoryGetPayload<object>;
 
+/** What a caller that wraps a transition (flagging a blocker) adds to it, inside the same transaction. */
+export interface TransitionExtras {
+  /** Extra keys for the status history row's `meta` (the transition's own keys win). */
+  meta?: Record<string, unknown>;
+  /** Runs after the move, history and standard notifications, in the same transaction. */
+  afterMove?: (tx: Tx, ctx: { loaded: LoadedTask; version: number }) => Promise<void>;
+}
+
 interface Criterion {
   id: string;
   text: string;
@@ -244,6 +252,7 @@ export class TaskTransitionsService {
     actor: Actor,
     taskId: string,
     input: TransitionTaskInput,
+    extras: TransitionExtras = {},
   ): Promise<TransitionResultDto> {
     const out = await this.tasks.run(actor, async (tx) => {
       const loaded = await this.tasks.loadTask(tx, actor, taskId);
@@ -327,7 +336,7 @@ export class TaskTransitionsService {
 
       const completedAt = to === 'completed' ? new Date() : from === 'completed' ? null : undefined;
       const version = await this.move(tx, actor, task, expectedVersion, to, completedAt);
-      const meta: Record<string, unknown> = {};
+      const meta: Record<string, unknown> = { ...extras.meta };
       if (input.reviewDueAt) meta.reviewDueAt = new Date(input.reviewDueAt).toISOString();
       if (rule.action === 'block') meta.previousStatus = from;
       if (withdrawnRequestId) meta.withdrawnApprovalRequestId = withdrawnRequestId;
@@ -363,6 +372,7 @@ export class TaskTransitionsService {
         action: rule.action,
         reason: input.reason,
       });
+      if (extras.afterMove) await extras.afterMove(tx, { loaded: fresh, version });
       return {
         result: {
           task: await this.tasks.toDetail(tx, actor, fresh),

@@ -159,6 +159,8 @@ export interface OrgApi {
   createGrant(membershipId: string, input: GrantInput): Promise<Grant>;
   revokeGrant(membershipId: string, grantId: string): Promise<void>;
 
+  /** Whether the organization allows guest and client invitations (any member who may invite can ask). */
+  invitationPolicy(orgId: string): Promise<{ allowGuestInvites: boolean }>;
   listRoles(): Promise<Role[]>;
   listPermissions(): Promise<PermissionInfo[]>;
   createRole(input: { name: string; permissions: string[] }): Promise<Role>;
@@ -243,6 +245,7 @@ export function createHttpOrgApi(transport: OrgTransport): OrgApi {
     createGrant: (mid, input) => call('POST', `/memberships/${id(mid)}/grants`, input),
     revokeGrant: (mid, gid) => call('DELETE', `/memberships/${id(mid)}/grants/${id(gid)}`),
 
+    invitationPolicy: (oid) => call('GET', `/organizations/${id(oid)}/invitations/policy`),
     listRoles: async () => (await call<{ items: Role[] }>('GET', '/roles')).items,
     listPermissions: async () =>
       (await call<{ items: PermissionInfo[] }>('GET', '/permissions')).items,

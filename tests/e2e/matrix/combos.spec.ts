@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import type { Locale } from '../journey-helpers';
 import { expectNoOverflow } from '../journey-helpers';
 import { expectNoSeriousA11yViolations, type Theme } from '../shell/helpers';

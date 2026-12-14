@@ -10,6 +10,8 @@ export interface InviteMemberButtonProps {
   roles: readonly InviteRole[];
   departments: readonly InviteTarget[];
   workspaces?: readonly InviteTarget[];
+  /** False when guest and client invitations are turned off for the organization. */
+  allowGuests?: boolean;
 }
 
 /**
@@ -17,7 +19,12 @@ export interface InviteMemberButtonProps {
  * (`POST /organizations/:id/invitations`) through its server action. Hidden without `member.invite`; the API
  * re-checks the permission at the scope the invitee lands in.
  */
-export function InviteMemberButton({ roles, departments, workspaces }: InviteMemberButtonProps) {
+export function InviteMemberButton({
+  roles,
+  departments,
+  workspaces,
+  allowGuests = true,
+}: InviteMemberButtonProps) {
   const t = useTranslations('org.members');
   const { can } = usePermissions();
   const [open, setOpen] = useState(false);
@@ -32,6 +39,7 @@ export function InviteMemberButton({ roles, departments, workspaces }: InviteMem
         onClose={() => setOpen(false)}
         roles={roles}
         departments={departments}
+        allowGuests={allowGuests}
         {...(workspaces ? { workspaces } : {})}
       />
     </>

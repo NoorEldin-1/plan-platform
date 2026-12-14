@@ -1,5 +1,8 @@
 import { ProviderError } from '../types.js';
 import type {
+  InboxEvent,
+  MetricPoint,
+  Page,
   ProviderIdentity,
   PublishOutcome,
   PublishRequest,
@@ -206,5 +209,85 @@ export class TikTokAdapter extends RealAdapter {
     } catch {
       return { status: 'unknown' };
     }
+  }
+
+  /** Public video statistics (Display API `video.list`). */
+  override async fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>> {
+    const r = await this.api(
+      `${API}/v2/video/list/?fields=id,like_count,comment_count,share_count,view_count`,
+      this.json(accessToken, { max_count: 20, ...(cursor ? { cursor: Number(cursor) } : {}) }),
+    );
+    const names: Record<string, string> = {
+      view_count: 'views',
+      like_count: 'likes',
+      comment_count: 'comments',
+      share_count: 'shares',
+    };
+    const at = new Date().toISOString();
+    const items: MetricPoint[] = [];
+    for (const v of r.json?.data?.videos ?? []) {
+      const id = str(v.id);
+      if (!id) continue;
+      for (const [field, metric] of Object.entries(names))
+        if (typeof v[field] === 'number')
+          items.push({ providerPostId: id, metric, value: v[field], collectedAt: at });
+    }
+    const next = r.json?.data?.has_more ? r.json?.data?.cursor : undefined;
+    return { items, ...(next !== undefined ? { nextCursor: String(next) } : {}) };
+  }
+
+  /**
+   * Comments on the account's recent videos. TikTok exposes comments only through the Business API (an approved
+   * Business Account), so a Creator connection is refused by the provider and surfaces as `unsupported`.
+   */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const me = await this.api(`${API}/v2/user/info/?fields=open_id`, {
+      headers: this.bearer(accessToken),
+    });
+    const businessId = str(me.json?.data?.user?.open_id);
+    if (!businessId) throw new ProviderError('invalid', 'The provider identity could not be read');
+    const videos = await this.api(
+      `${API}/v2/video/list/?fields=id`,
+      this.json(accessToken, { max_count: 10, ...(cursor ? { cursor: Number(cursor) } : {}) }),
+    );
+    const business = this.opts.extra?.businessApiUrl ?? 'https://business-api.tiktok.com';
+    const items: InboxEvent[] = [];
+    for (const v of videos.json?.data?.videos ?? []) {
+      const id = str(v.id);
+      if (!id) continue;
+      const r = await this.api(
+        `${business}/open_api/v1.3/business/comment/list/?${new URLSearchParams({
+          business_id: businessId,
+          video_id: id,
+          max_count: '30',
+        })}`,
+        { headers: { 'access-token': accessToken } },
+        (res) => (res.status === 403 ? 'invalid' : undefined),
+      ).catch((e: unknown) => {
+        if (e instanceof ProviderError && e.kind === 'invalid')
+          throw new ProviderError(
+            'unsupported',
+            'TikTok comments need an approved Business Account',
+          );
+        throw e;
+      });
+      for (const c of r.json?.data?.comments ?? []) {
+        const cid = str(c.comment_id);
+        if (!cid) continue;
+        const t = Number(c.create_time);
+        items.push({
+          id: cid,
+          kind: 'comment',
+          from: str(c.username) ?? 'unknown',
+          text: str(c.text) ?? '',
+          at:
+            Number.isFinite(t) && t > 0
+              ? new Date(t * 1000).toISOString()
+              : new Date().toISOString(),
+        });
+      }
+    }
+    const next = videos.json?.data?.has_more ? videos.json?.data?.cursor : undefined;
+    return { items, ...(next !== undefined ? { nextCursor: String(next) } : {}) };
   }
 }

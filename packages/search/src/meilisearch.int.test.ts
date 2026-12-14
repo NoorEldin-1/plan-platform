@@ -79,4 +79,12 @@ describe('Meilisearch reconcile', () => {
     await a.markNotReady(org);
     expect(await a.isReady(org)).toBe(false);
   });
+
+  it('creates the index and the ready marker idempotently under concurrent builders', async () => {
+    const org = randomUUID();
+    const builders = Array.from({ length: 6 }, () => adapter());
+    await Promise.all(builders.map((b) => b.ensureIndex(org)));
+    await Promise.all(builders.map((b) => b.markReady(org)));
+    expect(await adapter().isReady(org)).toBe(true);
+  });
 });

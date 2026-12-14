@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoOverflow, type Locale } from '../journey-helpers';
 import { expectNoSeriousA11yViolations, ready, type Theme } from '../shell/helpers';
 import { matrixFixtures, signedIn } from './support';

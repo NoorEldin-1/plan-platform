@@ -55,6 +55,11 @@ export class ClientIpResolver {
     return presented !== undefined && timingSafeEqual(sha256(presented), this.secretDigest);
   }
 
+  /** {@link resolve}, keyed for rate limiting ({@link rateLimitAddress}). */
+  rateKey(req: RequestLike): string {
+    return rateLimitAddress(this.resolve(req));
+  }
+
   resolve(req: RequestLike): string {
     if (this.isInternal(req)) {
       const forwarded = single(req.headers?.[CLIENT_IP_HEADER])?.trim();
@@ -63,6 +68,25 @@ export class ClientIpResolver {
     const socket = req.socket?.remoteAddress;
     return socket ? normalize(socket) : 'unknown';
   }
+}
+
+/**
+ * The key an address is rate-limited under (review M-1): IPv4 as is, IPv6 by its /64 prefix, because one client
+ * (one home or one cloud host) usually holds a whole /64 and could otherwise rotate into fresh buckets.
+ */
+export function rateLimitAddress(address: string): string {
+  if (isIP(address) !== 6) return address;
+  const [head = '', tail = ''] = address.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = address.includes('::') && tail ? tail.split(':') : [];
+  // An embedded IPv4 tail (`::ffff:1.2.3.4`, `64:ff9b::1.2.3.4`) is two groups; only the first four groups matter.
+  const groups = address.includes('::')
+    ? [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+    : left;
+  const prefix = groups
+    .slice(0, 4)
+    .map((g) => (g.includes('.') ? g : parseInt(g || '0', 16).toString(16)));
+  return `${prefix.join(':')}::/64`;
 }
 
 /** Reads `INTERNAL_PROXY_SECRET` (empty or unset: forwarding disabled). Fails fast on a short secret. */

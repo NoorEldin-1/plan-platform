@@ -30,11 +30,17 @@ describe('visibleNav', () => {
     expect(e).toContain('time');
   });
 
-  it('manager sees automation and organization but not admin', () => {
+  it('manager sees organization but not admin', () => {
     const m = ids('manager');
-    expect(m).toContain('automation');
     expect(m).toContain('organization');
     expect(m).not.toContain('admin');
+  });
+
+  it('automation needs automation.read or automation.manage (task 4.2), not project.manage', () => {
+    const only = (permission: string) => visibleNav(NAV_ITEMS, [permission]).map((i) => i.id);
+    expect(only('project.manage')).not.toContain('automation');
+    expect(only('automation.read')).toContain('automation');
+    expect(only('automation.manage')).toContain('automation');
   });
 
   it('client sees only the open items', () => {
@@ -49,6 +55,16 @@ describe('goals and knowledge nav (task 3.13)', () => {
     expect(only('project.read')).not.toContain('knowledge');
     expect(only('goal.read')).toContain('goals');
     expect(only('knowledge.read')).toEqual(expect.arrayContaining(['knowledge', 'files']));
+  });
+});
+
+describe('AI nav (task 4.4)', () => {
+  it('needs ai.use (and the ai flag), not just project.read', () => {
+    const only = (permission: string) =>
+      visibleNav(NAV_ITEMS, [permission], false, ['ai']).map((i) => i.id);
+    expect(only('project.read')).not.toContain('ai');
+    expect(only('ai.use')).toContain('ai');
+    expect(visibleNav(NAV_ITEMS, ['ai.use'], false, []).map((i) => i.id)).not.toContain('ai');
   });
 });
 

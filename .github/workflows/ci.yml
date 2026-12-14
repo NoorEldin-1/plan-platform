@@ -50,7 +50,7 @@ jobs:
         with:
           fetch-depth: 0
       # FAST mode only for a draft pull request; every other trigger (non-draft PR, ready_for_review, push to main,
-      # tags, manual dispatch) is FULL mode: all suites, 4 E2E shards, no narrowing. In full mode E2E and the build are
+      # tags, manual dispatch) is FULL mode: all suites, 8 E2E shards, no narrowing. In full mode E2E and the build are
       # skipped only when EVERY changed file is documentation. See scripts/ci-plan.mjs and docs/testing.md.
       - id: plan
         env:
@@ -109,7 +109,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.integ_matrix).include }}
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:0.8.7-pg16
         env:
           POSTGRES_USER: plan
           POSTGRES_PASSWORD: plan
@@ -400,9 +400,133 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Task 4.8a: supply-chain and secret checks. Policy and allowlists: scripts/security/allowlist.json and .gitleaks.toml;
+  # how to run them locally: docs/security.md.
+  security-audit:
+    name: Security checks (dependency audit, licenses, secrets, image scan)
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: security
+      - name: Dependency audit (pnpm audit --prod, allowlist with reasons and expiry)
+        run: node scripts/security/dependency-audit.mjs
+      - name: License policy (production dependencies)
+        run: node scripts/security/license-check.mjs
+      - name: Secret scan (gitleaks, working tree and full git history)
+        run: |
+          set -euo pipefail
+          # safe.directory: the checkout belongs to the runner user, the container runs as another one.
+          gitleaks() {
+            docker run --rm -v "$PWD:/repo" -w /repo \
+              -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+              zricethezav/gitleaks:v8.24.2 "$@"
+          }
+          gitleaks dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+          gitleaks git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+      - name: Image scan (Trivy) of every image built from this repository, plus the lockfile
+        run: |
+          set -euo pipefail
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 "$@"; }
+          # Fails on HIGH/CRITICAL with a fix available; exceptions in .trivyignore (reason + expiry each).
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --pkg-types library --ignorefile .trivyignore pnpm-lock.yaml
+          found=0
+          scan() { # <tag> after a build
+            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore "$1"
+          }
+          while IFS= read -r dockerfile; do
+            found=1
+            tag="plan-scan/$(echo "$dockerfile" | tr '/.' '--' | tr 'A-Z' 'a-z'):ci"
+            echo "::group::build and scan $dockerfile"
+            if [ "$dockerfile" = infrastructure/prod/Dockerfile ]; then
+              # The production Dockerfile builds from the repository root and has one stage per image.
+              for target in api worker web migrate; do
+                docker build -f "$dockerfile" --target "$target" -t "$tag-$target" .
+                scan "$tag-$target"
+              done
+            else
+              # Built like its owner builds it: the Dockerfile's own directory is the context (e.g. infrastructure/backup).
+              docker build -f "$dockerfile" -t "$tag" "$(dirname "$dockerfile")"
+              scan "$tag"
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files '*Dockerfile' | grep -v node_modules || true)
+          if [ "$found" = 0 ]; then echo "No Dockerfile in the repository yet (images arrive with task 4.10): lockfile scanned only."; fi
+
+  # Task 4.10: the production packaging on a disposable runner (never a real server): packaging checks, shellcheck,
+  # the production images built from a clean checkout, the prod compose behind nginx with a self-signed CA on an empty
+  # database, smoke tests, closed ports, a Playwright subset through nginx, an upgrade and an image rollback.
+  prod-like:
+    name: Prod-like (images, prod compose, TLS, smoke, E2E subset, rollback)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: prod-like
+      - name: Packaging checks (env templates, compose, realm, nginx, Dockerfile)
+        run: node --test infrastructure/prod/tests/packaging.test.mjs
+      - name: shellcheck
+        run: shellcheck -x scripts/deploy/*.sh infrastructure/prod/ci/prod-like.sh
+      - name: Production monitoring configs (promtool, amtool)
+        run: |
+          set -euo pipefail
+          tok=$(mktemp); echo ci > "$tok"
+          docker run --rm --entrypoint promtool -v "$PWD/infrastructure/prod/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/infrastructure/monitoring/prometheus/rules:/etc/prometheus/rules:ro" -v "$tok:/etc/prometheus/secrets/metrics_token:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/prod/monitoring:/c:ro" prom/alertmanager:v0.28.1 check-config /c/alertmanager.example.yml
+      - name: Resolve versions for cache keys
+        id: ver
+        run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.ver.outputs.pw }}
+      - name: Install Playwright browser and NSS tools (CA trust for Chromium)
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec playwright install-deps chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+      - name: Prod-like drill
+        run: infrastructure/prod/ci/prod-like.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: prod-like-failure
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            infrastructure/prod/ci/out/*.txt
+            infrastructure/prod/ci/out/*.log
+            test-results/prod-like/
+            playwright-report/prod-like/
+
   gate:
     name: CI gate
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs:
+      [
+        changes,
+        static,
+        integration,
+        build,
+        e2e,
+        e2e-report,
+        monitoring,
+        recovery,
+        security-audit,
+        prod-like,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -451,7 +575,19 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery]
+    needs:
+      [
+        changes,
+        static,
+        integration,
+        build,
+        e2e,
+        e2e-report,
+        monitoring,
+        recovery,
+        security-audit,
+        prod-like,
+      ]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5

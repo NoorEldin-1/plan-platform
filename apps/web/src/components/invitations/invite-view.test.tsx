@@ -80,6 +80,24 @@ describe('InviteView', () => {
     expect(screen.queryByRole('button', { name: 'Accept invitation' })).toBeNull();
   });
 
+  it('signed out: offers account creation (with the invited address) only while registration is enabled', () => {
+    const { unmount } = view({ initialScreen: 'signin', viewer: null, signedIn: false });
+    expect(screen.queryByRole('link', { name: /Create one with this e-mail/ })).toBeNull();
+    unmount();
+    view({
+      initialScreen: 'signin',
+      viewer: null,
+      signedIn: false,
+      registrationEnabled: true,
+      preview: { ...preview, email: 'new@orga.test' },
+    });
+    const link = screen.getByRole('link', { name: /Create one with this e-mail/ });
+    expect(link).toHaveAttribute(
+      'href',
+      '/auth/login?step=register&returnTo=%2Finvites%2Ftok123&login_hint=new%40orga.test',
+    );
+  });
+
   it('accepting joins the organization, remembers it and goes to the dashboard', async () => {
     accept.mockResolvedValue({
       ok: true,

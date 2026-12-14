@@ -34,8 +34,12 @@ const EXTRA_ENV: Partial<Record<RealProviderId, Record<string, string>>> = {
   facebook: { apiVersion: 'API_VERSION' },
   instagram: { apiVersion: 'API_VERSION', reconcileWindowMs: 'RECONCILE_WINDOW_MS' },
   threads: { apiVersion: 'API_VERSION', reconcileWindowMs: 'RECONCILE_WINDOW_MS' },
-  linkedin: { apiVersion: 'API_VERSION' },
-  tiktok: { privacyLevel: 'PRIVACY_LEVEL', verifiedUrlPrefix: 'VERIFIED_URL_PREFIX' },
+  linkedin: { apiVersion: 'API_VERSION', communityManagement: 'COMMUNITY_MANAGEMENT' },
+  tiktok: {
+    privacyLevel: 'PRIVACY_LEVEL',
+    verifiedUrlPrefix: 'VERIFIED_URL_PREFIX',
+    businessApiUrl: 'BUSINESS_API_URL',
+  },
   youtube: { privacyStatus: 'PRIVACY_STATUS', uploadChunkBytes: 'UPLOAD_CHUNK_BYTES' },
   pinterest: {
     baseUrl: 'BASE_URL',

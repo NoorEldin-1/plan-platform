@@ -10,7 +10,7 @@
   }
   .pt-nav a {
     padding: 8px 12px;
-    border-radius: var(--r-md, 8px);
+    border-radius: var(--r-sm);
     color: var(--muted);
     font-weight: 500;
     text-decoration: none;
@@ -20,7 +20,7 @@
   }
   .pt-nav a[aria-current='page'] {
     color: var(--ink);
-    background: var(--bg-2, rgba(0, 0, 0, 0.05));
+    background: var(--surface-3);
   }
   .pt-main {
     flex: 1;

@@ -1,0 +1,46 @@
+@layer components {
+  .tpl-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .tpl-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tpl-row:last-child {
+    border-bottom: 0;
+  }
+  .tpl-main {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .tpl-sub {
+    font-size: var(--fs-sm);
+  }
+  .tpl-repeat {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface-2);
+  }
+  .tpl-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tpl-days .chip[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--on-inv);
+    border-color: var(--ink);
+  }
+}

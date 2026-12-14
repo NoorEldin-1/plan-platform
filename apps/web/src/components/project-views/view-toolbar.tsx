@@ -13,6 +13,7 @@ import type { SavedView, ViewFilters, ViewKind } from '../../lib/api/saved-views
 import { TASK_PRIORITIES, TASK_STATUSES } from '@plan/validation';
 import { FormModal } from '../organization/form-modal';
 import { activeCount, sameFilters, toQuery } from './view-logic';
+import { DatePicker, Select } from '../controls';
 
 export interface MemberOption {
   membershipId: string;
@@ -31,7 +32,7 @@ export function ViewToolbar({
   extra,
   labels,
   members,
-  savedViews,
+  savedViews: serverViews,
   canShare,
   shown,
   total,
@@ -58,6 +59,10 @@ export function ViewToolbar({
   const [pending, start] = useTransition();
   const [q, setQ] = useState(filters.q ?? '');
   const [saving, setSaving] = useState(false);
+  // Saving or deleting a view changes only this list: update it here instead of re-rendering the whole task page
+  // (board and list load every task of the project) with router.refresh(). A server render still wins on navigation.
+  const [savedViews, setSavedViews] = useState(serverViews);
+  useEffect(() => setSavedViews(serverViews), [serverViews]);
   const searchRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -101,7 +106,7 @@ export function ViewToolbar({
     const res = await deleteSavedViewAction(v.id, v.version);
     if (res.ok) {
       toast(t('saved.deleted', { name: v.name }), { tone: 'green', icon: 'check' });
-      router.refresh();
+      setSavedViews((cur) => cur.filter((x) => x.id !== v.id));
     } else toast(errorText(res.error.code), { tone: 'red', icon: 'alert' });
   }
 
@@ -121,86 +126,68 @@ export function ViewToolbar({
             onChange={(e) => onSearch(e.target.value)}
           />
         </label>
-        <select
-          className="select pj-select"
+        <Select
+          className="pj-xs"
           aria-label={t('filters.assignee')}
-          data-testid="filter-assignee"
+          testId="filter-assignee"
           value={filters.assignee ?? ''}
-          onChange={(e) => set('assignee', e.target.value)}
-        >
-          <option value="">{t('filters.assignee')}</option>
-          <option value="me">{t('filters.me')}</option>
-          <option value="none">{t('unassigned')}</option>
-          {members.map((m) => (
-            <option key={m.membershipId} value={m.membershipId}>
-              {m.displayName}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select pj-select"
+          onChange={(v) => set('assignee', v)}
+          emptyOption={t('filters.assignee')}
+          options={[
+            { value: 'me', label: t('filters.me') },
+            { value: 'none', label: t('unassigned') },
+            ...members.map((m) => ({ value: m.membershipId, label: m.displayName })),
+          ]}
+        />
+        <Select
+          className="pj-xs"
           aria-label={t('filters.status')}
-          data-testid="filter-status"
+          testId="filter-status"
           value={filters.status ?? ''}
-          onChange={(e) => set('status', e.target.value)}
-        >
-          <option value="">{t('filters.status')}</option>
-          {TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {ts(s)}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select pj-select"
+          onChange={(v) => set('status', v)}
+          emptyOption={t('filters.status')}
+          options={TASK_STATUSES.map((s) => ({ value: s, label: ts(s) }))}
+        />
+        <Select
+          className="pj-xs"
           aria-label={t('filters.priority')}
-          data-testid="filter-priority"
+          testId="filter-priority"
           value={filters.priority ?? ''}
-          onChange={(e) => set('priority', e.target.value)}
-        >
-          <option value="">{t('filters.priority')}</option>
-          {TASK_PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {tp(p)}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select pj-select"
+          onChange={(v) => set('priority', v)}
+          emptyOption={t('filters.priority')}
+          options={TASK_PRIORITIES.map((p) => ({ value: p, label: tp(p) }))}
+        />
+        <Select
+          className="pj-xs"
           aria-label={t('filters.label')}
-          data-testid="filter-label"
+          testId="filter-label"
           value={filters.label ?? ''}
-          onChange={(e) => set('label', e.target.value)}
-        >
-          <option value="">{t('filters.label')}</option>
-          {[...new Set([...labels, ...(filters.label ? [filters.label] : [])])].map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => set('label', v)}
+          emptyOption={t('filters.label')}
+          options={[...new Set([...labels, ...(filters.label ? [filters.label] : [])])].map(
+            (l) => ({ value: l, label: l }),
+          )}
+        />
         <span className="pj-date-f">
           <span className="muted" aria-hidden="true">
             {t('filters.due')}
           </span>
-          <input
-            type="date"
-            className="input pj-mini"
+          <DatePicker
+            className="pj-xs"
             value={filters.from ?? ''}
             aria-label={t('filters.dueFrom')}
-            data-testid="filter-from"
-            onChange={(e) => set('from', e.target.value)}
+            testId="filter-from"
+            onChange={(v) => set('from', v)}
           />
           <span className="muted" aria-hidden="true">
             –
           </span>
-          <input
-            type="date"
-            className="input pj-mini"
+          <DatePicker
+            className="pj-xs"
             value={filters.to ?? ''}
             aria-label={t('filters.dueTo')}
-            data-testid="filter-to"
-            onChange={(e) => set('to', e.target.value)}
+            testId="filter-to"
+            onChange={(v) => set('to', v)}
           />
         </span>
         <button
@@ -289,9 +276,9 @@ export function ViewToolbar({
           canShare={canShare}
           errorText={errorText}
           onClose={() => setSaving(false)}
-          onSaved={(name) => {
-            toast(t('saved.created', { name }), { tone: 'green', icon: 'check' });
-            router.refresh();
+          onSaved={(view) => {
+            toast(t('saved.created', { name: view.name }), { tone: 'green', icon: 'check' });
+            setSavedViews((cur) => [...cur.filter((x) => x.id !== view.id), view]);
           }}
         />
       ) : null}
@@ -314,7 +301,7 @@ function SaveViewDialog({
   canShare: boolean;
   errorText: (code: string) => string;
   onClose: () => void;
-  onSaved: (name: string) => void;
+  onSaved: (view: SavedView) => void;
 }) {
   const t = useTranslations('projectViews');
   const [name, setName] = useState('');
@@ -333,7 +320,7 @@ function SaveViewDialog({
           shared: canShare && shared,
         });
         if (!res.ok) return errorText(res.error.code);
-        onSaved(res.data.name);
+        onSaved(res.data);
         return null;
       }}
     >

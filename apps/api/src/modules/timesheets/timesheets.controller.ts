@@ -10,6 +10,7 @@ import {
   Res,
   StreamableFile,
 } from '@nestjs/common';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -83,6 +84,7 @@ export class TimesheetsController {
   }
 
   @Get('export')
+  @RateLimit('export')
   @RequireAnyScope('timesheet.export')
   async export(
     @CurrentActor() actor: Actor,

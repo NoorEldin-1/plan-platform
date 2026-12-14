@@ -1,0 +1,4 @@
+Inter (inter-latin-wght.woff2): Copyright The Inter Project Authors. SIL Open Font License 1.1.
+JetBrains Mono (jetbrains-mono-latin-wght.woff2): Copyright JetBrains s.r.o. SIL Open Font License 1.1.
+IBM Plex Sans Arabic (plex-arabic-*.woff2): Copyright IBM Corp. SIL Open Font License 1.1.
+Subsets served by Fontsource (https://fontsource.org). Full license text: https://openfontlicense.org

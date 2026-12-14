@@ -60,7 +60,8 @@ export function createReadinessProbes(db: PrismaClient, valkey: Redis | null): R
       inject: [DB, VALKEY],
     },
   ],
-  exports: [READINESS_PROBES],
+  // VALKEY is shared with the rate limiter (one connection per process).
+  exports: [READINESS_PROBES, VALKEY],
 })
 export class ReadinessModule implements OnApplicationShutdown {
   constructor(@Inject(VALKEY) private readonly valkey: Redis | null) {}

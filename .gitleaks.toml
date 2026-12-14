@@ -1,0 +1,31 @@
+# gitleaks configuration (task 4.8a). Default rules, and an allowlist of the EXACT synthetic values the repository
+# deliberately ships (each one only means something on a developer machine or a CI runner). Nothing is skipped by
+# path: workflows, docs and tests are scanned like everything else. A real secret is never added here: rotate it.
+# Add a value only together with the file it lives in, as a comment.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic dev/test values (see docs/security.md, Supply chain)"
+regexTarget = "secret"
+regexes = [
+  # .env.example: development-only token-encryption key placeholder
+  '''^ZGV2LW9ubHktMzItYnl0ZS1rZXktY2hhbmdlLW1lISE=$''',
+  # apps/web/src/lib/auth/csrf.test.ts
+  '''^csrf-test-secret-csrf-test-secret-0123456789$''',
+  # apps/web/src/lib/auth/env.test.ts
+  '''^x7Gq2Zp9Lm4Vt8Rk1Ws6Yd3Hb5Nc0Jf-prod-secret$''',
+  # packages/ai-sdk/src/redaction.test.ts: AWS documentation-style key and a sample JWT the redactor must catch
+  '''^AKIAABCDEFGHIJKLMNOP$''',
+  '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0In0\.c2lnbmF0dXJlX2hlcmU$''',
+  # tests/acceptance/support/harness.ts
+  '''^acceptance-invitation-seal-secret-0123456789$''',
+  # tests/e2e/auth/support-access.spec.ts (TOTP secret of a seeded E2E user)
+  '''^e2e-totp-secret-0123456789$''',
+  # apps/api/src/modules/tenant-settings/integrations.http.int.test.ts (history: values the API must never echo)
+  '''^SECRET-(meili-key|x-secret|s3-key)-4711$''',
+  # scripts/deploy/smoke.sh (history): the RFC 6455 sample WebSocket key ("the sample nonce")
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+  # .env.production.example / .env.staging.example: the generic rule reads the placeholder after METRICS_TOKEN_FILE= as a key
+  '''^PROMETHEUS_RETENTION=(7|30)d$''',
+]

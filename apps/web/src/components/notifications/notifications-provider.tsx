@@ -45,7 +45,7 @@ export const useNotifications = (): NotificationsContextValue =>
   useContext(NotificationsContext) ?? FALLBACK;
 
 async function defaultFetchTicket(): Promise<RealtimeTicket | null> {
-  const res = await fetch('/realtime/ticket', { cache: 'no-store', credentials: 'same-origin' });
+  const res = await fetch('/rt/ticket', { cache: 'no-store', credentials: 'same-origin' });
   if (res.status === 401 || res.status === 404) return null; // signed out / no realtime for this session
   if (!res.ok) throw new Error(`ticket: HTTP ${res.status}`);
   return (await res.json()) as RealtimeTicket;

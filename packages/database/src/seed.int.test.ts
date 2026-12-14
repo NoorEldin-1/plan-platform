@@ -57,7 +57,7 @@ describe('seed', () => {
     }
   });
 
-  it('Org A holds ownerA + the member logins, Org B holds ownerB only, with the right roles', async () => {
+  it('Org A holds ownerA + the member logins, Org B holds ownerB and the AI viewer login, with the right roles', async () => {
     const a = await withTenant(
       orgA!.id,
       userOf('ownera@orga.test').id,
@@ -78,7 +78,7 @@ describe('seed', () => {
       (tx) => tx.membership.findMany({ include: { user: true } }),
       { db: app },
     );
-    expect(b.map((m) => m.user.email)).toEqual(['ownerb@orgb.test']);
+    expect(b.map((m) => m.user.email).sort()).toEqual(['aiviewerb@orgb.test', 'ownerb@orgb.test']);
   });
 
   it('seeded data is isolated: each org sees none of the other', async () => {

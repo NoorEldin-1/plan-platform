@@ -10,6 +10,7 @@ import { useFormat } from '../../lib/use-format';
 import { shortId } from './labels';
 import { RequestStatusBadge } from './request-detail';
 import { SubmitDialog } from './submit-dialog';
+import { Select } from '../controls';
 
 const STATUSES: RequestStatus[] = [
   'pending',
@@ -50,20 +51,15 @@ export function MineView({
   return (
     <>
       <div className="ap-filters">
-        <select
-          className="select ap-f"
+        <Select
+          className="ap-f"
           aria-label={t('mine.filterStatus')}
           value={status}
-          onChange={(e) => go({ status: e.target.value })}
-          data-testid="mine-status"
-        >
-          <option value="">{t('mine.allStatuses')}</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => go({ status: v })}
+          emptyOption={t('mine.allStatuses')}
+          options={STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+          testId="mine-status"
+        />
         <span className="ap-count muted" role="status">
           {t('mine.count', { count: items.length })}
         </span>

@@ -81,6 +81,7 @@ export const ROUTES: readonly RouteSpec[] = [
   // ---- root, bare and dev ----
   route('/', (c) => (c.client ? R('renders', '/portal') : R('renders', '/dashboard'))),
   route('/login', () => RENDERS),
+  route('/mfa-required', () => RENDERS),
   route('/select-organization', () => RENDERS),
   route(
     '/invites/[token]',
@@ -107,7 +108,15 @@ export const ROUTES: readonly RouteSpec[] = [
   // ---- home and personal ----
   route('/dashboard', shell()),
   route('/notifications', shell()),
+  route('/me', (c) => (c.client ? R('renders', '/portal') : R('renders', '/me/tasks'))),
   route('/me/tasks', shell(need('task.read'))),
+  route('/me/projects', shell(need('project.read'))),
+  route('/me/goals', shell(need('goal.read'))),
+  route('/me/documents', shell(need('knowledge.read'))),
+  route('/me/report', shell(need('daily_report.submit'))),
+  route('/me/team-reports', shell(need('daily_report.read'))),
+  route('/search', shell()),
+  route('/account', shell()),
   route('/me/approvals', shell(need('approval.decide'))),
   route('/me/calendar', shell(need('task.read'))),
   route('/me/leave', shell(need('timesheet.log'))),
@@ -163,6 +172,11 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/projects/[id]/backlog', shell(need('task.read')), inProject('/projects/[id]/backlog')),
   route('/projects/[id]/sprints', shell(need('task.read')), inProject('/projects/[id]/sprints')),
   route('/projects/[id]/risks', shell(need('project.read')), inProject('/projects/[id]/risks')),
+  route(
+    '/projects/[id]/settings',
+    shell(need('project.read')),
+    inProject('/projects/[id]/settings'),
+  ),
   route(
     '/projects/[id]/budget',
     shell(need(['project.manage_budget', 'report.read'])),
@@ -253,17 +267,37 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/studio/queue', shell(need('social.read'))),
   route('/studio/analytics', shell(need('social.read'))),
   route('/studio/inbox', shell(need('social.read'))),
+  route('/studio/competitors', shell(need('social.read'))),
 
   // ---- admin ----
   route('/admin/settings', shell(need(['settings.manage', 'ai.manage_policy']))),
   route('/admin/integrations', shell(need('integration.manage'))),
   route('/admin/audit', shell(need('audit.read'))),
+  route('/admin/legal-holds', shell(need('legal_hold.manage'))),
+  route('/admin/support-access', shell(need('support_access.manage'))),
+
+  // ---- automation and AI (flags on by default) ----
+  route('/automation', shell(need(['automation.read', 'automation.manage']))),
+  route('/automation/new', shell(need('automation.manage'))),
+  route('/automation/failed', shell(need(['automation.read', 'automation.manage']))),
+  route(
+    '/automation/[id]',
+    shell(need(['automation.read', 'automation.manage']), 'not-found'),
+    missing('/automation/[id]'),
+  ),
+  route(
+    '/automation/[id]/runs',
+    shell(need(['automation.read', 'automation.manage']), 'not-found'),
+    missing('/automation/[id]/runs'),
+  ),
+  route(
+    '/automation/[id]/runs/[runId]',
+    shell(need(['automation.read', 'automation.manage']), 'not-found'),
+    missing('/automation/[id]/runs/[runId]'),
+  ),
+  route('/ai', shell(need('ai.use'))),
 
   // ---- placeholder sections served by the catch-all (permission from the sidebar entry, flags on by default) ----
-  route('/automation', shell(need('project.manage')), undefined, true),
-  route('/ai', shell(need('project.read')), undefined, true),
-  route('/search', shell(), undefined, true),
-  route('/account', shell(), undefined, true),
   route('/forgot-password', shell(), undefined, true),
   route('/signup', shell(), undefined, true),
 ];

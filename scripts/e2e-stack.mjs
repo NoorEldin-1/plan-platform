@@ -88,6 +88,8 @@ const appEnv = {
   OIDC_POST_LOGOUT_REDIRECT_URI: `${WEB}/login`,
   SESSION_SECRET: 'e2e-session-secret-e2e-session-secret-0123456789',
   APP_URL: WEB,
+  // The e2e realm (realm-plan.json) allows self-registration; the prod-like stack leaves it off like production.
+  AUTH_REGISTRATION_ENABLED: 'true',
   API_URL: API,
   API_PORT: String(PORTS.api),
   ALLOWED_ORIGINS: WEB,
@@ -120,6 +122,19 @@ const appEnv = {
   METRICS_SCAN_INTERVAL_MS: '1000',
   METRICS_MIN_GAP_SECONDS: '1',
   METRICS_PULL_INTERVAL_SECONDS: '3600',
+  // Task 4.8a: many parallel browsers share one address and a handful of seeded users, so the API and sign-in rate
+  // limits are raised far above any real visitor (the limits themselves are covered by the API integration tests).
+  RATE_LIMIT_IP_PER_MINUTE: '1000000',
+  RATE_LIMIT_USER_PER_MINUTE: '1000000',
+  RATE_LIMIT_ORG_PER_MINUTE: '1000000',
+  RATE_LIMIT_AI_PER_MINUTE: '1000000',
+  RATE_LIMIT_EXPORT_PER_MINUTE: '1000000',
+  WEB_AUTH_RATE_LIMIT_PER_MINUTE: '100000',
+  // MFA step-up enforced for granting support access only (other privileged operations stay single-factor here
+  // so the existing owner journeys run unchanged; the full policy is covered by the API integration tests).
+  MFA_ENFORCEMENT: 'enforce',
+  MFA_PRIVILEGED_PERMISSIONS: 'support_access.manage',
+  MFA_PRIVILEGED_ROLES: '',
   // Hermetic: never pick up a developer's repository .env.
   PLAN_SKIP_DOTENV: '1',
   PLAN_E2E: '1',
@@ -367,6 +382,20 @@ async function main() {
   await waitFor('keycloak login page', loginPage, { timeoutMs: 120_000, ready: true });
   console.log(`[e2e-stack] keycloak realm and login page ready after ${Date.now() - realmStart}ms`);
   await enableDirectAccessGrants();
+  // Task 4.8a: the realm MFA policy (amr references on the password and OTP forms) and, as MFA_ENFORCEMENT is on
+  // in this stack, the second factor REQUIRED for holders of plan-mfa-required (plan-owner/plan-admin/plan-finance).
+  {
+    const { adminToken, applyMfaPolicy, applyRequiredSecondFactor } =
+      await import('../infrastructure/keycloak/mfa-policy.mjs');
+    const origin = new URL(ISSUER).origin;
+    const token = await adminToken(origin);
+    await applyMfaPolicy({ origin, token });
+    await applyRequiredSecondFactor({
+      origin,
+      token,
+      enforce: appEnv.MFA_ENFORCEMENT === 'enforce',
+    });
+  }
   // migrate also syncs the permission catalog: it runs the compiled sync (dist) of @plan/database, which reads the
   // built @plan/permissions.
   if (!PREBUILT)

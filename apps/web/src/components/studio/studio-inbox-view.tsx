@@ -3,11 +3,28 @@
 import { useTranslations } from 'next-intl';
 import { Badge, Card, EmptyState } from '@plan/ui';
 import type { CapabilityState, StudioAccount } from '../../lib/api/publishing';
+import { StudioInboxConversations, type InboxMember } from './studio-inbox-conversations';
+import type { InboxFilter, InboxList, InboxSync } from '../../lib/api/studio-inbox';
 
 const TONE = { verified: 'green', not_verified: 'amber', unsupported: 'gray' } as const;
 const KEYS = ['messages', 'comments'] as const;
 
-export function StudioInboxView({ accounts }: { accounts: StudioAccount[] }) {
+export interface InboxConversationsData {
+  list: InboxList;
+  sync: InboxSync[];
+  members: InboxMember[];
+  status: InboxFilter;
+  accountId: string;
+}
+
+export function StudioInboxView({
+  accounts,
+  conversations,
+}: {
+  accounts: StudioAccount[];
+  /** Present when the `studio.inbox` feature is on for the organization. */
+  conversations?: InboxConversationsData;
+}) {
   const t = useTranslations('studioPublishing.inbox');
   const tc = useTranslations('studioPublishing.common');
   if (accounts.length === 0) {
@@ -22,6 +39,14 @@ export function StudioInboxView({ accounts }: { accounts: StudioAccount[] }) {
           <Badge tone="amber">{tc('testMode')}</Badge> {tc('testModeBanner')}
         </div>
       ) : null}
+      {conversations ? (
+        <StudioInboxConversations accounts={accounts} {...conversations} />
+      ) : (
+        <div className="sp-banner" role="note" data-testid="inbox-feature-off">
+          {t('featureOff')}
+        </div>
+      )}
+      <h2 className="h3">{t('readiness')}</h2>
       <div className="grid g2" role="list" aria-label={t('accountsLabel')}>
         {accounts.map((a) => (
           <Card key={a.id} role="listitem" data-testid="inbox-account">

@@ -9,6 +9,7 @@ import { TaskTransitionsService } from '../../tasks/transitions/index.js';
 import { AUTOMATION_SECRETS, type AutomationSecrets } from '../automation.config.js';
 import { OUTBOUND_CONFIG, type OutboundConfig } from '../outbound/http-client.js';
 import { buildActions } from './actions.js';
+import { describeAction, type ActionDescription } from './describe.js';
 import type { AutomationAction } from './types.js';
 
 /** The action registry: the only actions a workflow may use. */
@@ -43,6 +44,7 @@ export class AutomationRegistry {
     if (this.byKey.has(action.key))
       throw new Error(`Automation action ${action.key} is already registered`);
     this.byKey.set(action.key, action);
+    this.described = undefined;
   }
 
   get(key: string): AutomationAction<unknown> | undefined {
@@ -53,10 +55,16 @@ export class AutomationRegistry {
     return [...this.byKey.keys()].sort();
   }
 
-  describe(): { key: string; requiredPermission: string }[] {
-    return this.keys().map((key) => ({
-      key,
-      requiredPermission: this.byKey.get(key)!.requiredPermission,
-    }));
+  /** Cached result of `describe` (cleared by `register`). */
+  private described?: ActionDescription[];
+
+  /**
+   * The catalogue the builder UI renders (task 4.2): each action's input as JSON Schema (input side, so defaults and
+   * coercions read as the author types them). Gap addition for 4.2: the side-panel forms are generated from it.
+   */
+  describe(): ActionDescription[] {
+    // The schemas are static: convert them once, not on every request.
+    this.described ??= this.keys().map((key) => describeAction(this.byKey.get(key)!));
+    return this.described;
   }
 }

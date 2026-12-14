@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoSeriousA11yViolations, ready, seedPrefs, type Locale } from './helpers';
 
 // Dev-tools mock session + in-memory notification store (same rules as the API for read state and preferences).

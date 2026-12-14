@@ -4,3 +4,8 @@
 
 /* Tailwind does not scan workspace packages by default. */
 @source '../../../../packages/ui/src';
+
+/* Text colour on solid brand / red fills (the reference hard-codes #fff there; keep one named token instead). */
+:root {
+  --on-accent: #ffffff;
+}

@@ -16,6 +16,16 @@
   .x-tog + .x-err[hidden] {
     display: none !important;
   }
+  .x-req {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+  }
   .x-err {
     margin-top: 6px;
   }
@@ -120,9 +130,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* a11y: the reference uses --faint here (2.4:1 on the field surface); --muted meets WCAG AA 4.5:1 */
   .x-val.is-ph,
   .x-ph {
-    color: var(--faint);
+    color: var(--muted);
   }
   .x-lead {
     color: var(--muted);
@@ -306,17 +317,23 @@
     gap: 6px;
     margin-bottom: 8px;
   }
-  .x-mini {
+  .x-cal-head .x-mini {
     flex: 1;
     min-width: 0;
+  }
+  .x-cal-head .x-mini .x-trigger {
+    min-height: 30px;
     height: 30px;
     border-radius: var(--r-pill);
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    color: var(--ink);
-    font: inherit;
+    padding: 0 10px;
     font-size: var(--fs-sm);
-    padding: 0 8px;
+  }
+  .x-cal-head .x-mini .x-chev {
+    margin-inline-start: auto;
+  }
+  .x-cal-head .btn[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .x-cal-grid {
     display: flex;

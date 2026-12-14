@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Badge, Button, Card, EmptyState, Select } from '@plan/ui';
+import { Badge, Button, Card, EmptyState } from '@plan/ui';
 import {
   addBrandMemberAction,
   assignBrandAccountAction,
@@ -15,6 +15,7 @@ import type { BrandDetail, Campaign } from '../../lib/api/studio';
 import { PageHead } from '../organization/page-state';
 import { useStudioLabels } from './use-labels';
 import { useStudioActions } from './use-studio-actions';
+import { Select } from '../controls';
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; reason: 'forbidden' | 'failed' };
 

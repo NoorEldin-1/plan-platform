@@ -7,6 +7,7 @@ import { ProjectSubnav } from '../../../../../components/planning/project-subnav
 import '../../../../../components/planning/planning.css';
 import '../../../../../components/projects/projects.css';
 import { getPlanningApi } from '../../../../../lib/api/planning.server';
+import { getProjectsApi } from '../../../../../lib/api/projects.server';
 import { hasPermission } from '../../../../../lib/permissions';
 import { getSession } from '../../../../../lib/session';
 import { load } from '../../load';
@@ -22,10 +23,23 @@ export default async function ProjectBacklogPage({ params }: { params: Promise<{
 
   const result = await load(async () => {
     const api = await getPlanningApi();
-    const [backlog, list] = await Promise.all([api.getBacklog(id), api.listSprints(id)]);
+    const [backlog, list, project] = await Promise.all([
+      api.getBacklog(id),
+      api.listSprints(id),
+      (await getProjectsApi()).getProject(id),
+    ]);
     const open = list.items.filter((s) => s.status !== 'closed');
     const sprints = await Promise.all(open.map((s) => api.getSprint(s.id)));
-    return { backlog, sprints };
+    const members = project.members.map((m) => ({
+      membershipId: m.membershipId,
+      displayName: m.displayName,
+    }));
+    if (!members.some((m) => m.membershipId === project.owner.membershipId))
+      members.unshift({
+        membershipId: project.owner.membershipId,
+        displayName: project.owner.displayName,
+      });
+    return { backlog, sprints, members };
   });
   if (result.kind === 'noAccess') return <NoAccess />;
   if (result.kind === 'notFound') return <ProjectNotFound />;
@@ -37,7 +51,19 @@ export default async function ProjectBacklogPage({ params }: { params: Promise<{
         current="backlog"
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
-      <BacklogView projectId={id} backlog={result.data.backlog} sprints={result.data.sprints} />
+      <BacklogView
+        projectId={id}
+        backlog={result.data.backlog}
+        sprints={result.data.sprints}
+        members={result.data.members}
+        canBulk={
+          hasPermission(session.permissions, ['task.update', 'task.assign', 'task.transition']) &&
+          !result.data.backlog.readOnly
+        }
+        canCreate={
+          hasPermission(session.permissions, 'task.create') && !result.data.backlog.readOnly
+        }
+      />
     </>
   );
 }
