@@ -24,7 +24,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   flex-wrap: wrap;
 }
 .mw-row:last-child {
@@ -54,13 +54,13 @@
   white-space: nowrap;
 }
 .mw-due.late {
-  color: var(--red-text, #b42318);
+  color: var(--red);
   font-weight: 600;
 }
 .mw-cal {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -69,24 +69,24 @@
   font-size: 12px;
   text-align: center;
   background: var(--surface-2, transparent);
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
 }
 .mw-day {
   min-height: 92px;
   padding: 6px;
-  border-inline-end: 1px solid var(--border);
-  border-block-end: 1px solid var(--border);
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 .mw-day.out {
-  background: color-mix(in srgb, var(--border) 30%, transparent);
+  background: color-mix(in srgb, var(--line) 30%, transparent);
 }
 .mw-day.today .mw-dn {
-  background: var(--ink, #111);
-  color: var(--surface, #fff);
+  background: var(--surface-inv);
+  color: var(--on-inv);
 }
 .mw-dn {
   font-size: 12px;
@@ -102,7 +102,7 @@
   font-size: 11.5px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: var(--blue-bg, #e8efff);
+  background: var(--blue-bg);
   color: inherit;
   text-decoration: none;
   overflow: hidden;
@@ -110,7 +110,7 @@
   white-space: nowrap;
 }
 .mw-chip.late {
-  background: var(--red-bg, #fde8e8);
+  background: var(--red-bg);
 }
 .mw-more {
   font-size: 11px;
@@ -134,7 +134,7 @@
   gap: 12px;
 }
 .mw-kpi {
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -146,7 +146,7 @@
   line-height: 1.1;
 }
 .mw-kpi.bad b {
-  color: var(--red-text, #b42318);
+  color: var(--red);
 }
 .mw-home {
   display: grid;

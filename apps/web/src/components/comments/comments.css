@@ -112,7 +112,7 @@
     background: var(--surface);
     border: 1px solid var(--line-2);
     border-radius: var(--r);
-    box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.18));
+    box-shadow: var(--sh-3);
   }
   .cm-mention-opt,
   .cm-mention-empty {
