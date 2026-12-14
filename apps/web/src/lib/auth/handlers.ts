@@ -46,7 +46,7 @@ export async function handleLogin(
   const hint = request.nextUrl.searchParams.get('login_hint');
   const loginHint = hint && hint.length <= 254 && !hasControlOrSpace(hint) ? hint : undefined;
   // MFA step-up (task 4.8a): `step=mfa` re-authenticates (the IdP asks for the registered second factor),
-  // `step=mfa-setup` asks the IdP to register one first.
+  // `step=mfa-setup` asks the IdP to register one first; `step=password` opens its change-password form (account page).
   const step = request.nextUrl.searchParams.get('step');
   let auth;
   try {
@@ -54,6 +54,7 @@ export async function handleLogin(
       ...(loginHint ? { loginHint } : {}),
       ...(step === 'mfa' ? { prompt: 'login' as const } : {}),
       ...(step === 'mfa-setup' ? { action: 'CONFIGURE_TOTP' as const } : {}),
+      ...(step === 'password' ? { action: 'UPDATE_PASSWORD' as const } : {}),
     });
   } catch (error) {
     console.error(

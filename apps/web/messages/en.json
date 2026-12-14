@@ -5080,5 +5080,25 @@
       "people": "People",
       "articles": "Articles"
     }
+  },
+  "account": {
+    "title": "Account",
+    "sub": "Your profile, organizations and sign-in security.",
+    "profile": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "jobTitle": "Title",
+    "identityHint": "Your name and email come from your sign-in account. Ask an administrator of your organization to change them.",
+    "organizations": "Organizations",
+    "current": "Current",
+    "switchOrganization": "Switch organization",
+    "security": "Security",
+    "securityHint": "Password and two-step verification are managed on the secure sign-in page. You come back here when you are done.",
+    "mockHint": "Not available in the preview session.",
+    "changePassword": "Change password",
+    "setUpMfa": "Set up two-step verification",
+    "preferences": "Preferences",
+    "preferencesHint": "Language and theme are in the top bar. Choose which notifications you receive on the notifications page.",
+    "notifications": "Notification settings"
   }
 }
