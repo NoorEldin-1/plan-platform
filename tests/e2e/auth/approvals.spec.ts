@@ -555,9 +555,18 @@ test.describe('Approvals UI with a real Keycloak session', () => {
 
   test('an unknown request id is a 404 page, not an error', async ({ browser }) => {
     const { context, page } = await signedIn(browser, OWNER);
-    // A well-formed id is only known to be missing after the data is read, i.e. inside the loading boundary (status
-    // already sent), so it is the 404 page that is asserted; a malformed id is a real HTTP 404.
-    await page.goto(`/approvals/requests/${randomUUID()}`);
+    // Real HTTP 404 on a hard load for an unknown, well-formed id too (checked in a layout above the loading
+    // boundary, lib/hard-404.ts), for every detail route that used to call notFound().
+    for (const path of [
+      `/approvals/requests/${randomUUID()}`,
+      `/approvals/content/${randomUUID()}`,
+      `/approvals/templates/${randomUUID()}`,
+      `/me/timesheets/${randomUUID()}`,
+      `/studio/content/${randomUUID()}`,
+    ]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(404);
+    }
     await expect(page.getByRole('heading', { name: 'Page not found' }).last()).toBeVisible();
     const bad = await page.goto('/approvals/requests/not-a-uuid');
     expect(bad?.status()).toBe(404);

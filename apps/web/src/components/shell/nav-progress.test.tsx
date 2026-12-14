@@ -9,7 +9,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
 }));
 
-import { NavProgress, isInternalNavigation } from './nav-progress';
+import {
+  NAV_PROGRESS_MAX_MS,
+  NAV_START_EVENT,
+  NavProgress,
+  isInternalNavigation,
+} from './nav-progress';
 
 const here = new URL('https://plan.example/tasks?view=list');
 
@@ -27,6 +32,22 @@ describe('isInternalNavigation', () => {
   it('counts a plain click on an in-app link to another page', () => {
     expect(isInternalNavigation(click('<a href="/approvals/inbox">x</a>'), here)).toBe(true);
     expect(isInternalNavigation(click('<a href="/tasks?view=board">x</a>'), here)).toBe(true);
+  });
+
+  it('does not count downloads, file routes and exports (the page never changes)', () => {
+    for (const href of [
+      '/admin/audit/export?format=csv',
+      '/auth/logout',
+      '/files/report.pdf',
+      '/api/v1/files/1/download',
+    ])
+      expect(isInternalNavigation(click(`<a href="${href}">x</a>`), here), href).toBe(false);
+  });
+
+  it('counts a click whose default was prevented by the link component itself', () => {
+    const e = click('<a href="/approvals/inbox">x</a>');
+    e.preventDefault();
+    expect(isInternalNavigation(e, here)).toBe(true);
   });
 
   it('ignores the current page, anchors, other origins, new tabs, downloads and modified clicks', () => {
@@ -67,5 +88,40 @@ describe('NavProgress', () => {
     pathname = '/approvals/inbox';
     rerender(<NavProgress />);
     expect(bar.dataset.state).toBe('done');
+  });
+
+  it('stops by itself when the navigation never commits (cancelled, failed or a download)', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<NavProgress />);
+      const bar = container.querySelector('.nav-progress') as HTMLElement;
+      const host = document.createElement('div');
+      host.innerHTML = '<a href="/approvals/inbox">go</a>';
+      document.body.append(host);
+      act(() => {
+        (host.firstElementChild as HTMLElement).dispatchEvent(
+          new MouseEvent('click', { bubbles: true, button: 0 }),
+        );
+      });
+      expect(bar.dataset.state).toBe('loading');
+      act(() => void vi.advanceTimersByTime(NAV_PROGRESS_MAX_MS - 1));
+      expect(bar.dataset.state).toBe('loading');
+      act(() => void vi.advanceTimersByTime(1));
+      expect(bar.dataset.state).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('also starts for programmatic navigation, but not towards a file or another site', () => {
+    const { container } = render(<NavProgress />);
+    const bar = container.querySelector('.nav-progress') as HTMLElement;
+    const fire = (href: string) =>
+      act(() => void window.dispatchEvent(new CustomEvent(NAV_START_EVENT, { detail: { href } })));
+    fire('/admin/audit/export');
+    fire('https://other.example/x');
+    expect(bar.dataset.state).toBe('idle');
+    fire('/approvals/inbox');
+    expect(bar.dataset.state).toBe('loading');
   });
 });

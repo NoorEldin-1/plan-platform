@@ -1188,7 +1188,7 @@ model TaskAssignee {
 
   @@id([organizationId, taskId, membershipId])
   @@index([organizationId, membershipId])
-  // Task 4.9: Prisma relation loads by task id (see docs/performance.md).
+  // Task 4.9: Prisma relation loads by task id (see the migration comment).
   @@index([taskId], map: "task_assignees_task_idx")
   @@map("task_assignees")
 }
@@ -2409,7 +2409,7 @@ model PublishingJob {
   @@index([organizationId, status, runAt])
   @@index([organizationId, postId])
   @@index([organizationId, scheduleId])
-  // Task 4.9: default order of GET /publishing/jobs (see docs/performance.md).
+  // Task 4.9: default order of GET /publishing/jobs (see the migration comment).
   @@index([organizationId, updatedAt(sort: Desc), id], map: "publishing_jobs_org_updated_idx")
   @@map("publishing_jobs")
 }

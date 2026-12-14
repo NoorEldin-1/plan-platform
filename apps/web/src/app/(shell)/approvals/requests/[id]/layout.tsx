@@ -1,10 +1,13 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { getApprovalsApi } from '../../../../../lib/api/approvals.server';
 import { isUuid } from '../../../../../lib/auth/api';
+import { notFoundOnDocumentLoad } from '../../../../../lib/hard-404';
+import { load } from '../../load';
 
 /**
- * A malformed id is a real 404 (HTTP status included), decided before the page's loading boundary streams. An
- * unknown (well-formed) id is only known after the data is read, so it shows the 404 page from inside the boundary.
+ * Real HTTP 404 (status included) for a malformed id always, and for an unknown id on document requests; both are
+ * decided above the page's loading boundary, see lib/hard-404.ts.
  */
 export default async function RequestIdLayout({
   children,
@@ -15,5 +18,9 @@ export default async function RequestIdLayout({
 }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
+  await notFoundOnDocumentLoad(
+    async () =>
+      (await load(async () => (await getApprovalsApi()).getRequest(id))).kind === 'notFound',
+  );
   return children;
 }

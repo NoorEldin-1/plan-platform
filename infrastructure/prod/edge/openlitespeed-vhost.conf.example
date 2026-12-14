@@ -12,9 +12,9 @@ extprocessor plan_edge {
   respBuffer              0
 }
 
-# The socket. A plain proxy context does not complete the websocket handshake (browser error
-# "Connection header value must be Upgrade"); the WebSocket Proxy entry does. It matches the URI prefix, so keep
-# every plain HTTP route out of /realtime/ (the socket ticket is /rt/ticket for that reason).
+# The socket. The handshake failed behind a plain proxy context (browser error "Connection header value must be
+# Upgrade"); a WebSocket Proxy entry is how OpenLiteSpeed passes upgrades (verify after applying, docs/deployment.md).
+# It matches the URI prefix, so keep every plain HTTP route out of /realtime/ (the socket ticket is /rt/ticket).
 websocket /realtime/ {
   address                 127.0.0.1:8090
 }

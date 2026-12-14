@@ -312,6 +312,9 @@ export class DashboardsService {
     return this.projects.run(actor, async (tx) => {
       const org = actor.organizationId;
       // Authorization is recomputed on every request; only the aggregates are cached, keyed by what the caller sees.
+      // INVARIANT: the cached result is a pure function of `view` below. Any figure that starts to depend on WHO is
+      // asking (a hidden amount, "my approvals", per-user ordering) must be added to `view`, or it will leak between
+      // users of the same organization for up to the TTL. dashboards.cache.service.unit.test.ts guards the wiring.
       const c = await this.context(tx, actor, q);
       const scope = {
         organizationId: org,
@@ -568,7 +571,7 @@ export class DashboardsService {
       tx.task.aggregate({ where, _sum: { estimateMinutes: true }, _count: { _all: true } }),
       tx.task.count({ where: { ...where, estimateMinutes: null } }),
       // GROUP BY in SQL: Prisma's `distinct` deduplicates in memory, which shipped every assignment of the scope
-      // (~95,000 rows on the representative dataset) to the API on each dashboard load (docs/performance.md).
+      // (~95,000 rows on the representative dataset) to the API on each dashboard load.
       tx.taskAssignee.groupBy({
         by: ['membershipId'],
         where: { organizationId: org, task: where },

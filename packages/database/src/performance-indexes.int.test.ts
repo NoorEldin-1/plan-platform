@@ -29,7 +29,9 @@ const code = sql
   .split('\n')
   .filter((l) => !l.trimStart().startsWith('--'))
   .join('\n');
-const declared = [...code.matchAll(/CREATE\s+INDEX\s+"([^"]+)"\s+ON\s+"([^"]+)"/gi)].map((m) => ({
+const declared = [
+  ...code.matchAll(/CREATE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"\s+ON\s+"([^"]+)"/gi),
+].map((m) => ({
   name: m[1]!,
   table: m[2]!,
 }));
@@ -57,8 +59,14 @@ describe('migration 20261214000900_performance_indexes', () => {
       .filter(Boolean);
     for (const s of statements)
       expect(s).toMatch(
-        /^(CREATE\s+INDEX\s+"|ALTER\s+TABLE\s+"audit_logs"\s+ADD\s+COLUMN\s+"project_ref"\s+uuid\s+GENERATED\s+ALWAYS\s+AS)/i,
+        /^(CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+"|ALTER\s+TABLE\s+"audit_logs"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"project_ref"\s+uuid\s+GENERATED\s+ALWAYS\s+AS|SET\s+lock_timeout\s*=\s*'5s'$|RESET\s+lock_timeout$)/i,
       );
+  });
+
+  it('bounds lock waits and restores the setting', () => {
+    expect(code).toMatch(/^SET lock_timeout = '5s';/m);
+    expect(code).toMatch(/^RESET lock_timeout;/m);
+    expect(code.indexOf('SET lock_timeout')).toBeLessThan(code.indexOf('CREATE INDEX'));
   });
 
   it('every declared index exists on its table and is valid', async () => {

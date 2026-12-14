@@ -1,39 +1,44 @@
-/* Top progress bar shown from the moment a link is clicked until the next route has rendered. Tokens only. Deliberately not inside `@layer components`: this file is loaded from the root layout, before
-   globals.css declares the layer order, and a layer first seen here would be ordered below the Tailwind base. */
+/* Top progress bar shown from a link click until the next route has rendered. Tokens only (colour, radius, motion);
+   the one geometry constant is the hairline height, and the stacking value sits just above the toast layer (200 in
+   the reference) so nothing covers it. Deliberately not inside `@layer components`: this file is loaded from the root
+   layout before globals.css declares the layer order, and a layer first seen here would be ordered below the Tailwind
+   base. Reduced motion is handled by the global reduced-motion rule of @plan/ui (animation and transition off). */
 .nav-progress {
+  --np-height: 3px;
+  --np-ceiling: 0.9; /* never promises completion: it stops at 90% until the route commits */
   position: fixed;
   inset-block-start: 0;
   inset-inline: 0;
-  height: 3px;
-  z-index: 300;
+  height: var(--np-height);
+  z-index: 210;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--dur, 0.15s) var(--ease, ease);
+  transition: opacity var(--dur) var(--ease);
 }
 .nav-progress > span {
   display: block;
   height: 100%;
   background: var(--surface-inv);
-  border-radius: 0 99px 99px 0;
+  border-start-end-radius: var(--r-pill);
+  border-end-end-radius: var(--r-pill);
   transform-origin: left center;
   transform: scaleX(0);
 }
 [dir='rtl'] .nav-progress > span {
   transform-origin: right center;
-  border-radius: 99px 0 0 99px;
 }
 .nav-progress[data-state='loading'] {
   opacity: 1;
 }
 .nav-progress[data-state='loading'] > span {
-  transform: scaleX(0.85);
-  transition: transform 8s cubic-bezier(0.1, 0.6, 0.2, 1);
+  transform: scaleX(var(--np-ceiling));
+  transition: transform calc(var(--dur) * 40) var(--ease-out, var(--ease));
 }
 .nav-progress[data-state='done'] {
   opacity: 0;
-  transition: opacity 0.3s var(--ease, ease) 0.1s;
+  transition: opacity calc(var(--dur) * 2) var(--ease) var(--dur);
 }
 .nav-progress[data-state='done'] > span {
   transform: scaleX(1);
-  transition: transform 0.15s var(--ease, ease);
+  transition: transform var(--dur) var(--ease);
 }

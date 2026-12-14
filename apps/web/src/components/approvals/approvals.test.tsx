@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider, ToastProvider } from '@plan/ui';
 import ar from '../../../messages/ar.json';
 import en from '../../../messages/en.json';
@@ -48,7 +48,7 @@ import {
 import { DecideForm } from './decide-form';
 import { DelegationsView } from './delegations-view';
 import { InboxView } from './inbox-view';
-import { LiveRefresh } from './live-refresh';
+import { LIVE_REFRESH_DEBOUNCE_MS, LiveRefresh } from './live-refresh';
 import { RequestDetail } from './request-detail';
 import { TemplateEditor } from './template-editor';
 
@@ -798,19 +798,59 @@ describe('DelegationsView', () => {
 });
 
 describe('LiveRefresh', () => {
-  it('refreshes the page when an approval notification arrives, and ignores others', () => {
+  const captured = () => {
     let listener: ((n: { category: string; link: string | null }) => void) | undefined;
     onCreated.mockImplementation((l) => {
       listener = l;
       return () => undefined;
     });
+    return () => listener!;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('refreshes once, after a pause, for an approval notification, and ignores others', () => {
+    const listener = captured();
     wrap(<LiveRefresh />);
-    listener!({ category: 'mention', link: '/projects/1' });
+    listener()({ category: 'mention', link: '/projects/1' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS * 2));
     expect(refresh).not.toHaveBeenCalled();
-    listener!({ category: 'approval', link: '/approvals/requests/1' });
+    listener()({ category: 'approval', link: '/approvals/requests/1' });
+    expect(refresh).not.toHaveBeenCalled(); // debounced, not immediate
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
     expect(refresh).toHaveBeenCalledTimes(1);
-    listener!({ category: 'system', link: '/approvals/inbox' });
+    listener()({ category: 'system', link: '/approvals/inbox' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
     expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('coalesces a burst of notifications into one refresh', () => {
+    const listener = captured();
+    wrap(<LiveRefresh />);
+    for (let i = 0; i < 25; i++) {
+      listener()({ category: 'approval', link: `/approvals/requests/${i}` });
+      act(() => void vi.advanceTimersByTime(20));
+    }
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the refresh while the tab is hidden and runs it when the tab is shown', () => {
+    const listener = captured();
+    let state: DocumentVisibilityState = 'hidden';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+    wrap(<LiveRefresh />);
+    listener()({ category: 'approval', link: '/approvals/requests/1' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS * 4));
+    expect(refresh).not.toHaveBeenCalled();
+    state = 'visible';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 

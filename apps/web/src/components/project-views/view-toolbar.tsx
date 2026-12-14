@@ -31,7 +31,7 @@ export function ViewToolbar({
   extra,
   labels,
   members,
-  savedViews,
+  savedViews: serverViews,
   canShare,
   shown,
   total,
@@ -58,6 +58,10 @@ export function ViewToolbar({
   const [pending, start] = useTransition();
   const [q, setQ] = useState(filters.q ?? '');
   const [saving, setSaving] = useState(false);
+  // Saving or deleting a view changes only this list: update it here instead of re-rendering the whole task page
+  // (board and list load every task of the project) with router.refresh(). A server render still wins on navigation.
+  const [savedViews, setSavedViews] = useState(serverViews);
+  useEffect(() => setSavedViews(serverViews), [serverViews]);
   const searchRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -101,7 +105,7 @@ export function ViewToolbar({
     const res = await deleteSavedViewAction(v.id, v.version);
     if (res.ok) {
       toast(t('saved.deleted', { name: v.name }), { tone: 'green', icon: 'check' });
-      router.refresh();
+      setSavedViews((cur) => cur.filter((x) => x.id !== v.id));
     } else toast(errorText(res.error.code), { tone: 'red', icon: 'alert' });
   }
 
@@ -289,9 +293,9 @@ export function ViewToolbar({
           canShare={canShare}
           errorText={errorText}
           onClose={() => setSaving(false)}
-          onSaved={(name) => {
-            toast(t('saved.created', { name }), { tone: 'green', icon: 'check' });
-            router.refresh();
+          onSaved={(view) => {
+            toast(t('saved.created', { name: view.name }), { tone: 'green', icon: 'check' });
+            setSavedViews((cur) => [...cur.filter((x) => x.id !== view.id), view]);
           }}
         />
       ) : null}
@@ -314,7 +318,7 @@ function SaveViewDialog({
   canShare: boolean;
   errorText: (code: string) => string;
   onClose: () => void;
-  onSaved: (name: string) => void;
+  onSaved: (view: SavedView) => void;
 }) {
   const t = useTranslations('projectViews');
   const [name, setName] = useState('');
@@ -333,7 +337,7 @@ function SaveViewDialog({
           shared: canShare && shared,
         });
         if (!res.ok) return errorText(res.error.code);
-        onSaved(res.data.name);
+        onSaved(res.data);
         return null;
       }}
     >
