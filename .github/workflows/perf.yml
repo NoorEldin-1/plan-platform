@@ -1,0 +1,94 @@
+name: Performance
+
+# Task 4.9: representative dataset + k6 load + queue age + query plans (scripts/perf/run.mjs, docs/performance.md).
+# GitHub-hosted runners ONLY: never run this against an owner server. Thresholds are the documented targets in
+# tests/load/targets.json (proposed, pending owner decision R8); a miss fails the job.
+#
+# Triggers: manual dispatch, or a pull request carrying the `perf` label (on labeling and on every push while the label
+# is on). A labeled PR runs the full dataset twice in parallel: "indexed" (the schema as migrated) and "baseline" (the
+# same run with the indexes of the performance migration dropped), which gives the before/after plans.
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: 'Dataset: full (representative) or smoke (reduced, checks the tooling)'
+        type: choice
+        default: full
+        options: [full, smoke]
+      duration:
+        description: 'k6 duration per scenario (e.g. 5m)'
+        type: string
+        default: 5m
+      baseline:
+        description: 'Also run the baseline (performance indexes dropped) for before/after plans'
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize]
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: '0'
+  CI: 'true'
+  TURBO_TELEMETRY_DISABLED: '1'
+  PERF_SEED_ALLOW: '1'
+
+jobs:
+  perf:
+    name: Performance (${{ matrix.variant }})
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'perf')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [indexed, baseline]
+    steps:
+      - name: Skip baseline unless requested
+        id: want
+        env:
+          EVENT: ${{ github.event_name }}
+          BASELINE: ${{ inputs.baseline }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          run=true
+          if [ "$VARIANT" = "baseline" ] && [ "$EVENT" = "workflow_dispatch" ] && [ "$BASELINE" != "true" ]; then run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.want.outputs.run == 'true'
+      - uses: ./.github/actions/setup
+        if: steps.want.outputs.run == 'true'
+        with:
+          turbo-key: perf
+      - uses: grafana/setup-k6-action@v1
+        if: steps.want.outputs.run == 'true'
+      - name: Tooling unit tests
+        if: steps.want.outputs.run == 'true'
+        run: node --test scripts/perf/*.test.mjs
+      - name: Load run
+        if: steps.want.outputs.run == 'true'
+        env:
+          SCALE: ${{ inputs.scale || 'full' }}
+          DURATION: ${{ inputs.duration || '5m' }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          args=("--scale=$SCALE" "--duration=$DURATION")
+          if [ "$VARIANT" = "baseline" ]; then args+=("--baseline"); fi
+          node scripts/perf/run.mjs "${args[@]}"
+      - name: Summary
+        if: always() && steps.want.outputs.run == 'true'
+        run: |
+          if [ -f perf-results/summary.md ]; then cat perf-results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.want.outputs.run == 'true'
+        with:
+          name: perf-results-${{ matrix.variant }}
+          retention-days: 14
+          path: perf-results/

@@ -1,0 +1,7 @@
+{
+  "status": "proposed, pending owner decision R8",
+  "readP95Ms": 300,
+  "writeP95Ms": 600,
+  "queueAgeP95Seconds": 30,
+  "maxErrorRate": 0.01
+}

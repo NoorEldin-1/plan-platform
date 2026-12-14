@@ -22,3 +22,5 @@ undefined/
 !.env.production.example
 !.env.app.example
 infrastructure/prod/ci/out/
+# scripts/perf/run.mjs output (uploaded by perf.yml)
+perf-results/

@@ -527,6 +527,23 @@ jobs:
           node-version: 22
       - run: node scripts/check-docs.mjs
 
+  # Task 4.9: the performance tooling itself (dataset guard and generator, targets, plan tooling) and a parse of the
+  # k6 load test. The load run is NOT here: it needs ~20 min on the representative dataset, so it lives in perf.yml.
+  perf-tooling:
+    name: Performance tooling (unit, k6 inspect)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - run: node --test scripts/perf/*.test.mjs
+      - run: k6 inspect tests/load/main.js > /dev/null
+
   # Cross-tenant penetration suite (task 4.8b): every OpenAPI operation x {anonymous, other-org member, same-org
   # without permission, other-org owner}, RLS direct-role probes on every tenant table, every Socket.IO type/event,
   # every worker job replayed with a foreign organization, signed URLs, search and webhooks. Generated from
@@ -568,6 +585,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        perf-tooling,
         docs,
         security,
       ]
@@ -633,6 +651,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        perf-tooling,
         docs,
         security,
       ]
