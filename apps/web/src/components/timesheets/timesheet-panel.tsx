@@ -150,9 +150,19 @@ export function TimesheetPanel({
                 disabled={pending || entries.length === 0}
                 onClick={() => act(() => submitTimesheetAction(ts.periodStart), t('submitted'))}
                 data-testid="timesheet-submit"
+                aria-describedby={entries.length === 0 ? 'timesheet-submit-hint' : undefined}
               >
                 {ts.status === 'open' ? t('actions.submit') : t('actions.resubmit')}
               </Button>
+            ) : null}
+            {actions.submit && entries.length === 0 ? (
+              <span
+                className="muted"
+                id="timesheet-submit-hint"
+                data-testid="timesheet-submit-hint"
+              >
+                {t('submitNeedsEntries')}
+              </span>
             ) : null}
             {actions.withdraw && ts.id ? (
               <Button

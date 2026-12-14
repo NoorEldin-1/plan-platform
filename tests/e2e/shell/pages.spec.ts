@@ -144,10 +144,7 @@ test.describe('Not found, placeholder, error states', () => {
     await page.goto('/ai');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'PLAN AI', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(page.getByRole('link', { name: 'PLAN AI', exact: true })).toHaveCount(0);
   });
 
   test('sidebar navigation moves between pages and highlights the active item', async ({
