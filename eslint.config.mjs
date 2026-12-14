@@ -29,4 +29,24 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Hard navigations must resolve only once streamed loading boundaries are revealed: see tests/e2e/fixtures.ts.
+    files: ['tests/e2e/**/*.ts'],
+    ignores: ['tests/e2e/fixtures.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message:
+                "Import `test` from the e2e fixtures (tests/e2e/fixtures.ts), not '@playwright/test'.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

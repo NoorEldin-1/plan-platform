@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext } from '@playwright/test';
+import { test } from '../fixtures';
 
 /**
  * The invitation link endpoints are rate limited per REAL visitor. The web server calls the API on behalf of every

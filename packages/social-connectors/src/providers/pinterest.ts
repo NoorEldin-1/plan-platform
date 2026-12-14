@@ -1,6 +1,7 @@
 import { asBlob } from './common.js';
 import { ProviderError } from '../types.js';
 import type {
+  InboxEvent,
   MetricPoint,
   Page,
   ProviderIdentity,
@@ -204,6 +205,48 @@ export class PinterestAdapter extends RealAdapter {
         if (typeof value === 'number')
           items.push({ providerPostId: p.id, metric, value, collectedAt: at });
     const next = str(r.json?.bookmark);
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /**
+   * Comments on the account's recent pins. Pinterest has not published a public comments endpoint for API v5: this
+   * targets the partner shape (`GET /pins/{id}/comments`) and stays `not_verified` until Pinterest confirms the
+   * access for the app (readiness register). A refusal (403/404) is reported as `unsupported`, never as an empty inbox.
+   */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const list = await this.api(
+      `${this.base}/pins?${new URLSearchParams({
+        page_size: '10',
+        ...(cursor ? { bookmark: cursor } : {}),
+      })}`,
+      { headers: this.bearer(accessToken) },
+    );
+    const items: InboxEvent[] = [];
+    for (const p of list.json?.items ?? []) {
+      const pin = str(p.id);
+      if (!pin) continue;
+      const r = await this.api(
+        `${this.base}/pins/${encodeURIComponent(pin)}/comments?page_size=25`,
+        { headers: this.bearer(accessToken) },
+        (res) => (res.status === 403 || res.status === 404 ? 'invalid' : undefined),
+      ).catch((e: unknown) => {
+        if (e instanceof ProviderError && e.kind === 'invalid')
+          throw new ProviderError('unsupported', 'Pin comments are not available to this app');
+        throw e;
+      });
+      for (const c of r.json?.items ?? []) {
+        const id = str(c.id);
+        if (!id) continue;
+        items.push({
+          id,
+          kind: 'comment',
+          from: str(c.user?.username) ?? 'unknown',
+          text: str(c.text) ?? '',
+          at: str(c.created_at) ?? new Date().toISOString(),
+        });
+      }
+    }
+    const next = str(list.json?.bookmark);
     return { items, ...(next ? { nextCursor: next } : {}) };
   }
 }

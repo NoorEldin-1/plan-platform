@@ -486,7 +486,7 @@
   }
   .ap-step.s-active .ap-step-mark {
     background: var(--brand);
-    color: #fff;
+    color: var(--on-accent);
     box-shadow: 0 0 0 4px var(--brand-100);
   }
   .ap-step.s-changes .ap-step-mark {
@@ -787,7 +787,7 @@
   }
   .ap-opt.o-reject.on {
     background: var(--red);
-    color: #fff;
+    color: var(--on-accent);
   }
   .ap-opt.o-changes.on {
     background: var(--amber);

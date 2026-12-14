@@ -12,7 +12,6 @@ import {
   Icon,
   Input,
   Menu,
-  Select,
   useConfirm,
   type MenuEntry,
 } from '@plan/ui';
@@ -26,6 +25,7 @@ import { usePermissions } from '../../lib/session-context';
 import { TransitionLink } from '../../lib/view-transitions';
 import { FormModal } from './form-modal';
 import { useOrgActions } from './use-org-actions';
+import { Select } from '../controls';
 
 type Editing = { mode: 'create' } | { mode: 'edit'; department: Department } | null;
 

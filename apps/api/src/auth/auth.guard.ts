@@ -4,20 +4,37 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { TokenVerificationError, type JwtVerifier } from '@plan/auth';
 import { assertUuid } from '@plan/database';
-import { orgInvalid, orgRequired, providerUnavailable, unauthenticated } from './auth.errors.js';
-import type { AuthenticatedRequest } from './auth.types.js';
+import {
+  AUTH_ERROR,
+  orgInvalid,
+  orgRequired,
+  providerUnavailable,
+  unauthenticated,
+} from './auth.errors.js';
+import type { ActiveOrganization, AuthenticatedRequest, AuthUser } from './auth.types.js';
 import { ACCESS_MODE_KEY, type AccessMode } from './decorators.js';
 import { IdentityService } from './identity.service.js';
 import { MembershipService } from './membership.service.js';
 
 export const JWT_VERIFIER = Symbol.for('plan:jwt-verifier');
+/** Optional hook (support-access module, task 4.8a): the acting organization of a non-member, or `null`. */
+export const NON_MEMBER_ACCESS = Symbol.for('plan:non-member-access');
+
+export interface NonMemberAccess {
+  resolve(
+    req: AuthenticatedRequest & HeaderBag & { method?: string },
+    user: AuthUser,
+    organizationId: string,
+  ): Promise<ActiveOrganization | null>;
+}
 export const ORG_HEADER = 'x-org-id';
 
-interface HeaderBag {
+export interface HeaderBag {
   headers: Record<string, string | string[] | undefined>;
 }
 
@@ -48,6 +65,7 @@ export class AuthGuard implements CanActivate {
     @Inject(JWT_VERIFIER) private readonly verifier: JwtVerifier,
     private readonly identities: IdentityService,
     private readonly memberships: MembershipService,
+    @Optional() @Inject(NON_MEMBER_ACCESS) private readonly nonMember?: NonMemberAccess,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -81,7 +99,17 @@ export class AuthGuard implements CanActivate {
     if (mode === 'identity') return true;
 
     const orgId = this.parseOrgHeader(req);
-    req.auth.organization = await this.memberships.loadActiveOrganization(user.id, orgId);
+    try {
+      req.auth.organization = await this.memberships.loadActiveOrganization(user.id, orgId);
+    } catch (error) {
+      // Not a member: a platform operator may still act through an active support-access grant.
+      const code = (error as { getResponse?(): unknown }).getResponse?.() as
+        { code?: unknown } | undefined;
+      if (code?.code !== AUTH_ERROR.NOT_A_MEMBER || !this.nonMember) throw error;
+      const granted = await this.nonMember.resolve(req, user, orgId);
+      if (!granted) throw error;
+      req.auth.organization = granted;
+    }
     return true;
   }
 

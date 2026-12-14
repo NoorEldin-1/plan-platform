@@ -1,3 +1,4 @@
+import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Tx } from '@plan/database';
@@ -740,6 +741,7 @@ export class TasksService {
       this.requireTask(loaded, actor, 'task.delete');
       if (loaded.task.version !== expectedVersion)
         return this.throwStale(tx, actor, id, expectedVersion);
+      await assertNoLegalHold(tx, actor.organizationId, { projectId: loaded.task.projectId });
 
       const ids = [id];
       let frontier = [id];

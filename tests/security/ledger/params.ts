@@ -73,6 +73,13 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/portal/content-approvals/{requestId}', { table: 'approval_requests' }],
   ['/portal/projects/{projectId}/deliverables/{deliverableId}', { table: 'deliverables' }],
   ['/portal/projects/{projectId}', { table: 'projects' }],
+  // fix wave 2 and phase 4
+  ['/ai/proposals/{id}', { table: 'ai_proposals' }],
+  ['/legal-holds/{id}', { table: 'legal_holds' }],
+  ['/studio/competitors/{id}', { table: 'competitor_profiles' }],
+  ['/studio/inbox/{id}', { table: 'social_inbox_items' }],
+  ['/support-access/grants/{id}', { table: 'support_access_grants' }],
+  ['/task-templates/{id}', { table: 'task_templates' }],
   // projects and work
   ['/project-templates/{id}', { table: 'project_templates' }],
   ['/projects/{id}/deliverables/{deliverableId}', { table: 'deliverables' }],

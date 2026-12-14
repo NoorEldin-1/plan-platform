@@ -29,13 +29,19 @@ import {
 import { createLogger, describeError, type Logger } from './logger.js';
 import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
+import { DailySummaryJob } from './jobs/daily-summary.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
+import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
+import { RecurringTasksJob } from './recurring-tasks/index.js';
 import { createDbDeliveryLedger } from './delivery-ledger.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createSearchIndexHandler } from './search/index.js';
+import { createAiIndexHandler } from './ai/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
+  CompetitorTracker,
+  InboxPuller,
   MetricsPuller,
   PublishingRunner,
   loadPublishingConfig,
@@ -55,16 +61,25 @@ export interface WorkerRuntime {
   readonly dispatcher: OutboxDispatcher;
   /** Fires due approval reminders and escalations. */
   readonly approvalTimers: ApprovalTimerJob;
+  /** Sends each person their daily summary at the organization's summary hour, on its clock. */
+  readonly dailySummary: DailySummaryJob;
   /** Runs due scheduled reports (re-checking every recipient's access). */
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
   readonly aiRetention: AiRetentionJob;
+  readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
+  /** Materialises the tasks of recurring task templates. */
+  readonly recurringTasks: RecurringTasksJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
   readonly publishing: PublishingRunner | undefined;
   /** Pulls provider metrics for published posts; present with publishing. */
   readonly metrics: MetricsPuller | undefined;
+  /** Polls the community inbox of connected accounts; present with publishing. */
+  readonly inbox: InboxPuller | undefined;
+  /** Reads the public figures of followed competitors; present with publishing. */
+  readonly competitors: CompetitorTracker | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
@@ -166,7 +181,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         logger,
       }),
     )
-    .register(createApprovalRetractionHandler({ db, logger }));
+    .register(createApprovalRetractionHandler({ db, logger }))
+    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }));
   if (deps.search)
     registry.register(
       createSearchIndexHandler({
@@ -213,6 +229,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       batchSize: config.approvalTimersBatchSize,
     },
   });
+  const dailySummary = new DailySummaryJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.dailySummaryIntervalMs,
+      batchSize: config.dailySummaryBatchSize,
+    },
+  });
   const reportSchedules = new ReportSchedulesJob({
     db,
     store: deps.files?.store,
@@ -231,6 +255,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       pendingSeconds: config.aiRetentionPendingSeconds,
     },
   });
+  const supportAccessExpiry = new SupportAccessExpiryJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.supportAccessExpiryIntervalMs,
+      batchSize: config.supportAccessExpiryBatchSize,
+    },
+  });
   const automationTimers = new AutomationTimersJob({
     db,
     logger,
@@ -238,6 +270,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     options: {
       intervalMs: config.automationTimersIntervalMs,
       batchSize: config.automationTimersBatchSize,
+    },
+  });
+  const recurringTasks = new RecurringTasksJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.recurringTasksIntervalMs,
+      batchSize: config.recurringTasksBatchSize,
+      maxPerTemplate: config.recurringTasksMaxPerTemplate,
+      catchUpMs: config.recurringTasksCatchUpMs,
     },
   });
   const publishing = deps.publishing
@@ -250,6 +292,12 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     : undefined;
   const metrics = deps.publishing
     ? new MetricsPuller({ db, logger, config: deps.publishing })
+    : undefined;
+  const inbox = deps.publishing
+    ? new InboxPuller({ db, logger, config: deps.publishing })
+    : undefined;
+  const competitors = deps.publishing
+    ? new CompetitorTracker({ db, logger, config: deps.publishing })
     : undefined;
   if (!publishing) {
     logger.warn(
@@ -281,11 +329,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   if (deps.autoStart !== false) {
     dispatcher.start();
     approvalTimers.start();
+    dailySummary.start();
     reportSchedules.start();
     aiRetention.start();
+    supportAccessExpiry.start();
     automationTimers.start();
+    recurringTasks.start();
     publishing?.start();
     metrics?.start();
+    inbox?.start();
+    competitors?.start();
   }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
@@ -325,11 +378,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   return {
     dispatcher,
     approvalTimers,
+    dailySummary,
     reportSchedules,
     aiRetention,
+    supportAccessExpiry,
     automationTimers,
+    recurringTasks,
     publishing,
     metrics,
+    inbox,
+    competitors,
     registry,
     checks,
     sampleMetrics: () =>
@@ -352,11 +410,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         };
         await step('dispatcher', () => dispatcher.stop());
         await step('approval-timers', () => approvalTimers.stop());
+        await step('daily-summary', () => dailySummary.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
+        await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
+        await step('recurring-tasks', () => recurringTasks.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
+        if (inbox) await step('inbox', () => inbox.stop());
+        if (competitors) await step('competitors', () => competitors.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');

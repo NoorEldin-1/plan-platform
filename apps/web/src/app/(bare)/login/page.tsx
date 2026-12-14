@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { isRegistrationEnabled } from '../../../lib/auth/registration';
 import { LoginView, type LoginErrorParam } from './login-view';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,5 +18,7 @@ export default async function LoginPage({
   const { error } = await searchParams;
   const value = Array.isArray(error) ? error[0] : error;
   const known = ERRORS.find((e) => e === value);
-  return <LoginView {...(known ? { error: known } : {})} />;
+  return (
+    <LoginView registrationEnabled={isRegistrationEnabled()} {...(known ? { error: known } : {})} />
+  );
 }

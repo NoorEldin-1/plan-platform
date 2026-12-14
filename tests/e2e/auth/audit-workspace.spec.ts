@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoSeriousA11yViolations as axe, ready, seedPrefs } from '../shell/helpers';
 
 /**
@@ -255,7 +256,9 @@ test.describe('My workspace', () => {
   }) => {
     const { context, page } = await session(browser, MEMBER);
     await go(page, '/dashboard');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Welcome back');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      /Good (morning|afternoon|evening), /,
+    );
     await expect(page.getByTestId('kpi-overdue')).toContainText(/[1-9]/);
     await expect(page.getByText(`Overdue chore ${MARK}`)).toBeVisible();
     await expect(page.getByText(`Soon chore ${MARK}`)).toBeVisible();

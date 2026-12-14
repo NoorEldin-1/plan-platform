@@ -67,12 +67,14 @@ export function useOutsidePress(
   refs: RefObject<HTMLElement | null>[],
   active: boolean,
   onOutside: () => void,
+  /** Presses on these targets count as inside (e.g. a nested control's own popover). */
+  ignore?: (target: Node) => boolean,
 ) {
   useLayoutEffect(() => {
     if (!active) return;
     const handler = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (refs.some((r) => r.current?.contains(t))) return;
+      if (refs.some((r) => r.current?.contains(t)) || ignore?.(t)) return;
       onOutside();
     };
     document.addEventListener('pointerdown', handler, true);

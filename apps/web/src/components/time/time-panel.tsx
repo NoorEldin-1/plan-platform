@@ -14,6 +14,7 @@ import {
 } from '../../app/(shell)/me/time/actions';
 import type { TimeEntry, TimeRevision } from '../../lib/api/time';
 import { useFormat } from '../../lib/use-format';
+import { DatePicker, DateTimePicker, Select } from '../controls';
 
 export interface TimeTaskOption {
   id: string;
@@ -109,19 +110,13 @@ export function TimePanel({
             }}
           >
             <Field label={t('fields.task')} required>
-              <select
+              <Select
                 value={taskId}
-                onChange={(e) => setTaskId(e.target.value)}
-                data-testid="timer-task"
+                onChange={setTaskId}
+                testId="timer-task"
                 aria-label={t('fields.task')}
-                required
-              >
-                {tasks.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
+                options={tasks.map((x) => ({ value: x.id, label: x.label }))}
+              />
             </Field>
             <Field label={t('fields.note')}>
               <Input value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
@@ -161,22 +156,16 @@ export function TimePanel({
           }}
         >
           <Field label={t('fields.task')} required>
-            <select
+            <Select
               value={taskId}
-              onChange={(e) => setTaskId(e.target.value)}
-              data-testid="manual-task"
+              onChange={setTaskId}
+              testId="manual-task"
               aria-label={t('fields.task')}
-              required
-            >
-              {tasks.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
+              options={tasks.map((x) => ({ value: x.id, label: x.label }))}
+            />
           </Field>
           <Field label={t('fields.date')}>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DatePicker value={date} onChange={setDate} />
           </Field>
           <Field label={t('fields.minutes')}>
             <Input
@@ -188,14 +177,10 @@ export function TimePanel({
             />
           </Field>
           <Field label={t('fields.start')} hint={t('manual.intervalHint')}>
-            <Input
-              type="datetime-local"
-              value={startAt}
-              onChange={(e) => setStartAt(e.target.value)}
-            />
+            <DateTimePicker value={startAt} onChange={setStartAt} />
           </Field>
           <Field label={t('fields.end')}>
-            <Input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+            <DateTimePicker value={endAt} onChange={setEndAt} />
           </Field>
           <Button type="submit" disabled={pending || !taskId} data-testid="manual-add">
             {t('manual.add')}

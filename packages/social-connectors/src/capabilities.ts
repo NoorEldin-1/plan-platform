@@ -117,8 +117,6 @@ const L_PINTEREST = limits(500, 1, {
 const L_GBP = limits(1500, 1, { maxImageBytes: 5 * MB });
 const L_NONE = limits(null, 1);
 
-const U: Caps = { messages: 'unsupported', comments: 'unsupported' };
-
 /**
  * Every real-provider capability is `not_verified` or `unsupported` until task 3.5 / the readiness register
  * (live check per account type) flips it. Never mark a real provider `verified` from a mock run.
@@ -192,7 +190,11 @@ const REAL: ProviderCapabilities[] = [
   {
     provider: 'pinterest',
     testMode: false,
-    accountTypes: [entry('business', ['image', 'video'], { ...U }, L_PINTEREST)],
+    accountTypes: [
+      // Comments are planned (no public Pinterest endpoint is documented yet, so they stay not_verified); there is
+      // no messaging API.
+      entry('business', ['image', 'video'], { messages: 'unsupported' }, L_PINTEREST),
+    ],
   },
   {
     provider: 'google_business',
@@ -240,4 +242,71 @@ export function isCapabilityAvailable(
   key: CapabilityKey,
 ): boolean {
   return capabilitiesFor(provider, accountType)?.capabilities[key] === 'verified';
+}
+
+/**
+ * Competitor tracking (spec: "competitor tracking use data the platform and account permit; show blocked and
+ * unavailable capabilities in context"). Separate from the capability matrix above because it reads ANOTHER account's
+ * public figures. `reason` explains an unsupported state to the user.
+ */
+export type CompetitorReason =
+  'no_public_api' | 'requires_platform_review' | 'business_accounts_only';
+
+export interface CompetitorSupport {
+  provider: ProviderId;
+  accountType: string;
+  state: CapabilityState;
+  reason?: CompetitorReason;
+}
+
+const cs = (
+  provider: ProviderId,
+  accountType: string,
+  state: CapabilityState,
+  reason?: CompetitorReason,
+): CompetitorSupport => ({ provider, accountType, state, ...(reason ? { reason } : {}) });
+
+export const COMPETITOR_SUPPORT: readonly CompetitorSupport[] = Object.freeze([
+  // Implemented against the official API, never checked live.
+  cs('instagram', 'business', 'not_verified'),
+  cs('instagram', 'creator', 'not_verified'),
+  cs('x', 'profile', 'not_verified'),
+  cs('youtube', 'channel', 'not_verified'),
+  // The provider offers no way to read another account's figures with the permissions an app can obtain.
+  cs('facebook', 'page', 'unsupported', 'requires_platform_review'),
+  cs('facebook', 'profile', 'unsupported', 'no_public_api'),
+  cs('linkedin', 'organization', 'unsupported', 'no_public_api'),
+  cs('linkedin', 'member', 'unsupported', 'no_public_api'),
+  cs('tiktok', 'creator', 'unsupported', 'no_public_api'),
+  cs('tiktok', 'business', 'unsupported', 'no_public_api'),
+  cs('threads', 'profile', 'unsupported', 'no_public_api'),
+  cs('pinterest', 'business', 'unsupported', 'no_public_api'),
+  cs('google_business', 'location', 'unsupported', 'no_public_api'),
+  // The in-repo test double (the only verified one).
+  cs('mock', 'test', 'verified'),
+  cs('mock', 'metrics_unverified', 'verified'),
+]);
+
+export function competitorSupport(
+  provider: ProviderId,
+  accountType: string,
+): CompetitorSupport | undefined {
+  return COMPETITOR_SUPPORT.find((c) => c.provider === provider && c.accountType === accountType);
+}
+
+/** A provider with at least one account type that can read competitors (so a competitor of it can be tracked). */
+export function providerSupportsCompetitors(provider: ProviderId): boolean {
+  return COMPETITOR_SUPPORT.some((c) => c.provider === provider && c.state !== 'unsupported');
+}
+
+/** The reason a provider offers no competitor tracking, or undefined when it does. */
+export function competitorUnsupportedReason(provider: ProviderId): CompetitorReason | undefined {
+  if (providerSupportsCompetitors(provider)) return undefined;
+  return COMPETITOR_SUPPORT.find((c) => c.provider === provider)?.reason ?? 'no_public_api';
+}
+
+/** Normalizes a handle: no `@`, trimmed, lower case; undefined when it cannot be a handle. */
+export function normalizeCompetitorHandle(raw: string): string | undefined {
+  const h = raw.trim().replace(/^@+/, '').toLowerCase();
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(h) ? h : undefined;
 }

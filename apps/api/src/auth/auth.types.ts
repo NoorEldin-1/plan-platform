@@ -22,6 +22,8 @@ export interface ActiveOrganization {
   membershipId: string;
   roles: RoleSummary[];
   principal: Principal;
+  /** Set when a platform operator acts through a support-access grant instead of a membership (task 4.8a). */
+  supportGrant?: { id: string; expiresAt: string; scope: string[] };
 }
 
 /** Attached to the request by `AuthGuard`. */

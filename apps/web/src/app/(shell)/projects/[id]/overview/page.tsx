@@ -8,6 +8,7 @@ import { ProjectFiles } from '../../../../../components/files/project-files';
 import { ProjectOverview } from '../../../../../components/projects/project-overview';
 import '../../../../../components/projects/projects.css';
 import { getOrgApi } from '../../../../../lib/api/org.server';
+import { getProjectHealthApi } from '../../../../../lib/api/project-health.server';
 import { getProjectsApi } from '../../../../../lib/api/projects.server';
 import { hasPermission } from '../../../../../lib/permissions';
 import { getSession } from '../../../../../lib/session';
@@ -31,8 +32,13 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
     const departments = detail.departmentId
       ? await (await getOrgApi()).listDepartments({ limit: 100 }).catch(() => ({ items: [] }))
       : { items: [] };
+    // Health is a nicety of the overview: when it cannot be read the rest of the page still shows.
+    const health = await getProjectHealthApi()
+      .then((api) => api.getHealth(id))
+      .catch(() => null);
     return {
       detail,
+      health,
       departmentName: departments.items.find((d) => d.id === detail.departmentId)?.name ?? null,
     };
   });
@@ -57,6 +63,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
       <ProjectOverview
         project={result.data.detail}
         departmentName={result.data.departmentName}
+        health={result.data.health}
         canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
         canManageClientAccess={hasPermission(session.permissions, 'client.manage_access')}
       />

@@ -23,7 +23,7 @@
     gap: 10px;
   }
   .kb-hit mark {
-    background: var(--brand-soft, #e8f0ff);
+    background: var(--brand-100);
     color: inherit;
     border-radius: 3px;
     padding-inline: 2px;

@@ -1,4 +1,4 @@
-/** What `GET /realtime/ticket` returns: a short-lived access token and where to connect. */
+/** What `GET /rt/ticket` returns: a short-lived access token and where to connect. */
 export interface RealtimeTicket {
   token: string;
   orgId: string;

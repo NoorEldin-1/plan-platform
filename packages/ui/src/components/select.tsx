@@ -7,6 +7,7 @@ import { useFloatingPosition, useOutsidePress } from '../lib/floating';
 import { Icon } from '../lib/icon';
 import { Portal } from '../lib/portal';
 import { useFieldControl } from './field';
+import { FormValue } from './form-value';
 
 export interface SelectOption {
   value: string;
@@ -24,10 +25,14 @@ export interface SelectProps {
   id?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Block form submit while empty (needs `name`). Defaults to the surrounding Field's `required`. */
+  required?: boolean;
   'aria-label'?: string;
   'aria-labelledby'?: string;
   emptyLabel?: string;
   className?: string;
+  /** Forwarded to the trigger as `data-testid`. */
+  testId?: string;
 }
 
 /**
@@ -44,8 +49,10 @@ export function Select({
   id,
   disabled,
   invalid,
+  required,
   emptyLabel = 'No results',
   className,
+  testId,
   ...aria
 }: SelectProps) {
   const field = useFieldControl();
@@ -120,8 +127,10 @@ export function Select({
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (isOff) return;
     const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+    // A space inside a word being typed ("Send a") belongs to the type-ahead, it is not "open" / "pick".
+    const typing = e.key === ' ' && typed.current.buf !== '';
     if (!open) {
-      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || (e.key === ' ' && !typing)) {
         e.preventDefault();
         openList();
       } else if (e.key === 'ArrowUp') {
@@ -167,7 +176,10 @@ export function Select({
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (active >= 0) pick(active);
+        if (typing) {
+          const i = typeahead(e.key);
+          if (i >= 0) setActive(i);
+        } else if (active >= 0) pick(active);
         break;
       case 'Escape':
         e.preventDefault();
@@ -208,6 +220,8 @@ export function Select({
         type="button"
         role="combobox"
         className="x-trigger"
+        data-testid={testId}
+        data-value={current}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -216,8 +230,13 @@ export function Select({
         aria-labelledby={labelledBy}
         aria-invalid={isInvalid || undefined}
         aria-describedby={field?.describedBy}
-        aria-required={field?.required || undefined}
+        aria-required={required ?? field?.required ?? undefined}
         disabled={isOff}
+        onFocus={() => {
+          // A new visit starts a new word: leftovers from an earlier visit must not prefix the next one.
+          clearTimeout(typed.current.timer);
+          typed.current.buf = '';
+        }}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onKeyDown}
         onKeyUp={(e) => e.key === ' ' && e.preventDefault()}
@@ -229,7 +248,7 @@ export function Select({
           <Icon name="chevDown" size={16} />
         </span>
       </button>
-      {name ? <input type="hidden" name={name} value={current} /> : null}
+      <FormValue name={name} value={current} required={required ?? field?.required} />
       {open ? (
         <Portal>
           <div
@@ -258,6 +277,7 @@ export function Select({
                     key={o.value}
                     id={`${listId}-o${i}`}
                     role="option"
+                    data-value={o.value}
                     aria-selected={o.value === current}
                     aria-disabled={o.disabled || undefined}
                     className={cx('x-opt', i === active && 'is-active', o.disabled && 'is-dis')}

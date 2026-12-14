@@ -1,13 +1,14 @@
 import { ProviderError } from '../types.js';
 import type {
+  InboxEvent,
+  MetricPoint,
+  Page,
   ProviderIdentity,
   PublishOutcome,
   PublishRequest,
   ReconcileInput,
   ReconcileOutcome,
   ValidationResult,
-  MetricPoint,
-  Page,
 } from '../types.js';
 import { baseValidation, result, str, type OAuthSpec } from './common.js';
 import { LongLivedGraphAdapter, matchRecentPost } from './meta.js';
@@ -172,6 +173,38 @@ export class ThreadsAdapter extends LongLivedGraphAdapter {
         const v = m.values?.[0]?.value;
         if (typeof v === 'number')
           items.push({ providerPostId: p.id, metric: String(m.name), value: v, collectedAt: at });
+      }
+    }
+    const next = list.json?.paging?.next ? str(list.json?.paging?.cursors?.after) : undefined;
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Replies to the account's recent threads (needs `threads_read_replies`). */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const list = await this.api(
+      `${this.g}/me/threads?${new URLSearchParams({
+        fields: 'id',
+        limit: '10',
+        ...(cursor ? { after: cursor } : {}),
+      })}`,
+      { headers: this.bearer(accessToken) },
+    );
+    const items: InboxEvent[] = [];
+    for (const p of list.json?.data ?? []) {
+      const r = await this.api(
+        `${this.g}/${p.id}/replies?fields=id,text,username,timestamp&limit=25`,
+        { headers: this.bearer(accessToken) },
+      );
+      for (const c of r.json?.data ?? []) {
+        const id = str(c.id);
+        if (!id) continue;
+        items.push({
+          id,
+          kind: 'comment',
+          from: str(c.username) ?? 'unknown',
+          text: str(c.text) ?? '',
+          at: str(c.timestamp) ?? new Date().toISOString(),
+        });
       }
     }
     const next = list.json?.paging?.next ? str(list.json?.paging?.cursors?.after) : undefined;

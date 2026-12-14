@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { Button, Field, Icon, Input, Modal, Select, useToast } from '@plan/ui';
+import { Button, Field, Icon, Input, Modal, useToast } from '@plan/ui';
 import { createInvitationAction } from '../../app/(bare)/invites/actions';
 import type {
   CreateInviteInput,
@@ -12,9 +12,11 @@ import type {
 import {
   invitableRoles,
   inviteScopesFor,
+  isGuestRole,
   type InviteRole,
   type InviteScopeKind,
 } from './invite-scopes';
+import { Select } from '../controls';
 
 export type { InviteRole, InviteScopeKind } from './invite-scopes';
 export { invitableRoles, inviteScopesFor } from './invite-scopes';
@@ -35,6 +37,8 @@ export interface InviteMemberDialogProps {
   onInvited?: (invitation: IssuedInvite) => void;
   /** Override the transport (tests, stories). Defaults to the server action. */
   onInvite?: (input: CreateInviteInput) => Promise<InviteActionResult<IssuedInvite>>;
+  /** False when an administrator turned guest and client invitations off: those roles are not offered. */
+  allowGuests?: boolean;
   /** Language of the invitation e-mail. Defaults to the organization's default on the server. */
   emailLocale?: 'en' | 'ar';
 }
@@ -56,13 +60,18 @@ export function InviteMemberDialog({
   workspaces = [],
   onInvited,
   onInvite = createInvitationAction,
+  allowGuests = true,
   emailLocale,
 }: InviteMemberDialogProps) {
   const t = useTranslations('invites.dialog');
   const tr = useTranslations('invites.roles');
   const toast = useToast();
   const formId = `inv${useId().replace(/:/g, '')}`;
-  const options = useMemo(() => invitableRoles(roles), [roles]);
+  const options = useMemo(
+    () => invitableRoles(roles).filter((r) => allowGuests || !isGuestRole(r)),
+    [roles, allowGuests],
+  );
+  const guestsHidden = !allowGuests && invitableRoles(roles).some(isGuestRole);
 
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState(false);
@@ -246,7 +255,9 @@ export function InviteMemberDialog({
           </Field>
           <Field
             label={t('role')}
-            hint={options.length === 0 ? t('noRoles') : t('roleHint')}
+            hint={
+              options.length === 0 ? t('noRoles') : guestsHidden ? t('guestsOff') : t('roleHint')
+            }
             required
           >
             <Select

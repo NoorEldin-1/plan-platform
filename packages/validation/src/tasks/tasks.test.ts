@@ -85,6 +85,13 @@ describe('updateTask', () => {
 });
 
 describe('taskListQuery', () => {
+  it('allows a page of up to 500 tasks for whole-project views, and no more', () => {
+    expect(taskListQuery.parse({ limit: '500' }).limit).toBe(500);
+    expect(taskListQuery.safeParse({ limit: '501' }).success).toBe(false);
+    expect(taskListQuery.safeParse({ limit: '0' }).success).toBe(false);
+    expect(taskListQuery.parse({}).limit).toBe(25);
+  });
+
   it('accepts the word none for parentId and coerces limit', () => {
     expect(taskListQuery.parse({ parentId: 'none', limit: '5' })).toMatchObject({
       parentId: 'none',

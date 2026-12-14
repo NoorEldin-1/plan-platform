@@ -521,6 +521,10 @@ export function createMockOrgApi(orgId: string, orgName = 'Acme'): OrgApi {
       });
     },
 
+    async invitationPolicy() {
+      return { allowGuestInvites: true };
+    },
+
     async listRoles() {
       return [...st.roles]
         .sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.name.localeCompare(b.name))

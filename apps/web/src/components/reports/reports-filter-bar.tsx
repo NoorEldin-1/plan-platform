@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { GRANULARITIES, REPORT_TYPES, type ReportFilters } from '../../lib/api/reports';
 import { getFormat } from '../../lib/server-format';
+import { DatePicker, Select } from '../controls';
 import { filterQuery, presetRange } from './reports-logic';
 
 /** The filter bar: a plain GET form (works without JavaScript, keeps every filter in the URL). */
@@ -27,65 +28,77 @@ export async function ReportsFilterBar({
   return (
     <div className="ex-filters" data-testid="filters">
       <form method="get" className="ex-form" aria-label={t('filters.label')}>
-        <label>
-          <span>{t('types.label')}</span>
-          <select name="type" defaultValue={filters.type}>
-            {REPORT_TYPES.map((r) => (
-              <option key={r} value={r}>
-                {t(`types.${r}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>{t('filters.from')}</span>
-          <input type="date" name="from" defaultValue={filters.from ?? period.from} />
-        </label>
-        <label>
-          <span>{t('filters.to')}</span>
-          <input type="date" name="to" defaultValue={filters.to ?? period.to} />
-        </label>
-        <label>
-          <span>{t('filters.granularity')}</span>
-          <select name="granularity" defaultValue={filters.granularity ?? ''}>
-            <option value="">{t('filters.all')}</option>
-            {GRANULARITIES.map((g) => (
-              <option key={g} value={g}>
-                {t(`granularity.${g}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {projects.length ? (
-          <label>
-            <span>{t('filters.project')}</span>
-            <select name="projectId" defaultValue={filters.projectId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+        <div className="field ex-field">
+          <label className="label" htmlFor="rp-type">
+            {t('types.label')}
           </label>
+          <Select
+            id="rp-type"
+            name="type"
+            defaultValue={filters.type}
+            options={REPORT_TYPES.map((r) => ({ value: r, label: t(`types.${r}`) }))}
+          />
+        </div>
+        <div className="field ex-field">
+          <label className="label" htmlFor="rp-from">
+            {t('filters.from')}
+          </label>
+          <DatePicker id="rp-from" name="from" defaultValue={filters.from ?? period.from} />
+        </div>
+        <div className="field ex-field">
+          <label className="label" htmlFor="rp-to">
+            {t('filters.to')}
+          </label>
+          <DatePicker id="rp-to" name="to" defaultValue={filters.to ?? period.to} />
+        </div>
+        <div className="field ex-field">
+          <label className="label" htmlFor="rp-granularity">
+            {t('filters.granularity')}
+          </label>
+          <Select
+            id="rp-granularity"
+            name="granularity"
+            defaultValue={filters.granularity ?? ''}
+            emptyOption={t('filters.all')}
+            options={GRANULARITIES.map((g) => ({ value: g, label: t(`granularity.${g}`) }))}
+          />
+        </div>
+        {projects.length ? (
+          <div className="field ex-field">
+            <label className="label" htmlFor="rp-project">
+              {t('filters.project')}
+            </label>
+            <Select
+              id="rp-project"
+              name="projectId"
+              defaultValue={filters.projectId ?? ''}
+              emptyOption={t('filters.all')}
+              options={projects.map((p) => ({ value: p.id, label: p.label }))}
+            />
+          </div>
         ) : null}
         {filters.type === 'campaigns_overview' && brands.length ? (
-          <label>
-            <span>{t('filters.brand')}</span>
-            <select name="brandId" defaultValue={filters.brandId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field ex-field">
+            <label className="label" htmlFor="rp-brand">
+              {t('filters.brand')}
+            </label>
+            <Select
+              id="rp-brand"
+              name="brandId"
+              defaultValue={filters.brandId ?? ''}
+              emptyOption={t('filters.all')}
+              options={brands.map((b) => ({ value: b.id, label: b.label }))}
+            />
+          </div>
         ) : null}
         {filters.type === 'budget_variance' || filters.type === 'campaigns_overview' ? (
-          <label>
-            <span>{t('filters.currency')}</span>
+          <div className="field ex-field">
+            <label className="label" htmlFor="rp-currency">
+              {t('filters.currency')}
+            </label>
             <input
+              id="rp-currency"
+              className="input"
               type="text"
               name="currency"
               maxLength={3}
@@ -94,7 +107,7 @@ export async function ReportsFilterBar({
               pattern="[A-Za-z]{3}"
               autoCapitalize="characters"
             />
-          </label>
+          </div>
         ) : null}
         <button type="submit" className="btn btn-dark">
           {t('filters.apply')}

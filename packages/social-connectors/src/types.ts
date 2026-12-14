@@ -110,6 +110,21 @@ export interface InboxEvent {
   at: string;
 }
 
+/**
+ * Public figures of ANOTHER account, read through the official API with a connected account's token (competitor
+ * tracking). Only what the provider and the connected account permit; nothing is scraped. `null` = not exposed.
+ */
+export interface CompetitorSnapshot {
+  providerProfileId: string;
+  displayName: string;
+  followers: number | null;
+  mediaCount: number | null;
+  /** Averages over `sampledPosts` recent posts, when the provider exposes per-post counts. */
+  avgLikes: number | null;
+  avgComments: number | null;
+  sampledPosts: number;
+}
+
 /** A provider-side failure of a non-publish call. */
 export class ProviderError extends Error {
   constructor(
@@ -154,4 +169,10 @@ export interface ProviderAdapter {
   reconcile(accessToken: string, input: ReconcileInput): Promise<ReconcileOutcome>;
   fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>>;
   fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>>;
+  /**
+   * Public figures of the account with this handle, through the official API (competitor tracking). Absent where the
+   * provider offers no such API. Throws {@link ProviderError} `invalid` when the handle does not exist or is not
+   * readable (for example a personal account).
+   */
+  fetchCompetitor?(accessToken: string, handle: string): Promise<CompetitorSnapshot>;
 }

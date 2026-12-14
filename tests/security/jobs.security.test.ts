@@ -241,6 +241,25 @@ describe('per-tenant entry points replayed with a foreign organization', () => {
     expect(changedTables(before, await tenantDigest(w, A))).toEqual([]);
   });
 
+  it("inbox: pullAccount refuses Org A's account from Org B", async () => {
+    expect(runtime.inbox, 'the inbox puller must be configured in this suite').toBeDefined();
+    const before = await tenantDigest(w, A);
+    const r = await runtime.inbox!.pullAccount(B, id('social_accounts'));
+    expect(r.stored).toBe(0);
+    expect(r.status).not.toBe('ok');
+    expect(changedTables(before, await tenantDigest(w, A))).toEqual([]);
+  });
+
+  it("competitors: checkOne refuses Org A's competitor from Org B", async () => {
+    expect(
+      runtime.competitors,
+      'the competitor tracker must be configured in this suite',
+    ).toBeDefined();
+    const before = await tenantDigest(w, A);
+    await runtime.competitors!.checkOne(B, id('competitor_profiles'));
+    expect(changedTables(before, await tenantDigest(w, A))).toEqual([]);
+  });
+
   it("automation: the executor does not claim Org A's run from Org B", async () => {
     const runId = randomUUID();
     await w.inOrg(A, async (tx) => {
@@ -275,6 +294,11 @@ describe('periodic jobs with both tenants present', () => {
     await runtime.automationTimers.tick();
     await runtime.publishing?.tick();
     await runtime.metrics?.tick();
+    await runtime.inbox?.tick();
+    await runtime.competitors?.tick();
+    await runtime.dailySummary.tick();
+    await runtime.recurringTasks.tick();
+    await runtime.supportAccessExpiry.tick();
     // let the consumer drain what the dispatcher enqueued
     await new Promise((r) => setTimeout(r, 3000));
     const changed = changedTables(before, await tenantDigest(w, B)).filter(

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { pickDate, pickDateTime } from '../ui-controls';
 
 /**
  * Studio ideas, media library and the post editor (task 3.7c) against the REAL stack: Keycloak sign-in, web server
@@ -315,8 +317,8 @@ test.describe('Studio content with a real Keycloak session', () => {
     const dialog = page.getByRole('dialog');
     await pickBrand(page, BRAND);
     await dialog.getByLabel(/^Name/).fill(CAMPAIGN);
-    await dialog.getByLabel(/^Start date/).fill('2027-02-01');
-    await dialog.getByLabel(/^End date/).fill('2027-03-01');
+    await pickDate(dialog.getByLabel(/^Start date/), '2027-02-01');
+    await pickDate(dialog.getByLabel(/^End date/), '2027-03-01');
     await dialog.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByTestId('campaign-card').filter({ hasText: CAMPAIGN })).toBeVisible();
     await context.close();
@@ -396,7 +398,7 @@ test.describe('Studio content with a real Keycloak session', () => {
     await expect(variant.getByTestId('preview-count')).toContainText('of 5,000 characters');
 
     // due date and campaign are part of the post
-    await page.getByLabel(/^Due/).fill('2027-03-01T10:00');
+    await pickDateTime(page.getByLabel(/^Due/), '2027-03-01T10:00');
     await page.getByRole('combobox', { name: /^Campaign/ }).click();
     await page.getByRole('option', { name: CAMPAIGN }).click();
     // the caption save's confirmation (shown for 4.2s) must be gone, so the one awaited below is this save's
@@ -408,7 +410,8 @@ test.describe('Studio content with a real Keycloak session', () => {
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     await page.reload();
     await ready(page);
-    await expect(page.getByLabel(/^Due/)).toHaveValue('2027-03-01T10:00');
+    await expect(page.getByLabel(/^Due/)).toContainText('Mar 1, 2027');
+    await expect(page.getByRole('combobox', { name: 'Time' })).toHaveValue('10:00 AM');
 
     // attach the clean media from the library
     await page.getByRole('button', { name: 'Attach media' }).click();

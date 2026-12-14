@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { cookieValue, ready, seedPrefs } from './helpers';
 
 test.describe('English (LTR)', () => {
@@ -36,7 +37,7 @@ test.describe('Arabic (RTL)', () => {
     await expect(html).toHaveAttribute('lang', 'ar');
     await expect(html).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('أهلًا بعودتك');
-    await expect(page.getByTestId('kpi-open').locator('b')).toHaveText(/[٠-٩]/);
+    await expect(page.getByTestId('kpi-open').locator('.hm-kv')).toHaveText(/[٠-٩]/);
     const vp = page.viewportSize()!;
     if (vp.width > 760) {
       const sb = (await page.locator('nav.sidebar').boundingBox())!;

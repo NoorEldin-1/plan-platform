@@ -14,7 +14,8 @@
 #   objects   S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY [S3_REGION]; BACKUP_OBJECTS_MODE=sync|manifest
 # Optional:
 #   BACKUP_TEXTFILE_DIR (default /var/lib/node_exporter/textfile_collector), BACKUP_S3_ENDPOINT,
-#   BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_S3_REGION (S3 destination), BACKUP_WORK_DIR (temp space).
+#   BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_S3_REGION (S3 destination), BACKUP_WORK_DIR (temp space),
+#   BACKUP_S3_WAIT_SECONDS (default 120; how long to wait for the object store before failing).
 set -Eeuo pipefail
 umask 077
 
@@ -24,7 +25,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 case ${1:-} in
   -h | --help)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   '') ;;
@@ -104,6 +105,7 @@ if has identity; then
 fi
 
 if has objects; then
+  wait_s3 aws_src "objects" "$S3_BUCKET"
   if [ "$OBJECTS_MODE" = sync ]; then
     log "objects: copying bucket $S3_BUCKET"
     mkdir -p "$WORK/objects"
@@ -141,7 +143,10 @@ EOF
 # Self-check before publishing: every artifact decrypts with the key; every dump is a readable archive.
 for f in "$SET"/*."$EXT"; do
   case $f in
-    *.dump."$EXT") decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" | pg_restore --list >/dev/null ||
+    # pg_restore --list stops after the table of contents; drain the rest so the decryptor never hits a closed
+    # pipe (SIGPIPE + pipefail failed large dumps at random), while keeping pg_restore's own exit status.
+    *.dump."$EXT") decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" |
+      { pg_restore --list >/dev/null; rc=$?; cat >/dev/null; exit "$rc"; } ||
       die "self-check failed: $(basename "$f") is not a readable dump" ;;
     *) decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" >/dev/null || die "self-check failed: $(basename "$f")" ;;
   esac

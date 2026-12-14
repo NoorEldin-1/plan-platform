@@ -7,7 +7,7 @@ import { TransitionLink } from '../../lib/view-transitions';
 
 /**
  * The one sub-navigation of the Studio (reference `.subnav`), rendered by the Studio layout above every Studio page.
- * It lists all eleven Studio sections; each link is hidden without the permission its page asks for. A section is
+ * It lists all twelve Studio sections; each link is hidden without the permission its page asks for. A section is
  * current on its own route and on every route below it (a brand, a campaign, a post).
  */
 export const STUDIO_SECTIONS = [
@@ -22,6 +22,7 @@ export const STUDIO_SECTIONS = [
   { href: '/studio/queue', key: 'queue', permission: 'social.read' },
   { href: '/studio/analytics', key: 'analytics', permission: 'social.read' },
   { href: '/studio/inbox', key: 'inbox', permission: 'social.read' },
+  { href: '/studio/competitors', key: 'competitors', permission: 'social.read' },
 ] as const;
 
 export function StudioNav() {
@@ -39,7 +40,7 @@ export function StudioNav() {
             key={l.href}
             href={l.href}
             className="chip"
-            // eleven links on every Studio page: prefetching all of them would load eleven routes per page view
+            // twelve links on every Studio page: prefetching all of them would load twelve routes per page view
             prefetch={false}
             aria-current={active ? 'page' : undefined}
           >

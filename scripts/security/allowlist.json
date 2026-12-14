@@ -1,0 +1,41 @@
+{
+  "$comment": "Task 4.8a. Every entry needs a reason and an expiry date; an expired entry fails the check again. Reviewed in docs/security.md.",
+  "advisories": [
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "package": "effect",
+      "reason": "Pulled in only by prisma -> @prisma/config, which parses the repository's own prisma.config.ts at migrate/generate time. The vulnerable Schema.TemplateLiteral regex never sees request input. Remove once Prisma ships effect >= the fixed release.",
+      "expires": "2027-03-31"
+    }
+  ],
+  "licenses": {
+    "allowed": [
+      "MIT",
+      "MIT-0",
+      "ISC",
+      "0BSD",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "Apache-2.0",
+      "Unlicense",
+      "BlueOak-1.0.0",
+      "CC0-1.0",
+      "CC-BY-4.0",
+      "Python-2.0"
+    ],
+    "packages": [
+      {
+        "pattern": "^@img/sharp-",
+        "license": "LGPL-3.0-or-later",
+        "reason": "Prebuilt libvips binaries of sharp (Next.js image optimisation), dynamically linked and unmodified: LGPL obligations are met by shipping them as published.",
+        "expires": "2027-12-31"
+      },
+      {
+        "pattern": "^elkjs$",
+        "license": "EPL-2.0",
+        "reason": "Graph layout used unmodified by the automation builder; EPL-2.0 is weak (file-level) copyleft, no source of ours is affected.",
+        "expires": "2027-12-31"
+      }
+    ]
+  }
+}

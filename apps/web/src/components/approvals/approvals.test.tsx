@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pickDateTime, pickValue } from '../../test/controls';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider, ToastProvider } from '@plan/ui';
 import ar from '../../../messages/ar.json';
 import en from '../../../messages/en.json';
@@ -48,7 +49,7 @@ import {
 import { DecideForm } from './decide-form';
 import { DelegationsView } from './delegations-view';
 import { InboxView } from './inbox-view';
-import { LiveRefresh } from './live-refresh';
+import { LIVE_REFRESH_DEBOUNCE_MS, LiveRefresh } from './live-refresh';
 import { RequestDetail } from './request-detail';
 import { TemplateEditor } from './template-editor';
 
@@ -582,34 +583,24 @@ describe('TemplateEditor', () => {
 
     // Step 1: a single approver.
     fireEvent.change(screen.getByTestId('step-0-name'), { target: { value: 'QA review' } });
-    fireEvent.change(screen.getByTestId('step-0-approver-0-value'), {
-      target: { value: members[1]!.value },
-    });
+    await pickValue(screen.getByTestId('step-0-approver-0-value'), members[1]!.value);
 
     // Step 2: parallel quorum 2-of-3 that only applies above a threshold.
     await userEvent.click(screen.getByTestId('add-step'));
     fireEvent.change(screen.getByTestId('step-1-name'), { target: { value: 'Budget' } });
-    fireEvent.change(screen.getByTestId('step-1-approver-0-value'), {
-      target: { value: members[0]!.value },
-    });
+    await pickValue(screen.getByTestId('step-1-approver-0-value'), members[0]!.value);
     await userEvent.click(screen.getByTestId('step-1-add-approver'));
-    fireEvent.change(screen.getByTestId('step-1-approver-1-value'), {
-      target: { value: members[1]!.value },
-    });
+    await pickValue(screen.getByTestId('step-1-approver-1-value'), members[1]!.value);
     await userEvent.click(screen.getByTestId('step-1-add-approver'));
-    fireEvent.change(screen.getByTestId('step-1-approver-2-type'), { target: { value: 'role' } });
-    fireEvent.change(screen.getByTestId('step-1-approver-2-value'), {
-      target: { value: 'executive' },
-    });
-    fireEvent.change(screen.getByTestId('step-1-rule'), { target: { value: 'quorum' } });
+    await pickValue(screen.getByTestId('step-1-approver-2-type'), 'role');
+    await pickValue(screen.getByTestId('step-1-approver-2-value'), 'executive');
+    await pickValue(screen.getByTestId('step-1-rule'), 'quorum');
     fireEvent.change(screen.getByTestId('step-1-quorum'), { target: { value: '2' } });
-    fireEvent.change(screen.getByTestId('step-1-condition-mode'), { target: { value: 'leaf' } });
+    await pickValue(screen.getByTestId('step-1-condition-mode'), 'leaf');
     fireEvent.change(screen.getByTestId('step-1-condition-value'), { target: { value: '10000' } });
     fireEvent.change(screen.getByTestId('step-1-due'), { target: { value: '48' } });
 
-    fireEvent.change(screen.getByTestId('exception-owner-value'), {
-      target: { value: members[0]!.value },
-    });
+    await pickValue(screen.getByTestId('exception-owner-value'), members[0]!.value);
     await userEvent.click(screen.getByTestId('publish-template'));
     await waitFor(() => expect(createTemplateAction).toHaveBeenCalled());
     expect(createTemplateAction).toHaveBeenCalledWith({
@@ -757,12 +748,12 @@ describe('DelegationsView', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     expect(createDelegationAction).not.toHaveBeenCalled();
     expect(await within(dialog).findByText('Choose who will act for you.')).toBeInTheDocument();
-    await userEvent.selectOptions(within(dialog).getByTestId('delegation-delegate'), 'm2');
+    await pickValue(within(dialog).getByTestId('delegation-delegate'), 'm2');
     const future = new Date(Date.now() + 5 * 86_400_000);
     const local = new Date(future.getTime() - future.getTimezoneOffset() * 60_000)
       .toISOString()
       .slice(0, 16);
-    await userEvent.type(within(dialog).getByTestId('delegation-ends'), local);
+    await pickDateTime(within(dialog).getByTestId('delegation-ends'), local);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     await waitFor(() => expect(createDelegationAction).toHaveBeenCalled());
     expect(vi.mocked(createDelegationAction).mock.calls[0]![0]).toMatchObject({
@@ -778,12 +769,12 @@ describe('DelegationsView', () => {
     wrap(<DelegationsView items={[]} {...props} />);
     await userEvent.click(screen.getByTestId('new-delegation'));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByTestId('delegation-delegate'), 'm2');
+    await pickValue(within(dialog).getByTestId('delegation-delegate'), 'm2');
     const future = new Date(Date.now() + 5 * 86_400_000);
     const local = new Date(future.getTime() - future.getTimezoneOffset() * 60_000)
       .toISOString()
       .slice(0, 16);
-    await userEvent.type(within(dialog).getByTestId('delegation-ends'), local);
+    await pickDateTime(within(dialog).getByTestId('delegation-ends'), local);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       /delegation period is not valid/,
@@ -798,19 +789,59 @@ describe('DelegationsView', () => {
 });
 
 describe('LiveRefresh', () => {
-  it('refreshes the page when an approval notification arrives, and ignores others', () => {
+  const captured = () => {
     let listener: ((n: { category: string; link: string | null }) => void) | undefined;
     onCreated.mockImplementation((l) => {
       listener = l;
       return () => undefined;
     });
+    return () => listener!;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('refreshes once, after a pause, for an approval notification, and ignores others', () => {
+    const listener = captured();
     wrap(<LiveRefresh />);
-    listener!({ category: 'mention', link: '/projects/1' });
+    listener()({ category: 'mention', link: '/projects/1' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS * 2));
     expect(refresh).not.toHaveBeenCalled();
-    listener!({ category: 'approval', link: '/approvals/requests/1' });
+    listener()({ category: 'approval', link: '/approvals/requests/1' });
+    expect(refresh).not.toHaveBeenCalled(); // debounced, not immediate
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
     expect(refresh).toHaveBeenCalledTimes(1);
-    listener!({ category: 'system', link: '/approvals/inbox' });
+    listener()({ category: 'system', link: '/approvals/inbox' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
     expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('coalesces a burst of notifications into one refresh', () => {
+    const listener = captured();
+    wrap(<LiveRefresh />);
+    for (let i = 0; i < 25; i++) {
+      listener()({ category: 'approval', link: `/approvals/requests/${i}` });
+      act(() => void vi.advanceTimersByTime(20));
+    }
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the refresh while the tab is hidden and runs it when the tab is shown', () => {
+    const listener = captured();
+    let state: DocumentVisibilityState = 'hidden';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+    wrap(<LiveRefresh />);
+    listener()({ category: 'approval', link: '/approvals/requests/1' });
+    act(() => void vi.advanceTimersByTime(LIVE_REFRESH_DEBOUNCE_MS * 4));
+    expect(refresh).not.toHaveBeenCalled();
+    state = 'visible';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 

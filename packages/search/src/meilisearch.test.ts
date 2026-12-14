@@ -136,6 +136,46 @@ describe('MeilisearchAdapter (local double)', () => {
     expect((await a.ensureIndex(org)).created).toBe(false);
   });
 
+  it('treats a create that lost a race (index_already_exists task) as success', async () => {
+    // Deterministic race: every existence check says "missing" (the other builder has not finished yet),
+    // but the create task fails because the other builder's create landed first.
+    const calls: string[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      calls.push(`${init.method} ${path}`);
+      const json = (status: number, data: unknown) =>
+        new Response(JSON.stringify(data), { status });
+      if (path === '/indexes' && init.method === 'POST') return json(202, { taskUid: 42 });
+      if (path === '/tasks/42')
+        return json(200, {
+          status: 'failed',
+          error: { code: 'index_already_exists', message: 'Index already exists' },
+        });
+      if (path.startsWith('/tasks/')) return json(200, { status: 'succeeded' });
+      if (init.method === 'GET' || path.endsWith('/search'))
+        return json(404, { code: 'index_not_found', message: 'nope' });
+      return json(202, { taskUid: 7 });
+    }) as unknown as typeof fetch;
+    const a = new MeilisearchAdapter({ url: 'http://m:7700', fetch: fetchImpl, pollMs: 1 });
+    await expect(a.markReady(org)).resolves.toBeUndefined();
+    await expect(a.ensureIndex(org)).resolves.toEqual({ created: false });
+    expect(calls.filter((c) => c === 'POST /indexes')).toHaveLength(2);
+  });
+
+  it('still surfaces any other failed create task', async () => {
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      const json = (status: number, data: unknown) =>
+        new Response(JSON.stringify(data), { status });
+      if (path === '/indexes' && init.method === 'POST') return json(202, { taskUid: 9 });
+      if (path === '/tasks/9')
+        return json(200, { status: 'failed', error: { code: 'internal', message: 'boom' } });
+      return json(404, { code: 'index_not_found', message: 'nope' });
+    }) as unknown as typeof fetch;
+    const a = new MeilisearchAdapter({ url: 'http://m:7700', fetch: fetchImpl, pollMs: 1 });
+    await expect(a.markReady(org)).rejects.toThrow(/boom/);
+  });
+
   it('refuses documents of another tenant', async () => {
     const f = fakeMeili();
     const a = new MeilisearchAdapter({ url: 'http://m:7700', fetch: f.fetchImpl });

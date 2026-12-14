@@ -70,6 +70,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'approval.read',
       'approval.decide',
       'project.read',
+      'ai.use',
       'workload.read',
       'studio.read',
       'org.read',
@@ -80,6 +81,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     label: { en: 'Project Manager', ar: 'مدير مشروع' },
     permissions: [
       'project.read',
+      'ai.use',
       'project.manage',
       'project.create',
       'project.update',
@@ -106,6 +108,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     label: { en: 'Team Lead / QA', ar: 'قائد فريق / جودة' },
     permissions: [
       'project.read',
+      'ai.use',
       'task.read',
       'task.assign',
       'task.review',
@@ -123,6 +126,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     label: { en: 'Employee', ar: 'موظف' },
     permissions: [
       'project.read',
+      'ai.use',
       'task.read',
       'task.update',
       'task.submit',
@@ -136,6 +140,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     label: { en: 'Marketing Manager', ar: 'مدير التسويق' },
     permissions: [
       'project.read',
+      'ai.use',
       'task.read',
       'task.update',
       'brand.manage',
@@ -155,6 +160,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
     label: { en: 'Creator / Publisher', ar: 'صانع محتوى / ناشر' },
     permissions: [
       'project.read',
+      'ai.use',
       'task.read',
       'task.update',
       'content.create',

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Header, Put, Query } from '@nestjs/common';
 import { RequirePermission } from '@plan/permissions/nest';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { ZodPipe } from '../organizations/zod.pipe.js';
 import {
@@ -16,6 +17,7 @@ import { AiPolicyService, type AiPolicyDto, type AiUsageDto } from './ai-policy.
  * how an administrator prepares a policy before enabling it). Nothing here is cacheable.
  */
 @Controller('ai')
+@RateLimit('ai')
 export class AiGatewayController {
   constructor(private readonly policies: AiPolicyService) {}
 

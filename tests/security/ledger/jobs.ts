@@ -15,6 +15,7 @@ export interface ForeignIds {
 }
 
 export const OUTBOX_HANDLER_FACTORIES = [
+  'createAiIndexHandler',
   'createApprovalRetractionHandler',
   'createExportJobHandler',
   'createFileScanHandler',
@@ -109,6 +110,19 @@ const SEARCH_ACCESS = [
   'department.deleted',
   'tenant.feature_flags.updated',
 ];
+// AI retrieval indexer (4.4): marks ONE source of the event org in ai_index_queue (knowledge.* share the search entries)
+for (const [t, table] of [
+  ['task.created', 'tasks'],
+  ['task.updated', 'tasks'],
+  ['task.deleted', 'tasks'],
+  ['project.created', 'projects'],
+  ['project.updated', 'projects'],
+] as const)
+  (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
+    note: 'AI index: queues ONE source of the event org by resource id (no text read)',
+    foreignPayload: () => ({}),
+    resourceTable: table,
+  };
 for (const t of SEARCH_CONTENT)
   (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
     note: 'search index: re-syncs ONE document of the event org from the database (payload ignored)',
@@ -133,9 +147,17 @@ export const WORKER_JOBS: Readonly<Record<string, string>> = {
   publishing:
     'runs due publishing jobs; runJob/reconcileJob/recoverStuck(org, jobId) replayed cross-tenant',
   metrics: 'pulls provider metrics; pullAccount(org, accountId) replayed cross-tenant',
+  competitors: 'refreshes competitor snapshots, each profile inside its own tenant',
+  dailySummary:
+    'discovers organizations at their summary hour (plan_daily_summary_due), sends inside each tenant',
+  inbox: 'pulls social inbox items per connected account inside its own tenant (plan_inbox_due)',
+  recurringTasks: 'generates due recurring tasks inside each tenant (plan_generate_recurring_task)',
+  supportAccessExpiry: 'closes expired support access grants inside each tenant',
 };
 
 export const API_RUNNERS: Readonly<Record<string, string>> = {
+  'apps/api/src/modules/ai/ai.index-runner.ts AiIndexRunner':
+    'embeds queued sources per tenant through the AI gateway; never reads another tenant queue',
   'apps/api/src/modules/automation/engine/runner.ts AutomationRunner':
     'executes due workflow runs; AutomationExecutor.execute(org, runId) replayed cross-tenant',
 };

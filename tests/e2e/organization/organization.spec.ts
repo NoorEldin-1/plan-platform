@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoSeriousA11yViolations, ready, seedPrefs, type Locale } from '../shell/helpers';
 
 // Dev-tools mock data (in-memory org store, same rules as the API). Every test gets its own copy through the

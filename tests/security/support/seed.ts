@@ -619,6 +619,98 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     ok(await owner.post(v1(`content/posts/${created.id}/submit`), {}), 'submit2');
   });
 
+  // ---- fix wave 2 and phase 4 tables: written directly (shape of the owning service/worker) ----------------
+  await step('wave 2 rows', async () => {
+    need('project', 'task', 'brand', 'socialAccount');
+    const vec = `[${new Array(768).fill(0).join(',')}]`;
+    const one = async (key: string, sql: string, params: unknown[]): Promise<void> => {
+      const rows = await w.inOrg(A.id, (tx) =>
+        tx.$queryRawUnsafe<{ id: string }[]>(sql + ' RETURNING "id"', ...params),
+      );
+      ids[key] = rows[0]!.id;
+    };
+    await one(
+      'taskTemplate',
+      `INSERT INTO task_templates (organization_id, project_id, name, blueprint, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'Sec template', '{"title":"Sec"}'::jsonb, $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'taskTemplateOccurrence',
+      `INSERT INTO task_template_occurrences (organization_id, template_id, occurrence_key, scheduled_for, outcome)
+       VALUES ($1::uuid, $2::uuid, 'sec-1', now(), 'skipped')`,
+      [A.id, ids.taskTemplate],
+    );
+    await one(
+      'dailyReport',
+      `INSERT INTO daily_reports (organization_id, membership_id, report_date)
+       VALUES ($1::uuid, $2::uuid, DATE '2026-06-01')`,
+      [A.id, m.employee.id],
+    );
+    await one(
+      'dailySummaryRun',
+      `INSERT INTO daily_summary_runs (organization_id, local_date) VALUES ($1::uuid, DATE '2026-06-01')`,
+      [A.id],
+    );
+    await one(
+      'legalHold',
+      `INSERT INTO legal_holds (organization_id, scope, project_id, reason, placed_by_membership_id)
+       VALUES ($1::uuid, 'project', $2::uuid, 'Sec hold', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'supportAccessGrant',
+      `INSERT INTO support_access_grants (organization_id, requested_by_user_id, reason, requested_scope, requested_hours)
+       VALUES ($1::uuid, $2::uuid, 'Sec support', ARRAY['project.read'], 1)`,
+      [A.id, A.users.owner.id],
+    );
+    await one(
+      'aiProposal',
+      `INSERT INTO ai_proposals (organization_id, actor_user_id, capability, action, target_type, target_id,
+         payload, payload_hash, resource_versions, expires_at)
+       VALUES ($1::uuid, $2::uuid, 'planning', 'tasks.create', 'project', $3::uuid,
+         '{}'::jsonb, repeat('a', 64), '[]'::jsonb, now() + interval '1 day')`,
+      [A.id, A.users.owner.id, ids.project],
+    );
+    await one(
+      'embedding',
+      `INSERT INTO embeddings (organization_id, source_type, source_id, chunk_index, title, content, content_hash,
+         embedding, model)
+       VALUES ($1::uuid, 'task', $2::uuid, 0, 'Sec', 'Sec', repeat('b', 64), $3::vector, 'mock-embed')`,
+      [A.id, ids.task, vec],
+    );
+    await one(
+      'aiIndexQueue',
+      `INSERT INTO ai_index_queue (organization_id, source_type, source_id) VALUES ($1::uuid, 'task', $2::uuid)`,
+      [A.id, ids.task],
+    );
+    await one(
+      'competitor',
+      `INSERT INTO competitor_profiles (organization_id, brand_id, provider, handle, display_name, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'mock', 'sec_rival', 'Sec rival', $3::uuid)`,
+      [A.id, ids.brand, m.owner.id],
+    );
+    await one(
+      'competitorSnapshot',
+      `INSERT INTO competitor_snapshots (organization_id, competitor_id, social_account_id, collected_at)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, now())`,
+      [A.id, ids.competitor, ids.socialAccount],
+    );
+    await one(
+      'inboxItem',
+      `INSERT INTO social_inbox_items (organization_id, social_account_id, provider, provider_event_id, kind, author, body,
+         occurred_at)
+       VALUES ($1::uuid, $2::uuid, 'mock', 'sec-1', 'comment', 'someone', 'Sec comment', now())`,
+      [A.id, ids.socialAccount],
+    );
+    await one(
+      'inboxPull',
+      `INSERT INTO social_inbox_pulls (organization_id, social_account_id, last_attempt_at, next_pull_at, last_status)
+       VALUES ($1::uuid, $2::uuid, now(), now() + interval '1 day', 'ok')`,
+      [A.id, ids.socialAccount],
+    );
+  });
+
   // ---- automation -----------------------------------------------------------------------------------------
   await step('automation', async () => {
     const wf = ok(
