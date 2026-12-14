@@ -25,6 +25,7 @@ describe('route loading boundaries', () => {
         rel.startsWith('(shell)/[...slug]/') ||
         rel === '(shell)/approvals/page.tsx' || // only redirects to the first tab
         rel === '(shell)/studio/page.tsx' || // only redirects
+        rel === '(shell)/me/page.tsx' || // only redirects to my tasks
         rel === '(shell)/projects/[id]/page.tsx' || // only redirects to the overview
         rel === '(shell)/studio/accounts/callback/page.tsx' // OAuth return: redirects
       )
