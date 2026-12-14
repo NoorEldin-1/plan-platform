@@ -21,6 +21,8 @@ import { hasPermission } from '../../../lib/permissions';
 import { getSession } from '../../../lib/session';
 import { load } from '../approvals/load';
 
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('dashboard');
   return { title: t('title') };
@@ -31,17 +33,18 @@ export async function generateMetadata(): Promise<Metadata> {
  * workspace overview, everyone else their own day. Everything comes from APIs that apply the caller's permissions,
  * and a block the person may not use is not shown at all.
  */
-export default async function DashboardPage() {
-  const [t, locale, session] = await Promise.all([
+export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
+  const [t, locale, session, sp] = await Promise.all([
     getTranslations('home'),
     getLocale(),
     getSession(),
+    searchParams,
   ]);
   const can = (key: string) => hasPermission(session.permissions, key);
   const name = session.user.name.split(' ')[0] ?? '';
 
   if (session.role === 'executive' && can('report.read')) {
-    const filters = parseFilters({});
+    const filters = parseFilters(sp);
     const [result, departments, projects] = await Promise.all([
       load(async () => (await getExecutiveApi()).get(filters)),
       load(async () => (await getOrgApi()).listDepartments({ limit: 100 })),
@@ -72,6 +75,7 @@ export default async function DashboardPage() {
               generatedAt={result.data.generatedAt}
               timeZone={result.data.timeZone}
               locale={locale}
+              basePath="/dashboard"
             />
             <ExecutiveDashboardView data={result.data} filters={filters} locale={locale} />
           </>
@@ -89,8 +93,8 @@ export default async function DashboardPage() {
   const canTimer = can('timesheet.log');
   const manager = session.role === 'owner' || session.role === 'manager';
 
-  const [tasksResult, approvalsResult, timerResult, projectsResult, execResult] = await Promise.all(
-    [
+  const [tasksResult, approvalsResult, timerResult, projectsResult, execResult, orgResult] =
+    await Promise.all([
       canTasks
         ? load<MyTasksPage>(async () =>
             (await getMyWorkApi()).myTasks({ view: 'open', limit: 200 }),
@@ -104,8 +108,9 @@ export default async function DashboardPage() {
       manager && can('report.read')
         ? load(async () => (await getExecutiveApi()).get(parseFilters({})))
         : null,
-    ],
-  );
+      // "Today" is the organization's calendar day (any active member may read its profile).
+      load(async () => (await getOrgApi()).getOrganization(session.organization.id)),
+    ]);
 
   const data: HomeData = {
     tasks: tasksResult?.kind === 'ok' ? tasksResult.data.items : [],
@@ -118,6 +123,7 @@ export default async function DashboardPage() {
     canApprove,
     canTimer,
     name,
+    timeZone: orgResult.kind === 'ok' ? orgResult.data.timeZone : undefined,
   };
 
   if (manager) {
