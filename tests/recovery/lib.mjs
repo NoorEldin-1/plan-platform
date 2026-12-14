@@ -60,7 +60,13 @@ export function composeOf(project, files) {
   const base = ['compose', '-p', project, ...files.flatMap((f) => ['-f', f])];
   /** Containers that really failed: a non-zero exit or an unhealthy health check. */
   const broken = () => {
-    const r = tryRun('docker', [...base, 'ps', '-a', '--format', '{{.Name}} {{.State}} {{.Status}}']);
+    const r = tryRun('docker', [
+      ...base,
+      'ps',
+      '-a',
+      '--format',
+      '{{.Name}} {{.State}} {{.Status}}',
+    ]);
     return r.out
       .split('\n')
       .filter(Boolean)
