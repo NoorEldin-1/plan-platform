@@ -33,7 +33,9 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
       ? await (await getOrgApi()).listDepartments({ limit: 100 }).catch(() => ({ items: [] }))
       : { items: [] };
     // Health is a nicety of the overview: when it cannot be read the rest of the page still shows.
-    const health = await (await getProjectHealthApi()).getHealth(id).catch(() => null);
+    const health = await getProjectHealthApi()
+      .then((api) => api.getHealth(id))
+      .catch(() => null);
     return {
       detail,
       health,

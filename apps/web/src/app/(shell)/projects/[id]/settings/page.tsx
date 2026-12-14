@@ -29,7 +29,9 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     const [project, templates] = await Promise.all([
       (await getProjectsApi()).getProject(id),
       hasPermission(session.permissions, 'task.read')
-        ? (await getTaskTemplatesApi()).listTemplates(id).catch(() => [])
+        ? getTaskTemplatesApi()
+            .then((api) => api.listTemplates(id))
+            .catch(() => [])
         : Promise.resolve([]),
     ]);
     return { project, templates };
