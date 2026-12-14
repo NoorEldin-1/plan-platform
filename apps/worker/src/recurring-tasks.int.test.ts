@@ -245,14 +245,13 @@ describe('recurring tasks', () => {
   it('catches up missed occurrences one task each, within the per-scan cap', async () => {
     const f = await fixture();
     const id = await template(f);
-    const r = await job(new Date('2030-03-03T10:00:00.000Z'), { maxPerTemplate: 2 }).tick();
-    expect(r.created).toBe(2);
+    await job(new Date('2030-03-03T10:00:00.000Z'), { maxPerTemplate: 2 }).tick();
     expect((await occurrencesOf(f, id)).map((o) => o.occurrenceKey)).toEqual([
       '2030-03-01',
       '2030-03-02',
     ]);
-    const r2 = await job(new Date('2030-03-03T10:00:00.000Z'), { maxPerTemplate: 5 }).tick();
-    expect(r2.created).toBe(1);
+    expect(await tasksOf(f)).toHaveLength(2);
+    await job(new Date('2030-03-03T10:00:00.000Z'), { maxPerTemplate: 5 }).tick();
     expect(await tasksOf(f)).toHaveLength(3);
   });
 
@@ -308,7 +307,10 @@ describe('recurring tasks', () => {
     const aid = await template(archived);
     await withSystem(
       (tx) =>
-        tx.project.update({ where: { id: archived.projectId }, data: { status: 'archived' } }),
+        tx.project.update({
+          where: { id: archived.projectId },
+          data: { status: 'archived', archivedAt: new Date() },
+        }),
       { db: h.systemDb, context: { orgId: archived.orgId } },
     );
     const gone = await fixture();
