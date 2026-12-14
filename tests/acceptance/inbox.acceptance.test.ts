@@ -163,7 +163,8 @@ describe('Community inbox', () => {
     const { accountId } = await connectedAccount();
     await puller.pullAccount(A(), accountId);
     const [item] = await listOpen(accountId);
-    const publisher = as('publisher');
+    // the owner sees every brand; a publisher outside the account's brand does not (checked below)
+    const publisher = as('owner');
     const done = expectOk(
       await publisher.patch(`studio/inbox/${item!.id}`, {
         expectedVersion: item!.version,
@@ -213,12 +214,32 @@ describe('Community inbox', () => {
       403,
     );
     expectError(
-      await as('publisher').patch(`studio/inbox/${item!.id}`, {
+      await as('owner').patch(`studio/inbox/${item!.id}`, {
         expectedVersion: item!.version,
         assigneeMembershipId: '00000000-0000-4000-8000-000000000000',
       }),
       422,
       'INBOX_ASSIGNEE_INVALID',
+    );
+  });
+
+  it('hides the items of a brand the caller cannot see', async () => {
+    await setFlag(A(), true);
+    const { accountId } = await connectedAccount();
+    await puller.pullAccount(A(), accountId);
+    const [item] = await listOpen(accountId);
+    const outsider = as('publisher');
+    const list = expectOk(await outsider.get(`studio/inbox?status=all&accountId=${accountId}`)) as {
+      total: number;
+    };
+    expect(list.total).toBe(0);
+    expectError(
+      await outsider.patch(`studio/inbox/${item!.id}`, {
+        expectedVersion: item!.version,
+        status: 'done',
+      }),
+      404,
+      'NOT_FOUND',
     );
   });
 
