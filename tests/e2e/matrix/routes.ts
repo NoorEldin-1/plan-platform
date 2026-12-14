@@ -60,6 +60,12 @@ const shell =
     return R(permitted);
   };
 const need = (req: string | readonly string[]) => (can: Can) => can(req);
+const APPROVALS = [
+  'approval.request',
+  'approval.decide',
+  'approval.delegate',
+  'approval.manage_templates',
+] as const;
 
 function route(
   template: string,
@@ -190,21 +196,25 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/tasks/[id]', shell(need('task.read'), 'not-found'), missing('/tasks/[id]')),
 
   // ---- approvals ----
+  // The approvals area answers from the API: a member who can neither request, decide, delegate nor manage templates
+  // gets the no-access state on every page of it (after the redirect of /approvals and /approvals/inbox).
   route('/approvals', (c) =>
     c.client
       ? R('renders', '/portal')
-      : R('renders', c.can('approval.decide') ? '/approvals/inbox' : '/approvals/mine'),
+      : c.can('approval.decide')
+        ? R('renders', '/approvals/inbox')
+        : R(c.can(APPROVALS) ? 'renders' : 'no-access', '/approvals/mine'),
   ),
   route('/approvals/inbox', (c) =>
     c.client
       ? R('renders', '/portal')
       : c.can('approval.decide')
         ? RENDERS
-        : R('renders', '/approvals/mine'),
+        : R(c.can(APPROVALS) ? 'renders' : 'no-access', '/approvals/mine'),
   ),
-  route('/approvals/mine', shell()),
-  route('/approvals/delegations', shell(need('approval.manage_templates'))),
-  route('/approvals/templates', shell(need('approval.manage_templates'))),
+  route('/approvals/mine', shell(need(APPROVALS))),
+  route('/approvals/delegations', shell(need(APPROVALS))),
+  route('/approvals/templates', shell(need(APPROVALS))),
   route(
     '/approvals/templates/[id]',
     shell(need('approval.manage_templates')),
@@ -212,12 +222,12 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
   route(
     '/approvals/requests/[id]',
-    shell(undefined, 'not-found'),
+    shell(need(APPROVALS), 'not-found'),
     missing('/approvals/requests/[id]'),
   ),
   route(
     '/approvals/content/[id]',
-    shell(undefined, 'not-found'),
+    shell(need(APPROVALS), 'not-found'),
     missing('/approvals/content/[id]'),
   ),
 

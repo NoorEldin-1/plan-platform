@@ -520,7 +520,7 @@
     opacity: 0.88;
   }
   .btn-primary {
-    background: var(--brand);
+    background: var(--brand-solid, var(--brand));
     color: #fff;
     border-color: transparent;
   }
