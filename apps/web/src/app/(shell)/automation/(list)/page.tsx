@@ -16,6 +16,7 @@ import { hasPermission } from '../../../../lib/permissions';
 import { getFormat } from '../../../../lib/server-format';
 import { getSession } from '../../../../lib/session';
 import { load } from '../../projects/load';
+import { Select } from '../../../../components/controls';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('automation');
@@ -114,18 +115,12 @@ export default async function AutomationPage({ searchParams }: { searchParams: S
             </label>
             <label className="au-filter">
               <span className="label">{t('list.state')}</span>
-              <select
-                className="select"
+              <Select
                 name="state"
                 defaultValue={filters.state}
-                data-testid="workflow-state"
-              >
-                {WORKFLOW_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`state.${s}`)}
-                  </option>
-                ))}
-              </select>
+                options={WORKFLOW_STATES.map((s) => ({ value: s, label: t(`state.${s}`) }))}
+                testId="workflow-state"
+              />
             </label>
             <button type="submit" className="btn">
               {t('list.apply')}

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { Button, Field, Icon, Input, Modal, Select, useToast } from '@plan/ui';
+import { Button, Field, Icon, Input, Modal, useToast } from '@plan/ui';
 import { createInvitationAction } from '../../app/(bare)/invites/actions';
 import type {
   CreateInviteInput,
@@ -15,6 +15,7 @@ import {
   type InviteRole,
   type InviteScopeKind,
 } from './invite-scopes';
+import { Select } from '../controls';
 
 export type { InviteRole, InviteScopeKind } from './invite-scopes';
 export { invitableRoles, inviteScopesFor } from './invite-scopes';

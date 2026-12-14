@@ -11,7 +11,6 @@ import {
   Field,
   Input,
   Menu,
-  Select,
   useConfirm,
   type MenuEntry,
 } from '@plan/ui';
@@ -24,6 +23,7 @@ import type { Team } from '../../lib/api/org';
 import { usePermissions } from '../../lib/session-context';
 import { FormModal } from './form-modal';
 import { useOrgActions } from './use-org-actions';
+import { Select } from '../controls';
 
 type Editing = { mode: 'create' } | { mode: 'edit'; team: Team } | null;
 

@@ -13,6 +13,7 @@ import { useFormat } from '../../lib/use-format';
 import { STATUS_TONE } from '../tasks/labels';
 import type { TaskStatus } from '../../lib/api/tasks';
 import { usePlanningRun } from './use-planning-run';
+import { DatePicker } from '../controls';
 
 const SPRINT_TONE: Record<SprintStatus, 'blue' | 'green' | 'gray'> = {
   planned: 'blue',
@@ -315,10 +316,15 @@ export function SprintsView({
           </Field>
           <div className="form-grid">
             <Field label={t('sprints.fields.start')}>
-              <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+              <DatePicker value={start} onChange={setStart} clearable={false} />
             </Field>
             <Field label={t('sprints.fields.end')}>
-              <Input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+              <DatePicker
+                value={end}
+                min={start || undefined}
+                onChange={setEnd}
+                clearable={false}
+              />
             </Field>
           </div>
           {formError ? (

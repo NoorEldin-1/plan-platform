@@ -9,8 +9,9 @@ import {
   requestLeaveAction,
 } from '../../app/(shell)/organization/schedules/actions';
 import type { LeaveEntry, LeaveKind, LeaveStatus } from '../../lib/api/capacity';
-import { NativeSelect } from '../approvals/controls';
+import { FormSelect } from '../approvals/controls';
 import { useFormat } from '../../lib/use-format';
+import { DatePicker } from '../controls';
 
 export const LEAVE_KINDS: readonly LeaveKind[] = ['annual', 'sick', 'unpaid', 'other'];
 export const STATUS_TONE: Record<LeaveStatus, 'amber' | 'green' | 'red' | 'gray'> = {
@@ -77,13 +78,19 @@ export function LeaveView({ entries }: { entries: LeaveEntry[] }) {
           }}
         >
           <Field label={t('form.start')}>
-            <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
+            <DatePicker value={start} onChange={setStart} clearable={false} required />
           </Field>
           <Field label={t('form.end')}>
-            <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required />
+            <DatePicker
+              value={end}
+              min={start || undefined}
+              onChange={setEnd}
+              clearable={false}
+              required
+            />
           </Field>
           <Field label={t('form.kind')}>
-            <NativeSelect
+            <FormSelect
               value={kind}
               onChange={(v) => setKind(v as LeaveKind)}
               options={LEAVE_KINDS.map((k) => ({ value: k, label: t(`kind.${k}`) }))}

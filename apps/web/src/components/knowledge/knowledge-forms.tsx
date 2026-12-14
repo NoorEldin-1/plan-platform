@@ -16,6 +16,7 @@ import { FileUpload } from '../files/file-upload';
 import type { FileItem } from '../../lib/api/files';
 import { plainToRich, type DocumentKind } from '../../lib/api/knowledge';
 import './knowledge.css';
+import { Select } from '../controls';
 
 const KNOWN = [
   'STALE_VERSION',
@@ -48,6 +49,7 @@ export function CreateFolderForm({
   const router = useRouter();
   const err = useErrorText();
   const [busy, setBusy] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,12 +66,17 @@ export function CreateFolderForm({
       toast(err(res.error.code), { tone: 'amber', icon: 'alert' });
       return;
     }
-    form.reset();
+    setFormKey((k) => k + 1);
     router.refresh();
   }
 
   return (
-    <form className="kb-form" onSubmit={(e) => void onSubmit(e)} data-testid="create-folder">
+    <form
+      key={formKey}
+      className="kb-form"
+      onSubmit={(e) => void onSubmit(e)}
+      data-testid="create-folder"
+    >
       <h3 className="h3">{t('newFolder')}</h3>
       <div>
         <label className="label" htmlFor="kb-folder-name">
@@ -82,14 +89,13 @@ export function CreateFolderForm({
           <label className="label" htmlFor="kb-folder-dept">
             {t('fields.department')}
           </label>
-          <select id="kb-folder-dept" name="departmentId" className="input" defaultValue="">
-            <option value="">{t('wholeOrganization')}</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="kb-folder-dept"
+            name="departmentId"
+            defaultValue=""
+            emptyOption={t('wholeOrganization')}
+            options={departments.map((d) => ({ value: d.id, label: d.name }))}
+          />
         </div>
       )}
       <div>
@@ -140,10 +146,15 @@ export function CreateDocumentForm({ folderId }: { folderId: string | null }) {
         <label className="label" htmlFor="kb-doc-kind">
           {t('fields.kind')}
         </label>
-        <select id="kb-doc-kind" name="kind" className="input" defaultValue="document">
-          <option value="document">{t('kind.document')}</option>
-          <option value="article">{t('kind.article')}</option>
-        </select>
+        <Select
+          id="kb-doc-kind"
+          name="kind"
+          defaultValue="document"
+          options={[
+            { value: 'document', label: t('kind.document') },
+            { value: 'article', label: t('kind.article') },
+          ]}
+        />
       </div>
       <div>
         <label className="label" htmlFor="kb-doc-body">

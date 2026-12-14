@@ -42,10 +42,11 @@ export async function ProjectSubnav({
   if (showBudget) tabs.push('budget');
   const base = `/projects/${encodeURIComponent(projectId)}`;
   return (
-    <nav className="pl-subnav" aria-label={t('label')} data-testid="project-subnav">
+    <nav className="subnav" aria-label={t('label')} data-testid="project-subnav">
       {tabs.map((tab) => (
         <Link
           key={tab}
+          className="chip"
           href={`${base}/${tab}${query && VIEW_TABS.includes(tab) ? `?${query}` : ''}`}
           aria-current={tab === current ? 'page' : undefined}
           data-testid={`subnav-${tab}`}

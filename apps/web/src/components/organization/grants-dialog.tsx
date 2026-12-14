@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Field, LoadingState, Modal, Select, useConfirm, useToast } from '@plan/ui';
+import { Badge, Button, Field, LoadingState, Modal, useConfirm, useToast } from '@plan/ui';
 import {
   createGrantAction,
   listGrantsAction,
@@ -11,6 +11,7 @@ import {
 import type { Grant, Member, Role } from '../../lib/api/org';
 import { roleLabel } from './labels';
 import { useErrorMessage, useOrgActions } from './use-org-actions';
+import { Select } from '../controls';
 
 type ScopeType = Grant['scopeType'];
 

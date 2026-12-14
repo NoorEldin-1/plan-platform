@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickDate, pickValue } from '../../test/controls';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -139,7 +140,6 @@ describe('ProjectsView', () => {
   });
 
   it('shows the empty states and puts filters in the URL', async () => {
-    const user = userEvent.setup();
     wrap(
       <ProjectsView
         projects={[]}
@@ -150,7 +150,7 @@ describe('ProjectsView', () => {
       />,
     );
     expect(screen.getByText('No projects match')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Status'), 'draft');
+    await pickValue(screen.getByLabelText('Status'), 'draft');
     expect(replace).toHaveBeenCalledWith('/projects?q=zzz&status=draft');
   });
 });
@@ -207,8 +207,8 @@ describe('ProjectWizard', () => {
     expect(screen.getByText('Enter a project name.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Project name/), 'Site');
     await user.type(screen.getByLabelText(/Project code/), 'site');
-    await user.type(screen.getByLabelText(/Start date/), '2026-12-14');
-    await user.type(screen.getByLabelText(/Target date/), '2027-01-14');
+    await pickDate(screen.getByLabelText(/Start date/), '2026-12-14');
+    await pickDate(screen.getByLabelText(/Target date/), '2027-01-14');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -248,8 +248,8 @@ describe('ProjectWizard', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.type(screen.getByLabelText(/Project name/), 'Onboard');
     await user.type(screen.getByLabelText(/Project code/), 'onb');
-    await user.type(screen.getByLabelText(/Start date/), '2026-12-14');
-    await user.type(screen.getByLabelText(/Target date/), '2027-01-14');
+    await pickDate(screen.getByLabelText(/Start date/), '2026-12-14');
+    await pickDate(screen.getByLabelText(/Target date/), '2027-01-14');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));

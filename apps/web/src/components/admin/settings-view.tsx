@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import type { FeatureFlagKey } from '@plan/types';
-import { Badge, Button, Card, Field, Input, Select, Switch, useConfirm } from '@plan/ui';
+import { Badge, Button, Card, Field, Input, Switch, useConfirm } from '@plan/ui';
 import {
   putAiPolicyAction,
   setFlagAction,
@@ -20,6 +20,7 @@ import type {
 import { parseBudget } from '../../lib/api/admin';
 import { useFormat } from '../../lib/use-format';
 import { useOrgActions } from '../organization/use-org-actions';
+import { Select } from '../controls';
 
 /** Message keys cannot contain dots: `ai.external_providers` is `ai_external_providers`. */
 const msgKey = (k: string): string => k.replace(/\./g, '_');

@@ -14,6 +14,7 @@ import { getAutomationApi } from '../../../../../../lib/api/automation.server';
 import { hasPermission } from '../../../../../../lib/permissions';
 import { getSession } from '../../../../../../lib/session';
 import { load } from '../../../../projects/load';
+import { Select } from '../../../../../../components/controls';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('automation.runs');
@@ -85,19 +86,13 @@ export default async function WorkflowRunsPage({
         <form className="au-filters" method="get" action={`/automation/${id}/runs`}>
           <label className="au-filter">
             <span className="label">{t('runs.status')}</span>
-            <select
-              className="select"
+            <Select
               name="status"
               defaultValue={status ?? ''}
-              data-testid="run-status-filter"
-            >
-              <option value="">{t('runs.allStatuses')}</option>
-              {RUN_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`status.${s}`)}
-                </option>
-              ))}
-            </select>
+              emptyOption={t('runs.allStatuses')}
+              options={RUN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+              testId="run-status-filter"
+            />
           </label>
           <button type="submit" className="btn">
             {t('list.apply')}
