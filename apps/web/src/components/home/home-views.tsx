@@ -8,15 +8,12 @@ import type { Project } from '../../lib/api/projects';
 import type { TimeEntry } from '../../lib/api/time';
 import { getFormat } from '../../lib/server-format';
 import { TaskRows } from '../my-work/task-rows';
+import { isoToday } from './today';
 import { TimerValue } from './timer-card';
 
 const SHOWN = 6;
 const REVIEW_STATUSES = new Set(['submitted', 'in_review', 'pending_approval']);
 const WEEK_DAYS = 7;
-
-export function isoToday(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export interface HomeData {
   tasks: MyTask[];
@@ -27,6 +24,8 @@ export interface HomeData {
   canApprove: boolean;
   canTimer: boolean;
   name: string;
+  /** The organization's IANA time zone: "today" is its calendar day. */
+  timeZone?: string;
 }
 
 async function getTaskText() {
@@ -85,7 +84,7 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
     getFormat(),
     getTaskText(),
   ]);
-  const today = isoToday();
+  const today = isoToday(data.timeZone);
   const { tasks } = data;
   const overdue = tasks.filter((x) => x.overdue);
   const dueToday = tasks.filter((x) => !x.overdue && x.dueDate === today);
