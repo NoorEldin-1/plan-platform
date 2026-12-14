@@ -489,7 +489,7 @@ async function main() {
   );
 
   // 1. stack
-  stack.run(['up', '-d', '--wait']);
+  stack.up();
   await waitRealm();
   run('pnpm', ['db:migrate'], { env: appEnv });
   run('pnpm', ['db:seed'], { env: appEnv });
@@ -606,7 +606,7 @@ async function main() {
     ),
   ]);
   // Bootstrap (restore order step 1): roles + empty databases + empty bucket; Keycloak, API and worker stay down.
-  stack.run(['up', '-d', '--wait', 'postgres', 'valkey', 'seaweedfs']);
+  stack.up(['postgres', 'valkey', 'seaweedfs']);
   stack.run(['run', '--rm', 'seaweedfs-init']);
   stack.run(['run', '--rm', 'keycloak-db-init']);
   check(
@@ -647,7 +647,7 @@ async function main() {
   });
 
   // 7. back in service
-  stack.run(['up', '-d', '--wait']);
+  stack.up();
   await waitRealm();
   await startApi();
   const me = await fetch(`${API}/api/v1/me`, {

@@ -58,9 +58,33 @@ export function tryRun(cmd, args, { env = process.env, cwd = root } = {}) {
 
 export function composeOf(project, files) {
   const base = ['compose', '-p', project, ...files.flatMap((f) => ['-f', f])];
+  /** Containers that really failed: a non-zero exit or an unhealthy health check. */
+  const broken = () => {
+    const r = tryRun('docker', [...base, 'ps', '-a', '--format', '{{.Name}} {{.State}} {{.Status}}']);
+    return r.out
+      .split('\n')
+      .filter(Boolean)
+      .filter((l) => /unhealthy/.test(l) || (/exited/.test(l) && !/Exited \(0\)/.test(l)));
+  };
   return {
     project,
     run: (args) => run('docker', [...base, ...args]),
+    /**
+     * `up -d --wait`. Compose sometimes reports a one-shot init container that finished with 0 as a failure while
+     * it is still waiting for the others (seen with seaweedfs-init): then wait again. Anything that really failed
+     * (non-zero exit, unhealthy) fails at once.
+     */
+    up: (services = []) => {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return run('docker', [...base, 'up', '-d', '--wait', ...services]);
+        } catch (error) {
+          const bad = broken();
+          if (bad.length || attempt >= 3) throw new Error(`${error.message}\n${bad.join('\n')}`);
+          log(`compose --wait gave up with nothing broken (attempt ${attempt}); waiting again`);
+        }
+      }
+    },
     container: (service) => `${project}-${service}-1`,
     volume: (name) => `${project}_${name}`,
   };

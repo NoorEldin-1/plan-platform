@@ -86,7 +86,7 @@ async function main() {
     cwd: OLD,
     env: dbEnv,
   });
-  stack.run(['up', '-d', '--wait', 'postgres']);
+  stack.up(['postgres']);
   run('pnpm', ['--filter', '@plan/database', 'migrate'], { cwd: OLD, env: dbEnv });
   run('pnpm', ['--filter', '@plan/database', 'seed'], { cwd: OLD, env: dbEnv });
   const old = counts();
@@ -97,7 +97,7 @@ async function main() {
   const name = backupImage('backup.sh', [], backupEnv, WORK).split('\n').pop();
   stack.run(['rm', '--stop', '--force', 'postgres']);
   run('docker', ['volume', 'rm', stack.volume('plan_pgdata')]);
-  stack.run(['up', '-d', '--wait', 'postgres']);
+  stack.up(['postgres']);
 
   // 3. restore, then migrate to head with this checkout
   backupImage('restore.sh', ['--set', name], backupEnv, WORK);
