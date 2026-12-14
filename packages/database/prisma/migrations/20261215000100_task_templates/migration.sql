@@ -107,10 +107,17 @@ REVOKE ALL ON "task_templates", "task_template_occurrences" FROM PUBLIC, plan_ap
 GRANT SELECT, INSERT, UPDATE ON "task_templates" TO plan_app;
 GRANT SELECT ON "task_template_occurrences" TO plan_app;
 
--- Which recurrences are due. Organization and template ids only; projects that no longer take new work (archived,
--- delivered) are left alone until they are restored.
+-- Which recurrences are due, with what the runner needs to compute the occurrence keys (the worker has no table
+-- privileges, so this is its only read of a template). Projects that no longer take new work (archived, delivered)
+-- are left alone until they are restored.
 CREATE FUNCTION "plan_task_recurrence_due"(p_now timestamptz, p_limit integer)
-  RETURNS TABLE ("organization_id" uuid, "template_id" uuid)
+  RETURNS TABLE (
+    "organization_id" uuid,
+    "template_id" uuid,
+    "recurrence_rule" jsonb,
+    "recurrence_time_zone" text,
+    "next_occurrence_at" timestamptz
+  )
   LANGUAGE plpgsql
   SECURITY DEFINER
   SET search_path = public, pg_temp
@@ -125,7 +132,7 @@ BEGIN
   PERFORM set_config('app.task_recurrence_scan', 'on', true);
   PERFORM set_config('app.task_recurrence_scan_projects', 'on', true);
   RETURN QUERY
-  SELECT t."organization_id", t."id"
+  SELECT t."organization_id", t."id", t."recurrence_rule", t."recurrence_time_zone", t."next_occurrence_at"
     FROM public."task_templates" t
    WHERE t."recurrence_enabled" AND t."archived_at" IS NULL AND t."next_occurrence_at" <= p_now
      AND EXISTS (

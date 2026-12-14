@@ -34,9 +34,6 @@ export interface RecurringTasksTickResult {
 interface DueRow {
   organization_id: string;
   template_id: string;
-}
-
-interface TemplateRow {
   recurrence_rule: unknown;
   recurrence_time_zone: string | null;
   next_occurrence_at: Date | null;
@@ -45,7 +42,7 @@ interface TemplateRow {
 /**
  * Generates the tasks of recurring templates (the rule, its time zone and the next occurrence are stored on the
  * template). The database is the source of truth and the work is idempotent:
- *  - discovery (`plan_task_recurrence_due`) returns ids only, across tenants;
+ *  - discovery (`plan_task_recurrence_due`) returns the rule, zone and next occurrence, across tenants;
  *  - each occurrence runs in its own tenant transaction through `plan_generate_recurring_task`, which locks the
  *    template, checks that the occurrence it was told about is still the template's next one, records the occurrence
  *    under the unique (template, occurrence key) and only then creates the task. A retry, a second worker or a crash
@@ -73,18 +70,26 @@ export class RecurringTasksJob {
       failed: 0,
     };
     const rows = await db.$queryRaw<DueRow[]>`
-      SELECT "organization_id", "template_id"
+      SELECT "organization_id", "template_id", "recurrence_rule", "recurrence_time_zone", "next_occurrence_at"
         FROM plan_task_recurrence_due(${now}::timestamptz, ${options.batchSize}::int)`;
     result.due = rows.length;
     for (const row of rows) {
       try {
-        for (let i = 0; i < options.maxPerTemplate; i++) {
-          const outcome = await this.generateOne(row, now);
+        const rule = recurrenceRule.safeParse(row.recurrence_rule);
+        const zone = row.recurrence_time_zone;
+        let scheduled = row.next_occurrence_at;
+        if (!rule.success || !zone || !scheduled) continue;
+        for (let i = 0; i < options.maxPerTemplate && scheduled && scheduled <= now; i++) {
+          // The local date of the scheduled instant is the occurrence key; the rule then gives the following one.
+          const key = localDateOf(scheduled, zone);
+          const next = nextOccurrence(rule.data, zone, scheduled);
+          const skip = now.getTime() - scheduled.getTime() > options.catchUpMs;
+          const outcome = await this.generateOne(row, scheduled, key, next?.at ?? null, skip);
           if (outcome === 'created') result.created += 1;
           else if (outcome === 'skipped') result.skipped += 1;
           else if (outcome === 'duplicate') result.duplicates += 1;
-          // stale / paused / none: nothing more to do for this template now
-          if (outcome !== 'created' && outcome !== 'skipped' && outcome !== 'duplicate') break;
+          else break; // stale / paused: nothing more to do for this template now
+          scheduled = next?.at ?? null;
         }
       } catch (error) {
         result.failed += 1;
@@ -98,28 +103,21 @@ export class RecurringTasksJob {
     return result;
   }
 
-  /** One occurrence of one template; returns the function's outcome, or `none` when nothing is due any more. */
-  private async generateOne(row: DueRow, now: Date): Promise<string> {
-    const { db, options } = this.deps;
+  /** One occurrence of one template; returns the function's outcome. */
+  private async generateOne(
+    row: DueRow,
+    scheduled: Date,
+    key: string,
+    next: Date | null,
+    skip: boolean,
+  ): Promise<string> {
+    const { db } = this.deps;
     return inTenant(db, row.organization_id, async (tx) => {
-      const found = await tx.$queryRaw<TemplateRow[]>`
-        SELECT recurrence_rule, recurrence_time_zone, next_occurrence_at
-          FROM task_templates
-         WHERE id = ${row.template_id}::uuid AND organization_id = ${row.organization_id}::uuid
-           AND recurrence_enabled AND archived_at IS NULL AND next_occurrence_at <= ${now}`;
-      const t = found[0];
-      const rule = recurrenceRule.safeParse(t?.recurrence_rule);
-      if (!t?.next_occurrence_at || !t.recurrence_time_zone || !rule.success) return 'none';
-      const scheduled = t.next_occurrence_at;
-      // The local date of the scheduled instant is the occurrence key; the rule then gives the following one.
-      const key = localDateOf(scheduled, t.recurrence_time_zone);
-      const next = nextOccurrence(rule.data, t.recurrence_time_zone, scheduled);
-      const skip = now.getTime() - scheduled.getTime() > options.catchUpMs;
       const res = await tx.$queryRaw<{ outcome: string }[]>`
         SELECT plan_generate_recurring_task(
                  ${row.organization_id}::uuid, ${row.template_id}::uuid, ${scheduled}::timestamptz,
-                 ${key}::text, ${next?.at ?? null}::timestamptz, ${skip}::boolean) AS outcome`;
-      return res[0]?.outcome ?? 'none';
+                 ${key}::text, ${next}::timestamptz, ${skip}::boolean) AS outcome`;
+      return res[0]?.outcome ?? 'stale';
     });
   }
 

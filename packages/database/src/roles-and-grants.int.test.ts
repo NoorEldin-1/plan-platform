@@ -164,6 +164,8 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'automation_timers_scan',
           'webhook_hooks_lookup',
           'support_access_expiry_scan',
+          'task_recurrence_scan',
+          'task_recurrence_scan_projects',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -881,6 +883,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       },
       { proname: 'plan_ensure_leave_template', app: true, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_generate_recurring_task', app: false, worker: true, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
@@ -908,6 +911,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_recurrence_due', app: false, worker: true, public_: false },
       { proname: 'plan_task_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_states_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_submission_guard', app: false, worker: false, public_: false },
