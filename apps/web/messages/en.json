@@ -4913,5 +4913,178 @@
       "setUp": "Set up a second factor",
       "hint": "You will return to the page you came from."
     }
+  },
+  "ai": {
+    "title": "PLAN AI",
+    "sub": "Plan, summarize and draft faster, with every change reviewed by you.",
+    "assistant": "Assistant",
+    "assistantSub": "Proposes, you decide. Replies only use records you can access.",
+    "state": {
+      "available": "Available",
+      "unavailable": "Unavailable"
+    },
+    "conversation": "Conversation",
+    "capabilitiesLabel": "Capabilities",
+    "help": "I can plan projects, break tasks into subtasks, identify risks, summarize meeting notes, draft content, suggest workload changes, answer report questions and search your knowledge. Pick a capability below and ask in your own words.",
+    "earlierProposal": "A proposal from earlier is still waiting for your decision.",
+    "thinking": "PLAN AI is thinking",
+    "noAnswer": "The assistant had nothing to add.",
+    "fields": {
+      "project": "Project",
+      "projectOptional": "Project (optional)",
+      "chooseProject": "Choose a project",
+      "noProject": "All projects I can access",
+      "task": "Task to break down",
+      "chooseTask": "Choose a task",
+      "noTasks": "This project has no tasks yet",
+      "brand": "Brand",
+      "chooseBrand": "Choose a brand"
+    },
+    "capabilities": {
+      "planning": "Plan a project",
+      "decomposition": "Decompose a task",
+      "risks": "Identify risks",
+      "summary": "Summarize a meeting",
+      "content_draft": "Draft content",
+      "workload": "Workload suggestions",
+      "report_query": "Report query",
+      "knowledge": "Knowledge search"
+    },
+    "hints": {
+      "planning": "Proposes tasks for the project. You review them before anything is created.",
+      "decomposition": "Proposes subtasks for the chosen task.",
+      "risks": "Proposes risks for the project register.",
+      "summary": "Summarizes meeting notes you paste (no audio), or the recent activity of a project.",
+      "content_draft": "Drafts a post. It is saved as a draft only, never published.",
+      "workload": "Suggests how to balance open tasks between people.",
+      "report_query": "Picks the report that answers your question and runs it with your access.",
+      "knowledge": "Answers from documents, tasks and projects you can open, with sources."
+    },
+    "composer": {
+      "label": "Message",
+      "send": "Send",
+      "prompt": "Ask PLAN AI…",
+      "question": "Ask a question…",
+      "notes": "Paste the meeting notes here, or leave it empty to summarize the project's recent activity",
+      "unavailable": "AI is unavailable"
+    },
+    "unavailableTitle": "PLAN AI is unavailable right now",
+    "unavailableText": "Tasks, approvals, reports and search all work as normal. Existing proposals stay reviewable. Try again shortly.",
+    "continueWithoutAi": "Continue without AI",
+    "keywordSearch": "Keyword search",
+    "openReports": "Open reports",
+    "tryAgain": "Try again",
+    "intro": {
+      "planning": "Here is a proposed plan. Nothing is created until you review and apply it.",
+      "decomposition": "I split the task into the steps below. Nothing is created until you review and apply them.",
+      "risks": "These are the risks worth tracking. Nothing is added until you review and apply them.",
+      "content_draft": "Here is a draft. It stays a draft and still needs the normal approval flow."
+    },
+    "reportAnswer": "Report: {type} ({count, plural, one {# row} other {# rows}})",
+    "reportEmpty": "The report has no rows for this period.",
+    "rejectedTools": "The assistant tried {count, plural, one {# action} other {# actions}} it is not allowed to take. They were ignored.",
+    "sources": "Sources",
+    "audit": {
+      "label": "Audit",
+      "correlation": "correlation",
+      "redacted": "redacted fields"
+    },
+    "changes": "Changes",
+    "added": "Added",
+    "applied": "{count, plural, one {# item was} other {# items were}} created.",
+    "rejected": "Dismissed. Nothing was changed.",
+    "status": {
+      "pending": "Not executed",
+      "applying": "Applying",
+      "applied": "Applied",
+      "rejected": "Dismissed",
+      "failed": "Partly applied",
+      "expired": "Expired"
+    },
+    "proposal": {
+      "region": "Proposed action",
+      "proposed": "Proposed action",
+      "appliedByHuman": "Applied by a human",
+      "dismissed": "Dismissed",
+      "target": "Target",
+      "targetUnknown": "Your selection",
+      "appliedBy": "Applied by",
+      "open": "Open",
+      "expiredHint": "This proposal has expired. Ask again to get a fresh one.",
+      "review": "Review & apply",
+      "dismiss": "Dismiss",
+      "cancel": "Cancel",
+      "applyExactly": "Apply exactly this",
+      "lacks": "AI cannot exceed your permissions: you lack {permission}.",
+      "nothingChanges": "Nothing changes until you confirm the exact action.",
+      "confirmWarning": "You are about to apply exactly the action below. Nothing else will change.",
+      "id": "Proposal",
+      "action": "Action",
+      "permission": "Required permission",
+      "appliedAs": "Applied as",
+      "humanActor": "human actor",
+      "exactChanges": "Exact changes",
+      "effects": "Effects",
+      "boundTo": "bound to"
+    },
+    "effects": {
+      "tasks": "Creates {count, plural, one {# task} other {# tasks}} in {target}",
+      "subtasks": "Creates {count, plural, one {# subtask} other {# subtasks}} under {target}",
+      "taskState": "Status: Backlog, no assignee",
+      "risks": "Adds {count, plural, one {# risk} other {# risks}} to the register, owner = you",
+      "riskScores": "Probability and impact as shown (editable later)",
+      "draft": "Creates 1 draft post (not scheduled)",
+      "draftApproval": "Requires the normal approval flow before publishing"
+    },
+    "settings": {
+      "title": "AI settings",
+      "sub": "For this organization",
+      "readOnly": "Only owners and administrators who manage the AI policy can see or change these.",
+      "provider": "Provider",
+      "platformDefault": "Platform default",
+      "externalAllowed": "External providers are allowed. Prompts may leave your region; redaction applies.",
+      "localOnly": "Runs inside your region. No data leaves the platform.",
+      "models": "Model access",
+      "allModels": "All models",
+      "redaction": "Redaction",
+      "redactEmails": "E-mail addresses",
+      "redactPhones": "Phone numbers",
+      "redactSecrets": "Tokens and secrets",
+      "redactNone": "Off",
+      "redactHint": "Masked in prompts before they are sent.",
+      "retention": "Retention of prompts and responses",
+      "retentionNone": "Do not store",
+      "retentionDays": "{n, plural, one {# day} other {# days}}",
+      "budget": "Monthly budget (tokens)",
+      "unlimited": "No limit",
+      "budgetUsed": "Budget used",
+      "budgetHint": "At 100% the assistant pauses; everything else keeps working.",
+      "manage": "Manage AI settings"
+    },
+    "safety": {
+      "title": "Safety model",
+      "proposals": "AI never writes data directly: it creates proposals.",
+      "human": "A person applies the exact action, and it runs with their permissions.",
+      "audit": "Every AI action carries a correlation ID in the audit log.",
+      "scope": "Answers only use records the person asking can open."
+    },
+    "partial": {
+      "created": "{count, plural, one {# record was} other {# records were}} created before it stopped, and they stay:",
+      "none": "Nothing was created."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "FORBIDDEN": "You do not have permission to do this here.",
+      "NOT_FOUND": "That item no longer exists or you cannot open it.",
+      "VALIDATION_FAILED": "Check the fields and try again.",
+      "AI_OUTPUT_INVALID": "The assistant's answer could not be used. Try again or rephrase.",
+      "AI_PROPOSAL_TAMPERED": "The proposal changed after you reviewed it. Ask again.",
+      "AI_PROPOSAL_INVALID": "One item of this proposal cannot be created, so nothing was changed. Ask again.",
+      "AI_PROPOSAL_STALE": "Something changed since this proposal was made. Ask again.",
+      "AI_PROPOSAL_EXPIRED": "This proposal has expired. Ask again.",
+      "AI_PROPOSAL_NOT_PENDING": "This proposal was already decided.",
+      "AI_PROPOSAL_PARTIALLY_APPLIED": "Only part of the proposal could be applied.",
+      "FEATURE_DISABLED": "The AI assistant is turned off for your organization."
+    }
   }
 }

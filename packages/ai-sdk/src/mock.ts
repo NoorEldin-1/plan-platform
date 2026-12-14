@@ -86,7 +86,13 @@ export class MockAiProvider implements AiProvider {
       {
         model: req.model,
         messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
-        ...(req.tools ? { tools: req.tools.map((t) => ({ function: { name: t.name } })) } : {}),
+        ...(req.tools
+          ? {
+              tools: req.tools.map((t) => ({
+                function: { name: t.name, parameters: t.parameters },
+              })),
+            }
+          : {}),
       },
       outcome as 'ok' | 'tool_call' | 'malformed_tool_call',
     );

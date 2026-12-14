@@ -64,7 +64,66 @@ export interface MockChatMessage {
 export interface MockChatRequest {
   model?: string;
   messages: MockChatMessage[];
-  tools?: { type?: string; function: { name: string } }[];
+  tools?: { type?: string; function: { name: string; parameters?: unknown } }[];
+}
+
+type JsonSchema = {
+  type?: string;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+};
+
+/**
+ * Deterministic arguments that satisfy a (simple) JSON Schema: strings are derived from the user's text, numbers
+ * use their minimum, enums their first value, arrays get two items (within minItems / maxItems). Lets the mock
+ * answer a structured tool the way a real model would, so features built on typed tools work end to end.
+ */
+export function mockArgsFor(schema: unknown, text: string, path = 'value', index = 1): unknown {
+  const s = (schema ?? {}) as JsonSchema;
+  if (Array.isArray(s.enum) && s.enum.length > 0) return s.enum[0];
+  switch (s.type) {
+    case 'object': {
+      const out: Record<string, unknown> = {};
+      for (const [key, sub] of Object.entries(s.properties ?? {})) {
+        out[key] = mockArgsFor(sub, text, key, index);
+      }
+      return out;
+    }
+    case 'array': {
+      const count = Math.min(Math.max(2, s.minItems ?? 0), s.maxItems ?? 2);
+      return Array.from({ length: count }, (_, i) => mockArgsFor(s.items, text, path, i + 1));
+    }
+    case 'integer':
+    case 'number':
+      return s.minimum ?? 1;
+    case 'boolean':
+      return false;
+    case 'string': {
+      const base = `${path} ${index}: ${text.replace(/\s+/g, ' ').trim() || 'mock'}`;
+      const max = s.maxLength ?? 120;
+      const value = base.slice(0, Math.max(1, max));
+      return value.length >= (s.minLength ?? 0) ? value : value.padEnd(s.minLength ?? 0, '.');
+    }
+    default:
+      return null;
+  }
+}
+
+/** The first offered tool with a declared object schema (a real model asked for typed output calls it). */
+function structuredTool(req: MockChatRequest): { name: string; parameters: unknown } | undefined {
+  const t = req.tools?.find((x) => {
+    const p = x.function.parameters as JsonSchema | undefined;
+    return p?.type === 'object' && Object.keys(p.properties ?? {}).length > 0;
+  });
+  return t ? { name: t.function.name, parameters: t.function.parameters } : undefined;
 }
 
 export interface MockChatResponse {
@@ -98,6 +157,39 @@ export function mockChatResponse(
   const id = `mock-${createHash('sha256').update(prompt).digest('hex').slice(0, 16)}`;
   const promptTokens = mockTokenCount(prompt);
   const tool = req.tools?.[0]?.function.name;
+  const typed = outcome === 'ok' ? structuredTool(req) : undefined;
+  if (typed) {
+    return {
+      id,
+      object: 'chat.completion',
+      model,
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                id: `${id}-call`,
+                type: 'function',
+                function: {
+                  name: typed.name,
+                  arguments: JSON.stringify(mockArgsFor(typed.parameters, lastUser.slice(0, 80))),
+                },
+              },
+            ],
+          },
+        },
+      ],
+      usage: {
+        prompt_tokens: promptTokens,
+        completion_tokens: 16,
+        total_tokens: promptTokens + 16,
+      },
+    };
+  }
   if (outcome !== 'ok' && tool) {
     const args =
       outcome === 'tool_call' ? JSON.stringify({ input: lastUser.slice(0, 200) }) : '{"input": ';
