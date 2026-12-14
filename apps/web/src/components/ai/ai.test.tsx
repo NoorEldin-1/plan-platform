@@ -71,7 +71,6 @@ const answer = (over: Partial<AiAnswer> = {}): AiAnswer => ({
   citations: [],
   report: null,
   rejectedToolCalls: [],
-  excluded: 0,
   provider: 'mock',
   model: 'plan-mock-1',
   correlationId: 'corr-123',
@@ -154,11 +153,10 @@ describe('AiWorkspace', () => {
     expect(screen.getByTestId('ai-state')).toHaveTextContent('Available');
   });
 
-  it('shows the answer with its sources, the exclusion note and the audit line', async () => {
+  it('shows the answer with its sources and the audit line', async () => {
     vi.mocked(askAction).mockResolvedValue({
       ok: true,
       data: answer({
-        excluded: 2,
         citations: [
           {
             sourceType: 'knowledge_document',
@@ -183,7 +181,7 @@ describe('AiWorkspace', () => {
       'href',
       '/knowledge/k1',
     );
-    expect(screen.getByText(/2 matching records were excluded/)).toBeInTheDocument();
+    expect(screen.queryByText(/excluded/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('ai-audit')).toHaveTextContent(
       'Audit · correlation corr-123 · plan-mock-1 · redacted fields: 2',
     );
@@ -278,6 +276,30 @@ describe('AiWorkspace', () => {
     });
     expect(await screen.findByTestId('ai-applied')).toHaveTextContent(/Applied by Nour/);
     expect(screen.getByTestId('ai-applied')).toHaveTextContent('2 items were created');
+    expect(within(card).queryByRole('button', { name: 'Review & apply' })).toBeNull();
+  });
+
+  it('a partly applied proposal shows the ids of the records that were created', async () => {
+    const p = proposal();
+    vi.mocked(applyProposalAction).mockResolvedValue({
+      ok: false,
+      error: {
+        status: 409,
+        code: 'AI_PROPOSAL_PARTIALLY_APPLIED',
+        message: 'partial',
+        details: { created: [{ type: 'task', id: 'task-id-1' }], error: 'FORBIDDEN' },
+      },
+    });
+    const user = userEvent.setup();
+    wrap(<AiWorkspace {...base} pending={[p]} />);
+    const card = screen.getByTestId('ai-proposal');
+    await user.click(within(card).getByRole('button', { name: 'Review & apply' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Review & apply' });
+    await user.click(within(dialog).getByRole('button', { name: 'Apply exactly this' }));
+    const partial = await screen.findByTestId('ai-partial');
+    expect(partial).toHaveTextContent('Only part of the proposal could be applied.');
+    expect(partial).toHaveTextContent('1 record was created before it stopped');
+    expect(partial).toHaveTextContent('task-id-1');
     expect(within(card).queryByRole('button', { name: 'Review & apply' })).toBeNull();
   });
 

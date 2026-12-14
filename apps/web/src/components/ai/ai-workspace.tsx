@@ -550,11 +550,6 @@ function Message({
           ))}
         </div>
       ) : null}
-      {a.excluded > 0 ? (
-        <div className="hint">
-          <Icon name="lock" size={12} /> {t('excluded', { count: a.excluded })}
-        </div>
-      ) : null}
       <div className="ai-audit mono" data-testid="ai-audit">
         <Icon name="shield" size={12} /> {t('audit.label')} · {t('audit.correlation')}{' '}
         {a.correlationId ?? '-'} · {a.model} · {t('audit.redacted')}: {a.redactions}

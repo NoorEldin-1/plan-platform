@@ -4984,7 +4984,6 @@
     "reportEmpty": "The report has no rows for this period.",
     "rejectedTools": "The assistant tried {count, plural, one {# action} other {# actions}} it is not allowed to take. They were ignored.",
     "sources": "Sources",
-    "excluded": "{count, plural, one {# matching record was} other {# matching records were}} excluded: you do not have access, so they were never sent to the model.",
     "audit": {
       "label": "Audit",
       "correlation": "correlation",
@@ -5069,6 +5068,10 @@
       "audit": "Every AI action carries a correlation ID in the audit log.",
       "scope": "Answers only use records the person asking can open."
     },
+    "partial": {
+      "created": "{count, plural, one {# record was} other {# records were}} created before it stopped, and they stay:",
+      "none": "Nothing was created."
+    },
     "errors": {
       "generic": "Something went wrong. Try again.",
       "FORBIDDEN": "You do not have permission to do this here.",
@@ -5076,6 +5079,7 @@
       "VALIDATION_FAILED": "Check the fields and try again.",
       "AI_OUTPUT_INVALID": "The assistant's answer could not be used. Try again or rephrase.",
       "AI_PROPOSAL_TAMPERED": "The proposal changed after you reviewed it. Ask again.",
+      "AI_PROPOSAL_INVALID": "One item of this proposal cannot be created, so nothing was changed. Ask again.",
       "AI_PROPOSAL_STALE": "Something changed since this proposal was made. Ask again.",
       "AI_PROPOSAL_EXPIRED": "This proposal has expired. Ask again.",
       "AI_PROPOSAL_NOT_PENDING": "This proposal was already decided.",

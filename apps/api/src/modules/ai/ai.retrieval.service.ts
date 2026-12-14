@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { EMBEDDING_DIMENSION } from '@plan/ai-sdk';
-import { setTenantContext, withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { Prisma, setTenantContext, withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { can } from '@plan/permissions';
 import { DB } from '../../database/database.module.js';
 import { AiGatewayService } from '../ai-gateway/index.js';
 import { KnowledgeService } from '../knowledge/index.js';
 import type { Actor } from '../organizations/actor.js';
-import { ProjectsService } from '../projects/index.js';
+import { departmentResource } from '../organizations/authz.js';
+import { ProjectsService, canReadProject, projectResource } from '../projects/index.js';
 import { TasksService } from '../tasks/index.js';
 
 export type SourceType = 'knowledge_document' | 'task' | 'project';
@@ -20,17 +22,12 @@ export interface RetrievalHit {
   score: number;
 }
 
-export interface RetrievalResult {
-  hits: RetrievalHit[];
-  /** Nearest sources the caller may not read: never sent to the model, only counted. */
-  excluded: number;
-}
-
 const CHUNK_CHARS = 1500;
 const MAX_CHUNKS = 8;
 /** Queued sources (re)embedded per query: bounded so a query never turns into a bulk job. */
 export const INDEX_BATCH = 16;
-const CANDIDATES = 40;
+/** Candidates fetched per round: the first round is enough almost always; later rounds only when readable hits are few. */
+const ROUNDS = [40, 200, 1000] as const;
 /** HNSW candidate list per scan step (see {@link nearest}). */
 const HNSW_EF_SEARCH = 200;
 export const MAX_HITS = 6;
@@ -248,10 +245,65 @@ export class AiRetrievalService {
   }
 
   /**
-   * Indexes what is queued (best effort: an unavailable model or an exhausted budget leaves the queue for later),
-   * then searches. Only hits the caller may read are returned, best first, at most {@link MAX_HITS} sources.
+   * What the caller may use the assistant on, from the permission engine: the projects they can read AND hold `ai.use`
+   * on (their tasks and the project itself are candidates), the departments whose knowledge they can read AND hold
+   * `ai.use` on, and whether that holds for organization-level knowledge. Computed per request from the live grants.
    */
-  async search(actor: Actor, question: string, projectId?: string): Promise<RetrievalResult> {
+  private async access(tx: Tx, actor: Actor): Promise<Access> {
+    const projects: string[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const rows = await tx.project.findMany({
+        where: { organizationId: actor.organizationId },
+        orderBy: { id: 'asc' },
+        take: 1000,
+        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+        select: {
+          id: true,
+          organizationId: true,
+          workspaceId: true,
+          departmentId: true,
+          ownerMembershipId: true,
+          visibility: true,
+          members: { where: { membershipId: actor.membershipId }, select: { id: true } },
+        },
+      });
+      for (const row of rows) {
+        const resource = projectResource(row);
+        if (
+          canReadProject(actor.principal, row, row.members.length > 0) &&
+          can(actor.principal, 'ai.use', resource)
+        )
+          projects.push(row.id);
+      }
+      if (rows.length < 1000) break;
+      after = rows[rows.length - 1]!.id;
+    }
+    const knowledge = (departmentId: string | null): boolean => {
+      const resource = departmentResource(actor.organizationId, departmentId);
+      return (
+        can(actor.principal, 'knowledge.read', resource) && can(actor.principal, 'ai.use', resource)
+      );
+    };
+    const departments = (
+      await tx.department.findMany({
+        where: { organizationId: actor.organizationId },
+        select: { id: true },
+      })
+    )
+      .map((d) => d.id)
+      .filter((id) => knowledge(id));
+    return { projects, departments, organization: knowledge(null) };
+  }
+
+  /**
+   * Searches the caller's index. The caller's access is part of the vector query itself (organization-level
+   * knowledge, readable departments, readable projects with `ai.use`), so ranking and the limit only ever see sources
+   * they may use: restricted sources can neither crowd readable ones out nor be detected through counts. Every hit is
+   * then re-checked with the owning module (task-level and document-state rules). If that drops too many, the next,
+   * larger round runs. Nothing is returned about what was filtered.
+   */
+  async search(actor: Actor, question: string, projectId?: string): Promise<RetrievalHit[]> {
     const q = await this.gateway.embed({
       orgId: actor.organizationId,
       actorId: actor.userId,
@@ -266,28 +318,30 @@ export class AiRetrievalService {
     }
     const vec = vectorLiteral(q.vectors[0] ?? []);
     return this.tenant(actor, async (tx) => {
-      const rows = await nearest(tx, actor.organizationId, vec, projectId);
-      const hits: RetrievalHit[] = [];
-      let excluded = 0;
-      const seen = new Set<string>();
-      for (const r of rows) {
-        const key = `${r.source_type}:${r.source_id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (!(await this.mayRead(tx, actor, r.source_type, r.source_id))) {
-          excluded += 1; // never sent to the model; only the count is shown to the person asking
-          continue;
+      const access = await this.access(tx, actor);
+      if (projectId && !access.projects.includes(projectId)) return [];
+      let hits: RetrievalHit[] = [];
+      for (const limit of ROUNDS) {
+        const rows = await nearest(tx, actor.organizationId, vec, access, projectId, limit);
+        hits = [];
+        const seen = new Set<string>();
+        for (const r of rows) {
+          const key = `${r.source_type}:${r.source_id}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (!(await this.mayRead(tx, actor, r.source_type, r.source_id))) continue;
+          hits.push({
+            sourceType: r.source_type,
+            sourceId: r.source_id,
+            title: r.title,
+            snippet: r.content.slice(0, 1200),
+            score: Number(r.score),
+          });
+          if (hits.length >= MAX_HITS) return hits;
         }
-        hits.push({
-          sourceType: r.source_type,
-          sourceId: r.source_id,
-          title: r.title,
-          snippet: r.content.slice(0, 1200),
-          score: Number(r.score),
-        });
-        if (hits.length >= MAX_HITS) break;
+        if (rows.length < limit) break; // the whole readable index has been seen
       }
-      return { hits, excluded };
+      return hits;
     });
   }
 }
@@ -317,37 +371,47 @@ function iterativeScans(tx: Tx): Promise<boolean> {
   return iterative;
 }
 
+/** What the caller may use the assistant on (see {@link AiRetrievalService.access}). */
+interface Access {
+  projects: string[];
+  departments: string[];
+  /** Organization-level knowledge (documents without a department). */
+  organization: boolean;
+}
+
 async function nearest(
   tx: Tx,
   orgId: string,
   vec: string,
+  access: Access,
   projectId: string | undefined,
+  limit: number,
 ): Promise<Candidate[]> {
+  // The access filter is part of the query: it applies before ordering and before the limit.
+  const scope = Prisma.sql`"organization_id" = ${orgId}::uuid
+    AND (
+      ("source_type" = 'knowledge_document'
+        AND (("department_id" IS NULL AND ${access.organization}::boolean)
+             OR "department_id" = ANY(${access.departments}::uuid[])))
+      OR ("source_type" IN ('task', 'project') AND "project_id" = ANY(${access.projects}::uuid[]))
+    )
+    ${projectId ? Prisma.sql`AND "project_id" = ${projectId}::uuid` : Prisma.empty}`;
   const query = () =>
-    projectId
-      ? tx.$queryRaw<Candidate[]>`
-          SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
-            FROM "embeddings"
-           WHERE "organization_id" = ${orgId}::uuid AND "project_id" = ${projectId}::uuid
-           ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`
-      : tx.$queryRaw<Candidate[]>`
-          SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
-            FROM "embeddings"
-           WHERE "organization_id" = ${orgId}::uuid
-           ORDER BY "embedding" <=> ${vec}::vector LIMIT ${CANDIDATES}`;
+    tx.$queryRaw<Candidate[]>(Prisma.sql`
+      SELECT "source_type", "source_id", "title", "content", 1 - ("embedding" <=> ${vec}::vector) AS score
+        FROM "embeddings"
+       WHERE ${scope}
+       ORDER BY "embedding" <=> ${vec}::vector LIMIT ${limit}`);
   if (await iterativeScans(tx)) {
     await tx.$executeRawUnsafe(`SET LOCAL hnsw.iterative_scan = relaxed_order`);
     await tx.$executeRawUnsafe(`SET LOCAL hnsw.ef_search = ${HNSW_EF_SEARCH}`);
   }
   let rows = await query();
-  if (rows.length < CANDIDATES) {
-    // Same filter as the search (a project's own chunks), so a small project never forces an org-wide exact scan.
-    const counted = projectId
-      ? await tx.$queryRaw<{ n: bigint }[]>`
-          SELECT count(*) AS n FROM "embeddings"
-           WHERE "organization_id" = ${orgId}::uuid AND "project_id" = ${projectId}::uuid`
-      : await tx.$queryRaw<{ n: bigint }[]>`
-          SELECT count(*) AS n FROM "embeddings" WHERE "organization_id" = ${orgId}::uuid`;
+  if (rows.length < limit) {
+    // The index returned fewer than wanted: if the caller's slice holds more, an exact scan decides.
+    const counted = await tx.$queryRaw<{ n: bigint }[]>(
+      Prisma.sql`SELECT count(*) AS n FROM "embeddings" WHERE ${scope}`,
+    );
     if (Number(counted[0]?.n ?? 0) > rows.length) {
       await tx.$executeRawUnsafe(`SET LOCAL enable_indexscan = off`);
       rows = await query();

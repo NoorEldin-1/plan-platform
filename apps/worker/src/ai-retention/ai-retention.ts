@@ -21,6 +21,8 @@ export interface AiRetentionDeps {
 export interface AiRetentionTickResult {
   organizations: number;
   purged: number;
+  /** Proposals whose payload (model output) was emptied. */
+  proposals: number;
   abandoned: number;
   failed: number;
 }
@@ -30,7 +32,8 @@ const DAY_MS = 86_400_000;
 
 /**
  * AI retention (task 4.3): removes stored prompts and outputs once they are older than the tenant's
- * `ai_policies.retention_days` (default 30; the ledger metadata and the audit rows are kept), and closes usage
+ * `ai_policies.retention_days` (default 30; the ledger metadata and the audit rows are kept), empties the payload of
+ * decided or expired AI proposals on the same schedule (task 4.4: it is model output; 0 = right away), and closes usage
  * reservations abandoned by a crashed process (closed as `abandoned`; they keep counting their reserved
  * estimate against the budget, since the provider may have answered).
  *
@@ -51,7 +54,13 @@ export class AiRetentionJob {
   async tick(): Promise<AiRetentionTickResult> {
     const { db, logger, options } = this.deps;
     const now = (this.deps.clock ?? (() => new Date()))();
-    const result: AiRetentionTickResult = { organizations: 0, purged: 0, abandoned: 0, failed: 0 };
+    const result: AiRetentionTickResult = {
+      organizations: 0,
+      purged: 0,
+      proposals: 0,
+      abandoned: 0,
+      failed: 0,
+    };
     const rows = await db.$queryRaw<{ organization_id: string }[]>`
       SELECT "organization_id"
         FROM plan_ai_retention_due(${now}::timestamptz, ${options.pendingSeconds}::int, ${options.batchSize}::int)`;
@@ -87,11 +96,33 @@ export class AiRetentionJob {
               settledAt: now,
             },
           });
-          return { purged: purged.count, abandoned: abandoned.count };
+          // Proposals (model output): kept while they can still be decided; after that they follow the same retention
+          // (0 = as soon as they are decided or have expired). The row stays as the audit trail, the payload is emptied.
+          const cutoff = new Date(now.getTime() - days * DAY_MS);
+          const proposals = await tx.aiProposal.updateMany({
+            where: {
+              organizationId: orgId,
+              payloadPurgedAt: null,
+              OR: [
+                {
+                  status: { in: ['applied', 'rejected', 'failed'] },
+                  decidedAt: { lt: cutoff },
+                },
+                { status: { in: ['pending', 'applying'] }, expiresAt: { lt: cutoff } },
+              ],
+            },
+            data: { payload: {}, payloadPurgedAt: now },
+          });
+          return {
+            purged: purged.count,
+            proposals: proposals.count,
+            abandoned: abandoned.count,
+          };
         });
         result.purged += done.purged;
+        result.proposals += done.proposals;
         result.abandoned += done.abandoned;
-        if (done.purged || done.abandoned)
+        if (done.purged || done.proposals || done.abandoned)
           logger.info('ai retention applied', { organizationId: orgId, ...done });
       } catch (error) {
         result.failed += 1;

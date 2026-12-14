@@ -55,8 +55,6 @@ export interface AiAnswer {
   citations: AiCitation[];
   report: AiReport | null;
   rejectedToolCalls: string[];
-  /** Matching sources the person may not read: never sent to the model, only counted. */
-  excluded: number;
   provider: string;
   model: string;
   /** Audit correlation id of the request. */

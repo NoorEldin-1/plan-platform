@@ -1,18 +1,22 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
+import { orgResource } from '@plan/permissions';
 import { createTask } from '@plan/validation';
 import { z } from 'zod';
 import { DB } from '../../database/database.module.js';
 import { PostsService } from '../content/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange, recordDenied } from '../organizations/audit.js';
+import { authorize } from '../organizations/authz.js';
 import { conflict, notFound } from '../organizations/errors.js';
+import { ProjectsService, projectResource } from '../projects/index.js';
 import { RisksService } from '../risks/index.js';
 import { TasksService } from '../tasks/index.js';
 import { proposalHash, type ResourceVersion } from './ai.hash.js';
 import {
   AI_FEATURE_ERROR,
   proposalExpired,
+  proposalInvalid,
   proposalNotPending,
   proposalStale,
   proposalTampered,
@@ -80,8 +84,8 @@ export interface ProposalDto {
   expiresAt: string;
   createdAt: string;
   decidedAt: string | null;
-  /** What applying created (`{ type, id }` per record). */
-  result: { created: { type: string; id: string }[] } | null;
+  /** What applying created (`{ type, id }` per record), kept after a partial or interrupted apply too. */
+  result: { created: { type: string; id: string }[]; interrupted?: boolean } | null;
 }
 
 export interface NewProposal<A extends ProposalAction = ProposalAction> {
@@ -152,6 +156,7 @@ export class AiProposalsService {
     private readonly tasks: TasksService,
     private readonly risks: RisksService,
     private readonly posts: PostsService,
+    private readonly projects: ProjectsService,
   ) {}
 
   private tenant<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -175,16 +180,18 @@ export class AiProposalsService {
    * created before the crash, if anything, is in the domain services' own audit trail.
    */
   private async recoverStuck(tx: Tx, actor: Actor, row: Row): Promise<Row> {
+    // Progress is persisted after every created record, so the list of what exists survives the crash.
+    const created = (row.result as ProposalDto['result'])?.created ?? [];
     const done = await tx.aiProposal.updateMany({
       where: { id: row.id, organizationId: actor.organizationId, status: 'applying' },
-      data: { status: 'failed', decidedAt: new Date(), result: { created: [], interrupted: true } },
+      data: { status: 'failed', decidedAt: new Date(), result: { created, interrupted: true } },
     });
     if (done.count === 1) {
       await recordChange(tx, actor, {
         operation: 'ai.proposal.apply',
         resourceType: 'ai_proposal',
         resourceId: row.id,
-        summary: { status: 'failed', created: [], error: 'AI_PROPOSAL_INTERRUPTED' },
+        summary: { status: 'failed', created, error: 'AI_PROPOSAL_INTERRUPTED' },
       });
     }
     return tx.aiProposal.findFirstOrThrow({ where: { id: row.id } });
@@ -287,6 +294,20 @@ export class AiProposalsService {
       if (body.payloadHash !== row.payloadHash || submitted !== row.payloadHash) {
         return { error: proposalTampered(), row, denied: 'tampered' } as const;
       }
+      // Every item is validated before anything is created: an invalid one fails the whole proposal up front.
+      try {
+        this.validate(row.action as ProposalAction, row.payload);
+      } catch (error) {
+        return { error, row, denied: 'invalid' } as const;
+      }
+      // `ai.use` is checked where the proposal acts (its project, or the organization for content), not "anywhere".
+      try {
+        await this.authorizeUse(tx, actor, row.action as ProposalAction, row.payload);
+      } catch (error) {
+        if (error instanceof HttpException && [403, 404].includes(error.getStatus()))
+          return { error, row, denied: 'forbidden' } as const;
+        throw error;
+      }
       const changed = await changedResources(tx, actor.organizationId, versions);
       if (changed.length > 0)
         return { error: proposalStale(changed), row, denied: 'stale' } as const;
@@ -313,7 +334,9 @@ export class AiProposalsService {
     const row = verdict.row;
     const created: { type: string; id: string }[] = [];
     try {
-      await this.execute(actor, row.action as ProposalAction, row.payload, created);
+      await this.execute(actor, row.action as ProposalAction, row.payload, created, () =>
+        this.progress(actor, id, created),
+      );
     } catch (error) {
       await this.settle(actor, id, created.length === 0 ? 'pending' : 'failed', created, error);
       if (created.length === 0) {
@@ -336,22 +359,70 @@ export class AiProposalsService {
     return this.settle(actor, id, 'applied', created, null);
   }
 
+  /** The stored payload, checked against the proposal schema AND the domain validation of every item. */
+  private validate(action: ProposalAction, stored: unknown): void {
+    try {
+      if (action === 'tasks.create') {
+        const p = PAYLOADS['tasks.create'].parse(stored);
+        for (const t of p.tasks) this.taskInput(t, p.parentId);
+      } else if (action === 'risks.create') PAYLOADS['risks.create'].parse(stored);
+      else PAYLOADS['content.create_draft'].parse(stored);
+    } catch (error) {
+      throw proposalInvalid(error instanceof Error ? error.message.slice(0, 500) : 'invalid');
+    }
+  }
+
+  private taskInput(t: { title: string; description: string }, parentId: string | null) {
+    return createTask.parse({
+      title: t.title,
+      ...(t.description ? { description: t.description } : {}),
+      ...(parentId ? { parentId } : {}),
+    });
+  }
+
+  /** `ai.use` at the target of the action (a project the caller can read, or the organization for content). */
+  private async authorizeUse(
+    tx: Tx,
+    actor: Actor,
+    action: ProposalAction,
+    stored: unknown,
+  ): Promise<void> {
+    if (action === 'content.create_draft') {
+      authorize(actor.principal, 'ai.use', orgResource(actor.organizationId));
+      return;
+    }
+    const { projectId } = PAYLOADS[action].parse(stored) as { projectId: string };
+    const project = await this.projects.loadReadable(tx, actor, projectId);
+    authorize(actor.principal, 'ai.use', projectResource(project));
+  }
+
+  /** Persists what has been created so far, so a crash mid-way leaves the list of created records on the proposal. */
+  private progress(
+    actor: Actor,
+    id: string,
+    created: { type: string; id: string }[],
+  ): Promise<unknown> {
+    return this.tenant(actor, (tx) =>
+      tx.aiProposal.updateMany({
+        where: { id, organizationId: actor.organizationId, status: 'applying' },
+        data: { result: { created: [...created] } },
+      }),
+    );
+  }
+
   private async execute(
     actor: Actor,
     action: ProposalAction,
     stored: unknown,
     created: { type: string; id: string }[],
+    saveProgress: () => Promise<unknown>,
   ): Promise<void> {
     if (action === 'tasks.create') {
       const p = PAYLOADS['tasks.create'].parse(stored);
       for (const t of p.tasks) {
-        const input = createTask.parse({
-          title: t.title,
-          ...(t.description ? { description: t.description } : {}),
-          ...(p.parentId ? { parentId: p.parentId } : {}),
-        });
-        const task = await this.tasks.create(actor, p.projectId, input);
+        const task = await this.tasks.create(actor, p.projectId, this.taskInput(t, p.parentId));
         created.push({ type: 'task', id: task.id });
+        await saveProgress();
       }
       return;
     }
@@ -366,6 +437,7 @@ export class AiProposalsService {
           ownerMembershipId: p.ownerMembershipId,
         });
         created.push({ type: 'risk', id: risk.id });
+        await saveProgress();
       }
       return;
     }
@@ -379,6 +451,7 @@ export class AiProposalsService {
       caption: p.caption,
     });
     created.push({ type: 'content_post', id: post.id });
+    await saveProgress();
   }
 
   private settle(

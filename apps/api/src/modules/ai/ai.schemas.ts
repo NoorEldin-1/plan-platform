@@ -57,6 +57,7 @@ export type ApplyProposalBody = z.output<typeof applyProposalBody>;
 export const AI_FEATURE_ERROR = {
   OUTPUT_INVALID: 'AI_OUTPUT_INVALID',
   PROPOSAL_TAMPERED: 'AI_PROPOSAL_TAMPERED',
+  PROPOSAL_INVALID: 'AI_PROPOSAL_INVALID',
   PROPOSAL_STALE: 'AI_PROPOSAL_STALE',
   PROPOSAL_EXPIRED: 'AI_PROPOSAL_EXPIRED',
   PROPOSAL_NOT_PENDING: 'AI_PROPOSAL_NOT_PENDING',
@@ -78,6 +79,13 @@ export const proposalTampered = () =>
   unprocessable(
     AI_FEATURE_ERROR.PROPOSAL_TAMPERED,
     'The submitted action does not match the proposal that was reviewed',
+  );
+/** An item of the stored proposal fails the domain validation: nothing is created (all items are checked first). */
+export const proposalInvalid = (reason: string) =>
+  unprocessable(
+    AI_FEATURE_ERROR.PROPOSAL_INVALID,
+    'The proposal contains an item that cannot be created; nothing was changed',
+    { reason },
   );
 export const proposalStale = (changed: { type: string; id: string }[]) =>
   conflict(

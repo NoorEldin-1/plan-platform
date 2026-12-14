@@ -57,8 +57,6 @@ export interface AssistResponseDto {
   report: ReportResult | null;
   /** Tool calls the model attempted outside the use-case's allowlist; they were NOT executed. */
   rejectedToolCalls: string[];
-  /** Matching sources the caller may not read (never sent to the model); only the count is returned. */
-  excluded: number;
   provider: string;
   model: string;
   /** The audit correlation id of this request (the same id is on the gateway ledger and the proposal). */
@@ -148,7 +146,6 @@ export class AiAssistantService {
       citations: [],
       report: null,
       rejectedToolCalls: r.rejected,
-      excluded: 0,
       provider: r.provider,
       model: r.model,
       correlationId: actor.correlationId ?? null,
@@ -242,7 +239,7 @@ export class AiAssistantService {
     const r = await this.ask(
       actor,
       'decomposition',
-      body.prompt || `Decompose ${task.code}: ${task.title}`,
+      body.prompt || 'Decompose the task described in the context into subtasks.',
       [
         { label: `project ${project.code}`, text: project.title },
         { label: `task ${task.code}`, text: `${task.title}\n${task.description ?? ''}` },
@@ -405,7 +402,7 @@ export class AiAssistantService {
   async knowledgeQuery(actor: Actor, body: KnowledgeBody): Promise<AssistResponseDto> {
     if (!holdsAnywhere(actor.principal, 'ai.use')) throw forbidden();
     if (body.projectId) await this.projectFor(actor, body.projectId, [], false);
-    const { hits, excluded } = await this.retrieval.search(actor, body.question, body.projectId);
+    const hits = await this.retrieval.search(actor, body.question, body.projectId);
     const r = await this.ask(
       actor,
       'knowledge',
@@ -426,7 +423,6 @@ export class AiAssistantService {
     return AiAssistantService.response(actor, 'knowledge', r, {
       answer: r.args.answer,
       citations: cited,
-      excluded,
     });
   }
 }

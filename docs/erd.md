@@ -1695,6 +1695,7 @@ erDiagram
     timestamptz expires_at
     timestamptz created_at
     timestamptz decided_at "nullable"
+    timestamptz payload_purged_at "nullable"
   }
   embeddings {
     uuid id PK

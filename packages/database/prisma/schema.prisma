@@ -2510,6 +2510,8 @@ model AiProposal {
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   decidedAt        DateTime? @map("decided_at") @db.Timestamptz(3)
+  /// Set when the retention job emptied `payload` (model output) after the tenant's AI retention.
+  payloadPurgedAt  DateTime? @map("payload_purged_at") @db.Timestamptz(3)
 
   @@unique([organizationId, id])
   @@index([organizationId, actorUserId, createdAt(sort: Desc)], map: "ai_proposals_actor_idx")

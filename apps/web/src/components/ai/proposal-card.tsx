@@ -15,6 +15,7 @@ export const KNOWN_ERRORS = [
   'VALIDATION_FAILED',
   'AI_OUTPUT_INVALID',
   'AI_PROPOSAL_TAMPERED',
+  'AI_PROPOSAL_INVALID',
   'AI_PROPOSAL_STALE',
   'AI_PROPOSAL_EXPIRED',
   'AI_PROPOSAL_NOT_PENDING',
@@ -65,6 +66,19 @@ const TONE: Record<ProposalStatus, BadgeTone> = {
   failed: 'red',
   expired: 'gray',
 };
+
+/** The records an interrupted apply had created, from the error details (`{ created: [{ type, id }] }`). */
+function createdFrom(details: unknown): { type: string; id: string }[] {
+  const list = (details as { created?: unknown } | null | undefined)?.created;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (x): x is { type: string; id: string } =>
+      typeof x === 'object' &&
+      x !== null &&
+      typeof (x as { id?: unknown }).id === 'string' &&
+      typeof (x as { type?: unknown }).type === 'string',
+  );
+}
 
 /** Where the created records can be opened. */
 function createdHref(p: AiProposal): string {
@@ -136,7 +150,11 @@ export function ProposalCard({
     }
     if (res.error.code === 'AI_PROPOSAL_EXPIRED') setProposal({ ...proposal, status: 'expired' });
     if (res.error.code === 'AI_PROPOSAL_PARTIALLY_APPLIED')
-      setProposal({ ...proposal, status: 'failed' });
+      setProposal({
+        ...proposal,
+        status: 'failed',
+        result: { created: createdFrom(res.error.details) },
+      });
     setError(res.error.code);
   }
 
@@ -199,7 +217,27 @@ export function ProposalCard({
       {proposal.status === 'rejected' ? <p className="hint">{t('rejected')}</p> : null}
       {proposal.status === 'expired' ? <p className="hint">{t('proposal.expiredHint')}</p> : null}
       {proposal.status === 'failed' ? (
-        <p className="hint">{t('errors.AI_PROPOSAL_PARTIALLY_APPLIED')}</p>
+        <div className="banner warn ai-prop-banner" role="alert" data-testid="ai-partial">
+          <Icon name="alert" size={16} />
+          <div>
+            {t('errors.AI_PROPOSAL_PARTIALLY_APPLIED')}{' '}
+            {count > 0 ? (
+              <>
+                {t('partial.created', { count })}{' '}
+                <Link href={createdHref(proposal)}>{t('proposal.open')}</Link>
+                <ul className="ai-bullets">
+                  {(proposal.result?.created ?? []).map((c) => (
+                    <li key={c.id}>
+                      <span className="muted">{c.type}</span> <span className="mono">{c.id}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              t('partial.none')
+            )}
+          </div>
+        </div>
       ) : null}
       {pending ? (
         <>

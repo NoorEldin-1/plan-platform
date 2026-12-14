@@ -237,7 +237,8 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
         .sort();
     // Payload, hash and resource versions are immutable to the API: only the decision is written.
     expect(cols('ai_proposals', 'app_u')).toEqual(['decided_at', 'result', 'status']);
-    expect(cols('ai_proposals', 'worker_u')).toEqual([]);
+    // The retention job may only empty the payload (model output); it cannot read it back (no SELECT on it).
+    expect(cols('ai_proposals', 'worker_u')).toEqual(['payload', 'payload_purged_at']);
     expect(cols('embeddings', 'app_u')).toEqual([]);
     expect(cols('embeddings', 'worker_u')).toEqual([]);
     expect(cols('ai_index_queue', 'app_u')).toEqual([]);
@@ -250,6 +251,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     );
     expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
       ['ai_policies', 'SELECT', '{plan_migrator}'],
+      ['ai_proposals', 'SELECT', '{plan_migrator}'],
       ['ai_usage', 'SELECT', '{plan_migrator}'],
     ]);
     for (const r of rows) {

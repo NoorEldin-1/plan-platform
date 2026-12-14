@@ -149,14 +149,29 @@ configuration. It is behind the `ai` feature flag and the `ai.use` permission.
   SHA-256 hash + resource versions, 30 minute expiry). Applying is a separate call by the same person that must send the
   reviewed payload and hash (`422 AI_PROPOSAL_TAMPERED`), within the expiry (`409 AI_PROPOSAL_EXPIRED`), with the
   resources unchanged (`409 AI_PROPOSAL_STALE`); it executes through the task, risk and content services with the
-  caller's permissions. Content is only ever created as a draft.
+  caller's permissions, and `ai.use` is checked again at the target project (organization for content). Every item is
+  validated before anything is created (`422 AI_PROPOSAL_INVALID`); progress is saved after each created record, so a
+  partial or interrupted apply (`409 AI_PROPOSAL_PARTIALLY_APPLIED`, or `failed` after a crash) lists the records that
+  exist, and the screen shows them. Content is only ever created as a draft.
+- **User data is never an instruction.** Task titles, descriptions, notes and documents are quoted in `<data>` blocks
+  of the context turn; the instruction turn is the person's own prompt or a fixed sentence.
+- **Retention of proposals.** The model output stored on a proposal (`payload`) follows the tenant's AI retention days
+  (default 30, 0 = purge right away): once decided (applied, rejected, failed) or expired, the worker empties the
+  payload and keeps the row (ids, hash, status, result, audit). The purge runs at the worker's next retention tick
+  (`AI_RETENTION_INTERVAL_MS`, default hourly), so with retention 0 the output is gone within one interval.
 - **Retrieval.** The worker marks changed documents, tasks and projects in `ai_index_queue` (it never reads their text
   or calls a model). The API embeds queued sources through the gateway when a knowledge question is asked (budget,
-  redaction and audit apply), searches `embeddings` (pgvector, cosine) inside the organization, and re-checks every hit
-  with the caller's current permissions before it reaches the model or the caller. Retrieved text is quoted as data.
+  redaction and audit apply) and searches `embeddings` (pgvector, cosine). The caller's access is part of the vector
+  query itself: only organization-level knowledge, knowledge of departments where they hold `knowledge.read` and
+  `ai.use`, and tasks and projects they can read where they hold `ai.use` are candidates, so restricted sources can
+  neither outrank readable ones before the limit nor be detected (the answer carries no count of anything filtered).
+  Every hit is then re-checked with the owning module (task participants, draft documents) before it reaches the model
+  or the caller; if that drops hits, a larger round runs. Retrieved text is quoted as data.
+- **Embeddings are derived tenant data.** A chunk lives with its source: re-indexed when the source changes, removed
+  when it is deleted, and covered by the same row level security as the source (organization isolated, FORCE RLS).
+  Cross-tenant isolation of `ai_proposals`, `embeddings` and `ai_index_queue` is tested at the database level.
 - **Screen.** `/ai` is a conversation (reference design): capability chips with the project, task, brand or notes each
-  one needs, answers with sources, an audit line (correlation id, model, redacted fields) and a count of matching
-  sources the person may not read (never sent to the model), and proposal cards with a "review and apply" dialog that
+  one needs, answers with sources, an audit line (correlation id, model, redacted fields), and proposal cards with a "review and apply" dialog that
   shows the exact action, the permission it needs and its effects. `GET /api/v1/ai/proposals` returns the caller's own
   pending proposals so they survive a reload. When the gateway answers unavailable, over budget or policy denied, the
   page shows the unavailable state and links to the normal screens. The navigation entry shows for people with
