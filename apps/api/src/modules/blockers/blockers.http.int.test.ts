@@ -88,7 +88,7 @@ afterAll(async () => {
 async function mkTask(title: string): Promise<Task> {
   const res = await projectManager.post<Task>(`projects/${projectId}/tasks`, {
     title,
-    status: 'in_progress',
+    status: 'todo',
     assigneeMembershipIds: [aliceId],
   });
   expect(res.status, res.text).toBe(201);

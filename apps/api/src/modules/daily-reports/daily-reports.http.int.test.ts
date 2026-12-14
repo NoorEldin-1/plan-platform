@@ -259,8 +259,10 @@ describe('tenant isolation', () => {
     await alice.put('daily-reports/mine', { accomplished: 'Alice did this', submit: true });
     const team = await other.get<TeamReportsDto>('daily-reports/team');
     expect(team.status, team.text).toBe(200);
-    expect(team.body.items).toEqual([]);
-    expect(JSON.stringify(team.body)).not.toContain('Alice did this');
+    // The other organization lists only its own people, none of them reported, and nothing of ours leaks in.
+    expect(team.body.items.every((i) => i.status === 'missing' && i.report === null)).toBe(true);
+    expect(team.body.submitted).toBe(0);
+    expect(JSON.stringify(team.body)).not.toContain('Alice');
     const mine = await otherEmployee.get<MyDailyReportDto>('daily-reports/mine');
     expect(mine.body.report).toBeNull();
 

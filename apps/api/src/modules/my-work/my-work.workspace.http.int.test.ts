@@ -24,7 +24,8 @@ const rich = (text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 let seq = 0;
-const code = (): string => `MW${String(++seq).padStart(3, '0')}${Math.floor(Math.random() * 90)}`;
+const code = (): string =>
+  `MW${String(++seq).padStart(2, '0')}${Math.floor(Math.random() * 90) + 10}`;
 
 beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
