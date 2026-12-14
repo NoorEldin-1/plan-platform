@@ -1,6 +1,7 @@
 import { asBlob } from './common.js';
 import { ProviderError } from '../types.js';
 import type {
+  InboxEvent,
   MediaRef,
   MetricPoint,
   Page,
@@ -213,6 +214,43 @@ export class XAdapter extends RealAdapter {
       for (const [metric, value] of Object.entries(t.public_metrics ?? {}))
         if (typeof value === 'number')
           items.push({ providerPostId: t.id, metric, value, collectedAt: at });
+    const next = str(r.json?.meta?.next_token);
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Posts that mention the account. Direct messages need the `dm.read` scope and are not offered. */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const me = await this.api(`${API}/users/me`, { headers: this.bearer(accessToken) });
+    const uid = str(me.json?.data?.id);
+    if (!uid) throw new ProviderError('invalid', 'The provider identity could not be read');
+    const q = new URLSearchParams({
+      'tweet.fields': 'created_at,author_id',
+      expansions: 'author_id',
+      'user.fields': 'username',
+      max_results: '25',
+      ...(cursor ? { pagination_token: cursor } : {}),
+    });
+    const r = await this.api(`${API}/users/${uid}/mentions?${q}`, {
+      headers: this.bearer(accessToken),
+    });
+    const handles = new Map<string, string>(
+      (r.json?.includes?.users ?? []).map((u: { id: string; username: string }) => [
+        u.id,
+        `@${u.username}`,
+      ]),
+    );
+    const items: InboxEvent[] = [];
+    for (const t of r.json?.data ?? []) {
+      const id = str(t.id);
+      if (!id) continue;
+      items.push({
+        id,
+        kind: 'mention',
+        from: handles.get(String(t.author_id)) ?? 'unknown',
+        text: str(t.text) ?? '',
+        at: str(t.created_at) ?? new Date().toISOString(),
+      });
+    }
     const next = str(r.json?.meta?.next_token);
     return { items, ...(next ? { nextCursor: next } : {}) };
   }

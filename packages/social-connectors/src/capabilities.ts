@@ -117,8 +117,6 @@ const L_PINTEREST = limits(500, 1, {
 const L_GBP = limits(1500, 1, { maxImageBytes: 5 * MB });
 const L_NONE = limits(null, 1);
 
-const U: Caps = { messages: 'unsupported', comments: 'unsupported' };
-
 /**
  * Every real-provider capability is `not_verified` or `unsupported` until task 3.5 / the readiness register
  * (live check per account type) flips it. Never mark a real provider `verified` from a mock run.
@@ -192,7 +190,11 @@ const REAL: ProviderCapabilities[] = [
   {
     provider: 'pinterest',
     testMode: false,
-    accountTypes: [entry('business', ['image', 'video'], { ...U }, L_PINTEREST)],
+    accountTypes: [
+      // Comments are planned (no public Pinterest endpoint is documented yet, so they stay not_verified); there is
+      // no messaging API.
+      entry('business', ['image', 'video'], { messages: 'unsupported' }, L_PINTEREST),
+    ],
   },
   {
     provider: 'google_business',

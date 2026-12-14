@@ -25,6 +25,19 @@ export interface PublishingConfig {
   stuckAfterSeconds: number;
   /** Provider metrics pull (task 3.7b). */
   metrics: MetricsConfig;
+  /** Community inbox poll (comments, messages, mentions). */
+  inbox: InboxConfig;
+}
+
+export interface InboxConfig {
+  /** Pause between scans for accounts that need a poll. */
+  scanIntervalMs: number;
+  /** An account is polled again after this many seconds. */
+  pullIntervalSeconds: number;
+  /** Accounts handled per scan. */
+  batchSize: number;
+  /** Pages read per poll (provider quotas). */
+  maxPages: number;
 }
 
 export interface MetricsConfig {
@@ -98,6 +111,12 @@ export function loadPublishingConfig(env: Env = process.env): PublishingConfig |
       minGapSeconds: int(env, 'METRICS_MIN_GAP_SECONDS', 300, 0, 86_400),
       lookbackDays: int(env, 'METRICS_LOOKBACK_DAYS', 30, 1, 365),
       batchSize: int(env, 'METRICS_BATCH_SIZE', 20, 1, 500),
+    },
+    inbox: {
+      scanIntervalMs: int(env, 'INBOX_SCAN_INTERVAL_MS', 60_000, 100, 3_600_000),
+      pullIntervalSeconds: int(env, 'INBOX_PULL_INTERVAL_SECONDS', 300, 1, 86_400),
+      batchSize: int(env, 'INBOX_BATCH_SIZE', 20, 1, 500),
+      maxPages: int(env, 'INBOX_MAX_PAGES', 5, 1, 50),
     },
     stuckAfterSeconds: int(
       env,

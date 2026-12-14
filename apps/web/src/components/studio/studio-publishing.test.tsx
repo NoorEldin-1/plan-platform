@@ -29,6 +29,8 @@ vi.mock('../../app/(shell)/studio/publishing-actions', () => ({
   getJobAction: vi.fn(async () => ({ ok: true, data: { events: [] } })),
 }));
 
+vi.mock('../../app/(shell)/studio/inbox/actions', () => ({ updateInboxItemAction: vi.fn() }));
+
 import {
   cancelJobAction,
   createScheduleAction,

@@ -96,6 +96,8 @@ describe('schema/migration consistency', () => {
         'social_account_locks',
         'social_metrics',
         'social_metric_pulls',
+        'social_inbox_items',
+        'social_inbox_pulls',
         'objectives',
         'key_results',
         'key_result_check_ins',

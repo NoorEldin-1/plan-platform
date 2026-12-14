@@ -94,6 +94,8 @@ const SECTIONS = [
       'SocialAccountLock',
       'SocialMetric',
       'SocialMetricPull',
+      'SocialInboxItem',
+      'SocialInboxPull',
     ],
   ],
   [

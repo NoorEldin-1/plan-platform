@@ -977,6 +977,34 @@ erDiagram
     int consecutive_failures
     int readings_stored
   }
+  social_inbox_items {
+    uuid id PK
+    uuid organization_id
+    uuid social_account_id
+    text provider
+    text provider_event_id
+    text kind
+    text author
+    text body
+    timestamptz occurred_at
+    text status
+    uuid assignee_membership_id "nullable"
+    uuid handled_by_membership_id "nullable"
+    timestamptz handled_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  social_inbox_pulls {
+    uuid organization_id
+    uuid social_account_id
+    timestamptz last_attempt_at
+    timestamptz next_pull_at
+    text last_status
+    text last_error_code "nullable"
+    int consecutive_failures
+    int items_stored
+  }
 ```
 
 ## Goals and knowledge base (3.13)
