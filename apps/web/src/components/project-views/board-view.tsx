@@ -26,7 +26,12 @@ import { transitionTaskAction } from '../../app/(shell)/tasks/workflow-actions';
 import type { TaskStatus, TaskSummary } from '../../lib/api/tasks';
 import { FormModal } from '../organization/form-modal';
 import { STATUS_TONE } from '../tasks/labels';
+import { NewTaskModal } from '../tasks/new-task-modal';
+import { TasksEmpty } from './tasks-empty';
 import { Assignees, DueLabel, PriorityBadge, taskHref } from './task-bits';
+
+type CreateStatus = 'backlog' | 'todo';
+const isCreateStatus = (s: TaskStatus): s is CreateStatus => s === 'backlog' || s === 'todo';
 
 type MoveVerdict = { ok: true; reasonRequired: boolean } | { ok: false; reason: string };
 
@@ -45,9 +50,16 @@ export function BoardView({
   tasks: initial,
   today,
   hideEmptyDefault = false,
+  projectId,
+  totalCount,
+  canCreate,
 }: {
   tasks: TaskSummary[];
   today: string;
+  projectId: string;
+  /** Tasks of the project before any filter: tells "no tasks yet" from "the filter hides them all". */
+  totalCount: number;
+  canCreate: boolean;
   hideEmptyDefault?: boolean;
 }) {
   const t = useTranslations('projectViews');
@@ -63,6 +75,7 @@ export function BoardView({
   const [menuFor, setMenuFor] = useState<TaskSummary | null>(null);
   const [reasonFor, setReasonFor] = useState<{ task: TaskSummary; to: TaskStatus } | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [createIn, setCreateIn] = useState<CreateStatus | null>(null);
   const cache = useRef(new Map<string, Promise<TaskMoves | null>>());
   const columnsRef = useRef<HTMLDivElement>(null);
 
@@ -243,10 +256,13 @@ export function BoardView({
 
   if (tasks.length === 0) {
     return (
-      <div className="card pv-empty" data-testid="board-empty">
-        <Icon name="kanban" size={22} />
-        <p>{t('empty.text')}</p>
-      </div>
+      <TasksEmpty
+        projectId={projectId}
+        totalCount={totalCount}
+        canCreate={canCreate}
+        icon="kanban"
+        testId="board-empty"
+      />
     );
   }
 
@@ -294,6 +310,7 @@ export function BoardView({
                 today={today}
                 onMenu={setMenuFor}
                 onKey={onCardKey}
+                onAdd={canCreate && isCreateStatus(s) ? () => setCreateIn(s) : undefined}
               />
             ))}
           </div>
@@ -312,6 +329,13 @@ export function BoardView({
         {t('board.hintOpen')}
       </p>
 
+      {createIn ? (
+        <NewTaskModal
+          projectId={projectId}
+          defaultStatus={createIn}
+          onClose={() => setCreateIn(null)}
+        />
+      ) : null}
       {menuFor ? (
         <MoveDialog
           task={menuFor}
@@ -357,6 +381,7 @@ function BoardColumn({
   today,
   onMenu,
   onKey,
+  onAdd,
 }: {
   status: TaskStatus;
   tasks: TaskSummary[];
@@ -366,6 +391,8 @@ function BoardColumn({
   today: string;
   onMenu: (t: TaskSummary) => void;
   onKey: (e: KeyboardEvent<HTMLElement>, t: TaskSummary) => void;
+  /** Quick-add into this column; absent when the caller may not create or the status is not creatable. */
+  onAdd: (() => void) | undefined;
 }) {
   const t = useTranslations('projectViews');
   const ts = useTranslations('tasks.status');
@@ -399,6 +426,17 @@ function BoardColumn({
             {tasks.length}
           </span>
         </span>
+        {onAdd ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            icon="plus"
+            aria-label={t('create.addIn', { status: ts(status) })}
+            data-testid="column-add"
+            onClick={onAdd}
+          />
+        ) : null}
       </div>
       <div className="pj-cards">
         {tasks.length === 0 ? <div className="pj-colempty">{t('board.dropHere')}</div> : null}

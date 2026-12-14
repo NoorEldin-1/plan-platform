@@ -350,7 +350,13 @@ services:
       - plan_seaweeddata:/data
       - ${S3_CONFIG_FILE:?S3_CONFIG_FILE must point at the SeaweedFS identities file}:/etc/seaweedfs/s3.json:ro
     healthcheck:
-      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9333/cluster/status']
+      # Healthy only when BOTH the master (9333) and the S3 gateway (8333) answer: the gateway starts after the master,
+      # and the backup, the API and the worker all use it. Any HTTP status from S3 counts (anonymous requests get 403).
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q "HTTP/"',
+        ]
       interval: 5s
       timeout: 5s
       retries: 30

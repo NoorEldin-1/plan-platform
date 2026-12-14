@@ -14,6 +14,7 @@ import { getTasksApi } from '../../lib/api/tasks.server';
 import type { TaskSummary } from '../../lib/api/tasks';
 import { hasPermission } from '../../lib/permissions';
 import { getSession } from '../../lib/session';
+import { NewTaskButton } from '../tasks/new-task-modal';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ListView } from './list-view';
@@ -110,6 +111,7 @@ export async function ProjectViewPage({
     ...(kind === 'list' && group !== 'status' ? { group } : {}),
     ...(kind === 'calendar' ? { month: monthKey(month) } : {}),
   };
+  const canCreate = hasPermission(session.permissions, 'task.create') && !project.readOnly;
   const canShare = project.capabilities.update && !project.readOnly;
 
   return (
@@ -128,6 +130,7 @@ export async function ProjectViewPage({
               <span className="mono">{project.code}</span> · {projectTitle} · {t(`sub.${kind}`)}
             </p>
           </div>
+          {canCreate ? <NewTaskButton projectId={id} /> : null}
         </div>
         {project.readOnly ? (
           <div className="pj-override pj-ro" role="status" data-testid="readonly-banner">
@@ -155,9 +158,25 @@ export async function ProjectViewPage({
           shown={tasks.length}
           total={all.length}
         />
-        {kind === 'board' ? <BoardView tasks={tasks} today={today} /> : null}
+        {kind === 'board' ? (
+          <BoardView
+            tasks={tasks}
+            today={today}
+            projectId={id}
+            totalCount={all.length}
+            canCreate={canCreate}
+          />
+        ) : null}
         {kind === 'list' ? (
-          <ListView tasks={tasks} today={today} group={group} filters={filters} />
+          <ListView
+            tasks={tasks}
+            today={today}
+            group={group}
+            filters={filters}
+            projectId={id}
+            totalCount={all.length}
+            canCreate={canCreate}
+          />
         ) : null}
         {kind === 'calendar' ? (
           <CalendarView tasks={tasks} today={today} month={month} filters={filters} />

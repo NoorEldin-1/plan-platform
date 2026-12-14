@@ -55,7 +55,6 @@
     "notifications": "Notifications",
     "accountMenu": "Account menu",
     "myTimesheet": "My timesheet",
-    "accountSecurity": "Account & security",
     "signOut": "Sign out",
     "signOutTitle": "Sign out of PLAN?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
@@ -1934,7 +1933,10 @@
       "emptyTitle": "Backlog is clear",
       "emptyText": "Every open task is planned in a sprint.",
       "sprintTasks": "{count} tasks, {points} points",
-      "noOpenSprints": "No open sprints."
+      "noOpenSprints": "No open sprints.",
+      "addTask": "Add a task",
+      "noTasksTitle": "No tasks yet",
+      "noTasksText": "Start by adding the first task of this project."
     },
     "risks": {
       "title": "Risks",
@@ -2401,7 +2403,10 @@
     "readOnlyText": "Tasks are read-only until it is restored.",
     "truncated": "Showing the first {count} tasks only. Narrow the filters to see the rest.",
     "empty": {
-      "text": "No tasks match these filters."
+      "text": "No tasks match these filters.",
+      "noTasksTitle": "No tasks yet",
+      "noTasksText": "Start by adding a task to get this project moving.",
+      "filteredTitle": "No matching tasks"
     },
     "filters": {
       "group": "Filter tasks",
@@ -2504,6 +2509,22 @@
       "unscheduled": "No due date",
       "unscheduledHint": "These tasks are not on the calendar yet.",
       "noneUnscheduled": "Every task has a due date."
+    },
+    "create": {
+      "button": "New task",
+      "buttonShort": "Add task",
+      "addIn": "Add a task to {status}",
+      "title": "New task",
+      "titleLabel": "Title",
+      "titlePlaceholder": "What needs to be done?",
+      "status": "Status",
+      "priority": "Priority",
+      "due": "Due date",
+      "submit": "Create task",
+      "created": "{code} created",
+      "titleRequired": "Enter a title for the task.",
+      "failed": "Could not create the task. Try again.",
+      "noPermission": "You do not have permission to create tasks here."
     }
   },
   "goals": {
@@ -2878,7 +2899,8 @@
       "saved": "Period saved",
       "inUse": "Timesheets were already submitted, so the period cannot change.",
       "failed": "Could not save the period."
-    }
+    },
+    "submitNeedsEntries": "Log at least one time entry for this week before you submit it for approval."
   },
   "portal": {
     "nav": {

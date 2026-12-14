@@ -16,7 +16,8 @@ const ids = (role: string) => visibleNav(NAV_ITEMS, perms(role)).map((i) => i.id
 describe('visibleNav', () => {
   it('owner (wildcard) sees everything, in order', () => {
     const owner = ids('owner');
-    expect(owner).toHaveLength(NAV_ITEMS.length);
+    expect(owner).toHaveLength(NAV_ITEMS.filter((i) => !i.comingSoon).length);
+    expect(owner).not.toContain('ai');
     expect(owner[0]).toBe('home');
     expect(owner.at(-1)).toBe('components');
   });
@@ -85,8 +86,9 @@ describe('feature flagged nav (task 4.6a)', () => {
   const withFlags = (flags?: string[]) =>
     visibleNav(NAV_ITEMS, owner, false, flags).map((i) => i.id);
 
-  it('hides automation and ai when their flags are off, and shows them when on', () => {
-    expect(withFlags(['automation', 'ai'])).toEqual(expect.arrayContaining(['automation', 'ai']));
+  it('hides automation and ai when their flags are off, and automation when on; ai waits for its screen', () => {
+    expect(withFlags(['automation', 'ai'])).toContain('automation');
+    expect(withFlags(['automation', 'ai'])).not.toContain('ai');
     expect(withFlags(['automation'])).not.toContain('ai');
     expect(withFlags(['automation'])).toContain('automation');
     expect(withFlags(['ai'])).not.toContain('automation');
@@ -104,7 +106,7 @@ describe('feature flagged nav (task 4.6a)', () => {
 
   it('never fails open: omitted flags mean the platform defaults, not "everything on"', () => {
     const noFlags = visibleNav(NAV_ITEMS, owner, false).map((i) => i.id);
-    expect(noFlags).toEqual(expect.arrayContaining(['automation', 'ai']));
+    expect(noFlags).toContain('automation');
     // Defaults are the contract defaults; a flag that is off by default would stay hidden.
     expect(DEFAULT_ENABLED_FEATURE_FLAGS).not.toContain('ai.external_providers');
     expect(

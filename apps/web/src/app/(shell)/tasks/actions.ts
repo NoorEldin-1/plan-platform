@@ -21,6 +21,13 @@ export async function updateTaskAction(
   return run((api) => api.updateTask(id, body));
 }
 
+export async function createTaskAction(
+  projectId: string,
+  body: CreateTaskBody,
+): Promise<ActionResult<TaskDetail>> {
+  return run((api) => api.createTask(projectId, body));
+}
+
 export async function createSubtaskAction(
   projectId: string,
   parentId: string,

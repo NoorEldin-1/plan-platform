@@ -1,6 +1,7 @@
 // Static checks of the production packaging (task 4.10). Run: node --test infrastructure/prod/tests/
 // (the CI `prod-like` job runs them before building anything).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -392,6 +393,138 @@ test('backup service follows the 4.11 contract (profile backup, env, textfile co
   assert.match(backup, /plan_textfile:\/textfile/);
   assert.match(services().get('node-exporter'), /plan_textfile:\/textfile:ro/);
 });
+
+test('seaweedfs is healthy only when the S3 gateway answers, not just the master', () => {
+  const sw = services().get('seaweedfs');
+  assert.match(sw, /healthcheck:/);
+  assert.match(sw, /127\.0\.0\.1:9333\/cluster\/status/);
+  assert.match(sw, /127\.0\.0\.1:8333/, 'healthcheck must probe the S3 port');
+});
+
+test('the backup waits (bounded) for the object store before using it', () => {
+  const backup = read('infrastructure/backup/backup.sh');
+  const objects = backup.slice(backup.indexOf('if has objects; then'));
+  assert.ok(
+    objects.indexOf('wait_s3 aws_src') !== -1 &&
+      objects.indexOf('wait_s3 aws_src') < objects.indexOf('aws_src s3'),
+    'wait_s3 must run before the first S3 call',
+  );
+  const lib = read('infrastructure/backup/lib.sh');
+  assert.match(lib, /BACKUP_S3_WAIT_SECONDS:-120/);
+  assert.match(lib, /still unreachable after/, 'a real outage must still fail after the timeout');
+});
+
+test('deploy and rollback both wait for healthy data services (S3 included)', () => {
+  assert.match(
+    read('scripts/deploy/lib.sh'),
+    /ensure_data_services\(\) \{[\s\S]*?postgres valkey seaweedfs/,
+  );
+  assert.match(read('scripts/deploy/deploy.sh'), /^ensure_data_services recreate \|\| die /m);
+  const rollback = read('scripts/deploy/rollback.sh');
+  assert.match(
+    rollback,
+    /^ensure_data_services keep \|\| log "WARNING/m,
+    'a data-services failure must not abort the rollback',
+  );
+  assert.ok(rollback.indexOf('ensure_data_services') < rollback.indexOf('start_apps "$TARGET"'));
+});
+
+test(
+  'wait_s3 retries connection errors, fails fast on others, and times out on a real outage',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const lib = join(root, 'infrastructure/backup/lib.sh');
+    const run = (script, env = {}) =>
+      spawnSync(
+        'bash',
+        ['-c', `set -eu; . "$LIB"; export BACKUP_S3_WAIT_INTERVAL=1; sleep() { :; }; ${script}`],
+        { encoding: 'utf8', env: { ...process.env, LIB: lib, ...env } },
+      );
+    const conn = 'Could not connect to the endpoint URL: "http://seaweedfs:8333/plan"';
+    // Fails twice with a connection error, then succeeds.
+    let r = run(
+      `c=$(mktemp); echo 0 >$c; fake() { n=$(($(cat $c)+1)); echo $n >$c; if [ $n -lt 3 ]; then echo '${conn}' >&2; return 255; fi; }; wait_s3 fake objects plan; echo ready n=$(cat $c)`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /ready n=3/);
+    // 503 and read timeouts are retried too.
+    r = run(
+      `c=$(mktemp); echo 0 >$c; fake() { n=$(($(cat $c)+1)); echo $n >$c; case $n in 1) echo 'An error occurred (503) when calling the HeadBucket operation (reached max retries: 4): Service Unavailable' >&2; return 254;; 2) echo 'Read timeout on endpoint URL: "http://seaweedfs:8333/plan"' >&2; return 255;; esac; }; wait_s3 fake objects plan; echo ready n=$(cat $c)`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /ready n=3/);
+    // Never reachable: dies after the bounded (wall-clock) wait, even though sleep is stubbed.
+    r = run(
+      `t=1000; backup_now_s() { echo $t; }; sleep() { t=$((t+$1)); }; fake() { echo '${conn}' >&2; return 255; }; wait_s3 fake objects plan`,
+      { BACKUP_S3_WAIT_SECONDS: '4' },
+    );
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /still unreachable after 4s/);
+    // A non-connection error (bad credentials) is not retried here.
+    r = run(
+      `c=$(mktemp); echo 0 >$c; fake() { n=$(($(cat $c)+1)); echo $n >$c; echo 'An error occurred (InvalidAccessKeyId)' >&2; return 254; }; wait_s3 fake objects plan; echo n=$(cat $c)`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /n=1/);
+    // A missing bucket (404) is not retried either.
+    r = run(
+      `c=$(mktemp); echo 0 >$c; fake() { n=$(($(cat $c)+1)); echo $n >$c; echo 'An error occurred (404) when calling the HeadBucket operation: Not Found' >&2; return 254; }; wait_s3 fake objects plan; echo n=$(cat $c)`,
+    );
+    assert.match(r.stdout, /n=1/);
+  },
+);
+
+test(
+  'ensure_data_services: deploy mode recreates drifted containers, rollback mode never does',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const lib = join(root, 'scripts/deploy/lib.sh');
+    const run = (arg) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `set -euo pipefail; . "$LIB"; compose() { echo "compose $*"; }; ensure_data_services ${arg}`,
+        ],
+        { encoding: 'utf8', env: { ...process.env, LIB: lib } },
+      );
+    let r = run('recreate');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^compose up -d --wait --wait-timeout \d+ postgres valkey seaweedfs$/m);
+    assert.doesNotMatch(r.stdout, /--no-recreate/);
+    r = run('keep');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(
+      r.stdout,
+      /^compose up -d --no-recreate --wait --wait-timeout \d+ postgres valkey seaweedfs$/m,
+    );
+    r = run('');
+    assert.notEqual(r.status, 0, 'a missing mode must be refused');
+  },
+);
+
+test(
+  'rollback continues to start_apps when the data services are unhealthy; deploy dies',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const bash = (script) =>
+      spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { ...process.env } });
+    // Same shape as rollback.sh / deploy.sh, with the failing function in front.
+    const rb = read('scripts/deploy/rollback.sh').split('\n');
+    const rbLine = rb.find((l) => l.startsWith('ensure_data_services'));
+    const dp = read('scripts/deploy/deploy.sh')
+      .split('\n')
+      .find((l) => l.startsWith('ensure_data_services'));
+    const pre =
+      'set -euo pipefail; log() { echo "LOG: $*" >&2; }; die() { log "ERROR: $*"; exit 1; }; ensure_data_services() { return 1; };';
+    let r = bash(`${pre} ${rbLine}; echo reached-start_apps`);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /reached-start_apps/);
+    r = bash(`${pre} ${dp}; echo reached-next-step`);
+    assert.notEqual(r.status, 0);
+    assert.doesNotMatch(r.stdout, /reached-next-step/);
+  },
+);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Keycloak login theme (PLAN design on every sign-in page).
