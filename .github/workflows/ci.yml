@@ -516,6 +516,17 @@ jobs:
             test-results/prod-like/
             playwright-report/prod-like/
 
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-docs.mjs
+
   # Task 4.9: the performance tooling itself (dataset guard and generator, targets, plan tooling) and a parse of the
   # k6 load test. The load run is NOT here: it needs ~20 min on the representative dataset, so it lives in perf.yml.
   perf-tooling:
@@ -575,6 +586,7 @@ jobs:
         security-audit,
         prod-like,
         perf-tooling,
+        docs,
         security,
       ]
     if: always()
@@ -640,6 +652,7 @@ jobs:
         security-audit,
         prod-like,
         perf-tooling,
+        docs,
         security,
       ]
     if: always() && needs.changes.outputs.mode == 'fast'

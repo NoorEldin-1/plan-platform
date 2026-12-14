@@ -49,3 +49,12 @@ Local ports: web 3000, api 4000, worker health 4100, Postgres 5432, Valkey 6379,
 ## Status
 
 Changes are tracked in `CHANGELOG.md`. Architecture decisions are in `docs/adr/`.
+
+## Documentation
+
+- Installation and upgrade: `docs/installation.md`; deployment: `docs/deployment.md`
+- User guide: `docs/user-guide.md` (English), `docs/user-guide.ar.md` (Arabic)
+- Administrator guide: `docs/admin-guide.md`; runbook: `docs/runbook.md`
+- Architecture, ERD, RBAC matrix, workflows, design system: `docs/architecture.md`, `docs/erd.md`, `docs/rbac-matrix.md`, `docs/workflows.md`, `docs/design-system.md`
+- Integrations and readiness: `docs/integrations.md`; security: `docs/security.md`; performance: `docs/performance.md`
+- Testing and evidence: `docs/testing.md`, `docs/test-evidence.md`; known limitations: `docs/known-limitations.md`
