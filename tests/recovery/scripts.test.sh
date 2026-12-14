@@ -30,6 +30,19 @@ expect_fail() {
   if ("$@") >"$T/out" 2>&1; then ko "$name (unexpectedly succeeded)"; else ok "$name"; fi
 }
 
+# flip_byte <file> <offset> <name>: XORs one byte with 0xFF (so it always changes, unlike overwriting it with a fixed
+# value that may already be there) and reports a failure unless the file really differs afterwards.
+flip_byte() {
+  local f=$1 off=$2 name=$3 orig byte
+  orig=$(mktemp "$T/flip.XXXXXX")
+  cp "$f" "$orig"
+  byte=$(od -An -tu1 -j "$off" -N1 "$f" | tr -d ' ')
+  # shellcheck disable=SC2059
+  printf "$(printf '\\%03o' $((byte ^ 255)))" | dd of="$f" bs=1 seek="$off" conv=notrunc 2>/dev/null
+  if cmp -s "$orig" "$f"; then ko "$name: the corruption did not change the file"; else ok "$name: the file was really corrupted"; fi
+  rm -f "$orig"
+}
+
 age-keygen -o "$T/age.key" 2>/dev/null && chmod 600 "$T/age.key"
 age-keygen -o "$T/age-other.key" 2>/dev/null && chmod 600 "$T/age-other.key"
 printf '%s\n' "correct horse battery staple 0123456789 abcdef" >"$T/gpg.pass" && chmod 600 "$T/gpg.pass"
@@ -47,7 +60,7 @@ for m in age gpg; do
   decrypt_stream "$T/c.$m" "$key" >"$T/d.$m" && cmp -s "$T/plain.bin" "$T/d.$m" &&
     ok "$m: round trip restores the exact bytes" || ko "$m: round trip"
   expect_fail "$m: decrypting with the wrong key fails" decrypt_file "$T/c.$m" "$T/w.$m" "$other"
-  printf 'X' | dd of="$T/c.$m" bs=1 seek=100 conv=notrunc 2>/dev/null
+  flip_byte "$T/c.$m" 100 "$m: damaged ciphertext"
   expect_fail "$m: a damaged ciphertext fails to decrypt" decrypt_file "$T/c.$m" "$T/w.$m" "$key"
 done
 
@@ -139,7 +152,7 @@ echo injected >"$S/extra.age"
 expect_fail "restore.sh refuses a file not covered by SHA256SUMS" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only
 grep -q 'not covered by SHA256SUMS' "$T/out" && ok "unlisted file error says so" || ko "unlisted message: $(tail -n2 "$T/out")"
 rm -f "$S/extra.age"
-printf 'X' | dd of="$S/db.dump.age" bs=1 seek=50 conv=notrunc 2>/dev/null
+flip_byte "$S/db.dump.age" 50 "restore set db.dump.age"
 expect_fail "restore.sh refuses a set whose checksum does not match" env "${renv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only
 grep -q 'checksum mismatch' "$T/out" && ok "checksum error says so" || ko "checksum message: $(tail -n2 "$T/out")"
 expect_fail "restore.sh with an empty destination fails" env BACKUP_DESTINATION="$T/none" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh"
