@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from '../shell/helpers';
 import { choose, pickDate } from '../ui-controls';
 

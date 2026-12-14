@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 

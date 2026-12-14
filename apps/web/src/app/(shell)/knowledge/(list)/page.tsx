@@ -1,22 +1,22 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
-import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
+import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
 import {
   CreateDocumentForm,
   CreateFolderForm,
-} from '../../../components/knowledge/knowledge-forms';
+} from '../../../../components/knowledge/knowledge-forms';
 import {
   DocumentList,
   FolderTree,
   SearchResults,
-} from '../../../components/knowledge/knowledge-views';
-import '../../../components/knowledge/knowledge.css';
-import { getOrgApi } from '../../../lib/api/org.server';
-import { getKnowledgeApi } from '../../../lib/api/workspace.server';
-import { hasPermission } from '../../../lib/permissions';
-import { getSession } from '../../../lib/session';
-import { load } from '../projects/load';
+} from '../../../../components/knowledge/knowledge-views';
+import '../../../../components/knowledge/knowledge.css';
+import { getOrgApi } from '../../../../lib/api/org.server';
+import { getKnowledgeApi } from '../../../../lib/api/workspace.server';
+import { hasPermission } from '../../../../lib/permissions';
+import { getSession } from '../../../../lib/session';
+import { load } from '../../projects/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('knowledge');

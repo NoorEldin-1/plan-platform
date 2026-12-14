@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { CampaignsView } from '../../../../components/studio/campaigns-view';
-import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { OrgApiError } from '../../../../lib/api/org';
-import { CAMPAIGN_STATUSES, type CampaignStatus } from '../../../../lib/api/studio';
-import { Pager } from '../../../../components/studio/pager';
-import { getStudioApi } from '../../../../lib/api/studio.server';
-import { hasPermission } from '../../../../lib/permissions';
-import { getSession } from '../../../../lib/session';
+import { CampaignsView } from '../../../../../components/studio/campaigns-view';
+import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { OrgApiError } from '../../../../../lib/api/org';
+import { CAMPAIGN_STATUSES, type CampaignStatus } from '../../../../../lib/api/studio';
+import { Pager } from '../../../../../components/studio/pager';
+import { getStudioApi } from '../../../../../lib/api/studio.server';
+import { hasPermission } from '../../../../../lib/permissions';
+import { getSession } from '../../../../../lib/session';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('studioAdmin.campaigns');

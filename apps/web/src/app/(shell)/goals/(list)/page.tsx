@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { CreateObjectiveForm } from '../../../components/goals/goal-forms';
-import { ObjectiveList } from '../../../components/goals/objective-views';
-import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
+import { CreateObjectiveForm } from '../../../../components/goals/goal-forms';
+import { ObjectiveList } from '../../../../components/goals/objective-views';
+import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
 import { EmptyState } from '@plan/ui';
-import { getOrgApi } from '../../../lib/api/org.server';
-import { getGoalsApi } from '../../../lib/api/workspace.server';
-import { hasPermission } from '../../../lib/permissions';
-import { getSession } from '../../../lib/session';
-import { load } from '../projects/load';
+import { getOrgApi } from '../../../../lib/api/org.server';
+import { getGoalsApi } from '../../../../lib/api/workspace.server';
+import { hasPermission } from '../../../../lib/permissions';
+import { getSession } from '../../../../lib/session';
+import { load } from '../../projects/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('goals');

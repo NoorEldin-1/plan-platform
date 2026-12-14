@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { membershipOf, psql, q } from '../journey-helpers';
 import { ready, seedPrefs, expectNoSeriousA11yViolations } from '../shell/helpers';
 import { pickDate } from '../ui-controls';

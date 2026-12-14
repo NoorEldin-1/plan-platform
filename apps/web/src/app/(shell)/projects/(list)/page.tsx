@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
-import { ProjectsView } from '../../../components/projects/projects-view';
-import '../../../components/projects/projects.css';
-import { getOrgApi } from '../../../lib/api/org.server';
-import { getProjectsApi } from '../../../lib/api/projects.server';
-import { hasPermission } from '../../../lib/permissions';
-import { getSession } from '../../../lib/session';
-import { load } from './load';
+import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
+import { ProjectsView } from '../../../../components/projects/projects-view';
+import '../../../../components/projects/projects.css';
+import { getOrgApi } from '../../../../lib/api/org.server';
+import { getProjectsApi } from '../../../../lib/api/projects.server';
+import { hasPermission } from '../../../../lib/permissions';
+import { getSession } from '../../../../lib/session';
+import { load } from '../load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('projects');

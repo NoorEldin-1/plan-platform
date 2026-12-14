@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoSeriousA11yViolations as axe, ready } from '../shell/helpers';
 import { choose, pickDateTime } from '../ui-controls';
 
@@ -564,6 +565,13 @@ test.describe('Approvals UI with a real Keycloak session', () => {
       `/approvals/templates/${randomUUID()}`,
       `/me/timesheets/${randomUUID()}`,
       `/studio/content/${randomUUID()}`,
+      `/tasks/${randomUUID()}`,
+      `/projects/${randomUUID()}/overview`,
+      `/projects/${randomUUID()}/board`,
+      `/goals/${randomUUID()}`,
+      `/knowledge/${randomUUID()}`,
+      `/studio/brands/${randomUUID()}`,
+      `/studio/campaigns/${randomUUID()}`,
     ]) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(404);

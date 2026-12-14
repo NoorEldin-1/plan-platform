@@ -10,7 +10,7 @@ import { Skeleton } from '@plan/ui';
  */
 
 async function Frame({ children }: { children: ReactNode }) {
-  const t = await getTranslations('common');
+  const t = await getTranslations('states');
   return (
     <div className="hm-pg" role="status" aria-busy="true" aria-live="polite">
       <span className="sr-only">{t('loading')}</span>
@@ -185,7 +185,7 @@ export async function DetailSkeleton() {
 
 /** Standalone screens without the shell (login, organization picker, invitations). */
 export async function BareSkeleton() {
-  const t = await getTranslations('common');
+  const t = await getTranslations('states');
   return (
     <div
       className="state"

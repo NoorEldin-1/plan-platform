@@ -25,6 +25,7 @@ describe('route loading boundaries', () => {
         rel.startsWith('(shell)/[...slug]/') ||
         rel === '(shell)/approvals/page.tsx' || // only redirects to the first tab
         rel === '(shell)/studio/page.tsx' || // only redirects
+        rel === '(shell)/projects/[id]/page.tsx' || // only redirects to the overview
         rel === '(shell)/studio/accounts/callback/page.tsx' // OAuth return: redirects
       )
         return false;
@@ -87,7 +88,7 @@ describe('layouts that answer 404 have no loading boundary above them', () => {
   it('finds the 404 layouts at all', () => {
     expect(
       layouts(APP).filter((l) => /notFoundOnDocumentLoad/.test(readFileSync(l, 'utf8'))).length,
-    ).toBeGreaterThanOrEqual(7);
+    ).toBeGreaterThanOrEqual(13);
   });
 
   it('has no loading.tsx in any ancestor folder', () => {

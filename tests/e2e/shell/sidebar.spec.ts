@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { cookieValue, ready, seedPrefs } from './helpers';
 
 // Tags (not test.skip) decide where each group runs: see the project definitions in playwright.config.ts.
