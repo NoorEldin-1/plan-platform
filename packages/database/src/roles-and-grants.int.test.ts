@@ -275,9 +275,17 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
         'status',
       ].sort(),
     );
-    // The worker never reads prompts or outputs.
+    // The worker never reads prompts or outputs (it reads the actor only to skip users under a legal hold).
     expect(cols('worker_s')).toEqual(
-      ['content_purged_at', 'created_at', 'id', 'organization_id', 'outcome', 'status'].sort(),
+      [
+        'actor_user_id',
+        'content_purged_at',
+        'created_at',
+        'id',
+        'organization_id',
+        'outcome',
+        'status',
+      ].sort(),
     );
   });
 

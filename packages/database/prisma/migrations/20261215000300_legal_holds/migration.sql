@@ -86,3 +86,7 @@ REVOKE ALL ON "legal_holds" FROM PUBLIC, plan_app, plan_worker;
 GRANT SELECT, INSERT ON "legal_holds" TO plan_app;
 GRANT UPDATE ("status", "released_by_membership_id", "released_at", "release_reason", "version", "updated_at") ON "legal_holds" TO plan_app;
 GRANT SELECT ON "legal_holds" TO plan_worker;
+
+-- The retention purge skips the ai_usage rows of a user under a hold, so the worker may read who made each request
+-- (never the prompt or the output).
+GRANT SELECT ("actor_user_id") ON "ai_usage" TO plan_worker;

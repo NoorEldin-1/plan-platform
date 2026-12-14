@@ -66,10 +66,10 @@ describe('Legal holds', () => {
       'LEGAL_HOLD_ALREADY_PLACED',
     );
 
-    const del = await pm().client.delete(v1(`tasks/${task.id}?expectedVersion=${task.version}`));
+    const del = await owner().client.delete(v1(`tasks/${task.id}?expectedVersion=${task.version}`));
     expectError(del, 409, 'LEGAL_HOLD_ACTIVE');
     // the task is still there
-    expectOk(await pm().client.get(v1(`tasks/${task.id}`)));
+    expectOk(await owner().client.get(v1(`tasks/${task.id}`)));
 
     expectError(
       await owner().client.post(v1(`legal-holds/${hold.id}/release`), {
@@ -95,7 +95,7 @@ describe('Legal holds', () => {
       'LEGAL_HOLD_RELEASED',
     );
 
-    const ok = await pm().client.delete(v1(`tasks/${task.id}?expectedVersion=${task.version}`));
+    const ok = await owner().client.delete(v1(`tasks/${task.id}?expectedVersion=${task.version}`));
     expect(ok.status, ok.text).toBe(204);
 
     const place = await auditRows(w, A().id, {
