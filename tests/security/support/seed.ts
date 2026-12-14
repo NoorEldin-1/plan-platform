@@ -629,6 +629,9 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       );
       ids[key] = rows[0]!.id;
     };
+    // Tables keyed by their natural key (no id column): plain insert.
+    const keyless = (sql: string, params: unknown[]): Promise<number> =>
+      w.inOrg(A.id, (tx) => tx.$executeRawUnsafe(sql, ...params));
     await one(
       'taskTemplate',
       `INSERT INTO task_templates (organization_id, project_id, name, blueprint, created_by_membership_id)
@@ -679,8 +682,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
        VALUES ($1::uuid, 'task', $2::uuid, 0, 'Sec', 'Sec', repeat('b', 64), $3::vector, 'mock-embed')`,
       [A.id, ids.task, vec],
     );
-    await one(
-      'aiIndexQueue',
+    await keyless(
       `INSERT INTO ai_index_queue (organization_id, source_type, source_id) VALUES ($1::uuid, 'task', $2::uuid)`,
       [A.id, ids.task],
     );
@@ -703,8 +705,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
        VALUES ($1::uuid, $2::uuid, 'mock', 'sec-1', 'comment', 'someone', 'Sec comment', now())`,
       [A.id, ids.socialAccount],
     );
-    await one(
-      'inboxPull',
+    await keyless(
       `INSERT INTO social_inbox_pulls (organization_id, social_account_id, last_attempt_at, next_pull_at, last_status)
        VALUES ($1::uuid, $2::uuid, now(), now() + interval '1 day', 'ok')`,
       [A.id, ids.socialAccount],
