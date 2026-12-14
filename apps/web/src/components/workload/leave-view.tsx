@@ -78,10 +78,16 @@ export function LeaveView({ entries }: { entries: LeaveEntry[] }) {
           }}
         >
           <Field label={t('form.start')}>
-            <DatePicker value={start} onChange={setStart} clearable={false} />
+            <DatePicker value={start} onChange={setStart} clearable={false} required />
           </Field>
           <Field label={t('form.end')}>
-            <DatePicker value={end} min={start || undefined} onChange={setEnd} clearable={false} />
+            <DatePicker
+              value={end}
+              min={start || undefined}
+              onChange={setEnd}
+              clearable={false}
+              required
+            />
           </Field>
           <Field label={t('form.kind')}>
             <FormSelect

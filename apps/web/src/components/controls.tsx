@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  Combobox as UiCombobox,
   DatePicker as UiDatePicker,
   DateTimePicker as UiDateTimePicker,
   Select as UiSelect,
   TimeField as UiTimeField,
+  type ComboboxProps,
   type DatePickerProps,
   type DateTimePickerProps,
   type PickerLabels,
@@ -55,6 +57,11 @@ export function Select({ emptyOption, options, placeholder, ...rest }: AppSelect
       emptyLabel={t('noResults')}
     />
   );
+}
+
+export function Combobox(props: Omit<ComboboxProps, 'emptyLabel'>) {
+  const t = useTranslations('common.controls');
+  return <UiCombobox {...props} emptyLabel={t('noResults')} />;
 }
 
 export function DatePicker(props: Omit<DatePickerProps, 'labels' | 'locale'>) {

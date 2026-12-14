@@ -174,7 +174,7 @@ export function PeopleCapacityView({
               )}
             </Field>
             <Field label={t('assignments.effectiveFrom')}>
-              <DatePicker value={aFrom} onChange={setAFrom} clearable={false} />
+              <DatePicker value={aFrom} onChange={setAFrom} clearable={false} required />
             </Field>
             <Button type="submit" disabled={pending} data-testid="assignment-create">
               {t('assignments.create')}
@@ -264,7 +264,7 @@ export function PeopleCapacityView({
             <h3>{t('leave.recordTitle')}</h3>
             <Field label={t('person')}>{select(lMember, setLMember, peopleOptions)}</Field>
             <Field label={tl('form.start')}>
-              <DatePicker value={lStart} onChange={setLStart} clearable={false} />
+              <DatePicker value={lStart} onChange={setLStart} clearable={false} required />
             </Field>
             <Field label={tl('form.end')}>
               <DatePicker
@@ -272,6 +272,7 @@ export function PeopleCapacityView({
                 min={lStart || undefined}
                 onChange={setLEnd}
                 clearable={false}
+                required
               />
             </Field>
             <Field label={tl('form.kind')}>
@@ -349,7 +350,7 @@ export function PeopleCapacityView({
               {select(rProject, setRProject, projects)}
             </Field>
             <Field label={tl('form.start')}>
-              <DatePicker value={rStart} onChange={setRStart} clearable={false} />
+              <DatePicker value={rStart} onChange={setRStart} clearable={false} required />
             </Field>
             <Field label={tl('form.end')}>
               <DatePicker
@@ -357,6 +358,7 @@ export function PeopleCapacityView({
                 min={rStart || undefined}
                 onChange={setREnd}
                 clearable={false}
+                required
               />
             </Field>
             <Field label={t('allocations.unit')}>

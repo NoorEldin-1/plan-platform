@@ -20,7 +20,7 @@ import {
 } from './definition';
 import { fieldsOf, fromFieldText, setInput, toFieldText, type FieldSpec } from './schema-form';
 import { actionName, eventLabel, permissionLabel, valueLabel } from './step-label';
-import { DateTimePicker } from '../controls';
+import { Combobox, DateTimePicker } from '../controls';
 
 const CONDITION_PATHS = [
   'resourceId',
@@ -132,27 +132,21 @@ function ConditionEditor({
   onChange: (s: BuilderState) => void;
 }) {
   const t = useTranslations('automation');
-  const listId = `au-paths-${condition.id}`;
   const set = (patch: Partial<Omit<ConditionDraft, 'id'>>) =>
     onChange(updateCondition(state, condition.id, patch));
   return (
     <div className="stack">
       <Field label={t('condition.path')} hint={t('condition.pathHint')} required>
-        <Input
+        <Combobox
           value={condition.path}
           disabled={disabled}
-          className="mono"
+          inputClassName="mono"
           dir="ltr"
-          list={listId}
-          data-testid="condition-path"
-          onChange={(e) => set({ path: e.target.value })}
+          testId="condition-path"
+          options={CONDITION_PATHS.map((p) => ({ value: p }))}
+          onChange={(path) => set({ path })}
         />
       </Field>
-      <datalist id={listId}>
-        {CONDITION_PATHS.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
       <Field label={t('condition.op')}>
         <FormSelect
           value={condition.op}

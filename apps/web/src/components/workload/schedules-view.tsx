@@ -15,7 +15,7 @@ import type { Holiday, WorkSchedule } from '../../lib/api/capacity';
 import { FormSelect } from '../approvals/controls';
 import { useFormat } from '../../lib/use-format';
 import { buildDays, formatTime, weeklyMinutes } from './schedules-logic';
-import { DatePicker } from '../controls';
+import { DatePicker, TimeField } from '../controls';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -171,15 +171,16 @@ export function SchedulesView({
               </div>
             </fieldset>
             <Field label={t('form.start')}>
-              <Input
-                type="time"
+              <TimeField
                 value={start}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={setStart}
+                step={15}
                 required
+                testId="schedule-start"
               />
             </Field>
             <Field label={t('form.end')} hint={t('form.endHint')}>
-              <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} required />
+              <TimeField value={end} onChange={setEnd} step={15} required testId="schedule-end" />
             </Field>
             <Field label={t('form.break')}>
               <Input
@@ -247,7 +248,7 @@ export function SchedulesView({
             }}
           >
             <Field label={t('holidays.date')}>
-              <DatePicker value={hDate} onChange={setHDate} clearable={false} />
+              <DatePicker value={hDate} onChange={setHDate} clearable={false} required />
             </Field>
             <Field label={t('holidays.name')}>
               <Input
