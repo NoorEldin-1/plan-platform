@@ -227,7 +227,8 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
   route(
     '/approvals/content/[id]',
-    shell(need(APPROVALS), 'not-found'),
+    // The preview answers to approval.read, approval.decide or social.read (content-approvals.controller.ts).
+    shell(need([...APPROVALS, 'social.read']), 'not-found'),
     missing('/approvals/content/[id]'),
   ),
 
