@@ -10,10 +10,13 @@ const STACK = process.env.E2E_STACK === '1';
 /** A production web build made WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (see tests/e2e/shell/dev-tools-prod.spec.ts). */
 const PROD_BASE_URL = process.env.E2E_PROD_BASE_URL;
 
-// Specs in auth/, acceptance/, invitations/ and admin/ need the real stack (API + Keycloak): anything placed under
-// tests/e2e/admin/ is stack-only, so mock-only specs must live elsewhere.
-const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin)[\\/]/;
+// Specs in auth/, acceptance/, invitations/, admin/ and automation/ need the real stack (API + Keycloak): anything
+// placed under tests/e2e/admin/ or tests/e2e/automation/ is stack-only, so mock-only specs must live elsewhere.
+const STACK_ONLY = /[\\/](auth|acceptance|invitations|admin|automation|ai)[\\/]/;
 const PROD_ONLY = /dev-tools-prod\.spec\.ts$/;
+/** Task 4.10: the production images behind nginx over https (CI `prod-like` job, infrastructure/prod/ci/prod-like.sh). */
+const PROD_LIKE_BASE_URL = process.env.E2E_PROD_LIKE_BASE_URL;
+const PROD_LIKE_ONLY = /[\\/]prod-like[\\/]/;
 
 /**
  * By-design exclusions, expressed as tags instead of runtime `test.skip` so the report never contains skipped tests:
@@ -25,13 +28,13 @@ const projects: Project[] = [
   {
     name: 'chromium',
     use: { ...devices['Desktop Chrome'] },
-    testIgnore: [STACK_ONLY, PROD_ONLY],
+    testIgnore: [STACK_ONLY, PROD_ONLY, PROD_LIKE_ONLY],
     grepInvert: /@mobile/,
   },
   {
     name: 'mobile',
     use: { ...devices['Pixel 7'] },
-    testIgnore: [STACK_ONLY, PROD_ONLY],
+    testIgnore: [STACK_ONLY, PROD_ONLY, PROD_LIKE_ONLY],
     grepInvert: /@desktop/,
   },
 ];
@@ -50,6 +53,14 @@ if (PROD_BASE_URL) {
     name: 'prod-no-devtools',
     use: { ...devices['Desktop Chrome'], baseURL: PROD_BASE_URL },
     testMatch: PROD_ONLY,
+  });
+}
+
+if (PROD_LIKE_BASE_URL) {
+  projects.push({
+    name: 'prod-like',
+    use: { ...devices['Desktop Chrome'], baseURL: PROD_LIKE_BASE_URL },
+    testMatch: PROD_LIKE_ONLY,
   });
 }
 

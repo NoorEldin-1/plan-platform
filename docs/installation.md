@@ -25,7 +25,7 @@ Heavy verification (integration, production builds, full browser suite) runs on 
 
 ## Upgrading an existing database to Phase 4
 
-1. Take a backup first. TODO(4.11): link the backup and restore procedure.
+1. Take a backup first (`infrastructure/backup/README.md`; the deploy script also takes one before migrating).
 2. Use the `pgvector/pgvector:pg16` image (or install the extension on your server).
 3. As a superuser run `CREATE EXTENSION vector;` in the PLAN database. The Phase 4 migration stops with a clear message if the extension is missing.
 4. Run the migration step under the migration role: `prisma migrate deploy`, then the permission catalog sync (both are the `migrate` script of `@plan/database`).
@@ -36,4 +36,4 @@ Upgrade from v0.2.0 to v1.0.0 follows the same steps; migrations are forward-onl
 
 ## Production install and upgrade
 
-TODO(4.10): production Compose stack, reverse proxy and TLS, environment file reference, deploy and update scripts, smoke test, rollback.
+Production: see `deployment.md` (Compose stack behind nginx with TLS, environment files, `scripts/deploy/deploy.sh` with its smoke test and automatic rollback, `scripts/deploy/rollback.sh`, and the notes for a shared host behind an edge proxy).

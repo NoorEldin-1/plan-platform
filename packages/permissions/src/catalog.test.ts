@@ -59,7 +59,8 @@ describe('permission catalog', () => {
 
   it('has unique dotted lowercase keys and descriptions', () => {
     for (const key of PERMISSIONS) {
-      expect(key).toMatch(/^[a-z]+\.[a-z_]+$/);
+      // Resource part may be snake_case (`support_access.*`, the prefix fixed by the phase-4 contract).
+      expect(key).toMatch(/^[a-z]+(_[a-z]+)*\.[a-z_]+$/);
       expect(getPermissionDefinition(key).description.length).toBeGreaterThan(5);
     }
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
@@ -100,6 +101,8 @@ describe('permission catalog', () => {
       'integration.manage',
       'ai.manage_policy',
       'settings.manage',
+      'support_access.manage',
+      'legal_hold.manage',
     ] as const) {
       expect(PERMISSION_DEFINITIONS[p].narrowestScope).toBe('org');
     }
@@ -187,6 +190,8 @@ describe('default roles', () => {
         'integration.manage',
         'ai.manage_policy',
         'settings.manage',
+        'support_access.manage',
+        'legal_hold.manage',
       ] as const) {
         expect(DEFAULT_ROLES[key].permissions).not.toContain(p);
       }

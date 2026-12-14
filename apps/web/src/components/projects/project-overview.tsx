@@ -7,9 +7,11 @@ import {
   setDeliverableStatusAction,
   setMilestoneStatusAction,
 } from '../../app/(shell)/projects/actions';
+import type { ProjectHealth } from '../../lib/api/project-health';
 import type { ProjectDetail } from '../../lib/api/projects';
 import { useFormat } from '../../lib/use-format';
 import { transitionKey } from './labels';
+import { HealthOverrideNote, ProjectHealthFact } from './project-health';
 import { StatusBadge } from './status-badge';
 import { useProjectActions } from './use-project-actions';
 import { useProjectTransition } from './use-project-transition';
@@ -19,6 +21,7 @@ export function ProjectOverview({
   departmentName,
   canViewBudget,
   canManageClientAccess = false,
+  health = null,
 }: {
   project: ProjectDetail;
   departmentName: string | null;
@@ -26,6 +29,8 @@ export function ProjectOverview({
   canViewBudget: boolean;
   /** client.manage_access: offers the client-portal sharing page. */
   canManageClientAccess?: boolean;
+  /** Calculated health and its manual override; null when it could not be loaded. */
+  health?: ProjectHealth | null;
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
@@ -128,6 +133,12 @@ export function ProjectOverview({
               </span>
             </dd>
           </div>
+          {health ? (
+            <div data-testid="health-fact">
+              <dt>{to('facts.health')}</dt>
+              <ProjectHealthFact health={health} projectId={p.id} />
+            </div>
+          ) : null}
           <div>
             <dt>{to('facts.department')}</dt>
             <dd>{departmentName ?? none}</dd>
@@ -158,6 +169,7 @@ export function ProjectOverview({
             <dd>{p.createdFromTemplate ?? none}</dd>
           </div>
         </dl>
+        {health ? <HealthOverrideNote health={health} projectId={p.id} /> : null}
         {p.objective ? <p className="mt">{p.objective}</p> : null}
       </Card>
 

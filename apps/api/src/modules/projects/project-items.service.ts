@@ -1,3 +1,4 @@
+import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '@plan/database';
 import type {
@@ -121,6 +122,7 @@ export class ProjectItemsService {
       const current = p.members.find((m) => m.membershipId === membershipId);
       if (!current) throw notFound('Project member');
       if (membershipId === p.ownerMembershipId) throw ownerLocked();
+      await assertNoLegalHold(tx, actor.organizationId, { projectId });
       await tx.projectMember.delete({ where: { id: current.id } });
       await recordChange(tx, actor, {
         operation: 'project.member.remove',
@@ -199,6 +201,7 @@ export class ProjectItemsService {
       const p = await this.projects.loadWritable(tx, actor, projectId, 'project.update');
       const current = p.phases.find((x) => x.id === phaseId);
       if (!current) throw notFound('Phase');
+      await assertNoLegalHold(tx, actor.organizationId, { projectId });
       // milestones keep existing; they just lose the phase
       await tx.milestone.updateMany({
         where: { phaseId, projectId, organizationId: actor.organizationId },
@@ -284,6 +287,7 @@ export class ProjectItemsService {
       const p = await this.projects.loadWritable(tx, actor, projectId, 'project.update');
       const current = p.milestones.find((x) => x.id === milestoneId);
       if (!current) throw notFound('Milestone');
+      await assertNoLegalHold(tx, actor.organizationId, { projectId });
       await tx.deliverable.updateMany({
         where: { milestoneId, projectId, organizationId: actor.organizationId },
         data: { milestoneId: null },
@@ -367,6 +371,7 @@ export class ProjectItemsService {
       const p = await this.projects.loadWritable(tx, actor, projectId, 'project.update');
       const current = p.deliverables.find((x) => x.id === deliverableId);
       if (!current) throw notFound('Deliverable');
+      await assertNoLegalHold(tx, actor.organizationId, { projectId });
       await tx.deliverable.delete({ where: { id: deliverableId } });
       await this.audit(tx, actor, projectId, 'project.deliverable.delete', {
         before: { name: current.name },

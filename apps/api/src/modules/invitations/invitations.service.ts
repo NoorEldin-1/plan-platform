@@ -55,6 +55,7 @@ import {
   organizationUnavailable,
   pendingExists,
   resourceNotFound,
+  guestInvitesDisabled,
   roleNotInvitable,
 } from './invitations.errors.js';
 import type { CreateInvitationInput, ListInvitationsInput } from './invitations.schemas.js';
@@ -173,6 +174,24 @@ export class InvitationsService {
   // Inviter side (organization scoped)
   // ---------------------------------------------------------------------------------------------
 
+  /** The organization's invitation policy: readable by anyone who may invite somewhere. */
+  async policy(actor: InviterActor, orgId: string): Promise<{ allowGuestInvites: boolean }> {
+    this.assertOwnOrganization(actor, orgId);
+    this.visibleScopes(actor.principal); // 403 unless member.invite is held somewhere
+    return withTenant(
+      actor.organizationId,
+      actor.userId,
+      async (tx) => {
+        const settings = await tx.tenantSettings.findUnique({
+          where: { organizationId: actor.organizationId },
+          select: { allowGuestInvites: true },
+        });
+        return { allowGuestInvites: settings?.allowGuestInvites ?? true };
+      },
+      { db: this.db },
+    );
+  }
+
   async create(
     actor: InviterActor,
     orgId: string,
@@ -185,6 +204,7 @@ export class InvitationsService {
     this.visibleScopes(actor.principal); // 403 unless member.invite is held somewhere
     const role = await this.loadRole(actor, input.roleId);
     await this.authorize(actor, role, scope, null);
+    const guest = this.isGuestRole(role);
 
     const now = this.clock();
     const ttl = input.expiresInDays ?? this.config.ttlDays;
@@ -196,6 +216,7 @@ export class InvitationsService {
       actor.userId,
       async (tx) => {
         await this.assertScopeExists(tx, actor.organizationId, scope);
+        if (guest) await this.assertGuestInvitesAllowed(tx, actor.organizationId);
         // Serializes concurrent invitations for the same address in this organization.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${actor.organizationId}), hashtext(${input.email}))`;
 
@@ -350,6 +371,7 @@ export class InvitationsService {
     const result = await this.mutateInvitation(actor, invitationId, async (tx, locked, role) => {
       const status = invitationStatus(locked, now);
       if (status === 'accepted' || status === 'revoked') throw notPending(status);
+      if (role.guest) await this.assertGuestInvitesAllowed(tx, actor.organizationId);
       if (await this.isMember(tx, actor.organizationId, locked.email)) throw alreadyMember();
 
       const org = await tx.organization.findUniqueOrThrow({ where: { id: actor.organizationId } });
@@ -657,6 +679,23 @@ export class InvitationsService {
   // Internals
   // ---------------------------------------------------------------------------------------------
 
+  /** A guest or client role: the one that opens the client portal. */
+  private isGuestRole(role: Awaited<ReturnType<InvitationsService['loadRole']>>): boolean {
+    return (
+      (role.isSystem && role.key === 'client') ||
+      role.permissions.some((rp) => rp.permission.key === 'client.portal_access')
+    );
+  }
+
+  /** The organization setting "allow guest invitations" (on until an administrator turns it off). */
+  private async assertGuestInvitesAllowed(tx: Tx, orgId: string): Promise<void> {
+    const settings = await tx.tenantSettings.findUnique({
+      where: { organizationId: orgId },
+      select: { allowGuestInvites: true },
+    });
+    if (settings && !settings.allowGuestInvites) throw guestInvitesDisabled();
+  }
+
   private async loadRole(actor: InviterActor, roleId: string) {
     const role = await withTenant(
       actor.organizationId,
@@ -731,7 +770,7 @@ export class InvitationsService {
     fn: (
       tx: Tx,
       locked: LockedInvitation,
-      role: { id: string; key: string; name: string },
+      role: { id: string; key: string; name: string; guest: boolean },
     ) => Promise<void>,
   ): Promise<{ row: InvitationRow; names: Map<string, string> }> {
     this.visibleScopes(actor.principal); // 403 unless member.invite is held somewhere
@@ -756,7 +795,12 @@ export class InvitationsService {
       async (tx) => {
         const locked = await this.lock(tx, actor.organizationId, invitationId);
         if (!locked) throw resourceNotFound('Invitation');
-        await fn(tx, locked, { id: role.id, key: role.key, name: role.name });
+        await fn(tx, locked, {
+          id: role.id,
+          key: role.key,
+          name: role.name,
+          guest: this.isGuestRole(role),
+        });
         const row = await tx.invitation.findUniqueOrThrow({
           where: { id: invitationId },
           include: INVITE_INCLUDE,

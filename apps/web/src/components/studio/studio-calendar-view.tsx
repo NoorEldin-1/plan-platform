@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Checkbox, EmptyState, Field, Input, Segmented, Select } from '@plan/ui';
+import { Badge, Button, Checkbox, EmptyState, Field, Input, Segmented } from '@plan/ui';
 import {
   cancelScheduleAction,
   createScheduleAction,
@@ -26,6 +26,7 @@ import {
 import { usePermissions } from '../../lib/session-context';
 import { FormModal } from '../organization/form-modal';
 import { usePublishingActions } from './use-publishing-actions';
+import { DateTimePicker, Select } from '../controls';
 
 export interface CalendarPost {
   id: string;
@@ -217,12 +218,7 @@ function ScheduleDialog({
       </Field>
       <div className="row wrap">
         <Field label={t('localTime')} required>
-          <Input
-            type="datetime-local"
-            step={60}
-            value={f.localTime}
-            onChange={(e) => f.changeTime(e.target.value)}
-          />
+          <DateTimePicker value={f.localTime} onChange={f.changeTime} clearable={false} />
         </Field>
         <Field
           label={t('timeZone')}
@@ -357,12 +353,7 @@ function DetailDialog({
         <>
           <div className="row wrap">
             <Field label={t('localTime')} required>
-              <Input
-                type="datetime-local"
-                step={60}
-                value={f.localTime}
-                onChange={(e) => f.changeTime(e.target.value)}
-              />
+              <DateTimePicker value={f.localTime} onChange={f.changeTime} clearable={false} />
             </Field>
             <Field label={t('timeZone')} hint={t('timeZoneHint')}>
               <Input

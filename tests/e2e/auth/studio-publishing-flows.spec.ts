@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { execFileSync } from 'node:child_process';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { pickDateTime } from '../ui-controls';
 
 /**
  * Studio calendar and queue (task 3.7b) end to end against the REAL stack: Keycloak sign-in, the web server
@@ -316,7 +318,7 @@ test('calendar: schedule across a skipped hour, reschedule into a repeated hour,
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /^Post/ }).click();
   await page.getByRole('option', { name: post.title }).click();
-  await dialog.getByLabel(/^Local time/).fill('2030-03-31T02:30');
+  await pickDateTime(dialog.getByLabel(/^Local time/), '2030-03-31T02:30');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog.getByTestId('time-nonexistent')).toContainText(
     'does not exist in Europe/Berlin',
@@ -346,7 +348,7 @@ test('calendar: schedule across a skipped hour, reschedule into a repeated hour,
   // fall back: 2030-10-27 03:00 -> 02:00, so 02:30 happens twice; the person chooses
   await chip.click();
   const detail = page.getByRole('dialog');
-  await detail.getByLabel(/^Local time/).fill('2030-10-27T02:30');
+  await pickDateTime(detail.getByLabel(/^Local time/), '2030-10-27T02:30');
   await detail.getByRole('button', { name: 'Reschedule', exact: true }).click();
   await expect(detail.getByTestId('time-ambiguous')).toContainText('happens twice');
   await expect(detail.getByRole('button', { name: 'Reschedule', exact: true })).toBeDisabled();
@@ -679,7 +681,7 @@ test('partial publish: the fixed revision skips the account that already publish
   await dialog.getByText(/\(already published\)$/).click();
   await expect(live).not.toBeChecked();
   await expect(dialog.getByTestId('republish-confirm')).toHaveCount(0);
-  await dialog.getByLabel(/^Local time/).fill('2030-06-03T10:00');
+  await pickDateTime(dialog.getByLabel(/^Local time/), '2030-06-03T10:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog).toBeHidden();
 

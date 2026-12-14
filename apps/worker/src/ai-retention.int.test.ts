@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTenantContext, type PrismaClient, type Tx } from '@plan/database';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
@@ -137,6 +138,149 @@ describe('AI retention job', () => {
     const again = await job().tick();
     expect(again.failed).toBe(0);
     expect(await read(seven, sevenFresh)).toMatchObject({ contentPurgedAt: null });
+  });
+
+  it('keeps the prompts and outputs of a user under a legal hold, and purges them once it is released', async () => {
+    const org = await h.newOrg();
+    const admin = await h.factories.user();
+    const held = await h.factories.user();
+    const other = await h.factories.user();
+    const adminMembership = await h.factories.membership(org, admin.id);
+    await h.factories.membership(org, held.id);
+    await h.factories.membership(org, other.id);
+    const heldOld = await usage(org, ago(40 * DAY), { actorUserId: held.id });
+    const otherOld = await usage(org, ago(40 * DAY), { actorUserId: other.id });
+    const systemOld = await usage(org, ago(40 * DAY), { actorUserId: null });
+    const hold = await asTenant(h.appDb, org, (tx) =>
+      tx.legalHold.create({
+        data: {
+          organizationId: org,
+          scope: 'user',
+          userId: held.id,
+          reason: 'litigation',
+          placedByMembershipId: adminMembership.id,
+        },
+      }),
+    );
+
+    await job().tick();
+    expect(await read(org, heldOld)).toMatchObject({
+      prompt: 'user: [EMAIL] asked',
+      contentPurgedAt: null,
+    });
+    expect(await read(org, otherOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+    expect(await read(org, systemOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+
+    await asTenant(h.appDb, org, (tx) =>
+      tx.legalHold.update({
+        where: { id: hold.id },
+        data: {
+          status: 'released',
+          releasedAt: NOW,
+          releasedByMembershipId: adminMembership.id,
+          releaseReason: 'case closed',
+        },
+      }),
+    );
+    await job().tick();
+    expect(await read(org, heldOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+  });
+
+  it('empties the payload of decided or expired AI proposals after the retention (0 = right away), keeping the row', async () => {
+    const user = await h.factories.user();
+    const keep = await h.newOrg(); // default 30 days
+    const zero = await h.newOrg();
+    await asTenant(h.appDb, zero, (tx) =>
+      tx.aiPolicy.create({ data: { organizationId: zero, retentionDays: 0 } }),
+    );
+    const proposal = (
+      orgId: string,
+      over: { status: string; createdAt: Date; decidedAt: Date | null; expiresAt: Date },
+    ) =>
+      asTenant(h.appDb, orgId, async (tx) => {
+        const row = await tx.aiProposal.create({
+          data: {
+            organizationId: orgId,
+            actorUserId: user.id,
+            capability: 'planning',
+            action: 'tasks.create',
+            targetType: 'project',
+            targetId: randomUUID(),
+            payload: { tasks: [{ title: 'Secret plan', description: 'model output' }] },
+            payloadHash: 'a'.repeat(64),
+            resourceVersions: [],
+            ...over,
+          },
+          select: { id: true },
+        });
+        return row.id;
+      });
+    const read = (orgId: string, id: string) =>
+      asTenant(h.appDb, orgId, (tx) => tx.aiProposal.findFirstOrThrow({ where: { id } }));
+
+    const old = ago(40 * DAY);
+    const applied40 = await proposal(keep, {
+      status: 'applied',
+      createdAt: old,
+      decidedAt: ago(39 * DAY),
+      expiresAt: new Date(old.getTime() + 1_800_000),
+    });
+    const applied5 = await proposal(keep, {
+      status: 'applied',
+      createdAt: ago(5 * DAY),
+      decidedAt: ago(5 * DAY),
+      expiresAt: new Date(ago(5 * DAY).getTime() + 1_800_000),
+    });
+    const expired40 = await proposal(keep, {
+      status: 'pending',
+      createdAt: old,
+      decidedAt: null,
+      expiresAt: new Date(old.getTime() + 1_800_000),
+    });
+    const livePending = await proposal(zero, {
+      status: 'pending',
+      createdAt: ago(60_000),
+      decidedAt: null,
+      expiresAt: new Date(NOW.getTime() + 1_800_000),
+    });
+    const rejectedZero = await proposal(zero, {
+      status: 'rejected',
+      createdAt: ago(60_000),
+      decidedAt: ago(30_000),
+      expiresAt: new Date(NOW.getTime() + 1_800_000),
+    });
+
+    const r = await job().tick();
+    expect(r.failed).toBe(0);
+    expect(r.proposals).toBeGreaterThanOrEqual(3);
+
+    for (const [org, id] of [
+      [keep, applied40],
+      [keep, expired40],
+      [zero, rejectedZero],
+    ] as const) {
+      expect(await read(org, id)).toMatchObject({ payload: {}, payloadPurgedAt: NOW });
+    }
+    // The row stays as the audit trail.
+    expect(await read(keep, applied40)).toMatchObject({
+      status: 'applied',
+      action: 'tasks.create',
+      payloadHash: 'a'.repeat(64),
+    });
+    // Inside the retention, or still waiting for its decision: untouched.
+    expect(await read(keep, applied5)).toMatchObject({ payloadPurgedAt: null });
+    expect((await read(keep, applied5)).payload).toMatchObject({
+      tasks: [{ title: 'Secret plan' }],
+    });
+    expect(await read(zero, livePending)).toMatchObject({ payloadPurgedAt: null });
+
+    // Idempotent, and the worker can empty the payload but never read it.
+    expect((await job().tick()).proposals).toBe(0);
+    await expect(
+      asTenant(h.workerDb, keep, (tx) =>
+        tx.aiProposal.findMany({ where: { organizationId: keep }, select: { payload: true } }),
+      ),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it('the worker role can null content but never read it, and only plan_worker may run the discovery', async () => {

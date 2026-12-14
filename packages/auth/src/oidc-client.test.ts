@@ -71,9 +71,50 @@ describe('authorization request', () => {
     expect(new URL(req.url).searchParams.get('login_hint')).toBe('ana@example.test');
   });
 
+  it('can ask the identity provider to register a second factor (kc_action)', async () => {
+    const req = await client.createAuthorizationRequest({ action: 'CONFIGURE_TOTP' });
+    expect(new URL(req.url).searchParams.get('kc_action')).toBe('CONFIGURE_TOTP');
+    const plain = await client.createAuthorizationRequest();
+    expect(new URL(plain.url).searchParams.has('kc_action')).toBe(false);
+  });
+
   it('supports forcing a fresh login prompt', async () => {
     const req = await client.createAuthorizationRequest({ prompt: 'login' });
     expect(new URL(req.url).searchParams.get('prompt')).toBe('login');
+  });
+});
+
+describe('authorization request (Keycloak endpoints and locale)', () => {
+  const kcClient = async () => {
+    const kc = await createMiniIssuer();
+    kc.setDiscovery({ authorization_endpoint: `${kc.issuer}/protocol/openid-connect/auth` });
+    return { kc, client: createOidcClient({ issuer: kc.issuer, ...base }) };
+  };
+
+  it('passes the interface language as ui_locales', async () => {
+    const req = await client.createAuthorizationRequest({ uiLocales: 'ar' });
+    expect(new URL(req.url).searchParams.get('ui_locales')).toBe('ar');
+    const plain = await client.createAuthorizationRequest();
+    expect(new URL(plain.url).searchParams.has('ui_locales')).toBe(false);
+  });
+
+  it('opens the registration form with the same OIDC parameters', async () => {
+    const { kc, client: c } = await kcClient();
+    try {
+      const req = await c.createAuthorizationRequest({ flow: 'registration', uiLocales: 'en' });
+      const url = new URL(req.url);
+      expect(url.pathname).toBe('/protocol/openid-connect/registrations');
+      expect(url.searchParams.get('response_type')).toBe('code');
+      expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(url.searchParams.get('state')).toBe(req.state);
+    } finally {
+      await kc.close();
+    }
+  });
+
+  it('leaves a provider that is not Keycloak-shaped on its normal endpoint', async () => {
+    const req = await client.createAuthorizationRequest({ flow: 'registration' });
+    expect(new URL(req.url).pathname).toBe('/authorize');
   });
 });
 

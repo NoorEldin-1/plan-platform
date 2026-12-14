@@ -16,6 +16,8 @@ import {
   permissionForTransition,
   projectListQuery,
   transitionProject,
+  setProjectHealthOverride,
+  resetProjectHealthOverrideQuery,
   updateDeliverable,
   updateProject,
   type ProjectStatus,
@@ -261,5 +263,46 @@ describe('templates', () => {
       { name: 'm2', dueDate: '2027-03-31' },
     ]);
     expect(out.deliverables).toEqual([{ name: 'd', required: false }]);
+  });
+});
+
+describe('project health override', () => {
+  it('needs a known value, a reason and the version', () => {
+    expect(
+      setProjectHealthOverride.safeParse({
+        value: 'off_track',
+        reason: 'Client paused',
+        expectedVersion: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      setProjectHealthOverride.safeParse({ value: 'off_track', expectedVersion: 2 }).success,
+    ).toBe(false);
+    expect(
+      setProjectHealthOverride.safeParse({ value: 'off_track', reason: '   ', expectedVersion: 2 })
+        .success,
+    ).toBe(false);
+    expect(
+      setProjectHealthOverride.safeParse({ value: 'fine', reason: 'x', expectedVersion: 2 })
+        .success,
+    ).toBe(false);
+    expect(
+      setProjectHealthOverride.safeParse({
+        value: 'at_risk',
+        reason: 'x'.repeat(501),
+        expectedVersion: 2,
+      }).success,
+    ).toBe(false);
+    expect(
+      setProjectHealthOverride.safeParse({ value: 'at_risk', reason: 'x', expectedVersion: 0 })
+        .success,
+    ).toBe(false);
+  });
+
+  it('reset takes the version from the query string', () => {
+    expect(resetProjectHealthOverrideQuery.parse({ expectedVersion: '3' })).toEqual({
+      expectedVersion: 3,
+    });
+    expect(resetProjectHealthOverrideQuery.safeParse({}).success).toBe(false);
   });
 });

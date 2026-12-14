@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from '../shell/helpers';
+import { choose, pickDate } from '../ui-controls';
 
 /**
  * Task detail (task 2.2) against the REAL stack: Keycloak sign-in, web server actions, API with RLS and the
@@ -217,9 +219,9 @@ test.describe('Task detail with a real Keycloak session', () => {
     const { context, page } = await session(browser, OWNER);
     await open(page, taskB);
     await page.getByTestId('props-edit').click();
-    await page.getByTestId('edit-priority').selectOption('urgent');
-    await page.getByTestId('edit-start').fill('2026-12-15');
-    await page.getByTestId('edit-due').fill('2026-12-18');
+    await choose(page.getByTestId('edit-priority'), 'urgent');
+    await pickDate(page.getByTestId('edit-start'), '2026-12-15');
+    await pickDate(page.getByTestId('edit-due'), '2026-12-18');
     await page.getByTestId('edit-estimate').fill('90');
     await page.getByTestId('edit-tags').fill('Finance, budget, finance');
     await page.getByTestId(`edit-assignee-${membershipOf(MEMBER)}`).check();
@@ -242,7 +244,7 @@ test.describe('Task detail with a real Keycloak session', () => {
 
     // a due date before the start date is refused without leaving the form
     await page.getByTestId('props-edit').click();
-    await page.getByTestId('edit-due').fill('2026-12-01');
+    await pickDate(page.getByTestId('edit-due'), '2026-12-01');
     await page.getByTestId('props-save').click();
     await expect(page.getByTestId('props-error')).toBeVisible();
     expect(psql(`SELECT due_date FROM tasks WHERE id = ${q(taskB)}`)).toBe('2026-12-18');

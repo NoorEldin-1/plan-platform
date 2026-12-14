@@ -1,0 +1,25 @@
+# Edge mode overlay of docker-compose.prod.yml (task 4.10): PLAN behind an edge proxy that owns ports 80/443 and
+# terminates TLS on the host (e.g. OpenLiteSpeed on a shared server). Selected by PLAN_PROXY_MODE=edge in the
+# deployment env file; scripts/deploy/lib.sh then layers this file. See docs/deployment.md "Behind an edge proxy".
+#
+#   - nginx publishes ONLY loopback ports: plain HTTP for the edge (EDGE_PORT -> 8080) and Keycloak administration
+#     (KEYCLOAK_ADMIN_PORT -> 8081). Nothing listens on the host's 80/443.
+#   - The edge connects through Docker's port forwarding, so nginx sees the compose network gateway as the peer. The
+#     network gets a fixed subnet (PLAN_NETWORK_SUBNET) and nginx trusts X-Forwarded-For from that gateway only
+#     (EDGE_TRUSTED_PROXY), taking exactly one hop: the address the edge appended.
+#   - The edge sends HSTS; nginx sends none on the plain listener. Containers still reach the public names over https
+#     on nginx's internal 443 listener, so TLS_CERT_DIR (a certificate for the three names) is still required.
+services:
+  nginx:
+    ports: !override
+      - '127.0.0.1:${EDGE_PORT:-8090}:8080'
+      - '127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8081}:8081'
+    environment:
+      EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-172.30.0.1}
+
+networks:
+  plan:
+    ipam:
+      config:
+        - subnet: ${PLAN_NETWORK_SUBNET:-172.30.0.0/24}
+          gateway: ${EDGE_TRUSTED_PROXY:-172.30.0.1}

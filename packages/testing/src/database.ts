@@ -90,7 +90,7 @@ function connect(
 }
 
 /**
- * Starts a pgvector/pgvector:pg16 (PostgreSQL 16 + pgvector) Testcontainer, bootstraps plan_migrator/plan_app/plan_worker exactly
+ * Starts a pgvector/pgvector:0.8.7-pg16 (PostgreSQL 16 + pgvector) Testcontainer, bootstraps plan_migrator/plan_app/plan_worker exactly
  * like the dev bootstrap, and applies the real migrations. Set
  * TEST_DATABASE_URL (+ TEST_DATABASE_MIGRATION_URL) to reuse an existing,
  * migrated database and skip the container. Fixtures use unique names, so a
@@ -114,7 +114,7 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     );
   }
 
-  const container = await new PostgreSqlContainer('pgvector/pgvector:pg16')
+  const container = await new PostgreSqlContainer('pgvector/pgvector:0.8.7-pg16')
     .withDatabase(DB)
     .withUsername(SUPER.user)
     .withPassword(SUPER.password)

@@ -140,4 +140,28 @@ describe('Select', () => {
     await user.click(screen.getByRole('combobox'));
     expect(screen.getByText('Nothing')).toBeInTheDocument();
   });
+
+  it('exposes a test id on the trigger and each option value', async () => {
+    const { user } = setup(<Select options={options} aria-label="s" testId="status-select" />);
+    const trigger = screen.getByTestId('status-select');
+    expect(trigger).toBe(screen.getByRole('combobox'));
+    await user.click(trigger);
+    expect(screen.getByRole('option', { name: 'Done' })).toHaveAttribute('data-value', 'done');
+  });
+
+  it('type-ahead keeps a space inside the word being typed and exposes the value on the trigger', async () => {
+    const opts = [
+      { value: 'a', label: 'Send a notification' },
+      { value: 'b', label: 'Send an email' },
+      { value: 'c', label: 'Create task' },
+    ];
+    const onChange = vi.fn();
+    const { user } = setup(<Select options={opts} aria-label="s" onChange={onChange} />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('Send a ');
+    expect(onChange).toHaveBeenLastCalledWith('a');
+    expect(trigger).toHaveAttribute('data-value', 'a');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
 });

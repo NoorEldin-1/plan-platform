@@ -3,17 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Field,
-  Input,
-  Modal,
-  Select,
-  Textarea,
-  useConfirm,
-} from '@plan/ui';
+import { Badge, Button, EmptyState, Field, Input, Modal, Textarea, useConfirm } from '@plan/ui';
 import {
   cancelJobAction,
   getJobAction,
@@ -30,6 +20,7 @@ import {
 import { JOB_TONE } from '../../lib/studio-calendar';
 import { FormModal } from '../organization/form-modal';
 import { usePublishingActions } from './use-publishing-actions';
+import { Select } from '../controls';
 
 export type QueueFilter = 'all' | 'attention' | (typeof JOB_STATUSES)[number];
 

@@ -29,6 +29,8 @@ vi.mock('../../app/(shell)/studio/publishing-actions', () => ({
   getJobAction: vi.fn(async () => ({ ok: true, data: { events: [] } })),
 }));
 
+vi.mock('../../app/(shell)/studio/inbox/actions', () => ({ updateInboxItemAction: vi.fn() }));
+
 import {
   cancelJobAction,
   createScheduleAction,
@@ -38,6 +40,7 @@ import {
   resolveJobAction,
   retryJobAction,
 } from '../../app/(shell)/studio/publishing-actions';
+import { fakeInstances } from '../../test/echarts-fake';
 import { StudioAnalyticsView } from './studio-analytics-view';
 import { StudioCalendarView } from './studio-calendar-view';
 import { StudioInboxView } from './studio-inbox-view';
@@ -589,6 +592,61 @@ const analyticsProps = {
 };
 
 describe('analytics', () => {
+  it('draws published and failed per group with ECharts, with a donut for the share', async () => {
+    const row = (key: string, label: string, published: number, failed: number) => ({
+      key,
+      label,
+      published,
+      failed,
+      metricsLinkPending: 0,
+      lastPublishedAt: null,
+      metrics: {},
+    });
+    wrap(
+      ['social.read'],
+      <StudioAnalyticsView
+        {...analyticsProps}
+        result={{
+          groupBy: 'platform',
+          total: 7,
+          items: [
+            row('x', 'x', 5, 1),
+            row('instagram', 'instagram', 4, 0),
+            row('tiktok', 'tiktok', 3, 0),
+            row('youtube', 'youtube', 2, 0),
+            row('linkedin', 'linkedin', 1, 0),
+            row('pinterest', 'pinterest', 1, 0),
+            row('threads', 'threads', 0, 2),
+          ],
+        }}
+      />,
+    );
+    await waitFor(() => expect(fakeInstances).toHaveLength(2));
+    const bar = fakeInstances[0]!.options[0] as { series: { name: string; data: number[] }[] };
+    expect(bar.series.map((s) => s.name)).toEqual(['Published', 'Failed']);
+    expect(bar.series[0]!.data).toEqual([5, 4, 3, 2, 1, 1, 0]);
+    // six groups with posts: the largest four and the rest together, at most five parts
+    const donut = fakeInstances[1]!.options[0] as { series: { data: { name: string }[] }[] };
+    expect(donut.series[0]!.data.map((d) => d.name)).toEqual([
+      'x',
+      'instagram',
+      'tiktok',
+      'youtube',
+      'Other',
+    ]);
+  });
+
+  it('draws no chart when nothing was published or failed', () => {
+    wrap(
+      ['social.read'],
+      <StudioAnalyticsView
+        {...analyticsProps}
+        result={{ groupBy: 'platform', total: 0, items: [] }}
+      />,
+    );
+    expect(screen.queryByTestId('analytics-chart')).toBeNull();
+  });
+
   it('shows the capability state of an account row and flags a pending metrics link', () => {
     wrap(
       ['social.read'],

@@ -6,6 +6,8 @@ export * from './avatar';
 export * from './progress';
 export * from './field';
 export * from './select';
+export * from './date-picker';
+export * from './combobox';
 export * from './toggles';
 export * from './segmented';
 export * from './tabs';

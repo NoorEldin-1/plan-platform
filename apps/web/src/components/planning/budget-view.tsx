@@ -14,6 +14,7 @@ import type { Budget, BudgetLine, BudgetStatus } from '../../lib/api/planning';
 import { useFormat } from '../../lib/use-format';
 import { formatMoneyExact, isAmount, utilizationPercent } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
+import { DatePicker, Select } from '../controls';
 
 const STATUS_TONE: Record<BudgetStatus, 'green' | 'amber' | 'red'> = {
   ok: 'green',
@@ -228,20 +229,15 @@ export function BudgetView({
               <h2 className="h3">{t('budget.lines')}</h2>
               <label className="row gap-sm">
                 <span className="muted">{t('budget.threshold')}</span>
-                <select
-                  className="select pj-mini"
+                <Select
+                  className="pj-xs"
                   value={thresholdValue}
                   disabled={!canEdit || busy}
-                  onChange={(e) => void setThreshold(e.target.value)}
-                  data-testid="threshold"
+                  onChange={(v) => void setThreshold(v)}
+                  testId="threshold"
                   aria-label={t('budget.threshold')}
-                >
-                  {THRESHOLDS.map((v) => (
-                    <option key={v} value={v}>
-                      {f.pct(Number(v))}
-                    </option>
-                  ))}
-                </select>
+                  options={THRESHOLDS.map((v) => ({ value: v, label: f.pct(Number(v)) }))}
+                />
               </label>
             </div>
             {budget.lines.length ? (
@@ -417,7 +413,7 @@ export function BudgetView({
           </Field>
           <div className="form-grid">
             <Field label={t('budget.fields.date')}>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DatePicker value={date} onChange={setDate} clearable={false} />
             </Field>
             <Field label={t('budget.fields.note')}>
               <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />

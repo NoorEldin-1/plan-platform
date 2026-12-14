@@ -1,5 +1,6 @@
 import { ProviderError } from '../types.js';
 import type {
+  CompetitorSnapshot,
   InboxEvent,
   MetricPoint,
   Page,
@@ -252,5 +253,31 @@ export class YouTubeAdapter extends GoogleAdapter {
     );
     const next = str(r.json?.nextPageToken);
     return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Public statistics of another channel by handle. A channel that hides its subscriber count reports no followers. */
+  async fetchCompetitor(accessToken: string, handle: string): Promise<CompetitorSnapshot> {
+    const name = handle.replace(/[^A-Za-z0-9._-]/g, '');
+    const r = await this.api(
+      `${API}/channels?${new URLSearchParams({ part: 'snippet,statistics', forHandle: `@${name}` })}`,
+      { headers: this.bearer(accessToken) },
+    );
+    const c = r.json?.items?.[0];
+    const id = str(c?.id);
+    if (!id) throw new ProviderError('invalid', 'The channel was not found');
+    const stats = c.statistics ?? {};
+    const num = (v: unknown): number | null => {
+      const n = Number(v);
+      return v !== undefined && Number.isFinite(n) ? n : null;
+    };
+    return {
+      providerProfileId: id,
+      displayName: str(c.snippet?.title) ?? name,
+      followers: stats.hiddenSubscriberCount ? null : num(stats.subscriberCount),
+      mediaCount: num(stats.videoCount),
+      avgLikes: null,
+      avgComments: null,
+      sampledPosts: 0,
+    };
   }
 }

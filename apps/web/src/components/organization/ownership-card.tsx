@@ -3,12 +3,13 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { OWNERSHIP_CONFIRM_WORD } from '@plan/validation';
-import { Avatar, Button, Card, Field, Icon, Input, Modal, Select } from '@plan/ui';
+import { Avatar, Button, Card, Field, Icon, Input, Modal } from '@plan/ui';
 import { transferOwnershipAction } from '../../app/(shell)/organization/actions';
 import type { Member, Role } from '../../lib/api/org';
 import { useSession, usePermissions } from '../../lib/session-context';
 import { roleLabel } from './labels';
 import { useOrgActions } from './use-org-actions';
+import { Select } from '../controls';
 
 export function OwnershipCard({
   candidates,

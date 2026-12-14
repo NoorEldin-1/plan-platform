@@ -74,6 +74,8 @@ Where each default role can be granted (`grantableScopes`): Owner - organization
 | `timesheet.export` | Y | - | - | - | - | - | - | - | - | - |
 | `workload.read` | Y | Y | Y | Y | Y | - | - | - | - | - |
 | `workload.manage` | Y | - | Y | Y | - | - | - | - | - | - |
+| `daily_report.submit` | Y | - | Y | Y | Y | Y | Y | Y | Y | - |
+| `daily_report.read` | Y | - | Y | Y | Y | - | Y | - | - | - |
 | `report.read` | Y | Y | Y | Y | - | - | Y | - | - | - |
 | `report.export` | Y | Y | - | - | - | - | - | - | - | - |
 | `goal.read` | Y | Y | Y | - | - | - | - | - | - | - |
@@ -88,6 +90,8 @@ Where each default role can be granted (`grantableScopes`): Owner - organization
 | `ai.use` | Y | Y | Y | Y | Y | Y | Y | Y | - | - |
 | `ai.manage_policy` | Y | - | - | - | - | - | - | - | - | - |
 | `settings.manage` | Y | - | - | - | - | - | - | - | - | - |
+| `support_access.manage` | Y | - | - | - | - | - | - | - | - | - |
+| `legal_hold.manage` | Y | - | - | - | - | - | - | - | - | - |
 <!-- rbac-matrix:end -->
 
 ## Rules

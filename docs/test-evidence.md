@@ -20,10 +20,10 @@ For each row, record the GitHub Actions run id of the commit that is released, t
 - Monitoring assets (promtool, amtool, dashboards): run id TODO.
 - OpenAPI and ERD drift checks: run id TODO.
 - Documentation checks: run id TODO.
-- TODO(4.8a): security test results. TODO(4.8b): penetration test report summary.
-- TODO(4.9): performance results (k6) and thresholds.
-- TODO(4.10): production build and smoke test.
-- TODO(4.11): restore drill result.
+- Security: CI jobs `security-audit` (dependency audit, licenses, secret scan, image scan) and `security` (cross-tenant penetration suite, results uploaded as the `security-results` artifact).
+- Performance: k6 results and thresholds in `performance.md` (workflow `perf.yml`, GitHub-hosted runners).
+- Production build and smoke test: CI job `prod-like` (production images, prod compose behind nginx with TLS, smoke tests, E2E subset, upgrade and rollback).
+- Restore drill: CI job `recovery` (`tests/recovery/drill.mjs` and `upgrade-drill.mjs`).
 
 ## Phase acceptance
 

@@ -3,6 +3,7 @@ import {
   CLIENT_IP_HEADER,
   ClientIpResolver,
   PROXY_SECRET_HEADER,
+  rateLimitAddress,
   loadClientIpResolver,
 } from './client-ip.js';
 
@@ -106,5 +107,24 @@ describe('ClientIpResolver', () => {
     ).toBe(true);
     expect(loadClientIpResolver({}).isInternal(req({ [PROXY_SECRET_HEADER]: SECRET }))).toBe(false);
     expect(() => loadClientIpResolver({ INTERNAL_PROXY_SECRET: 'tiny' })).toThrow();
+  });
+});
+
+describe('rateLimitAddress (IPv6 bucketed by /64)', () => {
+  it('keeps IPv4 and groups every IPv6 address of one /64 together', () => {
+    expect(rateLimitAddress('203.0.113.7')).toBe('203.0.113.7');
+    expect(rateLimitAddress('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitAddress('2001:0DB8:0001:0002:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitAddress('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+    expect(rateLimitAddress('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(rateLimitAddress('::1')).toBe('0:0:0:0::/64');
+    expect(rateLimitAddress('unknown')).toBe('unknown');
+  });
+
+  it('rateKey applies it to the resolved address', () => {
+    const resolver = new ClientIpResolver();
+    expect(resolver.rateKey({ socket: { remoteAddress: '2001:db8:1:2:3:4:5:6' } })).toBe(
+      '2001:db8:1:2::/64',
+    );
   });
 });

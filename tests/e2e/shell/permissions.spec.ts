@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from './helpers';
 
 const navLabels = (page: import('@playwright/test').Page) =>
@@ -78,7 +79,7 @@ test.describe('Permission-aware navigation and route guards', () => {
     await seedPrefs(context, baseURL!, { role: 'employee' });
     await page.goto('/dashboard');
     await ready(page);
-    await expect(page.getByTestId('kpi-open')).toBeVisible();
+    await expect(page.getByTestId('kpi-dueToday')).toBeVisible();
     await expect(page.getByTestId('kpi-approvals')).toHaveCount(0);
     await seedPrefs(context, baseURL!, { role: 'manager' });
     await page.reload();

@@ -54,18 +54,27 @@ Integration state and the social capability matrix are shown in `/admin/integrat
 - `ai.external_providers` must be on, and the AI policy must allow it, before any hosted provider is used.
 - Screens: `/admin/settings` (needs `settings.manage` or `ai.manage_policy`) has organization settings (support email, digest hour, guest invitations; the digest hour and guest switch are saved but not enforced yet), one switch per feature flag with a confirmation step and a reset to the platform default, and the AI policy form with a month-to-date usage line. Changing flags needs `settings.manage`. `/admin/integrations` (needs `integration.manage`) is described under "Integrations".
 
+## Legal holds
+
+An administrator with the `legal_hold.manage` permission (Owner by default) opens **Admin > Legal holds** to freeze one project or one person's data. While a hold is active:
+
+- the project cannot have its tasks, comments, members, phases, milestones or deliverables deleted, and the person's membership and comments cannot be removed or deleted (the API answers 409 `LEGAL_HOLD_ACTIVE`);
+- the worker's retention purge skips the held person's stored AI prompts and outputs.
+
+Releasing a hold needs a reason and lifts the block; the hold stays in the list as history. Placing and releasing are recorded in the audit log (`legal_hold.place`, `legal_hold.release`). A legal hold overrides the retention settings. Archiving a project is not a deletion and is not blocked.
+
 ## Automation
 - Needs the `automation` flag and the permissions `automation.read`, `automation.manage`, `automation.replay` (Owner by default) and `integration.manage` for outbound destinations.
 - Triggers: domain events, schedules (5-field cron, UTC, at least 5 minutes apart), one-time times and signed inbound webhooks. Actions include notifications, task changes and signed outbound HTTP to approved destinations. Rules and their limits: `workflows.md`.
 - Every run is recorded with its steps; failed runs can be replayed. Runs are idempotent per trigger event.
 - Production needs `AUTOMATION_SECRET_KEYS`; see `integrations.md` for the settings.
-- TODO(4.2): the rule builder screens.
+- Screens: `/automation` lists rules with their last runs, `/automation/{id}` is the builder (trigger, conditions, actions, then publish a version) and `/automation/{id}/runs` shows each run with its steps and a replay button. Failed runs across rules are in `/automation/failed`.
 
 ## AI policy
 - Owners (permission `ai.manage_policy`) set allowed providers and models, whether hosted providers are allowed, the default model, monthly token and cost budgets, retention of prompts and outputs (default 30 days, 0 = never stored) and redaction patterns.
 - The budget is a soft cap: estimates can undercount non-Latin text.
 - Every request and refusal is in the audit log (`ai.request`, `ai.denied`) without prompt text. `GET /api/v1/ai/usage` shows usage and month-to-date spend.
-- TODO(4.4): AI feature screens and per-feature controls.
+- Screens: `/ai` is the assistant (plan a project, decompose a task, identify risks, summarize, draft content, workload suggestions, report questions, knowledge search). Changes it proposes (tasks, risks, content drafts) are shown as proposals the user applies or rejects; nothing is written without that step, and the apply re-checks the user's permissions and the current version of the target. The policy is edited in `/admin/settings` (AI policy card, `ai.manage_policy`); the `ai` feature flag turns the whole area on or off.
 
 ## Monitoring and alerts
 - API and worker expose `/metrics` protected by `METRICS_TOKEN`; keep it off public routes. Traces go to an OTLP endpoint when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs are JSON with correlation ids and redaction.
@@ -75,7 +84,7 @@ Integration state and the social capability matrix are shown in `/admin/integrat
 Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. There is no dedicated support access screen yet; see `known-limitations.md`.
 
 ## Backup and restore
-TODO(4.11): procedures and drill results. Runbook: `runbook.md`.
+Procedures, what a backup set contains, restore order and verification: `infrastructure/backup/README.md`. The deploy script takes a pre-deploy backup automatically. The CI `recovery` job runs the full restore drill (`tests/recovery/drill.mjs`) and the upgrade drill (`tests/recovery/upgrade-drill.mjs`) on every change that touches them. Proposed targets: RPO 24 h, RTO 2 h (owner decision R8). Runbook: `runbook.md`.
 
 ## Security
-See `security.md` (TODO(4.8a), TODO(4.8b)).
+See `security.md`. Supply-chain and secret checks run in the CI job `security-audit`; the cross-tenant penetration suite (`tests/security/`, CI job `security`) probes every API operation, every tenant table under RLS, realtime and worker jobs against a second organization.

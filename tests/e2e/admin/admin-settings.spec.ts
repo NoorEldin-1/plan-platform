@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 
@@ -141,13 +142,15 @@ test('a user with only integration.manage reaches the integrations page through 
   }
 });
 
-test('toggling a feature flag asks to confirm and changes the sidebar', async ({ browser }) => {
+test('toggling a feature flag asks to confirm and hides or restores the AI sidebar entry', async ({
+  browser,
+}) => {
   const { context, page } = await session(browser);
   try {
     await page.goto('/admin/settings');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(1);
 
     await page.locator('[data-flag="ai"] label.x-switch').click();
     const dialog = page.getByRole('dialog');
@@ -164,7 +167,7 @@ test('toggling a feature flag asks to confirm and changes the sidebar', async ({
       .getByRole('button', { name: /Reset to default/ })
       .click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(1);
   } finally {
     await context.close();
   }
@@ -213,6 +216,9 @@ test('organization settings validate and save', async ({ browser }) => {
     await page.goto('/admin/settings');
     await ready(page);
     const card = page.getByTestId('org-settings');
+    // Both company settings are enforced now: the old "saved for later" disclaimer is gone.
+    await expect(card.getByLabel(/Daily summary hour/)).toBeVisible();
+    await expect(card.getByText(/Saved for later/)).toHaveCount(0);
     await card.getByLabel('Support email').fill('not-an-email');
     await card.getByRole('button', { name: 'Save settings' }).click();
     await expect(card.getByText('Enter a valid email address.')).toBeVisible();

@@ -1,6 +1,8 @@
 import { asBlob } from './common.js';
 import { ProviderError } from '../types.js';
 import type {
+  CompetitorSnapshot,
+  InboxEvent,
   MediaRef,
   MetricPoint,
   Page,
@@ -215,5 +217,64 @@ export class XAdapter extends RealAdapter {
           items.push({ providerPostId: t.id, metric, value, collectedAt: at });
     const next = str(r.json?.meta?.next_token);
     return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Posts that mention the account. Direct messages need the `dm.read` scope and are not offered. */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const me = await this.api(`${API}/users/me`, { headers: this.bearer(accessToken) });
+    const uid = str(me.json?.data?.id);
+    if (!uid) throw new ProviderError('invalid', 'The provider identity could not be read');
+    const q = new URLSearchParams({
+      'tweet.fields': 'created_at,author_id',
+      expansions: 'author_id',
+      'user.fields': 'username',
+      max_results: '25',
+      ...(cursor ? { pagination_token: cursor } : {}),
+    });
+    const r = await this.api(`${API}/users/${uid}/mentions?${q}`, {
+      headers: this.bearer(accessToken),
+    });
+    const handles = new Map<string, string>(
+      (r.json?.includes?.users ?? []).map((u: { id: string; username: string }) => [
+        u.id,
+        `@${u.username}`,
+      ]),
+    );
+    const items: InboxEvent[] = [];
+    for (const t of r.json?.data ?? []) {
+      const id = str(t.id);
+      if (!id) continue;
+      items.push({
+        id,
+        kind: 'mention',
+        from: handles.get(String(t.author_id)) ?? 'unknown',
+        text: str(t.text) ?? '',
+        at: str(t.created_at) ?? new Date().toISOString(),
+      });
+    }
+    const next = str(r.json?.meta?.next_token);
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Public figures of another account from the user lookup (`public_metrics`). Per-post counts are not read. */
+  async fetchCompetitor(accessToken: string, handle: string): Promise<CompetitorSnapshot> {
+    const name = handle.replace(/[^A-Za-z0-9_]/g, '');
+    const r = await this.api(
+      `${API}/users/by/username/${encodeURIComponent(name)}?user.fields=public_metrics,name`,
+      { headers: this.bearer(accessToken) },
+    );
+    const u = r.json?.data;
+    const id = str(u?.id);
+    if (!id) throw new ProviderError('invalid', 'The account was not found');
+    const m = u.public_metrics ?? {};
+    return {
+      providerProfileId: id,
+      displayName: str(u.name) ?? name,
+      followers: typeof m.followers_count === 'number' ? m.followers_count : null,
+      mediaCount: typeof m.tweet_count === 'number' ? m.tweet_count : null,
+      avgLikes: null,
+      avgComments: null,
+      sampledPosts: 0,
+    };
   }
 }

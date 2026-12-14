@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickValue } from '../../test/controls';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -18,6 +19,15 @@ import type {
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock('../../app/(shell)/tasks/actions', () => ({
+  createTaskAction: vi.fn(),
+  bulkUpdateTasksAction: vi.fn(),
+}));
+vi.mock('../../app/(shell)/projects/[id]/template-actions', () => ({
+  listTaskTemplatesAction: vi.fn(async () => ({ ok: true, data: [] })),
+  createTaskFromTemplateAction: vi.fn(),
+}));
+
 vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
   moveTaskAction: vi.fn(async () => ({ ok: true, data: { item: { version: 9 } } })),
   setStoryPointsAction: vi.fn(async () => ({ ok: true, data: { storyPoints: 5, version: 3 } })),
@@ -38,9 +48,11 @@ vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
 }));
 
 import * as actions from '../../app/(shell)/projects/[id]/planning-actions';
+import { bulkUpdateTasksAction, createTaskAction } from '../../app/(shell)/tasks/actions';
 import { BacklogView } from './backlog-view';
 import { BudgetView } from './budget-view';
 import { ChangeRequests } from './change-requests';
+import { fakeInstances } from '../../test/echarts-fake';
 import { SprintsView } from './sprints-view';
 
 function ui(node: ReactNode, locale: 'en' | 'ar' = 'en') {
@@ -94,6 +106,85 @@ const backlog = (items: PlanningTask[], over: Partial<Backlog> = {}): Backlog =>
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('BacklogView bulk edit', () => {
+  it('selects backlog tasks and sends one bulk request with their versions', async () => {
+    const user = userEvent.setup();
+    vi.mocked(bulkUpdateTasksAction).mockResolvedValue({
+      ok: true,
+      data: { succeeded: 2, failed: 0, results: [] },
+    });
+    ui(
+      <BacklogView
+        projectId="p1"
+        backlog={backlog([task('a'), task('b')])}
+        sprints={[]}
+        canBulk
+        members={[{ membershipId: 'm1', displayName: 'Omar' }]}
+      />,
+    );
+    expect(screen.queryByTestId('bulk-bar')).toBeNull();
+    for (const box of screen.getAllByTestId('select-row')) await user.click(box);
+    expect(screen.getByTestId('bulk-bar')).toHaveTextContent('2 selected');
+    await user.click(screen.getByTestId('bulk-priority'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Urgent' }));
+    await waitFor(() => expect(bulkUpdateTasksAction).toHaveBeenCalled());
+    const body = vi.mocked(bulkUpdateTasksAction).mock.calls[0]![1];
+    expect(body.changes).toEqual({ priority: 'urgent' });
+    expect(body.items.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+
+  it('shows no checkboxes without the permission', () => {
+    ui(<BacklogView projectId="p1" backlog={backlog([task('a')])} sprints={[]} />);
+    expect(screen.queryAllByTestId('select-row')).toHaveLength(0);
+  });
+});
+
+describe('BacklogView task creation', () => {
+  const items = [task('a')];
+  it('creates a backlog task from the header button', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createTaskAction).mockResolvedValue({ ok: true, data: { code: 'WEB-9' } } as never);
+    ui(<BacklogView projectId="p1" backlog={backlog(items)} sprints={[]} canCreate />);
+    await user.click(screen.getByTestId('new-task'));
+    await user.type(screen.getByTestId('new-task-title'), 'Plan launch');
+    await user.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() =>
+      expect(createTaskAction).toHaveBeenCalledWith('p1', {
+        title: 'Plan launch',
+        status: 'backlog',
+        priority: 'normal',
+      }),
+    );
+  });
+
+  it('says there are no tasks yet only when no sprint holds any either', () => {
+    const { unmount } = ui(
+      <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,
+    );
+    expect(screen.getByText('No tasks yet')).toBeTruthy();
+    unmount();
+    ui(
+      <BacklogView
+        projectId="p1"
+        backlog={backlog([])}
+        sprints={[sprint('s1', { taskCount: 2 })]}
+        canCreate
+      />,
+    );
+    expect(screen.getByText('Backlog is clear')).toBeTruthy();
+  });
+
+  it('offers the create button in the empty state, and hides it without permission', () => {
+    const { unmount } = ui(
+      <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,
+    );
+    expect(screen.getAllByTestId('new-task')).toHaveLength(2);
+    unmount();
+    ui(<BacklogView projectId="p1" backlog={backlog([])} sprints={[]} />);
+    expect(screen.queryByTestId('new-task')).toBeNull();
+  });
+});
 
 describe('BacklogView', () => {
   const items = [task('a'), task('b'), task('c')];
@@ -181,7 +272,7 @@ describe('BacklogView', () => {
   it('adds a task to the end of a sprint and saves story points', async () => {
     const s = sprint('s1', { tasks: [task('x'), task('y')] });
     ui(<BacklogView projectId="p1" backlog={backlog(items)} sprints={[s]} />);
-    await userEvent.selectOptions(screen.getAllByTestId('add-to-sprint')[0]!, 's1');
+    await pickValue(screen.getAllByTestId('add-to-sprint')[0]!, 's1');
     await waitFor(() =>
       expect(actions.moveTaskAction).toHaveBeenCalledWith('p1', {
         taskId: 'a',
@@ -249,6 +340,23 @@ describe('SprintsView close flow', () => {
   it('cannot start another sprint while one is active', () => {
     ui(<SprintsView projectId="p1" sprints={[active, next]} canPlan today="2026-12-14" />);
     expect(screen.getByTestId('start-sprint')).toBeDisabled();
+  });
+});
+
+describe('SprintsView velocity', () => {
+  it('draws completed against planned points per sprint with ECharts and a data table', async () => {
+    const closed = sprint('c', {
+      status: 'closed',
+      points: { planned: 13, completed: 8 },
+    });
+    ui(<SprintsView projectId="p1" sprints={[closed]} canPlan={false} today="2026-12-14" />);
+    await waitFor(() => expect(fakeInstances).toHaveLength(1));
+    const option = fakeInstances[0]!.options[0] as { series: { name: string; data: number[] }[] };
+    expect(option.series.map((s) => [s.name, s.data])).toEqual([
+      ['Completed points', [8]],
+      ['Planned points', [13]],
+    ]);
+    expect(screen.getByRole('img', { name: /Velocity/ })).toBeInTheDocument();
   });
 });
 

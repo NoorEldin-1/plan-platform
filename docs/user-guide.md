@@ -76,10 +76,11 @@ Reports (`/reports`) can be exported asynchronously and scheduled by e-mail. The
 Clients see only what has been shared with them explicitly, and approve work from there.
 
 ## Automation
-If your organization turned it on and your role allows it, `/automation` shows rules and their runs. TODO(4.2): how to build a rule in the builder.
+If your organization turned it on and your role allows it, `/automation` shows rules and their runs. Open a rule to edit it: pick a trigger (an event, a schedule, a date or an inbound webhook), add conditions and actions, then publish. Each run is listed under the rule with its steps; a failed run can be replayed.
 
 ## AI assistant
-TODO(4.4): AI features and how your organization's AI policy limits them.
+## AI assistant
+If your organization turned AI on, `/ai` can plan a project, break a task into subtasks, list risks, summarize notes, draft content, suggest workload changes, answer report questions and search your knowledge. Anything it would create is shown as a proposal first: you apply or reject it. Your organization's AI policy decides which providers are used, the monthly budget and how long prompts are kept.
 
 ## Roles
 Your role determines what you can see and do; see `rbac-matrix.md`. If a page shows "no access", ask an organization owner for the needed role. A feature that your organization turned off is hidden from the menu.

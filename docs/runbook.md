@@ -19,7 +19,7 @@ The rules live in `infrastructure/monitoring/prometheus/rules/plan.rules.yml`.
 - PlanPublishingJobsStalled: scheduled publishing is stuck. Check provider status and token health; do not resend manually before the job state is reconciled.
 - PlanMetricsSamplingFailing: the metrics sampler cannot read the database. Check database connectivity and the runtime role.
 - PlanSocialTokenFailures: provider tokens are failing. Reconnect the affected accounts in Studio.
-- PlanBackupTooOld and PlanBackupNeverRan: the backup job did not report. TODO(4.11): backup job runbook.
+- PlanBackupTooOld and PlanBackupNeverRan: the backup job did not report. Check the backup container logs, the destination credentials and the free space, then run the job once by hand; procedure in `infrastructure/backup/README.md`.
 
 ## Common situations
 
@@ -31,15 +31,15 @@ The rules live in `infrastructure/monitoring/prometheus/rules/plan.rules.yml`.
 
 ## Backup, restore and recovery order
 
-TODO(4.11): backup contents, schedule, restore drill, verification queries.
+Contents, schedule, restore order and verification: `infrastructure/backup/README.md`. Always restore into a scratch environment first with `restore.sh --verify-only`.
 
 The order that applies already: restore identity (Keycloak realm and database), then PostgreSQL, then object storage, then start the API, then the worker, then web. Run the migration step before starting the application. Re-enable alerts and run the smoke test.
 
 ## Rollback
 
 - Application only: redeploy the previous images. Safe while no irreversible migration has run.
-- With a schema change: follow the migration notes of the release. TODO(4.10): scripted rollback and the list of irreversible migrations.
+- With a schema change: follow the migration notes of the release. `scripts/deploy/rollback.sh [<tag>]` puts the previous images back and re-runs the smoke tests; it never touches the schema. A release with an irreversible (contract) migration says so in its notes and is recovered from the pre-deploy backup instead (`deployment.md`).
 
 ## Security incidents
 
-TODO(4.8a): incident response, key and secret rotation, session revocation.
+Incident response: contain first (suspend the member, revoke the grant or turn the feature flag off), then read the audit log. Key rotation for tokens and automation secrets: `security.md` (Token encryption key rotation). Sessions: suspending a member or removing them ends their access on the next request; for a global revocation rotate the session secret in the identity provider.

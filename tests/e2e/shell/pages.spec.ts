@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { cookieValue, ready, seedPrefs } from './helpers';
 
 test.describe('Dashboard', () => {
@@ -140,14 +141,13 @@ test.describe('Not found, placeholder, error states', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('known but unbuilt routes show a coming-soon state inside the shell', async ({ page }) => {
-    await page.goto('/ai');
+  test('former placeholder routes render their real page inside the shell', async ({ page }) => {
+    // Every route of the app map is built now; /search was the last placeholder.
+    await page.goto('/search');
     await ready(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
-    await expect(page.getByRole('link', { name: 'PLAN AI', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Search');
+    await expect(page.getByText('Coming soon')).toHaveCount(0);
+    await expect(page.locator('nav.sidebar')).toBeVisible();
   });
 
   test('sidebar navigation moves between pages and highlights the active item', async ({

@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from '../shell/helpers';
 import { settledAxe } from '../journey-helpers';
+import { choose, pickDate } from '../ui-controls';
 
 /**
  * Projects (task 2.1) against the REAL stack: Keycloak sign-in, web server actions, the API with RLS and the
@@ -83,8 +85,8 @@ const confirmDialog = (page: Page, name: string) =>
 async function fillDetails(page: Page, title: string, projectCode: string) {
   await page.getByLabel(/Project name/).fill(title);
   await page.getByLabel(/Project code/).fill(projectCode);
-  await page.getByLabel(/Start date/).fill('2026-12-14');
-  await page.getByLabel(/Target date/).fill('2027-03-31');
+  await pickDate(page.getByLabel(/Start date/), '2026-12-14');
+  await pickDate(page.getByLabel(/Target date/), '2027-03-31');
 }
 
 test.beforeAll(() => {
@@ -137,7 +139,7 @@ test.describe('Projects list (real API)', () => {
     await expect(page.getByTestId('project-row')).toHaveCount(2);
     await expect(page.getByText(`Legacy migration ${MARK}`)).toHaveCount(0);
 
-    await page.getByLabel('Status', { exact: true }).selectOption('all');
+    await choose(page.getByLabel('Status', { exact: true }), 'all');
     await expect(page).toHaveURL(/status=all/);
     await expect(page.getByTestId('project-row')).toHaveCount(3);
     await expect(page.getByText('Read-only').first()).toBeVisible();
@@ -164,7 +166,7 @@ test.describe('Projects list (real API)', () => {
     await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
     expect(psql(`SELECT status FROM projects WHERE code = ${q(code('S'))}`)).toBe('archived');
 
-    await page.getByLabel('Status', { exact: true }).selectOption('archived');
+    await choose(page.getByLabel('Status', { exact: true }), 'archived');
     await expect(page.getByTestId('project-row')).toHaveCount(2);
     await page.getByRole('button', { name: `Actions: ${title}` }).click();
     await page.getByRole('menuitem', { name: 'Restore' }).click();
@@ -174,7 +176,7 @@ test.describe('Projects list (real API)', () => {
     );
     await confirmDialog(page, 'Restore').click();
     expect((await restored).ok()).toBe(true);
-    await page.getByLabel('Status', { exact: true }).selectOption('');
+    await choose(page.getByLabel('Status', { exact: true }), '');
     await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
     expect(psql(`SELECT status FROM projects WHERE code = ${q(code('S'))}`)).toBe('active');
     await context.close();

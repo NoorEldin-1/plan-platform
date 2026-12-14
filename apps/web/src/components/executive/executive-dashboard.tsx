@@ -18,6 +18,7 @@ import {
   ratioValue,
   splitMinutes,
 } from './executive-logic';
+import { DatePicker, Select } from '../controls';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -492,7 +493,7 @@ function ProjectLine({
   );
 }
 
-/** The filter bar: a plain GET form (works without JavaScript, keeps every filter in the URL). */
+/** The filter bar: a GET form that keeps every filter in the URL (the controls post their values as hidden inputs). */
 export async function FilterBar({
   filters,
   today,
@@ -501,7 +502,10 @@ export async function FilterBar({
   generatedAt,
   timeZone,
   locale,
+  basePath = '/executive',
 }: {
+  /** The route that renders this bar: the form, Reset and the presets all target it (it is also the home route). */
+  basePath?: string;
   filters: ExecutiveFilters;
   today: string;
   departments: { id: string; name: string }[];
@@ -515,45 +519,51 @@ export async function FilterBar({
   const presets = [7, 30, 90].map((days) => ({ days, ...presetRange(today, days) }));
   return (
     <div className="ex-filters" data-testid="filters">
-      <form method="get" className="ex-form" aria-label={t('filters.label')}>
-        <label>
-          <span>{t('filters.from')}</span>
-          <input type="date" name="from" defaultValue={filters.from ?? ''} />
-        </label>
-        <label>
-          <span>{t('filters.to')}</span>
-          <input type="date" name="to" defaultValue={filters.to ?? ''} />
-        </label>
-        {departments.length ? (
-          <label>
-            <span>{t('filters.department')}</span>
-            <select name="departmentId" defaultValue={filters.departmentId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+      <form method="get" action={basePath} className="ex-form" aria-label={t('filters.label')}>
+        <div className="field ex-field">
+          <label className="label" htmlFor="ex-from">
+            {t('filters.from')}
           </label>
+          <DatePicker id="ex-from" name="from" defaultValue={filters.from ?? ''} />
+        </div>
+        <div className="field ex-field">
+          <label className="label" htmlFor="ex-to">
+            {t('filters.to')}
+          </label>
+          <DatePicker id="ex-to" name="to" defaultValue={filters.to ?? ''} />
+        </div>
+        {departments.length ? (
+          <div className="field ex-field">
+            <label className="label" htmlFor="ex-department">
+              {t('filters.department')}
+            </label>
+            <Select
+              id="ex-department"
+              name="departmentId"
+              defaultValue={filters.departmentId ?? ''}
+              emptyOption={t('filters.all')}
+              options={departments.map((d) => ({ value: d.id, label: d.name }))}
+            />
+          </div>
         ) : null}
         {projects.length ? (
-          <label>
-            <span>{t('filters.project')}</span>
-            <select name="projectId" defaultValue={filters.projectId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field ex-field">
+            <label className="label" htmlFor="ex-project">
+              {t('filters.project')}
+            </label>
+            <Select
+              id="ex-project"
+              name="projectId"
+              defaultValue={filters.projectId ?? ''}
+              emptyOption={t('filters.all')}
+              options={projects.map((p) => ({ value: p.id, label: p.label }))}
+            />
+          </div>
         ) : null}
         <button type="submit" className="btn btn-dark">
           {t('filters.apply')}
         </button>
-        <Link href="/executive" className="btn btn-ghost">
+        <Link href={basePath} className="btn btn-ghost">
           {t('filters.reset')}
         </Link>
       </form>
@@ -562,7 +572,7 @@ export async function FilterBar({
           <Link
             key={p.days}
             className="btn btn-sm"
-            href={`/executive${filterQuery(filters, { from: p.from, to: p.to })}`}
+            href={`${basePath}${filterQuery(filters, { from: p.from, to: p.to })}`}
           >
             {t('filters.lastDays', { days: f.num(p.days) })}
           </Link>

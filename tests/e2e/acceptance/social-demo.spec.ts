@@ -2,8 +2,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
+import { pickDateTime } from '../ui-controls';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 
 /**
@@ -348,7 +350,10 @@ async function mainPath(
     .getByRole('combobox', { name: startsWith(m('studioPublishing.calendar.post')) })
     .click();
   await page.getByRole('option', { name: title }).click();
-  await sched.getByLabel(startsWith(m('studioPublishing.calendar.localTime'))).fill(localTime);
+  await pickDateTime(
+    sched.getByLabel(startsWith(m('studioPublishing.calendar.localTime'))),
+    localTime,
+  );
   await sched
     .getByRole('button', { name: m('studioPublishing.calendar.schedule'), exact: true })
     .click();
@@ -382,19 +387,27 @@ const rowOf = (page: Page, title: string, account: string) =>
 
 // ---- the demo -----------------------------------------------------------------------------------------------------
 
-test('social demo (English, desktop): create, approve, schedule, publish, recover a failed and an uncertain send', async ({
+// The English demo is one story told in two serial tests (the describe is serial, so the second only runs after the
+// first passed and picks up its post and jobs): four Keycloak sign-ins, two approvals, the worker and the recovery do
+// not fit one test's time budget, and every step and assertion is kept.
+const EN: Opts = { locale: 'en', mobile: false };
+const EN_TITLE = `Demo ${MARK} en`;
+let enDemo: { postUrl: string; jobs: Record<string, string> } | undefined;
+
+test('social demo (English, desktop): create, approve and schedule a post on three test accounts', async ({
   browser,
 }) => {
-  const o: Opts = { locale: 'en', mobile: false };
+  enDemo = await mainPath(browser, EN, EN_TITLE, ['ok', 'fail', 'unsure'], '2030-06-03T10:00');
+});
+
+test('social demo (English, desktop): publish, recover a failed and an uncertain send', async ({
+  browser,
+}) => {
+  expect(enDemo, 'the English post was created, approved and scheduled').toBeTruthy();
+  const o = EN;
   const m = (p: string) => msg(o.locale, p);
-  const title = `Demo ${MARK} en`;
-  const { postUrl, jobs } = await mainPath(
-    browser,
-    o,
-    title,
-    ['ok', 'fail', 'unsure'],
-    '2030-06-03T10:00',
-  );
+  const title = EN_TITLE;
+  const { postUrl, jobs } = enDemo!;
   const [okJob, failJob, unsureJob] = [jobs.ok!, jobs.fail!, jobs.unsure!];
 
   // 5. the worker publishes: one account succeeds, one is refused, one send ends uncertain

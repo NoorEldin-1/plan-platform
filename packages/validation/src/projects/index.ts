@@ -432,6 +432,29 @@ export const transitionProject = z
   .strict();
 export type TransitionProjectInput = z.output<typeof transitionProject>;
 
+// ---------------------------------------------------------------------------
+// Project health: calculated from the schedule, risks and budget; a manual override replaces it until reset and
+// always carries a reason (and, on the server, who set it and when).
+// ---------------------------------------------------------------------------
+
+export const PROJECT_HEALTH_VALUES = ['on_track', 'at_risk', 'off_track'] as const;
+export type ProjectHealthValue = (typeof PROJECT_HEALTH_VALUES)[number];
+export const HEALTH_OVERRIDE_REASON_MAX = 500;
+
+export const setProjectHealthOverride = z
+  .object({
+    value: z.enum(PROJECT_HEALTH_VALUES),
+    reason: text(HEALTH_OVERRIDE_REASON_MAX),
+    expectedVersion,
+  })
+  .strict();
+export type SetProjectHealthOverrideInput = z.output<typeof setProjectHealthOverride>;
+
+export const resetProjectHealthOverrideQuery = z.object({
+  expectedVersion: z.coerce.number().int().min(1),
+});
+export type ResetProjectHealthOverrideQuery = z.output<typeof resetProjectHealthOverrideQuery>;
+
 export const projectListQuery = listQuery.extend({
   /** Omitted: every project except archived ones. `all` includes archived. */
   status: z.enum([...PROJECT_STATUSES, 'all']).optional(),

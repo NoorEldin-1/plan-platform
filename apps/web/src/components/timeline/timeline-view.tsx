@@ -14,6 +14,7 @@ import type { Timeline, TimelineDependency, TimelineTask } from '../../lib/api/d
 import { useFormat } from '../../lib/use-format';
 import { STATUS_TONE } from '../tasks/labels';
 import { buildLayout, HEAD_HEIGHT, ROW_HEIGHT, type Zoom } from './timeline-geometry';
+import { Select } from '../controls';
 
 interface ProjectLite {
   id: string;
@@ -210,37 +211,31 @@ export function TimelineView({
                 <label className="label" htmlFor="tl-pred">
                   {t('form.predecessor')}
                 </label>
-                <select
+                <Select
                   id="tl-pred"
-                  className="select"
                   value={predecessor}
-                  onChange={(e) => setPredecessor(e.target.value)}
-                >
-                  <option value="">{t('form.choose')}</option>
-                  {timeline.tasks.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.code} · {x.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setPredecessor}
+                  emptyOption={t('form.choose')}
+                  options={timeline.tasks.map((x) => ({
+                    value: x.id,
+                    label: `${x.code} · ${x.title}`,
+                  }))}
+                />
               </div>
               <div className="field">
                 <label className="label" htmlFor="tl-succ">
                   {t('form.successor')}
                 </label>
-                <select
+                <Select
                   id="tl-succ"
-                  className="select"
                   value={successor}
-                  onChange={(e) => setSuccessor(e.target.value)}
-                >
-                  <option value="">{t('form.choose')}</option>
-                  {timeline.tasks.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.code} · {x.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSuccessor}
+                  emptyOption={t('form.choose')}
+                  options={timeline.tasks.map((x) => ({
+                    value: x.id,
+                    label: `${x.code} · ${x.title}`,
+                  }))}
+                />
               </div>
             </div>
             <p className="muted tl-hint">{t('form.hint')}</p>

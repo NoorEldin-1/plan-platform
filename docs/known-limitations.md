@@ -11,9 +11,9 @@ Status: in progress; completed when Phase 4 closes. Each item names its source s
 - Delivery is at-least-once (outbox plus BullMQ); consumers are idempotent but a notification can arrive late after a queue outage.
 - Temporal is not used; long-running durable workflows rely on the database-backed automation and approval engines (ADR-006).
 - Search: PostgreSQL full-text search is the default. Meilisearch is optional, per tenant (flag `search.meilisearch` plus `MEILISEARCH_URL`); it was verified in CI against a service container only, not at production scale or on a hosted instance. Snippets come from the index and can lag; titles and permissions always come from the database. PostgreSQL answers while an index is being built.
-- TODO(4.4): AI feature limits (summaries, suggestions).
-- TODO(4.2): automation builder UI limits.
+- AI: results depend on the configured provider; the built-in mock provider only returns fixed text. Meeting summaries take pasted notes, not audio. The budget is a soft cap (token estimates can undercount non-Latin text). Proposals expire after 30 minutes and are re-checked against the current version of their target when applied.
+- Automation: schedules use 5-field cron in UTC, at least 5 minutes apart; outbound HTTP goes only to destinations an administrator approved; there is no visual flow editor beyond trigger, conditions and an ordered list of actions.
 - Admin screens: the organization digest hour and the guest invitation switch are stored but not enforced yet. The integration owner is set in the environment, not editable in the UI. There is no support access screen. Integration status for webhooks needs `automation.read`.
-- TODO(4.8a): security limits. TODO(4.8b): penetration test residual risks.
-- TODO(4.9): performance envelope and tested volumes.
-- TODO(4.11): backup and recovery objectives actually measured.
+- Security: see `security.md` (Known limitations): rate limits multiply per instance while Valkey is down, and stale encryption keys are re-sealed one blob at a time. The penetration suite covers the API, RLS, realtime and jobs; it does not cover the identity provider's own pages or the reverse proxy.
+- Performance: measured on one GitHub-hosted runner with 500 members, 2,000 projects, 200,000 tasks and 1,000,000 audit rows in the largest organization at about 47 requests/s (`performance.md`). Larger organizations have not been measured.
+- Backup and recovery: RPO 24 h and RTO 2 h are proposed targets (owner decision R8); the restore drill is measured in CI on a small dataset, not on production volume. Offsite backup stays READY-PENDING until the owner provides the bucket (`integrations.md`).
