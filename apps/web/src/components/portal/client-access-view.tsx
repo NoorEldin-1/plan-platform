@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Badge, Button, Card, Field, Select } from '@plan/ui';
+import { Badge, Button, Card, Field } from '@plan/ui';
 import {
   grantAccessAction,
   requestApprovalAction,
@@ -13,6 +13,7 @@ import {
 import type { ClientAccessOverview, ClientShare, ShareableType } from '../../lib/api/portal';
 import { useFormat } from '../../lib/use-format';
 import { usePortalActions } from './use-portal-actions';
+import { Select } from '../controls';
 
 /** Staff side: who in the client may open this project, and exactly what they may see. Nothing is shared by default. */
 export function ClientAccessView({

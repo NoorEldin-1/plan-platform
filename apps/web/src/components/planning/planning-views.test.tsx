@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickValue } from '../../test/controls';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -229,7 +230,7 @@ describe('BacklogView', () => {
   it('adds a task to the end of a sprint and saves story points', async () => {
     const s = sprint('s1', { tasks: [task('x'), task('y')] });
     ui(<BacklogView projectId="p1" backlog={backlog(items)} sprints={[s]} />);
-    await userEvent.selectOptions(screen.getAllByTestId('add-to-sprint')[0]!, 's1');
+    await pickValue(screen.getAllByTestId('add-to-sprint')[0]!, 's1');
     await waitFor(() =>
       expect(actions.moveTaskAction).toHaveBeenCalledWith('p1', {
         taskId: 'a',

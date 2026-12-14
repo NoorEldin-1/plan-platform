@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations as axe, ready } from '../shell/helpers';
+import { choose, pickDateTime } from '../ui-controls';
 
 /**
  * /approvals/* against the REAL stack (Keycloak sign-in, web server actions, API with RLS, worker, Postgres,
@@ -128,9 +129,9 @@ async function submitFromMine(
   await ready(page);
   await page.getByTestId('new-request').click();
   const dialog = page.getByRole('dialog');
-  await dialog
-    .getByTestId('submit-template')
-    .selectOption({ label: `Purchase approval (${RESOURCE_TYPE})` });
+  await choose(dialog.getByTestId('submit-template'), {
+    label: `Purchase approval (${RESOURCE_TYPE})`,
+  });
   await dialog.getByTestId('submit-resource-id').fill(resourceId);
   await dialog.getByTestId('submit-revision').fill(String(revision));
   await dialog.getByTestId('submit-data').fill(JSON.stringify(data));
@@ -211,20 +212,20 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     await page.getByTestId('template-key').fill(TEMPLATE_KEY);
     await page.getByTestId('template-resource-type').fill(RESOURCE_TYPE);
     await page.getByTestId('step-0-name').fill('QA review');
-    await page.getByTestId('step-0-approver-0-value').selectOption({ label: 'Lead A' });
+    await choose(page.getByTestId('step-0-approver-0-value'), { label: 'Lead A' });
     await page.getByTestId('step-0-due').fill('48');
 
     // Step 2: conditional (only large amounts), parallel, any one of two.
     await page.getByTestId('add-step').click();
     await page.getByTestId('step-1-name').fill('Budget sign-off');
-    await page.getByTestId('step-1-approver-0-value').selectOption({ label: 'Lead A' });
+    await choose(page.getByTestId('step-1-approver-0-value'), { label: 'Lead A' });
     await page.getByTestId('step-1-add-approver').click();
-    await page.getByTestId('step-1-approver-1-type').selectOption('role');
-    await page.getByTestId('step-1-approver-1-value').selectOption({ label: 'Owner' });
-    await page.getByTestId('step-1-rule').selectOption('any');
-    await page.getByTestId('step-1-condition-mode').selectOption('leaf');
+    await choose(page.getByTestId('step-1-approver-1-type'), 'role');
+    await choose(page.getByTestId('step-1-approver-1-value'), { label: 'Owner' });
+    await choose(page.getByTestId('step-1-rule'), 'any');
+    await choose(page.getByTestId('step-1-condition-mode'), 'leaf');
     await page.getByTestId('step-1-condition-value').fill('100000');
-    await page.getByTestId('exception-owner-value').selectOption({ label: 'Owner A' });
+    await choose(page.getByTestId('exception-owner-value'), { label: 'Owner A' });
     await expectNoSeriousA11yViolations(page);
 
     // The builder is keyboard operable: toggle a step with Enter, reorder with the move buttons.
@@ -495,9 +496,9 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     // Required fields are checked before anything is sent.
     await dialog.getByRole('button', { name: 'Create delegation' }).click();
     await expect(dialog.getByText('Choose who will act for you.')).toBeVisible();
-    await dialog.getByTestId('delegation-delegate').selectOption({ label: 'Lead A' });
+    await choose(dialog.getByTestId('delegation-delegate'), { label: 'Lead A' });
     const ends = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16);
-    await dialog.getByTestId('delegation-ends').fill(ends);
+    await pickDateTime(dialog.getByTestId('delegation-ends'), ends);
     await dialog.getByRole('button', { name: 'Create delegation' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const row = page.getByTestId('delegation-row').first();

@@ -20,9 +20,10 @@ import type {
   ScheduleAssignment,
   WorkSchedule,
 } from '../../lib/api/capacity';
-import { NativeSelect } from '../approvals/controls';
+import { FormSelect } from '../approvals/controls';
 import { useFormat } from '../../lib/use-format';
 import { LEAVE_KINDS, STATUS_TONE } from './leave-view';
+import { DatePicker } from '../controls';
 
 export interface PersonOption {
   id: string;
@@ -113,7 +114,7 @@ export function PeopleCapacityView({
     set: (v: string) => void,
     options: { id: string; label: string }[],
   ) => (
-    <NativeSelect
+    <FormSelect
       value={value}
       onChange={set}
       options={options.map((o) => ({ value: o.id, label: o.label }))}
@@ -173,12 +174,7 @@ export function PeopleCapacityView({
               )}
             </Field>
             <Field label={t('assignments.effectiveFrom')}>
-              <Input
-                type="date"
-                value={aFrom}
-                onChange={(e) => setAFrom(e.target.value)}
-                required
-              />
+              <DatePicker value={aFrom} onChange={setAFrom} clearable={false} required />
             </Field>
             <Button type="submit" disabled={pending} data-testid="assignment-create">
               {t('assignments.create')}
@@ -268,15 +264,16 @@ export function PeopleCapacityView({
             <h3>{t('leave.recordTitle')}</h3>
             <Field label={t('person')}>{select(lMember, setLMember, peopleOptions)}</Field>
             <Field label={tl('form.start')}>
-              <Input
-                type="date"
-                value={lStart}
-                onChange={(e) => setLStart(e.target.value)}
-                required
-              />
+              <DatePicker value={lStart} onChange={setLStart} clearable={false} required />
             </Field>
             <Field label={tl('form.end')}>
-              <Input type="date" value={lEnd} onChange={(e) => setLEnd(e.target.value)} required />
+              <DatePicker
+                value={lEnd}
+                min={lStart || undefined}
+                onChange={setLEnd}
+                clearable={false}
+                required
+              />
             </Field>
             <Field label={tl('form.kind')}>
               {select(
@@ -353,15 +350,16 @@ export function PeopleCapacityView({
               {select(rProject, setRProject, projects)}
             </Field>
             <Field label={tl('form.start')}>
-              <Input
-                type="date"
-                value={rStart}
-                onChange={(e) => setRStart(e.target.value)}
-                required
-              />
+              <DatePicker value={rStart} onChange={setRStart} clearable={false} required />
             </Field>
             <Field label={tl('form.end')}>
-              <Input type="date" value={rEnd} onChange={(e) => setREnd(e.target.value)} required />
+              <DatePicker
+                value={rEnd}
+                min={rStart || undefined}
+                onChange={setREnd}
+                clearable={false}
+                required
+              />
             </Field>
             <Field label={t('allocations.unit')}>
               {select(rUnit, (v) => setRUnit(v as 'minutes_per_week' | 'percent'), [

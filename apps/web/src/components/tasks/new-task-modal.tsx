@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button, Field, Input, Select, useToast } from '@plan/ui';
 import { createTaskAction } from '../../app/(shell)/tasks/actions';
 import type { TaskPriority } from '../../lib/api/tasks';
+import { DatePicker } from '../controls';
 import { FormModal } from '../organization/form-modal';
 
 type CreateStatus = 'backlog' | 'todo';
@@ -88,12 +89,7 @@ export function NewTaskModal({
         />
       </Field>
       <Field label={t('due')}>
-        <Input
-          type="date"
-          value={dueDate}
-          data-testid="new-task-due"
-          onChange={(e) => setDueDate(e.target.value)}
-        />
+        <DatePicker value={dueDate} testId="new-task-due" clearable onChange={setDueDate} />
       </Field>
     </FormModal>
   );

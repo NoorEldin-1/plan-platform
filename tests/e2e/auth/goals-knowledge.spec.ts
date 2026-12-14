@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { choose, pickDate } from '../ui-controls';
 
 /**
  * Goals / OKRs and the knowledge base (task 3.13) against the REAL stack: Keycloak sign-in, web server actions, the
@@ -133,8 +134,8 @@ test.describe('Goals', () => {
 
     const title = `Created in UI ${MARK}`;
     await page.locator('#gl-title').fill(title);
-    await page.locator('#gl-start').fill('2027-01-01');
-    await page.locator('#gl-end').fill('2027-03-31');
+    await pickDate(page.locator('#gl-start'), '2027-01-01');
+    await pickDate(page.locator('#gl-end'), '2027-03-31');
     await page.getByRole('button', { name: 'Create objective' }).click();
     await expect(page).toHaveURL(/\/goals\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
@@ -158,7 +159,7 @@ test.describe('Goals', () => {
     await expect(page.getByTestId('key-result')).toHaveCount(2);
     const row = page.getByTestId('key-result').filter({ hasText: `Qualified leads ${MARK}` });
     await row.getByLabel('Current value').fill('40');
-    await row.getByLabel('Confidence').selectOption('at_risk');
+    await choose(row.getByLabel('Confidence'), 'at_risk');
     await row.getByLabel('Note').fill('Campaign started');
     await row.getByRole('button', { name: 'Check in', exact: true }).click();
     await expect(page.getByText('Check-in recorded')).toBeVisible();
@@ -235,7 +236,7 @@ test.describe('Knowledge and files', () => {
     const { context, page } = await session(browser, OWNER);
     await open(page, '/knowledge');
     await page.locator('#kb-doc-title').fill(`Article ${MARK}`);
-    await page.locator('#kb-doc-kind').selectOption('article');
+    await choose(page.locator('#kb-doc-kind'), 'article');
     await page.locator('#kb-doc-body').fill('First paragraph.\n\nSecond paragraph.');
     await page.getByRole('button', { name: 'Create', exact: true }).first().click();
     await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);

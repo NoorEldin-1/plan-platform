@@ -21,9 +21,10 @@ import {
 import type { Delegation } from '../../lib/api/approvals';
 import { useFormat } from '../../lib/use-format';
 import { FormModal } from '../organization/form-modal';
-import { NativeSelect } from './controls';
+import { FormSelect } from './controls';
 import { shortId } from './labels';
 import { useApprovalActions, useErrorMessage } from './use-approval-actions';
+import { DateTimePicker } from '../controls';
 
 export interface MemberOption {
   value: string;
@@ -84,7 +85,7 @@ function DelegationDialog({
     >
       {canManage ? (
         <Field label={t('delegator')} hint={t('delegatorHint')}>
-          <NativeSelect
+          <FormSelect
             testId="delegation-delegator"
             value={delegator}
             onChange={setDelegator}
@@ -98,7 +99,7 @@ function DelegationDialog({
         required
         error={touched && errors.delegate ? t('delegateRequired') : undefined}
       >
-        <NativeSelect
+        <FormSelect
           testId="delegation-delegate"
           value={delegate}
           onChange={setDelegate}
@@ -112,12 +113,7 @@ function DelegationDialog({
         hint={t('endsAtHint')}
         error={touched && errors.endsAt ? t('endsAtInvalid') : undefined}
       >
-        <Input
-          type="datetime-local"
-          value={endsAt}
-          onChange={(e) => setEndsAt(e.target.value)}
-          data-testid="delegation-ends"
-        />
+        <DateTimePicker value={endsAt} onChange={setEndsAt} testId="delegation-ends" />
       </Field>
       <Field label={t('resourceTypes')} hint={t('resourceTypesHint')}>
         <Input value={types} onChange={(e) => setTypes(e.target.value)} spellCheck={false} />

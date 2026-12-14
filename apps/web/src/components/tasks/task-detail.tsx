@@ -16,6 +16,7 @@ import type { ActionResult } from '../../lib/api/org';
 import type { TaskDetail, TaskPerson, UpdateTaskBody } from '../../lib/api/tasks';
 import { useFormat } from '../../lib/use-format';
 import { PRIORITIES, PRIORITY_TONE, STATUS_TONE, formatMinutes } from './labels';
+import { DatePicker, Select } from '../controls';
 
 interface Member {
   membershipId: string;
@@ -650,38 +651,20 @@ function PropsEditor({
           <>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.priority')}</span>
-              <select
-                className="select"
+              <Select
                 value={priority}
-                data-testid="edit-priority"
-                onChange={(e) => setPriority(e.target.value as typeof priority)}
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`priority.${p}`)}
-                  </option>
-                ))}
-              </select>
+                testId="edit-priority"
+                onChange={(v) => setPriority(v as typeof priority)}
+                options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }))}
+              />
             </label>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.start')}</span>
-              <input
-                className="input"
-                type="date"
-                value={start}
-                data-testid="edit-start"
-                onChange={(e) => setStart(e.target.value)}
-              />
+              <DatePicker value={start} testId="edit-start" onChange={setStart} />
             </label>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.due')}</span>
-              <input
-                className="input"
-                type="date"
-                value={due}
-                data-testid="edit-due"
-                onChange={(e) => setDue(e.target.value)}
-              />
+              <DatePicker value={due} testId="edit-due" onChange={setDue} />
             </label>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.estimateMinutes')}</span>

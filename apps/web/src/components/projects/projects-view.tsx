@@ -10,6 +10,7 @@ import type { Project } from '../../lib/api/projects';
 import { useFormat } from '../../lib/use-format';
 import { StatusBadge } from './status-badge';
 import { useProjectTransition } from './use-project-transition';
+import { Select } from '../controls';
 
 export interface ProjectFilters {
   q: string;
@@ -72,46 +73,36 @@ export function ProjectsView({
             aria-label={t('searchPlaceholder')}
           />
         </form>
-        <select
-          className="select pj-select"
+        <Select
+          className="pj-xs"
           aria-label={t('filters.status')}
           value={filters.status}
-          onChange={(e) => go({ status: e.target.value })}
-        >
-          <option value="">{t('filters.statusOpen')}</option>
-          <option value="all">{t('filters.statusAll')}</option>
-          {(['draft', 'active', 'on_hold', 'delivered', 'archived'] as const).map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select pj-select"
+          onChange={(v) => go({ status: v })}
+          emptyOption={t('filters.statusOpen')}
+          options={[
+            { value: 'all', label: t('filters.statusAll') },
+            ...(['draft', 'active', 'on_hold', 'delivered', 'archived'] as const).map((s) => ({
+              value: s,
+              label: t(`status.${s}`),
+            })),
+          ]}
+        />
+        <Select
+          className="pj-xs"
           aria-label={t('filters.owner')}
           value={filters.ownerMembershipId}
-          onChange={(e) => go({ ownerMembershipId: e.target.value })}
-        >
-          <option value="">{t('filters.ownerAny')}</option>
-          {owners.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.displayName}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select pj-select"
+          onChange={(v) => go({ ownerMembershipId: v })}
+          emptyOption={t('filters.ownerAny')}
+          options={owners.map((m) => ({ value: m.id, label: m.displayName }))}
+        />
+        <Select
+          className="pj-xs"
           aria-label={t('filters.department')}
           value={filters.departmentId}
-          onChange={(e) => go({ departmentId: e.target.value })}
-        >
-          <option value="">{t('filters.departmentAny')}</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => go({ departmentId: v })}
+          emptyOption={t('filters.departmentAny')}
+          options={departments.map((d) => ({ value: d.id, label: d.name }))}
+        />
         {filtered ? (
           <Button size="sm" variant="ghost" onClick={() => router.replace(pathname)}>
             {t('filters.clear')}

@@ -7,6 +7,7 @@ import { Badge, Button, Card, useToast } from '@plan/ui';
 import { createScheduleAction, setScheduleActiveAction } from '../../app/(shell)/reports/actions';
 import { WINDOWS, type ReportType, type ReportWindow, type Schedule } from '../../lib/api/reports';
 import { useFormat } from '../../lib/use-format';
+import { Select } from '../controls';
 
 const CADENCES = ['daily', 'weekly', 'monthly'] as const;
 
@@ -135,73 +136,67 @@ export function SchedulesPanel({
         {type === 'campaigns_overview' && brands.length ? (
           <label>
             <span>{t('brand')}</span>
-            <select
+            <Select
               value={brandId}
-              onChange={(e) => setBrandId(e.target.value)}
-              data-testid="schedule-brand"
-            >
-              <option value="">{tr('filters.all')}</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
+              onChange={setBrandId}
+              testId="schedule-brand"
+              emptyOption={tr('filters.all')}
+              options={brands.map((b) => ({ value: b.id, label: b.label }))}
+            />
           </label>
         ) : null}
         <label>
           <span>{t('window')}</span>
-          <select value={window} onChange={(e) => setWindow(e.target.value as ReportWindow)}>
-            {WINDOWS.map((w) => (
-              <option key={w} value={w}>
-                {t(`windows.${w}`)}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={window}
+            onChange={(v) => setWindow(v as ReportWindow)}
+            options={WINDOWS.map((w) => ({ value: w, label: t(`windows.${w}`) }))}
+          />
         </label>
         <label>
           <span>{t('cadence')}</span>
-          <select value={cadence} onChange={(e) => setCadence(e.target.value as typeof cadence)}>
-            {CADENCES.map((c) => (
-              <option key={c} value={c}>
-                {t(`cadences.${c}`)}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={cadence}
+            onChange={(v) => setCadence(v as typeof cadence)}
+            options={CADENCES.map((c) => ({ value: c, label: t(`cadences.${c}`) }))}
+          />
         </label>
         {cadence === 'weekly' ? (
           <label>
             <span>{t('weekday')}</span>
-            <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                <option key={d} value={d}>
-                  {t(`weekdays.${d}`)}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={String(weekday)}
+              onChange={(v) => setWeekday(Number(v))}
+              options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({
+                value: String(d),
+                label: t(`weekdays.${d}`),
+              }))}
+            />
           </label>
         ) : null}
         {cadence === 'monthly' ? (
           <label>
             <span>{t('dayOfMonth')}</span>
-            <select value={dayOfMonth} onChange={(e) => setDayOfMonth(Number(e.target.value))}>
-              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
-                <option key={d} value={d}>
-                  {f.num(d)}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={String(dayOfMonth)}
+              onChange={(v) => setDayOfMonth(Number(v))}
+              options={Array.from({ length: 28 }, (_, i) => i + 1).map((d) => ({
+                value: String(d),
+                label: f.num(d),
+              }))}
+            />
           </label>
         ) : null}
         <label>
           <span>{t('hour')}</span>
-          <select value={hour} onChange={(e) => setHour(Number(e.target.value))}>
-            {Array.from({ length: 24 }, (_, h) => h).map((h) => (
-              <option key={h} value={h}>
-                {`${f.num(h, { minimumIntegerDigits: 2 })}:00`}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={String(hour)}
+            onChange={(v) => setHour(Number(v))}
+            options={Array.from({ length: 24 }, (_, h) => h).map((h) => ({
+              value: String(h),
+              label: `${f.num(h, { minimumIntegerDigits: 2 })}:00`,
+            }))}
+          />
         </label>
         <fieldset>
           <legend>{t('recipients')}</legend>

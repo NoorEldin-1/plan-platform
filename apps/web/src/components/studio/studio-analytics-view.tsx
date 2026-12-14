@@ -2,13 +2,14 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Badge, Button, Card, EmptyState, Segmented, Select } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Segmented } from '@plan/ui';
 import {
   ANALYTICS_GROUPS,
   type AnalyticsGroup,
   type AnalyticsResult,
   type StudioAccount,
 } from '../../lib/api/publishing';
+import { Select } from '../controls';
 
 const TONE = { verified: 'green', not_verified: 'amber', unsupported: 'gray' } as const;
 
