@@ -1,6 +1,7 @@
 // Static checks of the production packaging (task 4.10). Run: node --test infrastructure/prod/tests/
 // (the CI `prod-like` job runs them before building anything).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -392,6 +393,70 @@ test('backup service follows the 4.11 contract (profile backup, env, textfile co
   assert.match(backup, /plan_textfile:\/textfile/);
   assert.match(services().get('node-exporter'), /plan_textfile:\/textfile:ro/);
 });
+
+test('seaweedfs is healthy only when the S3 gateway answers, not just the master', () => {
+  const sw = services().get('seaweedfs');
+  assert.match(sw, /healthcheck:/);
+  assert.match(sw, /127\.0\.0\.1:9333\/cluster\/status/);
+  assert.match(sw, /127\.0\.0\.1:8333/, 'healthcheck must probe the S3 port');
+});
+
+test('the backup waits (bounded) for the object store before using it', () => {
+  const backup = read('infrastructure/backup/backup.sh');
+  const objects = backup.slice(backup.indexOf('if has objects; then'));
+  assert.ok(
+    objects.indexOf('wait_s3 aws_src') !== -1 &&
+      objects.indexOf('wait_s3 aws_src') < objects.indexOf('aws_src s3'),
+    'wait_s3 must run before the first S3 call',
+  );
+  const lib = read('infrastructure/backup/lib.sh');
+  assert.match(lib, /BACKUP_S3_WAIT_SECONDS:-120/);
+  assert.match(lib, /still unreachable after/, 'a real outage must still fail after the timeout');
+});
+
+test('deploy and rollback both wait for healthy data services (S3 included)', () => {
+  assert.match(
+    read('scripts/deploy/lib.sh'),
+    /ensure_data_services\(\) \{[\s\S]*?postgres valkey seaweedfs/,
+  );
+  assert.match(read('scripts/deploy/deploy.sh'), /^ensure_data_services$/m);
+  const rollback = read('scripts/deploy/rollback.sh');
+  assert.match(rollback, /^ensure_data_services$/m);
+  assert.ok(rollback.indexOf('ensure_data_services') < rollback.indexOf('start_apps "$TARGET"'));
+});
+
+test(
+  'wait_s3 retries connection errors, fails fast on others, and times out on a real outage',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const lib = join(root, 'infrastructure/backup/lib.sh');
+    const run = (script, env = {}) =>
+      spawnSync(
+        'bash',
+        ['-c', `set -eu; . "$LIB"; export BACKUP_S3_WAIT_INTERVAL=1; sleep() { :; }; ${script}`],
+        { encoding: 'utf8', env: { ...process.env, LIB: lib, ...env } },
+      );
+    const conn = 'Could not connect to the endpoint URL: "http://seaweedfs:8333/plan"';
+    // Fails twice with a connection error, then succeeds.
+    let r = run(
+      `n=0; fake() { n=$((n+1)); if [ $n -lt 3 ]; then echo '${conn}' >&2; return 255; fi; }; wait_s3 fake objects plan; echo ready n=$n`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /ready n=3/);
+    // Never reachable: dies after the bounded wait.
+    r = run(`fake() { echo '${conn}' >&2; return 255; }; wait_s3 fake objects plan`, {
+      BACKUP_S3_WAIT_SECONDS: '4',
+    });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /still unreachable after 4s/);
+    // A non-connection error (bad credentials) is not retried here.
+    r = run(
+      `n=0; fake() { n=$((n+1)); echo 'An error occurred (InvalidAccessKeyId)' >&2; return 254; }; wait_s3 fake objects plan; echo n=$n`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /n=1/);
+  },
+);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Keycloak production realm.

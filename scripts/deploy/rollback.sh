@@ -25,6 +25,8 @@ export PLAN_IMAGE_TAG=$TARGET
 
 log "rolling back ${current:-?} -> $TARGET (images only, schema unchanged)"
 ensure_images "$TARGET"
+# The data services may have been restarted by the failed deploy; the apps need them (S3 included) healthy.
+ensure_data_services
 start_apps "$TARGET"
 "$HERE/smoke.sh" || die "smoke tests failed after the rollback to $TARGET"
 if [ "$TARGET" != "$current" ]; then

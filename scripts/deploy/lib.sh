@@ -144,6 +144,13 @@ ensure_images() {
   fi
 }
 
+# Starts (or leaves running) the data services and waits until they are healthy. Idempotent: a service that is
+# already healthy is not touched; one that was restarted or is still starting is waited for.
+ensure_data_services() {
+  compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs ||
+    die "data services did not become healthy"
+}
+
 # Waits for the application services of the CURRENT tag to be healthy.
 start_apps() {
   local tag=$1

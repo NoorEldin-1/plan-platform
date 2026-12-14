@@ -119,6 +119,35 @@ aws_src() {
     aws ${S3_ENDPOINT:+--endpoint-url "$S3_ENDPOINT"} "$@"
 }
 
+# wait_s3 <aws-function> <label> <bucket>: waits (bounded) until the S3 endpoint answers a HEAD on the bucket, so a
+# SeaweedFS that is still starting (or restarting after a rollback) does not fail the backup. Only connection-level
+# errors are retried; anything else (bad credentials, missing bucket) returns at once and the real command that
+# follows reports it. After BACKUP_S3_WAIT_SECONDS (default 120) of connection errors it dies: a real outage fails.
+wait_s3() {
+  local fn=$1 label=$2 bucket=$3 max=${BACKUP_S3_WAIT_SECONDS:-120} step=${BACKUP_S3_WAIT_INTERVAL:-3} waited=0 err
+  [[ $max =~ ^[0-9]+$ ]] && [[ $step =~ ^[1-9][0-9]*$ ]] ||
+    die "BACKUP_S3_WAIT_SECONDS must be a whole number and BACKUP_S3_WAIT_INTERVAL a whole number >= 1"
+  err=$(mktemp)
+  while :; do
+    if "$fn" --cli-connect-timeout 5 --cli-read-timeout 10 s3api head-bucket --bucket "$bucket" >/dev/null 2>"$err"; then
+      rm -f "$err"
+      return 0
+    fi
+    if ! grep -qiE 'could not connect to the endpoint|connection (was )?(refused|reset|closed)|connect timeout|read timeout|timed out|name or service not known|temporary failure in name resolution' "$err"; then
+      rm -f "$err"
+      return 0
+    fi
+    if [ "$waited" -ge "$max" ]; then
+      log "$(cat "$err")"
+      rm -f "$err"
+      die "$label: S3 endpoint still unreachable after ${max}s"
+    fi
+    log "$label: S3 endpoint not ready yet, retrying in ${step}s (${waited}/${max}s)"
+    sleep "$step"
+    waited=$((waited + step))
+  done
+}
+
 # Lists complete backup sets (oldest first) at a destination.
 list_sets() {
   local dest=${1%/}
