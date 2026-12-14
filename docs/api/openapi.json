@@ -13921,6 +13921,78 @@
         }
       }
     },
+    "/organizations": {
+      "post": {
+        "operationId": "post_organizations",
+        "summary": "create",
+        "tags": [
+          "organizations"
+        ],
+        "x-source": "apps/api/src/modules/organizations/organizations.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "org.transfer_ownership"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "defaultLocale": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "createOrganization"
+            }
+          }
+        }
+      }
+    },
     "/permissions": {
       "get": {
         "operationId": "get_permissions",

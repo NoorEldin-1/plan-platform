@@ -32,6 +32,16 @@ export type MemberListQuery = z.infer<typeof memberListQuery>;
 
 // Organization ---------------------------------------------------------------
 
+/** A new organization: the caller (an owner elsewhere) becomes its owner. */
+export const createOrganization = z
+  .object({
+    name,
+    defaultLocale: z.enum(LOCALES).optional(),
+    timeZone: z.string().max(64).refine(isValidTimeZone, 'unknown IANA time zone').optional(),
+  })
+  .strict();
+export type CreateOrganizationInput = z.infer<typeof createOrganization>;
+
 export const updateOrganization = z
   .object({
     name: name.optional(),
