@@ -708,6 +708,18 @@ test('production realm: no demo users, strict redirect URIs, TLS required, requi
   assert.equal(web.attributes['post.logout.redirect.uris'], '${APP_URL}/login');
   assert.equal(web.attributes['pkce.code.challenge.method'], 'S256');
   assert.equal(web.secret, '${OIDC_CLIENT_SECRET}');
+  // Native app: public client, PKCE, one exact custom-scheme redirect, tokens for the API audience.
+  const mobile = realm.clients.find((c) => c.clientId === 'plan-mobile');
+  assert.equal(mobile.publicClient, true);
+  assert.equal(mobile.secret, undefined);
+  assert.equal(mobile.attributes['pkce.code.challenge.method'], 'S256');
+  assert.deepEqual(mobile.redirectUris, ['com.autoaimagix.plan:/oauth2redirect']);
+  assert.equal(
+    mobile.protocolMappers.find((m) => m.protocolMapper === 'oidc-audience-mapper')?.config[
+      'included.client.audience'
+    ],
+    'plan-api',
+  );
   for (const c of realm.clients) {
     assert.equal(c.directAccessGrantsEnabled, false, `${c.clientId}: no password grant`);
     for (const uri of c.redirectUris ?? [])
