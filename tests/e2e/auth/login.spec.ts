@@ -167,6 +167,16 @@ test.describe('Keycloak sign-in (authorization code + PKCE)', () => {
     await page.goto('/select-organization');
     await expect(page.locator('[data-org]')).toHaveCount(1);
     await expect(page.getByText('Org A')).toHaveCount(0);
+
+    // An owner can open the create form; an empty name is refused in place (creation itself is covered by the API
+    // integration test, so the shared stack keeps exactly one organization per user here).
+    await page.getByRole('button', { name: 'Create organization' }).click();
+    const form = page.getByTestId('create-org-form');
+    await expect(form.getByLabel('Organization name')).toBeFocused();
+    await form.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(form.getByText('Enter a name for the organization.')).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
     await page.context().clearCookies();
   });
 

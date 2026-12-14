@@ -2,14 +2,16 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   Avatar,
   Badge,
   Button,
   EmptyState,
   ErrorState,
+  Field,
   Icon,
+  Input,
   LoadingState,
   NoAccessState,
   Segmented,
@@ -22,6 +24,7 @@ import { useFormat } from '../../../lib/use-format';
 import { isDevToolsEnabled } from '../../../lib/dev-tools';
 import { useViewTransition } from '../../../lib/view-transitions';
 import { useSignOut } from '../../../components/sign-out';
+import { createOrganizationAction } from './actions';
 
 type Preview = 'ready' | 'loading' | 'empty' | 'error' | 'noaccess';
 
@@ -46,6 +49,30 @@ export function SelectOrganizationView({
   const { push } = useViewTransition();
   const [preview, setPreview] = useState<Preview>('ready');
   const signOut = useSignOut(csrfToken);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!name) {
+      setNameError(true);
+      return;
+    }
+    setBusy(true);
+    const res = await createOrganizationAction(name);
+    setBusy(false);
+    if (!res.ok) {
+      toast(t('createFailed'));
+      return;
+    }
+    writeCookie(COOKIES.org, res.data.id);
+    toast(t('created', { name: res.data.name }));
+    router.refresh();
+    push('/dashboard');
+  };
 
   const choose = (o: SessionOrganization) => {
     writeCookie(COOKIES.org, o.id);
@@ -161,7 +188,33 @@ export function SelectOrganizationView({
 
         <div className="divider" />
         {isOwner ? (
-          <Button icon="plus">{t('create')}</Button>
+          creating ? (
+            <form onSubmit={create} noValidate data-testid="create-org-form">
+              <Field label={t('createName')} error={nameError ? t('createNameError') : undefined}>
+                <Input
+                  autoFocus
+                  maxLength={120}
+                  value={newName}
+                  onChange={(e) => {
+                    setNewName(e.target.value);
+                    if (nameError) setNameError(false);
+                  }}
+                />
+              </Field>
+              <div className="row gap-sm" style={{ marginTop: 12 }}>
+                <Button type="submit" variant="primary" icon="plus" disabled={busy}>
+                  {t('createSubmit')}
+                </Button>
+                <Button type="button" onClick={() => setCreating(false)} disabled={busy}>
+                  {t('createCancel')}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button icon="plus" onClick={() => setCreating(true)}>
+              {t('create')}
+            </Button>
+          )
         ) : (
           <div className="hm-note">
             <Icon name="lock" size={15} />

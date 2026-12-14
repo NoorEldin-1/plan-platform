@@ -1,7 +1,12 @@
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient } from '@plan/database';
-import { explainOwnershipTransfer } from '@plan/permissions';
-import type { TransferOwnershipInput, UpdateOrganizationInput } from '@plan/validation';
+import { DEFAULT_ROLE_KEYS, DEFAULT_ROLES, explainOwnershipTransfer } from '@plan/permissions';
+import type {
+  CreateOrganizationInput,
+  TransferOwnershipInput,
+  UpdateOrganizationInput,
+} from '@plan/validation';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from './actor.js';
 import { recordChange, recordDenied } from './audit.js';
@@ -30,6 +35,79 @@ export interface OrganizationDto {
 @Injectable()
 export class OrganizationsService {
   constructor(@Inject(DB) private readonly db: PrismaClient) {}
+
+  /**
+   * Creates a new organization (tenant) for an owner of the current one. The new organization gets the default
+   * roles, a main workspace and a first department; the caller becomes its owner. Everything is written inside the
+   * NEW organization's tenant context, so the restricted runtime role and row-level security apply as usual.
+   */
+  async create(actor: Actor, input: CreateOrganizationInput): Promise<OrganizationDto> {
+    const orgId = randomUUID();
+    return withTenant(
+      orgId,
+      actor.userId,
+      async (tx) => {
+        const org = await tx.organization.create({
+          data: {
+            id: orgId,
+            name: input.name,
+            slug: toSlug(input.name),
+            ...(input.defaultLocale ? { defaultLocale: input.defaultLocale } : {}),
+            ...(input.timeZone ? { timeZone: input.timeZone } : {}),
+          },
+        });
+        const permissionIds = new Map(
+          (await tx.permission.findMany({ select: { id: true, key: true } })).map((p) => [
+            p.key,
+            p.id,
+          ]),
+        );
+        let ownerRoleId = '';
+        for (const key of DEFAULT_ROLE_KEYS) {
+          const def = DEFAULT_ROLES[key];
+          const role = await tx.role.create({
+            data: { organizationId: orgId, key, name: def.name, isSystem: true },
+          });
+          if (key === 'owner') ownerRoleId = role.id;
+          await tx.rolePermission.createMany({
+            data: def.permissions.flatMap((p) => {
+              const permissionId = permissionIds.get(p);
+              return permissionId ? [{ organizationId: orgId, roleId: role.id, permissionId }] : [];
+            }),
+          });
+        }
+        await tx.workspace.create({ data: { organizationId: orgId, name: 'Main workspace' } });
+        const department = await tx.department.create({
+          data: { organizationId: orgId, name: 'Operations' },
+        });
+        const membership = await tx.membership.create({
+          data: { organizationId: orgId, userId: actor.userId, departmentId: department.id },
+        });
+        await tx.membershipRoleGrant.create({
+          data: {
+            organizationId: orgId,
+            membershipId: membership.id,
+            roleId: ownerRoleId,
+            scopeType: 'organization',
+            scopeId: null,
+          },
+        });
+        await recordChange(
+          tx,
+          { ...actor, organizationId: orgId, membershipId: membership.id },
+          {
+            operation: 'organization.create',
+            resourceType: 'organization',
+            resourceId: orgId,
+            summary: { name: org.name, createdFromOrganizationId: actor.organizationId },
+            eventType: 'organization.created',
+          },
+        );
+        return toDto(org, 1);
+      },
+      { db: this.db },
+    );
+  }
 
   /** `id` must be the caller's organization; any other id is "not found" (no existence oracle). */
   async get(actor: Actor, id: string): Promise<OrganizationDto> {
@@ -243,4 +321,17 @@ function toDto(
     createdAt: org.createdAt.toISOString(),
     updatedAt: org.updatedAt.toISOString(),
   };
+}
+
+/** URL-safe, globally unique slug (organizations_slug_format): a readable stem plus a random suffix. */
+function toSlug(name: string): string {
+  const stem = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+  const suffix = randomBytes(4).toString('hex');
+  return stem ? `${stem}-${suffix}` : `org-${suffix}`;
 }

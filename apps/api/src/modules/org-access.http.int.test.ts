@@ -78,6 +78,7 @@ describe('403: insufficient permission', () => {
         `organizations/${h.fx.orgA.id}/transfer-ownership`,
         { successorMembershipId: h.fx.orgA.memberships.executive.id, confirm: 'TRANSFER' },
       ],
+      ['POST', 'organizations', { name: 'x' }],
       ['POST', 'departments', { name: 'x' }],
       ['POST', 'teams', { name: 'x' }],
       ['POST', 'roles', { name: 'x', permissions: [] }],
@@ -256,6 +257,38 @@ describe('happy paths over HTTP', () => {
     expect(me.body.activeOrganization.permissions).toContain('social.read');
   });
 
+  it('lets an owner create a new organization and become its owner', async () => {
+    const t = await h.freshOrg();
+    const api = h.api.as(t.owner.user, t.org.id);
+    const res = await api.post<{ id: string; name: string; slug: string; memberCount: number }>(
+      'organizations',
+      { name: 'Acme Studio', defaultLocale: 'ar' },
+    );
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ name: 'Acme Studio', memberCount: 1 });
+    expect(res.body.slug).toMatch(/^acme-studio-[0-9a-f]{8}$/);
+    const created = res.body.id;
+    expect(created).not.toBe(t.org.id);
+
+    // The creator is an active owner of the new organization: they can administer it.
+    const inNew = h.api.as(t.owner.user, created);
+    expect((await inNew.get(`organizations/${created}`)).status).toBe(200);
+    const roles = await inNew.get<{ items: { key: string }[] }>('roles');
+    expect(roles.status).toBe(200);
+    expect(roles.body.items.map((r) => r.key)).toEqual(
+      expect.arrayContaining(['owner', 'employee', 'client']),
+    );
+    const members = await inNew.get<{ items: { id: string }[] }>('members');
+    expect(members.status).toBe(200);
+    expect(members.body.items).toHaveLength(1);
+    expect((await inNew.post('departments', { name: 'Design' })).status).toBe(201);
+
+    // Nobody else is a member: the old organization's other people and other tenants see nothing.
+    const other = await t.addMember('executive');
+    await expectForbidden(await h.api.as(other.user, created).get('departments'));
+    await expectForbidden(await h.api.as(h.fx.orgB.users.owner, created).get('departments'));
+  });
+
   it('transfers ownership', async () => {
     const t = await h.freshOrg();
     const succ = await t.addMember('executive');
@@ -347,6 +380,8 @@ describe('422 / 400: validation', () => {
         `organizations/${t.org.id}`,
         { name: 'x', hacked: true, expectedUpdatedAt: new Date().toISOString() },
       ],
+      ['POST', 'organizations', { name: '   ' }],
+      ['POST', 'organizations', { name: 'x', slug: 'mine' }],
       ['POST', 'departments', { name: '   ' }],
       ['POST', 'departments', { name: 'x', parentId: 'nope' }],
       ['POST', 'teams', {}],

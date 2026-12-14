@@ -112,6 +112,8 @@ export interface GrantInput {
 
 export interface OrgApi {
   getOrganization(id: string): Promise<Organization>;
+  /** A new organization; the caller (an owner of the current one) becomes its owner. */
+  createOrganization(input: { name: string }): Promise<Organization>;
   updateOrganization(
     id: string,
     input: {
@@ -221,6 +223,7 @@ export function createHttpOrgApi(transport: OrgTransport): OrgApi {
   const id = (v: string) => encodeURIComponent(v);
   return {
     getOrganization: (oid) => call('GET', `/organizations/${id(oid)}`),
+    createOrganization: (input) => call('POST', '/organizations', input),
     updateOrganization: (oid, input) => call('PATCH', `/organizations/${id(oid)}`, input),
     transferOwnership: (oid, input) =>
       call('POST', `/organizations/${id(oid)}/transfer-ownership`, input),

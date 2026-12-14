@@ -472,6 +472,13 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /notifications/read-all': x(401, 403, 'own', 'own'),
   'POST /notifications/{id}/read': x(401, 403, 404, 404),
   'POST /notifications/{id}/unread': x(401, 403, 404, 404),
+  'POST /organizations': x(
+    401,
+    403,
+    403,
+    'own',
+    'an owner creates a new organization of their own',
+  ),
   'POST /organizations/{id}/transfer-ownership': x(401, 403, 403, 404),
   'POST /organizations/{orgId}/invitations': x(
     401,

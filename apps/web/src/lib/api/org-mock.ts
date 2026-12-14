@@ -299,6 +299,10 @@ export function createMockOrgApi(orgId: string, orgName = 'Acme'): OrgApi {
       st.org = { ...st.org, ...changes, updatedAt: now() };
       return { ...st.org };
     },
+    async createOrganization() {
+      // The in-memory mock models one organization; creating another needs the real API.
+      return err(501, 'NOT_IMPLEMENTED', 'Creating organizations needs the real API');
+    },
     async transferOwnership(id, input) {
       orgOnly(id);
       if (!actorIsOwner()) err(403, 'FORBIDDEN', 'Access denied');
