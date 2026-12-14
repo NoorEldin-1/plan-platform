@@ -245,6 +245,21 @@ describe('POST /organizations/:id/invitations', () => {
     }
   });
 
+  it('authorizes before it validates: strangers never get a validation answer (403 / 404, not 422)', async () => {
+    const junk = { email: 'not-an-address' };
+    const employee = await client
+      .as(fx.orgA.users.employee, orgId('A'), VERIFIED)
+      .post<Body>(invitationsUrl(), junk);
+    expect(employee.status).toBe(403);
+    expect((await asOwnerA().post<Body>(invitationsUrl('B'), junk)).status).toBe(404);
+    const list = await client
+      .as(fx.orgA.users.employee, orgId('A'), VERIFIED)
+      .get<Body>(`${invitationsUrl()}?status=bogus`);
+    expect(list.status).toBe(403);
+    // The inviter still gets the field list.
+    expect((await asOwnerA().post<Body>(invitationsUrl(), junk)).status).toBe(422);
+  });
+
   it('cannot create in another organization (header or path)', async () => {
     const body = { email: freshEmail(), roleId: fx.orgA.roles.employee.id, scope: deptScope() };
     // Owner A is not a member of B.

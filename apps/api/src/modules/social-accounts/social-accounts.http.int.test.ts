@@ -487,14 +487,35 @@ describe('update, list, disconnect', () => {
     });
     expect(created.status, created.text).toBe(201);
     const brand = created.body.id;
-    // a brand that does not exist (or belongs to another organization) is refused, not a server error
+    // a brand that does not exist or belongs to another organization: the same 404, never a server error
     await expectErr(
       await owner().patch(`social/accounts/${acct.id}`, {
         expectedVersion: acct.version,
         brandId: '11111111-1111-4111-8111-111111111111',
       }),
-      422,
-      'REFERENCE_INVALID',
+      404,
+      'NOT_FOUND',
+    );
+    const otherBrand = await h.api
+      .as(h.fx.orgB.users.owner, B())
+      .post<{ id: string }>('brands', { name: `Other brand ${Date.now()}`, timezone: 'UTC' });
+    expect(otherBrand.status, otherBrand.text).toBe(201);
+    await expectErr(
+      await owner().patch(`social/accounts/${acct.id}`, {
+        expectedVersion: acct.version,
+        brandId: otherBrand.body.id,
+      }),
+      404,
+      'NOT_FOUND',
+    );
+    // and Org B, naming Org A's account and Org A's brand, learns nothing either: 404 for the account
+    await expectErr(
+      await h.api.as(h.fx.orgB.users.owner, B()).patch(`social/accounts/${acct.id}`, {
+        expectedVersion: acct.version,
+        brandId: brand,
+      }),
+      404,
+      'NOT_FOUND',
     );
     const set = await owner().patch<SocialAccountDto>(`social/accounts/${acct.id}`, {
       expectedVersion: acct.version,

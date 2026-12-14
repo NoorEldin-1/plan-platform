@@ -145,27 +145,34 @@ The hot read paths load related rows in batches, not one query per row:
 
 ## Results
 
-Completion run after the W2 merges (GitHub-hosted runner, full dataset, 5 minutes, commit 88bca5e, 14,664 requests at
-48.5 requests/s, 1 dropped iteration). Raw output: the `perf-results-indexed` artifact of `perf.yml`.
+Completion runs after the W2 merges: three full runs on GitHub-hosted runners (full dataset, 5 minutes, about 48
+requests/s each). Raw output: the `perf-results-indexed` artifacts of `perf.yml`.
 
-| Measure                  | p95      | Target   | Result |
-| ------------------------ | -------- | -------- | ------ |
-| API reads                | 256.5 ms | < 300 ms | pass   |
-| API writes               | 225.5 ms | < 600 ms | pass   |
-| Queue age (worst series) | 0.9 s    | < 30 s   | pass   |
-| Failed requests          | 0.00%    | < 1%     | pass   |
+| Run              | Reads p95 | Writes p95 | Queue age p95 | Failed | Reads target |
+| ---------------- | --------- | ---------- | ------------- | ------ | ------------ |
+| 1 (88bca5e)      | 256.5 ms  | 225.5 ms   | 0.9 s         | 0.00%  | met          |
+| 2 (137ea48)      | 546.3 ms  | 624.4 ms   | 1.0 s         | 0.00%  | missed       |
+| 3 (137ea48)      | 415.8 ms  | 409.2 ms   | 0.9 s         | 0.00%  | missed       |
 
-Slowest endpoints (p95): executive dashboard 1.45 s, global search 419 ms, report run 378 ms. Every other endpoint is
-below 240 ms; the wave 2 screens (my projects, daily report, blockers, project health) are below 190 ms.
+Targets: reads < 300 ms, writes < 600 ms, queue age < 30 s, errors < 1% (proposed, R8). Queue age and errors are met in
+every run; writes in two of three; **reads in one of three**. The spread between runs is large (same code in runs 2 and
+3), so the runner contributes, but the misses are real and have one main cause:
 
-- **Executive dashboard:** inside the aggregate target, still the slowest single endpoint. The 30-second cache helps a
-  repeated view; in this run every iteration uses another owner identity, so most calls miss it. A summary table is
-  the next step if real usage shows the same pattern.
-- **Global search:** it runs its groups one after another, each under the caller's permissions. Searching the
-  groups in parallel or through the search index (Meilisearch) is the next step if needed.
+- **Global search over tasks** is the most expensive statement of the whole run (run 3: 296 calls, 117 s in total,
+  396 ms mean, 1.8 million blocks read). It matches `ILIKE '%q%'` on the code and title of every task of the
+  organization (200,000 in the large org). An index cannot serve it: under row-level security PostgreSQL applies
+  the tenant policy before any operator that is not leakproof, and `ILIKE` is not, so even a trigram index is not
+  used. Its load (1 search per second) slows the other reads too.
+- **Executive dashboard:** p95 1.45 s to 3.2 s across the runs; every iteration uses another owner identity, so the
+  30-second cache rarely hits.
 
-The early run (before the W2 merges) gave reads 93 ms / writes 155 ms with indexes and 611 ms / 625 ms without them;
-the index migration is what keeps reads inside the target on this dataset.
+**Fix (open):** serve the task and project groups of global search from the search index (Meilisearch, feature flag
+`search.meilisearch`), which already indexes knowledge documents per tenant, and keep the database path only for
+small organizations or when the flag is off; then repeat the run. Until then a very large organization should expect
+global search to take about half a second and to load the database noticeably.
+
+The early run (before the W2 merges, no global search yet) gave reads 93 ms / writes 155 ms with the indexes and
+611 ms / 625 ms without them.
 
 ## Status
 
@@ -173,4 +180,5 @@ the index migration is what keeps reads inside the target on this dataset.
 - Executive dashboard: computed results are cached per organization and visible scope for at most 30 s
   (`apps/api/src/modules/dashboards/dashboards.cache.ts`). Authorization is recomputed on every request and is part
   of the key; the organization's latest audit row is the version, so any audited write invalidates the entry.
-- Completion pass done: wave 2 scenario added and the full run repeated (results above).
+- Completion pass: wave 2 scenario added and three full runs recorded (above). Open: global search through the search
+  index for large organizations (reads target missed in two of three runs).
