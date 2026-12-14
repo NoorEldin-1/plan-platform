@@ -6,6 +6,8 @@ import { suQuery, type World } from './world.js';
  */
 export const SWEEP_ALLOWED: Readonly<Record<string, string>> = {
   'audit_logs.resource_id': 'a denied attempt is audited with the id the caller sent',
+  'ai_index_queue.source_id':
+    'the id an event of the org named; the API indexes it only through an organization-filtered read, so a foreign id embeds nothing and its queue row is dropped (ai.retrieval.service.ts)',
 };
 
 /**

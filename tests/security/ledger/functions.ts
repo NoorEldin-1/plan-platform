@@ -23,6 +23,51 @@ export type DefinerFunction =
   | { kind: 'lookup'; roles: readonly Role[]; note: string };
 
 export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
+  plan_ai_enqueue_sources: {
+    kind: 'tenant',
+    roles: ['plan_worker'],
+    probe: (i) => ['SELECT plan_ai_enqueue_sources($1::uuid)', [i.A]],
+    note: 'queues every source of ONE organization (AI backfill); the tenant context must match',
+  },
+  plan_generate_recurring_task: {
+    kind: 'tenant',
+    roles: ['plan_worker'],
+    probe: (i) => [
+      `SELECT plan_generate_recurring_task($1::uuid, $2::uuid, now(), '2026-06-02', now() + interval '1 day', false)`,
+      [i.A, i.id('task_templates')],
+    ],
+    note: 'materialises one occurrence of one template; the tenant context must match',
+  },
+  plan_ai_index_due: {
+    kind: 'discovery',
+    roles: ['plan_app'],
+    note: 'lists organizations with queued AI sources (ids only); the API indexes each inside its own tenant',
+  },
+  plan_competitors_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'lists due competitor profiles (org + id only); each check runs inside its own tenant',
+  },
+  plan_daily_summary_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'lists organizations at their summary hour (ids only); summaries are built inside each tenant',
+  },
+  plan_inbox_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'lists connected accounts due for an inbox pull (org + id only); each pull runs inside its tenant',
+  },
+  plan_support_access_expire: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'closes support grants past their expiry across tenants (status and end time only, audited per tenant)',
+  },
+  plan_task_recurrence_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'lists due recurring templates (org + id only); generation runs inside each tenant',
+  },
   plan_approval_timer_emit: {
     kind: 'tenant',
     roles: ['plan_worker'],

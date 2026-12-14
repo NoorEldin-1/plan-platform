@@ -302,8 +302,9 @@ describe('periodic jobs with both tenants present', () => {
     // let the consumer drain what the dispatcher enqueued
     await new Promise((r) => setTimeout(r, 3000));
     const changed = changedTables(before, await tenantDigest(w, B)).filter(
-      // the B events of the replay above are settled by the dispatcher: delivery state only
-      (t) => t !== 'outbox_events',
+      // the B events of the replay above are settled by the dispatcher: delivery state only; the daily summary job
+      // records Org B's OWN run for the day (its bookkeeping row), never a reference to Org A (checked below)
+      (t) => t !== 'outbox_events' && t !== 'daily_summary_runs',
     );
     expect(changed).toEqual([]);
     expect(await crossTenantReferences(w)).toEqual([]);

@@ -638,7 +638,7 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     await one(
       'taskTemplateOccurrence',
       `INSERT INTO task_template_occurrences (organization_id, template_id, occurrence_key, scheduled_for, outcome)
-       VALUES ($1::uuid, $2::uuid, 'sec-1', now(), 'skipped')`,
+       VALUES ($1::uuid, $2::uuid, '2026-06-01', now(), 'skipped')`,
       [A.id, ids.taskTemplate],
     );
     await one(

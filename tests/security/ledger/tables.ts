@@ -166,6 +166,20 @@ export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
  * probes prove plan_app and plan_worker setting the same flag see nothing.
  */
 export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
+  'social_accounts.inbox_scan': 'TO plan_migrator, opened by plan_inbox_due()',
+  'social_inbox_pulls.inbox_scan': 'TO plan_migrator, opened by plan_inbox_due()',
+  'organizations.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
+  'tenant_settings.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
+  'daily_summary_runs.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
+  'ai_index_queue.ai_index_queue_scan': 'TO plan_migrator, opened by plan_ai_index_due()',
+  'ai_proposals.ai_retention_scan':
+    'TO plan_migrator, opened by the AI retention discovery function',
+  'support_access_grants.support_access_expiry_scan':
+    'TO plan_migrator, opened by plan_support_access_expire()',
+  'task_templates.task_recurrence_scan': 'TO plan_migrator, opened by plan_task_recurrence_due()',
+  'projects.task_recurrence_scan_projects':
+    'TO plan_migrator, opened by plan_task_recurrence_due()',
+  'competitor_profiles.competitors_scan': 'TO plan_migrator, opened by plan_competitors_due()',
   'organizations.member_can_read':
     'a user reads the organizations it is a member of (user context)',
   'memberships.own_memberships_read': 'a user reads its own memberships (user context)',
