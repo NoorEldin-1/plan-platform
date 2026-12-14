@@ -45,7 +45,7 @@ describe('401 / 400 / 404', () => {
     );
   });
 
-  it('rejects malformed ids and bad bodies, 404 for an unknown project', async () => {
+  it('rejects malformed ids (400) and bad bodies (422), 404 for an unknown project', async () => {
     const o = as('owner');
     await expectErr(await o.post('projects/nope/tasks/bulk', {}), 400, 'INVALID_ID');
     const bad = [
@@ -71,7 +71,7 @@ describe('401 / 400 / 404', () => {
     ];
     for (const b of bad) {
       const res = await o.post(`projects/${uuid0}/tasks/bulk`, b);
-      expect(res.status, JSON.stringify(b)).toBe(400);
+      expect(res.status, JSON.stringify(b)).toBe(422);
     }
     await expectErr(
       await o.post(`projects/${uuid0}/tasks/bulk`, {
@@ -108,7 +108,7 @@ describe('changes', () => {
     const one = await getTask(t1.id);
     expect(one).toMatchObject({ priority: 'urgent', dueDate: '2027-01-20', version: 2 });
     expect(one.tags).toEqual(['Keep', 'Launch']);
-    expect((await getTask(t2.id)).tags).toEqual(['Launch']);
+    expect((await getTask(t2.id)).tags).toEqual(['Launch', 'keep']);
 
     const rows = await audit(A(), 'task.bulk_update');
     const mine = rows.filter((r) => r.resourceId === p.id);

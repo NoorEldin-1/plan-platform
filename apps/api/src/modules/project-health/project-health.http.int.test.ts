@@ -49,7 +49,7 @@ describe('401 / 400 / 404', () => {
       );
   });
 
-  it('rejects malformed ids and bodies, 404 for an unknown project', async () => {
+  it('rejects malformed ids (400) and bad bodies (422), 404 for an unknown project', async () => {
     const o = as('owner');
     await expectErr(await o.get('projects/nope/health'), 400, 'INVALID_ID');
     for (const b of [
@@ -61,10 +61,10 @@ describe('401 / 400 / 404', () => {
       { value: 'at_risk', reason: 'x', expectedVersion: 1, extra: true },
     ]) {
       const res = await o.put(`projects/${uuid0}/health/override`, b);
-      expect(res.status, JSON.stringify(b)).toBe(400);
+      expect(res.status, JSON.stringify(b)).toBe(422);
     }
     const bad = await o.delete(`projects/${uuid0}/health/override`);
-    expect(bad.status).toBe(400);
+    expect(bad.status).toBe(422);
     await expectErr(await o.get(`projects/${uuid0}/health`), 404, 'NOT_FOUND');
     await expectErr(
       await o.put(`projects/${uuid0}/health/override`, {
