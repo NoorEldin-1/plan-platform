@@ -127,13 +127,22 @@ async function open(page: Page, section: string): Promise<void> {
 
 /** Entrance animations blend colours (a half-faded label fails contrast): measure the settled page. */
 const settled = async (page: Page): Promise<void> => {
+  // Bounded: a paused or endlessly restarted animation must not eat the whole test budget (entrance animations
+  // finish well inside it; the a11y scan that follows still measures whatever is on screen).
   await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? 0))
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a.playState === 'running' &&
+              Number.isFinite(a.effect?.getComputedTiming().endTime ?? 0),
+          )
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]),
   );
 };
 
