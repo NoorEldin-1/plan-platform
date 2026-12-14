@@ -39,6 +39,20 @@ const isShared = (f) =>
   /^(vitest|playwright|eslint|prettier)[^/]*$/.test(f) ||
   /\.prisma$/.test(f);
 
+/**
+ * Files that change what the production packaging, the backup/recovery drill or the image scan check. A pull request
+ * that touches none of them skips those three heavy jobs (about 11 minutes of the critical path); every push to main,
+ * tag and manual run executes them anyway, so a regression still surfaces right after the merge.
+ */
+export const isInfra = (f) =>
+  /^(infrastructure\/|scripts\/(deploy|security)\/|tests\/recovery\/|\.github\/|packages\/database\/prisma\/migrations\/)/.test(
+    f,
+  ) ||
+  /(^|\/)(Dockerfile[^/]*|\.dockerignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|next\.config\.[a-z]+)$/.test(
+    f,
+  ) ||
+  /^(\.gitleaks\.toml|\.trivyignore|\.env\.[a-z.]*example)$/.test(f);
+
 /** Integration plan: returns a Set of job keys, or 'all'. */
 export function planIntegration(files) {
   const keys = new Set();
@@ -117,17 +131,19 @@ export function planE2e(files, allSpecs, read = (p) => readFileSync(p, 'utf8')) 
   return { specs: [...specs].sort() };
 }
 
-export function plan(mode, files, allSpecs, runsInput = '1', read) {
+export function plan(mode, files, allSpecs, runsInput = '1', read, event = 'pull_request') {
   const runs = `[${Array.from({ length: Number(runsInput) || 1 }, (_, i) => i + 1).join(',')}]`;
   const code = files.length === 0 || files.some((f) => !isDoc(f));
+  const infra = code && (event !== 'pull_request' || files.length === 0 || files.some(isInfra));
   const full = {
     mode: 'full',
     code,
+    infra,
     runs,
     integ: jobsFor(new Set(ALL_JOB_KEYS)),
     e2eRun: code,
     specs: [],
-    shards: [1, 2, 3, 4, 5, 6, 7, 8],
+    shards: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     reason: 'full mode',
   };
   if (mode !== 'fast') return full;
@@ -142,6 +158,7 @@ export function plan(mode, files, allSpecs, runsInput = '1', read) {
   return {
     mode: 'fast',
     code,
+    infra,
     runs: '[1]',
     integ: integ === 'all' ? jobsFor(new Set(ALL_JOB_KEYS)) : jobsFor(integ),
     e2eRun,
@@ -157,10 +174,11 @@ if (process.argv[1] && process.argv[1].endsWith('ci-plan.mjs')) {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
-  const p = plan(mode, files, listSpecs('tests/e2e'), runsInput);
+  const p = plan(mode, files, listSpecs('tests/e2e'), runsInput, undefined, process.env.EVENT);
   const out = {
     mode: p.mode,
     code: String(p.code),
+    infra: String(p.infra),
     runs: p.runs,
     integ_matrix: JSON.stringify({ include: p.integ }),
     integ_count: String(p.integ.length),
