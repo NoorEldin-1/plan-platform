@@ -3,16 +3,16 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import {
   ExecutiveDashboardView,
   FilterBar,
-} from '../../../components/executive/executive-dashboard';
-import { parseFilters } from '../../../components/executive/executive-logic';
-import '../../../components/executive/executive.css';
-import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
-import { getExecutiveApi } from '../../../lib/api/executive.server';
-import { getOrgApi } from '../../../lib/api/org.server';
-import { getProjectsApi } from '../../../lib/api/projects.server';
-import { hasPermission } from '../../../lib/permissions';
-import { getSession } from '../../../lib/session';
-import { load } from '../projects/load';
+} from '../../../../components/executive/executive-dashboard';
+import { parseFilters } from '../../../../components/executive/executive-logic';
+import '../../../../components/executive/executive.css';
+import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
+import { getExecutiveApi } from '../../../../lib/api/executive.server';
+import { getOrgApi } from '../../../../lib/api/org.server';
+import { getProjectsApi } from '../../../../lib/api/projects.server';
+import { hasPermission } from '../../../../lib/permissions';
+import { getSession } from '../../../../lib/session';
+import { load } from '../../projects/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('executive');

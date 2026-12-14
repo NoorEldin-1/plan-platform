@@ -18,7 +18,14 @@ describe('route loading boundaries', () => {
     .filter((page) => {
       // The dev gallery and the bare root redirect render instantly (no data fetch).
       const rel = relative(APP, page).replaceAll('\\', '/');
-      if (rel === 'page.tsx' || rel.startsWith('(dev)/')) return false;
+      // The catch-all must answer unknown URLs with a real HTTP 404, which a loading boundary would turn into 200.
+      if (
+        rel === 'page.tsx' ||
+        rel.startsWith('(dev)/') ||
+        rel.startsWith('(shell)/[...slug]/') ||
+        rel === '(shell)/approvals/page.tsx' // only redirects to the first tab
+      )
+        return false;
       let dir = dirname(page);
       while (dir.length >= APP.length) {
         if (existsSync(join(dir, 'loading.tsx'))) return false;
@@ -31,5 +38,21 @@ describe('route loading boundaries', () => {
 
   it('leaves no page without a skeleton', () => {
     expect(missing).toEqual([]);
+  });
+});
+
+/**
+ * A loading boundary streams a skeleton first, so the response status is fixed at 200 before the page can call
+ * notFound(). These segments validate their URL in a layout (real 404 status), which must therefore sit ABOVE any
+ * boundary: the boundaries live below them.
+ */
+describe('real 404 status is kept for malformed URLs', () => {
+  it.each([
+    '(shell)/loading.tsx',
+    '(shell)/[...slug]/loading.tsx',
+    '(shell)/executive/loading.tsx',
+    '(shell)/approvals/loading.tsx',
+  ])('has no %s', (file) => {
+    expect(existsSync(join(APP, file))).toBe(false);
   });
 });
