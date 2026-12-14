@@ -516,6 +516,17 @@ jobs:
             test-results/prod-like/
             playwright-report/prod-like/
 
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-docs.mjs
+
   # Cross-tenant penetration suite (task 4.8b): every OpenAPI operation x {anonymous, other-org member, same-org
   # without permission, other-org owner}, RLS direct-role probes on every tenant table, every Socket.IO type/event,
   # every worker job replayed with a foreign organization, signed URLs, search and webhooks. Generated from
@@ -557,6 +568,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        docs,
         security,
       ]
     if: always()
@@ -621,6 +633,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        docs,
         security,
       ]
     if: always() && needs.changes.outputs.mode == 'fast'
