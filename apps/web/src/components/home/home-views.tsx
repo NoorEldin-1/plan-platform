@@ -125,7 +125,7 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
         </p>
       ) : null}
 
-      <div className="grid g4 hm-kpi4" role="list" aria-label={t('kpi.label')}>
+      <div className="grid g4 hm-kpi4" role="group" aria-label={t('kpi.label')}>
         <Kpi
           id="dueToday"
           label={t('emp.kpi.dueToday')}
