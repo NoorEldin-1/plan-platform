@@ -272,6 +272,7 @@ test.describe('Executive dashboard with a real Keycloak session', () => {
     await page.getByLabel('To', { exact: true }).fill('2020-01-31');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31/);
+    await ready(page);
     await expect(page.getByTestId('value-completed')).toHaveText('0');
     await expect(page.getByTestId('value-ontime')).toHaveText('n/a');
     await expect(page.getByTestId('metric-ontime')).toContainText('No completed milestones');

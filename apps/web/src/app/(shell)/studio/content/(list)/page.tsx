@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { OrgApiError } from '../../../../lib/api/org';
-import { getContentApi } from '../../../../lib/api/content.server';
-import { hasPermission } from '../../../../lib/permissions';
-import { getSession } from '../../../../lib/session';
-import { ContentListView } from '../../../../components/studio-content/content-list-view';
-import { PAGE_SIZE } from '../../../../components/studio-content/content-logic';
-import { CONTENT_STATUSES, type ContentStatus } from '../../../../lib/api/content';
+import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { OrgApiError } from '../../../../../lib/api/org';
+import { getContentApi } from '../../../../../lib/api/content.server';
+import { hasPermission } from '../../../../../lib/permissions';
+import { getSession } from '../../../../../lib/session';
+import { ContentListView } from '../../../../../components/studio-content/content-list-view';
+import { PAGE_SIZE } from '../../../../../components/studio-content/content-logic';
+import { CONTENT_STATUSES, type ContentStatus } from '../../../../../lib/api/content';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('studioContent.list');

@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { WorkflowBuilder } from '../../../../components/automation/builder';
-import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { getAutomationApi } from '../../../../lib/api/automation.server';
-import { hasPermission } from '../../../../lib/permissions';
-import { getSession } from '../../../../lib/session';
-import { load } from '../../projects/load';
+import { WorkflowBuilder } from '../../../../../components/automation/builder';
+import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { getAutomationApi } from '../../../../../lib/api/automation.server';
+import { hasPermission } from '../../../../../lib/permissions';
+import { getSession } from '../../../../../lib/session';
+import { load } from '../../../projects/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('automation.builder');

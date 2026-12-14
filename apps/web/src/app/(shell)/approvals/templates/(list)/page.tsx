@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { TemplatesView } from '../../../../components/approvals/templates-view';
-import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { getApprovalsApi } from '../../../../lib/api/approvals.server';
-import { hasPermission } from '../../../../lib/permissions';
-import { getSession } from '../../../../lib/session';
-import { load } from '../load';
+import { TemplatesView } from '../../../../../components/approvals/templates-view';
+import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { getApprovalsApi } from '../../../../../lib/api/approvals.server';
+import { hasPermission } from '../../../../../lib/permissions';
+import { getSession } from '../../../../../lib/session';
+import { load } from '../../load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('approvals');

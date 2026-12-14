@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
-import { TimesheetPanel } from '../../../../components/timesheets/timesheet-panel';
-import { getTimesheetsApi } from '../../../../lib/api/timesheets.server';
-import { hasPermission } from '../../../../lib/permissions';
-import { getSession } from '../../../../lib/session';
-import { load } from '../../approvals/load';
+import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { TimesheetPanel } from '../../../../../components/timesheets/timesheet-panel';
+import { getTimesheetsApi } from '../../../../../lib/api/timesheets.server';
+import { hasPermission } from '../../../../../lib/permissions';
+import { getSession } from '../../../../../lib/session';
+import { load } from '../../../approvals/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('timesheets');

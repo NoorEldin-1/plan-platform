@@ -15,6 +15,9 @@ import { notFound } from 'next/navigation';
  *  - the app's own navigations and prefetches are RSC requests (header `RSC: 1`). They skip the check, show the
  *    skeleton at once, and the page renders its not-found state as before (no HTTP status is read by the router).
  *
+ * The layout must have NO loading.tsx in any ancestor folder (the boundary would stream the status first); the list
+ * pages of such sections live in a `(list)` route group with their own loading.tsx. loading-coverage.test.ts enforces it.
+ *
  * If the header were ever missing from RSC requests the check would simply run for them too: slower, still correct.
  * `tests/e2e/auth/not-found-status.spec.ts` pins the document behaviour.
  */

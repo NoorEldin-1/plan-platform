@@ -319,6 +319,7 @@ test('members and accounts of a brand: add, assign, archived rules, remove, unas
 
   // the accounts page now shows the brand of the account
   await page.goto('/studio/accounts');
+  await ready(page);
   await expect(
     page.getByTestId('account-card').filter({ hasText: 'Mock acct-default' }),
   ).toContainText(BRAND);

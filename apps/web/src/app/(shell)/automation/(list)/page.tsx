@@ -2,20 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Badge, Card, EmptyState, type BadgeTone } from '@plan/ui';
-import { HooksPanel } from '../../../components/automation/hooks-panel';
+import { HooksPanel } from '../../../../components/automation/hooks-panel';
 import {
   WORKFLOW_STATES,
   filterWorkflows,
   parseWorkflowFilters,
   workflowState,
-} from '../../../components/automation/list-logic';
-import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
-import { WORKFLOW_LIST_CAP, listAllWorkflows } from '../../../lib/api/automation';
-import { getAutomationApi } from '../../../lib/api/automation.server';
-import { hasPermission } from '../../../lib/permissions';
-import { getFormat } from '../../../lib/server-format';
-import { getSession } from '../../../lib/session';
-import { load } from '../projects/load';
+} from '../../../../components/automation/list-logic';
+import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
+import { WORKFLOW_LIST_CAP, listAllWorkflows } from '../../../../lib/api/automation';
+import { getAutomationApi } from '../../../../lib/api/automation.server';
+import { hasPermission } from '../../../../lib/permissions';
+import { getFormat } from '../../../../lib/server-format';
+import { getSession } from '../../../../lib/session';
+import { load } from '../../projects/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('automation');
