@@ -140,4 +140,12 @@ describe('Select', () => {
     await user.click(screen.getByRole('combobox'));
     expect(screen.getByText('Nothing')).toBeInTheDocument();
   });
+
+  it('exposes a test id on the trigger and each option value', async () => {
+    const { user } = setup(<Select options={options} aria-label="s" testId="status-select" />);
+    const trigger = screen.getByTestId('status-select');
+    expect(trigger).toBe(screen.getByRole('combobox'));
+    await user.click(trigger);
+    expect(screen.getByRole('option', { name: 'Done' })).toHaveAttribute('data-value', 'done');
+  });
 });

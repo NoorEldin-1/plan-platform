@@ -28,6 +28,8 @@ export interface SelectProps {
   'aria-labelledby'?: string;
   emptyLabel?: string;
   className?: string;
+  /** Forwarded to the trigger as `data-testid`. */
+  testId?: string;
 }
 
 /**
@@ -46,6 +48,7 @@ export function Select({
   invalid,
   emptyLabel = 'No results',
   className,
+  testId,
   ...aria
 }: SelectProps) {
   const field = useFieldControl();
@@ -208,6 +211,7 @@ export function Select({
         type="button"
         role="combobox"
         className="x-trigger"
+        data-testid={testId}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -258,6 +262,7 @@ export function Select({
                     key={o.value}
                     id={`${listId}-o${i}`}
                     role="option"
+                    data-value={o.value}
                     aria-selected={o.value === current}
                     aria-disabled={o.disabled || undefined}
                     className={cx('x-opt', i === active && 'is-active', o.disabled && 'is-dis')}
