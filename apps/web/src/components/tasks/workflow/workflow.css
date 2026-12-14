@@ -20,10 +20,10 @@
   padding: 4px;
   list-style: none;
   min-width: 240px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, #e5e7eb);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--sh-3);
 }
 .wf-menu-list button {
   width: 100%;
@@ -38,12 +38,12 @@
 }
 .wf-menu-list button:hover,
 .wf-menu-list button:focus-visible {
-  background: var(--hover, #f3f4f6);
+  background: var(--surface-3);
 }
 .wf-feedback {
-  border-inline-start: 3px solid var(--amber, #d97706);
+  border-inline-start: 3px solid var(--amber);
   padding: 8px 12px;
-  background: var(--surface-2, #fafafa);
+  background: var(--surface-2);
   border-radius: 6px;
 }
 .wf-feedback p {
@@ -51,7 +51,7 @@
   white-space: pre-wrap;
 }
 .wf-rev {
-  border: 1px solid var(--border, #e5e7eb);
+  border: 1px solid var(--line-2);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
@@ -73,11 +73,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-inline-start: 2px solid var(--border, #e5e7eb);
+  border-inline-start: 2px solid var(--line-2);
   margin-inline-start: 16px;
 }
 .wf-reason {
   margin-top: 2px;
-  color: var(--muted, #6b7280);
+  color: var(--muted);
   white-space: pre-wrap;
 }

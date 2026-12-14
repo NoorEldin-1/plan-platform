@@ -13,3 +13,6 @@ README.md
 CHANGELOG.md
 .vitest
 packages/database/src/generated
+
+# Keycloak theme stylesheet: reference rules copied verbatim in their compact form (kept diff-able against design/reference)
+infrastructure/keycloak/themes/plan/login/resources/css/plan.css

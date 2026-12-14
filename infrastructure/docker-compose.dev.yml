@@ -50,6 +50,8 @@ services:
     volumes:
       - plan_keycloakdata:/opt/keycloak/data
       - ./keycloak/realm-plan.json:/opt/keycloak/data/import/realm-plan.json:ro
+      # Login theme (start-dev does not cache themes: edits show on reload).
+      - ./keycloak/themes/plan:/opt/keycloak/themes/plan:ro
     healthcheck:
       # The image has no curl; probe the management port (9000) with bash /dev/tcp.
       test:

@@ -13,6 +13,7 @@ import {
   type Locale,
 } from '../journey-helpers';
 import { expectNoSeriousA11yViolations, ready } from '../shell/helpers';
+import { choose, expectChosen, pickDate } from '../ui-controls';
 
 /**
  * Reports and exports (task 3.12) against the REAL stack: Keycloak sign-in, web, API with RLS, the background worker
@@ -143,9 +144,9 @@ test.describe('Reports with a real Keycloak session', () => {
     const context = await signInContext(browser, OWNER, 'en', DESKTOP);
     const page = await context.newPage();
     await open(page, '?type=task_throughput');
-    await page.getByLabel('From', { exact: true }).fill('2020-01-01');
-    await page.getByLabel('To', { exact: true }).fill('2020-01-31');
-    await page.getByLabel('Group by').selectOption('week');
+    await pickDate(page.getByLabel('From', { exact: true }), '2020-01-01');
+    await pickDate(page.getByLabel('To', { exact: true }), '2020-01-31');
+    await choose(page.getByLabel('Group by'), 'week');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31&granularity=week/);
     // Weeks start on Monday: 30 Dec, 6, 13, 20 and 27 January: five buckets, all empty.
@@ -193,14 +194,14 @@ test.describe('Reports with a real Keycloak session', () => {
       'href',
       /^\/studio\/campaigns\/[0-9a-f-]{36}$/,
     );
-    await page.locator('select[name="brandId"]').selectOption(brandIds[0]!);
+    await choose(page.locator('#rp-brand'), brandIds[0]!);
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(new RegExp(`brandId=${brandIds[0]}`));
     await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
     await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.10');
     // The schedule form offers the same brand filter (preselected from the page) and saves it.
     const form = page.getByTestId('schedule-form');
-    await expect(form.getByTestId('schedule-brand')).toHaveValue(brandIds[0]!);
+    await expectChosen(form.getByTestId('schedule-brand'), brandIds[0]!);
     await form.getByLabel('Name').fill(`Camp schedule ${MARK}`);
     await form.getByRole('checkbox').first().check();
     await form.getByTestId('schedule-create').click();

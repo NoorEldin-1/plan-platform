@@ -31,7 +31,7 @@ import {
   type RuleMode,
 } from '../../lib/approvals/definition';
 import { useFormat } from '../../lib/use-format';
-import { NativeSelect } from './controls';
+import { FormSelect } from './controls';
 import { useErrorMessage } from './use-approval-actions';
 
 export interface Option {
@@ -64,7 +64,7 @@ function OwnerEditor({
   return (
     <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
       <Field label={label}>
-        <NativeSelect
+        <FormSelect
           testId={`${idPrefix}-type`}
           value={value.type}
           onChange={(v) => onChange({ ...value, type: v as 'person' | 'role' })}
@@ -75,7 +75,7 @@ function OwnerEditor({
         />
       </Field>
       <Field label={value.type === 'person' ? t('approverPerson') : t('approverRole')}>
-        <NativeSelect
+        <FormSelect
           testId={`${idPrefix}-value`}
           invalid={invalid}
           value={value.type === 'person' ? value.membershipId : value.roleKey}
@@ -118,7 +118,7 @@ function ApproverRow({
   return (
     <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }} data-testid="approver-row">
       <Field label={t('approverKind', { n: index + 1 })}>
-        <NativeSelect
+        <FormSelect
           testId={`${id}-type`}
           value={approver.type}
           onChange={(v) => onChange({ ...approver, type: v as ApproverType })}
@@ -127,7 +127,7 @@ function ApproverRow({
       </Field>
       {approver.type === 'person' ? (
         <Field label={t('approverPerson')}>
-          <NativeSelect
+          <FormSelect
             testId={`${id}-value`}
             invalid={invalid}
             value={approver.membershipId}
@@ -139,7 +139,7 @@ function ApproverRow({
       ) : null}
       {approver.type === 'role' ? (
         <Field label={t('approverRole')}>
-          <NativeSelect
+          <FormSelect
             testId={`${id}-value`}
             invalid={invalid}
             value={approver.roleKey}
@@ -343,7 +343,7 @@ function StepEditor({
         <div className="ap-rule">
           <div className="form-grid">
             <Field label={t('ruleLabel')} hint={parallel ? undefined : t('ruleSingleHint')}>
-              <NativeSelect
+              <FormSelect
                 testId={`step-${index}-rule`}
                 value={step.mode}
                 onChange={(v) => set({ mode: v as RuleMode })}
@@ -392,7 +392,7 @@ function StepEditor({
           ) : (
             <>
               <Field label={t('conditionWhen')} hint={t('conditionHint')}>
-                <NativeSelect
+                <FormSelect
                   testId={`step-${index}-condition-mode`}
                   value={step.condition.kind}
                   onChange={(v) =>
@@ -424,7 +424,7 @@ function StepEditor({
                     />
                   </Field>
                   <Field label={t('conditionOp')}>
-                    <NativeSelect
+                    <FormSelect
                       testId={`step-${index}-condition-op`}
                       value={leaf.op}
                       onChange={(v) => setLeaf({ op: v as Leaf['op'] })}
@@ -482,7 +482,7 @@ function StepEditor({
             </Field>
           </div>
           <Field label={t('escalateTo')} error={err('escalateTo')}>
-            <NativeSelect
+            <FormSelect
               testId={`step-${index}-escalate-mode`}
               value={step.escalateTo ? 'set' : ''}
               onChange={(v) => set({ escalateTo: v ? emptyOwner() : null })}

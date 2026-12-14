@@ -121,7 +121,7 @@
     fill: var(--red);
   }
   .pj-gflag text {
-    fill: #fff;
+    fill: var(--on-accent);
     font-size: 12px;
     font-weight: 700;
   }
@@ -149,7 +149,7 @@
     fill: var(--brand);
   }
   .pj-gtt {
-    fill: #fff;
+    fill: var(--on-accent);
     font-size: 10px;
     font-weight: 600;
   }

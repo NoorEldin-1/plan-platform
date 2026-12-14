@@ -25,6 +25,10 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 - seaweedfs S3 API on 8333; `seaweedfs-init` creates the bucket `plan-dev` and exits. Access key `plan-dev-access-key`, secret `plan-dev-secret-key` (see `seaweedfs/s3.json`).
 - mailpit: SMTP 1025 (accepts any auth), web UI http://localhost:8025.
 
+## Keycloak login theme `plan`
+
+`keycloak/themes/plan` is mounted into the dev Keycloak, which runs `start-dev` (no theme cache: edit a template or the stylesheet and reload). It reproduces the `/login` design for every Keycloak page, in English and Arabic (RTL), light and dark. `realm-plan.json` selects it (`loginTheme`) and enables self-registration and the English/Arabic locales (the web app shows the sign-up link because the dev `.env.example` sets `AUTH_REGISTRATION_ENABLED=true`; `realm-prod.json` keeps registration off, switch it with `login-theme.mjs --registration on|off`); on an existing dev realm run `node infrastructure/keycloak/login-theme.mjs` once (or `pnpm dev:reset`).
+
 ## Keycloak realm `plan`
 
 Imported from `keycloak/realm-plan.json` on first start (the import is skipped if the realm already exists; use `pnpm dev:reset` after editing the file).

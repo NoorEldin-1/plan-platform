@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, Field, Input, Modal, Select, Textarea, useConfirm } from '@plan/ui';
+import { Badge, Button, Card, Field, Input, Modal, Textarea, useConfirm } from '@plan/ui';
 import {
   getVersionAction,
   submitPostAction,
@@ -54,6 +54,7 @@ import {
   VariantCard,
 } from './post-editor-parts';
 import { useContentActions } from './use-content-actions';
+import { DateTimePicker, Select } from '../controls';
 
 export interface PostEditorProps {
   post: PostDetail;
@@ -297,11 +298,10 @@ export function PostEditor({
                 </Field>
               ) : null}
               <Field label={t('dueAt')} hint={t('dueAtHint')}>
-                <Input
-                  type="datetime-local"
+                <DateTimePicker
                   value={draft.dueAt}
-                  readOnly={readOnly}
-                  onChange={(e) => setDraft({ ...draft, dueAt: e.target.value })}
+                  disabled={readOnly}
+                  onChange={(v) => setDraft({ ...draft, dueAt: v })}
                 />
               </Field>
               {!readOnly ? (

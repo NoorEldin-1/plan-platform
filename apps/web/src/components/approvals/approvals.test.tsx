@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickDateTime, pickValue } from '../../test/controls';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -582,34 +583,24 @@ describe('TemplateEditor', () => {
 
     // Step 1: a single approver.
     fireEvent.change(screen.getByTestId('step-0-name'), { target: { value: 'QA review' } });
-    fireEvent.change(screen.getByTestId('step-0-approver-0-value'), {
-      target: { value: members[1]!.value },
-    });
+    await pickValue(screen.getByTestId('step-0-approver-0-value'), members[1]!.value);
 
     // Step 2: parallel quorum 2-of-3 that only applies above a threshold.
     await userEvent.click(screen.getByTestId('add-step'));
     fireEvent.change(screen.getByTestId('step-1-name'), { target: { value: 'Budget' } });
-    fireEvent.change(screen.getByTestId('step-1-approver-0-value'), {
-      target: { value: members[0]!.value },
-    });
+    await pickValue(screen.getByTestId('step-1-approver-0-value'), members[0]!.value);
     await userEvent.click(screen.getByTestId('step-1-add-approver'));
-    fireEvent.change(screen.getByTestId('step-1-approver-1-value'), {
-      target: { value: members[1]!.value },
-    });
+    await pickValue(screen.getByTestId('step-1-approver-1-value'), members[1]!.value);
     await userEvent.click(screen.getByTestId('step-1-add-approver'));
-    fireEvent.change(screen.getByTestId('step-1-approver-2-type'), { target: { value: 'role' } });
-    fireEvent.change(screen.getByTestId('step-1-approver-2-value'), {
-      target: { value: 'executive' },
-    });
-    fireEvent.change(screen.getByTestId('step-1-rule'), { target: { value: 'quorum' } });
+    await pickValue(screen.getByTestId('step-1-approver-2-type'), 'role');
+    await pickValue(screen.getByTestId('step-1-approver-2-value'), 'executive');
+    await pickValue(screen.getByTestId('step-1-rule'), 'quorum');
     fireEvent.change(screen.getByTestId('step-1-quorum'), { target: { value: '2' } });
-    fireEvent.change(screen.getByTestId('step-1-condition-mode'), { target: { value: 'leaf' } });
+    await pickValue(screen.getByTestId('step-1-condition-mode'), 'leaf');
     fireEvent.change(screen.getByTestId('step-1-condition-value'), { target: { value: '10000' } });
     fireEvent.change(screen.getByTestId('step-1-due'), { target: { value: '48' } });
 
-    fireEvent.change(screen.getByTestId('exception-owner-value'), {
-      target: { value: members[0]!.value },
-    });
+    await pickValue(screen.getByTestId('exception-owner-value'), members[0]!.value);
     await userEvent.click(screen.getByTestId('publish-template'));
     await waitFor(() => expect(createTemplateAction).toHaveBeenCalled());
     expect(createTemplateAction).toHaveBeenCalledWith({
@@ -757,12 +748,12 @@ describe('DelegationsView', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     expect(createDelegationAction).not.toHaveBeenCalled();
     expect(await within(dialog).findByText('Choose who will act for you.')).toBeInTheDocument();
-    await userEvent.selectOptions(within(dialog).getByTestId('delegation-delegate'), 'm2');
+    await pickValue(within(dialog).getByTestId('delegation-delegate'), 'm2');
     const future = new Date(Date.now() + 5 * 86_400_000);
     const local = new Date(future.getTime() - future.getTimezoneOffset() * 60_000)
       .toISOString()
       .slice(0, 16);
-    await userEvent.type(within(dialog).getByTestId('delegation-ends'), local);
+    await pickDateTime(within(dialog).getByTestId('delegation-ends'), local);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     await waitFor(() => expect(createDelegationAction).toHaveBeenCalled());
     expect(vi.mocked(createDelegationAction).mock.calls[0]![0]).toMatchObject({
@@ -778,12 +769,12 @@ describe('DelegationsView', () => {
     wrap(<DelegationsView items={[]} {...props} />);
     await userEvent.click(screen.getByTestId('new-delegation'));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByTestId('delegation-delegate'), 'm2');
+    await pickValue(within(dialog).getByTestId('delegation-delegate'), 'm2');
     const future = new Date(Date.now() + 5 * 86_400_000);
     const local = new Date(future.getTime() - future.getTimezoneOffset() * 60_000)
       .toISOString()
       .slice(0, 16);
-    await userEvent.type(within(dialog).getByTestId('delegation-ends'), local);
+    await pickDateTime(within(dialog).getByTestId('delegation-ends'), local);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create delegation' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       /delegation period is not valid/,

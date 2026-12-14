@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { choose } from '../ui-controls';
 
 /**
  * Content approvals (task 3.3) against the REAL stack: Keycloak sign-in, web server actions, the API (RLS, the
@@ -229,9 +230,9 @@ test.describe('Content approval preview with a real Keycloak session', () => {
     await ready(page);
     await page.getByTestId('new-request').click();
     const dialog = page.getByRole('dialog');
-    await dialog
-      .getByTestId('submit-template')
-      .selectOption({ label: `${TEMPLATE_NAME} (content_post)` });
+    await choose(dialog.getByTestId('submit-template'), {
+      label: `${TEMPLATE_NAME} (content_post)`,
+    });
     await dialog.getByTestId('submit-resource-id').fill(ids.post);
     await dialog.getByTestId('submit-revision').fill('1');
     await dialog.getByTestId('submit-data').fill('{}');

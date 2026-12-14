@@ -11,6 +11,7 @@ import { useFormat } from '../../lib/use-format';
 import { DecideDialog } from './decide-dialog';
 import type { DecisionKind } from '../../lib/api/approvals';
 import { shortId } from './labels';
+import { Select } from '../controls';
 
 export interface InboxFilters {
   overdue: boolean;
@@ -52,19 +53,15 @@ export function InboxView({
   return (
     <>
       <div className="ap-filters">
-        <select
-          className="select ap-f"
+        <Select
+          className="ap-f"
           aria-label={t('inbox.filterType')}
           value={filters.resourceType}
-          onChange={(e) => go({ resourceType: e.target.value })}
-        >
-          <option value="">{t('inbox.allTypes')}</option>
-          {resourceTypes.map((rt) => (
-            <option key={rt} value={rt}>
-              {rt}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => go({ resourceType: v })}
+          emptyOption={t('inbox.allTypes')}
+          options={resourceTypes.map((rt) => ({ value: rt, label: rt }))}
+          testId="inbox-type"
+        />
         <Button
           size="sm"
           aria-pressed={filters.overdue}

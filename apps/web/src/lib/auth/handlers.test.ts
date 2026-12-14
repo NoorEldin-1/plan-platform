@@ -1,8 +1,8 @@
 import { createCsrfToken, OidcClientError, type OidcClient, type TokenSet } from '@plan/auth';
 import { NextRequest, type NextResponse } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebAuthEnv } from './env';
-import { handleCallback, handleLogin, handleLogout } from './handlers';
+import { handleCallback, handleLogin, handleLogout, RESET_LOGIN_HINT } from './handlers';
 import type { AuthRuntime } from './server';
 import { createSessionStore } from './session-store';
 
@@ -103,6 +103,52 @@ describe('GET /auth/login', () => {
       action: 'CONFIGURE_TOTP',
     });
     await handleLogin(req('/auth/login?step=other'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
+  });
+
+  describe('self-registration (step=register)', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('opens the identity provider sign-up form, keeping the flow cookie, while it is enabled', async () => {
+      vi.stubEnv('AUTH_REGISTRATION_ENABLED', 'true');
+      const res = await handleLogin(
+        req('/auth/login?step=register&login_hint=ana%40example.test&returnTo=/invites/t'),
+        runtime,
+      );
+      expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
+        loginHint: 'ana@example.test',
+        flow: 'registration',
+      });
+      expect(res.status).toBe(302);
+      expect(res.cookies.get('plan-oidc')).toBeDefined();
+    });
+
+    it('goes back to /login (no dead link) while it is off, the default', async () => {
+      const res = await handleLogin(req('/auth/login?step=register'), runtime);
+      expect(runtime.oidc.createAuthorizationRequest).not.toHaveBeenCalled();
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toBe('http://localhost:3000/login');
+    });
+  });
+
+  it('step=reset is a normal authorization request (flow cookie, PKCE) carrying the reset marker hint', async () => {
+    const res = await handleLogin(
+      req('/auth/login?step=reset&login_hint=someone%40example.test'),
+      runtime,
+    );
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
+      loginHint: RESET_LOGIN_HINT,
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('/protocol/openid-connect/auth');
+    // Finishing the reset ends on /auth/callback, which needs the flow cookie to accept the result.
+    expect(res.cookies.get('plan-oidc')).toBeDefined();
+  });
+
+  it('passes the visitor language (plan-locale cookie) to the identity provider, ignoring unknown values', async () => {
+    await handleLogin(req('/auth/login', { headers: { cookie: 'plan-locale=ar' } }), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({ uiLocales: 'ar' });
+    await handleLogin(req('/auth/login', { headers: { cookie: 'plan-locale=zz' } }), runtime);
     expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
   });
 

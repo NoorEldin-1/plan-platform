@@ -109,12 +109,12 @@ async function typeInto(page: Page, testId: string, text: string): Promise<void>
   await page.getByTestId(testId).focus();
   await page.keyboard.type(text);
 }
-/** A native select driven by type-ahead (keyboard), then checked. */
+/** A design-system Select driven by type-ahead (keyboard), then checked. */
 async function chooseByKeys(page: Page, testId: string, text: string, value: string) {
   const select = page.getByTestId(testId);
   await select.focus();
   await page.keyboard.type(text);
-  await expect(select).toHaveValue(value);
+  await expect(select).toHaveAttribute('data-value', value);
 }
 
 async function pollUntil(page: Page, url: string, locator: () => ReturnType<Page['locator']>) {
@@ -239,7 +239,7 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
   await page.goto('/automation?state=enabled&q=' + encodeURIComponent(`Notify ${MARK}`));
   await ready(page);
   await expect(page.getByTestId('workflow-row')).toHaveCount(1);
-  await expect(page.getByTestId('workflow-state')).toHaveValue('enabled');
+  await expect(page.getByTestId('workflow-state')).toHaveAttribute('data-value', 'enabled');
   await page.goto('/automation?state=draft&q=' + encodeURIComponent(`Notify ${MARK}`));
   await ready(page);
   await expect(page.getByTestId('workflow-row')).toHaveCount(0);

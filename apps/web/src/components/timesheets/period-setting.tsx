@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react';
 import { Button, Card, Field, useToast } from '@plan/ui';
 import { setTimesheetPeriodAction } from '../../app/(shell)/me/timesheets/actions';
 import type { TimesheetPeriodKind } from '../../lib/api/timesheets';
+import { Select } from '../controls';
 
 /** Organization setting: weekly (Monday to Sunday) or calendar monthly timesheets. Administrators only. */
 export function PeriodSetting({ current }: { current: TimesheetPeriodKind }) {
@@ -37,15 +38,16 @@ export function PeriodSetting({ current }: { current: TimesheetPeriodKind }) {
         }}
       >
         <Field label={t('label')}>
-          <select
+          <Select
             value={value}
-            onChange={(e) => setValue(e.target.value as TimesheetPeriodKind)}
+            onChange={(v) => setValue(v as TimesheetPeriodKind)}
             aria-label={t('label')}
-            data-testid="period-kind"
-          >
-            <option value="weekly">{t('weekly')}</option>
-            <option value="monthly">{t('monthly')}</option>
-          </select>
+            testId="period-kind"
+            options={[
+              { value: 'weekly', label: t('weekly') },
+              { value: 'monthly', label: t('monthly') },
+            ]}
+          />
         </Field>
         <Button type="submit" disabled={pending || value === current} data-testid="period-save">
           {t('save')}

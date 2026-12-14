@@ -5,7 +5,22 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "close": "Close",
-    "typeToConfirm": "Type {word} to confirm"
+    "typeToConfirm": "Type {word} to confirm",
+    "controls": {
+      "selectPlaceholder": "Select…",
+      "noResults": "No results",
+      "pickDate": "Pick a date",
+      "chooseDate": "Choose date",
+      "today": "Today",
+      "clear": "Clear",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "month": "Month",
+      "year": "Year",
+      "pickTime": "Pick a time",
+      "time": "Time",
+      "badTime": "Enter a time like 09:30"
+    }
   },
   "nav": {
     "label": "Main",
@@ -163,6 +178,9 @@
     "forgot": "Forgot password?",
     "newTo": "New to PLAN?",
     "createAccount": "Create an account",
+    "trouble": "Trouble signing in?",
+    "troubleLink": "Contact your administrator",
+    "contactOwner": "Contact an owner",
     "previewState": "Preview state",
     "stateDefault": "Default",
     "stateRedirecting": "Redirecting",
@@ -623,6 +641,8 @@
     "accept": "Accept invitation",
     "accepting": "Accepting...",
     "signInToAccept": "Sign in to accept",
+    "noAccountYet": "No account yet?",
+    "createAccountToAccept": "Create one with this e-mail address",
     "signInHint": "Sign in with the invited e-mail address ({email}) to accept this invitation.",
     "backToSignIn": "Back to sign in",
     "expiredTitle": "This invitation has expired",
@@ -2160,7 +2180,87 @@
       "noDue": "No deadline"
     },
     "more": "+{count} more",
-    "loadFailed": "Some of your work could not be loaded. Try again in a moment."
+    "loadFailed": "Some of your work could not be loaded. Try again in a moment.",
+    "emp": {
+      "greeting": "Good morning, {name}",
+      "sub": "Here is what needs you today — {date}",
+      "kpi": {
+        "dueToday": "Due today",
+        "overdue": "Overdue",
+        "blocked": "Blocked",
+        "review": "Waiting for review",
+        "keepGoing": "Keep going",
+        "clear": "Clear",
+        "needsAttention": "Needs attention",
+        "waitingOnOthers": "Waiting on others"
+      },
+      "attention": {
+        "title": "Needs attention",
+        "sub": "Overdue first, then due today",
+        "emptyTitle": "You are all caught up",
+        "emptyText": "Nothing is due today or overdue."
+      },
+      "blocked": {
+        "title": "Blocked",
+        "sub": "Waiting for something outside your control"
+      },
+      "review": {
+        "title": "Waiting for review",
+        "sub": "Your tasks that someone is checking",
+        "emptyTitle": "No pending reviews"
+      },
+      "next": {
+        "title": "Coming up",
+        "sub": "Your open tasks by due date"
+      },
+      "timer": {
+        "title": "My timer",
+        "sub": "Time is logged to the task you pick",
+        "running": "Running",
+        "stopped": "Stopped",
+        "noTask": "No task selected",
+        "open": "Open timer",
+        "since": "Started {time}"
+      },
+      "day": {
+        "title": "My day",
+        "emptyTitle": "Nothing scheduled",
+        "emptyText": "Your day is open.",
+        "calendar": "Calendar",
+        "allDay": "Due"
+      }
+    },
+    "mgr": {
+      "kpi": {
+        "projects": "Total projects",
+        "open": "Active tasks",
+        "overdue": "Overdue tasks",
+        "approvals": "Waiting for you"
+      },
+      "projects": {
+        "title": "Projects",
+        "sub": "Your active projects overview",
+        "all": "All projects",
+        "cols": {
+          "project": "Project",
+          "status": "Status",
+          "deadline": "Deadline"
+        },
+        "emptyTitle": "No projects yet",
+        "emptyText": "Projects you can see will appear here.",
+        "create": "Create project"
+      },
+      "attention": {
+        "title": "Needs attention",
+        "sub": "Exceptions only — each opens the authorized record",
+        "open": "Open executive view"
+      }
+    },
+    "exec": {
+      "title": "Executive overview",
+      "sub": "Welcome back, {name}. Only records you are authorized to view are included.",
+      "all": "Open full dashboard"
+    }
   },
   "auditLog": {
     "title": "Audit log",
