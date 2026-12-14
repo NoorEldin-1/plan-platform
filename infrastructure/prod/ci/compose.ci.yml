@@ -1,0 +1,55 @@
+# CI-only overlay for the `prod-like` job (task 4.10). Layered on docker-compose.prod.yml through
+# PLAN_COMPOSE_OVERRIDE by infrastructure/prod/ci/prod-like.sh, on a GitHub-hosted runner only (never a real server).
+# It changes nothing about the application images; it only supplies what a real deployment gets from the outside:
+#   - a throw-away CA that signed the self-signed TLS certificate (trusted by Node through NODE_EXTRA_CA_CERTS),
+#   - an SMTP relay double (Mailpit with STARTTLS + auth, because production requires TLS or authenticated STARTTLS),
+#   - no freshclam download at boot (the image ships a signature database),
+#   - BACKUP_ALLOW_EMPTY for the backup runner: the drill's database is a fresh install with no tenant yet, which the
+#     4.11 sanity check otherwise refuses (it guards production against backing up the wrong, empty database).
+x-ca: &ca
+  NODE_EXTRA_CA_CERTS: /etc/plan-ci/ca.crt
+
+services:
+  api:
+    environment:
+      <<: *ca
+    volumes:
+      - ./prod/ci/out/ca/ca.crt:/etc/plan-ci/ca.crt:ro
+  worker:
+    environment:
+      <<: *ca
+    volumes:
+      - ./prod/ci/out/ca/ca.crt:/etc/plan-ci/ca.crt:ro
+    depends_on:
+      mailpit:
+        condition: service_healthy
+  web:
+    environment:
+      <<: *ca
+    volumes:
+      - ./prod/ci/out/ca/ca.crt:/etc/plan-ci/ca.crt:ro
+
+  backup:
+    environment:
+      BACKUP_ALLOW_EMPTY: '1'
+
+  clamav:
+    environment:
+      CLAMAV_NO_FRESHCLAMD: 'true'
+
+  mailpit:
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    networks: [plan]
+    environment:
+      MP_SMTP_TLS_CERT: /tls/fullchain.pem
+      MP_SMTP_TLS_KEY: /tls/privkey.pem
+      MP_SMTP_REQUIRE_STARTTLS: 'true'
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+    volumes:
+      - ./prod/ci/out/tls:/tls:ro
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20

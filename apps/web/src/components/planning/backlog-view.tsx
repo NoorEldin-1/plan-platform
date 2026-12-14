@@ -12,6 +12,7 @@ import type { Backlog, PlanningTask, SprintDetail } from '../../lib/api/planning
 import type { TaskPriority } from '../../lib/api/tasks';
 import { useFormat } from '../../lib/use-format';
 import { PRIORITY_TONE } from '../tasks/labels';
+import { NewTaskButton } from '../tasks/new-task-modal';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
 
@@ -25,8 +26,11 @@ export function BacklogView({
   projectId,
   backlog,
   sprints,
+  canCreate = false,
 }: {
   projectId: string;
+  /** The caller holds `task.create` and the project is not archived. */
+  canCreate?: boolean;
   backlog: Backlog;
   sprints: SprintDetail[];
 }) {
@@ -42,6 +46,8 @@ export function BacklogView({
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const canPlan = backlog.canPlan && !backlog.readOnly;
   const open = sprints.filter((s) => s.status !== 'closed');
+  /** An empty backlog means "all planned" only when sprints hold tasks; otherwise the project has none yet. */
+  const hasAnyTask = items.length > 0 || open.some((s) => s.taskCount > 0);
 
   const router = useRouter();
   /** Versions returned by moves still in flight: the queue reads them synchronously, before React re-renders. */
@@ -161,6 +167,7 @@ export function BacklogView({
           </p>
         </div>
         <div className="row wrap">
+          {canCreate ? <NewTaskButton projectId={projectId} defaultStatus="backlog" /> : null}
           <Link href={`/projects/${encodeURIComponent(projectId)}/sprints`} className="btn">
             <Icon name="layers" size={15} />
             {t('nav.sprints')}
@@ -283,8 +290,17 @@ export function BacklogView({
           ) : (
             <EmptyState
               icon="check"
-              title={t('backlog.emptyTitle')}
-              description={t('backlog.emptyText')}
+              title={t(hasAnyTask ? 'backlog.emptyTitle' : 'backlog.noTasksTitle')}
+              description={t(hasAnyTask ? 'backlog.emptyText' : 'backlog.noTasksText')}
+              action={
+                canCreate ? (
+                  <NewTaskButton
+                    projectId={projectId}
+                    defaultStatus="backlog"
+                    label={t('backlog.addTask')}
+                  />
+                ) : undefined
+              }
             />
           )}
           <div className="pl-sr" role="status" aria-live="polite" data-testid="backlog-live">

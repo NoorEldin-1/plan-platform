@@ -1,0 +1,247 @@
+# PLAN reverse proxy (task 4.10); named default.conf so it replaces the stock server of the nginx image. Rendered by the nginx image's envsubst step (/etc/nginx/templates -> conf.d).
+# NGINX_ENVSUBST_FILTER (docker-compose.prod.yml) limits substitution to PLAN_DOMAIN, AUTH_DOMAIN, FILES_DOMAIN,
+# INTERNAL_PROXY_SECRET, UPLOAD_PROXY_MAX_BODY and EDGE_TRUSTED_PROXY; every other $name is an nginx variable.
+#
+# Listeners (container ports):
+#   80    redirect to https (+ the loopback healthcheck); published in standalone mode only
+#   443   TLS: the public listener in standalone mode, and the internal https endpoint containers use in both modes
+#   8080  plain HTTP for an edge proxy that terminates TLS (edge mode, compose.edge.yml publishes it on 127.0.0.1)
+#   8081  Keycloak administration, published on 127.0.0.1 only (SSH tunnel); never reachable through the public names
+# API, worker, Keycloak, object storage, databases and monitoring are reachable only on the internal compose network.
+# /metrics (API and worker, task 4.7) is never proxied: it answers 404 on every public host.
+# Security headers other than HSTS are owned by the apps (task 4.8a) and are not duplicated or overridden here.
+# Trust headers: every request to the web app and the API gets x-plan-client-ip (the real client address) and
+# x-internal-proxy-secret; client-sent copies are always overwritten. X-Forwarded-For carries exactly one hop.
+
+server_tokens off;
+# Docker's DNS, re-resolved: upstreams are addressed through variables so a recreated container (deploy, rollback,
+# restart) is found at its new address instead of nginx keeping the one it resolved at startup.
+resolver 127.0.0.11 valid=10s ipv6=off;
+# Upstream timeouts (http level, so a location such as /realtime can override them).
+proxy_connect_timeout 5s;
+proxy_read_timeout 60s;
+proxy_send_timeout 60s;
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+
+# Edge mode (docs/deployment.md "Behind an edge proxy"): the edge (e.g. OpenLiteSpeed) connects through the published
+# loopback port, i.e. from the compose network gateway EDGE_TRUSTED_PROXY, and appends the visitor address to
+# X-Forwarded-For. Exactly ONE trusted hop: only that source is trusted and only the right-most entry (the one the edge
+# appended) is taken (real_ip_recursive off), so a visitor-supplied X-Forwarded-For is ignored. $remote_addr is then
+# the visitor everywhere below: rate-limit keys, x-plan-client-ip, X-Forwarded-For. Standalone mode trusts 127.0.0.1
+# only (nothing outside the container), which leaves $remote_addr as the TCP peer.
+set_real_ip_from ${EDGE_TRUSTED_PROXY};
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;
+
+# HSTS is sent by whichever layer terminates the public TLS: nginx on 443 (standalone), the edge proxy in edge mode
+# (never both). An empty value suppresses the header.
+map $server_port $plan_hsts {
+  443 "max-age=31536000; includeSubDomains";
+  default "";
+}
+
+limit_req_zone $binary_remote_addr zone=plan_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=plan_auth:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=plan_signin:10m rate=5r/s;
+limit_req_zone $binary_remote_addr zone=plan_webhooks:10m rate=20r/s;
+limit_req_status 429;
+
+# Plain HTTP: ACME challenges (optional webroot) and a permanent redirect to https for everything else.
+server {
+  listen 80 default_server;
+  listen [::]:80 default_server;
+  server_name _;
+
+  # Container healthcheck only (loopback inside the container).
+  location = /nginx-health {
+    allow 127.0.0.1;
+    deny all;
+    access_log off;
+    return 200 "ok\n";
+  }
+  location /.well-known/acme-challenge/ {
+    root /var/www/acme;
+  }
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+# Unknown host names over TLS or on the edge listener: close the connection.
+server {
+  listen 443 ssl default_server;
+  listen [::]:443 ssl default_server;
+  listen 8080 default_server;
+  server_name _;
+  include /etc/nginx/snippets/tls.conf;
+  return 444;
+}
+
+# Keycloak administration (admin console, master realm, admin REST API). Published on 127.0.0.1 only
+# (KEYCLOAK_ADMIN_PORT); reach it from a workstation with an SSH tunnel:
+#   ssh -L 8081:127.0.0.1:8081 <server>   then open http://localhost:8081/admin/
+# The public identity host refuses /admin and /realms/master (below).
+server {
+  listen 8081 default_server;
+  server_name _;
+  client_max_body_size 10m;
+  location = /metrics { return 404; }
+  location / {
+    set $up_keycloak_admin http://keycloak:8080;
+    proxy_pass $up_keycloak_admin;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto http;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_buffer_size 128k;
+    proxy_buffers 4 256k;
+    proxy_busy_buffers_size 256k;
+  }
+}
+
+# Web app (+ the API under /api and the realtime socket under /realtime).
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  listen 8080;
+  http2 on;
+  server_name ${PLAN_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  include /etc/nginx/snippets/security-headers.conf;
+
+  # Requests through the web app (forms, JSON): small bodies. File content never passes here (presigned PUT straight
+  # to the object store host).
+  client_max_body_size 2m;
+
+  location = /metrics { return 404; }
+  # Readiness details stay internal (the container healthchecks and smoke.sh read them on the private network): the
+  # web root and every API prefix (/api/ready, /api/v1/ready, ...) answer 404 for /metrics and /ready.
+  location ~ ^/(api/([^/]+/)?)?(metrics|ready)/?$ { return 404; }
+  location = /ready { return 404; }
+
+  # Coarse rate limits: sign-in flow of the web app, inbound webhooks.
+  location /auth/ {
+    limit_req zone=plan_signin burst=20 nodelay;
+    set $up_web http://web:3000;
+    proxy_pass $up_web;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
+  location /api/v1/webhooks/ {
+    limit_req zone=plan_webhooks burst=40 nodelay;
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
+  location /api/ {
+    limit_req zone=plan_api burst=40 nodelay;
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    # Trusted forwarding of the visitor address to the API's rate limiter (apps/api/src/common/client-ip.ts): the
+    # headers are always overwritten here, so a client can never supply its own.
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
+  # The socket ticket is a web route (session cookie -> short-lived token); only the socket itself goes to the API.
+  location = /realtime/ticket {
+    set $up_web http://web:3000;
+    proxy_pass $up_web;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
+  location /realtime/ {
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+
+  location / {
+    set $up_web http://web:3000;
+    proxy_pass $up_web;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    # The web server derives the visitor address from the right-most x-forwarded-for entry (TRUSTED_PROXY_HOPS=1).
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+}
+
+# Identity provider (Keycloak, proxy mode `xforwarded`, hostname https://${AUTH_DOMAIN}).
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  listen 8080;
+  http2 on;
+  server_name ${AUTH_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  include /etc/nginx/snippets/security-headers.conf;
+  client_max_body_size 1m;
+
+  # Keycloak's management interface (health, metrics) listens on its own port and is not proxied at all.
+  location = /metrics { return 404; }
+  # Administration is never public: the admin console, the admin REST API and the master realm (where the
+  # administrators sign in) answer 404 here. Use the loopback-only listener 8081 (SSH tunnel) instead.
+  location ^~ /admin { return 404; }
+  location ^~ /realms/master { return 404; }
+  location / {
+    limit_req zone=plan_auth burst=30 nodelay;
+    set $up_keycloak http://keycloak:8080;
+    proxy_pass $up_keycloak;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+  }
+}
+
+# Object storage (S3 API) for presigned uploads/downloads from browsers and for the API/worker (S3_ENDPOINT must be
+# https in production). Bodies up to the upload limit; requests are streamed, not buffered.
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  listen 8080;
+  http2 on;
+  server_name ${FILES_DOMAIN};
+  include /etc/nginx/snippets/tls.conf;
+  include /etc/nginx/snippets/security-headers.conf;
+
+  client_max_body_size ${UPLOAD_PROXY_MAX_BODY};
+  proxy_request_buffering off;
+  proxy_buffering off;
+
+  location = /metrics { return 404; }
+  location / {
+    set $up_s3 http://seaweedfs:8333;
+    proxy_pass $up_s3;
+    # SigV4 signs the Host header: forward it unchanged.
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+  }
+}
