@@ -155,10 +155,31 @@
 
   // The web app's "Forgot password?" sends `login_hint=plan:reset` through a normal authorization request (so the
   // session, state and PKCE cookie survive the reset); this hands the visitor straight on to the reset form.
+  // "Back to sign in" on the reset form returns to this same sign-in page, whose hint still says "reset": that one
+  // visit is not forwarded again (a per-tab flag set by the back link).
+  var SKIP_KEY = 'plan-skip-reset-forward';
   function followResetMarker() {
+    var back = document.getElementById('kc-back-to-login');
+    if (back) {
+      back.addEventListener('click', function () {
+        try {
+          window.sessionStorage.setItem(SKIP_KEY, '1');
+        } catch {
+          /* storage unavailable: the visitor may be forwarded to the reset form again */
+        }
+      });
+    }
     var marker = document.querySelector('[data-plan-reset-start]');
     var link = document.getElementById('kc-forgot-password');
-    if (marker && link && link.href) window.location.replace(link.href);
+    if (!marker || !link || !link.href) return;
+    var skip;
+    try {
+      skip = window.sessionStorage.getItem(SKIP_KEY) === '1';
+      window.sessionStorage.removeItem(SKIP_KEY);
+    } catch {
+      skip = false;
+    }
+    if (!skip) window.location.replace(link.href);
   }
 
   onReady(function () {

@@ -277,7 +277,7 @@ test('approving without a second factor redirects to the MFA step-up, which asks
   }
 });
 
-test('a wrong one-time code is refused on the themed Keycloak page, and the right one then signs in', async ({
+test('a wrong one-time code is refused on the themed Keycloak page without signing in', async ({
   browser,
 }) => {
   await seedOtpOwner();
@@ -300,10 +300,9 @@ test('a wrong one-time code is refused on the themed Keycloak page, and the righ
     await expect(page.locator('#input-error-otp-code')).toContainText(/invalid/i);
     await expect(page).toHaveURL(/\/realms\/plan\//); // still at the identity provider, not signed in
     await expect(page.locator('.au-otp.is-enhanced .x-cell')).toHaveCount(6);
-
-    await page.locator('#otp').fill(totp(TOTP_SECRET));
-    await page.locator('#kc-login').click();
-    await expect(page).toHaveURL(/\/(dashboard|select-organization)/);
+    // (The right code is not submitted here: Keycloak refuses to accept one code twice in its 30 s window, and the
+    // next test signs in with it. Signing in with a valid code is covered right below.)
+    await expect(page.locator('#kc-login')).toBeEnabled();
   } finally {
     await context.close();
   }

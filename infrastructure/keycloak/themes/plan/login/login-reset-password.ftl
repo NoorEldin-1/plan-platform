@@ -10,7 +10,7 @@
             <div class="field">
                 <label for="username" class="label"><#if !realm.loginWithEmailAllowed>${msg("username")}<#elseif !realm.registrationEmailAsUsername>${msg("usernameOrEmail")}<#else>${msg("email")}</#if></label>
                 <input type="text" id="username" name="username" class="input" autofocus autocomplete="username" inputmode="email" placeholder="name@company.com"
-                       value="${(auth.attemptedUsername!'')}" aria-invalid="${messagesPerField.existsError('username')?c}" dir="ltr"
+                       value="<#if (auth.attemptedUsername!'') != 'plan:reset'>${(auth.attemptedUsername!'')}</#if>" aria-invalid="${messagesPerField.existsError('username')?c}" dir="ltr"
                        <#if messagesPerField.existsError('username')>aria-describedby="input-error-username"</#if> />
                 <#if messagesPerField.existsError('username')>
                     <span id="input-error-username" class="error-text" role="alert" aria-live="polite">

@@ -114,8 +114,9 @@ test.describe('forgot password', () => {
     expect(page.url()).not.toContain('plan%3Areset');
 
     // Same authentication session: going back to the sign-in form and signing in still ends in the app.
+    await expect(page.locator('#username')).toHaveValue(''); // the marker is not shown as an e-mail address
     await page.locator('#kc-back-to-login').click();
-    await expect(page.locator('#username')).toBeVisible();
+    await expect(page.locator('#kc-form-login')).toBeVisible();
     await expect(page.locator('#username')).toHaveValue('');
     await page.locator('#username').fill('ownerA@orga.test');
     await page.locator('#password').fill(PASSWORD);
