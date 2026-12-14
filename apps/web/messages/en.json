@@ -1898,7 +1898,7 @@
       "emptyTitle": "No sprints yet",
       "emptyText": "Create a sprint to plan work in short, dated cycles.",
       "velocity": "Velocity",
-      "velocitySub": "Planned (grey) vs completed points",
+      "velocitySub": "Completed (blue) vs planned (grey) points",
       "velocityLabel": "Velocity: planned vs completed points per sprint",
       "velocityEmpty": "Velocity appears once a sprint has started.",
       "goalPlaceholder": "What should be true at the end?",
@@ -1910,7 +1910,10 @@
       },
       "errors": {
         "nameRequired": "Name is required."
-      }
+      },
+      "velocityPlanned": "Planned points",
+      "velocityCompleted": "Completed points",
+      "velocitySprint": "Sprint"
     },
     "backlog": {
       "title": "Backlog",
@@ -3975,7 +3978,12 @@
       },
       "shown": "Showing {from}-{to} of {total}",
       "prevPage": "Previous page",
-      "nextPage": "Next page"
+      "nextPage": "Next page",
+      "chartTitle": "Published and failed",
+      "chartSub": "Up to eight rows of the table below",
+      "chartLabel": "Bar chart of published and failed posts, {count} rows, one per {group}",
+      "shareLabel": "Donut chart of the share of published posts per {group}",
+      "other": "Other"
     },
     "inbox": {
       "title": "Inbox",
@@ -4904,6 +4912,16 @@
       "notVerified": "Not enabled for this platform yet",
       "notConfigured": "Platform not configured",
       "failed": "Check failed"
-    }
+    },
+    "trend": "Trend",
+    "trendTitle": "Followers over time: {name}",
+    "trendNeedsMore": "The trend appears once the account has been read twice.",
+    "trendLabel": "Line chart of the followers of {name}, {count} readings",
+    "trendDate": "Reading"
+  },
+  "charts": {
+    "legend": "Chart legend",
+    "viewData": "View data as table",
+    "unavailable": "The chart could not be drawn. The data is in the table below."
   }
 }

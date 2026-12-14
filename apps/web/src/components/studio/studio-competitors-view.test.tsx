@@ -26,6 +26,7 @@ import {
   archiveCompetitorAction,
   followCompetitorAction,
 } from '../../app/(shell)/studio/competitors/actions';
+import { fakeInstances } from '../../test/echarts-fake';
 import { StudioCompetitorsView } from './studio-competitors-view';
 
 const session = (permissions: string[]): Session => ({
@@ -95,6 +96,47 @@ const MANAGE = ['social.read', 'social.manage_brand'];
 beforeEach(() => vi.clearAllMocks());
 
 describe('StudioCompetitorsView', () => {
+  it('draws the follower history oldest first and asks for the trend with the button', async () => {
+    const user = userEvent.setup();
+    const history = [snap(1200), snap(1150), snap(null), snap(1000)].map((h, i) => ({
+      ...h,
+      collectedAt: `2026-12-0${4 - i}T00:00:00Z`,
+    }));
+    wrap(
+      MANAGE,
+      <StudioCompetitorsView
+        competitors={[competitor()]}
+        providers={providers}
+        brands={brands}
+        brandId=""
+        trend={{ ...competitor(), history }}
+      />,
+    );
+    await waitFor(() => expect(fakeInstances).toHaveLength(1));
+    const option = fakeInstances[0]!.options[0] as { series: { data: number[] }[] };
+    expect(option.series[0]!.data).toEqual([1000, 1150, 1200]);
+    await user.click(screen.getByRole('button', { name: 'Trend' }));
+    // the trend is already shown: the button toggles it off
+    expect(replace).toHaveBeenCalledWith('?');
+  });
+
+  it('explains that one reading is not a trend', () => {
+    wrap(
+      MANAGE,
+      <StudioCompetitorsView
+        competitors={[competitor()]}
+        providers={providers}
+        brands={brands}
+        brandId=""
+        trend={{ ...competitor(), history: [snap(1200)] }}
+      />,
+    );
+    expect(
+      screen.getByText('The trend appears once the account has been read twice.'),
+    ).toBeInTheDocument();
+    expect(fakeInstances).toHaveLength(0);
+  });
+
   it('shows followers, the change since the last reading and the check status', () => {
     wrap(
       MANAGE,

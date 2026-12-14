@@ -12,8 +12,10 @@ import {
   checkReason,
   followerChange,
   type Competitor,
+  type CompetitorDetail,
   type CompetitorProvider,
 } from '../../lib/api/studio-competitors';
+import { Chart } from '../charts/chart';
 import { usePermissions } from '../../lib/session-context';
 import { useStudioLabels } from './use-labels';
 
@@ -34,11 +36,14 @@ export function StudioCompetitorsView({
   providers,
   brands,
   brandId,
+  trend,
 }: {
   competitors: Competitor[];
   providers: CompetitorProvider[];
   brands: CompetitorBrand[];
   brandId: string;
+  /** The competitor whose follower history is drawn (chosen with the "Trend" button). */
+  trend?: CompetitorDetail | null;
 }) {
   const t = useTranslations('studioCompetitors');
   const format = useFormatter();
@@ -55,9 +60,20 @@ export function StudioCompetitorsView({
   const [error, setError] = useState<string | null>(null);
   const brandName = new Map(brands.map((b) => [b.id, b.name]));
 
-  const filterBrand = (id: string) => {
-    router.replace(id ? `?brand=${id}` : '?');
+  const query = (next: { brand?: string; trend?: string }) => {
+    const sp = new URLSearchParams();
+    const b = next.brand ?? brandId;
+    if (b) sp.set('brand', b);
+    if (next.trend) sp.set('competitor', next.trend);
+    const q = sp.toString();
+    router.replace(q ? `?${q}` : '?');
   };
+  const filterBrand = (id: string) => query({ brand: id });
+  // oldest first, and only readings that have a follower figure
+  const points = (trend?.history ?? [])
+    .filter((h) => typeof h.followers === 'number')
+    .slice()
+    .reverse();
 
   const follow = async () => {
     setError(null);
@@ -227,9 +243,18 @@ export function StudioCompetitorsView({
                     </td>
                     {canManage ? (
                       <td>
-                        <Button size="sm" disabled={busy} onClick={() => stop(c)}>
-                          {t('stop')}
-                        </Button>
+                        <div className="row">
+                          <Button
+                            size="sm"
+                            aria-pressed={trend?.id === c.id}
+                            onClick={() => query({ trend: trend?.id === c.id ? '' : c.id })}
+                          >
+                            {t('trend')}
+                          </Button>
+                          <Button size="sm" disabled={busy} onClick={() => stop(c)}>
+                            {t('stop')}
+                          </Button>
+                        </div>
                       </td>
                     ) : null}
                   </tr>
@@ -239,6 +264,42 @@ export function StudioCompetitorsView({
           </table>
         </Card>
       )}
+      {trend ? (
+        <Card data-testid="competitor-trend">
+          <h2 className="h3">
+            {t('trendTitle', { name: trend.displayName || `@${trend.handle}` })}
+          </h2>
+          {points.length < 2 ? (
+            <p className="muted">{t('trendNeedsMore')}</p>
+          ) : (
+            <Chart
+              testId="competitor-trend-chart"
+              label={t('trendLabel', {
+                name: trend.displayName || `@${trend.handle}`,
+                count: points.length,
+              })}
+              legend={false}
+              spec={{
+                kind: 'line',
+                labels: points.map((p) =>
+                  format.dateTime(new Date(p.collectedAt), { dateStyle: 'medium' }),
+                ),
+                series: [{ name: t('col.followers'), values: points.map((p) => p.followers) }],
+              }}
+              table={{
+                head: [t('trendDate'), t('col.followers')],
+                rows: points.map((p) => [
+                  format.dateTime(new Date(p.collectedAt), {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }),
+                  num(p.followers),
+                ]),
+              }}
+            />
+          )}
+        </Card>
+      ) : null}
       <p className="hint">{t('note')}</p>
     </section>
   );

@@ -80,10 +80,6 @@
     color: var(--muted);
     font-size: var(--fs-sm);
   }
-  .pj-vel {
-    width: 100%;
-    max-height: 180px;
-  }
   .pj-bl {
     list-style: none;
     margin: 0;

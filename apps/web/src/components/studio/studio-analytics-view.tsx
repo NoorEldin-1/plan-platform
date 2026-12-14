@@ -9,6 +9,7 @@ import {
   type AnalyticsResult,
   type StudioAccount,
 } from '../../lib/api/publishing';
+import { Chart } from '../charts/chart';
 
 const TONE = { verified: 'green', not_verified: 'amber', unsupported: 'gray' } as const;
 
@@ -75,6 +76,22 @@ export function StudioAnalyticsView({
       <span className="muted">{t('noReadings')}</span>
     );
 
+  // the chart reads the first rows only (a bar chart of dozens of groups says nothing); the table below has all of them
+  const chartRows = result.items.filter((r) => r.published + r.failed > 0).slice(0, 8);
+  const ranked = result.items
+    .filter((r) => r.published > 0)
+    .map((r) => ({ name: labelOf(r.key, r.label), value: r.published }))
+    .sort((a, b) => b.value - a.value);
+  // at most five parts: the largest four and the rest together
+  const share =
+    ranked.length > 5
+      ? [
+          ...ranked.slice(0, 4),
+          { name: t('other'), value: ranked.slice(4).reduce((n, p) => n + p.value, 0) },
+        ]
+      : ranked;
+  const shareTotal = share.reduce((n, p) => n + p.value, 0);
+
   const total = result.total;
   const from = total === 0 ? 0 : offset + 1;
   const to = Math.min(offset + limit, total);
@@ -115,6 +132,58 @@ export function StudioAnalyticsView({
           ]}
         />
       </div>
+
+      {chartRows.length > 0 ? (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2 className="h3">{t('chartTitle')}</h2>
+              <div className="sub">{t('chartSub')}</div>
+            </div>
+          </div>
+          <div className="grid g2">
+            <Chart
+              testId="analytics-chart"
+              label={t('chartLabel', {
+                group: t(`column.${groupBy}`).toLowerCase(),
+                count: chartRows.length,
+              })}
+              spec={{
+                kind: 'bar',
+                labels: chartRows.map((r) => labelOf(r.key, r.label)),
+                series: [
+                  { name: t('published'), values: chartRows.map((r) => r.published) },
+                  { name: t('failed'), values: chartRows.map((r) => r.failed) },
+                ],
+              }}
+              table={{
+                head: [t(`column.${groupBy}`), t('published'), t('failed')],
+                rows: chartRows.map((r) => [
+                  labelOf(r.key, r.label),
+                  format.number(r.published),
+                  format.number(r.failed),
+                ]),
+              }}
+            />
+            {share.length > 1 ? (
+              <Chart
+                testId="analytics-share"
+                label={t('shareLabel', { group: t(`column.${groupBy}`).toLowerCase() })}
+                height={200}
+                spec={{
+                  kind: 'donut',
+                  parts: share,
+                  center: { value: format.number(shareTotal), label: t('published') },
+                }}
+                table={{
+                  head: [t(`column.${groupBy}`), t('published')],
+                  rows: share.map((p) => [p.name, format.number(p.value)]),
+                }}
+              />
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
 
       <Card>
         <h2 className="h3">{t(`by.${groupBy}`)}</h2>

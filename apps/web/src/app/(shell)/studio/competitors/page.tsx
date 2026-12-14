@@ -37,12 +37,16 @@ export default async function CompetitorsPage({
   }
   const raw = Array.isArray(sp.brand) ? (sp.brand[0] ?? '') : (sp.brand ?? '');
   const brandId = UUID.test(raw) ? raw.toLowerCase() : '';
+  const rawTrend = Array.isArray(sp.competitor) ? (sp.competitor[0] ?? '') : (sp.competitor ?? '');
+  const trendId = UUID.test(rawTrend) ? rawTrend.toLowerCase() : '';
   try {
     const [api, studio] = await Promise.all([getStudioCompetitorsApi(), getStudioApi()]);
-    const [competitors, providers, brands] = await Promise.all([
+    const [competitors, providers, brands, trend] = await Promise.all([
       api.list({ ...(brandId ? { brandId } : {}), status: 'active' }),
       api.providers(),
       studio.listBrands({ status: 'active' }).catch(() => ({ items: [] })),
+      // an unknown or hidden competitor just shows no trend
+      trendId ? api.get(trendId).catch(() => null) : Promise.resolve(null),
     ]);
     return (
       <>
@@ -52,6 +56,7 @@ export default async function CompetitorsPage({
           providers={providers}
           brands={brands.items.map((b) => ({ id: b.id, name: b.name }))}
           brandId={brandId}
+          trend={trend}
         />
       </>
     );
