@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Icon } from '@plan/ui';
 import type { TaskSummary } from '../../lib/api/tasks';
+import { TasksEmpty } from './tasks-empty';
 import { Assignees, DueLabel, PriorityBadge, StatusBadge, taskHref } from './task-bits';
 import { GROUPS, groupTasks, toQuery, type Group } from './view-logic';
 import type { ViewFilters } from '../../lib/api/saved-views';
@@ -16,11 +16,17 @@ export function ListView({
   today,
   group,
   filters,
+  projectId,
+  totalCount,
+  canCreate,
 }: {
   tasks: TaskSummary[];
   today: string;
   group: Group;
   filters: ViewFilters;
+  projectId: string;
+  totalCount: number;
+  canCreate: boolean;
 }) {
   const t = useTranslations('projectViews');
   const ts = useTranslations('tasks.status');
@@ -56,10 +62,13 @@ export function ListView({
         </label>
       </div>
       {tasks.length === 0 ? (
-        <div className="card pv-empty" data-testid="list-empty">
-          <Icon name="list" size={22} />
-          <p>{t('empty.text')}</p>
-        </div>
+        <TasksEmpty
+          projectId={projectId}
+          totalCount={totalCount}
+          canCreate={canCreate}
+          icon="list"
+          testId="list-empty"
+        />
       ) : (
         <div className="card pj-tablecard">
           <div className="table-wrap" tabIndex={0} role="region" aria-label={t('list.tableLabel')}>

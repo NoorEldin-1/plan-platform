@@ -78,6 +78,7 @@ async function session(
 
 test.afterEach(() => {
   clearFlag('ai');
+  clearFlag('automation');
 });
 
 /**
@@ -104,17 +105,17 @@ test('a flagged navigation entry hides when the flag is off and returns when it 
   try {
     await page.goto('/dashboard');
     await ready(page);
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
     await expect(page.locator('nav.sidebar [data-nav="automation"]')).toBeVisible();
+    // The AI screen is not built yet: its entry stays out of the sidebar whatever the flag says.
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(0);
 
-    setFlag('ai', false);
-    await expectNavCount(page, 'ai', 0);
+    setFlag('automation', false);
+    await expectNavCount(page, 'automation', 0);
     // Only the switched-off feature disappears.
-    await expect(page.locator('nav.sidebar [data-nav="automation"]')).toBeVisible();
     await expect(page.locator('nav.sidebar [data-nav="projects"]')).toBeVisible();
 
-    clearFlag('ai');
-    await expectNavCount(page, 'ai', 1);
+    clearFlag('automation');
+    await expectNavCount(page, 'automation', 1);
   } finally {
     await context.close();
   }
@@ -125,7 +126,6 @@ test('the flagged page itself is a 404 by URL while the flag is off', async ({ b
   try {
     await page.goto('/ai');
     await ready(page);
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: /not found/i })).toHaveCount(0);
 
     setFlag('ai', false);
