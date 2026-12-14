@@ -19,7 +19,23 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../app/(shell)/projects/[id]/views-actions', () => ({
   getTaskMovesAction: vi.fn(),
-  createSavedViewAction: vi.fn(async () => ({ ok: true, data: { name: 'Mine' } })),
+  createSavedViewAction: vi.fn(async () => ({
+    ok: true,
+    data: {
+      id: 'sv-new',
+      projectId: 'p1',
+      name: 'Mine',
+      kind: 'list',
+      filters: { priority: 'high' },
+      shared: false,
+      owner: { membershipId: 'm1', displayName: 'Me' },
+      mine: true,
+      canEdit: true,
+      version: 1,
+      createdAt: '2026-12-14T00:00:00Z',
+      updatedAt: '2026-12-14T00:00:00Z',
+    },
+  })),
   deleteSavedViewAction: vi.fn(async () => ({ ok: true, data: null })),
   updateSavedViewAction: vi.fn(),
 }));
@@ -325,7 +341,9 @@ describe('ViewToolbar', () => {
         shared: false,
       }),
     );
-    expect(refresh).toHaveBeenCalled();
+    // the new view shows up in the list without re-rendering the whole page on the server
+    expect(await screen.findByRole('link', { name: /Mine/ })).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
   it('links a saved view to its route with its filters and marks the active one', () => {
     ui(

@@ -77,7 +77,14 @@ export function ViewTransitionProvider({ children }: { children: ReactNode }) {
     void vt.finished.finally(() => delete root.dataset.vt);
   }, []);
 
-  const push = useCallback((href: string) => run('page', () => router.push(href)), [run, router]);
+  const push = useCallback(
+    (href: string) => {
+      // The link's click handler called preventDefault (this IS the navigation): tell the progress bar.
+      window.dispatchEvent(new CustomEvent('plan:navigation-start', { detail: { href } }));
+      run('page', () => router.push(href));
+    },
+    [run, router],
+  );
   const value = useMemo(() => ({ run, push }), [run, push]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

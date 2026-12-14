@@ -159,6 +159,8 @@ server {
   }
 
   # The socket ticket is a web route (session cookie -> short-lived token); only the socket itself goes to the API.
+  # The client now uses /rt/ticket (outside the edge's WebSocket proxy prefix). This path still works through nginx,
+  # but NOT behind an OpenLiteSpeed WebSocket Proxy entry on /realtime/, which answers 404 for it.
   location = /realtime/ticket {
     set $up_web http://web:3000;
     proxy_pass $up_web;

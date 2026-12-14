@@ -347,6 +347,8 @@ model AuditLog {
   outcome          AuditOutcome @default(success)
   correlationId    String?      @map("correlation_id")
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Task 4.9: GENERATED ALWAYS AS (summary.projectId as uuid) STORED; never written by the app (see the migration).
+  projectRef       String?      @map("project_ref") @db.Uuid
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -355,6 +357,7 @@ model AuditLog {
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([organizationId, resourceType, resourceId])
   @@index([organizationId, actorUserId])
+  @@index([organizationId, projectRef, createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_project_ref_idx")
   @@map("audit_logs")
 }
 
@@ -1185,6 +1188,8 @@ model TaskAssignee {
 
   @@id([organizationId, taskId, membershipId])
   @@index([organizationId, membershipId])
+  // Task 4.9: Prisma relation loads by task id (see the migration comment).
+  @@index([taskId], map: "task_assignees_task_idx")
   @@map("task_assignees")
 }
 
@@ -2515,6 +2520,8 @@ model PublishingJob {
   @@index([organizationId, status, runAt])
   @@index([organizationId, postId])
   @@index([organizationId, scheduleId])
+  // Task 4.9: default order of GET /publishing/jobs (see the migration comment).
+  @@index([organizationId, updatedAt(sort: Desc), id], map: "publishing_jobs_org_updated_idx")
   @@map("publishing_jobs")
 }
 
