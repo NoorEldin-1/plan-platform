@@ -88,6 +88,8 @@ const appEnv = {
   OIDC_POST_LOGOUT_REDIRECT_URI: `${WEB}/login`,
   SESSION_SECRET: 'e2e-session-secret-e2e-session-secret-0123456789',
   APP_URL: WEB,
+  // The e2e realm (realm-plan.json) allows self-registration; the prod-like stack leaves it off like production.
+  AUTH_REGISTRATION_ENABLED: 'true',
   API_URL: API,
   API_PORT: String(PORTS.api),
   ALLOWED_ORIGINS: WEB,

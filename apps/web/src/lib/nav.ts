@@ -196,8 +196,6 @@ export const PLACEHOLDER_ROUTE_PREFIXES: readonly string[] = [
   '/me',
   '/approvals',
   '/tasks',
-  '/forgot-password',
-  '/signup',
 ];
 
 export function visibleNav(

@@ -117,7 +117,12 @@ async function keycloakAdmin(): Promise<Record<string, string>> {
 }
 
 /** A realm user with a password AND a registered TOTP authenticator, seeded through the Keycloak admin API. */
+let otpOwnerSeeded = false;
 async function seedOtpOwner(): Promise<void> {
+  // Once per run: a second import would replace the Keycloak user and add a second application user with the same
+  // e-mail, which breaks the by-e-mail link made on first sign-in.
+  if (otpOwnerSeeded) return;
+  otpOwnerSeeded = true;
   const headers = await keycloakAdmin();
   const res = await fetch(`${KEYCLOAK}/admin/realms/plan/partialImport`, {
     method: 'POST',
@@ -273,6 +278,37 @@ test('approving without a second factor redirects to the MFA step-up, which asks
     await authorize;
     // Keycloak's authenticator registration screen (TOTP secret + code field).
     await expect(page.locator('#totp')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('a wrong one-time code is refused on the themed Keycloak page without signing in', async ({
+  browser,
+}) => {
+  await seedOtpOwner();
+  const context = await browser.newContext();
+  await seedPrefs(context, BASE, { locale: 'en' });
+  const page = await context.newPage();
+  try {
+    await page.goto('/login');
+    await ready(page);
+    await page.getByRole('button', { name: /Continue with SSO/ }).click();
+    await page.waitForURL(/\/realms\/plan\/protocol\/openid-connect\/auth/);
+    await page.locator('#username').fill(MFA_OWNER);
+    await page.locator('#password').fill(PASSWORD);
+    await page.locator('#kc-login').click();
+
+    // 000000 is never the current code for this secret (a collision is a 1 in 10^6 event per attempt).
+    await page.locator('#otp').fill(totp(TOTP_SECRET) === '000000' ? '000001' : '000000');
+    await page.locator('#kc-login').click();
+    await expect(page.locator('#input-error-otp-code')).toBeVisible();
+    await expect(page.locator('#input-error-otp-code')).toContainText(/invalid/i);
+    await expect(page).toHaveURL(/\/realms\/plan\//); // still at the identity provider, not signed in
+    await expect(page.locator('.au-otp.is-enhanced .x-cell')).toHaveCount(6);
+    // (The right code is not submitted here: Keycloak refuses to accept one code twice in its 30 s window, and the
+    // next test signs in with it. Signing in with a valid code is covered right below.)
+    await expect(page.locator('#kc-login')).toBeEnabled();
   } finally {
     await context.close();
   }
