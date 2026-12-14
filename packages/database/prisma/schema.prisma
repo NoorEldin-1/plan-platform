@@ -1516,6 +1516,52 @@ model SavedView {
   @@map("saved_views")
 }
 
+/// Task template (blueprint of a task in one project), optionally recurring: the rule, its local time zone and the
+/// next occurrence live on the row. The partial unique index on the live name, the due-scan index and the foreign
+/// keys exist in the migration only.
+model TaskTemplate {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String    @map("organization_id") @db.Uuid
+  projectId                String    @map("project_id") @db.Uuid
+  name                     String
+  blueprint                Json
+  recurrenceRule           Json?     @map("recurrence_rule")
+  recurrenceTimeZone       String?   @map("recurrence_time_zone")
+  recurrenceEnabled        Boolean   @default(false) @map("recurrence_enabled")
+  nextOccurrenceAt         DateTime? @map("next_occurrence_at") @db.Timestamptz(3)
+  lastGeneratedAt          DateTime? @map("last_generated_at") @db.Timestamptz(3)
+  // The member whose permissions the generated tasks stand for (the one who set the recurrence up).
+  recurrenceByMembershipId String?   @map("recurrence_by_membership_id") @db.Uuid
+  createdByMembershipId    String    @map("created_by_membership_id") @db.Uuid
+  version                  Int       @default(1)
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId])
+  @@map("task_templates")
+}
+
+/// One generated or skipped occurrence of a recurring template. The unique (template, occurrence key) pair is the
+/// idempotency key; rows are written by plan_generate_recurring_task() only.
+model TaskTemplateOccurrence {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  templateId     String   @map("template_id") @db.Uuid
+  // The local calendar date of the occurrence (YYYY-MM-DD).
+  occurrenceKey  String   @map("occurrence_key")
+  scheduledFor   DateTime @map("scheduled_for") @db.Timestamptz(3)
+  outcome        String
+  reason         String?
+  taskId         String?  @map("task_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, templateId, occurrenceKey], map: "task_template_occurrences_key")
+  @@map("task_template_occurrences")
+}
+
 /// Connected social account (task 3.4). Tokens are AES-256-GCM blobs written by the application; `brandId` is a
 /// plain column until brands (task 3.1) add the foreign key.
 model SocialAccount {

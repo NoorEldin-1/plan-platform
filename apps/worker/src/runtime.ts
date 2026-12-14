@@ -32,6 +32,7 @@ import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
+import { RecurringTasksJob } from './recurring-tasks/index.js';
 import { createDbDeliveryLedger } from './delivery-ledger.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createSearchIndexHandler } from './search/index.js';
@@ -63,6 +64,8 @@ export interface WorkerRuntime {
   readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
+  /** Materialises the tasks of recurring task templates. */
+  readonly recurringTasks: RecurringTasksJob;
   /** Runs scheduled publishing jobs; absent when publishing is not configured (no token keys, outside production). */
   readonly publishing: PublishingRunner | undefined;
   /** Pulls provider metrics for published posts; present with publishing. */
@@ -250,6 +253,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       batchSize: config.automationTimersBatchSize,
     },
   });
+  const recurringTasks = new RecurringTasksJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.recurringTasksIntervalMs,
+      batchSize: config.recurringTasksBatchSize,
+      maxPerTemplate: config.recurringTasksMaxPerTemplate,
+      catchUpMs: config.recurringTasksCatchUpMs,
+    },
+  });
   const publishing = deps.publishing
     ? new PublishingRunner({
         db,
@@ -295,6 +308,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     aiRetention.start();
     supportAccessExpiry.start();
     automationTimers.start();
+    recurringTasks.start();
     publishing?.start();
     metrics?.start();
   }
@@ -340,6 +354,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     aiRetention,
     supportAccessExpiry,
     automationTimers,
+    recurringTasks,
     publishing,
     metrics,
     registry,
@@ -368,6 +383,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('ai-retention', () => aiRetention.stop());
         await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
+        await step('recurring-tasks', () => recurringTasks.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.

@@ -885,6 +885,35 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  task_templates {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text name
+    jsonb blueprint
+    jsonb recurrence_rule "nullable"
+    text recurrence_time_zone "nullable"
+    boolean recurrence_enabled
+    timestamptz next_occurrence_at "nullable"
+    timestamptz last_generated_at "nullable"
+    uuid recurrence_by_membership_id "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz archived_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  task_template_occurrences {
+    uuid id PK
+    uuid organization_id
+    uuid template_id
+    text occurrence_key
+    timestamptz scheduled_for
+    text outcome
+    text reason "nullable"
+    uuid task_id "nullable"
+    timestamptz created_at
+  }
 ```
 
 ## Social accounts and connectors (task 3.4)

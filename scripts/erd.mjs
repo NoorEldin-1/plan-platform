@@ -83,6 +83,8 @@ const SECTIONS = [
       'BudgetLine',
       'BudgetExpense',
       'SavedView',
+      'TaskTemplate',
+      'TaskTemplateOccurrence',
     ],
   ],
   [
