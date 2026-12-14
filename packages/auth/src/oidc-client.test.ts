@@ -116,23 +116,6 @@ describe('authorization request (Keycloak endpoints and locale)', () => {
     const req = await client.createAuthorizationRequest({ flow: 'registration' });
     expect(new URL(req.url).pathname).toBe('/authorize');
   });
-
-  it('builds the forgot-password URL without a sign-in attempt', async () => {
-    const { kc, client: c } = await kcClient();
-    try {
-      const url = new URL((await c.createResetCredentialsUrl({ uiLocales: 'ar' }))!);
-      expect(url.pathname).toBe('/login-actions/reset-credentials');
-      expect([...url.searchParams.keys()].sort()).toEqual(['client_id', 'kc_locale']);
-      expect(url.searchParams.get('client_id')).toBe('plan-web');
-      expect(url.searchParams.get('kc_locale')).toBe('ar');
-    } finally {
-      await kc.close();
-    }
-  });
-
-  it('has no forgot-password URL when the provider is not Keycloak-shaped', async () => {
-    expect(await client.createResetCredentialsUrl()).toBeUndefined();
-  });
 });
 
 describe('exchangeCode', () => {

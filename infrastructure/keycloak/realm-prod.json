@@ -7,7 +7,7 @@
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
   "sslRequired": "all",
-  "registrationAllowed": true,
+  "registrationAllowed": false,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,

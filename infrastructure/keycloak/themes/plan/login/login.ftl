@@ -8,7 +8,10 @@
         <p class="au-sub">${msg("plan.login.subtitle")}</p>
     <#elseif section = "form">
         <#assign hasError = messagesPerField.existsError('username','password')>
-        <#assign hinted = (login.username!'')?has_content>
+        <#-- "plan:reset" is the web app's "Forgot password?" marker (login_hint); plan.js forwards to the reset form. -->
+        <#assign resetStart = ((login.username!'') == 'plan:reset')>
+        <#assign hinted = !resetStart && (login.username!'')?has_content>
+        <#if resetStart && realm.resetPasswordAllowed><div hidden data-plan-reset-start></div></#if>
         <div id="kc-form">
           <div id="kc-form-wrapper">
             <#if realm.password>
@@ -16,7 +19,7 @@
                     <#if !usernameHidden??>
                         <div class="field">
                             <label for="username" class="label"><#if !realm.loginWithEmailAllowed>${msg("username")}<#elseif !realm.registrationEmailAsUsername>${msg("usernameOrEmail")}<#else>${msg("email")}</#if></label>
-                            <input tabindex="1" id="username" class="input" name="username" value="${(login.username!'')}" type="text" <#if !hinted>autofocus</#if> autocomplete="username"
+                            <input tabindex="1" id="username" class="input" name="username" value="<#if !resetStart>${(login.username!'')}</#if>" type="text" <#if !hinted>autofocus</#if> autocomplete="username"
                                    aria-invalid="${hasError?c}" dir="ltr" />
                         </div>
                     </#if>

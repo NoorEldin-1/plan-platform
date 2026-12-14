@@ -141,7 +141,6 @@
 
     input.classList.add('plan-otp-source');
     input.tabIndex = -1;
-    input.setAttribute('aria-hidden', 'true');
     host.insertBefore(box, input);
     host.classList.add('is-enhanced');
     if (input.value) fill(0, input.value.replace(/\D/g, ''));
@@ -154,7 +153,16 @@
     }
   }
 
+  // The web app's "Forgot password?" sends `login_hint=plan:reset` through a normal authorization request (so the
+  // session, state and PKCE cookie survive the reset); this hands the visitor straight on to the reset form.
+  function followResetMarker() {
+    var marker = document.querySelector('[data-plan-reset-start]');
+    var link = document.getElementById('kc-forgot-password');
+    if (marker && link && link.href) window.location.replace(link.href);
+  }
+
   onReady(function () {
+    followResetMarker();
     bindTheme();
     bindPasswordToggles();
     var hosts = document.querySelectorAll('[data-plan-otp]');

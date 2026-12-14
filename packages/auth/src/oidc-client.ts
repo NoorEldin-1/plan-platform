@@ -76,11 +76,6 @@ export interface OidcClient {
      */
     flow?: 'registration';
   }): Promise<AuthorizationRequest>;
-  /**
-   * Keycloak's "forgot password" flow without a sign-in attempt first (`/login-actions/reset-credentials`), or
-   * `undefined` when the provider is not Keycloak-shaped (callers then send the visitor to the normal sign-in page).
-   */
-  createResetCredentialsUrl(options?: { uiLocales?: string }): Promise<string | undefined>;
   exchangeCode(input: { code: string; codeVerifier: string; nonce: string }): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   buildEndSessionUrl(input: { idToken?: string }): Promise<string>;
@@ -255,18 +250,6 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
       if (opts.action) url.searchParams.set('kc_action', opts.action);
       if (opts.uiLocales) url.searchParams.set('ui_locales', opts.uiLocales);
       return { url: url.toString(), state, nonce, codeVerifier };
-    },
-
-    async createResetCredentialsUrl(opts = {}) {
-      const { authorization_endpoint } = await metadata();
-      if (!authorization_endpoint) return undefined;
-      const url = new URL(authorization_endpoint);
-      if (!KEYCLOAK_AUTH_PATH.test(url.pathname)) return undefined;
-      url.pathname = url.pathname.replace(KEYCLOAK_AUTH_PATH, '/login-actions/reset-credentials');
-      url.search = '';
-      url.searchParams.set('client_id', clientId);
-      if (opts.uiLocales) url.searchParams.set('kc_locale', opts.uiLocales);
-      return url.toString();
     },
 
     async exchangeCode({ code, codeVerifier, nonce }) {

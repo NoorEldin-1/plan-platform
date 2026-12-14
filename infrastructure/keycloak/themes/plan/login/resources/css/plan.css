@@ -263,13 +263,13 @@ a.btn{text-decoration:none}
 .au-resend{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:0;font-size:var(--fs-sm);color:var(--muted)}
 .au-foot+.au-foot{margin-top:10px}
 .au-actions-stack{flex-direction:column;margin-top:18px}
-.au-back-row{margin-top:-4px}
+.au-back-row{margin-top:-4px;margin-inline-start:-12px}
 .error-text svg{flex:none}
 .banner{margin-bottom:0}
 .banner svg{flex:none;margin-top:1px}
 .field .error-text{margin-top:0}
 .au-center{padding:0}
-.au-center .hint{max-width:none}
+.au-center .hint{max-width:none;font-size:var(--fs-sm)}
 .au-pw .input{padding-inline-end:46px}
 
 /* password visibility icon (the base theme's script swaps the class of the <i>) */

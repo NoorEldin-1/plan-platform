@@ -27,7 +27,7 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 
 ## Keycloak login theme `plan`
 
-`keycloak/themes/plan` is mounted into the dev Keycloak, which runs `start-dev` (no theme cache: edit a template or the stylesheet and reload). It reproduces the `/login` design for every Keycloak page, in English and Arabic (RTL), light and dark. `realm-plan.json` selects it (`loginTheme`) and enables self-registration and the English/Arabic locales; on an existing dev realm run `node infrastructure/keycloak/login-theme.mjs` once (or `pnpm dev:reset`).
+`keycloak/themes/plan` is mounted into the dev Keycloak, which runs `start-dev` (no theme cache: edit a template or the stylesheet and reload). It reproduces the `/login` design for every Keycloak page, in English and Arabic (RTL), light and dark. `realm-plan.json` selects it (`loginTheme`) and enables self-registration and the English/Arabic locales (the web app shows the sign-up link because the dev `.env.example` sets `AUTH_REGISTRATION_ENABLED=true`; `realm-prod.json` keeps registration off, switch it with `login-theme.mjs --registration on|off`); on an existing dev realm run `node infrastructure/keycloak/login-theme.mjs` once (or `pnpm dev:reset`).
 
 ## Keycloak realm `plan`
 

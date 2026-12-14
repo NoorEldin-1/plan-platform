@@ -31,7 +31,14 @@ const CONTACT_HREF = 'mailto:?subject=PLAN%20account%20access';
  * password screen (infrastructure/keycloak/themes/plan) is the second and last step. "Forgot password" and "Create an
  * account" open Keycloak's own reset and registration forms through `/auth/login?step=reset|register`.
  */
-export function LoginView({ error }: { error?: LoginErrorParam }) {
+export function LoginView({
+  error,
+  registrationEnabled = false,
+}: {
+  error?: LoginErrorParam;
+  /** Show "Create an account" (only while the realm and `AUTH_REGISTRATION_ENABLED` allow it). */
+  registrationEnabled?: boolean;
+}) {
   const t = useTranslations('login');
   const [state, setState] = useState<LoginState>(error ? STATE_FOR_ERROR[error] : 'default');
   const [email, setEmail] = useState('');
@@ -214,15 +221,17 @@ export function LoginView({ error }: { error?: LoginErrorParam }) {
                 <a href="/auth/login?step=reset" style={{ textDecoration: 'underline' }}>
                   {t('forgot')}
                 </a>
-                <span>
-                  {t('newTo')}{' '}
-                  <a
-                    href="/auth/login?step=register"
-                    style={{ fontWeight: 600, textDecoration: 'underline' }}
-                  >
-                    {t('createAccount')}
-                  </a>
-                </span>
+                {registrationEnabled ? (
+                  <span>
+                    {t('newTo')}{' '}
+                    <a
+                      href="/auth/login?step=register"
+                      style={{ fontWeight: 600, textDecoration: 'underline' }}
+                    >
+                      {t('createAccount')}
+                    </a>
+                  </span>
+                ) : null}
               </div>
               <p className="hint" style={{ margin: '18px 0 0', textAlign: 'center' }}>
                 {t('trouble')}{' '}

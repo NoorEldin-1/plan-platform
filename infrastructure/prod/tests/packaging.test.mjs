@@ -423,7 +423,9 @@ test('login theme: wired into both realms and both compose files', () => {
     assert.equal(realm.internationalizationEnabled, true, `${file}: i18n`);
     assert.deepEqual(realm.supportedLocales, ['en', 'ar'], `${file}: locales`);
     assert.equal(realm.defaultLocale, 'en');
-    assert.equal(realm.registrationAllowed, true, `${file}: sign-up form of the design`);
+    // Self-registration is on in the dev/CI realm only; production stays invitation-only until an owner opts in
+    // (login-theme.mjs --registration on, which also needs working e-mail for verification).
+    assert.equal(realm.registrationAllowed, file === 'realm-plan.json', `${file}: registration`);
     assert.equal(realm.registrationEmailAsUsername, true);
     assert.equal(realm.resetPasswordAllowed, true, `${file}: forgot password`);
   }
@@ -436,6 +438,53 @@ test('login theme: wired into both realms and both compose files', () => {
       /- \.\/keycloak\/themes\/plan:\/opt\/keycloak\/themes\/plan:ro/,
       `${file}: theme mount`,
     );
+});
+
+test('login-theme.mjs: --registration is strict on|off and refuses "on" without SMTP while e-mail verification is required', async () => {
+  const { applyLoginTheme, parseRegistration } = await import('../../keycloak/login-theme.mjs');
+  assert.equal(parseRegistration(undefined), undefined);
+  assert.equal(parseRegistration('on'), true);
+  assert.equal(parseRegistration('off'), false);
+  for (const bad of ['true', 'ON', 'yes', ''])
+    assert.throws(() => parseRegistration(bad), /on" or "off/);
+
+  const realFetch = globalThis.fetch;
+  const run = async (realmState, options) => {
+    const state = { ...realmState };
+    const puts = [];
+    globalThis.fetch = async (_url, init = {}) => {
+      if (init.method === 'PUT') {
+        const body = JSON.parse(init.body);
+        puts.push(body);
+        Object.assign(state, body);
+        return { ok: true, status: 204 };
+      }
+      return { ok: true, json: async () => state };
+    };
+    try {
+      const result = await applyLoginTheme({ origin: 'http://kc', token: 't', ...options });
+      return { result, puts };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  const noSmtp = { verifyEmail: true, registrationAllowed: false };
+
+  await assert.rejects(run(noSmtp, { registration: true }), /no SMTP server/);
+  const off = await run({ ...noSmtp, registrationAllowed: true }, { registration: false });
+  assert.equal(off.result.registrationAllowed, false);
+  assert.equal(off.puts[0].loginTheme, 'plan');
+  assert.equal(off.puts[0].registrationAllowed, false);
+  const on = await run(
+    { ...noSmtp, smtpServer: { host: 'smtp.example.test' } },
+    { registration: true },
+  );
+  assert.equal(on.result.registrationAllowed, true);
+  assert.equal(on.puts[0].registrationEmailAsUsername, true);
+  const forced = await run(noSmtp, { registration: true, allowWithoutSmtp: true });
+  assert.equal(forced.result.registrationAllowed, true);
+  const untouched = await run({ registrationAllowed: false }, {});
+  assert.ok(!('registrationAllowed' in untouched.puts[0]), 'no flag leaves registration as it is');
 });
 
 test('login theme: structure, pages and resources', () => {
@@ -516,8 +565,8 @@ test('production realm: no demo users, strict redirect URIs, TLS required, requi
   const realm = JSON.parse(read('infrastructure/keycloak/realm-prod.json'));
   assert.equal(realm.users, undefined, 'no users in the production realm');
   assert.equal(realm.sslRequired, 'all');
-  // Self-registration backs the design's /signup (Keycloak form); the e-mail must be verified before first use.
-  assert.equal(realm.registrationAllowed, true);
+  // Invitation-only: no self-registration in production (the dev realm has it on; see login-theme.mjs --registration).
+  assert.equal(realm.registrationAllowed, false);
   assert.equal(realm.verifyEmail, true);
   assert.ok(realm.bruteForceProtected);
   const web = realm.clients.find((c) => c.clientId === 'plan-web');

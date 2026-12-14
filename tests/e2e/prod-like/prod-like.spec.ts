@@ -72,6 +72,19 @@ test.describe('production stack behind nginx', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
   });
 
+  test('production is invitation-only: no "Create an account" link, and the sign-up entries fall back to /login', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await ready(page);
+    await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveCount(0);
+    for (const entry of ['/signup', '/auth/login?step=register']) {
+      await page.goto(entry);
+      await expect(page, entry).toHaveURL(/\/login$/);
+    }
+  });
+
   test('internal endpoints are not reachable through the proxy', async ({ request }) => {
     for (const path of ['/metrics', '/api/v1/metrics', '/ready', '/components']) {
       expect((await request.get(path)).status(), path).toBe(404);

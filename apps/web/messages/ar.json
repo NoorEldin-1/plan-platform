@@ -627,6 +627,8 @@
     "accept": "قبول الدعوة",
     "accepting": "جارٍ القبول...",
     "signInToAccept": "سجّل الدخول للقبول",
+    "noAccountYet": "ليس لديك حساب بعد؟",
+    "createAccountToAccept": "أنشئ حسابًا بهذا البريد",
     "signInHint": "سجّل الدخول بالبريد المدعو ({email}) لقبول هذه الدعوة.",
     "backToSignIn": "العودة لتسجيل الدخول",
     "expiredTitle": "انتهت صلاحية هذه الدعوة",

@@ -12,7 +12,7 @@
                 <div class="au-otp-choices" role="radiogroup">
                     <#list otpLogin.userOtpCredentials as otpCredential>
                         <input id="kc-otp-credential-${otpCredential?index}" class="sr-only" type="radio" name="selectedCredentialId" value="${otpCredential.id}" <#if otpCredential.id == otpLogin.selectedCredentialId>checked="checked"</#if>>
-                        <label for="kc-otp-credential-${otpCredential?index}" class="au-otp-choice" tabindex="${otpCredential?index}">
+                        <label for="kc-otp-credential-${otpCredential?index}" class="au-otp-choice">
                             <@icons.icon "shield" 16/><span>${otpCredential.userLabel}</span>
                         </label>
                     </#list>

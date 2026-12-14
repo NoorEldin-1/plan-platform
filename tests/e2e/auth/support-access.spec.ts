@@ -277,6 +277,38 @@ test('approving without a second factor redirects to the MFA step-up, which asks
   }
 });
 
+test('a wrong one-time code is refused on the themed Keycloak page, and the right one then signs in', async ({
+  browser,
+}) => {
+  await seedOtpOwner();
+  const context = await browser.newContext();
+  await seedPrefs(context, BASE, { locale: 'en' });
+  const page = await context.newPage();
+  try {
+    await page.goto('/login');
+    await ready(page);
+    await page.getByRole('button', { name: /Continue with SSO/ }).click();
+    await page.waitForURL(/\/realms\/plan\/protocol\/openid-connect\/auth/);
+    await page.locator('#username').fill(MFA_OWNER);
+    await page.locator('#password').fill(PASSWORD);
+    await page.locator('#kc-login').click();
+
+    // 000000 is never the current code for this secret (a collision is a 1 in 10^6 event per attempt).
+    await page.locator('#otp').fill(totp(TOTP_SECRET) === '000000' ? '000001' : '000000');
+    await page.locator('#kc-login').click();
+    await expect(page.locator('#input-error-otp-code')).toBeVisible();
+    await expect(page.locator('#input-error-otp-code')).toContainText(/invalid/i);
+    await expect(page).toHaveURL(/\/realms\/plan\//); // still at the identity provider, not signed in
+    await expect(page.locator('.au-otp.is-enhanced .x-cell')).toHaveCount(6);
+
+    await page.locator('#otp').fill(totp(TOTP_SECRET));
+    await page.locator('#kc-login').click();
+    await expect(page).toHaveURL(/\/(dashboard|select-organization)/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('an owner signed in with password + TOTP approves support access', async ({ browser }) => {
   await seedOtpOwner();
   const { context, page } = await session(browser, { email: MFA_OWNER, otp: TOTP_SECRET });

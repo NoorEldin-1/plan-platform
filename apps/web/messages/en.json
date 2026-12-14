@@ -627,6 +627,8 @@
     "accept": "Accept invitation",
     "accepting": "Accepting...",
     "signInToAccept": "Sign in to accept",
+    "noAccountYet": "No account yet?",
+    "createAccountToAccept": "Create one with this e-mail address",
     "signInHint": "Sign in with the invited e-mail address ({email}) to accept this invitation.",
     "backToSignIn": "Back to sign in",
     "expiredTitle": "This invitation has expired",
