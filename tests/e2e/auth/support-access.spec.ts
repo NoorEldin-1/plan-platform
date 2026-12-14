@@ -116,7 +116,12 @@ async function keycloakAdmin(): Promise<Record<string, string>> {
 }
 
 /** A realm user with a password AND a registered TOTP authenticator, seeded through the Keycloak admin API. */
+let otpOwnerSeeded = false;
 async function seedOtpOwner(): Promise<void> {
+  // Once per run: a second import would replace the Keycloak user and add a second application user with the same
+  // e-mail, which breaks the by-e-mail link made on first sign-in.
+  if (otpOwnerSeeded) return;
+  otpOwnerSeeded = true;
   const headers = await keycloakAdmin();
   const res = await fetch(`${KEYCLOAK}/admin/realms/plan/partialImport`, {
     method: 'POST',
