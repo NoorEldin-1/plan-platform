@@ -14,7 +14,6 @@ import './globals.css';
 // Inter and JetBrains Mono are variable files (every weight in one file) wired through --font-inter /
 // --font-jetbrains-mono; IBM Plex Sans Arabic is static, so its two instances share one family name
 // ('IBM Plex Sans Arabic', which tokens.css lists after Inter so Arabic glyphs fall through to it).
-const PLEX_FAMILY = [{ prop: 'font-family', value: "'IBM Plex Sans Arabic'" }];
 const inter = localFont({
   src: [{ path: './fonts/inter-latin-wght-normal.woff2', weight: '100 900', style: 'normal' }],
   variable: '--font-inter',
@@ -28,7 +27,7 @@ const plexArabicRegular = localFont({
       style: 'normal',
     },
   ],
-  declarations: PLEX_FAMILY,
+  declarations: [{ prop: 'font-family', value: "'IBM Plex Sans Arabic'" }],
   variable: '--font-plex-arabic-regular',
   display: 'swap',
   preload: true,
@@ -51,7 +50,7 @@ const plexArabicHeavy = localFont({
       style: 'normal',
     },
   ],
-  declarations: PLEX_FAMILY,
+  declarations: [{ prop: 'font-family', value: "'IBM Plex Sans Arabic'" }],
   variable: '--font-plex-arabic-heavy',
   display: 'swap',
   preload: false,
