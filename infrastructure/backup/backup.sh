@@ -143,7 +143,10 @@ EOF
 # Self-check before publishing: every artifact decrypts with the key; every dump is a readable archive.
 for f in "$SET"/*."$EXT"; do
   case $f in
-    *.dump."$EXT") decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" | pg_restore --list >/dev/null ||
+    # pg_restore --list stops after the table of contents; drain the rest so the decryptor never hits a closed
+    # pipe (SIGPIPE + pipefail failed large dumps at random), while keeping pg_restore's own exit status.
+    *.dump."$EXT") decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" |
+      { pg_restore --list >/dev/null; rc=$?; cat >/dev/null; exit "$rc"; } ||
       die "self-check failed: $(basename "$f") is not a readable dump" ;;
     *) decrypt_stream "$f" "$BACKUP_ENCRYPTION_KEY_FILE" >/dev/null || die "self-check failed: $(basename "$f")" ;;
   esac

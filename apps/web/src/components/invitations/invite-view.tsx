@@ -20,6 +20,8 @@ export interface InviteViewProps {
   viewer: { email: string; csrfToken: string } | null;
   /** A usable session exists (even if /me could not be read). */
   signedIn: boolean;
+  /** Offer sign-up for an invitee who has no account yet (only while registration is switched on). */
+  registrationEnabled?: boolean;
 }
 
 type Tone = '' | 'warn' | 'ok';
@@ -40,7 +42,14 @@ const HEAD: Partial<
  * (expired, revoked, already used, wrong account, already a member). The token only ever travels to the server
  * (preview and accept); nothing here stores it.
  */
-export function InviteView({ token, initialScreen, preview, viewer, signedIn }: InviteViewProps) {
+export function InviteView({
+  token,
+  initialScreen,
+  preview,
+  viewer,
+  signedIn,
+  registrationEnabled = false,
+}: InviteViewProps) {
   const t = useTranslations('invites');
   const f = useFormat();
   const toast = useToast();
@@ -52,6 +61,10 @@ export function InviteView({ token, initialScreen, preview, viewer, signedIn }: 
   const [joinedOrg, setJoinedOrg] = useState<string | null>(null);
 
   const signInHref = `/auth/login?returnTo=${encodeURIComponent(`/invites/${token}`)}`;
+  // New invitee: Keycloak's sign-up form with the invited address filled in, then back to this invitation.
+  const registerHref = `/auth/login?step=register&returnTo=${encodeURIComponent(`/invites/${token}`)}${
+    preview?.email ? `&login_hint=${encodeURIComponent(preview.email)}` : ''
+  }`;
 
   async function accept() {
     if (busy) return;
@@ -227,6 +240,18 @@ export function InviteView({ token, initialScreen, preview, viewer, signedIn }: 
               <span>{t('signInToAccept')}</span>
             </a>
           </div>
+          {registrationEnabled ? (
+            <p className="muted" style={{ margin: '14px 0 0', fontSize: 'var(--fs-sm)' }}>
+              {t('noAccountYet')}{' '}
+              <a
+                href={registerHref}
+                id="register-to-accept"
+                style={{ textDecoration: 'underline' }}
+              >
+                {t('createAccountToAccept')}
+              </a>
+            </p>
+          ) : null}
         </>
       );
       break;

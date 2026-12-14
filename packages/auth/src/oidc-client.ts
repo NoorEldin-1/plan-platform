@@ -69,11 +69,20 @@ export interface OidcClient {
      * the password from the account page (`UPDATE_PASSWORD`).
      */
     action?: 'CONFIGURE_TOTP' | 'webauthn-register' | 'UPDATE_PASSWORD';
+    /** Preferred interface languages (OIDC `ui_locales`, e.g. `ar`): the IdP's login pages follow it. */
+    uiLocales?: string;
+    /**
+     * `registration`: open the identity provider's sign-up form instead of the sign-in form (Keycloak's
+     * `/protocol/openid-connect/registrations` endpoint, same parameters). The flow finishes like a sign-in.
+     */
+    flow?: 'registration';
   }): Promise<AuthorizationRequest>;
   exchangeCode(input: { code: string; codeVerifier: string; nonce: string }): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   buildEndSessionUrl(input: { idToken?: string }): Promise<string>;
 }
+
+const KEYCLOAK_AUTH_PATH = /\/protocol\/openid-connect\/auth$/;
 
 const random = (bytes: number): string => randomBytes(bytes).toString('base64url');
 
@@ -220,6 +229,12 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
       const nonce = random(24);
       const codeVerifier = random(48); // 64 chars, within RFC 7636's 43-128
       const url = new URL(authorization_endpoint);
+      if (opts.flow === 'registration' && KEYCLOAK_AUTH_PATH.test(url.pathname)) {
+        url.pathname = url.pathname.replace(
+          KEYCLOAK_AUTH_PATH,
+          '/protocol/openid-connect/registrations',
+        );
+      }
       url.searchParams.set('response_type', 'code');
       url.searchParams.set('client_id', clientId);
       url.searchParams.set('redirect_uri', redirectUri);
@@ -234,6 +249,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
       if (opts.prompt) url.searchParams.set('prompt', opts.prompt);
       if (opts.loginHint) url.searchParams.set('login_hint', opts.loginHint);
       if (opts.action) url.searchParams.set('kc_action', opts.action);
+      if (opts.uiLocales) url.searchParams.set('ui_locales', opts.uiLocales);
       return { url: url.toString(), state, nonce, codeVerifier };
     },
 

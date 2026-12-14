@@ -127,7 +127,7 @@ export function plan(mode, files, allSpecs, runsInput = '1', read) {
     integ: jobsFor(new Set(ALL_JOB_KEYS)),
     e2eRun: code,
     specs: [],
-    shards: [1, 2, 3, 4],
+    shards: [1, 2, 3, 4, 5, 6, 7, 8],
     reason: 'full mode',
   };
   if (mode !== 'fast') return full;

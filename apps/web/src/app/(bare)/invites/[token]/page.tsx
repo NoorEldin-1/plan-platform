@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { getInviteContext } from '../_lib/api.server';
 import type { PreviewResult } from '../_lib/api';
 import { deriveScreen } from '../_lib/state';
+import { isRegistrationEnabled } from '../../../../lib/auth/registration';
 import { InviteView } from '../../../../components/invitations/invite-view';
 
 // Per-request: the page depends on the invitation's live state and on who is signed in.
@@ -34,6 +35,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       preview={preview.kind === 'ok' ? preview.preview : null}
       viewer={viewer ? { email: viewer.email, csrfToken: viewer.csrfToken } : null}
       signedIn={Boolean(context?.accessToken)}
+      registrationEnabled={isRegistrationEnabled()}
     />
   );
 }
