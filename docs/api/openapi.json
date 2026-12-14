@@ -128,6 +128,9 @@
       "name": "saved-views"
     },
     {
+      "name": "search"
+    },
+    {
       "name": "settings"
     },
     {
@@ -19983,6 +19986,80 @@
               },
               "x-zod-schema": "updateSavedViewBody"
             }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "get_search",
+        "summary": "get",
+        "tags": [
+          "search"
+        ],
+        "x-source": "apps/api/src/modules/global-search/global-search.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read",
+          "task.read",
+          "member.read",
+          "knowledge.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "projects",
+                "tasks",
+                "people",
+                "articles"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

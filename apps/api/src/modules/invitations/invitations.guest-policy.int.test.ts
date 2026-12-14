@@ -18,8 +18,15 @@ let deptId: string;
 let otherOrgId: string;
 let other: ActingClient;
 let otherGuestRoleId: string;
-let projectId: string;
-let otherProjectId: string;
+
+/** Delegation: an inviter can hand out only what they hold, so the inviter here also holds portal access. */
+const holdPortalAccess = async (org: string, membershipId: string) => {
+  const role = await h.factories.role(org, {
+    key: `portal_inviter_${org.slice(0, 8)}`,
+    permissions: ['client.portal_access'],
+  });
+  await h.factories.grantRole(org, membershipId, role.id);
+};
 
 beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
@@ -36,32 +43,25 @@ beforeAll(async () => {
     claims: { email_verified: true },
   });
   employeeRoleId = t.roles.employee.id;
-  guestRoleId = t.roles.client.id;
-  projectId = (
-    await owner.post<{ id: string }>('projects', {
-      title: 'Guest policy',
-      code: `GP${Math.floor(Math.random() * 9000) + 1000}`,
-      ownerMembershipId: t.owner.membership.id,
-      startDate: '2026-12-14',
-      targetDate: '2027-03-31',
-      visibility: 'members',
+  guestRoleId = (
+    await h.factories.role(orgId, {
+      key: 'external_viewer',
+      permissions: ['client.portal_access', 'project.read'],
     })
-  ).body.id;
+  ).id;
+
+  await holdPortalAccess(orgId, t.owner.membership.id);
 
   const o2 = await h.freshOrg('GuestPolicyOther');
   otherOrgId = o2.org.id;
   other = h.api.as(o2.owner.user, otherOrgId, { claims: { email_verified: true } });
-  otherGuestRoleId = o2.roles.client.id;
-  otherProjectId = (
-    await other.post<{ id: string }>('projects', {
-      title: 'Guest policy',
-      code: `GP${Math.floor(Math.random() * 9000) + 1000}`,
-      ownerMembershipId: o2.owner.membership.id,
-      startDate: '2026-12-14',
-      targetDate: '2027-03-31',
-      visibility: 'members',
+  otherGuestRoleId = (
+    await h.factories.role(otherOrgId, {
+      key: 'external_viewer',
+      permissions: ['client.portal_access', 'project.read'],
     })
-  ).body.id;
+  ).id;
+  await holdPortalAccess(otherOrgId, o2.owner.membership.id);
 });
 afterAll(async () => {
   await h?.close();
@@ -87,7 +87,7 @@ describe('allow guest invitations', () => {
     );
     expect(policy.status, policy.text).toBe(200);
     expect(policy.body.allowGuestInvites).toBe(true);
-    const res = await invite(owner, orgId, guestRoleId, { type: 'project', id: projectId });
+    const res = await invite(owner, orgId, guestRoleId, { type: 'organization' });
     expect(res.status, res.text).toBe(201);
   });
 
@@ -98,7 +98,7 @@ describe('allow guest invitations', () => {
     );
     expect(policy.body.allowGuestInvites).toBe(false);
 
-    const refused = await invite(owner, orgId, guestRoleId, { type: 'project', id: projectId });
+    const refused = await invite(owner, orgId, guestRoleId, { type: 'organization' });
     expect(refused.status, refused.text).toBe(403);
     expect(refused.body.error?.code).toBe('GUEST_INVITES_DISABLED');
 
@@ -108,7 +108,7 @@ describe('allow guest invitations', () => {
 
   it('when off, a guest invitation sent earlier cannot be resent, but can still be revoked', async () => {
     await setGuests(owner, true);
-    const sent = await invite(owner, orgId, guestRoleId, { type: 'project', id: projectId });
+    const sent = await invite(owner, orgId, guestRoleId, { type: 'organization' });
     expect(sent.status, sent.text).toBe(201);
     await setGuests(owner, false);
     const resend = await owner.post<{ error?: { code: string } }>(
@@ -122,17 +122,14 @@ describe('allow guest invitations', () => {
 
   it('turning it back on allows guests again', async () => {
     await setGuests(owner, true);
-    const res = await invite(owner, orgId, guestRoleId, { type: 'project', id: projectId });
+    const res = await invite(owner, orgId, guestRoleId, { type: 'organization' });
     expect(res.status, res.text).toBe(201);
   });
 
   it('the policy needs the right to invite, and the setting of one organization never reaches another', async () => {
     await setGuests(owner, false);
     // Another organization is unaffected by this one's setting.
-    const theirs = await invite(other, otherOrgId, otherGuestRoleId, {
-      type: 'project',
-      id: otherProjectId,
-    });
+    const theirs = await invite(other, otherOrgId, otherGuestRoleId, { type: 'organization' });
     expect(theirs.status, theirs.text).toBe(201);
     const theirPolicy = await other.get<{ allowGuestInvites: boolean }>(
       `organizations/${otherOrgId}/invitations/policy`,
