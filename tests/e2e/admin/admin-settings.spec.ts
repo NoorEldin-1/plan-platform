@@ -142,7 +142,7 @@ test('a user with only integration.manage reaches the integrations page through 
   }
 });
 
-test('toggling a feature flag asks to confirm (the unbuilt AI entry stays out of the sidebar)', async ({
+test('toggling a feature flag asks to confirm and hides or restores the AI sidebar entry', async ({
   browser,
 }) => {
   const { context, page } = await session(browser);
@@ -150,7 +150,7 @@ test('toggling a feature flag asks to confirm (the unbuilt AI entry stays out of
     await page.goto('/admin/settings');
     await ready(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(0);
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(1);
 
     await page.locator('[data-flag="ai"] label.x-switch').click();
     const dialog = page.getByRole('dialog');
@@ -167,7 +167,7 @@ test('toggling a feature flag asks to confirm (the unbuilt AI entry stays out of
       .getByRole('button', { name: /Reset to default/ })
       .click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(0);
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(1);
   } finally {
     await context.close();
   }

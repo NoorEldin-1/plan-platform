@@ -107,8 +107,7 @@ test('a flagged navigation entry hides when the flag is off and returns when it 
     await page.goto('/dashboard');
     await ready(page);
     await expect(page.locator('nav.sidebar [data-nav="automation"]')).toBeVisible();
-    // The AI screen is not built yet: its entry stays out of the sidebar whatever the flag says.
-    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toHaveCount(0);
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
 
     setFlag('automation', false);
     await expectNavCount(page, 'automation', 0);
