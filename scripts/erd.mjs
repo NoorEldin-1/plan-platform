@@ -144,6 +144,7 @@ const SECTIONS = [
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
   ['Daily reports and summaries (fix wave 2)', ['DailyReport', 'DailySummaryRun']],
+  ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],
 ];
 
 const SCALAR = {

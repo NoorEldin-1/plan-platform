@@ -41,6 +41,7 @@ import { PortalModule } from './modules/portal/index.js';
 import { ContentApprovalsModule } from './modules/content/approvals/index.js';
 import { PublishingModule } from './modules/publishing/index.js';
 import { AiGatewayModule } from './modules/ai-gateway/index.js';
+import { AiModule } from './modules/ai/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
@@ -93,6 +94,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     ContentApprovalsModule,
     PublishingModule,
     AiGatewayModule,
+    AiModule,
     TenantSettingsModule,
     AutomationModule,
     WebhooksModule,
