@@ -2246,7 +2246,7 @@
       "attention": {
         "title": "Needs attention",
         "sub": "Exceptions only — each opens the authorized record",
-        "open": "Open executive dashboard"
+        "open": "Open executive view"
       }
     },
     "exec": {

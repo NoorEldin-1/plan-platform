@@ -232,6 +232,11 @@ export function Select({
         aria-describedby={field?.describedBy}
         aria-required={required ?? field?.required ?? undefined}
         disabled={isOff}
+        onFocus={() => {
+          // A new visit starts a new word: leftovers from an earlier visit must not prefix the next one.
+          clearTimeout(typed.current.timer);
+          typed.current.buf = '';
+        }}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onKeyDown}
         onKeyUp={(e) => e.key === ' ' && e.preventDefault()}

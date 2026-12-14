@@ -130,9 +130,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* a11y: the reference uses --faint here (2.4:1 on the field surface); --muted meets WCAG AA 4.5:1 */
   .x-val.is-ph,
   .x-ph {
-    color: var(--faint);
+    color: var(--muted);
   }
   .x-lead {
     color: var(--muted);

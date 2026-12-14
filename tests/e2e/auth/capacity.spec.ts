@@ -215,8 +215,8 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     await ready(member.page);
     await expect(member.page.getByTestId('leave')).toBeVisible();
     const form = member.page.getByTestId('leave-form');
-    await form.getByLabel('First day').fill(LEAVE_START);
-    await form.getByLabel('Last day').fill(LEAVE_END);
+    await pickDate(form.getByLabel('First day'), LEAVE_START);
+    await pickDate(form.getByLabel('Last day'), LEAVE_END);
     await member.page.getByTestId('leave-request').click();
     // The list also holds the approved leave seeded for this user, so pick the request just created by its dates.
     const mine = member.page

@@ -128,7 +128,7 @@ describe('DatePicker', () => {
       </Modal>,
     );
     const trigger = screen.getByRole('button', { name: /Due date/ });
-    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    expect(trigger.closest('.x-ctl')).toHaveClass('is-invalid');
     expect(document.querySelector('input[type="hidden"][name="due"]')).toHaveValue('2026-12-14');
     await user.click(trigger);
     await user.keyboard('{Escape}');

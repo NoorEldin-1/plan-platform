@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations as axe, ready } from '../shell/helpers';
-import { choose } from '../ui-controls';
+import { choose, pickDateTime } from '../ui-controls';
 
 /**
  * /approvals/* against the REAL stack (Keycloak sign-in, web server actions, API with RLS, worker, Postgres,
@@ -498,7 +498,7 @@ test.describe('Approvals UI with a real Keycloak session', () => {
     await expect(dialog.getByText('Choose who will act for you.')).toBeVisible();
     await choose(dialog.getByTestId('delegation-delegate'), { label: 'Lead A' });
     const ends = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16);
-    await dialog.getByTestId('delegation-ends').fill(ends);
+    await pickDateTime(dialog.getByTestId('delegation-ends'), ends);
     await dialog.getByRole('button', { name: 'Create delegation' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const row = page.getByTestId('delegation-row').first();

@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ready, seedPrefs } from '../shell/helpers';
-import { choose } from '../ui-controls';
+import { choose, pickDate } from '../ui-controls';
 
 /**
  * Sprints, backlog, risks, change requests and budget (task 2.6) against the REAL stack: Keycloak sign-in, web server
@@ -266,8 +266,8 @@ test.describe('Sprints', () => {
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel(/^Name/).fill(name);
       await dialog.getByLabel('Goal').fill(goal);
-      await dialog.getByLabel('Start', { exact: true }).fill(start);
-      await dialog.getByLabel('End', { exact: true }).fill(end);
+      await pickDate(dialog.getByLabel('Start', { exact: true }), start);
+      await pickDate(dialog.getByLabel('End', { exact: true }), end);
       await dialog.getByTestId('create-sprint').click();
       await expect(dialog).toHaveCount(0);
     };
@@ -356,7 +356,7 @@ test.describe('Risks', () => {
     await choose(dialog.getByLabel('Probability'), '5');
     await choose(dialog.getByLabel('Impact'), '4');
     await dialog.getByLabel('Response plan').fill('Fall back to the second provider');
-    await dialog.getByLabel('Response due').fill(day(5));
+    await pickDate(dialog.getByLabel('Response due'), day(5));
     await dialog.getByLabel('Blocks delivery').check();
     await dialog.getByTestId('save-risk').click();
     await expect(dialog).toHaveCount(0);

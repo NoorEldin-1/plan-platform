@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
-import { choose, pickDate } from '../ui-controls';
+import { choose, pickDate, pickDateTime } from '../ui-controls';
 
 /**
  * Time tracking (task 3.8) against the REAL stack: Keycloak sign-in, web, API, Postgres. A project and an assigned task
@@ -151,8 +151,8 @@ test.describe('Time tracking with a real Keycloak session', () => {
     await openTime(page);
     await choose(page.getByTestId('manual-task'), taskId);
     const add = async (from: string, to: string) => {
-      await page.getByLabel('Start', { exact: true }).fill(from);
-      await page.getByLabel('End', { exact: true }).fill(to);
+      await pickDateTime(page.getByLabel('Start', { exact: true }), from);
+      await pickDateTime(page.getByLabel('End', { exact: true }), to);
       await page.getByTestId('manual-add').click();
     };
     await add('2026-11-01T10:00', '2026-11-01T11:00');

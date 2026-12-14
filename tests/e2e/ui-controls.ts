@@ -29,10 +29,15 @@ export async function expectChosen(trigger: Locator, value: string): Promise<voi
 export async function pickDate(trigger: Locator, iso: string): Promise<void> {
   const [y, m] = iso.split('-').map(Number) as [number, number];
   await trigger.click();
-  const dialog = trigger.page().getByRole('dialog', { name: 'Choose date' });
+  // Locale independent: the calendar panel, its month select (first) and year select (second).
+  const dialog = trigger.page().locator('.x-panel[role="dialog"]');
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'Year' }).selectOption(String(y));
-  await dialog.getByRole('combobox', { name: 'Month' }).selectOption(String(m - 1));
+  const [month, year] = [
+    dialog.locator('select.x-mini').nth(0),
+    dialog.locator('select.x-mini').nth(1),
+  ];
+  await year.selectOption(String(y));
+  await month.selectOption(String(m - 1));
   await dialog.locator(`[data-d="${iso}"]`).click();
   await expect(dialog).toBeHidden();
 }

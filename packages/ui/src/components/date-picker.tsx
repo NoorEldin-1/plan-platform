@@ -369,8 +369,12 @@ export function DatePicker({
     }
   };
 
-  const labelBase = aria['aria-labelledby'] ?? field?.labelId;
-  const labelledBy = aria['aria-label'] || !labelBase ? undefined : `${labelBase} ${valueId}`;
+  // The accessible name must contain the visible text (WCAG 2.5.3). A plain aria-label would replace it, so the
+  // label text lives in a visually hidden element and is joined with the visible value.
+  const ariaLabelId = `${triggerId}-aria`;
+  const labelBase =
+    aria['aria-labelledby'] ?? field?.labelId ?? (aria['aria-label'] ? ariaLabelId : undefined);
+  const labelledBy = labelBase ? `${labelBase} ${valueId}` : undefined;
 
   return (
     <div
@@ -391,11 +395,8 @@ export function DatePicker({
         data-testid={testId}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={aria['aria-label']}
         aria-labelledby={labelledBy}
-        aria-invalid={isInvalid || undefined}
         aria-describedby={field?.describedBy}
-        aria-required={required ?? field?.required ?? undefined}
         disabled={isOff}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
@@ -412,6 +413,11 @@ export function DatePicker({
           {shown ? formatDate(shown, locale) : (placeholder ?? labels.pickDate)}
         </span>
       </button>
+      {aria['aria-label'] ? (
+        <span id={ariaLabelId} className="sr-only">
+          {aria['aria-label']}
+        </span>
+      ) : null}
       {name ? <FormValue name={name} value={shown} required={required ?? field?.required} /> : null}
       {open ? (
         <Portal>
