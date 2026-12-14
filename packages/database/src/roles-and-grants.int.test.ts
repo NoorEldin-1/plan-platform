@@ -164,6 +164,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'automation_timers_scan',
           'webhook_hooks_lookup',
           'support_access_expiry_scan',
+          'daily_summary_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -231,6 +232,20 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     ]);
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.ai_retention'::text, true\) = 'on'::text/);
+    }
+  });
+
+  it('daily_summary_scan: SELECT-only, plan_migrator-only, open only while the daily summary discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'daily_summary_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['daily_summary_runs', 'SELECT', '{plan_migrator}'],
+      ['organizations', 'SELECT', '{plan_migrator}'],
+      ['tenant_settings', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows) {
+      expect(r.qual).toMatch(/current_setting\('app\.daily_summary'::text, true\) = 'on'::text/);
     }
   });
 
@@ -872,6 +887,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
       { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
+      { proname: 'plan_daily_summary_due', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       {
         proname: 'plan_ensure_content_approval_templates',

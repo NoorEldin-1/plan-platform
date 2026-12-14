@@ -137,9 +137,9 @@ describe('POST /tasks/:id/blockers', () => {
       unblockerMembershipId: carlId,
     });
     expect(stranger.status, stranger.text).toBe(422);
-    // The refused request changed nothing: the task is still in progress.
+    // The refused request changed nothing: the task keeps the status it was created with.
     const after = await alice.get<Task>(`tasks/${task.id}`);
-    expect(after.body.status).toBe('in_progress');
+    expect(after.body.status).toBe('todo');
   });
 
   it('only a person who may move the task can flag it; a stale version is a 409', async () => {

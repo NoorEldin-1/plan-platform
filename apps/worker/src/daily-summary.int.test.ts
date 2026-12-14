@@ -126,22 +126,23 @@ describe('DailySummaryJob', () => {
 
   it('follows the organization setting and time zone, not the server clock', async () => {
     const tokyo = await world({ timeZone: 'Asia/Tokyo', digestHour: 9 });
-    const newYork = await world({ timeZone: 'America/New_York', digestHour: 20 });
-    // 00:30 UTC is 09:30 in Tokyo and 19:30 (the evening before) in New York.
+    const newYork = await world({ timeZone: 'America/New_York', digestHour: 21 });
+    // 00:30 UTC is 09:30 in Tokyo and 20:30 (EDT, the evening before) in New York: before its 21:00 hour.
     await job(new Date('2027-04-01T00:30:00Z')).tick();
     expect(await inbox(h.systemDb, tokyo.orgId, tokyo.busy)).toHaveLength(1);
     expect(await inbox(h.systemDb, newYork.orgId, newYork.busy)).toHaveLength(0);
-    // 01:30 UTC is 21:30 in New York: past its 20:00 summary hour.
+    // 01:30 UTC is 21:30 in New York: its summary hour has come.
     await job(new Date('2027-04-01T01:30:00Z')).tick();
     expect(await inbox(h.systemDb, newYork.orgId, newYork.busy)).toHaveLength(1);
   });
 
   it('honours the recipient preference for the category', async () => {
     const w = await world();
-    await w.sys(
-      (tx) =>
-        tx.$executeRaw`INSERT INTO notification_preferences (organization_id, user_id, category, channel, enabled) VALUES (${w.orgId}::uuid, ${w.busy}::uuid, 'deadline', 'in_app', false)`,
-    );
+    // A preference belongs to its user: written in that user's own context (owner_only policy).
+    await h.systemDb.$transaction(async (tx) => {
+      await setTenantContext(tx, { orgId: w.orgId, userId: w.busy });
+      await tx.$executeRaw`INSERT INTO notification_preferences (organization_id, user_id, category, channel, enabled) VALUES (${w.orgId}::uuid, ${w.busy}::uuid, 'deadline', 'in_app', false)`;
+    });
     await job(new Date('2027-04-01T09:00:00Z')).tick();
     expect(await inbox(h.systemDb, w.orgId, w.busy)).toHaveLength(0);
   });
