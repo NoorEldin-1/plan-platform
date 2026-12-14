@@ -62,10 +62,21 @@ export function NotificationsView({
 
   const unread = countUnread(items);
   // Catch-up: anything created between the server render and the moment the socket joined its room was never
-  // pushed to us, so every time the channel goes live the server data is read again.
+  // pushed to us. Every time the channel goes live the newest page is read again and merged into the list. That is
+  // one small request that touches only this component's state; a router.refresh() here would re-render the whole
+  // page on the server on every visit (the socket connects right after each first render).
   useEffect(() => {
-    if (live) router.refresh();
-  }, [live, router]);
+    if (!live) return;
+    let cancelled = false;
+    void listNotificationsAction({}).then((res) => {
+      if (cancelled || !res.ok) return;
+      setItems((cur) => res.data.items.reduce(mergeNewest, cur));
+      setUnread(res.data.unreadCount);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [live, setUnread]);
 
   const syncBell = useCallback((n: number) => setUnread(n), [setUnread]);
 

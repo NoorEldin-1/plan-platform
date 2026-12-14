@@ -10,7 +10,8 @@ import en from '../../../messages/en.json';
 import type { DeliveryItem, NotificationItem, PreferenceItem } from '../../lib/notifications/model';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('../../app/(shell)/notifications/actions', () => ({
   markReadAction: vi.fn(),
   markUnreadAction: vi.fn(),
@@ -98,6 +99,10 @@ function renderView(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(listNotificationsAction).mockResolvedValue({
+    ok: true,
+    data: { items: [], nextCursor: null, unreadCount: 0 },
+  });
   bell.created.clear();
   bell.read.clear();
 });
@@ -211,6 +216,37 @@ describe('NotificationsView', () => {
           .find((i) => i.textContent?.includes('English 1')),
       ).toHaveAttribute('data-read', 'true'),
     );
+  });
+
+  it('catches up when the socket goes live with one small request, never a page refresh', async () => {
+    vi.mocked(listNotificationsAction).mockResolvedValue({
+      ok: true,
+      data: {
+        items: [note('0', { title: { en: 'Missed while connecting' } })],
+        nextCursor: null,
+        unreadCount: 5,
+      },
+    });
+    renderView();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('notification-item')[0]).toHaveTextContent(
+        'Missed while connecting',
+      ),
+    );
+    expect(listNotificationsAction).toHaveBeenCalledWith({});
+    expect(bell.setUnread).toHaveBeenCalledWith(5);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not catch up while the channel is not live', async () => {
+    bell.live = false;
+    try {
+      renderView();
+      await Promise.resolve();
+      expect(listNotificationsAction).not.toHaveBeenCalled();
+    } finally {
+      bell.live = true;
+    }
   });
 
   it('loads more with the cursor and de-duplicates', async () => {

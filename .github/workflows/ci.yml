@@ -50,7 +50,7 @@ jobs:
         with:
           fetch-depth: 0
       # FAST mode only for a draft pull request; every other trigger (non-draft PR, ready_for_review, push to main,
-      # tags, manual dispatch) is FULL mode: all suites, 4 E2E shards, no narrowing. In full mode E2E and the build are
+      # tags, manual dispatch) is FULL mode: all suites, 8 E2E shards, no narrowing. In full mode E2E and the build are
       # skipped only when EVERY changed file is documentation. See scripts/ci-plan.mjs and docs/testing.md.
       - id: plan
         env:
