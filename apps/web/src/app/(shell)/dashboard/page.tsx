@@ -1,16 +1,23 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Badge, Card, EmptyState } from '@plan/ui';
 import '../../../components/approvals/approvals.css';
+import '../../../components/executive/executive.css';
 import '../../../components/my-work/my-work.css';
-import { TaskRows } from '../../../components/my-work/task-rows';
-import type { InboxItem } from '../../../lib/api/approvals';
+import {
+  ExecutiveDashboardView,
+  FilterBar,
+} from '../../../components/executive/executive-dashboard';
+import { parseFilters } from '../../../components/executive/executive-logic';
+import { EmployeeHome, ManagerHome, type HomeData } from '../../../components/home/home-views';
+import { PageHead } from '../../../components/organization/page-state';
 import { getApprovalsApi } from '../../../lib/api/approvals.server';
+import { getExecutiveApi } from '../../../lib/api/executive.server';
 import type { MyTasksPage } from '../../../lib/api/my-work';
 import { getMyWorkApi } from '../../../lib/api/my-work.server';
+import { getOrgApi } from '../../../lib/api/org.server';
+import { getProjectsApi } from '../../../lib/api/projects.server';
+import { getTimeApi } from '../../../lib/api/time.server';
 import { hasPermission } from '../../../lib/permissions';
-import { getFormat } from '../../../lib/server-format';
 import { getSession } from '../../../lib/session';
 import { load } from '../approvals/load';
 
@@ -19,176 +26,109 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-const SHOWN_TASKS = 6;
-const SHOWN_APPROVALS = 5;
-const WEEK_MS = 7 * 86_400_000;
-
 /**
- * Employee home (task 2.12): the signed-in person's own tasks and pending approvals. Everything comes from APIs
- * that apply the caller's permissions, and a block the person may not use is not shown at all.
+ * Role-aware home (reference `/dashboard`): executives get the portfolio overview, owners and project managers the
+ * workspace overview, everyone else their own day. Everything comes from APIs that apply the caller's permissions,
+ * and a block the person may not use is not shown at all.
  */
 export default async function DashboardPage() {
-  const [t, ts, tt, locale, f, session] = await Promise.all([
+  const [t, locale, session] = await Promise.all([
     getTranslations('home'),
-    getTranslations('myWork.tasks'),
-    getTranslations('tasks'),
     getLocale(),
-    getFormat(),
     getSession(),
   ]);
-  const canTasks = hasPermission(session.permissions, 'task.read');
-  const canApprove = hasPermission(session.permissions, 'approval.decide');
+  const can = (key: string) => hasPermission(session.permissions, key);
+  const name = session.user.name.split(' ')[0] ?? '';
 
-  const [tasksResult, approvalsResult] = await Promise.all([
-    canTasks
-      ? load<MyTasksPage>(async () => (await getMyWorkApi()).myTasks({ view: 'open', limit: 200 }))
-      : null,
-    canApprove ? load(async () => (await getApprovalsApi()).inbox({ limit: 50 })) : null,
-  ]);
-
-  const tasks = tasksResult?.kind === 'ok' ? tasksResult.data.items : [];
-  const now = Date.now();
-  const dueWeek = tasks.filter((x) => {
-    if (!x.dueDate || x.overdue) return false;
-    const due = Date.parse(`${x.dueDate}T00:00:00Z`);
-    return due - now <= WEEK_MS;
-  }).length;
-  const overdue = tasks.filter((x) => x.overdue).length;
-  const approvals: InboxItem[] = approvalsResult?.kind === 'ok' ? approvalsResult.data.items : [];
-  const failed = tasksResult?.kind === 'error' || approvalsResult?.kind === 'error';
-  const first = session.user.name.split(' ')[0] ?? '';
-
-  const kpis = [
-    ...(canTasks
-      ? [
-          { id: 'open', label: t('kpi.open'), value: tasks.length, bad: false },
-          { id: 'dueWeek', label: t('kpi.dueWeek'), value: dueWeek, bad: false },
-          { id: 'overdue', label: t('kpi.overdue'), value: overdue, bad: overdue > 0 },
-        ]
-      : []),
-    ...(canApprove
-      ? [{ id: 'approvals', label: t('kpi.approvals'), value: approvals.length, bad: false }]
-      : []),
-  ];
-
-  return (
-    <div className="hm-pg mw-area">
-      <div className="hm-head">
-        <div>
-          <h1>{t('greeting', { name: first })}</h1>
-          <p className="muted">{t('sub')}</p>
-        </div>
+  if (session.role === 'executive' && can('report.read')) {
+    const filters = parseFilters({});
+    const [result, departments, projects] = await Promise.all([
+      load(async () => (await getExecutiveApi()).get(filters)),
+      load(async () => (await getOrgApi()).listDepartments({ limit: 100 })),
+      load(async () => (await getProjectsApi()).listProjects({ limit: 100, status: 'all' })),
+    ]);
+    const ar = locale === 'ar';
+    return (
+      <div className="hm-pg hm-exec" data-testid="home-executive">
+        <PageHead title={t('exec.title')} sub={t('exec.sub', { name })} />
+        {result.kind === 'ok' ? (
+          <>
+            <FilterBar
+              filters={filters}
+              today={result.data.today}
+              departments={
+                departments.kind === 'ok'
+                  ? departments.data.items.map((d) => ({ id: d.id, name: d.name }))
+                  : []
+              }
+              projects={
+                projects.kind === 'ok'
+                  ? projects.data.items.map((p) => ({
+                      id: p.id,
+                      label: `${p.code} · ${ar && p.titleAr ? p.titleAr : p.title}`,
+                    }))
+                  : []
+              }
+              generatedAt={result.data.generatedAt}
+              timeZone={result.data.timeZone}
+              locale={locale}
+            />
+            <ExecutiveDashboardView data={result.data} filters={filters} locale={locale} />
+          </>
+        ) : (
+          <p className="hint" role="status" data-testid="home-load-failed">
+            {t('loadFailed')}
+          </p>
+        )}
       </div>
+    );
+  }
 
-      {failed ? (
-        <p className="hint" role="status" data-testid="home-load-failed">
-          {t('loadFailed')}
-        </p>
-      ) : null}
+  const canTasks = can('task.read');
+  const canApprove = can('approval.decide');
+  const canTimer = can('timesheet.log');
+  const manager = session.role === 'owner' || session.role === 'manager';
 
-      {kpis.length > 0 ? (
-        <div className="mw-kpis" role="list" aria-label={t('kpi.label')}>
-          {kpis.map((k) => (
-            <div
-              key={k.id}
-              className={k.bad ? 'mw-kpi bad' : 'mw-kpi'}
-              role="listitem"
-              data-testid={`kpi-${k.id}`}
-            >
-              <span className="muted">{k.label}</span>
-              <b>{f.num(k.value)}</b>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="mw-home">
-        {canTasks ? (
-          <Card
-            title={t('tasks.title')}
-            sub={t('tasks.sub')}
-            actions={
-              <Link className="btn btn-sm" href="/me/tasks">
-                {t('tasks.all')}
-              </Link>
-            }
-          >
-            {tasks.length === 0 ? (
-              <EmptyState
-                icon="checkSquare"
-                title={t('tasks.emptyTitle')}
-                description={t('tasks.emptyText')}
-              />
-            ) : (
-              <>
-                <TaskRows
-                  items={tasks.slice(0, SHOWN_TASKS)}
-                  locale={locale}
-                  label={t('tasks.title')}
-                  compact
-                  text={{
-                    status: (s) => tt(`status.${s}`),
-                    priority: (p) => tt(`priority.${p}`),
-                    overdue: ts('overdue'),
-                    noDue: ts('noDue'),
-                    date: (d) => f.date(d),
-                  }}
-                />
-                {tasks.length > SHOWN_TASKS ? (
-                  <p className="hint" style={{ margin: '8px 14px' }}>
-                    {t('more', { count: f.num(tasks.length - SHOWN_TASKS) })}
-                  </p>
-                ) : null}
-              </>
-            )}
-          </Card>
-        ) : null}
-
-        {canApprove ? (
-          <Card
-            title={t('approvals.title')}
-            sub={t('approvals.sub')}
-            actions={
-              <Link className="btn btn-sm" href="/me/approvals">
-                {t('approvals.all')}
-              </Link>
-            }
-          >
-            {approvals.length === 0 ? (
-              <EmptyState
-                icon="inbox"
-                title={t('approvals.emptyTitle')}
-                description={t('approvals.emptyText')}
-              />
-            ) : (
-              <ul className="mw-list" data-testid="home-approvals">
-                {approvals.slice(0, SHOWN_APPROVALS).map((a) => (
-                  <li
-                    key={`${a.request.id}:${a.step.id}:${a.approverMembershipId}`}
-                    className="mw-row"
-                  >
-                    <div className="mw-main">
-                      <Link href={`/approvals/requests/${a.request.id}`}>{a.step.name}</Link>
-                      <span className="mw-sub muted">{a.request.resourceType}</span>
-                    </div>
-                    {a.step.overdue ? <Badge tone="red">{ts('overdue')}</Badge> : null}
-                    <span className="mw-due muted">
-                      {a.step.dueAt
-                        ? t('approvals.due', { when: f.date(a.step.dueAt) })
-                        : t('approvals.noDue')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        ) : null}
-      </div>
-      {!canTasks && !canApprove ? (
-        <Card>
-          <EmptyState title={t('tasks.emptyTitle')} description={t('tasks.emptyText')} />
-        </Card>
-      ) : null}
-    </div>
+  const [tasksResult, approvalsResult, timerResult, projectsResult, execResult] = await Promise.all(
+    [
+      canTasks
+        ? load<MyTasksPage>(async () =>
+            (await getMyWorkApi()).myTasks({ view: 'open', limit: 200 }),
+          )
+        : null,
+      canApprove ? load(async () => (await getApprovalsApi()).inbox({ limit: 50 })) : null,
+      canTimer && !manager ? load(async () => (await getTimeApi()).current()) : null,
+      manager && can('project.read')
+        ? load(async () => (await getProjectsApi()).listProjects({ limit: 100 }))
+        : null,
+      manager && can('report.read')
+        ? load(async () => (await getExecutiveApi()).get(parseFilters({})))
+        : null,
+    ],
   );
+
+  const data: HomeData = {
+    tasks: tasksResult?.kind === 'ok' ? tasksResult.data.items : [],
+    approvals: approvalsResult?.kind === 'ok' ? approvalsResult.data.items : [],
+    timer: timerResult?.kind === 'ok' ? timerResult.data.entry : null,
+    failed: [tasksResult, approvalsResult, timerResult, projectsResult].some(
+      (r) => r?.kind === 'error',
+    ),
+    canTasks,
+    canApprove,
+    canTimer,
+    name,
+  };
+
+  if (manager) {
+    return (
+      <ManagerHome
+        data={data}
+        projects={projectsResult?.kind === 'ok' ? projectsResult.data.items : []}
+        exec={execResult?.kind === 'ok' ? execResult.data : null}
+        canCreateProject={can('project.create')}
+      />
+    );
+  }
+  return <EmployeeHome data={data} />;
 }
