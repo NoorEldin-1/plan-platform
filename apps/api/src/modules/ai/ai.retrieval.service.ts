@@ -20,6 +20,12 @@ export interface RetrievalHit {
   score: number;
 }
 
+export interface RetrievalResult {
+  hits: RetrievalHit[];
+  /** Nearest sources the caller may not read: never sent to the model, only counted. */
+  excluded: number;
+}
+
 const CHUNK_CHARS = 1500;
 const MAX_CHUNKS = 8;
 /** Queued sources (re)embedded per query: bounded so a query never turns into a bulk job. */
@@ -245,7 +251,7 @@ export class AiRetrievalService {
    * Indexes what is queued (best effort: an unavailable model or an exhausted budget leaves the queue for later),
    * then searches. Only hits the caller may read are returned, best first, at most {@link MAX_HITS} sources.
    */
-  async search(actor: Actor, question: string, projectId?: string): Promise<RetrievalHit[]> {
+  async search(actor: Actor, question: string, projectId?: string): Promise<RetrievalResult> {
     const q = await this.gateway.embed({
       orgId: actor.organizationId,
       actorId: actor.userId,
@@ -262,12 +268,16 @@ export class AiRetrievalService {
     return this.tenant(actor, async (tx) => {
       const rows = await nearest(tx, actor.organizationId, vec, projectId);
       const hits: RetrievalHit[] = [];
+      let excluded = 0;
       const seen = new Set<string>();
       for (const r of rows) {
         const key = `${r.source_type}:${r.source_id}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (!(await this.mayRead(tx, actor, r.source_type, r.source_id))) continue;
+        if (!(await this.mayRead(tx, actor, r.source_type, r.source_id))) {
+          excluded += 1; // never sent to the model; only the count is shown to the person asking
+          continue;
+        }
         hits.push({
           sourceType: r.source_type,
           sourceId: r.source_id,
@@ -277,7 +287,7 @@ export class AiRetrievalService {
         });
         if (hits.length >= MAX_HITS) break;
       }
-      return hits;
+      return { hits, excluded };
     });
   }
 }

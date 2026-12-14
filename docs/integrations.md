@@ -154,6 +154,14 @@ configuration. It is behind the `ai` feature flag and the `ai.use` permission.
   or calls a model). The API embeds queued sources through the gateway when a knowledge question is asked (budget,
   redaction and audit apply), searches `embeddings` (pgvector, cosine) inside the organization, and re-checks every hit
   with the caller's current permissions before it reaches the model or the caller. Retrieved text is quoted as data.
+- **Screen.** `/ai` is a conversation (reference design): capability chips with the project, task, brand or notes each
+  one needs, answers with sources, an audit line (correlation id, model, redacted fields) and a count of matching
+  sources the person may not read (never sent to the model), and proposal cards with a "review and apply" dialog that
+  shows the exact action, the permission it needs and its effects. `GET /api/v1/ai/proposals` returns the caller's own
+  pending proposals so they survive a reload. When the gateway answers unavailable, over budget or policy denied, the
+  page shows the unavailable state and links to the normal screens. The navigation entry shows for people with
+  `ai.use` while the `ai` flag is on; people who manage the policy also see its summary beside the chat (it is edited in
+  `/admin/settings`).
 - **Report questions** go through the report service only; the model chooses a registered report type, never SQL.
 - **Backfill.** Turning `ai` on for an organization queues every existing task, project and non-archived document
   (worker `ai-index` handler on `tenant.feature_flags.updated`, through `plan_ai_enqueue_sources`, idempotent); the

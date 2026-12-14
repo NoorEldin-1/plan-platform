@@ -119,6 +119,13 @@ export class AiController {
     return this.assistant.knowledgeQuery(actor, body);
   }
 
+  /** The caller's own proposals that are still waiting for a decision. */
+  @Get('proposals')
+  @Header('Cache-Control', 'no-store')
+  listProposals(@CurrentActor() actor: Actor): Promise<ProposalDto[]> {
+    return this.proposals.listPending(actor);
+  }
+
   @Get('proposals/:id')
   @Header('Cache-Control', 'no-store')
   getProposal(

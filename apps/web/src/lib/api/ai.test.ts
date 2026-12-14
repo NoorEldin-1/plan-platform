@@ -45,6 +45,12 @@ describe('AI api client', () => {
     await expect(api.reject('nope')).rejects.toThrow('invalid id');
   });
 
+  it('lists the proposals still waiting for a decision', async () => {
+    const t = transport(200, [{ id: P }]);
+    expect(await createHttpAiApi(t).pending()).toEqual([{ id: P }]);
+    expect(t.request).toHaveBeenCalledWith('GET', '/ai/proposals');
+  });
+
   it('maps errors to OrgApiError with the API code', async () => {
     const api = createHttpAiApi(
       transport(503, { error: { code: 'AI_UNAVAILABLE', message: 'down' } }),

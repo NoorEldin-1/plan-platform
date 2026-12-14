@@ -57,8 +57,14 @@ export interface AssistResponseDto {
   report: ReportResult | null;
   /** Tool calls the model attempted outside the use-case's allowlist; they were NOT executed. */
   rejectedToolCalls: string[];
+  /** Matching sources the caller may not read (never sent to the model); only the count is returned. */
+  excluded: number;
   provider: string;
   model: string;
+  /** The audit correlation id of this request (the same id is on the gateway ledger and the proposal). */
+  correlationId: string | null;
+  /** How many values were masked before the prompt left the platform. */
+  redactions: number;
 }
 
 /**
@@ -92,7 +98,14 @@ export class AiAssistantService {
     context: ContextItem[],
     schema: z.ZodType<T>,
     opts: { permittedAction: 'read_only' | 'propose'; reportTypes?: string[] },
-  ): Promise<{ args: T; rejected: string[]; usageId: string; provider: string; model: string }> {
+  ): Promise<{
+    args: T;
+    rejected: string[];
+    usageId: string;
+    provider: string;
+    model: string;
+    redactions: number;
+  }> {
     const res = await this.gateway.complete({
       orgId: actor.organizationId,
       actorId: actor.userId,
@@ -118,12 +131,14 @@ export class AiAssistantService {
       usageId: res.usageId,
       provider: res.provider,
       model: res.model,
+      redactions: res.redactions,
     };
   }
 
   private static response(
+    actor: Actor,
     capability: Capability,
-    r: { rejected: string[]; provider: string; model: string },
+    r: { rejected: string[]; provider: string; model: string; redactions: number },
     over: Partial<AssistResponseDto>,
   ): AssistResponseDto {
     return {
@@ -133,8 +148,11 @@ export class AiAssistantService {
       citations: [],
       report: null,
       rejectedToolCalls: r.rejected,
+      excluded: 0,
       provider: r.provider,
       model: r.model,
+      correlationId: actor.correlationId ?? null,
+      redactions: r.redactions,
       ...over,
     };
   }
@@ -206,7 +224,7 @@ export class AiAssistantService {
       resourceVersions: [{ type: 'project', id: project.id, version: project.version }],
       usageId: r.usageId,
     });
-    return AiAssistantService.response('planning', r, {
+    return AiAssistantService.response(actor, 'planning', r, {
       answer: r.args.summary || null,
       proposal,
     });
@@ -242,7 +260,7 @@ export class AiAssistantService {
       resourceVersions: versions,
       usageId: r.usageId,
     });
-    return AiAssistantService.response('decomposition', r, { proposal });
+    return AiAssistantService.response(actor, 'decomposition', r, { proposal });
   }
 
   async risks(actor: Actor, body: RisksBody): Promise<AssistResponseDto> {
@@ -268,7 +286,7 @@ export class AiAssistantService {
       resourceVersions: [{ type: 'project', id: project.id, version: project.version }],
       usageId: r.usageId,
     });
-    return AiAssistantService.response('risks', r, { proposal });
+    return AiAssistantService.response(actor, 'risks', r, { proposal });
   }
 
   async contentDraft(actor: Actor, body: ContentDraftBody): Promise<AssistResponseDto> {
@@ -300,7 +318,7 @@ export class AiAssistantService {
       resourceVersions: [{ type: 'brand', id: brand.id, version: brand.version }],
       usageId: r.usageId,
     });
-    return AiAssistantService.response('content_draft', r, { proposal });
+    return AiAssistantService.response(actor, 'content_draft', r, { proposal });
   }
 
   // ---- answer use-cases (read only) --------------------------------------------------------------
@@ -324,7 +342,7 @@ export class AiAssistantService {
       { permittedAction: 'read_only' },
     );
     const items = r.args.actionItems.map((a) => `- ${a}`).join('\n');
-    return AiAssistantService.response('summary', r, {
+    return AiAssistantService.response(actor, 'summary', r, {
       answer: items ? `${r.args.summary}\n\n${items}` : r.args.summary,
     });
   }
@@ -357,7 +375,7 @@ export class AiAssistantService {
       TOOL_ARGS.workload,
       { permittedAction: 'read_only' },
     );
-    return AiAssistantService.response('workload', r, {
+    return AiAssistantService.response(actor, 'workload', r, {
       answer: r.args.suggestions.map((s) => `- ${s.text}`).join('\n'),
     });
   }
@@ -378,7 +396,7 @@ export class AiAssistantService {
       ...(body.to ? { to: body.to } : {}),
       ...(body.projectId ? { projectId: body.projectId } : {}),
     });
-    return AiAssistantService.response('report_query', r, {
+    return AiAssistantService.response(actor, 'report_query', r, {
       answer: `Report: ${r.args.type}`,
       report,
     });
@@ -387,7 +405,7 @@ export class AiAssistantService {
   async knowledgeQuery(actor: Actor, body: KnowledgeBody): Promise<AssistResponseDto> {
     if (!holdsAnywhere(actor.principal, 'ai.use')) throw forbidden();
     if (body.projectId) await this.projectFor(actor, body.projectId, [], false);
-    const hits = await this.retrieval.search(actor, body.question, body.projectId);
+    const { hits, excluded } = await this.retrieval.search(actor, body.question, body.projectId);
     const r = await this.ask(
       actor,
       'knowledge',
@@ -405,9 +423,10 @@ export class AiAssistantService {
         title: h.title,
         snippet: h.snippet.slice(0, 300),
       }));
-    return AiAssistantService.response('knowledge', r, {
+    return AiAssistantService.response(actor, 'knowledge', r, {
       answer: r.args.answer,
       citations: cited,
+      excluded,
     });
   }
 }

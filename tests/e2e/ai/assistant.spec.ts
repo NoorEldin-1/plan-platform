@@ -69,42 +69,74 @@ async function openAi(page: Page): Promise<void> {
   await ready(page);
 }
 
+const startsWith = (s: string): RegExp =>
+  new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+
 async function chooseDecomposition(page: Page, locale: Locale): Promise<void> {
   await page
-    .getByLabel(msg(locale, 'ai.fields.capability'))
-    .selectOption({ label: msg(locale, 'ai.capabilities.decomposition') });
-  await page.getByLabel(msg(locale, 'ai.fields.project'), { exact: true }).selectOption(projectId);
-  await expect(page.getByLabel(msg(locale, 'ai.fields.task'))).toHaveValue(taskId);
+    .getByRole('button', { name: msg(locale, 'ai.capabilities.decomposition'), exact: true })
+    .click();
+  await page.getByRole('combobox', { name: startsWith(msg(locale, 'ai.fields.project')) }).click();
+  await page.getByRole('option', { name: `${CODE} · AI launch ${MARK}`, exact: true }).click();
+  // The first task of the project is picked once the list has loaded.
+  await expect(
+    page.getByRole('combobox', { name: startsWith(msg(locale, 'ai.fields.task')) }),
+  ).toContainText(`Launch site ${MARK}`);
+}
+
+async function send(page: Page, locale: Locale, text: string): Promise<void> {
+  await page.getByLabel(msg(locale, 'ai.composer.label'), { exact: true }).fill(text);
+  await page.getByRole('button', { name: msg(locale, 'ai.composer.send'), exact: true }).click();
 }
 
 test('decomposition -> review -> approve creates the subtasks', async ({ browser }) => {
   const context = await signInContext(browser, OWNER, 'en', DESKTOP);
   const page = await context.newPage();
   try {
+    await page.goto('/dashboard');
+    await ready(page);
+    // The nav entry is real now (not "coming soon"): owner holds ai.use and the flag is on.
+    await expect(page.locator('nav.sidebar [data-nav="ai"]')).toBeVisible();
     await openAi(page);
     await expect(
       page.getByRole('heading', { level: 1, name: msg('en', 'ai.title') }),
     ).toBeVisible();
+    await expect(page.getByTestId('ai-state')).toHaveText(msg('en', 'ai.state.available'));
+    await expect(page.getByTestId('ai-settings')).toBeVisible();
     await chooseDecomposition(page, 'en');
-    await page.getByLabel(msg('en', 'ai.fields.prompt')).fill('Split the launch into steps');
-    await page.getByRole('button', { name: msg('en', 'ai.ask') }).click();
+    await send(page, 'en', 'Split the launch into steps');
 
     const card = page.getByTestId('ai-proposal');
     await expect(card).toBeVisible();
-    await expect(
-      card.getByRole('heading', { name: msg('en', 'ai.actions.tasks_create') }),
-    ).toBeVisible();
-    const items = card.locator('.ai-diff li');
-    const count = await items.count();
+    await expect(card).toContainText('tasks.create');
+    await expect(card).toContainText(msg('en', 'ai.status.pending'));
+    // Every answer carries its audit line (correlation id, model, redacted fields).
+    await expect(page.getByTestId('ai-audit').last()).toContainText(msg('en', 'ai.audit.label'));
+    const count = await card.locator('.ai-prop-items li').count();
     expect(count).toBeGreaterThan(0);
     // Nothing exists before the human approves.
     expect(psql(`SELECT count(*) FROM tasks WHERE parent_id = ${q(taskId)}`)).toBe('0');
     await settledAxe(page);
 
-    await card.getByRole('button', { name: msg('en', 'ai.approve') }).click();
-    await expect(card.getByTestId('ai-applied')).toBeVisible();
+    // A proposal waits for its decision across a reload.
+    await page.reload();
+    await ready(page);
+    const again = page.getByTestId('ai-proposal').last();
+    await expect(again).toBeVisible();
+    await expect(again).toContainText('tasks.create');
+    expect(psql(`SELECT count(*) FROM tasks WHERE parent_id = ${q(taskId)}`)).toBe('0');
+
+    await again.getByRole('button', { name: msg('en', 'ai.proposal.review') }).click();
+    const dialog = page.getByRole('dialog', { name: msg('en', 'ai.proposal.review') });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('task.create');
+    await settledAxe(page);
+    await dialog.getByRole('button', { name: msg('en', 'ai.proposal.applyExactly') }).click();
+    await expect(again.getByTestId('ai-applied')).toBeVisible();
     expect(psql(`SELECT count(*) FROM tasks WHERE parent_id = ${q(taskId)}`)).toBe(String(count));
-    await expect(card.getByRole('button', { name: msg('en', 'ai.approve') })).toHaveCount(0);
+    await expect(again.getByRole('button', { name: msg('en', 'ai.proposal.review') })).toHaveCount(
+      0,
+    );
   } finally {
     await context.close();
   }
@@ -117,11 +149,12 @@ test('AI unavailable: a banner, and the normal flows stay reachable', async ({ b
   try {
     await openAi(page);
     await chooseDecomposition(page, 'en');
-    await page.getByRole('button', { name: msg('en', 'ai.ask') }).click();
+    await send(page, 'en', 'Split the launch into steps');
     const banner = page.getByTestId('ai-unavailable');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText(msg('en', 'ai.unavailableTitle'));
-    await expect(page.getByTestId('ai-proposal')).toHaveCount(0);
+    await expect(page.getByTestId('ai-state')).toHaveText(msg('en', 'ai.state.unavailable'));
+    await expect(page.getByLabel(msg('en', 'ai.composer.label'), { exact: true })).toBeDisabled();
     await settledAxe(page);
     await banner.getByRole('link', { name: msg('en', 'ai.continueWithoutAi') }).click();
     await expect(page).toHaveURL(/\/projects$/);
@@ -144,7 +177,9 @@ test('a role without ai.use gets the no-access state and no nav entry', async ({
     await expect(
       page.getByRole('heading', { name: msg('en', 'states.noAccessTitle') }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: msg('en', 'ai.ask') })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: msg('en', 'ai.composer.send'), exact: true }),
+    ).toHaveCount(0);
     await settledAxe(page);
   } finally {
     await context.close();
@@ -162,14 +197,16 @@ for (const [locale, viewport, label] of [
     try {
       await openAi(page);
       if (locale === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expectNoOverflow(page);
+      await settledAxe(page);
       await chooseDecomposition(page, locale);
-      await page.getByRole('button', { name: msg(locale, 'ai.ask') }).click();
-      const card = page.getByTestId('ai-proposal');
+      await send(page, locale, 'Split the launch into steps');
+      const card = page.getByTestId('ai-proposal').last();
       await expect(card).toBeVisible();
       await expectNoOverflow(page);
       await settledAxe(page);
-      // Leave it unapplied: reject it so the task keeps only the subtasks of the approval test.
-      await card.getByRole('button', { name: msg(locale, 'ai.reject') }).click();
+      // Leave it unapplied: dismiss it so the task keeps only the subtasks of the approval test.
+      await card.getByRole('button', { name: msg(locale, 'ai.proposal.dismiss') }).click();
       await expect(card.getByText(msg(locale, 'ai.rejected'))).toBeVisible();
     } finally {
       await context.close();

@@ -1113,6 +1113,39 @@
         }
       }
     },
+    "/ai/proposals": {
+      "get": {
+        "operationId": "get_ai_proposals",
+        "summary": "listProposals",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai/ai.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/ai/usage": {
       "get": {
         "operationId": "get_ai_usage",

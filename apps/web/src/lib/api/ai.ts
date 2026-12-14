@@ -55,8 +55,14 @@ export interface AiAnswer {
   citations: AiCitation[];
   report: AiReport | null;
   rejectedToolCalls: string[];
+  /** Matching sources the person may not read: never sent to the model, only counted. */
+  excluded: number;
   provider: string;
   model: string;
+  /** Audit correlation id of the request. */
+  correlationId: string | null;
+  /** Values masked before the prompt left the platform. */
+  redactions: number;
 }
 
 /** Body of one use-case request (the API validates it again). */
@@ -78,6 +84,8 @@ export interface AiApi {
   ask(input: AiAskInput): Promise<AiAnswer>;
   apply(proposal: Pick<AiProposal, 'id' | 'payload' | 'payloadHash'>): Promise<AiProposal>;
   reject(id: string): Promise<AiProposal>;
+  /** The person's own proposals that still wait for a decision (they survive a reload). */
+  pending(): Promise<AiProposal[]>;
   projects(): Promise<PickOption[]>;
   tasks(projectId: string): Promise<PickOption[]>;
   brands(): Promise<PickOption[]>;
@@ -141,6 +149,7 @@ export function createHttpAiApi(transport: OrgTransport): AiApi {
         payload: p.payload,
       }),
     reject: async (pid) => call('POST', `/ai/proposals/${id(pid)}/reject`, {}),
+    pending: async () => call('GET', '/ai/proposals'),
     projects: async () => {
       const page = await call<{ items: { id: string; code: string; title: string }[] }>(
         'GET',
@@ -164,6 +173,13 @@ export function createHttpAiApi(transport: OrgTransport): AiApi {
     },
   };
 }
+
+/** The permission the person needs to apply a proposal (the API checks it again; this only explains a disabled button). */
+export const PROPOSAL_PERMISSION: Record<AiProposal['action'], string> = {
+  'tasks.create': 'task.create',
+  'risks.create': 'project.update',
+  'content.create_draft': 'social.create_content',
+};
 
 /** Error codes that mean "the assistant is unavailable right now" (normal work keeps going). */
 export const AI_UNAVAILABLE_CODES: readonly string[] = [

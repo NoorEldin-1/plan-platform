@@ -24,6 +24,8 @@ import type { Capability, ProposalAction } from './ai.tools.js';
 export const PROPOSAL_TTL_MS = 30 * 60 * 1000;
 /** How long after expiry an `applying` proposal is considered interrupted. */
 export const STUCK_GRACE_MS = 5 * 60 * 1000;
+/** Most pending proposals the list returns (each lives 30 minutes, so this is a generous bound). */
+const PENDING_LIST_LIMIT = 20;
 
 const uuid = z.guid().transform((s) => s.toLowerCase());
 const item = z.strictObject({
@@ -224,6 +226,24 @@ export class AiProposalsService {
         },
       });
       return toDto(row, now);
+    });
+  }
+
+  /** The caller's own proposals still waiting for a decision (newest first), so a reload does not lose them. */
+  listPending(actor: Actor): Promise<ProposalDto[]> {
+    return this.tenant(actor, async (tx) => {
+      const now = new Date();
+      const rows = await tx.aiProposal.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          actorUserId: actor.userId,
+          status: 'pending',
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: PENDING_LIST_LIMIT,
+      });
+      return rows.map((row) => toDto(row, now));
     });
   }
 

@@ -163,6 +163,7 @@ const ROUTES: [string, string, Record<string, unknown>][] = [
   ['POST', 'ai/assist/workload', { projectId: uuid0 }],
   ['POST', 'ai/assist/report-query', { question: 'x' }],
   ['POST', 'ai/assist/knowledge', { question: 'x' }],
+  ['GET', 'ai/proposals', {}],
   ['GET', `ai/proposals/${uuid0}`, {}],
   ['POST', `ai/proposals/${uuid0}/apply`, { payloadHash: 'a'.repeat(64), payload: {} }],
   ['POST', `ai/proposals/${uuid0}/reject`, {}],
@@ -286,6 +287,10 @@ describe('proposals', () => {
     const proposal = res.proposal!;
     expect(res.capability).toBe('decomposition');
     expect(res.rejectedToolCalls).toEqual([]);
+    // What the audit line of the screen shows: nothing was excluded, redaction is counted, the correlation id is set.
+    expect(res.excluded).toBe(0);
+    expect(res.redactions).toBeGreaterThanOrEqual(0);
+    expect(res.correlationId).toEqual(expect.any(String));
     expect(proposal).toMatchObject({
       capability: 'decomposition',
       action: 'tasks.create',
@@ -418,6 +423,33 @@ describe('proposals', () => {
       await expectErr(await api.post(`ai/proposals/${p.id}/reject`, {}), 404, 'NOT_FOUND');
     }
     expect((await pm().get<ProposalDto>(`ai/proposals/${p.id}`)).body.status).toBe('pending');
+  });
+
+  it('lists only the caller’s own pending proposals; decided and expired ones drop out', async () => {
+    const { res: mine } = await decompose();
+    const { res: rejected } = await decompose();
+    const { res: expired } = await decompose();
+    await pm().post(`ai/proposals/${rejected.proposal!.id}/reject`, {});
+    await sys(
+      A(),
+      (tx) =>
+        tx.$executeRaw`UPDATE "ai_proposals" SET "created_at" = now() - interval '2 hours',
+                         "expires_at" = now() - interval '1 hour' WHERE "id" = ${expired.proposal!.id}::uuid`,
+    );
+    const list = await pm().get<ProposalDto[]>('ai/proposals');
+    expect(list.status, list.text).toBe(200);
+    expect(list.headers.get('cache-control')).toBe('no-store');
+    const ids = list.body.map((p) => p.id);
+    expect(ids).toContain(mine.proposal!.id);
+    expect(ids).not.toContain(rejected.proposal!.id);
+    expect(ids).not.toContain(expired.proposal!.id);
+    expect(list.body.every((p) => p.status === 'pending')).toBe(true);
+    // A proposal is private to the person who asked: nobody else sees it in their list.
+    for (const role of ['owner', 'team_lead', 'employee']) {
+      const other = await as(role).get<ProposalDto[]>('ai/proposals');
+      expect(other.status, other.text).toBe(200);
+      expect(other.body.map((p) => p.id)).not.toContain(mine.proposal!.id);
+    }
   });
 
   it('rejecting closes the proposal without executing anything', async () => {
@@ -822,6 +854,8 @@ describe('knowledge retrieval', () => {
     expect(ids).not.toContain(f.hTask.id);
     expect(ids).not.toContain(f.hidden.id);
     expect(ids).not.toContain(f.doc.id);
+    // The unreadable nearest sources are only counted (never sent, never named).
+    expect(res.body.excluded).toBeGreaterThanOrEqual(1);
     const sent = model.received[0]!.map((m) => m.content).join('\n');
     expect(sent).not.toContain('Globex');
     expect(sent).not.toContain('Salary bands');
