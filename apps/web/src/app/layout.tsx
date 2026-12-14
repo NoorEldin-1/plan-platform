@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Sans_Arabic, Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -9,23 +9,43 @@ import { getOptionalSession } from '../lib/session';
 import { getServerPrefs } from '../lib/server-prefs';
 import './globals.css';
 
-// Design reference fonts, self-hosted by next/font and wired to the --font / --mono tokens
-// (tokens.css reads --font-inter, --font-plex-arabic and --font-jetbrains-mono).
-const inter = Inter({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600', '700'],
+// Design reference fonts, self-hosted (vendored woff2 in ./fonts, all SIL OFL 1.1) so builds never need the network,
+// and wired to the --font / --mono tokens (tokens.css reads --font-inter, --font-plex-arabic, --font-jetbrains-mono).
+const inter = localFont({
+  src: [{ path: './fonts/inter-latin-wght-normal.woff2', weight: '100 900', style: 'normal' }],
   variable: '--font-inter',
   display: 'swap',
 });
-const plexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
+const plexArabic = localFont({
+  src: [
+    {
+      path: './fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: './fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: './fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    {
+      path: './fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+  ],
   variable: '--font-plex-arabic',
   display: 'swap',
 });
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const jetbrainsMono = localFont({
+  src: [
+    { path: './fonts/jetbrains-mono-latin-wght-normal.woff2', weight: '100 800', style: 'normal' },
+  ],
   variable: '--font-jetbrains-mono',
   display: 'swap',
 });
