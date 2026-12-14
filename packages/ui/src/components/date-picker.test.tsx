@@ -1,3 +1,4 @@
+import React from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setup } from '../test/utils';
@@ -107,15 +108,219 @@ describe('DatePicker', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('changes month with the arrows and the month/year selects', async () => {
+  it('changes month with the arrows and the month/year Selects', async () => {
     const { user } = setup(<DatePicker aria-label="d" value="2026-12-14" />);
     await user.click(screen.getByRole('button', { name: /d/ }));
     await user.click(screen.getByRole('button', { name: 'Next month' }));
     expect(screen.getByRole('grid', { name: /January 2027/ })).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Month' }), '5');
+    await user.click(screen.getByRole('combobox', { name: 'Month' }));
+    await user.click(screen.getByRole('option', { name: 'June' }));
     expect(screen.getByRole('grid', { name: /June 2027/ })).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Year' }), '2028');
+    // Picking in the Select's own popover does not count as an outside press: the calendar stays open.
+    expect(screen.getByRole('dialog', { name: 'Choose date' })).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Year' }));
+    await user.click(screen.getByRole('option', { name: '2028' }));
     expect(screen.getByRole('grid', { name: /June 2028/ })).toBeInTheDocument();
+  });
+
+  it('has no native select inside the panel and limits the years and months to min/max', async () => {
+    const { user } = setup(
+      <DatePicker aria-label="d" value="2026-12-14" min="2026-10-05" max="2027-02-10" />,
+    );
+    await user.click(screen.getByRole('button', { name: /d/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Choose date' });
+    expect(dialog.querySelector('select')).toBeNull();
+    await user.click(within(dialog).getByRole('combobox', { name: 'Year' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['2026', '2027']);
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Month' }));
+    expect(screen.getByRole('option', { name: 'September' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('option', { name: 'October' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  describe('keyboard reachability', () => {
+    const open = async (props: Partial<React.ComponentProps<typeof DatePicker>> = {}) => {
+      const r = setup(<DatePicker aria-label="Due" value="2026-12-14" {...props} />);
+      await r.user.click(screen.getByRole('button', { name: /Due/ }));
+      return r;
+    };
+
+    it('Tab walks Previous, Month, Year, Next, the day grid, Today and Clear without closing', async () => {
+      const { user } = await open();
+      const dialog = screen.getByRole('dialog', { name: 'Choose date' });
+      expect(screen.getByRole('gridcell', { name: /December 14, 2026/ })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Today' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
+      // The trap wraps to the first control instead of leaving the panel.
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Previous month' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('combobox', { name: 'Year' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Next month' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('gridcell', { name: /December 14, 2026/ })).toHaveFocus();
+      expect(dialog).toBeInTheDocument();
+    });
+
+    it('Shift+Tab goes backwards and wraps to the last control', async () => {
+      const { user } = await open();
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Next month' })).toHaveFocus();
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Previous month' })).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
+    });
+
+    it('Clear and Today are reachable and operable from the keyboard', async () => {
+      const onChange = vi.fn();
+      const { user } = await open({ onChange });
+      await user.tab();
+      await user.tab();
+      await user.keyboard('{Enter}');
+      expect(onChange).toHaveBeenCalledWith('');
+      expect(screen.queryByRole('dialog', { name: 'Choose date' })).toBeNull();
+      expect(screen.getByRole('button', { name: /Due/ })).toHaveFocus();
+    });
+
+    it('the month and year Selects open with the keyboard and keep focus in the panel', async () => {
+      const { user } = await open();
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveFocus();
+      await user.keyboard('{ArrowDown}{ArrowUp}{ArrowUp}{Enter}');
+      expect(screen.getByRole('grid', { name: /October 2026/ })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Choose date' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveFocus();
+    });
+
+    it('Next month is reachable and moves the month from the keyboard', async () => {
+      const { user } = await open();
+      await user.tab({ shift: true });
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('grid', { name: /January 2027/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next month' })).toHaveFocus();
+    });
+
+    it('Tab inside a Modal stays in the calendar instead of jumping to the dialog', async () => {
+      const { user } = setup(
+        <Modal open onClose={() => {}} title="Edit">
+          <Field label="Due date">
+            <DatePicker defaultValue="2026-12-14" />
+          </Field>
+        </Modal>,
+      );
+      await user.click(screen.getByRole('button', { name: /Due date/ }));
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Today' })).toHaveFocus();
+    });
+  });
+
+  describe('disabled days', () => {
+    it('arrow keys never land on a disabled day, they stop at the range edge', async () => {
+      const { user } = setup(
+        <DatePicker aria-label="d" value="2026-12-12" min="2026-12-10" max="2026-12-20" />,
+      );
+      await user.click(screen.getByRole('button', { name: /d/ }));
+      await user.keyboard('{ArrowLeft}{ArrowLeft}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-10');
+      await user.keyboard('{ArrowLeft}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-10');
+      await user.keyboard('{ArrowUp}{PageUp}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-10');
+      await user.keyboard('{End}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-12');
+      await user.keyboard('{PageDown}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-20');
+      await user.keyboard('{ArrowRight}{ArrowDown}');
+      expect(document.activeElement).toHaveAttribute('data-d', '2026-12-20');
+    });
+
+    it('a value outside the range still gives the grid a tab stop on the nearest allowed day', async () => {
+      const { user } = setup(
+        <DatePicker aria-label="d" value="2026-12-30" min="2026-12-10" max="2026-12-20" />,
+      );
+      await user.click(screen.getByRole('button', { name: /d/ }));
+      const stop = document.querySelector<HTMLElement>('.x-day[tabindex="0"]');
+      expect(stop?.dataset.d).toBe('2026-12-20');
+      expect(stop).toHaveFocus();
+      expect(stop).toBeEnabled();
+    });
+
+    it('Previous and Next month stop at the range without losing focus', async () => {
+      const { user } = setup(
+        <DatePicker aria-label="d" value="2026-12-14" min="2026-12-01" max="2026-12-31" />,
+      );
+      await user.click(screen.getByRole('button', { name: /d/ }));
+      const prev = screen.getByRole('button', { name: 'Previous month' });
+      prev.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('grid', { name: /December 2026/ })).toBeInTheDocument();
+      expect(prev).toHaveFocus();
+      expect(prev).toHaveAttribute('aria-disabled', 'true');
+    });
+  });
+
+  describe('forms', () => {
+    const Form = ({ onSubmit }: { onSubmit: (data: FormData) => void }) => (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(new FormData(e.currentTarget));
+        }}
+      >
+        <DatePicker name="due" aria-label="Due" required />
+        <button type="submit">Save</button>
+      </form>
+    );
+
+    it('required blocks submit while empty and posts the picked value afterwards', async () => {
+      const onSubmit = vi.fn();
+      const { user } = setup(<Form onSubmit={onSubmit} />);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: /Due/ }));
+      await user.click(document.querySelector<HTMLElement>('.x-day.today')!);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(String(onSubmit.mock.calls[0]![0].get('due'))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('required works without a name too (controlled fields that submit through state)', async () => {
+      const onSubmit = vi.fn();
+      const Controlled = () => {
+        const [v, setV] = React.useState('');
+        return (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit(v);
+            }}
+          >
+            <DatePicker aria-label="Due" required value={v} onChange={setV} />
+            <button type="submit">Save</button>
+          </form>
+        );
+      };
+      const { user } = setup(<Controlled />);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: /Due/ }));
+      await user.click(document.querySelector<HTMLElement>('.x-day.today')!);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    });
   });
 
   it('is labelled by its Field, posts a hidden value, and Escape does not close a parent dialog', async () => {

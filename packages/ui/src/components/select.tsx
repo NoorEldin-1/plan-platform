@@ -248,9 +248,7 @@ export function Select({
           <Icon name="chevDown" size={16} />
         </span>
       </button>
-      {name ? (
-        <FormValue name={name} value={current} required={required ?? field?.required} />
-      ) : null}
+      <FormValue name={name} value={current} required={required ?? field?.required} />
       {open ? (
         <Portal>
           <div

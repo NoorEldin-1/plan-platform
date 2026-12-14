@@ -8,11 +8,12 @@ export function FormValue({
   value,
   required,
 }: {
-  name: string;
+  name?: string;
   value: string;
   required?: boolean;
 }) {
-  if (!required) return <input type="hidden" name={name} value={value} />;
+  // Without a name there is nothing to post; a required control still needs the validation input.
+  if (!required) return name ? <input type="hidden" name={name} value={value} /> : null;
   return (
     <input
       type="text"

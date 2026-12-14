@@ -49,6 +49,8 @@ export function useOverlayBehavior(
         return;
       }
       if (e.key !== 'Tab') return;
+      // A popover (date picker, listbox) renders outside the dialog and traps Tab itself.
+      if (e.target instanceof Element && e.target.closest('.x-panel')) return;
       const items = focusableIn(root);
       if (!items.length) {
         e.preventDefault();

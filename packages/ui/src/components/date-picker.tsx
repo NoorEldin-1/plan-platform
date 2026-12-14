@@ -23,12 +23,14 @@ import {
   toDate,
   validISO,
 } from '../lib/date';
+import { focusableIn } from '../lib/focus';
 import { useFloatingPosition, useOutsidePress } from '../lib/floating';
 import { Icon } from '../lib/icon';
 import { Portal } from '../lib/portal';
 import { useControllable } from '../lib/use-controllable';
 import { useFieldControl } from './field';
 import { FormValue } from './form-value';
+import { Select } from './select';
 
 export interface PickerLabels {
   pickDate: string;
@@ -91,7 +93,9 @@ export function Calendar({
   labels,
   autoFocus,
 }: CalendarProps) {
-  const initial = validISO(value) ? value : todayISO();
+  // Disabled (out of range) days are never a focus target: every move is clamped into [min, max].
+  const clamp = (d: string) => (min && d < min ? min : max && d > max ? max : d);
+  const initial = clamp(validISO(value) ? value : todayISO());
   const [view, setView] = useState(initial);
   const [focus, setFocus] = useState(initial);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -113,7 +117,8 @@ export function Calendar({
     gridRef.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus();
   });
 
-  const goto = (d: string) => {
+  const goto = (raw: string) => {
+    const d = clamp(raw);
     moveFocus.current = true;
     setFocus(d);
     const p = parseISO(d);
@@ -162,21 +167,30 @@ export function Calendar({
     goto(t);
   };
 
-  const monthNames = Array.from({ length: 12 }, (_, i) =>
-    formatDate(isoOf(2026, i, 1), locale, { month: 'long' }),
-  );
-  const years: number[] = [];
-  for (let y = Math.min(vp.y, 2015); y <= Math.max(vp.y, 2040); y++) years.push(y);
+  const monthEnd = (y: number, m: number) => addDays(addMonths(isoOf(y, m, 1), 1), -1);
+  const monthOptions = Array.from({ length: 12 }, (_, i) => ({
+    value: String(i),
+    label: formatDate(isoOf(2026, i, 1), locale, { month: 'long' }),
+    disabled: Boolean((min && monthEnd(vp.y, i) < min) || (max && isoOf(vp.y, i, 1) > max)),
+  }));
+  const yearFrom = min ? parseISO(min).y : Math.min(vp.y, 2015);
+  const yearTo = max ? parseISO(max).y : Math.max(vp.y, 2040);
+  const yearOptions: { value: string; label: string }[] = [];
+  for (let y = Math.min(yearFrom, vp.y); y <= Math.max(yearTo, vp.y); y++)
+    yearOptions.push({ value: String(y), label: nf.format(y) });
+  const showMonth = (d: string) => {
+    const next = clamp(d);
+    setView(next);
+    setFocus(next);
+  };
+  // aria-disabled (not disabled) at the ends: focus must not fall off the button the user just pressed.
+  const atStart = Boolean(min && isoOf(vp.y, vp.m, 1) <= min);
+  const atEnd = Boolean(max && monthEnd(vp.y, vp.m) >= max);
   const step = (n: number) => {
-    const next = addMonths(view, n);
-    setView(next);
-    setFocus(next);
+    if ((n < 0 && atStart) || (n > 0 && atEnd)) return;
+    showMonth(addMonths(isoOf(vp.y, vp.m, 1), n));
   };
-  const setMonthYear = (y: number, m: number) => {
-    const next = addMonths(isoOf(y, m, 1), 0);
-    setView(next);
-    setFocus(next);
-  };
+  const setMonthYear = (y: number, m: number) => showMonth(isoOf(y, m, 1));
 
   return (
     <div className="x-cal">
@@ -185,38 +199,32 @@ export function Calendar({
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
           aria-label={labels.previousMonth}
+          aria-disabled={atStart || undefined}
           onClick={() => step(-1)}
         >
           <Icon name="chevLeft" size={16} flip />
         </button>
-        <select
+        <Select
           className="x-mini"
           aria-label={labels.month}
-          value={vp.m}
-          onChange={(e) => setMonthYear(vp.y, Number(e.target.value))}
-        >
-          {monthNames.map((n, i) => (
-            <option key={i} value={i}>
-              {n}
-            </option>
-          ))}
-        </select>
-        <select
+          testId="x-cal-month"
+          value={String(vp.m)}
+          options={monthOptions}
+          onChange={(v) => setMonthYear(vp.y, Number(v))}
+        />
+        <Select
           className="x-mini"
           aria-label={labels.year}
-          value={vp.y}
-          onChange={(e) => setMonthYear(Number(e.target.value), vp.m)}
-        >
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {nf.format(y)}
-            </option>
-          ))}
-        </select>
+          testId="x-cal-year"
+          value={String(vp.y)}
+          options={yearOptions}
+          onChange={(v) => setMonthYear(Number(v), vp.m)}
+        />
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
           aria-label={labels.nextMonth}
+          aria-disabled={atEnd || undefined}
           onClick={() => step(1)}
         >
           <Icon name="chevRight" size={16} flip />
@@ -347,7 +355,10 @@ export function DatePicker({
   const shown = validISO(current) ? current : '';
 
   const close = useCallback(() => setOpen(false), []);
-  useOutsidePress([anchorRef, panelRef], open, close);
+  // The month and year Selects open their own listbox panel (a sibling portal): a press there is not "outside".
+  useOutsidePress([anchorRef, panelRef], open, close, (t) =>
+    Boolean((t as Element).closest?.('.x-panel')),
+  );
 
   const choose = (d: string) => {
     setCurrent(d);
@@ -363,9 +374,19 @@ export function DatePicker({
       setOpen(false);
       triggerRef.current?.focus();
     } else if (e.key === 'Tab') {
+      // Focus trap: Tab and Shift+Tab cycle through every control in the panel (prev, month, year, next, the day
+      // grid's single tab stop, Today, Clear) and never leave it; Escape or a pick closes it.
+      const items = focusableIn(e.currentTarget).filter((el) => el.tabIndex >= 0);
+      if (!items.length) {
+        e.preventDefault();
+        return;
+      }
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey
+        ? items[at <= 0 ? items.length - 1 : at - 1]
+        : items[at < 0 || at === items.length - 1 ? 0 : at + 1];
       e.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
+      next?.focus();
     }
   };
 
@@ -418,7 +439,7 @@ export function DatePicker({
           {aria['aria-label']}
         </span>
       ) : null}
-      {name ? <FormValue name={name} value={shown} required={required ?? field?.required} /> : null}
+      <FormValue name={name} value={shown} required={required ?? field?.required} />
       {open ? (
         <Portal>
           <div
@@ -672,9 +693,7 @@ export function TimeField({
           {labels.badTime}
         </div>
       ) : null}
-      {name ? (
-        <FormValue name={name} value={current} required={required ?? field?.required} />
-      ) : null}
+      <FormValue name={name} value={current} required={required ?? field?.required} />
       {open ? (
         <Portal>
           <div
@@ -814,13 +833,11 @@ export function DateTimePicker({
         testId={testId ? `${testId}-time` : undefined}
         aria-label={labels.time}
       />
-      {name ? (
-        <FormValue
-          name={name}
-          value={date && time ? `${date}T${time}` : ''}
-          required={required ?? field?.required}
-        />
-      ) : null}
+      <FormValue
+        name={name}
+        value={date && time ? `${date}T${time}` : ''}
+        required={required ?? field?.required}
+      />
     </div>
   );
 }

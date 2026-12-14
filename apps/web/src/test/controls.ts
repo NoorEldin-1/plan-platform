@@ -19,16 +19,13 @@ export async function pickLabel(trigger: HTMLElement, label: string | RegExp): P
   await userEvent.click(within(listbox).getByRole('option', { name: label }));
 }
 
-/** Opens a DatePicker and picks `YYYY-MM-DD` through the month and year selects. */
+/** Opens a DatePicker and picks `YYYY-MM-DD` through the month and year Selects. */
 export async function pickDate(trigger: HTMLElement, iso: string): Promise<void> {
   const [y, m] = iso.split('-').map(Number) as [number, number];
   await userEvent.click(trigger);
   const dialog = await screen.findByRole('dialog', { name: /choose date/i });
-  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Year' }), String(y));
-  await userEvent.selectOptions(
-    within(dialog).getByRole('combobox', { name: 'Month' }),
-    String(m - 1),
-  );
+  await pickValue(within(dialog).getByRole('combobox', { name: 'Year' }), String(y));
+  await pickValue(within(dialog).getByRole('combobox', { name: 'Month' }), String(m - 1));
   const day = dialog.querySelector<HTMLElement>(`[data-d="${iso}"]`);
   if (!day) throw new Error(`No calendar cell for ${iso}`);
   await userEvent.click(day);

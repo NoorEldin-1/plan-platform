@@ -25,19 +25,21 @@ export async function expectChosen(trigger: Locator, value: string): Promise<voi
   await expect(trigger).toHaveAttribute('data-value', value);
 }
 
-/** Opens a DatePicker and picks `YYYY-MM-DD` through the year / month selects and the day cell. */
+/** Opens a DatePicker and picks `YYYY-MM-DD` through the year / month Selects and the day cell. */
 export async function pickDate(trigger: Locator, iso: string): Promise<void> {
   const [y, m] = iso.split('-').map(Number) as [number, number];
   await trigger.click();
-  // Locale independent: the calendar panel, its month select (first) and year select (second).
+  // Locale independent: the calendar panel and its month / year Selects (by test id).
   const dialog = trigger.page().locator('.x-panel[role="dialog"]');
   await expect(dialog).toBeVisible();
-  const [month, year] = [
-    dialog.locator('select.x-mini').nth(0),
-    dialog.locator('select.x-mini').nth(1),
-  ];
-  await year.selectOption(String(y));
-  await month.selectOption(String(m - 1));
+  const page = trigger.page();
+  for (const [testId, value] of [
+    ['x-cal-year', String(y)],
+    ['x-cal-month', String(m - 1)],
+  ] as const) {
+    await dialog.getByTestId(testId).click();
+    await page.locator(`.x-list [role="option"][data-value="${value}"]`).click();
+  }
   await dialog.locator(`[data-d="${iso}"]`).click();
   await expect(dialog).toBeHidden();
 }
