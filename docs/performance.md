@@ -145,19 +145,27 @@ The hot read paths load related rows in batches, not one query per row:
 
 ## Results
 
-Early run (GitHub-hosted runner, full scale, arrival-rate load of about 43 requests/s, 5 minutes). It covers the
-modules on main before the W2 merges and is repeated in the completion pass.
+Completion run after the W2 merges (GitHub-hosted runner, full dataset, 5 minutes, commit 88bca5e, 14,664 requests at
+48.5 requests/s, 1 dropped iteration). Raw output: the `perf-results-indexed` artifact of `perf.yml`.
 
-| Measure          | With indexes | Without (baseline) | Target   |
-| ---------------- | ------------ | ------------------ | -------- |
-| API reads p95    | 93 ms        | 611 ms             | < 300 ms |
-| API writes p95   | 155 ms       | 625 ms             | < 600 ms |
-| Queue age p95    | 0.9 s        | 1.0 s              | < 30 s   |
-| Failed requests  | 0.00%        | 0.00%              | < 1%     |
-| Executive dashboard p95 | 1.17 s | 4.34 s            | (read)   |
+| Measure                  | p95      | Target   | Result |
+| ------------------------ | -------- | -------- | ------ |
+| API reads                | 256.5 ms | < 300 ms | pass   |
+| API writes               | 225.5 ms | < 600 ms | pass   |
+| Queue age (worst series) | 0.9 s    | < 30 s   | pass   |
+| Failed requests          | 0.00%    | < 1%     | pass   |
 
-The executive dashboard is the slowest endpoint; it is inside the aggregate read target but still above 300 ms on its
-own. It aggregates over every project in the organisation and is the first candidate for caching or a summary table.
+Slowest endpoints (p95): executive dashboard 1.45 s, global search 419 ms, report run 378 ms. Every other endpoint is
+below 240 ms; the wave 2 screens (my projects, daily report, blockers, project health) are below 190 ms.
+
+- **Executive dashboard:** inside the aggregate target, still the slowest single endpoint. The 30-second cache helps a
+  repeated view; in this run every iteration uses another owner identity, so most calls miss it. A summary table is
+  the next step if real usage shows the same pattern.
+- **Global search:** it runs its groups one after another, each under the caller's permissions. Searching the
+  groups in parallel or through the search index (Meilisearch) is the next step if needed.
+
+The early run (before the W2 merges) gave reads 93 ms / writes 155 ms with indexes and 611 ms / 625 ms without them;
+the index migration is what keeps reads inside the target on this dataset.
 
 ## Status
 
@@ -165,5 +173,4 @@ own. It aggregates over every project in the organisation and is the first candi
 - Executive dashboard: computed results are cached per organization and visible scope for at most 30 s
   (`apps/api/src/modules/dashboards/dashboards.cache.ts`). Authorization is recomputed on every request and is part
   of the key; the organization's latest audit row is the version, so any audited write invalidates the entry.
-- Completion pass after the W2 merges: extend the seed and scenarios to AI, search, support access, automation and
-  admin screens, re-run EXPLAIN and finalise this page.
+- Completion pass done: wave 2 scenario added and the full run repeated (results above).
