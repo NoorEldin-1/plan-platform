@@ -47,7 +47,14 @@ describe('401 / 400 / 404', () => {
 
   it('rejects malformed ids (400) and bad bodies (422), 404 for an unknown project', async () => {
     const o = as('owner');
-    await expectErr(await o.post('projects/nope/tasks/bulk', {}), 400, 'INVALID_ID');
+    await expectErr(
+      await o.post('projects/nope/tasks/bulk', {
+        items: [{ id: uuid0, expectedVersion: 1 }],
+        changes: { priority: 'low' },
+      }),
+      400,
+      'INVALID_ID',
+    );
     const bad = [
       {},
       { items: [], changes: { priority: 'low' } },
