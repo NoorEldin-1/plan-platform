@@ -12,6 +12,7 @@ import type { Backlog, PlanningTask, SprintDetail } from '../../lib/api/planning
 import type { TaskPriority } from '../../lib/api/tasks';
 import { useFormat } from '../../lib/use-format';
 import { PRIORITY_TONE } from '../tasks/labels';
+import { NewTaskButton } from '../tasks/new-task-modal';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
 
@@ -25,8 +26,11 @@ export function BacklogView({
   projectId,
   backlog,
   sprints,
+  canCreate = false,
 }: {
   projectId: string;
+  /** The caller holds `task.create` and the project is not archived. */
+  canCreate?: boolean;
   backlog: Backlog;
   sprints: SprintDetail[];
 }) {
@@ -161,6 +165,7 @@ export function BacklogView({
           </p>
         </div>
         <div className="row wrap">
+          {canCreate ? <NewTaskButton projectId={projectId} defaultStatus="backlog" /> : null}
           <Link href={`/projects/${encodeURIComponent(projectId)}/sprints`} className="btn">
             <Icon name="layers" size={15} />
             {t('nav.sprints')}
@@ -285,6 +290,15 @@ export function BacklogView({
               icon="check"
               title={t('backlog.emptyTitle')}
               description={t('backlog.emptyText')}
+              action={
+                canCreate ? (
+                  <NewTaskButton
+                    projectId={projectId}
+                    defaultStatus="backlog"
+                    label={t('backlog.addTask')}
+                  />
+                ) : undefined
+              }
             />
           )}
           <div className="pl-sr" role="status" aria-live="polite" data-testid="backlog-live">

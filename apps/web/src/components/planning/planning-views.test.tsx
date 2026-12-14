@@ -18,6 +18,7 @@ import type {
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock('../../app/(shell)/tasks/actions', () => ({ createTaskAction: vi.fn() }));
 vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
   moveTaskAction: vi.fn(async () => ({ ok: true, data: { item: { version: 9 } } })),
   setStoryPointsAction: vi.fn(async () => ({ ok: true, data: { storyPoints: 5, version: 3 } })),
@@ -38,6 +39,7 @@ vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
 }));
 
 import * as actions from '../../app/(shell)/projects/[id]/planning-actions';
+import { createTaskAction } from '../../app/(shell)/tasks/actions';
 import { BacklogView } from './backlog-view';
 import { BudgetView } from './budget-view';
 import { ChangeRequests } from './change-requests';
@@ -94,6 +96,35 @@ const backlog = (items: PlanningTask[], over: Partial<Backlog> = {}): Backlog =>
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('BacklogView task creation', () => {
+  const items = [task('a')];
+  it('creates a backlog task from the header button', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createTaskAction).mockResolvedValue({ ok: true, data: { code: 'WEB-9' } } as never);
+    ui(<BacklogView projectId="p1" backlog={backlog(items)} sprints={[]} canCreate />);
+    await user.click(screen.getByTestId('new-task'));
+    await user.type(screen.getByTestId('new-task-title'), 'Plan launch');
+    await user.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() =>
+      expect(createTaskAction).toHaveBeenCalledWith('p1', {
+        title: 'Plan launch',
+        status: 'backlog',
+        priority: 'normal',
+      }),
+    );
+  });
+
+  it('offers the create button in the empty state, and hides it without permission', () => {
+    const { unmount } = ui(
+      <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,
+    );
+    expect(screen.getAllByTestId('new-task')).toHaveLength(2);
+    unmount();
+    ui(<BacklogView projectId="p1" backlog={backlog([])} sprints={[]} />);
+    expect(screen.queryByTestId('new-task')).toBeNull();
+  });
+});
 
 describe('BacklogView', () => {
   const items = [task('a'), task('b'), task('c')];
