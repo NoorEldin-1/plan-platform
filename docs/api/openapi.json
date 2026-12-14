@@ -32,6 +32,9 @@
       "name": "automation"
     },
     {
+      "name": "blockers"
+    },
+    {
       "name": "brands"
     },
     {
@@ -51,6 +54,9 @@
     },
     {
       "name": "content"
+    },
+    {
+      "name": "daily-reports"
     },
     {
       "name": "dashboards"
@@ -123,6 +129,9 @@
     },
     {
       "name": "saved-views"
+    },
+    {
+      "name": "search"
     },
     {
       "name": "settings"
@@ -3672,6 +3681,66 @@
               },
               "x-zod-schema": "createWorkflowBody"
             }
+          }
+        }
+      }
+    },
+    "/blockers": {
+      "get": {
+        "operationId": "get_blockers",
+        "summary": "list",
+        "tags": [
+          "blockers"
+        ],
+        "x-source": "apps/api/src/modules/blockers/blockers.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "task.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "team",
+              "type": "string",
+              "enum": [
+                "mine",
+                "team"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -9162,6 +9231,194 @@
         }
       }
     },
+    "/daily-reports/mine": {
+      "get": {
+        "operationId": "get_daily_reports_mine",
+        "summary": "mine",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.submit"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_daily_reports_mine",
+        "summary": "save",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.submit"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "accomplished": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "planNext": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minutesLogged": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasBlocker": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "submit": {
+                    "type": "boolean"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "accomplished",
+                  "submit"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "saveReportBody"
+            }
+          }
+        }
+      }
+    },
+    "/daily-reports/team": {
+      "get": {
+        "operationId": "get_daily_reports_team",
+        "summary": "team",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/dashboards/executive/drilldown/{metric}": {
       "get": {
         "operationId": "get_dashboards_executive_drilldown_metric",
@@ -11937,6 +12194,107 @@
         }
       }
     },
+    "/me/documents": {
+      "get": {
+        "operationId": "get_me_documents",
+        "summary": "documents",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "knowledge.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "draft",
+                "in_review",
+                "published",
+                "archived",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/goals": {
+      "get": {
+        "operationId": "get_me_goals",
+        "summary": "goals",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "goal.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/organizations": {
       "get": {
         "operationId": "get_me_organizations",
@@ -11958,6 +12316,66 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/projects": {
+      "get": {
+        "operationId": "get_me_projects",
+        "summary": "projects",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "type": "string",
+              "enum": [
+                "active",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -13380,6 +13798,45 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/organizations/{orgId}/invitations/policy": {
+      "get": {
+        "operationId": "get_organizations_orgId_invitations_policy",
+        "summary": "policy",
+        "tags": [
+          "organizations"
+        ],
+        "x-source": "apps/api/src/modules/invitations/invitations.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -21149,6 +21606,80 @@
         }
       }
     },
+    "/search": {
+      "get": {
+        "operationId": "get_search",
+        "summary": "get",
+        "tags": [
+          "search"
+        ],
+        "x-source": "apps/api/src/modules/global-search/global-search.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read",
+          "task.read",
+          "member.read",
+          "knowledge.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "projects",
+                "tasks",
+                "people",
+                "articles"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/settings/feature-flags": {
       "get": {
         "operationId": "get_settings_feature_flags",
@@ -23640,6 +24171,96 @@
                 "additionalProperties": false
               },
               "x-zod-schema": "updateTaskTemplate"
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/blockers": {
+      "post": {
+        "operationId": "post_tasks_id_blockers",
+        "summary": "flag",
+        "tags": [
+          "tasks"
+        ],
+        "x-source": "apps/api/src/modules/blockers/blockers.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "task.transition"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "impact": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "unblockerMembershipId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "reason",
+                  "impact"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "flagBlockerBody"
             }
           }
         }

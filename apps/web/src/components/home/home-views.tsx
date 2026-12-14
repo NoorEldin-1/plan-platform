@@ -3,10 +3,19 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Badge, Card, EmptyState, Icon } from '@plan/ui';
 import type { ExecutiveDashboard } from '../../lib/api/executive';
 import type { InboxItem } from '../../lib/api/approvals';
+import type { Blocker } from '../../lib/api/blockers';
+import type { DailyReport } from '../../lib/api/daily-reports';
 import type { MyTask } from '../../lib/api/my-work';
 import type { Project } from '../../lib/api/projects';
 import type { TimeEntry } from '../../lib/api/time';
 import { getFormat } from '../../lib/server-format';
+import { BlockersCard } from '../blockers/blockers-card';
+import { blockerTasksOf } from '../blockers/tasks';
+import '../blockers/blockers.css';
+import { FlagBlockerButton } from '../blockers/flag-blocker-button';
+import { DailyReportCard } from '../daily-report/report-card';
+import { HomeActions } from '../daily-report/home-actions';
+import '../daily-report/daily-report.css';
 import { TaskRows } from '../my-work/task-rows';
 import { isoToday } from './today';
 import { TimerValue } from './timer-card';
@@ -26,6 +35,14 @@ export interface HomeData {
   name: string;
   /** The organization's IANA time zone: "today" is its calendar day. */
   timeZone?: string;
+  /** The person's daily report for today; null when they may not write one (no `daily_report.submit`). */
+  dailyReport?: { date: string; report: DailyReport | null } | null;
+  /** How many of the people a manager may read reports of have submitted today; null without `daily_report.read`. */
+  teamReports?: { submitted: number; total: number } | null;
+  /** Blocked tasks assigned to the person, with the reason they gave. */
+  myBlockers?: Blocker[];
+  /** Open blockers of the projects the person may assign work in; null without `task.assign`. */
+  teamBlockers?: Blocker[] | null;
 }
 
 async function getTaskText() {
@@ -104,6 +121,9 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
     <TaskRows items={items.slice(0, SHOWN)} locale={locale} label={label} compact text={text} />
   );
   const dayItems = tasks.filter((x) => x.dueDate === today);
+  const blockerNotes = Object.fromEntries(
+    (data.myBlockers ?? []).flatMap((b) => (b.reason ? [[b.taskId, b.reason]] : [])),
+  );
 
   return (
     <div className="hm-pg hm-emp" data-testid="home-employee">
@@ -116,6 +136,12 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
             })}
           </p>
         </div>
+        <HomeActions
+          date={data.dailyReport?.date ?? today}
+          report={data.dailyReport?.report ?? null}
+          canReport={!!data.dailyReport}
+          blockerTasks={data.canTasks ? blockerTasksOf(tasks) : null}
+        />
       </div>
 
       {data.failed ? (
@@ -180,7 +206,14 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
           </Card>
           {blocked.length ? (
             <Card title={t('emp.blocked.title')} sub={t('emp.blocked.sub')}>
-              {rows(blocked, t('emp.blocked.title'))}
+              <TaskRows
+                items={blocked.slice(0, SHOWN)}
+                locale={locale}
+                label={t('emp.blocked.title')}
+                compact
+                text={text}
+                notes={blockerNotes}
+              />
             </Card>
           ) : null}
           <Card title={t('emp.review.title')} sub={t('emp.review.sub')}>
@@ -274,6 +307,18 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
               />
             )}
           </Card>
+          {data.dailyReport ? (
+            <DailyReportCard
+              date={data.dailyReport.date}
+              report={data.dailyReport.report}
+              {...(data.timeZone ? { timeZone: data.timeZone } : {})}
+              extra={
+                data.canTasks ? (
+                  <FlagBlockerButton tasks={blockerTasksOf(tasks)} testId="card-blocker" />
+                ) : null
+              }
+            />
+          ) : null}
         </div>
       </div>
     </div>
@@ -473,6 +518,26 @@ export async function ManagerHome({
           </Card>
         </div>
         <div className="col" style={{ gap: 16, minWidth: 0 }}>
+          {data.teamReports ? (
+            <Card
+              title={t('mgr.reports.title')}
+              sub={t('mgr.reports.sub')}
+              actions={
+                <Link className="btn btn-sm btn-ghost" href="/me/team-reports">
+                  {t('mgr.reports.open')}
+                </Link>
+              }
+              data-testid="home-team-reports"
+            >
+              <p className="dr-text" style={{ fontWeight: 600 }}>
+                {t('mgr.reports.count', {
+                  submitted: f.num(data.teamReports.submitted),
+                  total: f.num(data.teamReports.total),
+                })}
+              </p>
+            </Card>
+          ) : null}
+          {data.teamBlockers ? <BlockersCard items={data.teamBlockers} /> : null}
           {data.canApprove ? (
             <Card
               title={t('approvals.title')}

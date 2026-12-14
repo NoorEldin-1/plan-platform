@@ -48,6 +48,8 @@ const role = (input: RoleInput): DefaultRole =>
 
 const collaboration: readonly Permission[] = ['comment.create', 'file.read', 'file.upload'];
 const timeTracking: readonly Permission[] = ['timesheet.log', 'timesheet.submit'];
+/** Everyone who tracks time also writes a daily report. */
+const dailyReport: readonly Permission[] = ['daily_report.submit'];
 const taskManagement: readonly Permission[] = [
   'task.read',
   'task.create',
@@ -104,6 +106,8 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       ...taskManagement,
       ...collaboration,
       ...timeTracking,
+      ...dailyReport,
+      'daily_report.read',
       'department.manage',
       'team.manage',
       'member.read',
@@ -141,6 +145,8 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       ...taskManagement,
       ...collaboration,
       ...timeTracking,
+      ...dailyReport,
+      'daily_report.read',
       'role.grant',
       'project.read',
       'project.update',
@@ -168,6 +174,8 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       ...taskManagement,
       ...collaboration,
       ...timeTracking,
+      ...dailyReport,
+      'daily_report.read',
       'task.review',
       'project.read',
       'approval.read',
@@ -182,7 +190,14 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
   employee: role({
     key: 'employee',
     name: 'Employee',
-    permissions: ['project.read', 'task.read', ...collaboration, ...timeTracking, 'ai.use'],
+    permissions: [
+      'project.read',
+      'task.read',
+      ...collaboration,
+      ...timeTracking,
+      ...dailyReport,
+      'ai.use',
+    ],
     participantOnly: ['task.update', 'task.transition', 'task.submit', 'approval.read'],
     grantableScopes: ['department', 'project'],
   }),
@@ -193,6 +208,8 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
     permissions: [
       ...collaboration,
       ...timeTracking,
+      ...dailyReport,
+      'daily_report.read',
       'project.read',
       'task.read',
       'task.create',
@@ -220,6 +237,7 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
     permissions: [
       ...collaboration,
       ...timeTracking,
+      ...dailyReport,
       'project.read',
       'task.read',
       'social.read',
@@ -237,6 +255,7 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       'comment.create',
       'file.read',
       ...timeTracking,
+      ...dailyReport,
       'project.read',
       'task.read',
       'social.read',

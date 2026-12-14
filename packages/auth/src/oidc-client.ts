@@ -65,9 +65,10 @@ export interface OidcClient {
     loginHint?: string;
     /**
      * Keycloak application-initiated action (`kc_action`): asks the signed-in user to complete an account action,
-     * here registering a second factor (`CONFIGURE_TOTP` or `webauthn-register`), task 4.8a MFA step-up.
+     * here registering a second factor (`CONFIGURE_TOTP` or `webauthn-register`, task 4.8a MFA step-up) or changing
+     * the password from the account page (`UPDATE_PASSWORD`).
      */
-    action?: 'CONFIGURE_TOTP' | 'webauthn-register';
+    action?: 'CONFIGURE_TOTP' | 'webauthn-register' | 'UPDATE_PASSWORD';
     /** Preferred interface languages (OIDC `ui_locales`, e.g. `ar`): the IdP's login pages follow it. */
     uiLocales?: string;
     /**

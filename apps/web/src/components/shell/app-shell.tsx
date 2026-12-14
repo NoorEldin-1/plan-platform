@@ -16,13 +16,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const mainRef = useRef<HTMLElement>(null);
 
-  // `[` toggles the sidebar (ignored while typing).
+  // `[` toggles the sidebar (ignored while typing), Ctrl/Cmd+K focuses search.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const typing = target?.closest('input,textarea,select,[contenteditable="true"]');
       if (e.key === '[' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         toggleSidebar();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('global-search')?.focus();
       }
     };
     document.addEventListener('keydown', onKey);

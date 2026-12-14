@@ -52,7 +52,7 @@ export async function handleLogin(
   const hint = request.nextUrl.searchParams.get('login_hint');
   const loginHint = hint && hint.length <= 254 && !hasControlOrSpace(hint) ? hint : undefined;
   // MFA step-up (task 4.8a): `step=mfa` re-authenticates (the IdP asks for the registered second factor),
-  // `step=mfa-setup` asks the IdP to register one first.
+  // `step=mfa-setup` asks the IdP to register one first. `step=password` opens its change-password form (account page).
   // `step=reset` / `step=register` open Keycloak's forgot-password and sign-up forms (linked from /login).
   const step = request.nextUrl.searchParams.get('step');
   // Sign-up is offered only while it is switched on (and the realm allows it): never a dead link.
@@ -72,6 +72,7 @@ export async function handleLogin(
       ...(step === 'register' ? { flow: 'registration' as const } : {}),
       ...(step === 'mfa' ? { prompt: 'login' as const } : {}),
       ...(step === 'mfa-setup' ? { action: 'CONFIGURE_TOTP' as const } : {}),
+      ...(step === 'password' ? { action: 'UPDATE_PASSWORD' as const } : {}),
     });
   } catch (error) {
     console.error(

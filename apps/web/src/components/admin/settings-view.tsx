@@ -71,7 +71,7 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Field label={t('digestHour')} hint={t('notEnforced')} error={errors.hour}>
+        <Field label={t('digestHour')} hint={t('digestHourHint')} error={errors.hour}>
           <Input
             inputMode="numeric"
             value={hour}
@@ -84,7 +84,7 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
           checked={guests}
           onChange={(e) => setGuests(e.target.checked)}
         />
-        <p className="muted">{t('notEnforced')}</p>
+        <p className="muted">{t('allowGuestsHint')}</p>
         <div className="row">
           <Button type="submit" variant="dark" loading={busy}>
             {t('save')}

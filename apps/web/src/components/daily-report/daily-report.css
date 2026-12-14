@@ -1,0 +1,65 @@
+.dr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.dr-time {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.dr-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dr-unit .input {
+  width: 84px;
+}
+.dr-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dr-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dr-person {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--line);
+}
+.dr-person:last-child {
+  border-block-end: 0;
+}
+.dr-person-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dr-person-head b {
+  overflow-wrap: anywhere;
+}
+.dr-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dr-label {
+  font-size: 12px;
+  color: var(--muted);
+}

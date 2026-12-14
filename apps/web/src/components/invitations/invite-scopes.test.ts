@@ -1,6 +1,6 @@
 import { DEFAULT_ROLES } from '@plan/permissions';
 import { describe, expect, it } from 'vitest';
-import { invitableRoles, inviteScopesFor } from './invite-scopes';
+import { invitableRoles, inviteScopesFor, isGuestRole } from './invite-scopes';
 
 const toKind = (s: string) => (s === 'org' ? 'organization' : s);
 
@@ -37,5 +37,25 @@ describe('inviteScopesFor', () => {
       isSystem: true,
     }));
     expect(invitableRoles(roles).map((r) => r.key)).toEqual(['executive', 'employee']);
+  });
+});
+
+describe('isGuestRole', () => {
+  it('is the system client role or any role that opens the client portal', () => {
+    expect(isGuestRole({ id: '1', key: 'client', name: 'Client', isSystem: true })).toBe(true);
+    expect(
+      isGuestRole({
+        id: '2',
+        key: 'external',
+        name: 'External',
+        isSystem: false,
+        permissions: ['project.read', 'client.portal_access'],
+      }),
+    ).toBe(true);
+    expect(isGuestRole({ id: '3', key: 'employee', name: 'Employee', isSystem: true })).toBe(false);
+    // A custom role that merely reuses the key "client" is judged by its permissions.
+    expect(
+      isGuestRole({ id: '4', key: 'client', name: 'Client', isSystem: false, permissions: [] }),
+    ).toBe(false);
   });
 });

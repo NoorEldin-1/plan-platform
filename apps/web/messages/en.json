@@ -728,7 +728,8 @@
         "UNAUTHENTICATED": "Your session ended. Sign in again.",
         "UNAVAILABLE": "The service did not answer. Try again in a moment.",
         "generic": "The invitation could not be sent. Try again in a moment."
-      }
+      },
+      "guestsOff": "Guest and client roles are not offered: an administrator turned guest invitations off for this organization."
     }
   },
   "projects": {
@@ -2121,7 +2122,12 @@
       "approvals": "Approvals",
       "time": "Time",
       "timesheets": "Timesheets",
-      "leave": "Leave"
+      "leave": "Leave",
+      "projects": "Projects",
+      "goals": "Goals",
+      "documents": "Documents",
+      "report": "Daily report",
+      "teamReports": "Team reports"
     },
     "tasks": {
       "title": "My tasks",
@@ -2159,6 +2165,42 @@
     "approvals": {
       "title": "My approvals",
       "sub": "Approvals waiting for your decision."
+    },
+    "projects": {
+      "title": "My projects",
+      "sub": "Projects you own or belong to.",
+      "listLabel": "My projects",
+      "viewLabel": "Show",
+      "viewActive": "Active",
+      "viewAll": "All",
+      "count": "{count, plural, one {# project} other {# projects}}",
+      "emptyTitle": "No projects yet",
+      "emptyText": "Projects you own or are a member of will appear here.",
+      "relationOwner": "You own this project",
+      "relationMember": "Member, {role}",
+      "openTasks": "{count, plural, one {# open task} other {# open tasks}}",
+      "truncated": "Showing the first {count} projects."
+    },
+    "goals": {
+      "title": "My goals",
+      "sub": "Objectives you own and key results assigned to you.",
+      "viewLabel": "Show",
+      "viewOpen": "Open",
+      "viewAll": "All",
+      "count": "{count, plural, one {# objective} other {# objectives}}",
+      "emptyTitle": "No goals yet",
+      "emptyText": "Objectives you own, or whose key results you own, will appear here.",
+      "relationOwner": "You own this objective",
+      "relationKeyResult": "You own a key result"
+    },
+    "documents": {
+      "title": "My documents",
+      "sub": "Documents and articles you wrote or have to review.",
+      "listLabel": "My documents",
+      "emptyTitle": "No documents yet",
+      "emptyText": "Documents you write, or are asked to review, will appear here.",
+      "relationAuthor": "Author",
+      "relationReviewer": "Reviewer"
     }
   },
   "home": {
@@ -2262,6 +2304,12 @@
         "title": "Needs attention",
         "sub": "Exceptions only — each opens the authorized record",
         "open": "Open executive view"
+      },
+      "reports": {
+        "title": "Daily reports",
+        "sub": "Who has reported today",
+        "open": "Open",
+        "count": "{submitted} of {total} people have submitted"
       }
     },
     "exec": {
@@ -4421,12 +4469,14 @@
       "supportEmail": "Support email",
       "supportEmailHint": "Shown to people who need help. Leave empty for none.",
       "emailInvalid": "Enter a valid email address.",
-      "digestHour": "Notification digest hour (0-23)",
+      "digestHour": "Daily summary hour (0-23)",
       "hourInvalid": "Enter a whole number from 0 to 23.",
       "allowGuests": "Allow guest invitations",
-      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet.",
       "save": "Save settings",
-      "saved": "Settings saved"
+      "saved": "Settings saved",
+      "digestHourHint": "Everyone with work due gets their daily summary at this hour on the organization's clock.",
+      "allowGuestsHint": "When off, nobody can invite a guest or client; invitations already sent still work.",
+      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet."
     },
     "flags": {
       "title": "Feature flags",
@@ -5138,6 +5188,149 @@
       "AI_PROPOSAL_PARTIALLY_APPLIED": "Only part of the proposal could be applied.",
       "FEATURE_DISABLED": "The AI assistant is turned off for your organization."
     }
+  },
+  "dailyReport": {
+    "title": "Daily report",
+    "sub": "Tell your manager what you got done and what comes next.",
+    "today": "Today",
+    "daysLabel": "Report day",
+    "status": {
+      "submitted": "Submitted",
+      "draft": "Draft",
+      "missing": "Not started"
+    },
+    "fields": {
+      "accomplished": "What did you get done today?",
+      "planNext": "Plan for tomorrow",
+      "timeLogged": "Time logged",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "hoursShort": "h",
+      "minutesShort": "min",
+      "blockers": "Blockers"
+    },
+    "blockers": {
+      "none": "None",
+      "some": "I have a blocker"
+    },
+    "blockerHint": "Use Flag a blocker on the task so the right people are told.",
+    "saveDraft": "Save draft",
+    "submit": "Submit report",
+    "updateReport": "Update report",
+    "cancel": "Cancel",
+    "submitted": "Daily report submitted",
+    "draftSaved": "Draft saved",
+    "closed": "This day is closed for reports.",
+    "card": {
+      "title": "Daily report",
+      "submittedAt": "Submitted at {time}",
+      "draft": "Draft saved, not submitted yet",
+      "notSubmitted": "Not submitted yet",
+      "done": "Done",
+      "pending": "Pending",
+      "edit": "Edit report",
+      "write": "Write report",
+      "button": "Daily report"
+    },
+    "errors": {
+      "generic": "Could not save the report. Try again.",
+      "STALE_VERSION": "The report changed elsewhere. It was reloaded; try again.",
+      "DAILY_REPORT_DAY_CLOSED": "That day is closed for reports.",
+      "DAILY_REPORT_EMPTY": "Tell your manager what you worked on.",
+      "DAILY_REPORT_ALREADY_SUBMITTED": "A submitted report cannot go back to a draft. Submit your update instead.",
+      "FORBIDDEN": "You are not allowed to write daily reports.",
+      "VALIDATION_FAILED": "Check the fields and try again.",
+      "accomplishedRequired": "Tell your manager what you worked on."
+    },
+    "team": {
+      "title": "Team reports",
+      "sub": "Daily reports of the people you manage. Drafts stay private to their author.",
+      "count": "{submitted} of {total} submitted",
+      "emptyTitle": "Nobody to show",
+      "emptyText": "People whose reports you may read will appear here.",
+      "listLabel": "Team daily reports",
+      "hasBlocker": "Has a blocker",
+      "truncated": "Showing the first people in your scope."
+    }
+  },
+  "blockers": {
+    "title": "Flag a blocker",
+    "button": "Flag a blocker",
+    "submit": "Flag blocker",
+    "cancel": "Cancel",
+    "fields": {
+      "task": "Task",
+      "reason": "What is blocking you?",
+      "who": "Who can unblock it?",
+      "impact": "Impact"
+    },
+    "reasonPlaceholder": "e.g. Waiting for sandbox keys from the client",
+    "reasonRequired": "Describe the blocker so others can help.",
+    "whoNobody": "Nobody in particular",
+    "impact": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "hint": "The project manager and the task reviewer are notified immediately.",
+    "noTask": "No task can be flagged as blocked right now.",
+    "flagged": "Blocker flagged. Your manager has been told.",
+    "errors": {
+      "generic": "Could not flag the blocker. Try again.",
+      "STALE_VERSION": "The task changed in the meantime. It was reloaded; try again.",
+      "FORBIDDEN": "You are not allowed to flag this task.",
+      "NOT_FOUND": "That task is no longer available.",
+      "VALIDATION_FAILED": "Check the fields and try again.",
+      "INVALID_TRANSITION": "This task cannot be blocked from its current status."
+    },
+    "card": {
+      "title": "Blockers needing attention",
+      "sub": "Tasks your projects have flagged as blocked",
+      "emptyTitle": "No open blockers",
+      "emptyText": "Nothing is blocked right now.",
+      "by": "flagged by {name}",
+      "unblocker": "unblock: {name}",
+      "more": "And {count} more"
+    }
+  },
+  "search": {
+    "title": "Search",
+    "sub": "Projects, tasks, people and articles you can see.",
+    "label": "Search everything",
+    "placeholder": "Search projects, tasks, people and articles",
+    "submit": "Search",
+    "filter": "Filter results",
+    "startTitle": "Search the workspace",
+    "startText": "Type a word, a project or task code, or a person's name.",
+    "noResultsTitle": "No results",
+    "noResultsText": "Nothing you can see matches \"{q}\".",
+    "groups": {
+      "all": "All",
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "people": "People",
+      "articles": "Articles"
+    }
+  },
+  "account": {
+    "title": "Account",
+    "sub": "Your profile, organizations and sign-in security.",
+    "profile": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "jobTitle": "Title",
+    "identityHint": "Your name and email come from your sign-in account. Ask an administrator of your organization to change them.",
+    "organizations": "Organizations",
+    "current": "Current",
+    "switchOrganization": "Switch organization",
+    "security": "Security",
+    "securityHint": "Password and two-step verification are managed on the secure sign-in page. You come back here when you are done.",
+    "mockHint": "Not available in the preview session.",
+    "changePassword": "Change password",
+    "setUpMfa": "Set up two-step verification",
+    "preferences": "Preferences",
+    "preferencesHint": "Language and theme are in the top bar. Choose which notifications you receive on the notifications page.",
+    "notifications": "Notification settings"
   },
   "taskTemplates": {
     "title": "Task templates",

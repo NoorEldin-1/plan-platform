@@ -9,6 +9,7 @@ export interface MyTask {
   code: string;
   title: string;
   status: string;
+  version: number;
   priority: string;
   startDate: string | null;
   dueDate: string | null;
@@ -26,6 +27,47 @@ export interface MyTasksQuery {
   from?: string;
   to?: string;
   limit?: number;
+}
+
+export interface MyProject {
+  id: string;
+  code: string;
+  title: string;
+  titleAr: string | null;
+  status: string;
+  relation: 'owner' | 'member';
+  memberRole: string | null;
+  startDate: string;
+  targetDate: string;
+  myOpenTasks: number;
+}
+
+export interface MyProjectsPage {
+  items: MyProject[];
+  truncated: boolean;
+}
+
+export interface MyGoal {
+  id: string;
+  title: string;
+  status: 'draft' | 'active' | 'closed';
+  relation: 'owner' | 'key_result_owner';
+  department: { id: string; name: string } | null;
+  periodStart: string;
+  periodEnd: string;
+  progress: string | null;
+  confidence: string | null;
+  keyResultCount: number;
+}
+
+export interface MyDocument {
+  id: string;
+  title: string;
+  kind: 'document' | 'article';
+  status: string;
+  relation: 'author' | 'reviewer';
+  department: { id: string; name: string } | null;
+  updatedAt: string;
 }
 
 export interface AuditEntry {
@@ -60,6 +102,9 @@ export interface AuditQuery {
 
 export interface MyWorkApi {
   myTasks(query?: MyTasksQuery): Promise<MyTasksPage>;
+  myProjects(query?: { view?: 'active' | 'all'; limit?: number }): Promise<MyProjectsPage>;
+  myGoals(query?: { view?: 'open' | 'all' }): Promise<{ items: MyGoal[] }>;
+  myDocuments(query?: { status?: string }): Promise<{ items: MyDocument[] }>;
   auditLogs(query?: AuditQuery): Promise<AuditPage>;
 }
 
@@ -87,6 +132,9 @@ export function createHttpMyWorkApi(transport: OrgTransport): MyWorkApi {
   }
   return {
     myTasks: (q) => get(`/me/tasks${qs({ ...q })}`),
+    myProjects: (q) => get(`/me/projects${qs({ ...q })}`),
+    myGoals: (q) => get(`/me/goals${qs({ ...q })}`),
+    myDocuments: (q) => get(`/me/documents${qs({ ...q })}`),
     auditLogs: (q) => get(`/audit-logs${qs({ ...q })}`),
   };
 }

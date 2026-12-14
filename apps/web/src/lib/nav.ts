@@ -201,7 +201,6 @@ export const PLACEHOLDER_ROUTE_PREFIXES: readonly string[] = [
   '/notifications',
   '/search',
   '/account',
-  '/me',
   '/approvals',
   '/tasks',
 ];

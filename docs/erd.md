@@ -1791,6 +1791,34 @@ erDiagram
   }
 ```
 
+## Daily reports and summaries (fix wave 2)
+
+```mermaid
+erDiagram
+  daily_reports {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    date report_date
+    text accomplished
+    text plan_next "nullable"
+    int minutes_logged "nullable"
+    boolean has_blocker
+    text status
+    timestamptz submitted_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  daily_summary_runs {
+    uuid id PK
+    uuid organization_id
+    date local_date
+    int recipients
+    timestamptz created_at
+  }
+```
+
 ## AI features: proposals and retrieval (4.4)
 
 ```mermaid

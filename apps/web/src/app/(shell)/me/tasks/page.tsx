@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, EmptyState } from '@plan/ui';
+import { blockerTasksOf } from '../../../../components/blockers/tasks';
+import { FlagBlockerButton } from '../../../../components/blockers/flag-blocker-button';
 import { TaskRows } from '../../../../components/my-work/task-rows';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
+import { getBlockersApi } from '../../../../lib/api/blockers.server';
 import { getMyWorkApi } from '../../../../lib/api/my-work.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getFormat } from '../../../../lib/server-format';
@@ -45,9 +48,19 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Sear
       </>
     );
   const { items, truncated } = result.data;
+  const mine = await load(async () => (await getBlockersApi()).list('mine', 100));
+  const notes = Object.fromEntries(
+    (mine.kind === 'ok' ? mine.data.items : []).flatMap((b) =>
+      b.reason ? [[b.taskId, b.reason]] : [],
+    ),
+  );
   return (
     <>
-      {head}
+      <PageHead
+        title={t('title')}
+        sub={t('sub')}
+        actions={<FlagBlockerButton tasks={blockerTasksOf(items)} />}
+      />
       <div className="mw-bar">
         <nav className="row" aria-label={t('viewLabel')} style={{ gap: 6 }}>
           {(['open', 'all'] as const).map((v) => (
@@ -80,6 +93,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Sear
             items={items}
             locale={locale}
             label={t('listLabel')}
+            notes={notes}
             text={{
               status: (s) => ts(`status.${s}`),
               priority: (p) => ts(`priority.${p}`),

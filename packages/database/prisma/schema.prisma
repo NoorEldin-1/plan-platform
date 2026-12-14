@@ -2941,3 +2941,43 @@ model SupportAccessGrant {
   @@index([organizationId, createdAt(sort: Desc)], map: "support_access_grants_org_created_idx")
   @@map("support_access_grants")
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Daily reports (fix wave 2, task C)
+// ---------------------------------------------------------------------------------------------------------------
+
+/// An employee's daily report: one row per member and organization-local day. draft | submitted.
+model DailyReport {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  membershipId   String    @map("membership_id") @db.Uuid
+  reportDate     DateTime  @map("report_date") @db.Date
+  accomplished   String    @default("")
+  planNext       String?   @map("plan_next")
+  minutesLogged  Int?      @map("minutes_logged")
+  hasBlocker     Boolean   @default(false) @map("has_blocker")
+  /// draft | submitted
+  status         String    @default("draft")
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(3)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, membershipId, reportDate], map: "daily_reports_person_day_key")
+  @@index([organizationId, reportDate(sort: Desc)], map: "daily_reports_org_day_idx")
+  @@map("daily_reports")
+}
+
+/// One row per organization and local day: the claim that makes the daily summary run once (worker only).
+model DailySummaryRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  localDate      DateTime @map("local_date") @db.Date
+  recipients     Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, localDate], map: "daily_summary_runs_org_day_key")
+  @@map("daily_summary_runs")
+}
