@@ -15756,6 +15756,189 @@
         }
       }
     },
+    "/projects/{projectId}/health/override": {
+      "delete": {
+        "operationId": "delete_projects_projectId_health_override",
+        "summary": "reset",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/project-health/project-health.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.update"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_projects_projectId_health_override",
+        "summary": "set",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/project-health/project-health.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.update"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "enum": [
+                      "on_track",
+                      "at_risk",
+                      "off_track"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "reason",
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "setProjectHealthOverride"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/health": {
+      "get": {
+        "operationId": "get_projects_projectId_health",
+        "summary": "get",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/project-health/project-health.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/projects/{projectId}/risks": {
       "get": {
         "operationId": "get_projects_projectId_risks",

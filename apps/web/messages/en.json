@@ -892,7 +892,8 @@
         "budget": "Budget",
         "client": "Client reference",
         "template": "Created from",
-        "none": "Not set"
+        "none": "Not set",
+        "health": "Health"
       },
       "visibility": {
         "members": "Members only",
@@ -5041,5 +5042,40 @@
       "removeLabels": "Remove labels",
       "labelsHint": "Separate labels with commas"
     }
+  },
+  "projectHealth": {
+    "none": "Not rated",
+    "value": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "override": "Override",
+    "manual": "Manual override",
+    "replaced": "calculated “{calculated}” replaced by “{value}”",
+    "setTo": "set to “{value}”",
+    "reset": "Reset to calculated",
+    "resetTitle": "Reset the health to the calculated value?",
+    "resetText": "The manual override is removed. The reset is recorded in the audit log.",
+    "resetDone": "Health reset to the calculated value",
+    "saved": "Health set to {value} manually",
+    "stale": "The project changed meanwhile. Check the new state and try again.",
+    "failed": "The health could not be saved. Try again.",
+    "noPermission": "You may not change the health of this project.",
+    "archived": "The project is archived.",
+    "modalTitle": "Health override",
+    "modalHint": "Health is normally calculated from the schedule, risks and budget. A manual override replaces it until reset, and is recorded with your name, the time and your reason.",
+    "why": "Why it is calculated as {value}",
+    "reasons": {
+      "overdue_milestones": "A milestone is overdue",
+      "blocking_risks": "There is an open blocking risk",
+      "budget_threshold": "The budget alert threshold is reached"
+    },
+    "valueLabel": "Health value",
+    "calculated": "Calculated",
+    "calculatedNone": "Calculated (none while the project is not Active)",
+    "reason": "Reason",
+    "reasonHint": "Visible to everyone who can see this project.",
+    "save": "Save"
   }
 }

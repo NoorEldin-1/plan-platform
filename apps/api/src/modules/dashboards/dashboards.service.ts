@@ -36,6 +36,8 @@ interface ScopedProject {
   titleAr: string | null;
   status: string;
   targetDate: Date;
+  /** A manual health override (replaces the calculated health while the project is Active). */
+  healthOverride: string | null;
   taskReadable: boolean;
 }
 
@@ -105,6 +107,7 @@ export class DashboardsService {
         titleAr: true,
         status: true,
         targetDate: true,
+        healthOverride: true,
         workspaceId: true,
         departmentId: true,
         ownerMembershipId: true,
@@ -126,6 +129,7 @@ export class DashboardsService {
         titleAr: r.titleAr,
         status: r.status,
         targetDate: r.targetDate,
+        healthOverride: r.healthOverride,
         taskReadable: can(actor.principal, 'task.read', resource),
       });
     }
@@ -339,14 +343,21 @@ export class DashboardsService {
         overdueMsOf.set(m.projectId, (overdueMsOf.get(m.projectId) ?? 0) + 1);
 
       const healthOf = new Map(
-        c.projects.map((p) => [
-          p.id,
-          projectHealth(p.status, {
+        c.projects.map((p) => {
+          const calculated = projectHealth(p.status, {
             overdueMilestones: overdueMsOf.get(p.id) ?? 0,
             blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
             budgetOverThreshold: budgetOf.get(p.id)?.overThreshold ?? false,
-          }),
-        ]),
+          });
+          // A manual override replaces the calculated value (the reasons stay: they explain the calculation).
+          const health =
+            calculated.health && p.healthOverride
+              ? p.healthOverride === 'on_track'
+                ? 'on_track'
+                : 'at_risk'
+              : calculated.health;
+          return [p.id, { health, reasons: calculated.reasons }] as const;
+        }),
       );
 
       // Rows: at-risk projects first, then by title; read models for sprint and change requests only for what is shown.

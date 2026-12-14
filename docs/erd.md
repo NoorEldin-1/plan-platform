@@ -180,6 +180,7 @@ erDiagram
 ```mermaid
 erDiagram
   organizations ||--o{ projects : "organization_id"
+  memberships ||--o{ projects : "health_override_by_membership_id"
   memberships ||--o{ projects : "owner_membership_id"
   memberships ||--o{ projects : "created_by_membership_id"
   workspaces ||--o{ projects : "workspace_id"
@@ -218,6 +219,10 @@ erDiagram
     uuid created_by_membership_id FK "nullable"
     int version
     timestamptz archived_at "nullable"
+    text health_override "nullable"
+    text health_override_reason "nullable"
+    uuid health_override_by_membership_id FK "nullable"
+    timestamptz health_override_at "nullable"
     timestamptz created_at
     timestamptz updated_at
   }

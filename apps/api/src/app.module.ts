@@ -25,6 +25,7 @@ import { SprintsModule } from './modules/sprints/index.js';
 import { CapacityModule } from './modules/capacity/index.js';
 import { DashboardsModule } from './modules/dashboards/index.js';
 import { SavedViewsModule } from './modules/saved-views/index.js';
+import { ProjectHealthModule } from './modules/project-health/index.js';
 import { TaskBulkModule } from './modules/tasks/bulk/task-bulk.module.js';
 import { TaskTemplatesModule } from './modules/task-templates/index.js';
 import { SocialAccountsModule } from './modules/social-accounts/index.js';
@@ -76,6 +77,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     DashboardsModule,
     SavedViewsModule,
     TaskBulkModule,
+    ProjectHealthModule,
     TaskTemplatesModule,
     SocialAccountsModule,
     GoalsModule,

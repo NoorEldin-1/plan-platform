@@ -223,6 +223,7 @@ model Membership {
   invitationsSent    Invitation[]          @relation("InvitationSender")
   ownedProjects      Project[]             @relation("ProjectOwner")
   createdProjects    Project[]             @relation("ProjectCreator")
+  healthOverrides    Project[]             @relation("ProjectHealthOverrider")
   projectMemberships ProjectMember[]       @relation("ProjectMemberHolder")
 
   approvalTemplatesCreated        ApprovalTemplate[]        @relation("ApprovalTemplateCreator")
@@ -448,39 +449,45 @@ enum DeliverableStatus {
 }
 
 model Project {
-  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String            @map("organization_id") @db.Uuid
+  id                           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId               String            @map("organization_id") @db.Uuid
   // Unique per organization, upper-case (CHECK in the raw migration), immutable after creation.
-  code                  String
-  title                 String
-  titleAr               String?           @map("title_ar")
-  ownerMembershipId     String            @map("owner_membership_id") @db.Uuid
-  workspaceId           String?           @map("workspace_id") @db.Uuid
-  departmentId          String?           @map("department_id") @db.Uuid
-  clientReference       String?           @map("client_reference")
-  objective             String?
-  scope                 String?
-  startDate             DateTime          @map("start_date") @db.Date
-  targetDate            DateTime          @map("target_date") @db.Date
-  status                ProjectStatus     @default(draft)
-  visibility            ProjectVisibility @default(members)
+  code                         String
+  title                        String
+  titleAr                      String?           @map("title_ar")
+  ownerMembershipId            String            @map("owner_membership_id") @db.Uuid
+  workspaceId                  String?           @map("workspace_id") @db.Uuid
+  departmentId                 String?           @map("department_id") @db.Uuid
+  clientReference              String?           @map("client_reference")
+  objective                    String?
+  scope                        String?
+  startDate                    DateTime          @map("start_date") @db.Date
+  targetDate                   DateTime          @map("target_date") @db.Date
+  status                       ProjectStatus     @default(draft)
+  visibility                   ProjectVisibility @default(members)
   // Exact decimal money; currency is required iff a budget is set (CHECK).
-  budget                Decimal?          @db.Decimal(18, 2)
-  currency              String?           @db.Char(3)
+  budget                       Decimal?          @db.Decimal(18, 2)
+  currency                     String?           @db.Char(3)
   // Built-in template key or custom template id the project was created from (informational).
-  createdFromTemplate   String?           @map("created_from_template")
-  createdByMembershipId String?           @map("created_by_membership_id") @db.Uuid
+  createdFromTemplate          String?           @map("created_from_template")
+  createdByMembershipId        String?           @map("created_by_membership_id") @db.Uuid
   // Optimistic concurrency token: +1 on every change.
-  version               Int               @default(1)
-  archivedAt            DateTime?         @map("archived_at") @db.Timestamptz(3)
-  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version                      Int               @default(1)
+  archivedAt                   DateTime?         @map("archived_at") @db.Timestamptz(3)
+  // Manual health override (all four set together, CHECK in the raw migration): on_track | at_risk | off_track.
+  healthOverride               String?           @map("health_override")
+  healthOverrideReason         String?           @map("health_override_reason")
+  healthOverrideByMembershipId String?           @map("health_override_by_membership_id") @db.Uuid
+  healthOverrideAt             DateTime?         @map("health_override_at") @db.Timestamptz(3)
+  createdAt                    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  owner        Membership   @relation("ProjectOwner", fields: [organizationId, ownerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy    Membership?  @relation("ProjectCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  workspace    Workspace?   @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  department   Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  healthOverrideBy Membership?  @relation("ProjectHealthOverrider", fields: [organizationId, healthOverrideByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner            Membership   @relation("ProjectOwner", fields: [organizationId, ownerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership?  @relation("ProjectCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  workspace        Workspace?   @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  department       Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   members      ProjectMember[]
   phases       ProjectPhase[]
