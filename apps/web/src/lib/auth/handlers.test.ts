@@ -102,6 +102,10 @@ describe('GET /auth/login', () => {
     expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
       action: 'CONFIGURE_TOTP',
     });
+    await handleLogin(req('/auth/login?step=password&returnTo=/account'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
+      action: 'UPDATE_PASSWORD',
+    });
     await handleLogin(req('/auth/login?step=other'), runtime);
     expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
   });
