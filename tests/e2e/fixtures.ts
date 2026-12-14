@@ -16,6 +16,8 @@ const BOUNDARY_TIMEOUT_MS = 15_000;
 
 const patchedPages = new WeakSet<Page>();
 const patchedContexts = new WeakSet<BrowserContext>();
+// without JavaScript React never reveals a streamed boundary, so there is nothing to wait for
+const scriptlessContexts = new WeakSet<BrowserContext>();
 
 async function boundariesRevealed(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, {
@@ -34,7 +36,13 @@ export function patchPage(page: Page): Page {
       const options = args.find((a) => typeof a === 'object' && a !== null) as
         { waitUntil?: string } | undefined;
       // an explicit `commit` asks for the response headers only: leave the page alone
-      if (options?.waitUntil !== 'commit' && !page.isClosed()) await boundariesRevealed(page);
+      if (
+        options?.waitUntil !== 'commit' &&
+        !page.isClosed() &&
+        !scriptlessContexts.has(page.context())
+      ) {
+        await boundariesRevealed(page);
+      }
       return result;
     };
   }
@@ -52,7 +60,11 @@ export function patchContext(context: BrowserContext): BrowserContext {
 function patchBrowser(browser: Browser): Browser {
   const newContext = browser.newContext.bind(browser);
   const newPage = browser.newPage.bind(browser);
-  browser.newContext = async (...args) => patchContext(await newContext(...args));
+  browser.newContext = async (...args) => {
+    const context = await newContext(...args);
+    if (args[0]?.javaScriptEnabled === false) scriptlessContexts.add(context);
+    return patchContext(context);
+  };
   browser.newPage = async (...args) => patchPage(await newPage(...args));
   return browser;
 }
