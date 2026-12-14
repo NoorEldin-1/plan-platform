@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickValue } from '../../test/controls';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -234,7 +235,6 @@ describe('ListView', () => {
     expect(screen.getAllByTestId('list-row')).toHaveLength(2);
   });
   it('keeps the filters in the URL when the grouping changes', async () => {
-    const user = userEvent.setup();
     ui(
       <ListView
         tasks={[task('a')]}
@@ -244,7 +244,7 @@ describe('ListView', () => {
         filters={{ priority: 'high' }}
       />,
     );
-    await user.selectOptions(screen.getByTestId('list-group'), 'priority');
+    await pickValue(screen.getByTestId('list-group'), 'priority');
     expect(replace).toHaveBeenCalledWith('/projects/p1/list?priority=high&group=priority', {
       scroll: false,
     });
@@ -300,7 +300,7 @@ describe('ViewToolbar', () => {
   it('writes a changed filter to the URL and keeps the others', async () => {
     const user = userEvent.setup();
     ui(<ViewToolbar {...base} filters={{ priority: 'high' }} />);
-    await user.selectOptions(screen.getByTestId('filter-status'), 'todo');
+    await pickValue(screen.getByTestId('filter-status'), 'todo');
     expect(replace).toHaveBeenCalledWith('/projects/p1/list?status=todo&priority=high', {
       scroll: false,
     });

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Badge, Button, Card, EmptyState, Select } from '@plan/ui';
+import { Badge, Button, Card, EmptyState } from '@plan/ui';
 import {
   checkAccountAction,
   connectAccountAction,
@@ -19,6 +19,7 @@ import {
 import { usePermissions } from '../../lib/session-context';
 import { useStudioLabels } from './use-labels';
 import { useStudioActions } from './use-studio-actions';
+import { Select } from '../controls';
 
 interface Props {
   providers: ProviderInfo[];

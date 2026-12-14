@@ -660,7 +660,8 @@
     cursor: pointer;
     color: var(--ink-2);
   }
-  .chip[aria-pressed='true'] {
+  .chip[aria-pressed='true'],
+  .chip[aria-current='page'] {
     background: var(--surface-inv);
     color: var(--on-inv);
     border-color: transparent;

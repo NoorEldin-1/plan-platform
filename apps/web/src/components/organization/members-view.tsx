@@ -12,7 +12,6 @@ import {
   EmptyState,
   Menu,
   Segmented,
-  Select,
   useConfirm,
   type MenuEntry,
 } from '@plan/ui';
@@ -28,6 +27,7 @@ import { GrantsDialog } from './grants-dialog';
 import { roleLabel } from './labels';
 import { OwnershipCard } from './ownership-card';
 import { useOrgActions } from './use-org-actions';
+import { Select } from '../controls';
 
 export interface MembersViewProps {
   members: Member[];

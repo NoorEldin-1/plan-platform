@@ -12,7 +12,7 @@ import {
   validateWorkflowAction,
 } from '../../app/(shell)/automation/actions';
 import type { ActionInfo, Hook, ValidationIssue, WorkflowDetail } from '../../lib/api/automation';
-import { NativeSelect } from '../approvals/controls';
+import { FormSelect } from '../approvals/controls';
 import { WorkflowCanvas } from './canvas';
 import { useAutomationError, useFormatAt } from './common';
 import {
@@ -448,7 +448,7 @@ export function WorkflowBuilder({
                 </Button>
                 <div className="au-add-action">
                   <Field label={t('builder.newAction')}>
-                    <NativeSelect
+                    <FormSelect
                       value={newAction}
                       testId="new-action-key"
                       placeholder={t('builder.choose')}

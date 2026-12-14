@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { choose, pickDate, pickDateTime } from '../ui-controls';
 
 /**
  * Time tracking (task 3.8) against the REAL stack: Keycloak sign-in, web, API, Postgres. A project and an assigned task
@@ -123,7 +124,7 @@ test.describe('Time tracking with a real Keycloak session', () => {
     const { context, page } = await session(browser);
     await openTime(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('My time');
-    await page.getByTestId('timer-task').selectOption(taskId);
+    await choose(page.getByTestId('timer-task'), taskId);
     await page.getByLabel('Note').first().fill(`timer ${MARK}`);
     await page.getByTestId('timer-start').click();
     await expect(page.getByTestId('timer-running')).toBeVisible();
@@ -136,8 +137,8 @@ test.describe('Time tracking with a real Keycloak session', () => {
     await expect(entry(page, `timer ${MARK}`)).toBeVisible();
     expect(actualMinutes()).toBe(1);
 
-    await page.getByTestId('manual-task').selectOption(taskId);
-    await page.getByLabel('Date', { exact: true }).fill('2026-12-01');
+    await choose(page.getByTestId('manual-task'), taskId);
+    await pickDate(page.getByLabel('Date', { exact: true }), '2026-12-01');
     await page.getByLabel('Minutes', { exact: true }).first().fill('30');
     await page.getByTestId('manual-add').click();
     await expect(entry(page, '0h 30m')).toBeVisible();
@@ -148,10 +149,10 @@ test.describe('Time tracking with a real Keycloak session', () => {
   test('an overlapping interval is rejected with a clear message', async ({ browser }) => {
     const { context, page } = await session(browser);
     await openTime(page);
-    await page.getByTestId('manual-task').selectOption(taskId);
+    await choose(page.getByTestId('manual-task'), taskId);
     const add = async (from: string, to: string) => {
-      await page.getByLabel('Start', { exact: true }).fill(from);
-      await page.getByLabel('End', { exact: true }).fill(to);
+      await pickDateTime(page.getByLabel('Start', { exact: true }), from);
+      await pickDateTime(page.getByLabel('End', { exact: true }), to);
       await page.getByTestId('manual-add').click();
     };
     await add('2026-11-01T10:00', '2026-11-01T11:00');
@@ -188,7 +189,7 @@ test.describe('Time tracking with a real Keycloak session', () => {
   }) => {
     const { context, page } = await session(browser);
     await openTime(page);
-    await page.getByTestId('timer-task').selectOption(taskId);
+    await choose(page.getByTestId('timer-task'), taskId);
     await page.getByLabel('Note').first().fill(`long ${MARK}`);
     await page.getByTestId('timer-start').click();
     await expect(page.getByTestId('timer-running')).toBeVisible();

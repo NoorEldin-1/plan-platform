@@ -4,17 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import {
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  Textarea,
-} from '@plan/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Field, Input, Textarea } from '@plan/ui';
 import { createCampaignAction, updateCampaignAction } from '../../app/(shell)/studio/actions';
 import {
   CAMPAIGN_CHANNELS,
@@ -26,6 +16,7 @@ import {
 import { usePermissions } from '../../lib/session-context';
 import { FormModal } from '../organization/form-modal';
 import { useStudioActions } from './use-studio-actions';
+import { DatePicker, Select } from '../controls';
 
 type Editing = { mode: 'create' } | { mode: 'edit'; campaign: Campaign } | null;
 type BrandOption = { id: string; name: string };
@@ -260,10 +251,15 @@ function CampaignDialog({
       </Field>
       <div className="row wrap">
         <Field label={t('startDate')} required>
-          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <DatePicker value={startDate} onChange={setStartDate} clearable={false} />
         </Field>
         <Field label={t('endDate')} required error={datesBad ? t('endBeforeStart') : undefined}>
-          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <DatePicker
+            value={endDate}
+            min={startDate || undefined}
+            onChange={setEndDate}
+            clearable={false}
+          />
         </Field>
       </div>
       <div className="row wrap">

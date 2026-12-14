@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
+import { choose, pickDate } from '../ui-controls';
 
 /**
  * Capacity and workload (task 3.10) against the REAL stack: Keycloak sign-in, web, API, Postgres. A schedule and a
@@ -158,7 +159,9 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     const form = page.getByTestId('schedule-form');
     await form.getByLabel('Name').fill(SCHEDULE);
     await form.getByLabel('Start').fill('09:00');
+    await form.getByLabel('Start').press('Enter');
     await form.getByLabel('End').fill('17:00');
+    await form.getByLabel('End').press('Enter');
     await form.getByLabel('Break (minutes)').fill('60');
     await page.getByTestId('schedule-create').click();
     const item = page.getByTestId(`schedule-${SCHEDULE}`);
@@ -167,7 +170,7 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     await expect(item.getByText('Default', { exact: true })).toBeVisible();
 
     const holiday = page.getByTestId('holiday-form');
-    await holiday.getByLabel('Date').fill('2027-01-06');
+    await pickDate(holiday.getByLabel('Date'), '2027-01-06');
     await holiday.getByLabel('Name').fill(`Midweek ${MARK}`);
     await page.getByTestId('holiday-create').click();
     await expect(page.getByTestId('holiday-list')).toContainText(`Midweek ${MARK}`);
@@ -214,8 +217,8 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     await ready(member.page);
     await expect(member.page.getByTestId('leave')).toBeVisible();
     const form = member.page.getByTestId('leave-form');
-    await form.getByLabel('First day').fill(LEAVE_START);
-    await form.getByLabel('Last day').fill(LEAVE_END);
+    await pickDate(form.getByLabel('First day'), LEAVE_START);
+    await pickDate(form.getByLabel('Last day'), LEAVE_END);
     await member.page.getByTestId('leave-request').click();
     // The list also holds the approved leave seeded for this user, so pick the request just created by its dates.
     const mine = member.page
@@ -252,21 +255,21 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     const { context, page } = await session(browser);
     await openSchedules(page);
     const assign = page.getByTestId('assignment-form');
-    await assign.getByLabel('Person').selectOption(memberId);
-    await assign.getByLabel('Effective from').fill('2027-06-01');
+    await choose(assign.getByLabel('Person'), memberId);
+    await pickDate(assign.getByLabel('Effective from'), '2027-06-01');
     await page.getByTestId('assignment-create').click();
     await expect(page.getByTestId('assignment-list')).toContainText('Jun 1, 2027');
 
     const allocation = page.getByTestId('allocation-form');
-    await allocation.getByLabel('Person').selectOption(memberId);
-    await allocation.getByLabel('Project').selectOption(projectId);
-    await allocation.getByLabel('First day').fill('2027-06-07');
-    await allocation.getByLabel('Last day').fill('2027-06-13');
-    await allocation.getByLabel('Hours per week').fill('10');
+    await choose(allocation.getByLabel('Person'), memberId);
+    await choose(allocation.getByLabel('Project'), projectId);
+    await pickDate(allocation.getByLabel('First day'), '2027-06-07');
+    await pickDate(allocation.getByLabel('Last day'), '2027-06-13');
+    await allocation.getByRole('spinbutton', { name: 'Hours per week' }).fill('10');
     await page.getByTestId('allocation-create').click();
     await expect(page.getByTestId('allocation-list')).toContainText('10h 0m per week');
-    await allocation.getByLabel('Unit').selectOption('percent');
-    await allocation.getByLabel('Percent', { exact: true }).fill('25');
+    await choose(allocation.getByLabel('Unit'), 'percent');
+    await allocation.getByRole('spinbutton', { name: 'Percent', exact: true }).fill('25');
     await page.getByTestId('allocation-create').click();
     await expect(page.getByTestId('allocation-list')).toContainText('25% of available time');
     expect(ownerId).not.toBe('');
