@@ -436,15 +436,26 @@ jobs:
           # Fails on HIGH/CRITICAL with a fix available; exceptions in .trivyignore (reason + expiry each).
           trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --pkg-types library --ignorefile .trivyignore pnpm-lock.yaml
           found=0
+          scan() { # <tag> after a build
+            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore "$1"
+          }
           while IFS= read -r dockerfile; do
             found=1
             tag="plan-scan/$(echo "$dockerfile" | tr '/.' '--' | tr 'A-Z' 'a-z'):ci"
             echo "::group::build and scan $dockerfile"
-            # Built like its owner builds it: the Dockerfile's own directory is the context (e.g. infrastructure/backup).
-            docker build -f "$dockerfile" -t "$tag" "$(dirname "$dockerfile")"
-            trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore "$tag"
+            if [ "$dockerfile" = infrastructure/prod/Dockerfile ]; then
+              # The production Dockerfile builds from the repository root and has one stage per image.
+              for target in api worker web migrate; do
+                docker build -f "$dockerfile" --target "$target" -t "$tag-$target" .
+                scan "$tag-$target"
+              done
+            else
+              # Built like its owner builds it: the Dockerfile's own directory is the context (e.g. infrastructure/backup).
+              docker build -f "$dockerfile" -t "$tag" "$(dirname "$dockerfile")"
+              scan "$tag"
+            fi
             echo "::endgroup::"
-          done < <(git ls-files '*Dockerfile*' | grep -v node_modules || true)
+          done < <(git ls-files '*Dockerfile' | grep -v node_modules || true)
           if [ "$found" = 0 ]; then echo "No Dockerfile in the repository yet (images arrive with task 4.10): lockfile scanned only."; fi
 
   # Task 4.10: the production packaging on a disposable runner (never a real server): packaging checks, shellcheck,
@@ -504,7 +515,18 @@ jobs:
   gate:
     name: CI gate
     needs:
-      [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, security-audit, prod-like]
+      [
+        changes,
+        static,
+        integration,
+        build,
+        e2e,
+        e2e-report,
+        monitoring,
+        recovery,
+        security-audit,
+        prod-like,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -553,7 +575,19 @@ jobs:
   # It is skipped in full mode. It reports on the affected tests only.
   fast-result:
     name: Draft FAST checks (affected tests only, NOT the merge gate)
-    needs: [changes, static, integration, build, e2e, e2e-report, monitoring, recovery, security-audit, prod-like]
+    needs:
+      [
+        changes,
+        static,
+        integration,
+        build,
+        e2e,
+        e2e-report,
+        monitoring,
+        recovery,
+        security-audit,
+        prod-like,
+      ]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
     timeout-minutes: 5

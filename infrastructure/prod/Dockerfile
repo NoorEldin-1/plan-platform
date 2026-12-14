@@ -12,7 +12,7 @@
 # never copied; the web app is built WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (inlined at build time, so it cannot be
 # switched on later). `migrate` is a one-shot tool image (Prisma CLI + migrations) that runs as plan_migrator.
 
-ARG NODE_IMAGE=node:22.19.0-bookworm-slim@sha256:4a4884e8a44826194dff92ba316264f392056cbe243dcc9fd3551e71cea02b90
+ARG NODE_IMAGE=node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS base
@@ -23,7 +23,7 @@ ENV PNPM_HOME=/pnpm \
     TURBO_TELEMETRY_DISABLED=1 \
     NEXT_TELEMETRY_DISABLED=1
 # OpenSSL here too, so the Prisma schema engine downloaded at install time matches the migrate image's OpenSSL 3.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -61,6 +61,8 @@ RUN for d in /out/api /out/worker /out/web; do \
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
+# Pick up Debian security fixes published after the pinned base image was built.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Drop npm/corepack/yarn from the runtime: nothing installs packages at run time.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm \
       /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg

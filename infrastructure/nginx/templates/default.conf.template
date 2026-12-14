@@ -158,6 +158,16 @@ server {
     proxy_set_header x-plan-client-ip $remote_addr;
   }
 
+  # The socket ticket is a web route (session cookie -> short-lived token); only the socket itself goes to the API.
+  location = /realtime/ticket {
+    set $up_web http://web:3000;
+    proxy_pass $up_web;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
   location /realtime/ {
     set $up_api http://api:4000;
     proxy_pass $up_api;

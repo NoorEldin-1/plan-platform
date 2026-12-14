@@ -80,6 +80,8 @@ function variablesReadByApps() {
  * switches, platform-provided variables and legacy aliases of a documented variable.
  */
 const NOT_DEPLOYMENT_CONFIG = new Map([
+  ['NEXT_PHASE', 'set by Next.js itself'],
+  ['NEXT_RUNTIME', 'set by Next.js itself'],
   ['AI_MOCK_URL', 'test double (refused in production)'],
   ['AI_MOCK_INPROCESS', 'test double (refused in production)'],
   ['SOCIAL_MOCK_PROVIDER_URL', 'test double (refused in production)'],
@@ -247,7 +249,8 @@ test('application containers get only their own secrets', () => {
   const own = {
     api: ['PLAN_APP_PASSWORD', 'VALKEY_PASSWORD'],
     worker: ['PLAN_WORKER_PASSWORD', 'VALKEY_PASSWORD'],
-    web: [],
+    // web: the shared sign-in rate limit lives in Valkey (4.8a), never a database role.
+    web: ['VALKEY_PASSWORD'],
   };
   for (const [name, allowed] of Object.entries(own)) {
     const block = svc.get(name);
@@ -259,7 +262,8 @@ test('application containers get only their own secrets', () => {
   assert.doesNotMatch(svc.get('api'), /plan_worker|plan_migrator|plan_backup/);
   assert.match(svc.get('worker'), /WORKER_DATABASE_URL: postgresql:\/\/plan_worker:/);
   assert.doesNotMatch(svc.get('worker'), /plan_app:|plan_migrator|plan_backup/);
-  assert.doesNotMatch(svc.get('web'), /postgresql:|redis:/);
+  assert.doesNotMatch(svc.get('web'), /postgresql:/);
+  assert.match(svc.get('web'), /VALKEY_URL: redis:\/\/:\$\{VALKEY_PASSWORD:\?\}@valkey:6379/);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
