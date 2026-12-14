@@ -144,11 +144,11 @@ ensure_images() {
   fi
 }
 
-# Starts (or leaves running) the data services and waits until they are healthy. Idempotent: a service that is
-# already healthy is not touched; one that was restarted or is still starting is waited for.
+# Starts the data services that are stopped and waits until they are healthy. Never recreates a running container
+# (--no-recreate), even when its configuration drifted. Returns non-zero (no exit) when they do not become healthy;
+# the caller decides: deploy.sh dies, rollback.sh warns and still starts the previous release.
 ensure_data_services() {
-  compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs ||
-    die "data services did not become healthy"
+  compose up -d --no-recreate --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs
 }
 
 # Waits for the application services of the CURRENT tag to be healthy.
