@@ -367,6 +367,13 @@ services:
     image: clamav/clamav:1.4@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83
     # The signature database alone needs ~1 GB in clamd (more briefly while freshclam reloads it).
     mem_limit: ${CLAMAV_MEM:-1536m}
+    # clamd reloads new signatures in place (ConcurrentDatabaseReload no): the default loads a second copy first, which
+    # doubled the memory at the daily update and got clamd OOM-killed under the limit (production, 2026-12-14). Scans
+    # wait for the reload (a few seconds) instead.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - sed -i "s/^#\\?ConcurrentDatabaseReload.*/ConcurrentDatabaseReload no/" /etc/clamav/clamd.conf && exec /init
     cpus: ${CLAMAV_CPUS:-1.0}
     environment:
       # Production keeps freshclam running (signature updates).
