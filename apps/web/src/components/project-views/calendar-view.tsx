@@ -90,7 +90,8 @@ export function CalendarView({
         <p className="muted pj-sub" data-testid="cal-summary">
           {t('calendar.summary', { count: inMonth.length })}
         </p>
-        <div className="pv-calscroll">
+        {/* Scrolls sideways on narrow screens: focusable so keyboard users can scroll it (WCAG 2.1.1). */}
+        <div className="pv-calscroll" tabIndex={0} role="region" aria-label={t('calendar.label')}>
           <div className="cal pj-cal" role="group" aria-label={t('calendar.label')}>
             {dow.map((d, i) => (
               <div key={i} className="dow" aria-hidden="true">

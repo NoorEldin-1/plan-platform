@@ -178,7 +178,8 @@ export interface Seen {
 export async function visit(page: Page, url: string, locale: Locale = 'en'): Promise<Seen> {
   const res = await page.goto(url);
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.locator('h1').first()).toBeAttached();
+  // Loaded once the main heading or a full-page state heading (not found / no access use h3) is in the page.
+  await expect(page.locator('main h1, main h2, main h3, h1').first()).toBeAttached();
   const status = res?.status() ?? 0;
   const at = new URL(page.url()).pathname;
   const text = await page.locator('body').innerText();

@@ -297,9 +297,8 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
   route('/ai', shell(need('ai.use'))),
 
-  // ---- placeholder sections served by the catch-all (permission from the sidebar entry, flags on by default) ----
-  route('/forgot-password', shell(), undefined, true),
-  route('/signup', shell(), undefined, true),
+  // Every former placeholder section is a real page now. /forgot-password and /signup are route handlers that hand
+  // over to the identity provider (no page of the app), so they are not part of the route x role matrix.
 ];
 
 /** Pathname a route ends on for a role. */
