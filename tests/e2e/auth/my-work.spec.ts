@@ -176,3 +176,58 @@ test.describe('My projects, goals and documents', () => {
     await context.close();
   });
 });
+
+test.describe('Daily report', () => {
+  const ACCOMPLISHED = `Shipped the report ${MARK}`;
+
+  test('an employee submits today, and the manager reads it in team reports', async ({
+    browser,
+  }) => {
+    const member = await session(browser, MEMBER);
+    await open(member.page, '/me/report');
+    await expect(member.page.getByRole('heading', { level: 1 })).toHaveText('Daily report');
+    await member.page.getByTestId('dr-submit').click();
+    await expect(
+      member.page.getByText('Tell your manager what you worked on.').first(),
+    ).toBeVisible();
+    await member.page.getByTestId('dr-accomplished').fill(ACCOMPLISHED);
+    await member.page.getByTestId('dr-hours').fill('2');
+    await member.page.getByTestId('dr-submit').click();
+    await expect(member.page.getByText('Daily report submitted').first()).toBeVisible();
+    await expectNoSeriousA11yViolations(member.page);
+    await member.context.close();
+
+    const owner = await session(browser, OWNER);
+    await open(owner.page, '/me/team-reports');
+    await expect(owner.page.getByRole('heading', { level: 1 })).toHaveText('Team reports');
+    await expect(
+      owner.page.getByTestId('team-report').filter({ hasText: ACCOMPLISHED }),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(owner.page);
+    await owner.context.close();
+  });
+
+  test('another organization never sees it, and an employee has no team view', async ({
+    browser,
+  }) => {
+    const other = await session(browser, OTHER_ORG_OWNER);
+    await open(other.page, '/me/team-reports');
+    await expect(other.page.getByText(ACCOMPLISHED)).toHaveCount(0);
+    await other.context.close();
+
+    const member = await session(browser, MEMBER);
+    await open(member.page, '/me/team-reports');
+    await expect(member.page.getByText(ACCOMPLISHED)).toHaveCount(0);
+    await member.context.close();
+  });
+
+  test('Arabic on a phone: the report form fits and stays accessible', async ({ browser }) => {
+    const { context, page } = await session(browser, MEMBER, { locale: 'ar', mobile: true });
+    await open(page, '/me/report');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByTestId('daily-report-form')).toBeVisible();
+    await noOverflow(page);
+    await expectNoSeriousA11yViolations(page);
+    await context.close();
+  });
+});

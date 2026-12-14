@@ -1673,6 +1673,27 @@ erDiagram
   }
 ```
 
+## Daily reports (fix wave 2)
+
+```mermaid
+erDiagram
+  daily_reports {
+    uuid id PK
+    uuid organization_id
+    uuid membership_id
+    date report_date
+    text accomplished
+    text plan_next "nullable"
+    int minutes_logged "nullable"
+    boolean has_blocker
+    text status
+    timestamptz submitted_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

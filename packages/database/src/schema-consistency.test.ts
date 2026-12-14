@@ -34,6 +34,7 @@ describe('schema/migration consistency', () => {
       [
         'automation_destinations',
         'support_access_grants',
+        'daily_reports',
         'webhook_hooks',
         'webhook_receipts',
         'workflow_actions',

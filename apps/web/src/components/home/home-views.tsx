@@ -3,10 +3,14 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Badge, Card, EmptyState, Icon } from '@plan/ui';
 import type { ExecutiveDashboard } from '../../lib/api/executive';
 import type { InboxItem } from '../../lib/api/approvals';
+import type { DailyReport } from '../../lib/api/daily-reports';
 import type { MyTask } from '../../lib/api/my-work';
 import type { Project } from '../../lib/api/projects';
 import type { TimeEntry } from '../../lib/api/time';
 import { getFormat } from '../../lib/server-format';
+import { DailyReportCard } from '../daily-report/report-card';
+import { HomeActions } from '../daily-report/home-actions';
+import '../daily-report/daily-report.css';
 import { TaskRows } from '../my-work/task-rows';
 import { isoToday } from './today';
 import { TimerValue } from './timer-card';
@@ -26,6 +30,10 @@ export interface HomeData {
   name: string;
   /** The organization's IANA time zone: "today" is its calendar day. */
   timeZone?: string;
+  /** The person's daily report for today; null when they may not write one (no `daily_report.submit`). */
+  dailyReport?: { date: string; report: DailyReport | null } | null;
+  /** How many of the people a manager may read reports of have submitted today; null without `daily_report.read`. */
+  teamReports?: { submitted: number; total: number } | null;
 }
 
 async function getTaskText() {
@@ -116,6 +124,11 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
             })}
           </p>
         </div>
+        <HomeActions
+          date={data.dailyReport?.date ?? today}
+          report={data.dailyReport?.report ?? null}
+          canReport={!!data.dailyReport}
+        />
       </div>
 
       {data.failed ? (
@@ -274,6 +287,13 @@ export async function EmployeeHome({ data }: { data: HomeData }) {
               />
             )}
           </Card>
+          {data.dailyReport ? (
+            <DailyReportCard
+              date={data.dailyReport.date}
+              report={data.dailyReport.report}
+              {...(data.timeZone ? { timeZone: data.timeZone } : {})}
+            />
+          ) : null}
         </div>
       </div>
     </div>
@@ -473,6 +493,25 @@ export async function ManagerHome({
           </Card>
         </div>
         <div className="col" style={{ gap: 16, minWidth: 0 }}>
+          {data.teamReports ? (
+            <Card
+              title={t('mgr.reports.title')}
+              sub={t('mgr.reports.sub')}
+              actions={
+                <Link className="btn btn-sm btn-ghost" href="/me/team-reports">
+                  {t('mgr.reports.open')}
+                </Link>
+              }
+              data-testid="home-team-reports"
+            >
+              <p className="dr-text" style={{ fontWeight: 600 }}>
+                {t('mgr.reports.count', {
+                  submitted: f.num(data.teamReports.submitted),
+                  total: f.num(data.teamReports.total),
+                })}
+              </p>
+            </Card>
+          ) : null}
           {data.canApprove ? (
             <Card
               title={t('approvals.title')}

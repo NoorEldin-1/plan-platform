@@ -605,6 +605,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: 'SI--',
       automation_destinations: 'SIU-',
       support_access_grants: 'SIU-',
+      daily_reports: 'SIU-',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -737,6 +738,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: '----',
       automation_destinations: '----',
       support_access_grants: '----',
+      daily_reports: '----',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {

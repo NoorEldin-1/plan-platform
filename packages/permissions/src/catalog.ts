@@ -97,6 +97,10 @@ export const PERMISSION_DEFINITIONS = {
   'workload.read': def('View workload and capacity', 'project'),
   'workload.manage': def('Allocate resources and manage capacity', 'project'),
 
+  // Daily reports (own report; the team view is scoped by who the reader may see)
+  'daily_report.submit': def('Write and submit your own daily report'),
+  'daily_report.read': def('Read the daily reports of the people in your scope', 'project'),
+
   // Reporting, goals, knowledge
   'report.read': def('View reports and dashboards', 'project'),
   'report.export': def('Export reports', 'project'),

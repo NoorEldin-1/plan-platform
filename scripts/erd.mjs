@@ -143,6 +143,7 @@ const SECTIONS = [
     ],
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
+  ['Daily reports (fix wave 2)', ['DailyReport']],
 ];
 
 const SCALAR = {

@@ -13,7 +13,9 @@ export type MyTab =
   | 'timesheets'
   | 'goals'
   | 'documents'
-  | 'leave';
+  | 'leave'
+  | 'report'
+  | 'team-reports';
 
 /** Section tabs of "My workspace" (reference `.subnav`). */
 export function MyTabs({ tabs }: { tabs: MyTab[] }) {
@@ -32,7 +34,7 @@ export function MyTabs({ tabs }: { tabs: MyTab[] }) {
             aria-current={current ? 'page' : undefined}
             data-testid={`mytab-${tab}`}
           >
-            {t(tab)}
+            {t(tab === 'team-reports' ? 'teamReports' : tab)}
           </TransitionLink>
         );
       })}

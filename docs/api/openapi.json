@@ -53,6 +53,9 @@
       "name": "content"
     },
     {
+      "name": "daily-reports"
+    },
+    {
       "name": "dashboards"
     },
     {
@@ -8414,6 +8417,194 @@
               },
               "x-zod-schema": "createPostBody"
             }
+          }
+        }
+      }
+    },
+    "/daily-reports/mine": {
+      "get": {
+        "operationId": "get_daily_reports_mine",
+        "summary": "mine",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.submit"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_daily_reports_mine",
+        "summary": "save",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.submit"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "accomplished": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "planNext": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minutesLogged": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasBlocker": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "submit": {
+                    "type": "boolean"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "accomplished",
+                  "submit"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "saveReportBody"
+            }
+          }
+        }
+      }
+    },
+    "/daily-reports/team": {
+      "get": {
+        "operationId": "get_daily_reports_team",
+        "summary": "team",
+        "tags": [
+          "daily-reports"
+        ],
+        "x-source": "apps/api/src/modules/daily-reports/daily-reports.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "daily_report.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
