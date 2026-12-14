@@ -112,8 +112,7 @@ export function SupportAccessView({
                     <div className="row wrap">
                       {g.status === 'requested' ? (
                         <>
-                          <label className="row">
-                            <span className="sr-only">{t('hoursFor', { who })}</span>
+                          <div className="row">
                             <Select
                               className="pj-xs"
                               aria-label={t('hoursFor', { who })}
@@ -123,7 +122,7 @@ export function SupportAccessView({
                                 (n) => ({ value: String(n), label: t('hours', { count: n }) }),
                               )}
                             />
-                          </label>
+                          </div>
                           <Button
                             size="sm"
                             variant="primary"

@@ -263,11 +263,11 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     await choose(allocation.getByLabel('Project'), projectId);
     await pickDate(allocation.getByLabel('First day'), '2027-06-07');
     await pickDate(allocation.getByLabel('Last day'), '2027-06-13');
-    await allocation.getByLabel('Hours per week').fill('10');
+    await allocation.getByRole('spinbutton', { name: 'Hours per week' }).fill('10');
     await page.getByTestId('allocation-create').click();
     await expect(page.getByTestId('allocation-list')).toContainText('10h 0m per week');
     await choose(allocation.getByLabel('Unit'), 'percent');
-    await allocation.getByLabel('Percent', { exact: true }).fill('25');
+    await allocation.getByRole('spinbutton', { name: 'Percent', exact: true }).fill('25');
     await page.getByTestId('allocation-create').click();
     await expect(page.getByTestId('allocation-list')).toContainText('25% of available time');
     expect(ownerId).not.toBe('');
