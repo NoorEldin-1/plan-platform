@@ -85,6 +85,7 @@ test.describe('Organization area with a real Keycloak session', () => {
   test('owner lists the real members of their organization only', async ({ page }) => {
     await signIn(page, 'ownerA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
     await expect(rowOf(page, 'Owner A')).toContainText('Owner');
     await expect(rowOf(page, 'Member A')).toContainText('Employee');
