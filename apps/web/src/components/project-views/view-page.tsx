@@ -30,9 +30,13 @@ import {
 } from './view-logic';
 import { ViewToolbar } from './view-toolbar';
 
-/** One page of tasks is 100; 20 pages (2 000 tasks) is far beyond a single project's board. */
-const PAGE = 100;
-const MAX_PAGES = 20;
+/**
+ * Pages are as large as the API allows (500), so a normal project is ONE request and the 2 000-task ceiling is four
+ * sequential ones (it used to be twenty pages of 100 on every navigation and every refresh). Cursors are opaque, so
+ * the pages cannot be fetched in parallel; the truncation banner covers anything beyond the ceiling.
+ */
+const PAGE = 500;
+const MAX_PAGES = 4;
 
 async function loadAllTasks(
   projectId: string,

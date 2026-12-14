@@ -24,9 +24,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   if (!hasPermission(session.permissions, 'task.read')) return <NoAccess />;
 
   const result = await load(async () => {
-    const task = await (await getTasksApi()).getTask(id);
+    // The workflow needs only the task id, so it runs beside the task; the project needs the task's project id and
+    // follows it. Three round trips in series became two.
+    const [task, workflow] = await Promise.all([
+      (await getTasksApi()).getTask(id),
+      (await getTaskWorkflowApi()).getWorkflow(id),
+    ]);
     const project = await (await getProjectsApi()).getProject(task.projectId);
-    const workflow = await (await getTaskWorkflowApi()).getWorkflow(id);
     return {
       task,
       workflow,

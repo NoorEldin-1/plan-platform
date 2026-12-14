@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT === 'standalone'
     ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '../..') }
     : {}),
+  experimental: {
+    // Client router cache for dynamic pages: a page visited in the last 30 s is shown at once on a repeat click or
+    // back/forward instead of waiting for the server again (the loading skeleton covers the first visit). Nothing
+    // stale can outlive a change that matters: every server action that touches data, `router.refresh()` and any
+    // cookie write invalidate the whole cache, sign-out is a full document navigation (the cache dies with the page),
+    // and switching organization or previewing a role does `writeCookie` + `router.refresh()`.
+    // src/lib/router-cache.test.ts pins both the setting and those invalidating call sites.
+    staleTimes: { dynamic: 30 },
+  },
   // The dev badge overlaps the sidebar toggle and intercepts pointer events in E2E.
   devIndicators: false,
   // @plan/ui ships TypeScript source (just-in-time package).

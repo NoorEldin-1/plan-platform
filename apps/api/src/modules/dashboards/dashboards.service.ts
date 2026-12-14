@@ -20,6 +20,7 @@ import type {
   ProjectBudgetDto,
   ProjectRowDto,
 } from './dashboards.dto.js';
+import { DashboardCache } from './dashboards.cache.js';
 import { achievedOnTime, projectHealth, ratio } from './dashboards.math.js';
 import type { DrilldownMetric, DrilldownQuery, ExecutiveQuery } from './dashboards.schemas.js';
 
@@ -77,6 +78,8 @@ export class DashboardsService {
     private readonly sprints: SprintsService,
     private readonly changeRequests: ChangeRequestsService,
   ) {}
+
+  private readonly cache = new DashboardCache<ExecutiveDashboardDto>();
 
   // ---- scope -------------------------------------------------------------------------------------
 
@@ -295,192 +298,226 @@ export class DashboardsService {
 
   // ---- executive dashboard -------------------------------------------------------------------------
 
+  /** Latest audit row of the organization: changes on every audited write (cache invalidation, see the cache). */
+  private async dataVersion(tx: Tx, org: string): Promise<string> {
+    const last = await tx.auditLog.findFirst({
+      where: { organizationId: org },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, createdAt: true },
+    });
+    return last ? `${last.createdAt.toISOString()}/${last.id}` : 'none';
+  }
+
   async executive(actor: Actor, q: ExecutiveQuery): Promise<ExecutiveDashboardDto> {
     return this.projects.run(actor, async (tx) => {
       const org = actor.organizationId;
+      // Authorization is recomputed on every request; only the aggregates are cached, keyed by what the caller sees.
+      // INVARIANT: the cached result is a pure function of `view` below. Any figure that starts to depend on WHO is
+      // asking (a hidden amount, "my approvals", per-user ordering) must be added to `view`, or it will leak between
+      // users of the same organization for up to the TTL. dashboards.cache.service.unit.test.ts guards the wiring.
       const c = await this.context(tx, actor, q);
-      const ids = c.projectIds;
-
-      const [
-        budgetRows,
-        riskRows,
-        progress,
-        overdueMilestoneRows,
-        overdueTasks,
-        completed,
-        milestones,
-        pending,
-        effort,
-      ] = await Promise.all([
-        this.budgets.summaryForProjects(tx, org, ids),
-        this.risks.projectRiskStats(tx, org, ids),
-        projectsTaskProgress(tx, org, ids),
-        tx.milestone.findMany({
-          where: {
-            organizationId: org,
-            projectId: { in: ids },
-            status: 'open',
-            dueDate: { lt: new Date(`${c.today}T00:00:00Z`) },
-          },
-          select: { id: true, name: true, nameAr: true, projectId: true, dueDate: true },
-          orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
-        }),
-        c.taskProjectIds.length ? tx.task.count({ where: this.overdueTaskWhere(c, org) }) : 0,
-        this.completedTaskCount(tx, org, c),
-        this.achievedMilestones(tx, org, c),
-        this.pendingApprovals(tx, actor, c),
-        this.workload(tx, org, c),
-      ]);
-
-      const budgetOf = new Map(budgetRows.map((b) => [b.projectId, b]));
-      const riskOf = new Map(riskRows.map((r) => [r.projectId, r]));
-      const overdueMsOf = new Map<string, number>();
-      for (const m of overdueMilestoneRows)
-        overdueMsOf.set(m.projectId, (overdueMsOf.get(m.projectId) ?? 0) + 1);
-
-      const healthOf = new Map(
-        c.projects.map((p) => [
-          p.id,
-          projectHealth(p.status, {
-            overdueMilestones: overdueMsOf.get(p.id) ?? 0,
-            blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
-            budgetOverThreshold: budgetOf.get(p.id)?.overThreshold ?? false,
-          }),
-        ]),
-      );
-
-      // Rows: at-risk projects first, then by title; read models for sprint and change requests only for what is shown.
-      const sorted = [...c.projects].sort((a, b) => {
-        const rank = (p: ScopedProject): number =>
-          healthOf.get(p.id)?.health === 'at_risk' ? 0 : 1;
-        return rank(a) - rank(b) || a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1);
-      });
-      const shown = sorted.slice(0, MAX_PROJECT_ROWS);
-      const shownIds = shown.map((p) => p.id);
-      const [sprintRows, crRows] = await Promise.all([
-        this.sprints.activeSprintSummary(tx, org, shownIds),
-        this.changeRequests.pendingCounts(tx, org, shownIds),
-      ]);
-      const sprintOf = new Map(sprintRows.map((s) => [s.projectId, s]));
-      const crOf = new Map(crRows.map((r) => [r.projectId, r.pending]));
-
-      const rows: ProjectRowDto[] = shown.map((p) => {
-        const h = healthOf.get(p.id) ?? { health: null, reasons: [] };
-        const pr = progress.get(p.id) ?? { completed: 0, eligible: 0, ratio: null };
-        const sprint = sprintOf.get(p.id);
-        return {
-          id: p.id,
-          code: p.code,
-          title: p.title,
-          titleAr: p.titleAr,
-          status: p.status,
-          targetDate: day(p.targetDate),
-          health: h.health,
-          reasons: h.reasons,
-          progress: {
-            completed: pr.completed,
-            eligible: pr.eligible,
-            ratio: ratio(pr.completed, pr.eligible),
-          },
-          overdueMilestones: overdueMsOf.get(p.id) ?? 0,
-          openRisks: riskOf.get(p.id)?.open ?? 0,
-          blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
-          pendingChangeRequests: crOf.get(p.id) ?? 0,
-          activeSprint: sprint
-            ? {
-                name: sprint.name,
-                endDate: sprint.endDate,
-                completedPoints: sprint.points.completed,
-                plannedPoints: sprint.points.planned,
-              }
-            : null,
-          budget: this.budgetDto(budgetOf.get(p.id)),
-          href: `/projects/${p.id}/overview`,
-        };
-      });
-
-      const active = c.projects.filter((p) => p.status === 'active');
-      const onTime = milestones.filter((m) => m.onTime).length;
-
-      const exceptions: ExceptionDto[] = [];
-      for (const m of overdueMilestoneRows) {
-        const p = c.byId.get(m.projectId);
-        if (!p) continue;
-        exceptions.push({
-          kind: 'overdue_milestone',
-          title: m.name,
-          titleAr: m.nameAr,
-          projectId: p.id,
-          projectCode: p.code,
-          dueDate: day(m.dueDate),
-          daysLate: daysBetween(day(m.dueDate), c.today),
-          count: null,
-          ageDays: null,
-          href: `/projects/${p.id}/overview`,
-        });
-      }
-      for (const p of sorted) {
-        const h = healthOf.get(p.id);
-        const blocking = riskOf.get(p.id)?.blocking ?? 0;
-        if (h?.reasons.includes('blocking_risks'))
-          exceptions.push(
-            this.projectException('blocking_risks', p, `/projects/${p.id}/risks`, blocking),
-          );
-        const b = budgetOf.get(p.id);
-        if (h?.reasons.includes('budget_threshold') && b)
-          exceptions.push(
-            this.projectException('budget_threshold', p, `/projects/${p.id}/budget`, null),
-          );
-      }
-      for (const a of pending ?? []) {
-        if (!a.escalated && !a.overdue) continue;
-        exceptions.push({
-          kind: a.escalated ? 'escalated_approval' : 'overdue_approval',
-          title: a.name,
-          titleAr: null,
-          projectId: null,
-          projectCode: null,
-          dueDate: null,
-          daysLate: null,
-          count: null,
-          ageDays: this.approvalAgeDays(c, a.createdAt),
-          href: `/approvals/requests/${a.id}`,
-        });
-      }
-
-      return {
-        generatedAt: c.now.toISOString(),
-        timeZone: c.timeZone,
-        today: c.today,
-        period: { from: c.period.from, to: c.period.to },
-        filters: c.filters,
-        visibleProjects: c.projects.length,
-        metrics: {
-          activeProjects: {
-            count: active.length,
-            atRisk: active.filter((p) => healthOf.get(p.id)?.health === 'at_risk').length,
-          },
-          overdueTasks: { count: overdueTasks },
-          completedTasks: { count: completed },
-          onTimeDelivery: {
-            onTime,
-            denominator: milestones.length,
-            sampleSize: milestones.length,
-            ratio: ratio(onTime, milestones.length),
-          },
-          pendingApprovals: this.approvalsMetric(pending, c),
-          budget: {
-            totals: this.budgets.aggregate(budgetRows),
-            projects: budgetRows.length,
-          },
-          workload: effort,
-          marketing: { available: false, reason: 'studio_not_enabled' },
+      const scope = {
+        organizationId: org,
+        view: {
+          today: c.today,
+          timeZone: c.timeZone,
+          period: c.period,
+          filters: c.filters,
+          projects: c.projects.map((p) => [p.id, p.taskReadable]),
+          approvals: can(actor.principal, 'approval.read', orgResource(org)),
         },
-        projects: rows,
-        projectsTruncated: c.projects.length > shown.length,
-        exceptions: exceptions.slice(0, MAX_EXCEPTIONS),
+      };
+      const version = await this.dataVersion(tx, org);
+      const cached = this.cache.get(scope, version);
+      if (cached) return cached;
+      const result = await this.computeExecutive(tx, actor, c);
+      this.cache.set(scope, version, result);
+      return result;
+    });
+  }
+
+  private async computeExecutive(tx: Tx, actor: Actor, c: Context): Promise<ExecutiveDashboardDto> {
+    const org = actor.organizationId;
+    const ids = c.projectIds;
+
+    const [
+      budgetRows,
+      riskRows,
+      progress,
+      overdueMilestoneRows,
+      overdueTasks,
+      completed,
+      milestones,
+      pending,
+      effort,
+    ] = await Promise.all([
+      this.budgets.summaryForProjects(tx, org, ids),
+      this.risks.projectRiskStats(tx, org, ids),
+      projectsTaskProgress(tx, org, ids),
+      tx.milestone.findMany({
+        where: {
+          organizationId: org,
+          projectId: { in: ids },
+          status: 'open',
+          dueDate: { lt: new Date(`${c.today}T00:00:00Z`) },
+        },
+        select: { id: true, name: true, nameAr: true, projectId: true, dueDate: true },
+        orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+      }),
+      c.taskProjectIds.length ? tx.task.count({ where: this.overdueTaskWhere(c, org) }) : 0,
+      this.completedTaskCount(tx, org, c),
+      this.achievedMilestones(tx, org, c),
+      this.pendingApprovals(tx, actor, c),
+      this.workload(tx, org, c),
+    ]);
+
+    const budgetOf = new Map(budgetRows.map((b) => [b.projectId, b]));
+    const riskOf = new Map(riskRows.map((r) => [r.projectId, r]));
+    const overdueMsOf = new Map<string, number>();
+    for (const m of overdueMilestoneRows)
+      overdueMsOf.set(m.projectId, (overdueMsOf.get(m.projectId) ?? 0) + 1);
+
+    const healthOf = new Map(
+      c.projects.map((p) => [
+        p.id,
+        projectHealth(p.status, {
+          overdueMilestones: overdueMsOf.get(p.id) ?? 0,
+          blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
+          budgetOverThreshold: budgetOf.get(p.id)?.overThreshold ?? false,
+        }),
+      ]),
+    );
+
+    // Rows: at-risk projects first, then by title; read models for sprint and change requests only for what is shown.
+    const sorted = [...c.projects].sort((a, b) => {
+      const rank = (p: ScopedProject): number => (healthOf.get(p.id)?.health === 'at_risk' ? 0 : 1);
+      return rank(a) - rank(b) || a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1);
+    });
+    const shown = sorted.slice(0, MAX_PROJECT_ROWS);
+    const shownIds = shown.map((p) => p.id);
+    const [sprintRows, crRows] = await Promise.all([
+      this.sprints.activeSprintSummary(tx, org, shownIds),
+      this.changeRequests.pendingCounts(tx, org, shownIds),
+    ]);
+    const sprintOf = new Map(sprintRows.map((s) => [s.projectId, s]));
+    const crOf = new Map(crRows.map((r) => [r.projectId, r.pending]));
+
+    const rows: ProjectRowDto[] = shown.map((p) => {
+      const h = healthOf.get(p.id) ?? { health: null, reasons: [] };
+      const pr = progress.get(p.id) ?? { completed: 0, eligible: 0, ratio: null };
+      const sprint = sprintOf.get(p.id);
+      return {
+        id: p.id,
+        code: p.code,
+        title: p.title,
+        titleAr: p.titleAr,
+        status: p.status,
+        targetDate: day(p.targetDate),
+        health: h.health,
+        reasons: h.reasons,
+        progress: {
+          completed: pr.completed,
+          eligible: pr.eligible,
+          ratio: ratio(pr.completed, pr.eligible),
+        },
+        overdueMilestones: overdueMsOf.get(p.id) ?? 0,
+        openRisks: riskOf.get(p.id)?.open ?? 0,
+        blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
+        pendingChangeRequests: crOf.get(p.id) ?? 0,
+        activeSprint: sprint
+          ? {
+              name: sprint.name,
+              endDate: sprint.endDate,
+              completedPoints: sprint.points.completed,
+              plannedPoints: sprint.points.planned,
+            }
+          : null,
+        budget: this.budgetDto(budgetOf.get(p.id)),
+        href: `/projects/${p.id}/overview`,
       };
     });
+
+    const active = c.projects.filter((p) => p.status === 'active');
+    const onTime = milestones.filter((m) => m.onTime).length;
+
+    const exceptions: ExceptionDto[] = [];
+    for (const m of overdueMilestoneRows) {
+      const p = c.byId.get(m.projectId);
+      if (!p) continue;
+      exceptions.push({
+        kind: 'overdue_milestone',
+        title: m.name,
+        titleAr: m.nameAr,
+        projectId: p.id,
+        projectCode: p.code,
+        dueDate: day(m.dueDate),
+        daysLate: daysBetween(day(m.dueDate), c.today),
+        count: null,
+        ageDays: null,
+        href: `/projects/${p.id}/overview`,
+      });
+    }
+    for (const p of sorted) {
+      const h = healthOf.get(p.id);
+      const blocking = riskOf.get(p.id)?.blocking ?? 0;
+      if (h?.reasons.includes('blocking_risks'))
+        exceptions.push(
+          this.projectException('blocking_risks', p, `/projects/${p.id}/risks`, blocking),
+        );
+      const b = budgetOf.get(p.id);
+      if (h?.reasons.includes('budget_threshold') && b)
+        exceptions.push(
+          this.projectException('budget_threshold', p, `/projects/${p.id}/budget`, null),
+        );
+    }
+    for (const a of pending ?? []) {
+      if (!a.escalated && !a.overdue) continue;
+      exceptions.push({
+        kind: a.escalated ? 'escalated_approval' : 'overdue_approval',
+        title: a.name,
+        titleAr: null,
+        projectId: null,
+        projectCode: null,
+        dueDate: null,
+        daysLate: null,
+        count: null,
+        ageDays: this.approvalAgeDays(c, a.createdAt),
+        href: `/approvals/requests/${a.id}`,
+      });
+    }
+
+    return {
+      generatedAt: c.now.toISOString(),
+      timeZone: c.timeZone,
+      today: c.today,
+      period: { from: c.period.from, to: c.period.to },
+      filters: c.filters,
+      visibleProjects: c.projects.length,
+      metrics: {
+        activeProjects: {
+          count: active.length,
+          atRisk: active.filter((p) => healthOf.get(p.id)?.health === 'at_risk').length,
+        },
+        overdueTasks: { count: overdueTasks },
+        completedTasks: { count: completed },
+        onTimeDelivery: {
+          onTime,
+          denominator: milestones.length,
+          sampleSize: milestones.length,
+          ratio: ratio(onTime, milestones.length),
+        },
+        pendingApprovals: this.approvalsMetric(pending, c),
+        budget: {
+          totals: this.budgets.aggregate(budgetRows),
+          projects: budgetRows.length,
+        },
+        workload: effort,
+        marketing: { available: false, reason: 'studio_not_enabled' },
+      },
+      projects: rows,
+      projectsTruncated: c.projects.length > shown.length,
+      exceptions: exceptions.slice(0, MAX_EXCEPTIONS),
+    };
   }
 
   private projectException(
@@ -533,10 +570,11 @@ export class DashboardsService {
     const [agg, unestimated, people] = await Promise.all([
       tx.task.aggregate({ where, _sum: { estimateMinutes: true }, _count: { _all: true } }),
       tx.task.count({ where: { ...where, estimateMinutes: null } }),
-      tx.taskAssignee.findMany({
+      // GROUP BY in SQL: Prisma's `distinct` deduplicates in memory, which shipped every assignment of the scope
+      // (~95,000 rows on the representative dataset) to the API on each dashboard load.
+      tx.taskAssignee.groupBy({
+        by: ['membershipId'],
         where: { organizationId: org, task: where },
-        distinct: ['membershipId'],
-        select: { membershipId: true },
       }),
     ]);
     const assignedMinutes = agg._sum.estimateMinutes ?? 0;

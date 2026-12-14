@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import { ready, seedPrefs, type Locale } from '../shell/helpers';

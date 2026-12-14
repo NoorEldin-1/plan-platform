@@ -3,12 +3,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import {
   expect,
-  test,
   type Browser,
   type BrowserContext,
   type Locator,
   type Page,
 } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from '../shell/helpers';
 import { choose, expectChosen, pickDate } from '../ui-controls';
 

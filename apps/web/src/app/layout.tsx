@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Providers } from '../components/providers';
+import { NavProgress } from '../components/shell/nav-progress';
 import { dirOf, type Locale } from '../i18n/config';
 import { getOptionalSession } from '../lib/session';
 import { getServerPrefs } from '../lib/server-prefs';
@@ -90,6 +91,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a className="skip-link" href="#main">
           {t('skipToContent')}
         </a>
+        <NavProgress />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers session={session} theme={prefs.theme} sidebar={prefs.sidebar}>
             {children}

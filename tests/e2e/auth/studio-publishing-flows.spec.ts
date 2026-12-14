@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { execFileSync } from 'node:child_process';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 import { pickDateTime } from '../ui-controls';

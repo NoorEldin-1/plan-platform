@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready } from '../shell/helpers';
 
 /**
@@ -209,7 +210,7 @@ test.describe('Notifications with a real Keycloak session', () => {
     const orgA = psql(
       `SELECT m.organization_id FROM memberships m JOIN users u ON u.id=m.user_id WHERE lower(u.email)='ownera@orga.test'`,
     );
-    const ticket = await (await b.context.request.get('/realtime/ticket')).json();
+    const ticket = await (await b.context.request.get('/rt/ticket')).json();
     expect(await socketHandshake({ token: ticket.token, orgId: ticket.orgId })).toEqual({
       connected: true,
     });
