@@ -16974,7 +16974,7 @@
               "default": 25,
               "type": "integer",
               "minimum": 1,
-              "maximum": 100
+              "maximum": 500
             }
           },
           {

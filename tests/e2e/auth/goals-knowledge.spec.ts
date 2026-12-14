@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 import { choose, pickDate } from '../ui-controls';

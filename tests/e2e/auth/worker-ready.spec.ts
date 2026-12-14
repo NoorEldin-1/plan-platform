@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 
 /**
  * The full stack is up (carry-over of Phase 2): the worker's /ready endpoint answers 200 only when it can reach every

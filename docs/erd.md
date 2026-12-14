@@ -147,6 +147,7 @@ erDiagram
     AuditOutcome outcome
     text correlation_id "nullable"
     timestamptz created_at
+    uuid project_ref "nullable"
   }
   outbox_events {
     uuid id PK

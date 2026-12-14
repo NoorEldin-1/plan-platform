@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { settleAnimations } from '../axe-settle';
 import {
   BASE,
@@ -144,6 +145,8 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
   await press(page, 'new-workflow');
   await expect(page).toHaveURL(/\/automation\/new$/);
   await ready(page);
+  // The route skeleton commits (and the URL changes) before the form exists: wait for the form to take focus.
+  await expect(page.getByTestId('workflow-name')).toBeFocused();
 
   // The name field has focus on arrival; Enter submits.
   await page.keyboard.type(`Notify ${MARK}`);

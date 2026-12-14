@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready } from '../shell/helpers';
 
 /**
@@ -70,6 +71,19 @@ test.describe('production stack behind nginx', () => {
     expect(headers['x-powered-by']).toBeUndefined();
     await ready(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+  });
+
+  test('production is invitation-only: no "Create an account" link, and the sign-up entries fall back to /login', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await ready(page);
+    await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveCount(0);
+    for (const entry of ['/signup', '/auth/login?step=register']) {
+      await page.goto(entry);
+      await expect(page, entry).toHaveURL(/\/login$/);
+    }
   });
 
   test('internal endpoints are not reachable through the proxy', async ({ request }) => {
