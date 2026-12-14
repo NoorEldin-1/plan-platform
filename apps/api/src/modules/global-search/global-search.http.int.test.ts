@@ -70,6 +70,14 @@ afterAll(async () => {
 });
 
 describe('GET /search', () => {
+  it.each(['projects', 'tasks', 'people', 'articles'])(
+    'each group answers on its own for the owner (%s)',
+    async (type) => {
+      const res = await search(owner, tag, type);
+      expect(res.status, `${type}: ${res.text}`).toBe(200);
+    },
+  );
+
   it('the owner finds every project and task of the organization, and its people', async () => {
     const res = await search(owner, tag);
     expect(res.status, res.text).toBe(200);

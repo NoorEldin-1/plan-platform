@@ -44,12 +44,12 @@ export class GlobalSearchService {
 
   async search(actor: Actor, query: GlobalSearchQuery): Promise<GlobalSearchDto> {
     const want = (g: GlobalSearchQuery['type']) => !query.type || query.type === g;
-    const [projects, tasks, people, articles] = await Promise.all([
-      want('projects') ? this.projects(actor, query) : [],
-      want('tasks') ? this.tasks(actor, query) : [],
-      want('people') ? this.people(actor, query) : [],
-      want('articles') ? this.articles(actor, query) : [],
-    ]);
+    // One group after the other: each opens its own tenant transaction, and four at once from a single request
+    // could exhaust a small connection pool (the transaction start would time out under load).
+    const projects = want('projects') ? await this.projects(actor, query) : [];
+    const tasks = want('tasks') ? await this.tasks(actor, query) : [];
+    const people = want('people') ? await this.people(actor, query) : [];
+    const articles = want('articles') ? await this.articles(actor, query) : [];
     return { q: query.q, groups: { projects, tasks, people, articles } };
   }
 
