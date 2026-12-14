@@ -2,6 +2,8 @@
 
 import { toActionResult, type ActionResult } from '../../../lib/api/org';
 import type {
+  BulkTaskBody,
+  BulkTasksResponse,
   ChecklistItem,
   CreateTaskBody,
   TaskDetail,
@@ -19,6 +21,13 @@ export async function updateTaskAction(
   body: UpdateTaskBody,
 ): Promise<ActionResult<TaskDetail>> {
   return run((api) => api.updateTask(id, body));
+}
+
+export async function bulkUpdateTasksAction(
+  projectId: string,
+  body: BulkTaskBody,
+): Promise<ActionResult<BulkTasksResponse>> {
+  return run((api) => api.bulkUpdateTasks(projectId, body));
 }
 
 export async function createTaskAction(

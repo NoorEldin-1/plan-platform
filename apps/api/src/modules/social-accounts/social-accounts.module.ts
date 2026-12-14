@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import { BrandsModule } from '../brands/index.js';
 import { SOCIAL_RUNTIME, loadSocialRuntime } from './social-accounts.config.js';
+import { CompetitorsController } from './competitors.controller.js';
+import { CompetitorsService } from './competitors.service.js';
 import { SocialAccountsController } from './social-accounts.controller.js';
+import { SocialInboxController } from './social-inbox.controller.js';
+import { SocialInboxService } from './social-inbox.service.js';
 import { SocialAccountsService } from './social-accounts.service.js';
 import { SocialPublishService } from './social-publish.service.js';
 
@@ -11,12 +15,14 @@ import { SocialPublishService } from './social-publish.service.js';
  */
 @Module({
   imports: [BrandsModule],
-  controllers: [SocialAccountsController],
+  controllers: [SocialAccountsController, SocialInboxController, CompetitorsController],
   providers: [
     { provide: SOCIAL_RUNTIME, useFactory: () => loadSocialRuntime() },
     SocialAccountsService,
     SocialPublishService,
+    SocialInboxService,
+    CompetitorsService,
   ],
-  exports: [SocialAccountsService, SocialPublishService],
+  exports: [SocialAccountsService, SocialPublishService, SocialInboxService, CompetitorsService],
 })
 export class SocialAccountsModule {}

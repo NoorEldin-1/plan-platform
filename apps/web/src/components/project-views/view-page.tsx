@@ -116,6 +116,9 @@ export async function ProjectViewPage({
     ...(kind === 'calendar' ? { month: monthKey(month) } : {}),
   };
   const canCreate = hasPermission(session.permissions, 'task.create') && !project.readOnly;
+  const canBulk =
+    hasPermission(session.permissions, ['task.update', 'task.assign', 'task.transition']) &&
+    !project.readOnly;
   const canShare = project.capabilities.update && !project.readOnly;
 
   return (
@@ -180,6 +183,8 @@ export async function ProjectViewPage({
             projectId={id}
             totalCount={all.length}
             canCreate={canCreate}
+            members={members}
+            canBulk={canBulk}
           />
         ) : null}
         {kind === 'calendar' ? (

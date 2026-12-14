@@ -223,6 +223,7 @@ model Membership {
   invitationsSent    Invitation[]          @relation("InvitationSender")
   ownedProjects      Project[]             @relation("ProjectOwner")
   createdProjects    Project[]             @relation("ProjectCreator")
+  healthOverrides    Project[]             @relation("ProjectHealthOverrider")
   projectMemberships ProjectMember[]       @relation("ProjectMemberHolder")
 
   approvalTemplatesCreated        ApprovalTemplate[]        @relation("ApprovalTemplateCreator")
@@ -451,39 +452,45 @@ enum DeliverableStatus {
 }
 
 model Project {
-  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String            @map("organization_id") @db.Uuid
+  id                           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId               String            @map("organization_id") @db.Uuid
   // Unique per organization, upper-case (CHECK in the raw migration), immutable after creation.
-  code                  String
-  title                 String
-  titleAr               String?           @map("title_ar")
-  ownerMembershipId     String            @map("owner_membership_id") @db.Uuid
-  workspaceId           String?           @map("workspace_id") @db.Uuid
-  departmentId          String?           @map("department_id") @db.Uuid
-  clientReference       String?           @map("client_reference")
-  objective             String?
-  scope                 String?
-  startDate             DateTime          @map("start_date") @db.Date
-  targetDate            DateTime          @map("target_date") @db.Date
-  status                ProjectStatus     @default(draft)
-  visibility            ProjectVisibility @default(members)
+  code                         String
+  title                        String
+  titleAr                      String?           @map("title_ar")
+  ownerMembershipId            String            @map("owner_membership_id") @db.Uuid
+  workspaceId                  String?           @map("workspace_id") @db.Uuid
+  departmentId                 String?           @map("department_id") @db.Uuid
+  clientReference              String?           @map("client_reference")
+  objective                    String?
+  scope                        String?
+  startDate                    DateTime          @map("start_date") @db.Date
+  targetDate                   DateTime          @map("target_date") @db.Date
+  status                       ProjectStatus     @default(draft)
+  visibility                   ProjectVisibility @default(members)
   // Exact decimal money; currency is required iff a budget is set (CHECK).
-  budget                Decimal?          @db.Decimal(18, 2)
-  currency              String?           @db.Char(3)
+  budget                       Decimal?          @db.Decimal(18, 2)
+  currency                     String?           @db.Char(3)
   // Built-in template key or custom template id the project was created from (informational).
-  createdFromTemplate   String?           @map("created_from_template")
-  createdByMembershipId String?           @map("created_by_membership_id") @db.Uuid
+  createdFromTemplate          String?           @map("created_from_template")
+  createdByMembershipId        String?           @map("created_by_membership_id") @db.Uuid
   // Optimistic concurrency token: +1 on every change.
-  version               Int               @default(1)
-  archivedAt            DateTime?         @map("archived_at") @db.Timestamptz(3)
-  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version                      Int               @default(1)
+  archivedAt                   DateTime?         @map("archived_at") @db.Timestamptz(3)
+  // Manual health override (all four set together, CHECK in the raw migration): on_track | at_risk | off_track.
+  healthOverride               String?           @map("health_override")
+  healthOverrideReason         String?           @map("health_override_reason")
+  healthOverrideByMembershipId String?           @map("health_override_by_membership_id") @db.Uuid
+  healthOverrideAt             DateTime?         @map("health_override_at") @db.Timestamptz(3)
+  createdAt                    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  owner        Membership   @relation("ProjectOwner", fields: [organizationId, ownerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy    Membership?  @relation("ProjectCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  workspace    Workspace?   @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  department   Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  healthOverrideBy Membership?  @relation("ProjectHealthOverrider", fields: [organizationId, healthOverrideByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner            Membership   @relation("ProjectOwner", fields: [organizationId, ownerMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership?  @relation("ProjectCreator", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  workspace        Workspace?   @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  department       Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   members      ProjectMember[]
   phases       ProjectPhase[]
@@ -1521,6 +1528,52 @@ model SavedView {
   @@map("saved_views")
 }
 
+/// Task template (blueprint of a task in one project), optionally recurring: the rule, its local time zone and the
+/// next occurrence live on the row. The partial unique index on the live name, the due-scan index and the foreign
+/// keys exist in the migration only.
+model TaskTemplate {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String    @map("organization_id") @db.Uuid
+  projectId                String    @map("project_id") @db.Uuid
+  name                     String
+  blueprint                Json
+  recurrenceRule           Json?     @map("recurrence_rule")
+  recurrenceTimeZone       String?   @map("recurrence_time_zone")
+  recurrenceEnabled        Boolean   @default(false) @map("recurrence_enabled")
+  nextOccurrenceAt         DateTime? @map("next_occurrence_at") @db.Timestamptz(3)
+  lastGeneratedAt          DateTime? @map("last_generated_at") @db.Timestamptz(3)
+  // The member whose permissions the generated tasks stand for (the one who set the recurrence up).
+  recurrenceByMembershipId String?   @map("recurrence_by_membership_id") @db.Uuid
+  createdByMembershipId    String    @map("created_by_membership_id") @db.Uuid
+  version                  Int       @default(1)
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId])
+  @@map("task_templates")
+}
+
+/// One generated or skipped occurrence of a recurring template. The unique (template, occurrence key) pair is the
+/// idempotency key; rows are written by plan_generate_recurring_task() only.
+model TaskTemplateOccurrence {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  templateId     String   @map("template_id") @db.Uuid
+  // The local calendar date of the occurrence (YYYY-MM-DD).
+  occurrenceKey  String   @map("occurrence_key")
+  scheduledFor   DateTime @map("scheduled_for") @db.Timestamptz(3)
+  outcome        String
+  reason         String?
+  taskId         String?  @map("task_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, templateId, occurrenceKey], map: "task_template_occurrences_key")
+  @@map("task_template_occurrences")
+}
+
 /// Connected social account (task 3.4). Tokens are AES-256-GCM blobs written by the application; `brandId` is a
 /// plain column until brands (task 3.1) add the foreign key.
 model SocialAccount {
@@ -1645,6 +1698,117 @@ model SocialMetricPull {
 
   @@id([organizationId, socialAccountId])
   @@map("social_metric_pulls")
+}
+
+/// Community inbox item (comment, message or mention) pulled from a provider; deduplicated by provider event id.
+model SocialInboxItem {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  socialAccountId       String    @map("social_account_id") @db.Uuid
+  provider              String
+  providerEventId       String    @map("provider_event_id")
+  kind                  String
+  author                String
+  body                  String
+  occurredAt            DateTime  @map("occurred_at") @db.Timestamptz(3)
+  status                String    @default("open")
+  assigneeMembershipId  String?   @map("assignee_membership_id") @db.Uuid
+  handledByMembershipId String?   @map("handled_by_membership_id") @db.Uuid
+  handledAt             DateTime? @map("handled_at") @db.Timestamptz(3)
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, socialAccountId, providerEventId], map: "social_inbox_items_event_key")
+  @@index([organizationId, socialAccountId, occurredAt(sort: Desc)], map: "social_inbox_items_account_idx")
+  @@map("social_inbox_items")
+}
+
+/// Per-account state of the inbox poll: periodic, rate-limit aware, records why an account was skipped.
+model SocialInboxPull {
+  organizationId      String   @map("organization_id") @db.Uuid
+  socialAccountId     String   @map("social_account_id") @db.Uuid
+  lastAttemptAt       DateTime @map("last_attempt_at") @db.Timestamptz(3)
+  nextPullAt          DateTime @map("next_pull_at") @db.Timestamptz(3)
+  lastStatus          String   @map("last_status")
+  lastErrorCode       String?  @map("last_error_code")
+  consecutiveFailures Int      @default(0) @map("consecutive_failures")
+  itemsStored         Int      @default(0) @map("items_stored")
+
+  @@id([organizationId, socialAccountId])
+  @@map("social_inbox_pulls")
+}
+
+/// A legal hold on one project or one user's data: while active, deletion of that data and the retention purge are
+/// refused. A release keeps the row.
+model LegalHold {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  /// project | user
+  scope                  String
+  projectId              String?   @map("project_id") @db.Uuid
+  userId                 String?   @map("user_id") @db.Uuid
+  reason                 String
+  /// active | released
+  status                 String    @default("active")
+  placedByMembershipId   String    @map("placed_by_membership_id") @db.Uuid
+  placedAt               DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  releasedByMembershipId String?   @map("released_by_membership_id") @db.Uuid
+  releasedAt             DateTime? @map("released_at") @db.Timestamptz(3)
+  releaseReason          String?   @map("release_reason")
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, placedAt(sort: Desc)], map: "legal_holds_org_placed_idx")
+  @@map("legal_holds")
+}
+
+/// A public account of another organization that a brand follows (competitor tracking). Read only through an official
+/// provider API with a connected account of the brand; the worker records the outcome of each check on the row.
+model CompetitorProfile {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  brandId               String    @map("brand_id") @db.Uuid
+  provider              String
+  handle                String
+  displayName           String    @map("display_name")
+  providerProfileId     String?   @map("provider_profile_id")
+  status                String    @default("active")
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  lastCheckedAt         DateTime? @map("last_checked_at") @db.Timestamptz(3)
+  nextCheckAt           DateTime  @default(now()) @map("next_check_at") @db.Timestamptz(3)
+  lastStatus            String    @default("pending") @map("last_status")
+  lastErrorCode         String?   @map("last_error_code")
+  consecutiveFailures   Int       @default(0) @map("consecutive_failures")
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status], map: "competitor_profiles_brand_idx")
+  @@map("competitor_profiles")
+}
+
+/// One reading of a competitor's public figures (append-only).
+model CompetitorSnapshot {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  competitorId    String   @map("competitor_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  collectedAt     DateTime @map("collected_at") @db.Timestamptz(3)
+  followers       BigInt?
+  mediaCount      BigInt?  @map("media_count")
+  avgLikes        Float?   @map("avg_likes")
+  avgComments     Float?   @map("avg_comments")
+  sampledPosts    Int      @default(0) @map("sampled_posts")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, competitorId, collectedAt], map: "competitor_snapshots_reading_key")
+  @@map("competitor_snapshots")
 }
 
 // Task 3.13 — goals / OKRs and the knowledge base. Composite foreign keys, checks, the generated `search_vector`
@@ -2776,4 +2940,44 @@ model SupportAccessGrant {
   @@unique([organizationId, id])
   @@index([organizationId, createdAt(sort: Desc)], map: "support_access_grants_org_created_idx")
   @@map("support_access_grants")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Daily reports (fix wave 2, task C)
+// ---------------------------------------------------------------------------------------------------------------
+
+/// An employee's daily report: one row per member and organization-local day. draft | submitted.
+model DailyReport {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  membershipId   String    @map("membership_id") @db.Uuid
+  reportDate     DateTime  @map("report_date") @db.Date
+  accomplished   String    @default("")
+  planNext       String?   @map("plan_next")
+  minutesLogged  Int?      @map("minutes_logged")
+  hasBlocker     Boolean   @default(false) @map("has_blocker")
+  /// draft | submitted
+  status         String    @default("draft")
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(3)
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, membershipId, reportDate], map: "daily_reports_person_day_key")
+  @@index([organizationId, reportDate(sort: Desc)], map: "daily_reports_org_day_idx")
+  @@map("daily_reports")
+}
+
+/// One row per organization and local day: the claim that makes the daily summary run once (worker only).
+model DailySummaryRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  localDate      DateTime @map("local_date") @db.Date
+  recipients     Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, localDate], map: "daily_summary_runs_org_day_key")
+  @@map("daily_summary_runs")
 }

@@ -30,6 +30,8 @@ export interface InviteRole {
   key: string;
   name: string;
   isSystem?: boolean;
+  /** Permission keys of the role, when known (a role that opens the client portal is a guest role). */
+  permissions?: readonly string[];
 }
 
 /** Scopes an invitation to this role can target; empty means the role cannot be offered by invitation. */
@@ -38,6 +40,14 @@ export function inviteScopesFor(role: InviteRole): readonly InviteScopeKind[] {
   if (role.key === 'owner') return []; // handed over through ownership transfer
   const known = SYSTEM_ROLE_SCOPES[role.key];
   return known ?? ALL_INVITE_SCOPES;
+}
+
+/** A guest or client role: the system client role, or any role that opens the client portal. */
+export function isGuestRole(role: InviteRole): boolean {
+  return (
+    (role.isSystem !== false && role.key === 'client') ||
+    (role.permissions ?? []).includes('client.portal_access')
+  );
 }
 
 /** Roles that can be offered at all. */

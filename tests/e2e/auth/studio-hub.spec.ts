@@ -42,6 +42,7 @@ const STUDIO_SECTIONS = [
   { path: '/studio/queue', en: 'Queue', ar: 'قائمة الانتظار' },
   { path: '/studio/analytics', en: 'Analytics', ar: 'التحليلات' },
   { path: '/studio/inbox', en: 'Inbox', ar: 'صندوق الوارد' },
+  { path: '/studio/competitors', en: 'Competitors', ar: 'المنافسون' },
 ] as const;
 const NO_ACCESS = { en: "You don't have access", ar: 'ليس لديك صلاحية' } as const;
 

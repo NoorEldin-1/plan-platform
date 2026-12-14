@@ -83,6 +83,8 @@ const SECTIONS = [
       'BudgetLine',
       'BudgetExpense',
       'SavedView',
+      'TaskTemplate',
+      'TaskTemplateOccurrence',
     ],
   ],
   [
@@ -94,6 +96,10 @@ const SECTIONS = [
       'SocialAccountLock',
       'SocialMetric',
       'SocialMetricPull',
+      'SocialInboxItem',
+      'SocialInboxPull',
+      'CompetitorProfile',
+      'CompetitorSnapshot',
     ],
   ],
   [
@@ -143,6 +149,8 @@ const SECTIONS = [
     ],
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
+  ['Legal holds (fix wave 2)', ['LegalHold']],
+  ['Daily reports and summaries (fix wave 2)', ['DailyReport', 'DailySummaryRun']],
   ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],
 ];
 

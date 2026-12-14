@@ -23,6 +23,7 @@ export const INVITE_ERROR = {
   ORG_UNAVAILABLE: 'ORGANIZATION_UNAVAILABLE',
   DELEGATION_DENIED: 'DELEGATION_DENIED',
   ROLE_NOT_INVITABLE: 'ROLE_NOT_INVITABLE',
+  GUEST_INVITES_DISABLED: 'GUEST_INVITES_DISABLED',
   RESOURCE_NOT_FOUND: 'NOT_FOUND',
   INVALID_ID: 'INVALID_ID',
   VALIDATION_FAILED: 'VALIDATION_FAILED',
@@ -94,6 +95,12 @@ export const roleNotInvitable = (): UnprocessableEntityException =>
   new UnprocessableEntityException({
     code: INVITE_ERROR.ROLE_NOT_INVITABLE,
     message: 'The owner role is assigned through ownership transfer, not an invitation',
+  });
+
+export const guestInvitesDisabled = (): ForbiddenException =>
+  new ForbiddenException({
+    code: INVITE_ERROR.GUEST_INVITES_DISABLED,
+    message: 'This organization does not allow guest or client invitations',
   });
 
 export const resourceNotFound = (what: string): NotFoundException =>

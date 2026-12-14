@@ -40,6 +40,11 @@ vi.mock('../../app/(shell)/projects/[id]/views-actions', () => ({
   updateSavedViewAction: vi.fn(),
 }));
 vi.mock('../../app/(shell)/tasks/actions', () => ({ createTaskAction: vi.fn() }));
+vi.mock('../../app/(shell)/projects/[id]/template-actions', () => ({
+  listTaskTemplatesAction: vi.fn(async () => ({ ok: true, data: [] })),
+  createTaskFromTemplateAction: vi.fn(),
+}));
+
 vi.mock('../../app/(shell)/tasks/workflow-actions', () => ({ transitionTaskAction: vi.fn() }));
 
 import * as views from '../../app/(shell)/projects/[id]/views-actions';

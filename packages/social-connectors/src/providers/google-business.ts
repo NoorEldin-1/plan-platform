@@ -1,5 +1,8 @@
 import { ProviderError } from '../types.js';
 import type {
+  InboxEvent,
+  MetricPoint,
+  Page,
   ProviderIdentity,
   PublishOutcome,
   PublishRequest,
@@ -88,5 +91,81 @@ export class GoogleBusinessAdapter extends GoogleAdapter {
         ...(str(r.json?.searchUrl) ? { url: r.json.searchUrl } : {}),
       };
     });
+  }
+
+  private authed(token: string) {
+    return (u: string, init: RequestInit = {}) =>
+      this.api(u, { ...init, headers: { ...this.bearer(token), ...(init.headers as object) } });
+  }
+
+  /** Insights of the location's local posts (the post id is the local post resource name). */
+  override async fetchMetrics(accessToken: string, cursor?: string): Promise<Page<MetricPoint>> {
+    const get = this.authed(accessToken);
+    const loc = await this.location(get);
+    const list = await get(
+      `${V4}/${loc.name}/localPosts?${new URLSearchParams({
+        pageSize: '25',
+        ...(cursor ? { pageToken: cursor } : {}),
+      })}`,
+    );
+    const names: string[] = (list.json?.localPosts ?? [])
+      .map((p: { name?: string }) => str(p.name))
+      .filter((n: string | undefined): n is string => !!n);
+    const items: MetricPoint[] = [];
+    if (names.length > 0) {
+      const ins = await get(`${V4}/${loc.name}/localPosts:reportInsights`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          localPostNames: names,
+          basicRequest: { metricRequests: [{ metric: 'ALL' }] },
+        }),
+      });
+      const at = new Date().toISOString();
+      for (const m of ins.json?.localPostMetrics ?? []) {
+        const post = str(m.localPostName);
+        if (!post) continue;
+        for (const v of m.metricValues ?? []) {
+          const value = Number(v.totalValue?.value ?? 0);
+          const metric = str(v.metric);
+          if (metric && Number.isFinite(value))
+            items.push({
+              providerPostId: post,
+              metric: metric.toLowerCase(),
+              value,
+              collectedAt: at,
+            });
+        }
+      }
+    }
+    const next = str(list.json?.nextPageToken);
+    return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Customer reviews of the location are the community inbox of Business Profile (kind `comment`). */
+  override async fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
+    const get = this.authed(accessToken);
+    const loc = await this.location(get);
+    const r = await get(
+      `${V4}/${loc.name}/reviews?${new URLSearchParams({
+        pageSize: '25',
+        orderBy: 'updateTime desc',
+        ...(cursor ? { pageToken: cursor } : {}),
+      })}`,
+    );
+    const items: InboxEvent[] = [];
+    for (const rv of r.json?.reviews ?? []) {
+      const id = str(rv.reviewId) ?? str(rv.name);
+      if (!id) continue;
+      items.push({
+        id,
+        kind: 'comment',
+        from: str(rv.reviewer?.displayName) ?? 'unknown',
+        text: str(rv.comment) ?? str(rv.starRating) ?? '',
+        at: str(rv.updateTime) ?? str(rv.createTime) ?? new Date().toISOString(),
+      });
+    }
+    const next = str(r.json?.nextPageToken);
+    return { items, ...(next ? { nextCursor: next } : {}) };
   }
 }

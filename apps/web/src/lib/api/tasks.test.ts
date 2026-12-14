@@ -26,6 +26,16 @@ describe('createHttpTasksApi', () => {
     expect(request).toHaveBeenCalledWith('DELETE', '/tasks/t1?expectedVersion=4', undefined);
   });
 
+  it('posts a bulk edit to the project', async () => {
+    const { t, request } = transport(200, { succeeded: 1, failed: 0, results: [] });
+    const body = {
+      items: [{ id: 't1', expectedVersion: 2 }],
+      changes: { priority: 'high' as const },
+    };
+    await createHttpTasksApi(t).bulkUpdateTasks('p/1', body);
+    expect(request).toHaveBeenCalledWith('POST', '/projects/p%2F1/tasks/bulk', body);
+  });
+
   it('addresses checklist items', async () => {
     const { t, request } = transport(200, {});
     const api = createHttpTasksApi(t);

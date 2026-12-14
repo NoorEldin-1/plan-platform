@@ -16,6 +16,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh, replace, push }),
   usePathname: () => '/projects',
 }));
+vi.mock('../../app/(shell)/projects/[id]/health-actions', () => ({
+  setProjectHealthOverrideAction: vi.fn(),
+  resetProjectHealthOverrideAction: vi.fn(),
+}));
 vi.mock('../../app/(shell)/projects/actions', () => ({
   transitionProjectAction: vi.fn(async () => ({ ok: true, data: {} })),
   setMilestoneStatusAction: vi.fn(async () => ({ ok: true, data: {} })),

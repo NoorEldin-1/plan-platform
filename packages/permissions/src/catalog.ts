@@ -97,6 +97,10 @@ export const PERMISSION_DEFINITIONS = {
   'workload.read': def('View workload and capacity', 'project'),
   'workload.manage': def('Allocate resources and manage capacity', 'project'),
 
+  // Daily reports (own report; the team view is scoped by who the reader may see)
+  'daily_report.submit': def('Write and submit your own daily report'),
+  'daily_report.read': def('Read the daily reports of the people in your scope', 'project'),
+
   // Reporting, goals, knowledge
   'report.read': def('View reports and dashboards', 'project'),
   'report.export': def('Export reports', 'project'),
@@ -125,6 +129,12 @@ export const PERMISSION_DEFINITIONS = {
   // Support access (operator access to this organization)
   'support_access.manage': def(
     'Grant, deny and revoke time-limited support access for platform operators',
+    'org',
+  ),
+
+  // Legal holds
+  'legal_hold.manage': def(
+    'Place and release legal holds that block deletion and retention purge of project or user data',
     'org',
   ),
 } as const satisfies Record<string, PermissionDefinition>;

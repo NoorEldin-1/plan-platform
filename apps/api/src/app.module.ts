@@ -11,6 +11,8 @@ import { AuditModule } from './modules/audit/index.js';
 import { CommentsModule } from './modules/comments/index.js';
 import { FilesModule } from './modules/files/index.js';
 import { InvitationsModule } from './modules/invitations/index.js';
+import { BlockersModule } from './modules/blockers/index.js';
+import { DailyReportsModule } from './modules/daily-reports/index.js';
 import { MyWorkModule } from './modules/my-work/index.js';
 import { NotificationsModule } from './modules/notifications/index.js';
 import { OrgAccessModule } from './modules/org-access.module.js';
@@ -25,9 +27,13 @@ import { SprintsModule } from './modules/sprints/index.js';
 import { CapacityModule } from './modules/capacity/index.js';
 import { DashboardsModule } from './modules/dashboards/index.js';
 import { SavedViewsModule } from './modules/saved-views/index.js';
+import { ProjectHealthModule } from './modules/project-health/index.js';
+import { TaskBulkModule } from './modules/tasks/bulk/task-bulk.module.js';
+import { TaskTemplatesModule } from './modules/task-templates/index.js';
 import { SocialAccountsModule } from './modules/social-accounts/index.js';
 import { GoalsModule } from './modules/goals/index.js';
 import { KnowledgeModule } from './modules/knowledge/index.js';
+import { GlobalSearchModule } from './modules/global-search/index.js';
 import { ReportsModule } from './modules/reports/index.js';
 import { TimeModule } from './modules/time/index.js';
 import { TimesheetsModule } from './modules/timesheets/index.js';
@@ -42,6 +48,7 @@ import { AiModule } from './modules/ai/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
+import { LegalHoldsModule } from './modules/legal-holds/index.js';
 import { SupportAccessModule } from './modules/support-access/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
@@ -58,6 +65,8 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     InvitationsModule,
     AuditModule,
     MyWorkModule,
+    DailyReportsModule,
+    BlockersModule,
     ApprovalsModule,
     RealtimeModule,
     NotificationsModule,
@@ -74,9 +83,13 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     ChangeRequestsModule,
     DashboardsModule,
     SavedViewsModule,
+    TaskBulkModule,
+    ProjectHealthModule,
+    TaskTemplatesModule,
     SocialAccountsModule,
     GoalsModule,
     KnowledgeModule,
+    GlobalSearchModule,
     TimeModule,
     TimesheetsModule,
     ReportsModule,
@@ -93,6 +106,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     AutomationModule,
     WebhooksModule,
     SupportAccessModule,
+    LegalHoldsModule,
   ],
   controllers: [HealthController, MetricsController],
 })

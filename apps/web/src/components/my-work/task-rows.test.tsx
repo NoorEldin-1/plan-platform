@@ -9,6 +9,7 @@ const task = (over: Partial<MyTask>): MyTask => ({
   code: 'P1-1',
   title: 'Write copy',
   status: 'in_progress',
+  version: 1,
   priority: 'high',
   startDate: null,
   dueDate: '2026-12-20',
@@ -53,5 +54,19 @@ describe('TaskRows', () => {
   it('compact mode hides status and priority', () => {
     render(<TaskRows items={[task({})]} locale="en" text={text} label="x" compact />);
     expect(screen.queryByText('S:in_progress')).toBeNull();
+  });
+
+  it('shows the note of a task (the reason it is blocked) under its title', () => {
+    render(
+      <TaskRows
+        items={[task({ id: 't1' }), task({ id: 't2' })]}
+        locale="en"
+        text={text}
+        label="x"
+        notes={{ t1: 'Waiting for the logo' }}
+      />,
+    );
+    expect(screen.getAllByTestId('task-note')).toHaveLength(1);
+    expect(screen.getByText('Waiting for the logo')).toBeInTheDocument();
   });
 });

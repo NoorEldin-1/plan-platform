@@ -61,6 +61,36 @@ describe('InviteMemberDialog', () => {
     expect(options).toEqual(['Executive', 'Employee']); // no owner (ownership transfer), no client (project scope only)
   });
 
+  it('offers a guest role only while the organization allows guest invitations', async () => {
+    const guest = {
+      id: 'r-ext',
+      key: 'external',
+      name: 'External viewer',
+      isSystem: false,
+      permissions: ['client.portal_access'],
+    };
+    mount({ roles: [...roles, guest] });
+    fireEvent.click(screen.getByRole('combobox', { name: /Role/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toContain(
+      'External viewer',
+    );
+  });
+
+  it('hides guest roles and says why when guest invitations are turned off', async () => {
+    const guest = {
+      id: 'r-ext',
+      key: 'external',
+      name: 'External viewer',
+      isSystem: false,
+      permissions: ['client.portal_access'],
+    };
+    mount({ roles: [...roles, guest], allowGuests: false });
+    fireEvent.click(screen.getByRole('combobox', { name: /Role/ }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(options).toEqual(['Executive', 'Employee']);
+    expect(screen.getByText(/turned guest invitations off/)).toBeInTheDocument();
+  });
+
   it('keeps the send button disabled until a role is chosen and rejects a bad e-mail', async () => {
     const { onInvite } = mount();
     expect(screen.getByRole('button', { name: 'Send invitation' })).toBeDisabled();
