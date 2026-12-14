@@ -264,7 +264,12 @@ test.describe('Flag a blocker', () => {
     const form = member.page.getByTestId('flag-blocker-form');
     await expect(form).toBeVisible();
     // The dashboard lists every open task of the member (other specs add some): pick this spec's own task.
-    await form.getByRole('combobox', { name: /Task/ }).selectOption(taskId);
+    const taskPicker = form.getByRole('combobox', { name: /^Task/ });
+    if (!((await taskPicker.textContent()) ?? '').includes(TITLE)) {
+      await taskPicker.click();
+      await member.page.getByRole('option', { name: new RegExp(TITLE) }).click();
+    }
+    await expect(taskPicker).toContainText(TITLE);
     await form.getByTestId('bl-submit').click();
     await expect(member.page.getByText('Describe the blocker so others can help.')).toBeVisible();
     await form.getByTestId('bl-reason').fill(REASON);
