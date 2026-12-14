@@ -1,6 +1,6 @@
 # Administrator Guide
 
-Status: Phase 1 draft; operations chapters completed in task 4.12.
+Status: covers Phases 1 to 3 and the merged Phase 4 features; sections marked TODO are completed when their task merges.
 
 ## Organization owner
 - Configure organization settings: branding, locale, time zone, work schedules, holidays, access policies.
@@ -45,7 +45,14 @@ Every grant, revocation, role change, member status change, invitation and owner
 Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `node scripts/e2e-stack.mjs` (full browser journeys against Keycloak and Mailpit).
 
 ## Integrations
-Integration state and capability matrix are shown in `/admin/integrations` (Phase 4). Activation steps per item: `integrations.md`.
+Integration state and the social capability matrix are shown in `/admin/integrations` (read from `GET /api/v1/settings/integrations`, needs `integration.manage`). Each card is active, configured, test mode or not configured; only booleans, counts and enumerations are shown, never a host, URL or secret. The named owner of each integration comes from `INTEGRATION_OWNER_<ID>` in the environment. Webhooks and destinations from the automation engine are listed when you also hold `automation.read`. Activation steps per item: `integrations.md`.
+
+## Feature flags
+- Each organization has switches for optional features: `automation`, `ai`, `ai.external_providers`, `search.meilisearch`, `studio.inbox`. Deployment defaults come from the `FEATURE_FLAG_DEFAULTS` setting (for example `ai.external_providers=false`); an organization override wins over the default.
+- Read with `GET /api/v1/settings/feature-flags` and change with `PATCH /api/v1/settings/feature-flags`. Changes are audited and take effect within the cache time of the API (seconds).
+- A feature that is off answers 404 `FEATURE_DISABLED` on its routes and its navigation entry is hidden. Turning a feature off never deletes its data.
+- `ai.external_providers` must be on, and the AI policy must allow it, before any hosted provider is used.
+- Screens: `/admin/settings` (needs `settings.manage` or `ai.manage_policy`) has organization settings (support email, digest hour, guest invitations; the daily summary goes out at the digest hour on the organization's clock, and with guests off nobody can invite a guest or client), one switch per feature flag with a confirmation step and a reset to the platform default, and the AI policy form with a month-to-date usage line. Changing flags needs `settings.manage`. `/admin/integrations` (needs `integration.manage`) is described under "Integrations".
 
 ## Legal holds
 
@@ -55,3 +62,29 @@ An administrator with the `legal_hold.manage` permission (Owner by default) open
 - the worker's retention purge skips the held person's stored AI prompts and outputs.
 
 Releasing a hold needs a reason and lifts the block; the hold stays in the list as history. Placing and releasing are recorded in the audit log (`legal_hold.place`, `legal_hold.release`). A legal hold overrides the retention settings. Archiving a project is not a deletion and is not blocked.
+
+## Automation
+- Needs the `automation` flag and the permissions `automation.read`, `automation.manage`, `automation.replay` (Owner by default) and `integration.manage` for outbound destinations.
+- Triggers: domain events, schedules (5-field cron, UTC, at least 5 minutes apart), one-time times and signed inbound webhooks. Actions include notifications, task changes and signed outbound HTTP to approved destinations. Rules and their limits: `workflows.md`.
+- Every run is recorded with its steps; failed runs can be replayed. Runs are idempotent per trigger event.
+- Production needs `AUTOMATION_SECRET_KEYS`; see `integrations.md` for the settings.
+- Screens: `/automation` lists rules with their last runs, `/automation/{id}` is the builder (trigger, conditions, actions, then publish a version) and `/automation/{id}/runs` shows each run with its steps and a replay button. Failed runs across rules are in `/automation/failed`.
+
+## AI policy
+- Owners (permission `ai.manage_policy`) set allowed providers and models, whether hosted providers are allowed, the default model, monthly token and cost budgets, retention of prompts and outputs (default 30 days, 0 = never stored) and redaction patterns.
+- The budget is a soft cap: estimates can undercount non-Latin text.
+- Every request and refusal is in the audit log (`ai.request`, `ai.denied`) without prompt text. `GET /api/v1/ai/usage` shows usage and month-to-date spend.
+- Screens: `/ai` is the assistant (plan a project, decompose a task, identify risks, summarize, draft content, workload suggestions, report questions, knowledge search). Changes it proposes (tasks, risks, content drafts) are shown as proposals the user applies or rejects; nothing is written without that step, and the apply re-checks the user's permissions and the current version of the target. The policy is edited in `/admin/settings` (AI policy card, `ai.manage_policy`); the `ai` feature flag turns the whole area on or off.
+
+## Monitoring and alerts
+- API and worker expose `/metrics` protected by `METRICS_TOKEN`; keep it off public routes. Traces go to an OTLP endpoint when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs are JSON with correlation ids and redaction.
+- The monitoring compose profile starts Prometheus, Alertmanager and Grafana. Alert responses are in `runbook.md`; alert route activation is in `integrations.md` (R7).
+
+## Support access
+Support access to a tenant is granted by the organization, time limited, scoped and audited; see "Platform operator" above. Requests are approved, denied or revoked in `/admin/support-access` (`support_access.manage`); expired grants close automatically.
+
+## Backup and restore
+Procedures, what a backup set contains, restore order and verification: `infrastructure/backup/README.md`. The deploy script takes a pre-deploy backup automatically. The CI `recovery` job runs the full restore drill (`tests/recovery/drill.mjs`) and the upgrade drill (`tests/recovery/upgrade-drill.mjs`) on every change that touches them. Proposed targets: RPO 24 h, RTO 2 h (owner decision R8). Runbook: `runbook.md`.
+
+## Security
+See `security.md`. Supply-chain and secret checks run in the CI job `security-audit`; the cross-tenant penetration suite (`tests/security/`, CI job `security`) probes every API operation, every tenant table under RLS, realtime and worker jobs against a second organization.
