@@ -37,7 +37,14 @@ export default async function ProjectBacklogPage({ params }: { params: Promise<{
         current="backlog"
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
-      <BacklogView projectId={id} backlog={result.data.backlog} sprints={result.data.sprints} />
+      <BacklogView
+        projectId={id}
+        backlog={result.data.backlog}
+        sprints={result.data.sprints}
+        canCreate={
+          hasPermission(session.permissions, 'task.create') && !result.data.backlog.readOnly
+        }
+      />
     </>
   );
 }
