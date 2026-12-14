@@ -46,6 +46,8 @@ export function BacklogView({
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const canPlan = backlog.canPlan && !backlog.readOnly;
   const open = sprints.filter((s) => s.status !== 'closed');
+  /** An empty backlog means "all planned" only when sprints hold tasks; otherwise the project has none yet. */
+  const hasAnyTask = items.length > 0 || open.some((s) => s.taskCount > 0);
 
   const router = useRouter();
   /** Versions returned by moves still in flight: the queue reads them synchronously, before React re-renders. */
@@ -288,8 +290,8 @@ export function BacklogView({
           ) : (
             <EmptyState
               icon="check"
-              title={t('backlog.emptyTitle')}
-              description={t('backlog.emptyText')}
+              title={t(hasAnyTask ? 'backlog.emptyTitle' : 'backlog.noTasksTitle')}
+              description={t(hasAnyTask ? 'backlog.emptyText' : 'backlog.noTasksText')}
               action={
                 canCreate ? (
                   <NewTaskButton

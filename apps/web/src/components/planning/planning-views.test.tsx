@@ -115,6 +115,23 @@ describe('BacklogView task creation', () => {
     );
   });
 
+  it('says there are no tasks yet only when no sprint holds any either', () => {
+    const { unmount } = ui(
+      <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,
+    );
+    expect(screen.getByText('No tasks yet')).toBeTruthy();
+    unmount();
+    ui(
+      <BacklogView
+        projectId="p1"
+        backlog={backlog([])}
+        sprints={[sprint('s1', { taskCount: 2 })]}
+        canCreate
+      />,
+    );
+    expect(screen.getByText('Backlog is clear')).toBeTruthy();
+  });
+
   it('offers the create button in the empty state, and hides it without permission', () => {
     const { unmount } = ui(
       <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,

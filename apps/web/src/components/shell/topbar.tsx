@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, type FormEvent } from 'react';
-import { Avatar, Button, Icon, Kbd, Menu, useConfirm, useToast, type MenuEntry } from '@plan/ui';
+import { useRef } from 'react';
+import { Avatar, Button, Icon, Menu, useConfirm, useToast, type MenuEntry } from '@plan/ui';
 import { isDevToolsEnabled } from '../../lib/dev-tools';
 import { COOKIES, writeCookie } from '../../lib/prefs';
 import { usePrefs } from '../../lib/prefs-context';
@@ -22,7 +22,6 @@ export function Topbar() {
   const { push } = useViewTransition();
   const { theme, toggleTheme, toggleLocale, locale } = usePrefs();
   const themeBtn = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   const devTools = isDevToolsEnabled();
   const signOut = useSignOut(session.csrfToken);
 
@@ -109,12 +108,6 @@ export function Topbar() {
     },
   ];
 
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault();
-    const q = searchRef.current?.value.trim();
-    if (q) push(`/search?q=${encodeURIComponent(q)}`);
-  };
-
   return (
     <header className="topbar">
       {signOut.form}
@@ -142,21 +135,6 @@ export function Topbar() {
         }
         items={orgItems}
       />
-
-      <form className="search" role="search" onSubmit={onSearch}>
-        <span aria-hidden="true">
-          <Icon name="search" size={16} />
-        </span>
-        <input
-          ref={searchRef}
-          id="global-search"
-          name="q"
-          placeholder={t('searchPlaceholder')}
-          aria-label={t('search')}
-          autoComplete="off"
-        />
-        <Kbd aria-hidden="true">⌘K</Kbd>
-      </form>
 
       <div className="spacer" />
 

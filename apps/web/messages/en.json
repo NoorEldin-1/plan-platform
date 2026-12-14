@@ -55,7 +55,6 @@
     "notifications": "Notifications",
     "accountMenu": "Account menu",
     "myTimesheet": "My timesheet",
-    "accountSecurity": "Account & security",
     "signOut": "Sign out",
     "signOutTitle": "Sign out of PLAN?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
@@ -1927,10 +1926,12 @@
       "sprintPlaceholder": "Sprint…",
       "addedToSprint": "{code} added to {name}",
       "emptyTitle": "Backlog is clear",
-      "emptyText": "Every open task is planned in a sprint, or none exist yet. Add a task to get started.",
+      "emptyText": "Every open task is planned in a sprint.",
       "sprintTasks": "{count} tasks, {points} points",
       "noOpenSprints": "No open sprints.",
-      "addTask": "Add a task"
+      "addTask": "Add a task",
+      "noTasksTitle": "No tasks yet",
+      "noTasksText": "Start by adding the first task of this project."
     },
     "risks": {
       "title": "Risks",

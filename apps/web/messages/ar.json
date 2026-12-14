@@ -55,7 +55,6 @@
     "notifications": "الإشعارات",
     "accountMenu": "قائمة الحساب",
     "myTimesheet": "جدول وقتي",
-    "accountSecurity": "الحساب والأمان",
     "signOut": "تسجيل الخروج",
     "signOutTitle": "تسجيل الخروج من PLAN؟",
     "signOutText": "سيتم تسجيل خروجك من هذا الجهاز. ستفقد التغييرات غير المحفوظة ويستمر أي مؤقت يعمل.",
@@ -1927,10 +1926,12 @@
       "sprintPlaceholder": "سبرنت…",
       "addedToSprint": "أُضيفت {code} إلى {name}",
       "emptyTitle": "المتأخرات فارغة",
-      "emptyText": "كل مهمة مفتوحة مخططة في سبرنت، أو لا توجد مهام بعد. أضف مهمة للبدء.",
+      "emptyText": "كل مهمة مفتوحة مخططة في سبرنت.",
       "sprintTasks": "{count} مهام، {points} نقطة",
       "noOpenSprints": "لا سبرنتات مفتوحة.",
-      "addTask": "إضافة مهمة"
+      "addTask": "إضافة مهمة",
+      "noTasksTitle": "لا توجد مهام بعد",
+      "noTasksText": "ابدأ بإضافة أول مهمة في هذا المشروع."
     },
     "risks": {
       "title": "المخاطر",
