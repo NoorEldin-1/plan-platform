@@ -1,3 +1,4 @@
+import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { isActiveOwner } from '@plan/permissions';
@@ -271,6 +272,8 @@ export class MembersService {
         throw conflict(ORG_ERROR.CANNOT_TARGET_SELF, 'You cannot remove yourself');
       await this.assertMayTouchOwner(tx, actor, id);
       await assertKeepsOwner(tx, actor.organizationId, id, { status: 'removed' });
+      // removal deletes the membership: refused while the user's data is under a legal hold
+      await assertNoLegalHold(tx, actor.organizationId, { userIds: [row.userId] });
 
       const org = actor.organizationId;
       await tx.membershipRoleGrant.updateMany({

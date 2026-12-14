@@ -1682,6 +1682,32 @@ model SocialInboxPull {
   @@map("social_inbox_pulls")
 }
 
+/// A legal hold on one project or one user's data: while active, deletion of that data and the retention purge are
+/// refused. A release keeps the row.
+model LegalHold {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  /// project | user
+  scope                  String
+  projectId              String?   @map("project_id") @db.Uuid
+  userId                 String?   @map("user_id") @db.Uuid
+  reason                 String
+  /// active | released
+  status                 String    @default("active")
+  placedByMembershipId   String    @map("placed_by_membership_id") @db.Uuid
+  placedAt               DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  releasedByMembershipId String?   @map("released_by_membership_id") @db.Uuid
+  releasedAt             DateTime? @map("released_at") @db.Timestamptz(3)
+  releaseReason          String?   @map("release_reason")
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, placedAt(sort: Desc)], map: "legal_holds_org_placed_idx")
+  @@map("legal_holds")
+}
+
 /// A public account of another organization that a brand follows (competitor tracking). Read only through an official
 /// provider API with a connected account of the brand; the worker records the outcome of each check on the row.
 model CompetitorProfile {

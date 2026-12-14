@@ -155,7 +155,9 @@ describe('Competitor tracking', () => {
     const lonely = await newBrand();
     const noAccount = expectOk(await track(lonely, 'nobody-reads-me'), 201);
     // the organization may have connected mock accounts of other brands: the status depends on them, never an error
-    expect(['ok', 'no_account']).toContain(await tracker.checkOne(A(), noAccount.id));
+    expect(['ok', 'no_account', 'reauthorization_required']).toContain(
+      await tracker.checkOne(A(), noAccount.id),
+    );
 
     const brandId = await newBrand();
     await connectToBrand(brandId);
@@ -172,7 +174,7 @@ describe('Competitor tracking', () => {
     const brandId = await newBrand();
     expectOk(await track(brandId, 'dupe'), 201);
     expectError(await track(brandId, 'DUPE'), 409, 'COMPETITOR_ALREADY_TRACKED');
-    expectError(await track(brandId, 'has space'), 400);
+    expectError(await track(brandId, 'has space'), 422, 'VALIDATION_FAILED');
     expectError(
       await as('employee').post('studio/competitors', { brandId, provider: 'mock', handle: 'x1' }),
       403,

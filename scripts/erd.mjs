@@ -147,6 +147,7 @@ const SECTIONS = [
     ],
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
+  ['Legal holds (fix wave 2)', ['LegalHold']],
 ];
 
 const SCALAR = {

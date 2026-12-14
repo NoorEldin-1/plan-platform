@@ -175,6 +175,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'audit.read',
   },
   {
+    id: 'legal-holds',
+    icon: 'lock',
+    labelKey: 'legalHolds',
+    href: '/admin/legal-holds',
+    group: 'admin',
+    order: 87,
+    permission: 'legal_hold.manage',
+  },
+  {
     id: 'components',
     icon: 'grid',
     labelKey: 'components',

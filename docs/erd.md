@@ -1733,6 +1733,29 @@ erDiagram
   }
 ```
 
+## Legal holds (fix wave 2)
+
+```mermaid
+erDiagram
+  legal_holds {
+    uuid id PK
+    uuid organization_id
+    text scope
+    uuid project_id "nullable"
+    uuid user_id "nullable"
+    text reason
+    text status
+    uuid placed_by_membership_id
+    timestamptz placed_at
+    uuid released_by_membership_id "nullable"
+    timestamptz released_at "nullable"
+    text release_reason "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

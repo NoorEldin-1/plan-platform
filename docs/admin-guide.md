@@ -46,3 +46,12 @@ Run `pnpm test:acceptance` (acceptance scenarios against a real database) and `n
 
 ## Integrations
 Integration state and capability matrix are shown in `/admin/integrations` (Phase 4). Activation steps per item: `integrations.md`.
+
+## Legal holds
+
+An administrator with the `legal_hold.manage` permission (Owner by default) opens **Admin > Legal holds** to freeze one project or one person's data. While a hold is active:
+
+- the project cannot have its tasks, comments, members, phases, milestones or deliverables deleted, and the person's membership and comments cannot be removed or deleted (the API answers 409 `LEGAL_HOLD_ACTIVE`);
+- the worker's retention purge skips the held person's stored AI prompts and outputs.
+
+Releasing a hold needs a reason and lifts the block; the hold stays in the list as history. Placing and releasing are recorded in the audit log (`legal_hold.place`, `legal_hold.release`). A legal hold overrides the retention settings. Archiving a project is not a deletion and is not blocked.

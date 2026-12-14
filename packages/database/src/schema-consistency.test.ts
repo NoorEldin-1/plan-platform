@@ -99,6 +99,7 @@ describe('schema/migration consistency', () => {
         'social_inbox_items',
         'social_inbox_pulls',
         'competitor_profiles',
+        'legal_holds',
         'competitor_snapshots',
         'objectives',
         'key_results',

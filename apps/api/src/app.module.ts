@@ -41,6 +41,7 @@ import { AiGatewayModule } from './modules/ai-gateway/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
+import { LegalHoldsModule } from './modules/legal-holds/index.js';
 import { SupportAccessModule } from './modules/support-access/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
@@ -91,6 +92,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     AutomationModule,
     WebhooksModule,
     SupportAccessModule,
+    LegalHoldsModule,
   ],
   controllers: [HealthController, MetricsController],
 })

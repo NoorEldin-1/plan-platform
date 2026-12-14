@@ -40,7 +40,8 @@
       "components": "Design system",
       "audit": "Audit log",
       "executive": "Executive dashboard",
-      "workload": "Workload"
+      "workload": "Workload",
+      "legalHolds": "Legal holds"
     }
   },
   "shell": {
@@ -598,7 +599,8 @@
         "knowledge": "Knowledge",
         "client": "Client portal",
         "automation": "Automation",
-        "ai": "AI"
+        "ai": "AI",
+        "legal_hold": "Legal holds"
       }
     }
   },
@@ -4357,7 +4359,7 @@
       "budgetHint": "Leave empty for unlimited.",
       "budgetInvalid": "Enter a whole number or leave empty.",
       "retention": "Keep prompts and outputs (days)",
-      "retentionHint": "0 never stores them. Audit metadata is always kept.",
+      "retentionHint": "0 never stores them. Audit metadata is always kept. Legal holds override this.",
       "retentionInvalid": "Enter a whole number from 0 to 3650.",
       "redaction": "Redaction",
       "redactEmails": "Redact email addresses",
@@ -4923,5 +4925,49 @@
     "legend": "Chart legend",
     "viewData": "View data as table",
     "unavailable": "The chart could not be drawn. The data is in the table below."
+  },
+  "legalHolds": {
+    "title": "Legal holds",
+    "sub": "Freeze deletion and retention purge of a project's or a person's data while a legal matter is open.",
+    "explain": "While a hold is active, the held project or person cannot be deleted or removed, their comments, tasks and project items cannot be deleted, and stored AI prompts and outputs of a held person are not purged. Releasing a hold lifts all of this. Every placement and release is recorded in the audit log, and legal holds override the retention settings.",
+    "place": "Place a hold",
+    "scope": "What to hold",
+    "scopeProject": "Project",
+    "scopeUser": "Person",
+    "project": "Project",
+    "person": "Person",
+    "choose": "Choose",
+    "noOptions": "Nothing to choose",
+    "reason": "Reason",
+    "reasonHint": "Required. Shown to other administrators and kept in the audit log.",
+    "placeAction": "Place hold",
+    "subjectRequired": "Choose what to hold.",
+    "reasonRequired": "Enter the reason for the hold.",
+    "alreadyHeld": "This data is already under a legal hold.",
+    "subjectGone": "That project or person was not found.",
+    "placeFailed": "Could not place the hold. Try again.",
+    "placed": "Legal hold placed.",
+    "filter": "Filter holds",
+    "active": "Active",
+    "releasedFilter": "Released",
+    "all": "All",
+    "zero": "No legal holds",
+    "zeroText": "Nothing is under a legal hold.",
+    "col": {
+      "subject": "Held data",
+      "reason": "Reason",
+      "placed": "Placed",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "statusActive": "Active",
+    "statusReleased": "Released",
+    "release": "Release",
+    "releaseReason": "Reason for releasing",
+    "confirmRelease": "Release hold",
+    "cancel": "Cancel",
+    "released": "Legal hold released.",
+    "releaseFailed": "Could not release the hold. Try again.",
+    "stale": "Someone else changed this hold. The page was refreshed."
   }
 }

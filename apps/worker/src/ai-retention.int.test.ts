@@ -139,6 +139,52 @@ describe('AI retention job', () => {
     expect(await read(seven, sevenFresh)).toMatchObject({ contentPurgedAt: null });
   });
 
+  it('keeps the prompts and outputs of a user under a legal hold, and purges them once it is released', async () => {
+    const org = await h.newOrg();
+    const admin = await h.factories.user();
+    const held = await h.factories.user();
+    const other = await h.factories.user();
+    const adminMembership = await h.factories.membership(org, admin.id);
+    await h.factories.membership(org, held.id);
+    await h.factories.membership(org, other.id);
+    const heldOld = await usage(org, ago(40 * DAY), { actorUserId: held.id });
+    const otherOld = await usage(org, ago(40 * DAY), { actorUserId: other.id });
+    const systemOld = await usage(org, ago(40 * DAY), { actorUserId: null });
+    const hold = await asTenant(h.appDb, org, (tx) =>
+      tx.legalHold.create({
+        data: {
+          organizationId: org,
+          scope: 'user',
+          userId: held.id,
+          reason: 'litigation',
+          placedByMembershipId: adminMembership.id,
+        },
+      }),
+    );
+
+    await job().tick();
+    expect(await read(org, heldOld)).toMatchObject({
+      prompt: 'user: [EMAIL] asked',
+      contentPurgedAt: null,
+    });
+    expect(await read(org, otherOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+    expect(await read(org, systemOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+
+    await asTenant(h.appDb, org, (tx) =>
+      tx.legalHold.update({
+        where: { id: hold.id },
+        data: {
+          status: 'released',
+          releasedAt: NOW,
+          releasedByMembershipId: adminMembership.id,
+          releaseReason: 'case closed',
+        },
+      }),
+    );
+    await job().tick();
+    expect(await read(org, heldOld)).toMatchObject({ prompt: null, contentPurgedAt: NOW });
+  });
+
   it('the worker role can null content but never read it, and only plan_worker may run the discovery', async () => {
     const org = await h.newOrg();
     await usage(org, ago(DAY));
