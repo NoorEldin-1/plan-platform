@@ -159,7 +159,9 @@ test.describe('Capacity and workload with a real Keycloak session', () => {
     const form = page.getByTestId('schedule-form');
     await form.getByLabel('Name').fill(SCHEDULE);
     await form.getByLabel('Start').fill('09:00');
+    await form.getByLabel('Start').press('Enter');
     await form.getByLabel('End').fill('17:00');
+    await form.getByLabel('End').press('Enter');
     await form.getByLabel('Break (minutes)').fill('60');
     await page.getByTestId('schedule-create').click();
     const item = page.getByTestId(`schedule-${SCHEDULE}`);
