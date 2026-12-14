@@ -2108,7 +2108,10 @@
       "approvals": "الموافقات",
       "time": "الوقت",
       "timesheets": "جداول الوقت",
-      "leave": "الإجازات"
+      "leave": "الإجازات",
+      "projects": "المشاريع",
+      "goals": "الأهداف",
+      "documents": "المستندات"
     },
     "tasks": {
       "title": "مهامي",
@@ -2146,6 +2149,42 @@
     "approvals": {
       "title": "موافقاتي",
       "sub": "الموافقات التي تنتظر قرارك."
+    },
+    "projects": {
+      "title": "مشاريعي",
+      "sub": "المشاريع التي تملكها أو تنتمي إليها.",
+      "listLabel": "مشاريعي",
+      "viewLabel": "عرض",
+      "viewActive": "النشطة",
+      "viewAll": "الكل",
+      "count": "{count, plural, one {# مشروع} two {مشروعان} few {# مشاريع} many {# مشروعًا} other {# مشروع}}",
+      "emptyTitle": "لا توجد مشاريع بعد",
+      "emptyText": "ستظهر هنا المشاريع التي تملكها أو أنت عضو فيها.",
+      "relationOwner": "أنت مالك هذا المشروع",
+      "relationMember": "عضو، {role}",
+      "openTasks": "{count, plural, one {مهمة مفتوحة} two {مهمتان مفتوحتان} few {# مهام مفتوحة} many {# مهمة مفتوحة} other {# مهمة مفتوحة}}",
+      "truncated": "تُعرض أول {count} مشاريع."
+    },
+    "goals": {
+      "title": "أهدافي",
+      "sub": "الأهداف التي تملكها والنتائج الرئيسية المسندة إليك.",
+      "viewLabel": "عرض",
+      "viewOpen": "المفتوحة",
+      "viewAll": "الكل",
+      "count": "{count, plural, one {# هدف} two {هدفان} few {# أهداف} many {# هدفًا} other {# هدف}}",
+      "emptyTitle": "لا توجد أهداف بعد",
+      "emptyText": "ستظهر هنا الأهداف التي تملكها أو التي تملك إحدى نتائجها الرئيسية.",
+      "relationOwner": "أنت مالك هذا الهدف",
+      "relationKeyResult": "تملك نتيجة رئيسية فيه"
+    },
+    "documents": {
+      "title": "مستنداتي",
+      "sub": "المستندات والمقالات التي كتبتها أو عليك مراجعتها.",
+      "listLabel": "مستنداتي",
+      "emptyTitle": "لا توجد مستندات بعد",
+      "emptyText": "ستظهر هنا المستندات التي تكتبها أو يُطلب منك مراجعتها.",
+      "relationAuthor": "كاتب",
+      "relationReviewer": "مراجع"
     }
   },
   "home": {

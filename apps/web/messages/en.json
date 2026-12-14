@@ -2108,7 +2108,10 @@
       "approvals": "Approvals",
       "time": "Time",
       "timesheets": "Timesheets",
-      "leave": "Leave"
+      "leave": "Leave",
+      "projects": "Projects",
+      "goals": "Goals",
+      "documents": "Documents"
     },
     "tasks": {
       "title": "My tasks",
@@ -2146,6 +2149,42 @@
     "approvals": {
       "title": "My approvals",
       "sub": "Approvals waiting for your decision."
+    },
+    "projects": {
+      "title": "My projects",
+      "sub": "Projects you own or belong to.",
+      "listLabel": "My projects",
+      "viewLabel": "Show",
+      "viewActive": "Active",
+      "viewAll": "All",
+      "count": "{count, plural, one {# project} other {# projects}}",
+      "emptyTitle": "No projects yet",
+      "emptyText": "Projects you own or are a member of will appear here.",
+      "relationOwner": "You own this project",
+      "relationMember": "Member, {role}",
+      "openTasks": "{count, plural, one {# open task} other {# open tasks}}",
+      "truncated": "Showing the first {count} projects."
+    },
+    "goals": {
+      "title": "My goals",
+      "sub": "Objectives you own and key results assigned to you.",
+      "viewLabel": "Show",
+      "viewOpen": "Open",
+      "viewAll": "All",
+      "count": "{count, plural, one {# objective} other {# objectives}}",
+      "emptyTitle": "No goals yet",
+      "emptyText": "Objectives you own, or whose key results you own, will appear here.",
+      "relationOwner": "You own this objective",
+      "relationKeyResult": "You own a key result"
+    },
+    "documents": {
+      "title": "My documents",
+      "sub": "Documents and articles you wrote or have to review.",
+      "listLabel": "My documents",
+      "emptyTitle": "No documents yet",
+      "emptyText": "Documents you write, or are asked to review, will appear here.",
+      "relationAuthor": "Author",
+      "relationReviewer": "Reviewer"
     }
   },
   "home": {

@@ -10970,6 +10970,107 @@
         }
       }
     },
+    "/me/documents": {
+      "get": {
+        "operationId": "get_me_documents",
+        "summary": "documents",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "knowledge.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "draft",
+                "in_review",
+                "published",
+                "archived",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/goals": {
+      "get": {
+        "operationId": "get_me_goals",
+        "summary": "goals",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "goal.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/organizations": {
       "get": {
         "operationId": "get_me_organizations",
@@ -10991,6 +11092,66 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/projects": {
+      "get": {
+        "operationId": "get_me_projects",
+        "summary": "projects",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/my-work/my-work.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "type": "string",
+              "enum": [
+                "active",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           }
         }
