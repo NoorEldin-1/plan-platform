@@ -1,5 +1,6 @@
 import { ProviderError } from '../types.js';
 import type {
+  CompetitorSnapshot,
   InboxEvent,
   MetricPoint,
   Page,
@@ -211,5 +212,41 @@ export class InstagramAdapter extends LongLivedGraphAdapter {
         });
     const next = r.json?.paging?.next ? str(r.json?.paging?.cursors?.after) : undefined;
     return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /**
+   * Public figures of another professional account through Business Discovery (the connected account's token is the
+   * lens). Personal accounts are not discoverable: the provider rejects them and that is reported as `invalid`.
+   */
+  async fetchCompetitor(accessToken: string, handle: string): Promise<CompetitorSnapshot> {
+    const me = await this.api(`${this.g}/me?fields=user_id`, { headers: this.bearer(accessToken) });
+    const uid = str(me.json?.user_id) ?? (me.json?.user_id ? String(me.json.user_id) : undefined);
+    if (!uid) throw new ProviderError('invalid', 'The provider identity could not be read');
+    const name = handle.replace(/[^A-Za-z0-9._]/g, '');
+    const fields = `business_discovery.username(${name}){id,username,name,followers_count,media_count,media.limit(12){like_count,comments_count}}`;
+    const r = await this.api(`${this.g}/${uid}?${new URLSearchParams({ fields })}`, {
+      headers: this.bearer(accessToken),
+    });
+    const bd = r.json?.business_discovery;
+    const id = str(bd?.id) ?? (bd?.id ? String(bd.id) : undefined);
+    if (!id)
+      throw new ProviderError(
+        'invalid',
+        'The account was not found or is not a professional account',
+      );
+    const media: { like_count?: number; comments_count?: number }[] = bd.media?.data ?? [];
+    const avg = (key: 'like_count' | 'comments_count'): number | null => {
+      const v = media.map((m) => m[key]).filter((n): n is number => typeof n === 'number');
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    };
+    return {
+      providerProfileId: id,
+      displayName: str(bd.name) ?? str(bd.username) ?? name,
+      followers: typeof bd.followers_count === 'number' ? bd.followers_count : null,
+      mediaCount: typeof bd.media_count === 'number' ? bd.media_count : null,
+      avgLikes: avg('like_count'),
+      avgComments: avg('comments_count'),
+      sampledPosts: media.length,
+    };
   }
 }

@@ -1,6 +1,7 @@
 import { asBlob } from './common.js';
 import { ProviderError } from '../types.js';
 import type {
+  CompetitorSnapshot,
   InboxEvent,
   MediaRef,
   MetricPoint,
@@ -253,5 +254,27 @@ export class XAdapter extends RealAdapter {
     }
     const next = str(r.json?.meta?.next_token);
     return { items, ...(next ? { nextCursor: next } : {}) };
+  }
+
+  /** Public figures of another account from the user lookup (`public_metrics`). Per-post counts are not read. */
+  async fetchCompetitor(accessToken: string, handle: string): Promise<CompetitorSnapshot> {
+    const name = handle.replace(/[^A-Za-z0-9_]/g, '');
+    const r = await this.api(
+      `${API}/users/by/username/${encodeURIComponent(name)}?user.fields=public_metrics,name`,
+      { headers: this.bearer(accessToken) },
+    );
+    const u = r.json?.data;
+    const id = str(u?.id);
+    if (!id) throw new ProviderError('invalid', 'The account was not found');
+    const m = u.public_metrics ?? {};
+    return {
+      providerProfileId: id,
+      displayName: str(u.name) ?? name,
+      followers: typeof m.followers_count === 'number' ? m.followers_count : null,
+      mediaCount: typeof m.tweet_count === 'number' ? m.tweet_count : null,
+      avgLikes: null,
+      avgComments: null,
+      sampledPosts: 0,
+    };
   }
 }

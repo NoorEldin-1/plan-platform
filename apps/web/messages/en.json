@@ -4066,7 +4066,8 @@
       "calendar": "Calendar",
       "queue": "Queue",
       "analytics": "Analytics",
-      "inbox": "Inbox"
+      "inbox": "Inbox",
+      "competitors": "Competitors"
     },
     "pager": {
       "label": "Pages",
@@ -4850,6 +4851,59 @@
       "signInAgain": "Sign in again",
       "setUp": "Set up a second factor",
       "hint": "You will return to the page you came from."
+    }
+  },
+  "studioCompetitors": {
+    "title": "Competitors",
+    "sub": "Follow public accounts of other organizations and compare their public figures with yours.",
+    "brandFilter": "Filter by brand",
+    "allBrands": "All brands",
+    "follow": "Follow a public account",
+    "brand": "Brand",
+    "provider": "Platform",
+    "handle": "Account handle",
+    "handleHint": "Letters, digits, dots, dashes and underscores. The @ is optional.",
+    "handleInvalid": "Enter a valid handle, for example brandname.",
+    "followAction": "Follow",
+    "followed": "Now following this account.",
+    "duplicate": "This brand already follows that account.",
+    "providerUnsupported": "This platform cannot be followed.",
+    "followFailed": "Could not follow the account. Try again.",
+    "stale": "Someone else changed this. The page was refreshed.",
+    "archiveFailed": "Could not stop following. Try again.",
+    "zero": "No competitors followed yet",
+    "zeroText": "Follow a public account to see its followers and activity here.",
+    "never": "Not checked yet",
+    "stop": "Stop following",
+    "engagement": "{likes} likes, {comments} comments per post",
+    "note": "Only public figures offered by the platform's official API are read, through an account connected to your organization. Nothing is ever sent to the followed account.",
+    "col": {
+      "account": "Account",
+      "brand": "Brand",
+      "followers": "Followers",
+      "change": "Change",
+      "posts": "Posts",
+      "engagement": "Average engagement",
+      "checked": "Last checked",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "reason": {
+      "no_public_api": "no public API",
+      "requires_platform_review": "needs platform review",
+      "business_accounts_only": "business accounts only"
+    },
+    "status": {
+      "ok": "Up to date",
+      "pending": "Waiting for first check",
+      "rate_limited": "Rate limited, retrying",
+      "transient": "Temporary error, retrying",
+      "not_found": "Account not found",
+      "no_account": "No connected account to read with",
+      "reauthorization_required": "Reconnect the account",
+      "notVerified": "Not enabled for this platform yet",
+      "notConfigured": "Platform not configured",
+      "failed": "Check failed"
     }
   }
 }

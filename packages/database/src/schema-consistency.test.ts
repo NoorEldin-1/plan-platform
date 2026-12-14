@@ -98,6 +98,8 @@ describe('schema/migration consistency', () => {
         'social_metric_pulls',
         'social_inbox_items',
         'social_inbox_pulls',
+        'competitor_profiles',
+        'competitor_snapshots',
         'objectives',
         'key_results',
         'key_result_check_ins',

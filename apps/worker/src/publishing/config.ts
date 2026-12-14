@@ -27,6 +27,17 @@ export interface PublishingConfig {
   metrics: MetricsConfig;
   /** Community inbox poll (comments, messages, mentions). */
   inbox: InboxConfig;
+  /** Competitor tracking (public figures of followed accounts). */
+  competitors: CompetitorsConfig;
+}
+
+export interface CompetitorsConfig {
+  /** Pause between scans for competitors that are due. */
+  scanIntervalMs: number;
+  /** A competitor is read again after this many seconds (provider quotas). */
+  checkIntervalSeconds: number;
+  /** Competitors handled per scan. */
+  batchSize: number;
 }
 
 export interface InboxConfig {
@@ -117,6 +128,11 @@ export function loadPublishingConfig(env: Env = process.env): PublishingConfig |
       pullIntervalSeconds: int(env, 'INBOX_PULL_INTERVAL_SECONDS', 300, 1, 86_400),
       batchSize: int(env, 'INBOX_BATCH_SIZE', 20, 1, 500),
       maxPages: int(env, 'INBOX_MAX_PAGES', 5, 1, 50),
+    },
+    competitors: {
+      scanIntervalMs: int(env, 'COMPETITORS_SCAN_INTERVAL_MS', 60_000, 100, 3_600_000),
+      checkIntervalSeconds: int(env, 'COMPETITORS_CHECK_INTERVAL_SECONDS', 21_600, 1, 604_800),
+      batchSize: int(env, 'COMPETITORS_BATCH_SIZE', 20, 1, 500),
     },
     stuckAfterSeconds: int(
       env,

@@ -1005,6 +1005,38 @@ erDiagram
     int consecutive_failures
     int items_stored
   }
+  competitor_profiles {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    text provider
+    text handle
+    text display_name
+    text provider_profile_id "nullable"
+    text status
+    uuid created_by_membership_id
+    timestamptz last_checked_at "nullable"
+    timestamptz next_check_at
+    text last_status
+    text last_error_code "nullable"
+    int consecutive_failures
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  competitor_snapshots {
+    uuid id PK
+    uuid organization_id
+    uuid competitor_id
+    uuid social_account_id
+    timestamptz collected_at
+    bigint followers "nullable"
+    bigint media_count "nullable"
+    float avg_likes "nullable"
+    float avg_comments "nullable"
+    int sampled_posts
+    timestamptz created_at
+  }
 ```
 
 ## Goals and knowledge base (3.13)

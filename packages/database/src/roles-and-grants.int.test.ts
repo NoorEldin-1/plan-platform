@@ -313,6 +313,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       expect(r.qual).toMatch(/current_setting\('app\.inbox_scan'::text, true\) = 'on'::text/);
   });
 
+  it('competitors_scan: SELECT-only, plan_migrator-only, open only while the competitor discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'competitors_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['competitor_profiles', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.competitors_scan'::text, true\) = 'on'::text/,
+    );
+  });
+
   it('automation policies: plan_migrator-only, open only while their function runs (intake bound to the event org)', async () => {
     const { rows } = await su.query(
       `SELECT tablename, policyname, cmd, roles, qual FROM pg_policies
@@ -570,6 +582,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_metric_pulls: 'S---',
       social_inbox_items: 'S---',
       social_inbox_pulls: 'S---',
+      competitor_profiles: 'SI--',
+      competitor_snapshots: 'S---',
       objectives: 'SIU-',
       key_results: 'SIU-',
       key_result_check_ins: 'SI--',
@@ -704,6 +718,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_metric_pulls: 'SIU-',
       social_inbox_items: 'SI--',
       social_inbox_pulls: 'SIU-',
+      competitor_profiles: 'S---',
+      competitor_snapshots: 'SI--',
       objectives: '----',
       key_results: '----',
       key_result_check_ins: '----',

@@ -96,6 +96,8 @@ const SECTIONS = [
       'SocialMetricPull',
       'SocialInboxItem',
       'SocialInboxPull',
+      'CompetitorProfile',
+      'CompetitorSnapshot',
     ],
   ],
   [

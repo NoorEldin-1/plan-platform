@@ -1682,6 +1682,51 @@ model SocialInboxPull {
   @@map("social_inbox_pulls")
 }
 
+/// A public account of another organization that a brand follows (competitor tracking). Read only through an official
+/// provider API with a connected account of the brand; the worker records the outcome of each check on the row.
+model CompetitorProfile {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  brandId               String    @map("brand_id") @db.Uuid
+  provider              String
+  handle                String
+  displayName           String    @map("display_name")
+  providerProfileId     String?   @map("provider_profile_id")
+  status                String    @default("active")
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  lastCheckedAt         DateTime? @map("last_checked_at") @db.Timestamptz(3)
+  nextCheckAt           DateTime  @default(now()) @map("next_check_at") @db.Timestamptz(3)
+  lastStatus            String    @default("pending") @map("last_status")
+  lastErrorCode         String?   @map("last_error_code")
+  consecutiveFailures   Int       @default(0) @map("consecutive_failures")
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status], map: "competitor_profiles_brand_idx")
+  @@map("competitor_profiles")
+}
+
+/// One reading of a competitor's public figures (append-only).
+model CompetitorSnapshot {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  competitorId    String   @map("competitor_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  collectedAt     DateTime @map("collected_at") @db.Timestamptz(3)
+  followers       BigInt?
+  mediaCount      BigInt?  @map("media_count")
+  avgLikes        Float?   @map("avg_likes")
+  avgComments     Float?   @map("avg_comments")
+  sampledPosts    Int      @default(0) @map("sampled_posts")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, competitorId, collectedAt], map: "competitor_snapshots_reading_key")
+  @@map("competitor_snapshots")
+}
+
 // Task 3.13 — goals / OKRs and the knowledge base. Composite foreign keys, checks, the generated `search_vector`
 // tsvector columns (objectives, knowledge_documents) and RLS live in the migration only.
 

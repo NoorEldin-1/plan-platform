@@ -37,6 +37,7 @@ import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createSearchIndexHandler } from './search/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
+  CompetitorTracker,
   InboxPuller,
   MetricsPuller,
   PublishingRunner,
@@ -70,6 +71,8 @@ export interface WorkerRuntime {
   readonly metrics: MetricsPuller | undefined;
   /** Polls the community inbox of connected accounts; present with publishing. */
   readonly inbox: InboxPuller | undefined;
+  /** Reads the public figures of followed competitors; present with publishing. */
+  readonly competitors: CompetitorTracker | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
@@ -267,6 +270,9 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const inbox = deps.publishing
     ? new InboxPuller({ db, logger, config: deps.publishing })
     : undefined;
+  const competitors = deps.publishing
+    ? new CompetitorTracker({ db, logger, config: deps.publishing })
+    : undefined;
   if (!publishing) {
     logger.warn(
       'social publishing is not configured (no SOCIAL_TOKEN_ENCRYPTION_KEYS): scheduled posts are not sent',
@@ -304,6 +310,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     publishing?.start();
     metrics?.start();
     inbox?.start();
+    competitors?.start();
   }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
@@ -350,6 +357,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     publishing,
     metrics,
     inbox,
+    competitors,
     registry,
     checks,
     sampleMetrics: () =>
@@ -379,6 +387,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
         if (inbox) await step('inbox', () => inbox.stop());
+        if (competitors) await step('competitors', () => competitors.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');
