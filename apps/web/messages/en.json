@@ -5019,5 +5019,45 @@
       "hasBlocker": "Has a blocker",
       "truncated": "Showing the first people in your scope."
     }
+  },
+  "blockers": {
+    "title": "Flag a blocker",
+    "button": "Flag a blocker",
+    "submit": "Flag blocker",
+    "cancel": "Cancel",
+    "fields": {
+      "task": "Task",
+      "reason": "What is blocking you?",
+      "who": "Who can unblock it?",
+      "impact": "Impact"
+    },
+    "reasonPlaceholder": "e.g. Waiting for sandbox keys from the client",
+    "reasonRequired": "Describe the blocker so others can help.",
+    "whoNobody": "Nobody in particular",
+    "impact": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "hint": "The project manager and the task reviewer are notified immediately.",
+    "noTask": "No task can be flagged as blocked right now.",
+    "flagged": "Blocker flagged. Your manager has been told.",
+    "errors": {
+      "generic": "Could not flag the blocker. Try again.",
+      "STALE_VERSION": "The task changed in the meantime. It was reloaded; try again.",
+      "FORBIDDEN": "You are not allowed to flag this task.",
+      "NOT_FOUND": "That task is no longer available.",
+      "VALIDATION_FAILED": "Check the fields and try again.",
+      "INVALID_TRANSITION": "This task cannot be blocked from its current status."
+    },
+    "card": {
+      "title": "Blockers needing attention",
+      "sub": "Tasks your projects have flagged as blocked",
+      "emptyTitle": "No open blockers",
+      "emptyText": "Nothing is blocked right now.",
+      "by": "flagged by {name}",
+      "unblocker": "unblock: {name}",
+      "more": "And {count} more"
+    }
   }
 }

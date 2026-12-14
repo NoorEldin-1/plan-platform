@@ -9,6 +9,7 @@ export interface MyTask {
   code: string;
   title: string;
   status: string;
+  version: number;
   priority: string;
   startDate: string | null;
   dueDate: string | null;

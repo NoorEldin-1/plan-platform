@@ -231,3 +231,70 @@ test.describe('Daily report', () => {
     await context.close();
   });
 });
+
+test.describe('Flag a blocker', () => {
+  const REASON = `Waiting for the logo ${MARK}`;
+  const TITLE = `Blocked work ${MARK}`;
+  let taskId = '';
+
+  test.beforeAll(() => {
+    taskId = psql(`
+      WITH c AS (
+        INSERT INTO project_task_counters (organization_id, project_id, last_number)
+        SELECT organization_id, id, 1 FROM projects WHERE id = ${q(projectId)}
+        ON CONFLICT (organization_id, project_id) DO UPDATE SET last_number = project_task_counters.last_number + 1
+        RETURNING organization_id, project_id, last_number
+      )
+      INSERT INTO tasks (organization_id, project_id, number, code, title, status, priority, created_by_membership_id)
+      SELECT c.organization_id, c.project_id, c.last_number, ${q(PROJECT_CODE)} || '-' || c.last_number, ${q(TITLE)},
+             'in_progress', 'normal', ${q(membershipOf(OWNER))} FROM c
+      RETURNING id`).split('\n')[0]!;
+    psql(`
+      INSERT INTO task_assignees (organization_id, project_id, task_id, membership_id)
+      SELECT organization_id, project_id, id, ${q(membershipOf(MEMBER))} FROM tasks WHERE id = ${q(taskId)}`);
+  });
+
+  test('an employee flags a blocker from the dashboard, and the manager sees it', async ({
+    browser,
+  }) => {
+    const member = await session(browser, MEMBER);
+    await open(member.page, '/dashboard');
+    await member.page.getByTestId('head-blocker').click();
+    const form = member.page.getByTestId('flag-blocker-form');
+    await expect(form).toBeVisible();
+    await form.getByTestId('bl-submit').click();
+    await expect(member.page.getByText('Describe the blocker so others can help.')).toBeVisible();
+    await form.getByTestId('bl-reason').fill(REASON);
+    await expectNoSeriousA11yViolations(member.page);
+    await form.getByTestId('bl-submit').click();
+    await expect(member.page.getByText(/Blocker flagged/).first()).toBeVisible();
+    await expect(
+      member.page.getByTestId('task-note').filter({ hasText: REASON }).first(),
+    ).toBeVisible();
+    await member.context.close();
+
+    const owner = await session(browser, OWNER);
+    await open(owner.page, '/dashboard');
+    await expect(
+      owner.page.getByTestId('blocker').filter({ hasText: REASON }).first(),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(owner.page);
+    await owner.context.close();
+  });
+
+  test('another organization never sees the blocker', async ({ browser }) => {
+    const other = await session(browser, OTHER_ORG_OWNER);
+    await open(other.page, '/dashboard');
+    await expect(other.page.getByText(REASON)).toHaveCount(0);
+    await other.context.close();
+  });
+
+  test('Arabic on a phone: the dialog fits the screen', async ({ browser }) => {
+    const { context, page } = await session(browser, MEMBER, { locale: 'ar', mobile: true });
+    await open(page, '/me/tasks');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await noOverflow(page);
+    await expectNoSeriousA11yViolations(page);
+    await context.close();
+  });
+});

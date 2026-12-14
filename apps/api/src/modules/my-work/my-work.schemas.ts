@@ -31,6 +31,8 @@ export interface MyTaskDto {
   code: string;
   title: string;
   status: string;
+  /** The task's version: what a state change (such as flagging a blocker) must send back. */
+  version: number;
   priority: string;
   startDate: string | null;
   dueDate: string | null;

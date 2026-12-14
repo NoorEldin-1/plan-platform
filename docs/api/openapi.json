@@ -32,6 +32,9 @@
       "name": "automation"
     },
     {
+      "name": "blockers"
+    },
+    {
       "name": "brands"
     },
     {
@@ -2931,6 +2934,66 @@
               },
               "x-zod-schema": "createWorkflowBody"
             }
+          }
+        }
+      }
+    },
+    "/blockers": {
+      "get": {
+        "operationId": "get_blockers",
+        "summary": "list",
+        "tags": [
+          "blockers"
+        ],
+        "x-source": "apps/api/src/modules/blockers/blockers.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "task.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "team",
+              "type": "string",
+              "enum": [
+                "mine",
+                "team"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -21407,6 +21470,96 @@
                 "additionalProperties": false
               },
               "x-zod-schema": "createSupportRequestBody"
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/blockers": {
+      "post": {
+        "operationId": "post_tasks_id_blockers",
+        "summary": "flag",
+        "tags": [
+          "tasks"
+        ],
+        "x-source": "apps/api/src/modules/blockers/blockers.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "task.transition"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "impact": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "unblockerMembershipId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "reason",
+                  "impact"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "flagBlockerBody"
             }
           }
         }

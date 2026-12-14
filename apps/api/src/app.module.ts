@@ -11,6 +11,7 @@ import { AuditModule } from './modules/audit/index.js';
 import { CommentsModule } from './modules/comments/index.js';
 import { FilesModule } from './modules/files/index.js';
 import { InvitationsModule } from './modules/invitations/index.js';
+import { BlockersModule } from './modules/blockers/index.js';
 import { DailyReportsModule } from './modules/daily-reports/index.js';
 import { MyWorkModule } from './modules/my-work/index.js';
 import { NotificationsModule } from './modules/notifications/index.js';
@@ -59,6 +60,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     AuditModule,
     MyWorkModule,
     DailyReportsModule,
+    BlockersModule,
     ApprovalsModule,
     RealtimeModule,
     NotificationsModule,

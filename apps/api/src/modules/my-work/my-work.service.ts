@@ -107,6 +107,7 @@ export class MyWorkService {
         code: r.code,
         title: r.title,
         status: r.status,
+        version: r.version,
         priority: r.priority,
         startDate: r.startDate ? day(r.startDate) : null,
         dueDate: due,

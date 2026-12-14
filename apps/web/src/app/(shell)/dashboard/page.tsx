@@ -11,6 +11,7 @@ import { parseFilters } from '../../../components/executive/executive-logic';
 import { EmployeeHome, ManagerHome, type HomeData } from '../../../components/home/home-views';
 import { PageHead } from '../../../components/organization/page-state';
 import { getApprovalsApi } from '../../../lib/api/approvals.server';
+import { getBlockersApi } from '../../../lib/api/blockers.server';
 import { getDailyReportsApi } from '../../../lib/api/daily-reports.server';
 import { getExecutiveApi } from '../../../lib/api/executive.server';
 import type { MyTasksPage } from '../../../lib/api/my-work';
@@ -105,6 +106,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     orgResult,
     reportResult,
     teamResult,
+    myBlockersResult,
+    teamBlockersResult,
   ] = await Promise.all([
     canTasks
       ? load<MyTasksPage>(async () => (await getMyWorkApi()).myTasks({ view: 'open', limit: 200 }))
@@ -121,6 +124,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     load(async () => (await getOrgApi()).getOrganization(session.organization.id)),
     canReport ? load(async () => (await getDailyReportsApi()).mine()) : null,
     canReadReports ? load(async () => (await getDailyReportsApi()).team()) : null,
+    canTasks && !manager ? load(async () => (await getBlockersApi()).list('mine', 50)) : null,
+    can('task.assign') ? load(async () => (await getBlockersApi()).list('team', 20)) : null,
   ]);
 
   const data: HomeData = {
@@ -139,6 +144,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       reportResult?.kind === 'ok'
         ? { date: reportResult.data.today, report: reportResult.data.report }
         : null,
+    myBlockers: myBlockersResult?.kind === 'ok' ? myBlockersResult.data.items : [],
+    teamBlockers: teamBlockersResult?.kind === 'ok' ? teamBlockersResult.data.items : null,
     teamReports:
       teamResult?.kind === 'ok'
         ? { submitted: teamResult.data.submitted, total: teamResult.data.total }
