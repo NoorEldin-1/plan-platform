@@ -46,7 +46,7 @@ All nine acceptance scenarios run as automated suites. API-level suites live in 
 | Only the policy holder manages the policy and reads usage            | AI-4                       |
 | Every AI request audited with metadata only, per tenant              | AI-5                       |
 | Retention 0 keeps no prompt or output                                | AI-6                       |
-| Scoped retrieval (answers only from content the user may read)       | _pending_                  |
+| Scoped retrieval (answers only from content the user may read)       | `apps/api/src/modules/ai/ai.http.int.test.ts` "knowledge retrieval" (readable-only results, restricted chunks never surface, injected instructions never execute) |
 
 ### Frontend and recovery
 
