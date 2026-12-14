@@ -89,13 +89,6 @@ export function Topbar() {
           },
         ]
       : []),
-    { type: 'separator', id: 's1' },
-    {
-      id: 'security',
-      label: t('accountSecurity'),
-      icon: 'shield',
-      onSelect: () => push('/account/security'),
-    },
     { type: 'separator', id: 's2' },
     {
       id: 'signout',

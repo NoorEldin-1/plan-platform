@@ -1,0 +1,5 @@
+# Trivy ignore list (task 4.8a). Same policy as scripts/security/allowlist.json: a reason and an expiry date each.
+# effect ReDoS (GHSA-7589-6fvf-x4pw): only reached through prisma -> @prisma/config at migrate/generate time, never
+# with request input. Remove once Prisma ships effect >= 3.22.1.
+CVE-2026-121707 exp:2027-03-31
+GHSA-7589-6fvf-x4pw exp:2027-03-31

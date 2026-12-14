@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { membershipOf, psql, q } from '../journey-helpers';
 import { ready, seedPrefs, expectNoSeriousA11yViolations } from '../shell/helpers';
+import { pickDate } from '../ui-controls';
 
 /**
  * Studio part A (task 3.7a) against the REAL stack: dashboard, brands (members, accounts, paging), campaign detail,
@@ -40,6 +42,7 @@ const STUDIO_SECTIONS = [
   { path: '/studio/queue', en: 'Queue', ar: 'قائمة الانتظار' },
   { path: '/studio/analytics', en: 'Analytics', ar: 'التحليلات' },
   { path: '/studio/inbox', en: 'Inbox', ar: 'صندوق الوارد' },
+  { path: '/studio/competitors', en: 'Competitors', ar: 'المنافسون' },
 ] as const;
 const NO_ACCESS = { en: "You don't have access", ar: 'ليس لديك صلاحية' } as const;
 
@@ -188,8 +191,8 @@ test('owner creates a brand and a campaign, then opens the dashboard', async ({ 
   await dialog.getByRole('combobox', { name: /Brand/ }).click();
   await page.getByRole('option', { name: BRAND, exact: true }).click();
   await dialog.getByLabel(/^Name/).fill(CAMPAIGN);
-  await dialog.getByLabel(/^Start date/).fill('2027-02-01');
-  await dialog.getByLabel(/^End date/).fill('2027-03-01');
+  await pickDate(dialog.getByLabel(/^Start date/), '2027-02-01');
+  await pickDate(dialog.getByLabel(/^End date/), '2027-03-01');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('link', { name: CAMPAIGN })).toBeVisible();
 
@@ -319,6 +322,7 @@ test('members and accounts of a brand: add, assign, archived rules, remove, unas
 
   // the accounts page now shows the brand of the account
   await page.goto('/studio/accounts');
+  await ready(page);
   await expect(
     page.getByTestId('account-card').filter({ hasText: 'Mock acct-default' }),
   ).toContainText(BRAND);

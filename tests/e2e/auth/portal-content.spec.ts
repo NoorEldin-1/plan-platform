@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import {
   BASE,
   DESKTOP,
@@ -18,6 +19,7 @@ import {
 } from '../journey-helpers';
 import { settleAnimations } from '../axe-settle';
 import { ready, seedPrefs } from '../shell/helpers';
+import { choose } from '../ui-controls';
 
 /**
  * Client approval of content through the portal (task 3.3b) against the REAL stack: a client signs in through
@@ -179,9 +181,7 @@ async function submit(page: Page, p: Post): Promise<void> {
   await ready(page);
   await page.getByTestId('new-request').click();
   const dialog = page.getByRole('dialog');
-  await dialog
-    .getByTestId('submit-template')
-    .selectOption({ label: `${TEMPLATE_NAME} (content_post)` });
+  await choose(dialog.getByTestId('submit-template'), { label: `${TEMPLATE_NAME} (content_post)` });
   await dialog.getByTestId('submit-resource-id').fill(p.id);
   await dialog.getByTestId('submit-revision').fill('1');
   await dialog.getByTestId('submit-data').fill('{}');

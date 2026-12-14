@@ -3,6 +3,7 @@ import { Badge, Button, Card, EmptyState, Icon, type BadgeTone } from '@plan/ui'
 import type { AuditEntry } from '../../lib/api/my-work';
 import { getFormat } from '../../lib/server-format';
 import { TransitionLink } from '../../lib/view-transitions';
+import { DatePicker } from '../controls';
 
 export interface AuditFilterValues {
   operation: string;
@@ -74,11 +75,11 @@ export async function AuditView({
         </label>
         <label>
           {t('filters.from')}
-          <input className="input" type="date" name="from" defaultValue={filters.from} />
+          <DatePicker name="from" defaultValue={filters.from} />
         </label>
         <label>
           {t('filters.to')}
-          <input className="input" type="date" name="to" defaultValue={filters.to} />
+          <DatePicker name="to" defaultValue={filters.to} />
         </label>
         <Button type="submit" variant="dark" size="sm" data-testid="audit-apply">
           {t('filters.apply')}

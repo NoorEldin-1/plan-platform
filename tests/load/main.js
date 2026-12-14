@@ -8,7 +8,7 @@
 //
 // Load model (docs/performance.md): open arrival rates, not closed loops. The large org has 500 members; at peak half
 // of them are active and each makes about one API call every 10 s, i.e. ~25 requests/s. The rates below give about
-// 42 requests/s (1.7x that peak); PERF_RATE_FACTOR scales them all (stress runs).
+// 47 requests/s (1.9x that peak); PERF_RATE_FACTOR scales them all (stress runs).
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
@@ -34,12 +34,17 @@ const READS = [
   'executive dashboard',
   'publishing jobs',
   'publishing schedules',
+  'global search',
+  'my projects',
+  'daily report',
+  'blockers',
+  'project health',
 ];
 const WRITES = ['task update', 'approval submit', 'approval decide', 'timer start', 'timer stop'];
 
 /**
  * `rate` iterations per second for the whole run. Every VU is one load-test identity (k6 idInTest), so the VU pools
- * are fixed (maxVUs = preAllocatedVUs, 50 in total, within the 60 seeded owners); a pool that is too small shows up as
+ * are fixed (maxVUs = preAllocatedVUs, 54 in total, within the 60 seeded owners); a pool that is too small shows up as
  * dropped_iterations in the summary instead of a silently lower load.
  */
 const scenario = (fn, rate, vus) => ({
@@ -61,6 +66,7 @@ export const options = {
     timer: scenario('timer', 0.5, 6), // start, current, stop
     reports: scenario('reports', 0.25, 4), // report + executive dashboard
     publish_queue: scenario('publishQueue', 0.5, 3), // 3 queue reads
+    my_work: scenario('myWork', 1, 4), // fix wave 2 screens: 5 reads
   },
   thresholds: {
     [`http_req_duration{kind:read}`]: [`p(95)<${T.readP95Ms}`],
@@ -201,6 +207,17 @@ export function publishQueue() {
   ok(get(me, '/publishing/jobs', 'publishing jobs'), 'publishing jobs');
   ok(get(me, '/publishing/jobs?attention=true', 'publishing jobs'), 'publishing jobs');
   ok(get(me, '/publishing/schedules', 'publishing schedules'), 'publishing schedules');
+}
+
+/** Fix wave 2 screens: global search, my projects, today's daily report, open blockers, one project's health. */
+export function myWork() {
+  const me = ownerEmail();
+  const p = projectNo(seed(3));
+  ok(get(me, `/search?q=${encodeURIComponent('project')}`, 'global search'), 'global search');
+  ok(get(me, '/me/projects', 'my projects'), 'my projects');
+  ok(get(me, '/daily-reports/mine', 'daily report'), 'daily report');
+  ok(get(me, '/blockers', 'blockers'), 'blockers');
+  ok(get(me, `/projects/${projectId(p)}/health`, 'project health'), 'project health');
 }
 
 export function handleSummary(data) {

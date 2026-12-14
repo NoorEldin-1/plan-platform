@@ -37,6 +37,8 @@ interface ScopedProject {
   titleAr: string | null;
   status: string;
   targetDate: Date;
+  /** A manual health override (replaces the calculated health while the project is Active). */
+  healthOverride: string | null;
   taskReadable: boolean;
 }
 
@@ -108,6 +110,7 @@ export class DashboardsService {
         titleAr: true,
         status: true,
         targetDate: true,
+        healthOverride: true,
         workspaceId: true,
         departmentId: true,
         ownerMembershipId: true,
@@ -129,6 +132,7 @@ export class DashboardsService {
         titleAr: r.titleAr,
         status: r.status,
         targetDate: r.targetDate,
+        healthOverride: r.healthOverride,
         taskReadable: can(actor.principal, 'task.read', resource),
       });
     }
@@ -312,6 +316,9 @@ export class DashboardsService {
     return this.projects.run(actor, async (tx) => {
       const org = actor.organizationId;
       // Authorization is recomputed on every request; only the aggregates are cached, keyed by what the caller sees.
+      // INVARIANT: the cached result is a pure function of `view` below. Any figure that starts to depend on WHO is
+      // asking (a hidden amount, "my approvals", per-user ordering) must be added to `view`, or it will leak between
+      // users of the same organization for up to the TTL. dashboards.cache.service.unit.test.ts guards the wiring.
       const c = await this.context(tx, actor, q);
       const scope = {
         organizationId: org,
@@ -375,14 +382,21 @@ export class DashboardsService {
       overdueMsOf.set(m.projectId, (overdueMsOf.get(m.projectId) ?? 0) + 1);
 
     const healthOf = new Map(
-      c.projects.map((p) => [
-        p.id,
-        projectHealth(p.status, {
+      c.projects.map((p) => {
+        const calculated = projectHealth(p.status, {
           overdueMilestones: overdueMsOf.get(p.id) ?? 0,
           blockingRisks: riskOf.get(p.id)?.blocking ?? 0,
           budgetOverThreshold: budgetOf.get(p.id)?.overThreshold ?? false,
-        }),
-      ]),
+        });
+        // A manual override replaces the calculated value (the reasons stay: they explain the calculation).
+        const health =
+          calculated.health && p.healthOverride
+            ? p.healthOverride === 'on_track'
+              ? 'on_track'
+              : 'at_risk'
+            : calculated.health;
+        return [p.id, { health, reasons: calculated.reasons }] as const;
+      }),
     );
 
     // Rows: at-risk projects first, then by title; read models for sprint and change requests only for what is shown.
@@ -568,7 +582,7 @@ export class DashboardsService {
       tx.task.aggregate({ where, _sum: { estimateMinutes: true }, _count: { _all: true } }),
       tx.task.count({ where: { ...where, estimateMinutes: null } }),
       // GROUP BY in SQL: Prisma's `distinct` deduplicates in memory, which shipped every assignment of the scope
-      // (~95,000 rows on the representative dataset) to the API on each dashboard load (docs/performance.md).
+      // (~95,000 rows on the representative dataset) to the API on each dashboard load.
       tx.taskAssignee.groupBy({
         by: ['membershipId'],
         where: { organizationId: org, task: where },

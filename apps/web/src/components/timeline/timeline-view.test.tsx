@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickValue } from '../../test/controls';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -190,12 +191,12 @@ describe('TimelineView', () => {
     await user.click(screen.getByTestId('add-dependency'));
     await user.click(submitButton());
     expect(screen.getByTestId('dependency-error')).toHaveTextContent('Choose both tasks.');
-    await user.selectOptions(screen.getByLabelText(/Blocker/), 'a');
-    await user.selectOptions(screen.getByLabelText(/Blocked task/), 'a');
+    await pickValue(screen.getByLabelText(/Blocker/), 'a');
+    await pickValue(screen.getByLabelText(/Blocked task/), 'a');
     await user.click(submitButton());
     expect(screen.getByTestId('dependency-error')).toHaveTextContent('cannot depend on itself');
     expect(addDependencyAction).not.toHaveBeenCalled();
-    await user.selectOptions(screen.getByLabelText(/Blocked task/), 'u');
+    await pickValue(screen.getByLabelText(/Blocked task/), 'u');
     await user.click(submitButton());
     expect(addDependencyAction).toHaveBeenCalledWith('u', 'a');
   });
@@ -219,8 +220,8 @@ describe('TimelineView', () => {
     });
     view(timeline());
     await user.click(screen.getByTestId('add-dependency'));
-    await user.selectOptions(screen.getByLabelText(/Blocker/), 'b');
-    await user.selectOptions(screen.getByLabelText(/Blocked task/), 'a');
+    await pickValue(screen.getByLabelText(/Blocker/), 'b');
+    await pickValue(screen.getByLabelText(/Blocked task/), 'a');
     await user.click(submitButton());
     expect(await screen.findByTestId('dependency-error')).toHaveTextContent(
       'dependency cycle: WEB-B → WEB-A → WEB-B',

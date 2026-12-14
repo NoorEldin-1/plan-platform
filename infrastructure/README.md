@@ -15,7 +15,7 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 
 ## Services
 
-- postgres (`pgvector/pgvector:pg16`: PostgreSQL 16 with the pgvector extension) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
+- postgres (`pgvector/pgvector:0.8.7-pg16`: PostgreSQL 16 with the pgvector extension) on 5432. Database `plan`. Init SQL in `postgres/init/` runs only on first start of the volume.
   - `plan_migrator` / `plan_migrator_dev`: owns the database and `public` schema, creates objects (use for `DATABASE_MIGRATION_URL`).
   - `plan_app` / `plan_app_dev`: runtime role, `NOBYPASSRLS`, not an owner, cannot create. Gets DML on tables created by `plan_migrator` through default privileges (`DATABASE_URL`).
   - `plan_worker` / `plan_worker_dev`: the background worker's role (`WORKER_DATABASE_URL`), same attributes as `plan_app`, but the only role allowed to call `plan_outbox_claim()` and holding DML on `outbox_events` (select, update) and `idempotency_keys` only. An existing dev volume created before this role existed needs `pnpm dev:reset` (the role is created by the bootstrap SQL, which runs only on a fresh volume).
@@ -24,6 +24,10 @@ Start sequence for a new checkout: `cp .env.example .env`, `pnpm install`, `pnpm
 - keycloak (`quay.io/keycloak/keycloak:26.0`, `start-dev --import-realm`) on 8080. Admin console login `admin` / `admin`.
 - seaweedfs S3 API on 8333; `seaweedfs-init` creates the bucket `plan-dev` and exits. Access key `plan-dev-access-key`, secret `plan-dev-secret-key` (see `seaweedfs/s3.json`).
 - mailpit: SMTP 1025 (accepts any auth), web UI http://localhost:8025.
+
+## Keycloak login theme `plan`
+
+`keycloak/themes/plan` is mounted into the dev Keycloak, which runs `start-dev` (no theme cache: edit a template or the stylesheet and reload). It reproduces the `/login` design for every Keycloak page, in English and Arabic (RTL), light and dark. `realm-plan.json` selects it (`loginTheme`) and enables self-registration and the English/Arabic locales (the web app shows the sign-up link because the dev `.env.example` sets `AUTH_REGISTRATION_ENABLED=true`; `realm-prod.json` keeps registration off, switch it with `login-theme.mjs --registration on|off`); on an existing dev realm run `node infrastructure/keycloak/login-theme.mjs` once (or `pnpm dev:reset`).
 
 ## Keycloak realm `plan`
 

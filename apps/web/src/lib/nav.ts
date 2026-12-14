@@ -20,6 +20,8 @@ export interface NavItem {
   devOnly?: boolean;
   /** Hidden unless the tenant has this feature flag on (see feature-flags.ts). */
   feature?: FeatureFlagKey;
+  /** The screen is not built yet: the item stays out of the sidebar until it is (its route still shows "coming soon"). */
+  comingSoon?: boolean;
 }
 
 /** Sidebar model (reference `PLAN.navItem`), with `roles` replaced by required permissions. */
@@ -141,7 +143,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/ai',
     group: 'insight',
     order: 74,
-    permission: 'project.read',
+    permission: 'ai.use',
     feature: 'ai',
   },
   {
@@ -172,6 +174,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'audit.read',
   },
   {
+    id: 'legal-holds',
+    icon: 'lock',
+    labelKey: 'legalHolds',
+    href: '/admin/legal-holds',
+    group: 'admin',
+    order: 87,
+    permission: 'legal_hold.manage',
+  },
+  {
     id: 'components',
     icon: 'grid',
     labelKey: 'components',
@@ -190,11 +201,8 @@ export const PLACEHOLDER_ROUTE_PREFIXES: readonly string[] = [
   '/notifications',
   '/search',
   '/account',
-  '/me',
   '/approvals',
   '/tasks',
-  '/forgot-password',
-  '/signup',
 ];
 
 export function visibleNav(
@@ -208,6 +216,7 @@ export function visibleNav(
     .filter(
       (i) =>
         (devTools || !i.devOnly) &&
+        !i.comingSoon &&
         hasPermission(granted, i.permission) &&
         (!i.feature || isFeatureOn(enabledFeatures, i.feature)),
     )

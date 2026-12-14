@@ -3,23 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import {
-  Button,
-  Card,
-  Field,
-  Icon,
-  Input,
-  Select,
-  Textarea,
-  useToast,
-  type SelectOption,
-} from '@plan/ui';
+import { Button, Card, Field, Icon, Input, Textarea, useToast, type SelectOption } from '@plan/ui';
 import { createProjectAction } from '../../app/(shell)/projects/actions';
 import type { Department, Member } from '../../lib/api/org';
 import type { CreateProjectBody, ProjectTemplate } from '../../lib/api/projects';
 import { useFormat } from '../../lib/use-format';
 import { MEMBER_ROLES } from './labels';
 import { useProjectErrorMessage } from './use-project-actions';
+import { DatePicker, Select } from '../controls';
 
 const STEPS = ['start', 'details', 'team', 'plan', 'review'] as const;
 type Step = (typeof STEPS)[number];
@@ -308,17 +299,18 @@ export function ProjectWizard({
               />
             </Field>
             <Field label={t('details.start')} required error={showErr(errors.start)}>
-              <Input
-                type="date"
+              <DatePicker
                 value={d.startDate}
-                onChange={(e) => set({ startDate: e.target.value })}
+                onChange={(v) => set({ startDate: v })}
+                clearable={false}
               />
             </Field>
             <Field label={t('details.target')} required error={showErr(errors.target)}>
-              <Input
-                type="date"
+              <DatePicker
                 value={d.targetDate}
-                onChange={(e) => set({ targetDate: e.target.value })}
+                min={d.startDate || undefined}
+                onChange={(v) => set({ targetDate: v })}
+                clearable={false}
               />
             </Field>
             <Field label={t('details.client')}>
@@ -454,15 +446,15 @@ export function ProjectWizard({
                         })
                       }
                     />
-                    <Input
-                      type="date"
+                    <DatePicker
                       aria-label={t('plan.milestoneDate')}
-                      className="pj-mini"
+                      className="pj-xs"
                       value={m.dueDate}
-                      onChange={(e) =>
+                      clearable={false}
+                      onChange={(v) =>
                         set({
                           milestones: d.milestones.map((x, j) =>
-                            j === i ? { ...x, dueDate: e.target.value } : x,
+                            j === i ? { ...x, dueDate: v } : x,
                           ),
                         })
                       }

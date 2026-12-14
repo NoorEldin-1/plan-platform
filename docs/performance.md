@@ -63,10 +63,11 @@ owner server. The run has these steps:
    - approvals: submit (1/s), inbox + decide (1/s);
    - timer start, current and stop (0.5/s);
    - reports and the executive dashboard (0.25/s);
-   - the publish queue (0.5/s).
+   - the publish queue (0.5/s);
+   - the fix wave 2 screens: global search, my projects, daily report, blockers and project health (1/s, 5 requests/s).
 
    **Load model.** The large org has 500 members. At peak, assume half of them are active and each makes about one
-   API call every 10 seconds: about 25 requests/s. The rates above give about 42 requests/s, 1.7 times that peak.
+   API call every 10 seconds: about 25 requests/s. The rates above give about 47 requests/s, 1.9 times that peak.
    `PERF_RATE_FACTOR` scales every rate for stress runs. Each k6 VU is its own load-test identity, so VU pools are
    fixed; if a pool is too small, k6 reports dropped iterations instead of silently applying less load. (The first
    runs used 42 closed-loop VUs with 1 s think time, about 85 requests/s; on a shared 4-vCPU runner that saturated

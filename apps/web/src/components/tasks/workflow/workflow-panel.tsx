@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge, Button, Card, Icon, Textarea, useToast } from '@plan/ui';
@@ -14,6 +13,7 @@ import type { AvailableTransition, Workflow } from '../../../lib/api/task-workfl
 import { useFormat } from '../../../lib/use-format';
 import { FormModal } from '../../organization/form-modal';
 import { STATUS_TONE } from '../labels';
+import { useTaskSync } from '../task-sync';
 import './workflow.css';
 
 /** Moves a person can make from the status menu (the submit move has its own dialog). */
@@ -31,7 +31,7 @@ export function WorkflowPanel({
 }) {
   const t = useTranslations('taskWorkflow');
   const ts = useTranslations('tasks.status');
-  const router = useRouter();
+  const { refreshing, refresh } = useTaskSync();
   const toast = useToast();
   const f = useFormat();
   const ar = useLocale() === 'ar';
@@ -62,7 +62,7 @@ export function WorkflowPanel({
     });
     if (!res.ok) return errorText(res.error.code);
     toast(t('moved', { status: ts(m.to) }), { tone: 'green', icon: 'check' });
-    router.refresh();
+    refresh();
     return null;
   }
 
@@ -133,13 +133,23 @@ export function WorkflowPanel({
 
           <div className="row wf-actions">
             {submitMove ? (
-              <Button variant="dark" data-testid="wf-submit" onClick={openSubmit}>
+              <Button
+                variant="dark"
+                data-testid="wf-submit"
+                disabled={refreshing}
+                onClick={openSubmit}
+              >
                 {t('submitForReview')}
               </Button>
             ) : null}
             {moves.length > 0 ? (
               <div className="wf-menu">
-                <Button data-testid="wf-move" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                <Button
+                  data-testid="wf-move"
+                  aria-expanded={menu}
+                  disabled={refreshing}
+                  onClick={() => setMenu(!menu)}
+                >
                   {t('moveTo')}
                 </Button>
                 {menu ? (
@@ -150,6 +160,7 @@ export function WorkflowPanel({
                           type="button"
                           role="menuitem"
                           data-testid={`wf-move-${m.action}`}
+                          disabled={refreshing}
                           onClick={() => {
                             setMenu(false);
                             setReason('');
@@ -255,7 +266,7 @@ export function WorkflowPanel({
             if (!res.ok) return errorText(res.error.code);
             setNote('');
             toast(t('submitted'), { tone: 'green', icon: 'check' });
-            router.refresh();
+            refresh();
             return null;
           }}
         >

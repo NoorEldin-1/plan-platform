@@ -50,7 +50,7 @@ afterAll(async () => {
 const code = (r: unknown): string | undefined => (isError(r) ? r.error.code : undefined);
 
 describe('pgvector', () => {
-  it('the vector extension is installed (pgvector/pgvector:pg16 image) and usable for 768-d vectors', async () => {
+  it('the vector extension is installed (pgvector/pgvector:0.8.7-pg16 image) and usable for 768-d vectors', async () => {
     const { rows } = await su.query(`SELECT extname FROM pg_extension WHERE extname = 'vector'`);
     expect(rows).toEqual([{ extname: 'vector' }]);
     const v = await su.query(
@@ -158,11 +158,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'report_schedule_runs_scan',
           'publishing_scan',
           'metrics_scan',
+          'inbox_scan',
+          'competitors_scan',
           'ai_retention_scan',
+          'ai_index_queue_scan',
           'automation_intake',
           'automation_runs_scan',
           'automation_timers_scan',
           'webhook_hooks_lookup',
+          'support_access_expiry_scan',
+          'task_recurrence_scan',
+          'task_recurrence_scan_projects',
+          'daily_summary_scan',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -208,17 +215,79 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     );
   });
 
+  it('support_access_expiry_scan: SELECT-only, plan_migrator-only, open only while the expiry function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'support_access_expiry_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['support_access_grants', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.support_access_expiry'::text, true\) = 'on'::text/,
+    );
+  });
+
+  it('AI features (4.4): proposals only change status; the worker only marks sources for re-indexing', async () => {
+    const { rows } = await su.query(
+      `SELECT c.table_name AS t, c.column_name AS col,
+              has_column_privilege('plan_app', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS app_u,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS worker_u
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.table_name IN ('ai_proposals', 'embeddings', 'ai_index_queue')`,
+    );
+    const cols = (table: string, key: 'app_u' | 'worker_u') =>
+      rows
+        .filter((r) => r.t === table && r[key])
+        .map((r) => r.col as string)
+        .sort();
+    // Payload, hash and resource versions are immutable to the API: only the decision is written.
+    expect(cols('ai_proposals', 'app_u')).toEqual(['decided_at', 'result', 'status']);
+    // The retention job may only empty the payload (model output); it cannot read it back (no SELECT on it).
+    expect(cols('ai_proposals', 'worker_u')).toEqual(['payload', 'payload_purged_at']);
+    expect(cols('embeddings', 'app_u')).toEqual([]);
+    expect(cols('embeddings', 'worker_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'app_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'worker_u')).toEqual(['enqueued_at']);
+  });
+
   it('ai_retention_scan: SELECT-only, plan_migrator-only, open only while the AI retention discovery function runs', async () => {
     const { rows } = await su.query(
       `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_retention_scan' ORDER BY tablename`,
     );
     expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
       ['ai_policies', 'SELECT', '{plan_migrator}'],
+      ['ai_proposals', 'SELECT', '{plan_migrator}'],
       ['ai_usage', 'SELECT', '{plan_migrator}'],
     ]);
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.ai_retention'::text, true\) = 'on'::text/);
     }
+  });
+
+  it('daily_summary_scan: SELECT-only, plan_migrator-only, open only while the daily summary discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'daily_summary_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['daily_summary_runs', 'SELECT', '{plan_migrator}'],
+      ['organizations', 'SELECT', '{plan_migrator}'],
+      ['tenant_settings', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows) {
+      expect(r.qual).toMatch(/current_setting\('app\.daily_summary'::text, true\) = 'on'::text/);
+    }
+  });
+
+  it('ai_index_queue_scan: SELECT-only, plan_migrator-only, open only while the AI index discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_index_queue_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['ai_index_queue', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.ai_index_scan'::text, true\) = 'on'::text/,
+    );
   });
 
   it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
@@ -260,9 +329,17 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
         'status',
       ].sort(),
     );
-    // The worker never reads prompts or outputs.
+    // The worker never reads prompts or outputs (it reads the actor only to skip users under a legal hold).
     expect(cols('worker_s')).toEqual(
-      ['content_purged_at', 'created_at', 'id', 'organization_id', 'outcome', 'status'].sort(),
+      [
+        'actor_user_id',
+        'content_purged_at',
+        'created_at',
+        'id',
+        'organization_id',
+        'outcome',
+        'status',
+      ].sort(),
     );
   });
 
@@ -286,6 +363,30 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       ['social_metric_pulls', 'SELECT', '{plan_migrator}'],
     ]);
     expect(rows[0].qual).toMatch(/current_setting\('app\.metrics_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('inbox_scan: SELECT-only, plan_migrator-only, open only while the inbox discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'inbox_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['social_accounts', 'SELECT', '{plan_migrator}'],
+      ['social_inbox_pulls', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows)
+      expect(r.qual).toMatch(/current_setting\('app\.inbox_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('competitors_scan: SELECT-only, plan_migrator-only, open only while the competitor discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'competitors_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['competitor_profiles', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.competitors_scan'::text, true\) = 'on'::text/,
+    );
   });
 
   it('automation policies: plan_migrator-only, open only while their function runs (intake bound to the event org)', async () => {
@@ -537,12 +638,19 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       task_submission_items: 'SI--',
       task_submissions: 'SI--',
       saved_views: 'SIUD',
+      task_templates: 'SIU-',
+      task_template_occurrences: 'S---',
       social_accounts: 'SIU-',
       social_oauth_transactions: 'SIUD',
       social_publish_attempts: 'SIU-',
       social_account_locks: 'SIUD',
       social_metrics: 'S---',
       social_metric_pulls: 'S---',
+      social_inbox_items: 'S---',
+      social_inbox_pulls: 'S---',
+      competitor_profiles: 'SI--',
+      legal_holds: 'SI--',
+      competitor_snapshots: 'S---',
       objectives: 'SIU-',
       key_results: 'SIU-',
       key_result_check_ins: 'SI--',
@@ -591,6 +699,12 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_hooks: 'SIU-',
       webhook_receipts: 'SI--',
       automation_destinations: 'SIU-',
+      support_access_grants: 'SIU-',
+      daily_reports: 'SIU-',
+      daily_summary_runs: '----',
+      ai_proposals: 'SI--',
+      embeddings: 'SI-D',
+      ai_index_queue: 'S--D',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -668,12 +782,19 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       task_submission_items: '----',
       task_submissions: '----',
       saved_views: '----',
+      task_templates: '----',
+      task_template_occurrences: '----',
       social_accounts: 'S---',
       social_oauth_transactions: '----',
       social_publish_attempts: 'SIU-',
       social_account_locks: 'SIUD',
       social_metrics: 'SI--',
       social_metric_pulls: 'SIU-',
+      social_inbox_items: 'SI--',
+      social_inbox_pulls: 'SIU-',
+      competitor_profiles: 'S---',
+      legal_holds: 'S---',
+      competitor_snapshots: 'SI--',
       objectives: '----',
       key_results: '----',
       key_result_check_ins: '----',
@@ -722,6 +843,12 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_hooks: '----',
       webhook_receipts: '----',
       automation_destinations: '----',
+      support_access_grants: '----',
+      daily_reports: '----',
+      daily_summary_runs: 'SI--',
+      ai_proposals: '----',
+      embeddings: '----',
+      ai_index_queue: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -837,6 +964,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_ai_enqueue_sources', app: false, worker: true, public_: false },
+      { proname: 'plan_ai_index_due', app: true, worker: false, public_: false },
       { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },
       { proname: 'plan_ai_usage_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },
@@ -850,9 +979,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_automation_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
+      { proname: 'plan_competitors_due', app: false, worker: true, public_: false },
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
       { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
+      { proname: 'plan_daily_summary_due', app: false, worker: true, public_: false },
       { proname: 'plan_deliverable_version_guard', app: false, worker: false, public_: false },
       {
         proname: 'plan_ensure_content_approval_templates',
@@ -862,6 +993,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       },
       { proname: 'plan_ensure_leave_template', app: true, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_generate_recurring_task', app: false, worker: true, public_: false },
+      { proname: 'plan_inbox_due', app: false, worker: true, public_: false },
+      { proname: 'plan_legal_hold_guard', app: false, worker: false, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
@@ -885,9 +1019,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_report_schedules_due', app: false, worker: true, public_: false },
       { proname: 'plan_social_account_mark_reauth', app: true, worker: true, public_: false },
       { proname: 'plan_sprint_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_support_access_expire', app: false, worker: true, public_: false },
       { proname: 'plan_task_dependency_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_dependency_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_task_recurrence_due', app: false, worker: true, public_: false },
       { proname: 'plan_task_sprint_guard', app: false, worker: false, public_: false },
       { proname: 'plan_task_states_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_task_submission_guard', app: false, worker: false, public_: false },

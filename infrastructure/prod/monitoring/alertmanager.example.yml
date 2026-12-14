@@ -1,0 +1,20 @@
+# Production Alertmanager configuration TEMPLATE (task 4.10). Copy it outside the repository, fill the real routes
+# (readiness R7, see docs/integrations.md) and point ALERTMANAGER_CONFIG_FILE at the copy. Alert text carries no
+# secrets. The CI prod-like job validates this file with amtool.
+route:
+  receiver: ops-email
+  group_by: [alertname, queue, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: ops@example.com
+        from: alertmanager@example.com
+        smarthost: smtp.example.com:587
+        auth_username: alertmanager@example.com
+        auth_password_file: /etc/alertmanager/secrets/smtp_password
+        require_tls: true
+        send_resolved: true

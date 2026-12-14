@@ -25,7 +25,7 @@ async function freePort(): Promise<number> {
 }
 
 /**
- * One pgvector/pgvector:pg16 (PostgreSQL 16 + pgvector) for the whole run: bootstrap roles exactly like the dev stack, apply the
+ * One pgvector/pgvector:0.8.7-pg16 (PostgreSQL 16 + pgvector) for the whole run: bootstrap roles exactly like the dev stack, apply the
  * REAL migrations as plan_migrator, then seed Org A / Org B for the test issuer's URL.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
@@ -34,7 +34,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   process.env.OIDC_ISSUER = `http://127.0.0.1:${issuerPort}`;
   const database = await import('@plan/database');
 
-  const container = await new PostgreSqlContainer('pgvector/pgvector:pg16')
+  const container = await new PostgreSqlContainer('pgvector/pgvector:0.8.7-pg16')
     .withDatabase(DB)
     .withUsername(SUPER.user)
     .withPassword(SUPER.password)

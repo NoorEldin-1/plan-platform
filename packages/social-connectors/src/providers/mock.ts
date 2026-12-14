@@ -1,6 +1,7 @@
 import {
   ProviderError,
   type AuthorizationRequest,
+  type CompetitorSnapshot,
   type InboxEvent,
   type MetricPoint,
   type Page,
@@ -271,5 +272,22 @@ export class MockProviderAdapter implements ProviderAdapter {
 
   fetchInbox(accessToken: string, cursor?: string): Promise<Page<InboxEvent>> {
     return this.list('/v1/inbox', accessToken, cursor, (b) => b.items as InboxEvent[]);
+  }
+
+  async fetchCompetitor(accessToken: string, handle: string): Promise<CompetitorSnapshot> {
+    let res: Response;
+    try {
+      res = await this.call(`/v1/competitors/${encodeURIComponent(handle)}`, {
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+    } catch {
+      throw new ProviderError('transient', 'The provider could not be reached');
+    }
+    if (res.status === 401) throw new ProviderError('revoked', 'Access revoked');
+    if (res.status === 404) throw new ProviderError('invalid', 'The account was not found');
+    if (res.status === 429)
+      throw new ProviderError('rate_limited', 'Rate limited', retryAfterMs(res));
+    if (!res.ok) throw new ProviderError('transient', `Provider answered ${res.status}`);
+    return (await res.json()) as CompetitorSnapshot;
   }
 }

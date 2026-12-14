@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
 import { cookieValue, ready, seedPrefs } from './helpers';
 
 // Tags (not test.skip) decide where each group runs: see the project definitions in playwright.config.ts.
@@ -43,10 +44,13 @@ test.describe('Sidebar (desktop)', { tag: '@desktop' }, () => {
     await expect(sb).not.toHaveClass(/expanded/);
     await page.keyboard.press('[');
     await expect(sb).toHaveClass(/expanded/);
-    await page.locator('#global-search').focus();
+    await page.goto('/projects');
+    await ready(page);
+    const search = page.getByRole('textbox', { name: 'Search projects' });
+    await search.focus();
     await page.keyboard.type('[');
-    await expect(sb).toHaveClass(/expanded/);
-    await expect(page.locator('#global-search')).toHaveValue('[');
+    await expect(page.locator('nav.sidebar')).toHaveClass(/expanded/);
+    await expect(search).toHaveValue('[');
   });
 
   test('state persists across reload and navigation (cookie, no flash)', async ({

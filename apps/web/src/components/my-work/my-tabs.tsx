@@ -4,7 +4,18 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { TransitionLink } from '../../lib/view-transitions';
 
-export type MyTab = 'tasks' | 'calendar' | 'approvals' | 'time' | 'timesheets' | 'leave';
+export type MyTab =
+  | 'tasks'
+  | 'calendar'
+  | 'projects'
+  | 'approvals'
+  | 'time'
+  | 'timesheets'
+  | 'goals'
+  | 'documents'
+  | 'leave'
+  | 'report'
+  | 'team-reports';
 
 /** Section tabs of "My workspace" (reference `.subnav`). */
 export function MyTabs({ tabs }: { tabs: MyTab[] }) {
@@ -23,7 +34,7 @@ export function MyTabs({ tabs }: { tabs: MyTab[] }) {
             aria-current={current ? 'page' : undefined}
             data-testid={`mytab-${tab}`}
           >
-            {t(tab)}
+            {t(tab === 'team-reports' ? 'teamReports' : tab)}
           </TransitionLink>
         );
       })}

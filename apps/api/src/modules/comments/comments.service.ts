@@ -1,3 +1,4 @@
+import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
 import { realtimeRooms } from '@plan/notifications';
@@ -316,6 +317,10 @@ export class CommentsService {
       if (row.authorUserId !== actor.userId && !target.canModerate(subject)) throw forbidden();
       if (row.deletedAt) throw commentDeleted();
       if (target.archived) throw projectArchived();
+      await assertNoLegalHold(tx, actor.organizationId, {
+        projectId: row.projectId,
+        userIds: [row.authorUserId],
+      });
       await tx.commentRevision.create({
         data: {
           organizationId: actor.organizationId,

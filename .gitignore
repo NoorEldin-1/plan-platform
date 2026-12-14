@@ -18,5 +18,9 @@ next-env.d.ts
 .vitest/
 # os.tmpdir() fallback of a child process started without SystemRoot/TEMP on Windows (tsx compile cache)
 undefined/
+!.env.staging.example
+!.env.production.example
+!.env.app.example
+infrastructure/prod/ci/out/
 # scripts/perf/run.mjs output (uploaded by perf.yml)
 perf-results/

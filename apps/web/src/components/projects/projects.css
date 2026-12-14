@@ -337,6 +337,18 @@
     height: 32px;
     padding-inline: 10px;
   }
+  /* Compact design-system controls (Select / DatePicker) in toolbars and rows. */
+  .x-ctl.pj-xs {
+    width: auto;
+    min-width: 120px;
+    flex: none;
+  }
+  .x-ctl.pj-xs .x-trigger {
+    min-height: 34px;
+    border-radius: var(--r-pill);
+    padding-inline: 12px;
+    font-size: var(--fs-sm);
+  }
   .pj-search {
     display: flex;
     align-items: center;

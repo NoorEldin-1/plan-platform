@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { test } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs } from './helpers';
 
 // Visual review artifacts (gitignored). Run on desktop only; compare by eye with design/reference/plan-reference.html.

@@ -188,13 +188,25 @@ export class MeilisearchAdapter implements SearchAdapter {
 
   async markReady(organizationId: string): Promise<void> {
     if (await this.isReady(organizationId)) return;
-    await this.finish(
-      await this.call<{ taskUid: number }>('POST', '/indexes', {
-        uid: readyUid(organizationId),
-        primaryKey: 'id',
-      }),
-      true,
-    );
+    await this.createIndex(readyUid(organizationId));
+  }
+
+  /**
+   * Create-or-ignore. The existence check before a create is only a fast path: Meilisearch accepts every
+   * `POST /indexes` and fails the loser's task asynchronously with `index_already_exists` when two builders
+   * race, so that outcome means the goal (the index exists) is met. Returns whether this call created it.
+   */
+  private async createIndex(uid: string): Promise<boolean> {
+    try {
+      await this.finish(
+        await this.call<{ taskUid: number }>('POST', '/indexes', { uid, primaryKey: 'id' }),
+        true,
+      );
+      return true;
+    } catch (e) {
+      if (e instanceof MeilisearchError && e.code === 'index_already_exists') return false;
+      throw e;
+    }
   }
 
   async markNotReady(organizationId: string): Promise<void> {
@@ -218,12 +230,7 @@ export class MeilisearchAdapter implements SearchAdapter {
       await this.call('GET', `/indexes/${uid}`);
     } catch (e) {
       if (!(e instanceof SearchIndexMissingError)) throw e;
-      const task = await this.call<{ taskUid: number }>('POST', '/indexes', {
-        uid,
-        primaryKey: 'id',
-      });
-      await this.finish(task, true);
-      created = true;
+      created = await this.createIndex(uid);
     }
     await this.finish(
       await this.call<{ taskUid: number }>('PATCH', `/indexes/${uid}/settings`, SETTINGS),

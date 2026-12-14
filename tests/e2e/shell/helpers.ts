@@ -41,6 +41,10 @@ export async function cookieValue(
 /** Waits until the app is hydrated and interactive (the theme toggle responds). */
 export async function ready(page: Page) {
   await page.waitForLoadState('domcontentloaded');
+  // Pages sit under loading boundaries (route skeletons): their content streams in after the first paint and React
+  // reveals it in a batch. Until then the finished markup also exists once more inside a hidden `div#S:n`, which
+  // would make strict locators match twice and would hold back autofocus. Wait until every boundary is revealed.
+  await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
   // hydration marker: React attaches fiber keys to DOM nodes
   await page.waitForFunction(() => {
     const els = [...document.querySelectorAll('body button, body input')];

@@ -19,7 +19,7 @@ import type {
 
 export interface TenantSettingsDto {
   supportEmail: string | null;
-  // NOTE: notificationDigestHour and allowGuestInvites are stored only; no module enforces them yet (4.6b UI must not imply otherwise).
+  /** Hour of day (organization time zone) at which the worker sends the daily summary. */
   notificationDigestHour: number;
   allowGuestInvites: boolean;
   /** 0 until the first change is saved (the values above are then the platform defaults). */

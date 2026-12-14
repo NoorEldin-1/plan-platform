@@ -58,7 +58,32 @@ A 5xx after the create call is always `uncertain`, never retried blindly. When a
 
 In-memory (buffered) media is capped separately by `SOCIAL_<PROVIDER>_MAX_BUFFERED_BYTES` (default 100 MiB): images and Pinterest video.
 
-Known gaps, deliberately left for the live-check phase: LinkedIn organizations, Instagram carousels, inbox/messages for providers other than Facebook, Instagram and YouTube, webhooks (R9).
+Known gaps, deliberately left for the live-check phase: LinkedIn organization publishing, Instagram carousels, direct messages for every provider except where the table below says so, reply-from-PLAN (the inbox is read and triage only), webhooks (R9).
+
+### Analytics and community inbox per provider (fix wave 2, readiness only)
+
+Every provider adapter reads metrics and conversation events. All of it is written against the providers' public documentation and tested against the local test double only; every capability stays `not_verified` (never `verified`) until the owner runs the live check, and an unverified or unsupported capability is never called by the worker. What each adapter reads:
+
+- LinkedIn: organization share statistics (impressions, reach, clicks, likes, comments, shares) and comments on the page's recent posts. Needs the Community Management product and `SOCIAL_LINKEDIN_COMMUNITY_MANAGEMENT=true` (adds `r_organization_social` and `r_organization_admin` to the requested scopes). A plain member profile has no analytics API: the read is reported as unsupported, never as empty.
+- TikTok: video statistics from the Display API (`video.list`: views, likes, comments, shares). Comments come from the Business API (`business-api.tiktok.com`, override with `SOCIAL_TIKTOK_BUSINESS_API_URL`) and need an approved Business Account; a Creator connection is reported as unsupported.
+- Google Business Profile: local post insights (`localPosts:reportInsights`) and customer reviews as the inbox (kind comment; a review without text shows its star rating). Needs the approved Business Profile API project.
+- X: posts that mention the account (kind mention). Direct messages need `dm.read` and are not offered. Needs the paid API tier with read access.
+- Threads: replies to the account's recent threads (needs `threads_read_replies`).
+- Pinterest: comments on recent pins. Pinterest has not published a public comments endpoint for API v5; the adapter targets the partner shape (`GET /pins/{id}/comments`) and reports a 403 or 404 as unsupported. Confirm the access with Pinterest before activating; there is no messaging API.
+- Facebook, Instagram, YouTube: unchanged (metrics and comments).
+
+The worker polls the inbox every `INBOX_SCAN_INTERVAL_MS` (default 60 s) per due account, each account at most every `INBOX_PULL_INTERVAL_SECONDS` (default 300), reading up to `INBOX_MAX_PAGES` pages (default 5) and storing each provider event once. The inbox is behind the `studio.inbox` feature flag (default off, enable it in `/admin/settings`); an organization with it off is not polled. Activation: register each app, request the scopes above, connect an account, run the live check for that account type and flip the capability to `verified` in `packages/social-connectors/src/capabilities.ts`.
+
+### Competitor tracking (fix wave 2, readiness only)
+
+A brand can follow public accounts of other organizations (`/studio/competitors`, permission `social.manage_brand` to follow, `social.read` to view). The worker (`CompetitorTracker`) reads the public follower and media counts and the average likes and comments per post through a connected account of the same organization (the brand's own account first), and stores each reading as a snapshot, so the screen can show the change since the reading before. Nothing is ever sent to the followed account.
+
+- Instagram (business and creator accounts): Business Discovery (`business_discovery.username(...)` on the connected account's Instagram user). Works only for business or creator targets.
+- X: `GET /2/users/by/username/:handle` with `public_metrics`. Needs the API tier that allows user lookup.
+- YouTube: `channels.list?forHandle=`. A channel that hides its subscriber count is stored with no follower figure.
+- Not offered, with the reason shown in the screen: Facebook (Page Public Content Access needs Meta review; no API for profiles), LinkedIn, TikTok, Threads, Pinterest and Google Business (no public API to read another account).
+
+All three readers are tested against the local test double only and stay `not_verified` in `COMPETITOR_SUPPORT` (`packages/social-connectors/src/capabilities.ts`); the worker skips a competitor whose provider is not verified and the screen says so. Settings: `COMPETITORS_SCAN_INTERVAL_MS` (60 s), `COMPETITORS_CHECK_INTERVAL_SECONDS` (21600, one reading per competitor every six hours) and `COMPETITORS_BATCH_SIZE` (20). Activation: connect an account of the provider, run the live check for the reader, flip its entry to `verified`.
 
 ## Observability and alert routes (task 4.7, R7)
 
@@ -85,7 +110,7 @@ Audit: every request writes an `ai.request` audit row (provider, model, actor, p
 
 Activation (R4): set `AI_OPENAI_BASE_URL`, `AI_OPENAI_API_KEY` and `AI_OPENAI_CHAT_MODELS` (and `AI_OPENAI_EMBEDDING_MODEL` if the provider has a 768-d embedding model), restart the API, turn the `ai.external_providers` flag on for the tenant, allow external providers and list `openai-compatible` in its AI policy, then run the AI smoke check (one completion and one embedding through the gateway, then confirm the `ai.request` audit rows). Verified so far: request shapes and error mapping against the mock LLM only; nothing against a live provider.
 
-Postgres image: pgvector needs `pgvector/pgvector:pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise).
+Postgres image: pgvector needs `pgvector/pgvector:0.8.7-pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise). The AI retrieval (task 4.4) uses iterative HNSW scans, which need pgvector 0.8 or later; the image is pinned to an exact tag. A database created on an older image keeps its old extension version after the image is switched: run `ALTER EXTENSION vector UPDATE;` as a superuser (the extension owner), then check `SELECT extversion FROM pg_extension WHERE extname = 'vector'`. Until then retrieval still works, using exact scans only.
 
 ## Workflow automation (task 4.1)
 
@@ -96,6 +121,7 @@ Activation settings:
 - `AUTOMATION_SECRET_KEYS`: keyring that seals inbound hook secrets and outbound destination secrets (same format as the social connectors keyring). Required in production: without it, creating hooks or destinations and receiving webhooks returns 503. Outside production a fixed development key is used.
 - `AUTOMATION_RUNNER` (`off` disables) and `AUTOMATION_RUNNER_INTERVAL_MS`: the API process polls due runs. The runner is off under `NODE_ENV=test`; tests drive it directly.
 - `AUTOMATION_TIMERS_INTERVAL_MS` (default 30000) and `AUTOMATION_TIMERS_BATCH_SIZE`: the worker job that fires schedule and one-time triggers (5-field cron, UTC, at least 5 minutes apart).
+- `RECURRING_TASKS_INTERVAL_MS` (default 30000), `RECURRING_TASKS_BATCH_SIZE`, `RECURRING_TASKS_MAX_PER_TEMPLATE` and `RECURRING_TASKS_CATCH_UP_MS` (default 7 days): the worker job that creates the tasks of recurring task templates. An occurrence missed for longer than the catch-up window is recorded as skipped instead of created late.
 - `AUTOMATION_OUTBOUND_ALLOW_PRIVATE=1`: lets outbound HTTP reach private or loopback addresses, for local test doubles only. It refuses to start in production unless `AUTOMATION_OUTBOUND_ALLOW_PRIVATE_IN_PRODUCTION=I_UNDERSTAND` is also set (a test proves the refusal).
 
 Inbound webhooks: `POST /api/v1/webhooks/automation/:hookId`, signed with `x-plan-signature: v1=<hex HMAC-SHA256 of "<timestamp>.<delivery id>.<raw body>">`, `x-plan-timestamp` (300 s tolerance) and `x-plan-delivery` (receipt id, signed, duplicates are accepted once). Answers 202. A request that is not signed with the hook's own secret gets the same 404 as an unknown hook. `WEBHOOK_RATE_LIMIT_PER_MINUTE` (default 300) limits requests per client address. Outbound requests use the same scheme. Provider webhooks (`/api/v1/webhooks/:provider`, R9) answer 404 until a provider is activated. Engine rules: docs/workflows.md.
@@ -127,3 +153,64 @@ Secrets are never returned: only booleans, counts and enumerations are copied ou
 Prepared in code: `infrastructure/backup/backup.sh` and `restore.sh` (plus a runner image, `infrastructure/backup/Dockerfile`) back up the application database, the Keycloak database and the object storage bucket, encrypted with an age or GPG key file, checksummed, pruned after `BACKUP_RETENTION_DAYS`, and on success write `backup_last_success.prom` for node-exporter. The destination is a local directory or any S3-compatible bucket (`BACKUP_DESTINATION=s3://bucket/prefix`, `BACKUP_S3_*`). The CI job `recovery` runs the full drill on a GitHub-hosted runner against local doubles (a directory and a SeaweedFS bucket): backup, destroy every volume, restore, verify, pending jobs complete exactly once, and an upgrade from the previous release. Procedure and restore order: `infrastructure/backup/README.md`.
 
 Activation (owner provides an offsite bucket and credentials): generate the key with `age-keygen`, store it in the secret store and offline (never next to the backups), set `BACKUP_DESTINATION`, `BACKUP_S3_ENDPOINT` (https), `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY_FILE`, `BACKUP_RETENTION_DAYS`, the database URLs (a `BYPASSRLS` backup role) and the textfile directory, schedule the job daily, then run one restore drill into a scratch environment (`restore.sh --verify-only` first, then a full restore). RPO 24 h / RTO 2 h are proposed defaults pending owner decision (R8). Status stays READY-PENDING until a backup reaches the real offsite target and a restore from it passes.
+
+## Security hardening (task 4.8a, R5)
+
+Production identity activation adds MFA for privileged actions:
+
+1. Import the realm (`infrastructure/keycloak/realm-plan.json`: OTP policy, `amr` mapper, `plan-platform-ops` role), then run `node infrastructure/keycloak/mfa-policy.mjs` against the production Keycloak to set the browser-flow step-up levels.
+2. Set `MFA_ENFORCEMENT=enforce` on the API (review `MFA_PRIVILEGED_PERMISSIONS` / `MFA_PRIVILEGED_ROLES`; defaults in docs/security.md).
+3. Live check: an owner without OTP is sent to `/mfa-required`, configures OTP, and the privileged action then succeeds.
+
+Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, set `TRUSTED_PROXY_HOPS` and `VALKEY_URL` for the web app (production refuses to start without them), and assign `plan-owner`, `plan-admin` or `plan-finance` in Keycloak to the people who must use a second factor. Existing owner roles receive `support_access.manage` in migration 20261214000600.
+
+## AI features (task 4.4)
+
+The assistant (`/ai`, API `/api/v1/ai/assist/*` and `/api/v1/ai/proposals/*`) uses only the AI gateway above: no extra
+configuration. It is behind the `ai` feature flag and the `ai.use` permission.
+
+- **Typed tools, allowlist.** Each use-case offers the model exactly one tool (JSON schema generated from zod). Calls
+  to any other tool are rejected, audited (`ai.tool_rejected`) and never executed. Invalid output is `502 AI_OUTPUT_INVALID`.
+- **Proposals.** Planning, decomposition, risks and content drafts return a proposal (`ai_proposals`: exact payload +
+  SHA-256 hash + resource versions, 30 minute expiry). Applying is a separate call by the same person that must send the
+  reviewed payload and hash (`422 AI_PROPOSAL_TAMPERED`), within the expiry (`409 AI_PROPOSAL_EXPIRED`), with the
+  resources unchanged (`409 AI_PROPOSAL_STALE`); it executes through the task, risk and content services with the
+  caller's permissions, and `ai.use` is checked again at the target project (organization for content). Every item is
+  validated before anything is created (`422 AI_PROPOSAL_INVALID`); progress is saved after each created record, so a
+  partial or interrupted apply (`409 AI_PROPOSAL_PARTIALLY_APPLIED`, or `failed` after a crash) lists the records that
+  exist, and the screen shows them. Content is only ever created as a draft.
+- **User data is never an instruction.** Task titles, descriptions, notes and documents are quoted in `<data>` blocks
+  of the context turn; the instruction turn is the person's own prompt or a fixed sentence.
+- **Retention of proposals.** The model output stored on a proposal (`payload`) follows the tenant's AI retention days
+  (default 30, 0 = purge right away): once decided (applied, rejected, failed) or expired, the worker empties the
+  payload and keeps the row (ids, hash, status, result, audit). The purge runs at the worker's next retention tick
+  (`AI_RETENTION_INTERVAL_MS`, default hourly), so with retention 0 the output is gone within one interval.
+- **Retrieval.** The worker marks changed documents, tasks and projects in `ai_index_queue` (it never reads their text
+  or calls a model). The API embeds queued sources through the gateway when a knowledge question is asked (budget,
+  redaction and audit apply) and searches `embeddings` (pgvector, cosine). The caller's access is part of the vector
+  query itself: only organization-level knowledge, knowledge of departments where they hold `knowledge.read` and
+  `ai.use`, and tasks and projects they can read where they hold `ai.use` are candidates, so restricted sources can
+  neither outrank readable ones before the limit nor be detected (the answer carries no count of anything filtered).
+  Every hit is then re-checked with the owning module (task participants, draft documents) before it reaches the model
+  or the caller; if that drops hits, a larger round runs. Retrieved text is quoted as data.
+- **Embeddings are derived tenant data.** A chunk lives with its source: re-indexed when the source changes, removed
+  when it is deleted, and covered by the same row level security as the source (organization isolated, FORCE RLS).
+  Cross-tenant isolation of `ai_proposals`, `embeddings` and `ai_index_queue` is tested at the database level.
+- **Screen.** `/ai` is a conversation (reference design): capability chips with the project, task, brand or notes each
+  one needs, answers with sources, an audit line (correlation id, model, redacted fields), and proposal cards with a "review and apply" dialog that
+  shows the exact action, the permission it needs and its effects. `GET /api/v1/ai/proposals` returns the caller's own
+  pending proposals so they survive a reload. When the gateway answers unavailable, over budget or policy denied, the
+  page shows the unavailable state and links to the normal screens. The navigation entry shows for people with
+  `ai.use` while the `ai` flag is on; people who manage the policy also see its summary beside the chat (it is edited in
+  `/admin/settings`).
+- **Report questions** go through the report service only; the model chooses a registered report type, never SQL.
+- **Backfill.** Turning `ai` on for an organization queues every existing task, project and non-archived document
+  (worker `ai-index` handler on `tenant.feature_flags.updated`, through `plan_ai_enqueue_sources`, idempotent); the
+  4.4 migration did the same once for organizations that already had it on. Queued sources are embedded by the API a
+  batch at a time as knowledge questions are asked, so a large backlog becomes retrievable progressively.
+- **Search in a shared database.** Vector search uses pgvector iterative HNSW scans (`hnsw.iterative_scan`, pgvector
+  0.8 or later) and falls back to an exact scan of the organization's own rows when the index returns too few, so a
+  small organization next to a large one still gets its results.
+- **Project filter.** A knowledge question limited to a project searches that project and its tasks only; knowledge
+  documents are not tied to a project and are left out.
+- **Activation with a real provider:** configure the gateway (above); nothing else changes.
