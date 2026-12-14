@@ -585,7 +585,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_inbox_items: 'S---',
       social_inbox_pulls: 'S---',
       competitor_profiles: 'SI--',
-      legal_holds: 'SIU-',
+      legal_holds: 'SI--',
       competitor_snapshots: 'S---',
       objectives: 'SIU-',
       key_results: 'SIU-',
