@@ -3,17 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  Segmented,
-  Select,
-  Textarea,
-  useToast,
-} from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Segmented, Textarea, useToast } from '@plan/ui';
+import { Select } from '../controls';
 import {
   placeLegalHoldAction,
   releaseLegalHoldAction,
@@ -127,7 +118,6 @@ export function LegalHoldsView({
               value={subject}
               onChange={setSubject}
               placeholder={t('choose')}
-              emptyLabel={t('noOptions')}
               options={options.map((o) => ({ value: o.id, label: o.label }))}
             />
           </Field>

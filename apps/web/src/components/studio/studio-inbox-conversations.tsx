@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Badge, Button, Card, EmptyState, Segmented, Select, useToast } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Segmented, useToast } from '@plan/ui';
+import { Select } from '../controls';
 import { updateInboxItemAction } from '../../app/(shell)/studio/inbox/actions';
 import type { InboxFilter, InboxItem, InboxList, InboxSync } from '../../lib/api/studio-inbox';
 import { syncReason } from '../../lib/api/studio-inbox';

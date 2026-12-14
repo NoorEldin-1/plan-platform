@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Badge, Button, Card, EmptyState, Field, Input, Select, useToast } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Input, useToast } from '@plan/ui';
+import { Select } from '../controls';
 import {
   archiveCompetitorAction,
   followCompetitorAction,

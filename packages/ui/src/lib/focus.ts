@@ -41,11 +41,16 @@ export function useOverlayBehavior(
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== token) return;
       if (e.key === 'Escape') {
+        // An open listbox / calendar popover owns Escape (it closes itself first).
+        const t = e.target instanceof Element ? e.target : null;
+        if (t?.closest('.x-panel, [aria-expanded="true"]')) return;
         e.stopPropagation();
         onEscape?.();
         return;
       }
       if (e.key !== 'Tab') return;
+      // A popover (date picker, listbox) renders outside the dialog and traps Tab itself.
+      if (e.target instanceof Element && e.target.closest('.x-panel')) return;
       const items = focusableIn(root);
       if (!items.length) {
         e.preventDefault();

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settleAnimations } from '../axe-settle';
+import { pickDateTime } from '../ui-controls';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 
 /**
@@ -348,7 +349,10 @@ async function mainPath(
     .getByRole('combobox', { name: startsWith(m('studioPublishing.calendar.post')) })
     .click();
   await page.getByRole('option', { name: title }).click();
-  await sched.getByLabel(startsWith(m('studioPublishing.calendar.localTime'))).fill(localTime);
+  await pickDateTime(
+    sched.getByLabel(startsWith(m('studioPublishing.calendar.localTime'))),
+    localTime,
+  );
   await sched
     .getByRole('button', { name: m('studioPublishing.calendar.schedule'), exact: true })
     .click();

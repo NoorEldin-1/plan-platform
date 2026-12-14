@@ -18,24 +18,9 @@
     gap: 10px;
     align-items: flex-end;
   }
-  .ex-form label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: var(--fs-sm);
-    color: var(--muted);
-  }
-  .ex-form input,
-  .ex-form select {
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    min-width: 150px;
-    max-width: 100%;
+  .ex-form .ex-field {
+    margin: 0;
+    min-width: 170px;
   }
   .ex-presets {
     display: flex;
@@ -197,9 +182,7 @@
     .ex-dl {
       grid-template-columns: minmax(0, 1fr);
     }
-    .ex-form label,
-    .ex-form input,
-    .ex-form select {
+    .ex-form .ex-field {
       width: 100%;
     }
     /* The project table becomes a stack of labelled cards. */

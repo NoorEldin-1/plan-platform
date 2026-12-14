@@ -7,7 +7,7 @@ import { Field, Input, Textarea, useToast } from '@plan/ui';
 import { submitRequestAction } from '../../app/(shell)/approvals/actions';
 import type { ApprovalTemplate } from '../../lib/api/approvals';
 import { FormModal } from '../organization/form-modal';
-import { NativeSelect } from './controls';
+import { FormSelect } from './controls';
 import { useErrorMessage } from './use-approval-actions';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,7 +94,7 @@ export function SubmitDialog({
         required
         error={touched && errors.template ? t('templateRequired') : undefined}
       >
-        <NativeSelect
+        <FormSelect
           testId="submit-template"
           value={templateKey}
           onChange={setTemplateKey}

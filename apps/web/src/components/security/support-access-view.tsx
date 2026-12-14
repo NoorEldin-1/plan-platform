@@ -11,6 +11,7 @@ import {
 } from '../../app/(shell)/admin/support-access/actions';
 import type { ActionResult } from '../../lib/api/org';
 import { mfaRequiredHref, type SupportGrant } from '../../lib/api/support-access';
+import { Select } from '../controls';
 
 const TONE: Record<SupportGrant['status'], 'amber' | 'green' | 'gray' | 'red'> = {
   requested: 'amber',
@@ -111,22 +112,17 @@ export function SupportAccessView({
                     <div className="row wrap">
                       {g.status === 'requested' ? (
                         <>
-                          <label className="row">
-                            <span className="sr-only">{t('hoursFor', { who })}</span>
-                            <select
-                              className="input"
-                              value={chosen}
-                              onChange={(e) =>
-                                setHours((h) => ({ ...h, [g.id]: Number(e.target.value) }))
-                              }
-                            >
-                              {Array.from({ length: maxHours }, (_, i) => i + 1).map((n) => (
-                                <option key={n} value={n}>
-                                  {t('hours', { count: n })}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                          <div className="row">
+                            <Select
+                              className="pj-xs"
+                              aria-label={t('hoursFor', { who })}
+                              value={String(chosen)}
+                              onChange={(v) => setHours((h) => ({ ...h, [g.id]: Number(v) }))}
+                              options={Array.from({ length: maxHours }, (_, i) => i + 1).map(
+                                (n) => ({ value: String(n), label: t('hours', { count: n }) }),
+                              )}
+                            />
+                          </div>
                           <Button
                             size="sm"
                             variant="primary"

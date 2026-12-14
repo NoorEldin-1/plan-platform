@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Card, EmptyState, Field, Input, Select } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Input } from '@plan/ui';
 import { createPostAction } from '../../app/(shell)/studio/content-actions';
 import {
   CONTENT_STATUSES,
@@ -19,6 +19,7 @@ import { FormModal } from '../organization/form-modal';
 import { PAGE_SIZE } from './content-logic';
 import { Pager } from './pager';
 import { useContentActions } from './use-content-actions';
+import { Select } from '../controls';
 
 export const statusTone = (s: ContentStatus): 'gray' | 'blue' | 'green' | 'amber' | 'red' =>
   s === 'approved' || s === 'published'

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Field, Input, Textarea } from '@plan/ui';
 import type { ActionInfo, Hook } from '../../lib/api/automation';
-import { NativeSelect } from '../approvals/controls';
+import { FormSelect } from '../approvals/controls';
 import {
   CONDITION_OPS,
   TRIGGER_TYPES,
@@ -20,6 +20,7 @@ import {
 } from './definition';
 import { fieldsOf, fromFieldText, setInput, toFieldText, type FieldSpec } from './schema-form';
 import { actionName, eventLabel, permissionLabel, valueLabel } from './step-label';
+import { Combobox, DateTimePicker } from '../controls';
 
 const CONDITION_PATHS = [
   'resourceId',
@@ -60,7 +61,7 @@ function TriggerEditor({
   return (
     <div className="stack">
       <Field label={t('trigger.type')}>
-        <NativeSelect
+        <FormSelect
           value={tr.type}
           disabled={disabled}
           testId="trigger-type"
@@ -70,7 +71,7 @@ function TriggerEditor({
       </Field>
       {tr.type === 'event' ? (
         <Field label={t('trigger.event')} required>
-          <NativeSelect
+          <FormSelect
             value={tr.event}
             disabled={disabled}
             testId="trigger-event"
@@ -92,11 +93,10 @@ function TriggerEditor({
         </Field>
       ) : tr.type === 'at' ? (
         <Field label={t('trigger.at')} hint={t('trigger.atHint')} required>
-          <Input
-            type="datetime-local"
+          <DateTimePicker
             value={isoToLocal(tr.at)}
             disabled={disabled}
-            onChange={(e) => set({ type: 'at', at: localToIso(e.target.value) })}
+            onChange={(v) => set({ type: 'at', at: localToIso(v) })}
           />
         </Field>
       ) : (
@@ -105,7 +105,7 @@ function TriggerEditor({
           hint={hooks.length ? undefined : t('trigger.noHooks')}
           required
         >
-          <NativeSelect
+          <FormSelect
             value={tr.hookId}
             disabled={disabled}
             placeholder={t('builder.choose')}
@@ -132,29 +132,23 @@ function ConditionEditor({
   onChange: (s: BuilderState) => void;
 }) {
   const t = useTranslations('automation');
-  const listId = `au-paths-${condition.id}`;
   const set = (patch: Partial<Omit<ConditionDraft, 'id'>>) =>
     onChange(updateCondition(state, condition.id, patch));
   return (
     <div className="stack">
       <Field label={t('condition.path')} hint={t('condition.pathHint')} required>
-        <Input
+        <Combobox
           value={condition.path}
           disabled={disabled}
-          className="mono"
+          inputClassName="mono"
           dir="ltr"
-          list={listId}
-          data-testid="condition-path"
-          onChange={(e) => set({ path: e.target.value })}
+          testId="condition-path"
+          options={CONDITION_PATHS.map((p) => ({ value: p }))}
+          onChange={(path) => set({ path })}
         />
       </Field>
-      <datalist id={listId}>
-        {CONDITION_PATHS.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
       <Field label={t('condition.op')}>
-        <NativeSelect
+        <FormSelect
           value={condition.op}
           disabled={disabled}
           testId="condition-op"
@@ -232,7 +226,7 @@ function SchemaField({
   return (
     <Field label={label} hint={hint} error={error ?? undefined} required={spec.required}>
       {spec.kind === 'enum' || spec.kind === 'boolean' ? (
-        <NativeSelect
+        <FormSelect
           value={text}
           disabled={disabled}
           testId={`input-${spec.name}`}
@@ -295,7 +289,7 @@ function ActionEditor({
         }
         required
       >
-        <NativeSelect
+        <FormSelect
           value={action.key}
           disabled={disabled}
           testId="action-key"

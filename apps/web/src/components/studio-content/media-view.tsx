@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Input, Modal } from '@plan/ui';
 import {
   createAssetAction,
   getAssetAction,
@@ -19,6 +19,7 @@ import { FormModal } from '../organization/form-modal';
 import { PAGE_SIZE } from './content-logic';
 import { Pager } from './pager';
 import { useContentActions } from './use-content-actions';
+import { Select } from '../controls';
 
 const KINDS: MediaKind[] = ['image', 'video', 'document'];
 
