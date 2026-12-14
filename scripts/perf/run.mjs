@@ -75,6 +75,11 @@ const appEnv = {
   OIDC_REDIRECT_URI: 'http://localhost:3000/auth/callback',
   OIDC_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/login',
   SESSION_SECRET: 'perf-session-secret-perf-session-secret-0123456789',
+  // All k6 identities share one source IP: limits as high as the E2E stack's, so the limiter still runs (its cost
+  // is measured) but never throttles the load model itself.
+  RATE_LIMIT_IP_PER_MINUTE: '1000000',
+  RATE_LIMIT_USER_PER_MINUTE: '1000000',
+  RATE_LIMIT_ORG_PER_MINUTE: '1000000',
   APP_URL: 'http://localhost:3000',
   API_URL: API,
   API_PORT: '4000',
