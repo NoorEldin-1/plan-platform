@@ -12,7 +12,7 @@
 # never copied; the web app is built WITHOUT NEXT_PUBLIC_ENABLE_DEV_TOOLS (inlined at build time, so it cannot be
 # switched on later). `migrate` is a one-shot tool image (Prisma CLI + migrations) that runs as plan_migrator.
 
-ARG NODE_IMAGE=node:22.19.0-bookworm-slim@sha256:4a4884e8a44826194dff92ba316264f392056cbe243dcc9fd3551e71cea02b90
+ARG NODE_IMAGE=node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS base
