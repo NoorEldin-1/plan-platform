@@ -26,4 +26,6 @@ regexes = [
   '''^SECRET-(meili-key|x-secret|s3-key)-4711$''',
   # scripts/deploy/smoke.sh (history): the RFC 6455 sample WebSocket key ("the sample nonce")
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+  # .env.production.example / .env.staging.example: the generic rule reads the placeholder after METRICS_TOKEN_FILE= as a key
+  '''^PROMETHEUS_RETENTION=(7|30)d$''',
 ]
