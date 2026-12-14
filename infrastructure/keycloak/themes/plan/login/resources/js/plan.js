@@ -131,6 +131,14 @@
       })(n);
     }
 
+    // Whatever sets the real input (autofill, a password manager, an automated test) is shown in the cells.
+    input.addEventListener('input', function () {
+      var digits = input.value.replace(/\D/g, '');
+      cells.forEach(function (c, i) {
+        c.value = digits.charAt(i);
+      });
+    });
+
     input.classList.add('plan-otp-source');
     input.tabIndex = -1;
     input.setAttribute('aria-hidden', 'true');

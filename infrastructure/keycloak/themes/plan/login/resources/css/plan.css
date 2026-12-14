@@ -280,7 +280,8 @@ a.btn{text-decoration:none}
 /* one-time code */
 .au-otp{display:flex;justify-content:center;margin:6px 0 4px}
 .au-otp .x-otpbox{justify-content:center}
-.au-otp.is-enhanced .plan-otp-source{display:none}
+.au-otp.is-enhanced .plan-otp-source{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
+.au-otp.is-enhanced{position:relative}
 .au-otp:not(.is-enhanced) .input{text-align:center;font:600 20px var(--mono);letter-spacing:.5em;height:52px}
 .x-otpbox[data-invalid="true"] .x-cell{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.15)}
 .au-otp-choices{display:flex;flex-direction:column;gap:8px}
