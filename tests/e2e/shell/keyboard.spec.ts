@@ -90,4 +90,12 @@ test.describe('Keyboard navigation', () => {
     await expect(page.locator('#org-switch')).toContainText('Atlas Retail Group');
     expect((await context.cookies()).find((c) => c.name === 'plan-org')?.value).toBe('org-b');
   });
+
+  test('Ctrl+K focuses the search field', async ({ page }) => {
+    await page.goto('/dashboard');
+    await ready(page);
+    await page.locator('main').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#global-search')).toBeFocused();
+  });
 });

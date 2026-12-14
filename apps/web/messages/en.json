@@ -5061,5 +5061,24 @@
       "unblocker": "unblock: {name}",
       "more": "And {count} more"
     }
+  },
+  "search": {
+    "title": "Search",
+    "sub": "Projects, tasks, people and articles you can see.",
+    "label": "Search everything",
+    "placeholder": "Search projects, tasks, people and articles",
+    "submit": "Search",
+    "filter": "Filter results",
+    "startTitle": "Search the workspace",
+    "startText": "Type a word, a project or task code, or a person's name.",
+    "noResultsTitle": "No results",
+    "noResultsText": "Nothing you can see matches \"{q}\".",
+    "groups": {
+      "all": "All",
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "people": "People",
+      "articles": "Articles"
+    }
   }
 }

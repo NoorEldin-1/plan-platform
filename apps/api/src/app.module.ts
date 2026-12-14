@@ -30,6 +30,7 @@ import { SavedViewsModule } from './modules/saved-views/index.js';
 import { SocialAccountsModule } from './modules/social-accounts/index.js';
 import { GoalsModule } from './modules/goals/index.js';
 import { KnowledgeModule } from './modules/knowledge/index.js';
+import { GlobalSearchModule } from './modules/global-search/index.js';
 import { ReportsModule } from './modules/reports/index.js';
 import { TimeModule } from './modules/time/index.js';
 import { TimesheetsModule } from './modules/timesheets/index.js';
@@ -80,6 +81,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     SocialAccountsModule,
     GoalsModule,
     KnowledgeModule,
+    GlobalSearchModule,
     TimeModule,
     TimesheetsModule,
     ReportsModule,
