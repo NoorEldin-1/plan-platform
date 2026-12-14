@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Textarea } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Input, Textarea } from '@plan/ui';
 import { createBrandAction, updateBrandAction } from '../../app/(shell)/studio/actions';
 import type { Brand } from '../../lib/api/studio';
 import { usePermissions } from '../../lib/session-context';
 import { FormModal } from '../organization/form-modal';
 import { useStudioActions } from './use-studio-actions';
+import { Select } from '../controls';
 
 type Editing = { mode: 'create' } | { mode: 'edit'; brand: Brand } | null;
 

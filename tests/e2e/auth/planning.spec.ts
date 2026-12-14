@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ready, seedPrefs } from '../shell/helpers';
+import { choose } from '../ui-controls';
 
 /**
  * Sprints, backlog, risks, change requests and budget (task 2.6) against the REAL stack: Keycloak sign-in, web server
@@ -281,10 +282,7 @@ test.describe('Sprints', () => {
       const row = page
         .getByTestId('backlog-row')
         .filter({ has: page.locator(`[aria-label$="${task}"]`) });
-      await row
-        .first()
-        .getByTestId('add-to-sprint')
-        .selectOption({ label: `S1 ${MARK}` });
+      await choose(row.first().getByTestId('add-to-sprint'), { label: `S1 ${MARK}` });
       await expect.poll(() => sprintOf(task)).toBe(`S1 ${MARK}`);
     }
     await expect(page.getByTestId('backlog-row')).toHaveCount(1);
@@ -355,8 +353,8 @@ test.describe('Risks', () => {
     await page.getByTestId('new-risk').click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/^Title/).fill('Vendor delays the payment gateway');
-    await dialog.getByLabel('Probability').selectOption('5');
-    await dialog.getByLabel('Impact').selectOption('4');
+    await choose(dialog.getByLabel('Probability'), '5');
+    await choose(dialog.getByLabel('Impact'), '4');
     await dialog.getByLabel('Response plan').fill('Fall back to the second provider');
     await dialog.getByLabel('Response due').fill(day(5));
     await dialog.getByLabel('Blocks delivery').check();
@@ -377,8 +375,8 @@ test.describe('Risks', () => {
     // A low risk elsewhere on the matrix; selecting a cell filters the register to it.
     await page.getByTestId('new-risk').click();
     await dialog.getByLabel(/^Title/).fill('Minor copy changes');
-    await dialog.getByLabel('Probability').selectOption('2');
-    await dialog.getByLabel('Impact').selectOption('2');
+    await choose(dialog.getByLabel('Probability'), '2');
+    await choose(dialog.getByLabel('Impact'), '2');
     await dialog.getByTestId('save-risk').click();
     await expect(page.getByTestId('risk-row')).toHaveCount(2);
     await page.getByTestId('heat-5-4').click();
@@ -394,7 +392,7 @@ test.describe('Risks', () => {
       .filter({ hasText: 'Minor copy' })
       .getByTestId('edit-risk')
       .click();
-    await dialog.getByLabel('Status').selectOption('closed');
+    await choose(dialog.getByLabel('Status'), 'closed');
     await dialog.getByTestId('save-risk').click();
     await expect(page.getByTestId('risk-row')).toHaveCount(1);
     await context.close();
@@ -542,7 +540,7 @@ test.describe('Change requests and budget', () => {
       .fill('1250.50');
     await page.getByTestId('save-line').click();
     await expect(page.getByTestId('kpi-planned')).toHaveText('$1,250.80');
-    await page.getByTestId('threshold').selectOption('0.9000');
+    await choose(page.getByTestId('threshold'), '0.9000');
     await expect
       .poll(() =>
         psql(

@@ -14,6 +14,7 @@ import { useFormat } from '../../lib/use-format';
 import { PRIORITY_TONE } from '../tasks/labels';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
+import { Select } from '../controls';
 
 type Drop = { id: string; pos: 'before' | 'after' } | null;
 
@@ -261,20 +262,15 @@ export function BacklogView({
                         aria-label={t('backlog.moveDown', { code: x.code })}
                         data-testid="move-down"
                       />
-                      <select
-                        className="select pj-mini"
+                      <Select
+                        className="pj-xs"
                         value=""
-                        data-testid="add-to-sprint"
+                        placeholder={t('backlog.sprintPlaceholder')}
+                        options={open.map((s) => ({ value: s.id, label: s.name }))}
+                        testId="add-to-sprint"
                         aria-label={t('backlog.addToSprint', { code: x.code })}
-                        onChange={(e) => e.target.value && void toSprint(x, e.target.value)}
-                      >
-                        <option value="">{t('backlog.sprintPlaceholder')}</option>
-                        {open.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => v && void toSprint(x, v)}
+                      />
                     </div>
                   ) : null}
                 </li>

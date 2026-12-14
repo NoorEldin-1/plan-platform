@@ -28,6 +28,7 @@ import { Icon } from '../lib/icon';
 import { Portal } from '../lib/portal';
 import { useControllable } from '../lib/use-controllable';
 import { useFieldControl } from './field';
+import { FormValue } from './form-value';
 
 export interface PickerLabels {
   pickDate: string;
@@ -165,7 +166,7 @@ export function Calendar({
     formatDate(isoOf(2026, i, 1), locale, { month: 'long' }),
   );
   const years: number[] = [];
-  for (let y = Math.min(vp.y, 2020); y <= Math.max(vp.y, 2035); y++) years.push(y);
+  for (let y = Math.min(vp.y, 2015); y <= Math.max(vp.y, 2040); y++) years.push(y);
   const step = (n: number) => {
     const next = addMonths(view, n);
     setView(next);
@@ -292,6 +293,8 @@ export interface DatePickerProps {
   max?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Block form submit while empty (needs `name`). Defaults to the surrounding Field's `required`. */
+  required?: boolean;
   placeholder?: string;
   /** Show the Clear action (default true). Set false for required dates. */
   clearable?: boolean;
@@ -316,6 +319,7 @@ export function DatePicker({
   max,
   disabled,
   invalid,
+  required,
   placeholder,
   clearable = true,
   locale: localeProp,
@@ -365,9 +369,8 @@ export function DatePicker({
     }
   };
 
-  const labelledBy = aria['aria-label']
-    ? undefined
-    : [aria['aria-labelledby'] ?? field?.labelId, valueId].filter(Boolean).join(' ');
+  const labelBase = aria['aria-labelledby'] ?? field?.labelId;
+  const labelledBy = aria['aria-label'] || !labelBase ? undefined : `${labelBase} ${valueId}`;
 
   return (
     <div
@@ -392,7 +395,7 @@ export function DatePicker({
         aria-labelledby={labelledBy}
         aria-invalid={isInvalid || undefined}
         aria-describedby={field?.describedBy}
-        aria-required={field?.required || undefined}
+        aria-required={required ?? field?.required ?? undefined}
         disabled={isOff}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
@@ -409,7 +412,7 @@ export function DatePicker({
           {shown ? formatDate(shown, locale) : (placeholder ?? labels.pickDate)}
         </span>
       </button>
-      {name ? <input type="hidden" name={name} value={shown} /> : null}
+      {name ? <FormValue name={name} value={shown} required={required ?? field?.required} /> : null}
       {open ? (
         <Portal>
           <div
@@ -461,6 +464,8 @@ export interface TimeFieldProps {
   id?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Block form submit while empty (needs `name`). Defaults to the surrounding Field's `required`. */
+  required?: boolean;
   /** Minutes between the suggested slots (default 30). */
   step?: number;
   placeholder?: string;
@@ -481,6 +486,7 @@ export function TimeField({
   id,
   disabled,
   invalid,
+  required,
   step = 30,
   placeholder,
   locale: localeProp,
@@ -660,7 +666,9 @@ export function TimeField({
           {labels.badTime}
         </div>
       ) : null}
-      {name ? <input type="hidden" name={name} value={current} /> : null}
+      {name ? (
+        <FormValue name={name} value={current} required={required ?? field?.required} />
+      ) : null}
       {open ? (
         <Portal>
           <div
@@ -721,6 +729,8 @@ export interface DateTimePickerProps {
   max?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Block form submit while empty (needs `name`). Defaults to the surrounding Field's `required`. */
+  required?: boolean;
   step?: number;
   clearable?: boolean;
   locale?: string;
@@ -743,6 +753,7 @@ export function DateTimePicker({
   max,
   disabled,
   invalid,
+  required,
   step,
   clearable,
   locale,
@@ -798,7 +809,11 @@ export function DateTimePicker({
         aria-label={labels.time}
       />
       {name ? (
-        <input type="hidden" name={name} value={date && time ? `${date}T${time}` : ''} />
+        <FormValue
+          name={name}
+          value={date && time ? `${date}T${time}` : ''}
+          required={required ?? field?.required}
+        />
       ) : null}
     </div>
   );

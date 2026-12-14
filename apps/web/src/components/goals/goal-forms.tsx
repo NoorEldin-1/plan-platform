@@ -19,6 +19,7 @@ import {
 } from '../../lib/api/goals';
 import { useFormat } from '../../lib/use-format';
 import './goals.css';
+import { DatePicker, Select } from '../controls';
 
 /** Known API error codes get a localized message; anything else falls back to the generic one. */
 function useErrorText() {
@@ -50,6 +51,7 @@ export function CreateObjectiveForm({
   const router = useRouter();
   const err = useErrorText();
   const [busy, setBusy] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,12 +70,17 @@ export function CreateObjectiveForm({
       toast(err(res.error.code), { tone: 'amber', icon: 'alert' });
       return;
     }
-    form.reset();
+    setFormKey((k) => k + 1);
     router.push(`/goals/${res.data.id}`);
   }
 
   return (
-    <form className="gl-form" onSubmit={(e) => void onSubmit(e)} data-testid="create-objective">
+    <form
+      key={formKey}
+      className="gl-form"
+      onSubmit={(e) => void onSubmit(e)}
+      data-testid="create-objective"
+    >
       <h2 className="h3">{t('newObjective')}</h2>
       <div>
         <label className="label" htmlFor="gl-title">
@@ -92,27 +99,26 @@ export function CreateObjectiveForm({
           <label className="label" htmlFor="gl-start">
             {t('fields.periodStart')}
           </label>
-          <input id="gl-start" name="periodStart" type="date" className="input" required />
+          <DatePicker id="gl-start" name="periodStart" required clearable={false} />
         </div>
         <div>
           <label className="label" htmlFor="gl-end">
             {t('fields.periodEnd')}
           </label>
-          <input id="gl-end" name="periodEnd" type="date" className="input" required />
+          <DatePicker id="gl-end" name="periodEnd" required clearable={false} />
         </div>
       </div>
       <div>
         <label className="label" htmlFor="gl-dept">
           {t('fields.department')}
         </label>
-        <select id="gl-dept" name="departmentId" className="input" defaultValue="">
-          <option value="">{t('wholeOrganization')}</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="gl-dept"
+          name="departmentId"
+          defaultValue=""
+          emptyOption={t('wholeOrganization')}
+          options={departments.map((d) => ({ value: d.id, label: d.name }))}
+        />
       </div>
       <div>
         <Button type="submit" variant="dark" loading={busy}>
@@ -173,6 +179,7 @@ export function AddKeyResultForm({ objectiveId }: { objectiveId: string }) {
   const router = useRouter();
   const err = useErrorText();
   const [busy, setBusy] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -190,12 +197,17 @@ export function AddKeyResultForm({ objectiveId }: { objectiveId: string }) {
       toast(err(res.error.code), { tone: 'amber', icon: 'alert' });
       return;
     }
-    form.reset();
+    setFormKey((k) => k + 1);
     router.refresh();
   }
 
   return (
-    <form className="gl-form" onSubmit={(e) => void onSubmit(e)} data-testid="add-key-result">
+    <form
+      key={formKey}
+      className="gl-form"
+      onSubmit={(e) => void onSubmit(e)}
+      data-testid="add-key-result"
+    >
       <h3 className="h3">{t('addKeyResult')}</h3>
       <div>
         <label className="label" htmlFor="kr-title">
@@ -235,11 +247,16 @@ export function AddKeyResultForm({ objectiveId }: { objectiveId: string }) {
           <label className="label" htmlFor="kr-unit">
             {t('fields.unit')}
           </label>
-          <select id="kr-unit" name="unit" className="input" defaultValue="number">
-            <option value="number">{t('units.number')}</option>
-            <option value="percent">{t('units.percent')}</option>
-            <option value="currency">{t('units.currency')}</option>
-          </select>
+          <Select
+            id="kr-unit"
+            name="unit"
+            defaultValue="number"
+            options={[
+              { value: 'number', label: t('units.number') },
+              { value: 'percent', label: t('units.percent') },
+              { value: 'currency', label: t('units.currency') },
+            ]}
+          />
         </div>
       </div>
       <div>
@@ -258,6 +275,7 @@ export function CheckInForm({ keyResultId, current }: { keyResultId: string; cur
   const err = useErrorText();
   const f = useFormat();
   const [busy, setBusy] = useState(false);
+  const [formKey, setFormKey] = useState(0);
   const [history, setHistory] = useState<CheckIn[] | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -276,7 +294,7 @@ export function CheckInForm({ keyResultId, current }: { keyResultId: string; cur
       return;
     }
     toast(t('checkedIn'), { tone: 'green', icon: 'check' });
-    form.reset();
+    setFormKey((k) => k + 1);
     setHistory(null);
     router.refresh();
   }
@@ -289,7 +307,7 @@ export function CheckInForm({ keyResultId, current }: { keyResultId: string; cur
 
   return (
     <div className="stack" data-testid="check-in">
-      <form className="gl-check" onSubmit={(e) => void onSubmit(e)}>
+      <form key={formKey} className="gl-check" onSubmit={(e) => void onSubmit(e)}>
         <div>
           <label className="label" htmlFor={`ci-v-${keyResultId}`}>
             {t('fields.value')}
@@ -308,18 +326,12 @@ export function CheckInForm({ keyResultId, current }: { keyResultId: string; cur
           <label className="label" htmlFor={`ci-c-${keyResultId}`}>
             {t('fields.confidence')}
           </label>
-          <select
+          <Select
             id={`ci-c-${keyResultId}`}
             name="confidence"
-            className="input"
             defaultValue="on_track"
-          >
-            {CONFIDENCES.map((c) => (
-              <option key={c} value={c}>
-                {t(`confidence.${c}`)}
-              </option>
-            ))}
-          </select>
+            options={CONFIDENCES.map((c) => ({ value: c, label: t(`confidence.${c}`) }))}
+          />
         </div>
         <div>
           <label className="label" htmlFor={`ci-n-${keyResultId}`}>

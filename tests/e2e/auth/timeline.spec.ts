@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ready, seedPrefs } from '../shell/helpers';
+import { choose } from '../ui-controls';
 
 /**
  * Task dependencies and the project timeline (task 2.4) against the REAL stack: Keycloak sign-in, web server
@@ -116,8 +117,8 @@ const noOverflow = async (page: Page): Promise<void> => {
 async function addLink(page: Page, predecessor: string, successor: string): Promise<void> {
   const form = page.getByTestId('dependency-form');
   if (!(await form.isVisible())) await page.getByTestId('add-dependency').click();
-  await page.locator('#tl-pred').selectOption(predecessor);
-  await page.locator('#tl-succ').selectOption(successor);
+  await choose(page.locator('#tl-pred'), predecessor);
+  await choose(page.locator('#tl-succ'), successor);
   await form.locator('button[type=submit]').click();
 }
 

@@ -18,6 +18,7 @@ import {
   ratioValue,
   splitMinutes,
 } from './executive-logic';
+import { DatePicker, Select } from '../controls';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -516,39 +517,45 @@ export async function FilterBar({
   return (
     <div className="ex-filters" data-testid="filters">
       <form method="get" className="ex-form" aria-label={t('filters.label')}>
-        <label>
-          <span>{t('filters.from')}</span>
-          <input type="date" name="from" defaultValue={filters.from ?? ''} />
-        </label>
-        <label>
-          <span>{t('filters.to')}</span>
-          <input type="date" name="to" defaultValue={filters.to ?? ''} />
-        </label>
-        {departments.length ? (
-          <label>
-            <span>{t('filters.department')}</span>
-            <select name="departmentId" defaultValue={filters.departmentId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+        <div className="field ex-field">
+          <label className="label" htmlFor="ex-from">
+            {t('filters.from')}
           </label>
+          <DatePicker id="ex-from" name="from" defaultValue={filters.from ?? ''} />
+        </div>
+        <div className="field ex-field">
+          <label className="label" htmlFor="ex-to">
+            {t('filters.to')}
+          </label>
+          <DatePicker id="ex-to" name="to" defaultValue={filters.to ?? ''} />
+        </div>
+        {departments.length ? (
+          <div className="field ex-field">
+            <label className="label" htmlFor="ex-department">
+              {t('filters.department')}
+            </label>
+            <Select
+              id="ex-department"
+              name="departmentId"
+              defaultValue={filters.departmentId ?? ''}
+              emptyOption={t('filters.all')}
+              options={departments.map((d) => ({ value: d.id, label: d.name }))}
+            />
+          </div>
         ) : null}
         {projects.length ? (
-          <label>
-            <span>{t('filters.project')}</span>
-            <select name="projectId" defaultValue={filters.projectId ?? ''}>
-              <option value="">{t('filters.all')}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field ex-field">
+            <label className="label" htmlFor="ex-project">
+              {t('filters.project')}
+            </label>
+            <Select
+              id="ex-project"
+              name="projectId"
+              defaultValue={filters.projectId ?? ''}
+              emptyOption={t('filters.all')}
+              options={projects.map((p) => ({ value: p.id, label: p.label }))}
+            />
+          </div>
         ) : null}
         <button type="submit" className="btn btn-dark">
           {t('filters.apply')}

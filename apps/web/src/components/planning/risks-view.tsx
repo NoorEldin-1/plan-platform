@@ -19,10 +19,10 @@ import {
 } from '../../app/(shell)/projects/[id]/planning-actions';
 import type { ChangeRequestList, Risk, RiskList, RiskStatus } from '../../lib/api/planning';
 import { useFormat } from '../../lib/use-format';
-import { NativeSelect } from './native-select';
 import { ChangeRequests } from './change-requests';
 import { heatCells } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
+import { DatePicker, Select } from '../controls';
 
 export interface MemberOption {
   membershipId: string;
@@ -371,49 +371,30 @@ export function RisksView({
             </Field>
             <div className="form-grid">
               <Field label={t('risks.probability')}>
-                <NativeSelect
-                  value={draft.probability}
-                  onChange={(e) => set('probability', Number(e.target.value))}
-                >
-                  {LEVELS.map((n) => (
-                    <option key={n} value={n}>
-                      {f.num(n)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Select
+                  value={String(draft.probability)}
+                  onChange={(v) => set('probability', Number(v))}
+                  options={LEVELS.map((n) => ({ value: String(n), label: f.num(n) }))}
+                />
               </Field>
               <Field label={t('risks.impact')}>
-                <NativeSelect
-                  value={draft.impact}
-                  onChange={(e) => set('impact', Number(e.target.value))}
-                >
-                  {LEVELS.map((n) => (
-                    <option key={n} value={n}>
-                      {f.num(n)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Select
+                  value={String(draft.impact)}
+                  onChange={(v) => set('impact', Number(v))}
+                  options={LEVELS.map((n) => ({ value: String(n), label: f.num(n) }))}
+                />
               </Field>
             </div>
             <div className="form-grid">
               <Field label={t('risks.fields.owner')} required>
-                <NativeSelect
+                <Select
                   value={draft.ownerMembershipId}
-                  onChange={(e) => set('ownerMembershipId', e.target.value)}
-                >
-                  {members.map((m) => (
-                    <option key={m.membershipId} value={m.membershipId}>
-                      {m.displayName}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onChange={(v) => set('ownerMembershipId', v)}
+                  options={members.map((m) => ({ value: m.membershipId, label: m.displayName }))}
+                />
               </Field>
               <Field label={t('risks.fields.due')}>
-                <Input
-                  type="date"
-                  value={draft.dueDate}
-                  onChange={(e) => set('dueDate', e.target.value)}
-                />
+                <DatePicker value={draft.dueDate} onChange={(v) => set('dueDate', v)} />
               </Field>
             </div>
             <Field label={t('risks.fields.response')}>
@@ -425,16 +406,11 @@ export function RisksView({
             </Field>
             <div className="form-grid">
               <Field label={t('risks.cols.status')}>
-                <NativeSelect
+                <Select
                   value={draft.status}
-                  onChange={(e) => set('status', e.target.value as RiskStatus)}
-                >
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`risks.status.${s}`)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onChange={(v) => set('status', v as RiskStatus)}
+                  options={STATUSES.map((s) => ({ value: s, label: t(`risks.status.${s}`) }))}
+                />
               </Field>
               <label className="row gap-sm" style={{ alignSelf: 'end', minHeight: 40 }}>
                 <input

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Textarea } from '@plan/ui';
+import { Badge, Button, Card, EmptyState, Field, Input, Textarea } from '@plan/ui';
 import {
   convertIdeaAction,
   createIdeaAction,
@@ -23,6 +23,7 @@ import {
 } from './content-logic';
 import { Pager } from './pager';
 import { useContentActions } from './use-content-actions';
+import { DatePicker, Select } from '../controls';
 
 export const IDEA_CHANNELS = [
   'facebook',
@@ -393,7 +394,7 @@ function IdeaDialog({
         />
       </Field>
       <Field label={t('targetDate')}>
-        <Input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+        <DatePicker value={targetDate} onChange={setTargetDate} />
       </Field>
       <Field label={t('pillar')} hint={t('pillarHint')}>
         <Input value={pillar} onChange={(e) => setPillar(e.target.value)} maxLength={60} />

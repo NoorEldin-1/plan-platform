@@ -1,7 +1,6 @@
 'use client';
 
-import { useFieldControl } from '@plan/ui';
-import type { ChangeEvent } from 'react';
+import { Select } from '../controls';
 
 export interface SelectOption {
   value: string;
@@ -9,8 +8,8 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-/** Native select (always accessible, works with every input method) styled like the reference `.select`. */
-export function NativeSelect({
+/** Design-system select wired for controlled forms. `placeholder` adds an empty-valued first option. */
+export function FormSelect({
   options,
   value,
   onChange,
@@ -33,26 +32,18 @@ export function NativeSelect({
   testId?: string;
   'aria-label'?: string;
 }) {
-  const field = useFieldControl();
-  const isInvalid = invalid ?? field?.invalid ?? false;
   return (
-    <select
-      className={`select${className ? ` ${className}` : ''}`}
-      id={id ?? field?.id}
+    <Select
+      options={options}
       value={value}
-      disabled={disabled ?? field?.disabled}
-      aria-invalid={isInvalid || undefined}
-      aria-describedby={field?.describedBy}
-      data-testid={testId}
-      onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
-      {...aria}
-    >
-      {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
-      {options.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      emptyOption={placeholder}
+      disabled={disabled}
+      invalid={invalid}
+      id={id}
+      className={className}
+      testId={testId}
+      aria-label={aria['aria-label']}
+    />
   );
 }

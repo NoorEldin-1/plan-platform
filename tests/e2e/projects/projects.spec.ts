@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { settleAnimations } from '../axe-settle';
 import { ready, seedPrefs, type Locale } from '../shell/helpers';
+import { choose, pickDate } from '../ui-controls';
 
 // Dev-tools mock data (in-memory projects store following the API's rules). Every test gets its own copy through the
 // `plan-mock-ns` cookie, so tests are independent, order-free and re-runnable on one server.
@@ -51,8 +52,8 @@ const confirmDialog = (page: Page, name: string) =>
 async function fillDetails(page: Page, code: string) {
   await page.getByLabel(/Project name/).fill('Brand refresh');
   await page.getByLabel(/Project code/).fill(code);
-  await page.getByLabel(/Start date/).fill('2026-12-14');
-  await page.getByLabel(/Target date/).fill('2027-03-31');
+  await pickDate(page.getByLabel(/Start date/), '2026-12-14');
+  await pickDate(page.getByLabel(/Target date/), '2027-03-31');
 }
 
 test.describe('Projects list', () => {
@@ -66,7 +67,7 @@ test.describe('Projects list', () => {
     await expect(page.getByTestId('project-row')).toHaveCount(2);
     await expect(page.getByText('Legacy migration')).toHaveCount(0);
 
-    await page.getByLabel('Status', { exact: true }).selectOption('all');
+    await choose(page.getByLabel('Status', { exact: true }), 'all');
     await expect(page).toHaveURL(/status=all/);
     await expect(page.getByTestId('project-row')).toHaveCount(3);
     await expect(page.getByText('Read-only')).toBeVisible();
@@ -88,12 +89,12 @@ test.describe('Projects list', () => {
     await confirmDialog(page, 'Archive').click();
     await expect(page.getByRole('link', { name: /Spring campaign/ })).toHaveCount(0);
 
-    await page.getByLabel('Status', { exact: true }).selectOption('archived');
+    await choose(page.getByLabel('Status', { exact: true }), 'archived');
     await expect(page.getByTestId('project-row')).toHaveCount(2);
     await page.getByRole('button', { name: 'Actions: Spring campaign' }).click();
     await page.getByRole('menuitem', { name: 'Restore' }).click();
     await confirmDialog(page, 'Restore').click();
-    await page.getByLabel('Status', { exact: true }).selectOption('');
+    await choose(page.getByLabel('Status', { exact: true }), '');
     await expect(page.getByRole('link', { name: /Spring campaign/ })).toBeVisible();
   });
 

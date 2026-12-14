@@ -10,6 +10,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { ready, seedPrefs } from '../shell/helpers';
+import { choose, expectChosen, pickDate } from '../ui-controls';
 
 /**
  * Project views (task 2.5): board, list and calendar with URL filters and saved views, against the REAL stack:
@@ -446,18 +447,18 @@ test.describe('Project views with a real Keycloak session', () => {
     await open(page, 'list');
     await expect(page.getByTestId('filter-count')).toHaveText('6 of 6 tasks');
 
-    await page.getByTestId('filter-status').selectOption('todo');
+    await choose(page.getByTestId('filter-status'), 'todo');
     await expect(page).toHaveURL(/status=todo/);
     await expectRows(page, [code(1), code(2)]);
-    await page.getByTestId('filter-priority').selectOption('high');
+    await choose(page.getByTestId('filter-priority'), 'high');
     await expect(page).toHaveURL(/priority=high/);
     await expectRows(page, [code(2)]);
     await expect(page.getByTestId('filter-count')).toHaveText('1 of 6 tasks');
 
     await page.reload();
     await ready(page);
-    await expect(page.getByTestId('filter-status')).toHaveValue('todo');
-    await expect(page.getByTestId('filter-priority')).toHaveValue('high');
+    await expectChosen(page.getByTestId('filter-status'), 'todo');
+    await expectChosen(page.getByTestId('filter-priority'), 'high');
     await expectRows(page, [code(2)]);
 
     const nav = page.getByTestId('project-subnav');
@@ -466,7 +467,7 @@ test.describe('Project views with a real Keycloak session', () => {
     await expect(page.getByTestId('board-card')).toHaveCount(1);
     await page.getByTestId('project-subnav').getByRole('link', { name: 'Calendar' }).click();
     await expect(page).toHaveURL(/\/calendar\?.*priority=high/);
-    await expect(page.getByTestId('filter-priority')).toHaveValue('high');
+    await expectChosen(page.getByTestId('filter-priority'), 'high');
 
     await page.getByTestId('filter-clear').click();
     await expect(page).toHaveURL(/\/calendar(\?month=[\d-]+)?$/);
@@ -478,27 +479,27 @@ test.describe('Project views with a real Keycloak session', () => {
   }) => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'list');
-    await page.getByTestId('filter-assignee').selectOption('me');
+    await choose(page.getByTestId('filter-assignee'), 'me');
     await expect(page).toHaveURL(/assignee=me/);
     await expectRows(page, [code(1), code(4)]);
-    await page.getByTestId('filter-assignee').selectOption('none');
+    await choose(page.getByTestId('filter-assignee'), 'none');
     await expect(page).toHaveURL(/assignee=none/);
     await expectRows(page, [code(3), code(5), code(6)]);
-    await page.getByTestId('filter-assignee').selectOption(memberMembership);
+    await choose(page.getByTestId('filter-assignee'), memberMembership);
     await expect(page).toHaveURL(new RegExp(`assignee=${memberMembership}`));
     await expectRows(page, [code(2)]);
     await page.getByTestId('filter-clear').click();
     await expect(page).not.toHaveURL(/assignee=/);
 
-    await page.getByTestId('filter-label').selectOption('ux');
+    await choose(page.getByTestId('filter-label'), 'ux');
     await expect(page).toHaveURL(/label=ux/);
     await expectRows(page, [code(1), code(5)]);
     await page.getByTestId('filter-clear').click();
     await expect(page).not.toHaveURL(/label=/);
 
-    await page.getByTestId('filter-from').fill('2026-12-10');
+    await pickDate(page.getByTestId('filter-from'), '2026-12-10');
     await expect(page).toHaveURL(/from=2026-12-10/);
-    await page.getByTestId('filter-to').fill('2026-12-18');
+    await pickDate(page.getByTestId('filter-to'), '2026-12-18');
     await expect(page).toHaveURL(/to=2026-12-18/);
     await expectRows(page, [code(1)]);
     await page.getByTestId('filter-clear').click();
@@ -522,13 +523,13 @@ test.describe('Project views with a real Keycloak session', () => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'list');
     await expect(page.getByTestId('list-group-body')).toHaveCount(5);
-    await page.getByTestId('list-group').selectOption('priority');
+    await choose(page.getByTestId('list-group'), 'priority');
     await expect(page).toHaveURL(/group=priority/);
     await expect(page.locator('.pj-ghead b')).toHaveText(['Urgent', 'High', 'Normal', 'Low']);
     await page.reload();
     await ready(page);
-    await expect(page.getByTestId('list-group')).toHaveValue('priority');
-    await page.getByTestId('list-group').selectOption('none');
+    await expectChosen(page.getByTestId('list-group'), 'priority');
+    await choose(page.getByTestId('list-group'), 'none');
     await expect(page.locator('.pj-ghead')).toHaveCount(0);
     await expect(page.getByTestId('list-row')).toHaveCount(6);
     await context.close();

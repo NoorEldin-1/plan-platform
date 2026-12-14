@@ -138,6 +138,24 @@ describe('DatePicker', () => {
   });
 });
 
+describe('required form value', () => {
+  it('a required DatePicker with a name blocks native form validation until a date is chosen', async () => {
+    const { user, container } = setup(
+      <form>
+        <Field label="Start" required>
+          <DatePicker name="start" />
+        </Field>
+      </form>,
+    );
+    const form = container.querySelector('form')!;
+    expect(form.checkValidity()).toBe(false);
+    await user.click(screen.getByRole('button', { name: /Start/ }));
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    expect(form.checkValidity()).toBe(true);
+    expect(new FormData(form).get('start')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
 describe('TimeField', () => {
   it('parses typed text on blur and Enter', async () => {
     const onChange = vi.fn();

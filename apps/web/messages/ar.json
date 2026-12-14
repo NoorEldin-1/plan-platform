@@ -5,7 +5,22 @@
     "confirm": "تأكيد",
     "cancel": "إلغاء",
     "close": "إغلاق",
-    "typeToConfirm": "اكتب {word} للتأكيد"
+    "typeToConfirm": "اكتب {word} للتأكيد",
+    "controls": {
+      "selectPlaceholder": "اختر…",
+      "noResults": "لا توجد نتائج",
+      "pickDate": "اختر تاريخًا",
+      "chooseDate": "اختيار التاريخ",
+      "today": "اليوم",
+      "clear": "مسح",
+      "previousMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "month": "الشهر",
+      "year": "السنة",
+      "pickTime": "اختر وقتًا",
+      "time": "الوقت",
+      "badTime": "أدخل وقتًا مثل 09:30"
+    }
   },
   "nav": {
     "label": "الرئيسية",

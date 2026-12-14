@@ -8,6 +8,7 @@ import type { TaskSummary } from '../../lib/api/tasks';
 import { Assignees, DueLabel, PriorityBadge, StatusBadge, taskHref } from './task-bits';
 import { GROUPS, groupTasks, toQuery, type Group } from './view-logic';
 import type { ViewFilters } from '../../lib/api/saved-views';
+import { Select } from '../controls';
 
 /** Grouped table of a project's tasks (reference `/projects/:id/list`). The grouping lives in the URL too. */
 export function ListView({
@@ -41,24 +42,17 @@ export function ListView({
       <div className="pv-listbar">
         <label className="row gap-sm pj-sub">
           <span className="muted">{t('list.groupBy')}</span>
-          <select
-            className="select pj-select"
+          <Select
+            className="pj-xs"
             value={group}
             aria-label={t('list.groupBy')}
-            data-testid="list-group"
-            onChange={(e) => {
-              const query = toQuery(filters, {
-                group: e.target.value === 'status' ? '' : e.target.value,
-              });
+            testId="list-group"
+            options={GROUPS.map((g) => ({ value: g, label: t(`list.group.${g}`) }))}
+            onChange={(v) => {
+              const query = toQuery(filters, { group: v === 'status' ? '' : v });
               router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
             }}
-          >
-            {GROUPS.map((g) => (
-              <option key={g} value={g}>
-                {t(`list.group.${g}`)}
-              </option>
-            ))}
-          </select>
+          />
         </label>
       </div>
       {tasks.length === 0 ? (

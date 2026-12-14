@@ -5,7 +5,22 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "close": "Close",
-    "typeToConfirm": "Type {word} to confirm"
+    "typeToConfirm": "Type {word} to confirm",
+    "controls": {
+      "selectPlaceholder": "Select…",
+      "noResults": "No results",
+      "pickDate": "Pick a date",
+      "chooseDate": "Choose date",
+      "today": "Today",
+      "clear": "Clear",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "month": "Month",
+      "year": "Year",
+      "pickTime": "Pick a time",
+      "time": "Time",
+      "badTime": "Enter a time like 09:30"
+    }
   },
   "nav": {
     "label": "Main",

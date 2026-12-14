@@ -12,9 +12,10 @@ import {
   makeDefaultScheduleAction,
 } from '../../app/(shell)/organization/schedules/actions';
 import type { Holiday, WorkSchedule } from '../../lib/api/capacity';
-import { NativeSelect } from '../approvals/controls';
+import { FormSelect } from '../approvals/controls';
 import { useFormat } from '../../lib/use-format';
 import { buildDays, formatTime, weeklyMinutes } from './schedules-logic';
+import { DatePicker } from '../controls';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -246,12 +247,7 @@ export function SchedulesView({
             }}
           >
             <Field label={t('holidays.date')}>
-              <Input
-                type="date"
-                value={hDate}
-                onChange={(e) => setHDate(e.target.value)}
-                required
-              />
+              <DatePicker value={hDate} onChange={setHDate} clearable={false} />
             </Field>
             <Field label={t('holidays.name')}>
               <Input
@@ -262,7 +258,7 @@ export function SchedulesView({
               />
             </Field>
             <Field label={t('holidays.appliesTo')}>
-              <NativeSelect
+              <FormSelect
                 value={hSchedule}
                 onChange={setHSchedule}
                 options={[

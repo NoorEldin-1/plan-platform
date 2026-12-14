@@ -16,6 +16,16 @@
   .x-tog + .x-err[hidden] {
     display: none !important;
   }
+  .x-req {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+  }
   .x-err {
     margin-top: 6px;
   }

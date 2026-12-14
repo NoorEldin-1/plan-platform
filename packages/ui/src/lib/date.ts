@@ -81,7 +81,8 @@ export function parseTime(input: string): string | null {
 
 export function formatTime(hhmm: string, locale: string): string {
   const [h, m] = hhmm.split(':').map(Number) as [number, number];
-  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(2000, 0, 1, h, m),
-  );
+  // Recent ICU puts a narrow no-break space before AM/PM; a plain space keeps typing and matching predictable.
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
+    .format(new Date(2000, 0, 1, h, m))
+    .replace(/\u202f/g, ' ');
 }

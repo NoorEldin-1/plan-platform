@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ready, seedPrefs, expectNoSeriousA11yViolations } from '../shell/helpers';
+import { pickDate } from '../ui-controls';
 
 /**
  * Studio brands and campaigns (task 3.1) against the REAL stack: Keycloak sign-in, web server actions, the API
@@ -71,8 +72,8 @@ test('owner creates a brand and a campaign through the UI', async ({ browser }) 
   await page.getByRole('button', { name: 'New campaign' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Name/).fill(CAMPAIGN);
-  await dialog.getByLabel(/^Start date/).fill('2027-02-01');
-  await dialog.getByLabel(/^End date/).fill('2027-03-01');
+  await pickDate(dialog.getByLabel(/^Start date/), '2027-02-01');
+  await pickDate(dialog.getByLabel(/^End date/), '2027-03-01');
   await dialog.getByLabel(/^Budget/).fill('1500.5');
   await dialog.getByLabel(/^Currency/).fill('usd');
   await dialog.getByLabel('Instagram').check({ force: true });
