@@ -116,6 +116,8 @@ export const SEED = {
   orgs: [
     { id: deterministicUuid('org:a'), slug: 'org-a', name: 'Org A', key: 'a' },
     { id: deterministicUuid('org:b'), slug: 'org-b', name: 'Org B', key: 'b' },
+    // Route x role matrix E2E: one login per default role, isolated from the Org A demo data other specs mutate.
+    { id: deterministicUuid('org:m'), slug: 'org-matrix', name: 'Matrix Org', key: 'm' },
   ],
   // ids double as Keycloak subjects: give the realm users these ids (or the
   // identity layer links by email on first login).
@@ -215,6 +217,76 @@ export const SEED = {
       displayName: 'Owner B',
       org: 'b',
       role: 'owner',
+    },
+    {
+      id: deterministicUuid('user:mxOwner'),
+      email: 'mx-owner@orgm.test',
+      displayName: 'Matrix Owner',
+      org: 'm',
+      role: 'owner',
+    },
+    {
+      id: deterministicUuid('user:mxExecutive'),
+      email: 'mx-executive@orgm.test',
+      displayName: 'Matrix Executive',
+      org: 'm',
+      role: 'executive',
+    },
+    {
+      id: deterministicUuid('user:mxDepartmentManager'),
+      email: 'mx-department-manager@orgm.test',
+      displayName: 'Matrix Dept Manager',
+      org: 'm',
+      role: 'department_manager',
+    },
+    {
+      id: deterministicUuid('user:mxProjectManager'),
+      email: 'mx-project-manager@orgm.test',
+      displayName: 'Matrix Project Manager',
+      org: 'm',
+      role: 'project_manager',
+    },
+    {
+      id: deterministicUuid('user:mxTeamLead'),
+      email: 'mx-team-lead@orgm.test',
+      displayName: 'Matrix Team Lead',
+      org: 'm',
+      role: 'team_lead',
+    },
+    {
+      id: deterministicUuid('user:mxEmployee'),
+      email: 'mx-employee@orgm.test',
+      displayName: 'Matrix Employee',
+      org: 'm',
+      role: 'employee',
+    },
+    {
+      id: deterministicUuid('user:mxMarketingManager'),
+      email: 'mx-marketing-manager@orgm.test',
+      displayName: 'Matrix Marketing Manager',
+      org: 'm',
+      role: 'marketing_manager',
+    },
+    {
+      id: deterministicUuid('user:mxCreator'),
+      email: 'mx-creator@orgm.test',
+      displayName: 'Matrix Creator',
+      org: 'm',
+      role: 'creator',
+    },
+    {
+      id: deterministicUuid('user:mxPublisher'),
+      email: 'mx-publisher@orgm.test',
+      displayName: 'Matrix Publisher',
+      org: 'm',
+      role: 'publisher',
+    },
+    {
+      id: deterministicUuid('user:mxClient'),
+      email: 'mx-client@orgm.test',
+      displayName: 'Matrix Client',
+      org: 'm',
+      role: 'client',
     },
     {
       // Own login for the AI E2E (4.4): a role without ai.use in org B, which no other spec touches.

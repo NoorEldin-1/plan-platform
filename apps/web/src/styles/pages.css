@@ -180,6 +180,7 @@
     justify-content: center;
     padding: 28px 24px;
     position: relative;
+    min-width: 0;
   }
   .hm-login-tools {
     position: absolute;
@@ -187,6 +188,9 @@
     inset-inline-end: 20px;
     display: flex;
     gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
   }
   .hm-login-card {
     width: min(420px, 100%);

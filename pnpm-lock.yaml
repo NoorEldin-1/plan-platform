@@ -682,6 +682,9 @@ importers:
 
   tests/acceptance:
     devDependencies:
+      '@plan/ai-sdk':
+        specifier: workspace:^
+        version: link:../../packages/ai-sdk
       '@plan/api':
         specifier: workspace:^
         version: link:../../apps/api

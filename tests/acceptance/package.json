@@ -10,6 +10,7 @@
     "test:acceptance": "vitest run --config vitest.acceptance.config.ts"
   },
   "devDependencies": {
+    "@plan/ai-sdk": "workspace:^",
     "@plan/api": "workspace:^",
     "@plan/database": "workspace:^",
     "@plan/notifications": "workspace:^",
