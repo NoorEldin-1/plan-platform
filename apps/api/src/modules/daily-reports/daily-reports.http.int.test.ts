@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { withTenant } from '@plan/database';
+import { withSystem, withTenant } from '@plan/database';
 import {
   expectForbidden,
   expectUnauthorized,
@@ -246,6 +246,24 @@ describe('GET /daily-reports/team', () => {
     );
     // the executive holds no daily_report.submit, so is never listed as someone who should report
     expect(now.body.items.some((i) => i.displayName.includes('executive'))).toBe(false);
+  });
+
+  it('lists people of a system role whose stored permission rows predate daily_report.submit', async () => {
+    // Organizations created before the key existed: the engine reads system roles from the catalog in code.
+    await withSystem(
+      (tx) =>
+        tx.rolePermission.deleteMany({
+          where: {
+            organizationId: otherOrgId,
+            role: { isSystem: true },
+            permission: { key: 'daily_report.submit' },
+          },
+        }),
+      { db: h.systemDb, context: { orgId: otherOrgId } },
+    );
+    const res = await other.get<TeamReportsDto>('daily-reports/team');
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.total).toBeGreaterThanOrEqual(1);
   });
 
   it('422 for a day that has not happened yet', async () => {

@@ -141,11 +141,12 @@ test.describe('Not found, placeholder, error states', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('known but unbuilt routes show a coming-soon state inside the shell', async ({ page }) => {
-    // Every nav area is built now; /search is a known route of the app map that a later task implements.
+  test('former placeholder routes render their real page inside the shell', async ({ page }) => {
+    // Every route of the app map is built now; /search was the last placeholder.
     await page.goto('/search');
     await ready(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coming soon');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Search');
+    await expect(page.getByText('Coming soon')).toHaveCount(0);
     await expect(page.locator('nav.sidebar')).toBeVisible();
   });
 

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
-import { can, type Permission } from '@plan/permissions';
+import { can, toRoleDefinition, type Permission } from '@plan/permissions';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -201,29 +201,39 @@ export class DailyReportsService {
         });
 
       // Everyone expected to write a report: an active member holding `daily_report.submit` through a live grant.
-      const writers = await tx.membership.findMany({
+      // A system role takes its permissions from the catalog in code (its stored rows may predate the key), a custom
+      // role from its rows: the same rule the permission engine applies.
+      const members = await tx.membership.findMany({
         where: {
           organizationId: actor.organizationId,
           status: 'active',
           id: { not: actor.membershipId },
-          grants: {
-            some: {
-              revokedAt: null,
-              role: {
-                permissions: { some: { permission: { key: 'daily_report.submit' } } },
-              },
-            },
-          },
+          grants: { some: { revokedAt: null } },
         },
         select: {
           id: true,
           departmentId: true,
           user: { select: { displayName: true } },
           projectMemberships: { select: { projectId: true } },
+          grants: {
+            where: { revokedAt: null },
+            select: {
+              role: {
+                select: {
+                  key: true,
+                  name: true,
+                  isSystem: true,
+                  permissions: { select: { permission: { select: { key: true } } } },
+                },
+              },
+            },
+          },
         },
         orderBy: { id: 'asc' },
-        take: TEAM_REPORT_MAX_PEOPLE * 4,
       });
+      const writers = members.filter((m) =>
+        m.grants.some((g) => toRoleDefinition(g.role).permissions.includes('daily_report.submit')),
+      );
 
       const projectIds = [
         ...new Set(writers.flatMap((w) => w.projectMemberships.map((p) => p.projectId))),
