@@ -124,7 +124,7 @@ aws_src() {
 # errors, read/connect timeouts and 5xx answers (503 and similar). Anything else (bad credentials, missing bucket)
 # returns at once and the real command that follows reports it. The bound is wall-clock: after
 # BACKUP_S3_WAIT_SECONDS (default 120) of retryable errors it dies, so a real outage fails.
-now_s() { date +%s; }
+backup_now_s() { date +%s; }
 wait_s3() {
   (
     local fn=$1 label=$2 bucket=$3 max=${BACKUP_S3_WAIT_SECONDS:-120} step=${BACKUP_S3_WAIT_INTERVAL:-3} start waited err
@@ -132,7 +132,7 @@ wait_s3() {
       die "BACKUP_S3_WAIT_SECONDS must be a whole number and BACKUP_S3_WAIT_INTERVAL a whole number >= 1"
     err=$(mktemp)
     trap 'rm -f "$err"' EXIT
-    start=$(now_s)
+    start=$(backup_now_s)
     while :; do
       if "$fn" --cli-connect-timeout 5 --cli-read-timeout 10 s3api head-bucket --bucket "$bucket" >/dev/null 2>"$err"; then
         exit 0
@@ -140,7 +140,7 @@ wait_s3() {
       if ! grep -qiE 'could not connect to the endpoint|connection (was )?(refused|reset|closed)|connect timeout|read timeout|timed out|name or service not known|temporary failure in name resolution|an error occurred \((5[0-9]{2}|ServiceUnavailable|InternalError|SlowDown|RequestTimeout)\)' "$err"; then
         exit 0
       fi
-      waited=$(($(now_s) - start))
+      waited=$(($(backup_now_s) - start))
       if [ "$waited" -ge "$max" ]; then
         log "$(cat "$err")"
         die "$label: S3 endpoint still unreachable after ${max}s"

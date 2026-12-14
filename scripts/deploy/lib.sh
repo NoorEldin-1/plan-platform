@@ -144,11 +144,20 @@ ensure_images() {
   fi
 }
 
-# Starts the data services that are stopped and waits until they are healthy. Never recreates a running container
-# (--no-recreate), even when its configuration drifted. Returns non-zero (no exit) when they do not become healthy;
-# the caller decides: deploy.sh dies, rollback.sh warns and still starts the previous release.
+# ensure_data_services <recreate|keep>: starts the data services and waits until they are healthy.
+#   recreate  plain `up -d --wait`: a container whose image, env or healthcheck drifted from the compose file is
+#             recreated (deploy.sh: image pins, env changes and healthcheck changes must reach running containers).
+#   keep      `--no-recreate`: only stopped services are started, running containers are never touched (rollback.sh).
+# Returns non-zero (no exit) when they do not become healthy; the caller decides: deploy.sh dies, rollback.sh warns
+# and still starts the previous release.
 ensure_data_services() {
-  compose up -d --no-recreate --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs
+  local mode=${1:-} flag=()
+  case $mode in
+    recreate) ;;
+    keep) flag=(--no-recreate) ;;
+    *) die "ensure_data_services: mode must be recreate or keep (got: ${mode:-none})" ;;
+  esac
+  compose up -d ${flag[@]+"${flag[@]}"} --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs
 }
 
 # Waits for the application services of the CURRENT tag to be healthy.

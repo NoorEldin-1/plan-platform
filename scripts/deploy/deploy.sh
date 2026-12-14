@@ -47,7 +47,7 @@ if [ "$allow_contract" = true ]; then
 fi
 
 log "starting data services"
-ensure_data_services || die "data services did not become healthy"
+ensure_data_services recreate || die "data services did not become healthy"
 
 if [ -z "$previous" ]; then
   log "first deployment: nothing to back up yet"

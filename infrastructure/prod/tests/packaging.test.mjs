@@ -419,15 +419,11 @@ test('deploy and rollback both wait for healthy data services (S3 included)', ()
     read('scripts/deploy/lib.sh'),
     /ensure_data_services\(\) \{[\s\S]*?postgres valkey seaweedfs/,
   );
-  assert.match(read('scripts/deploy/deploy.sh'), /^ensure_data_services \|\| die /m);
-  assert.match(
-    read('scripts/deploy/lib.sh'),
-    /up -d --no-recreate --wait[^\n]*postgres valkey seaweedfs/,
-  );
+  assert.match(read('scripts/deploy/deploy.sh'), /^ensure_data_services recreate \|\| die /m);
   const rollback = read('scripts/deploy/rollback.sh');
   assert.match(
     rollback,
-    /^ensure_data_services \|\| log "WARNING/m,
+    /^ensure_data_services keep \|\| log "WARNING/m,
     'a data-services failure must not abort the rollback',
   );
   assert.ok(rollback.indexOf('ensure_data_services') < rollback.indexOf('start_apps "$TARGET"'));
@@ -459,7 +455,7 @@ test(
     assert.match(r.stdout, /ready n=3/);
     // Never reachable: dies after the bounded (wall-clock) wait, even though sleep is stubbed.
     r = run(
-      `t=1000; now_s() { echo $t; }; sleep() { t=$((t+$1)); }; fake() { echo '${conn}' >&2; return 255; }; wait_s3 fake objects plan`,
+      `t=1000; backup_now_s() { echo $t; }; sleep() { t=$((t+$1)); }; fake() { echo '${conn}' >&2; return 255; }; wait_s3 fake objects plan`,
       { BACKUP_S3_WAIT_SECONDS: '4' },
     );
     assert.notEqual(r.status, 0);
@@ -475,6 +471,35 @@ test(
       `c=$(mktemp); echo 0 >$c; fake() { n=$(($(cat $c)+1)); echo $n >$c; echo 'An error occurred (404) when calling the HeadBucket operation: Not Found' >&2; return 254; }; wait_s3 fake objects plan; echo n=$(cat $c)`,
     );
     assert.match(r.stdout, /n=1/);
+  },
+);
+
+test(
+  'ensure_data_services: deploy mode recreates drifted containers, rollback mode never does',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const lib = join(root, 'scripts/deploy/lib.sh');
+    const run = (arg) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `set -euo pipefail; . "$LIB"; compose() { echo "compose $*"; }; ensure_data_services ${arg}`,
+        ],
+        { encoding: 'utf8', env: { ...process.env, LIB: lib } },
+      );
+    let r = run('recreate');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^compose up -d --wait --wait-timeout \d+ postgres valkey seaweedfs$/m);
+    assert.doesNotMatch(r.stdout, /--no-recreate/);
+    r = run('keep');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(
+      r.stdout,
+      /^compose up -d --no-recreate --wait --wait-timeout \d+ postgres valkey seaweedfs$/m,
+    );
+    r = run('');
+    assert.notEqual(r.status, 0, 'a missing mode must be refused');
   },
 );
 
