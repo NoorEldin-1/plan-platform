@@ -159,7 +159,6 @@ export class GlobalSearchService {
           },
           select: {
             id: true,
-            title: true,
             user: { select: { displayName: true, email: true } },
           },
           orderBy: [{ user: { displayName: 'asc' } }, { id: 'asc' }],
@@ -171,7 +170,6 @@ export class GlobalSearchService {
       membershipId: m.id,
       displayName: m.user.displayName,
       email: m.user.email,
-      title: m.title ?? null,
     }));
   }
 

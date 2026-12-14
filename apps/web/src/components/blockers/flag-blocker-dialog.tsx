@@ -18,9 +18,6 @@ export interface BlockerTask {
   projectId: string;
 }
 
-/** Task states the state machine lets a person block (kept here so the list is short and the API still decides). */
-export const BLOCKABLE_STATUSES = new Set(['todo', 'in_progress', 'changes_requested']);
-
 const KNOWN_ERRORS = [
   'STALE_VERSION',
   'FORBIDDEN',

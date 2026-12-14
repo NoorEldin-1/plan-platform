@@ -27,7 +27,6 @@ export interface PersonHit {
   membershipId: string;
   displayName: string;
   email: string;
-  title: string | null;
 }
 
 export interface ArticleHit {

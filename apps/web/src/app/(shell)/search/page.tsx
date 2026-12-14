@@ -144,11 +144,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {g.people.map((m) => (
                   <li key={m.membershipId} className="kb-hit" data-testid="search-person">
                     <b dir="auto">{m.displayName}</b>{' '}
-                    {m.title ? (
-                      <span className="muted" dir="auto">
-                        {m.title}
-                      </span>
-                    ) : null}
                     <p className="muted" dir="ltr">
                       {m.email}
                     </p>
