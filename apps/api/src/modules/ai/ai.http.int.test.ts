@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   AiGateway,
   MockAiProvider,
@@ -1056,7 +1056,9 @@ describe('knowledge retrieval', () => {
                           "project_id", "department_id", "title", "content", "content_hash", "embedding", "model")
                        VALUES (${orgId}::uuid, ${c.type}, ${c.id ?? randomUUID()}::uuid, 0,
                                ${c.projectId ?? null}::uuid, ${c.departmentId ?? null}::uuid, ${c.title}, ${c.content},
-                               ${randomUUID()}, ${vectorLiteral(c.vec)}::vector, 'mock-embed')`,
+                               ${createHash('sha256')
+                                 .update(c.content + randomUUID())
+                                 .digest('hex')}, ${vectorLiteral(c.vec)}::vector, 'mock-embed')`,
     );
 
   it('50 restricted chunks that outrank the one readable chunk neither hide it nor show up in any way', async () => {
