@@ -91,15 +91,6 @@ export class OrganizationInvitationsController {
     return this.invitations.policy(actor, uuidParam(orgId));
   }
 
-  /** Whether this organization lets people invite guests and clients (the invite dialog hides those roles when not). */
-  @Get('policy')
-  policy(
-    @CurrentInviter() actor: InviterActor,
-    @Param('orgId') orgId: string,
-  ): Promise<{ allowGuestInvites: boolean }> {
-    return this.invitations.policy(actor, uuidParam(orgId));
-  }
-
   @Get()
   list(
     @CurrentInviter() actor: InviterActor,
