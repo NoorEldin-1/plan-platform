@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "useDefineForClassFields": false
+  },
+  "include": ["./**/*.ts", "../../apps/api/src/**/*.ts", "../../apps/worker/src/**/*.ts"],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "../../apps/worker/src/**/*.test.ts",
+    "../../apps/worker/src/testing/**"
+  ]
+}

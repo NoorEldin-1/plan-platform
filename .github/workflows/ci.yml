@@ -38,6 +38,7 @@ jobs:
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       code: ${{ steps.plan.outputs.code }}
+      infra: ${{ steps.plan.outputs.infra }}
       runs: ${{ steps.plan.outputs.runs }}
       integ_matrix: ${{ steps.plan.outputs.integ_matrix }}
       integ_count: ${{ steps.plan.outputs.integ_count }}
@@ -50,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
       # FAST mode only for a draft pull request; every other trigger (non-draft PR, ready_for_review, push to main,
-      # tags, manual dispatch) is FULL mode: all suites, 8 E2E shards, no narrowing. In full mode E2E and the build are
+      # tags, manual dispatch) is FULL mode: all suites, 12 E2E shards, no narrowing. In full mode E2E and the build are
       # skipped only when EVERY changed file is documentation. See scripts/ci-plan.mjs and docs/testing.md.
       - id: plan
         env:
@@ -361,7 +362,8 @@ jobs:
   recovery:
     name: Backup and recovery drill
     needs: [changes, build]
-    if: needs.changes.outputs.e2e_run == 'true'
+    # Only when the backup scripts, migrations or packaging change on a PR; always on main, tags and manual runs.
+    if: needs.changes.outputs.e2e_run == 'true' && needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -430,6 +432,7 @@ jobs:
           gitleaks dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
           gitleaks git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
       - name: Image scan (Trivy) of every image built from this repository, plus the lockfile
+        if: needs.changes.outputs.infra == 'true'
         run: |
           set -euo pipefail
           trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 "$@"; }
@@ -464,7 +467,8 @@ jobs:
   prod-like:
     name: Prod-like (images, prod compose, TLS, smoke, E2E subset, rollback)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Only when packaging-relevant files change on a PR (scripts/ci-plan.mjs isInfra); always on main, tags, dispatch.
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -512,6 +516,33 @@ jobs:
             test-results/prod-like/
             playwright-report/prod-like/
 
+  # Cross-tenant penetration suite (task 4.8b): every OpenAPI operation x {anonymous, other-org member, same-org
+  # without permission, other-org owner}, RLS direct-role probes on every tenant table, every Socket.IO type/event,
+  # every worker job replayed with a foreign organization, signed URLs, search and webhooks. Generated from
+  # docs/api/openapi.json, the Prisma schema and the realtime/job registries: an item without an expectation fails.
+  security:
+    name: Security (cross-tenant penetration suite)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          turbo-key: security
+      # Docker is preinstalled on ubuntu-latest: PostgreSQL, the S3 store and Valkey run as Testcontainers.
+      - name: Pull the PostgreSQL image (Testcontainers)
+        run: docker pull pgvector/pgvector:pg16
+      - run: pnpm test:security
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-results
+          path: tests/security/results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   gate:
     name: CI gate
     needs:
@@ -526,6 +557,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        security,
       ]
     if: always()
     runs-on: ubuntu-latest
@@ -539,6 +571,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           MODE: ${{ needs.changes.outputs.mode }}
           CODE: ${{ needs.changes.outputs.code }}
+          INFRA: ${{ needs.changes.outputs.infra }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
@@ -564,7 +597,8 @@ jobs:
           # succeeded on a code change and may be skipped only on a documentation-only change.
           bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select((.key=="static" or .key=="integration") and .value.result != "success") | .key')
           if [ "$CODE" = "true" ]; then
-            more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')
+            # prod-like and recovery may be skipped only when the PR touches no packaging file (INFRA=false).
+            more=$(echo "$NEEDS" | jq -r --arg infra "$INFRA" 'to_entries[] | select(.value.result != "success") | select(($infra == "true") or ((.key != "prod-like" and .key != "recovery") or .value.result != "skipped")) | .key')
           else
             more=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
           fi
@@ -587,6 +621,7 @@ jobs:
         recovery,
         security-audit,
         prod-like,
+        security,
       ]
     if: always() && needs.changes.outputs.mode == 'fast'
     runs-on: ubuntu-latest
