@@ -90,6 +90,8 @@ describe('schema/migration consistency', () => {
         'budget_lines',
         'budget_expenses',
         'saved_views',
+        'task_templates',
+        'task_template_occurrences',
         'social_accounts',
         'social_oauth_transactions',
         'social_publish_attempts',

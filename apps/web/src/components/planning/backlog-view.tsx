@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Badge, Button, Card, EmptyState, Icon, useToast } from '@plan/ui';
 import {
@@ -16,6 +17,8 @@ import { NewTaskButton } from '../tasks/new-task-modal';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
 import { Select } from '../controls';
+import { BulkBar, type BulkMember } from '../tasks/bulk-bar';
+import { useSelection } from '../tasks/use-selection';
 
 type Drop = { id: string; pos: 'before' | 'after' } | null;
 
@@ -28,14 +31,21 @@ export function BacklogView({
   backlog,
   sprints,
   canCreate = false,
+  members = [],
+  canBulk = false,
 }: {
   projectId: string;
   /** The caller holds `task.create` and the project is not archived. */
   canCreate?: boolean;
   backlog: Backlog;
   sprints: SprintDetail[];
+  /** People a bulk edit can assign. */
+  members?: BulkMember[];
+  /** The caller may change tasks in bulk and the project is not archived. */
+  canBulk?: boolean;
 }) {
   const { run, errorText, t } = usePlanningRun();
+  const tb = useTranslations('taskBulk');
   const toast = useToast();
   const f = useFormat();
   const [items, setItems] = useState<PlanningTask[]>(backlog.items);
@@ -43,6 +53,8 @@ export function BacklogView({
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const sel = useSelection(items.map((i) => i.id));
+  const chosen = items.filter((i) => sel.selected.has(i.id));
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const canPlan = backlog.canPlan && !backlog.readOnly;
@@ -183,6 +195,14 @@ export function BacklogView({
           </span>
         </div>
       ) : null}
+      {canBulk && chosen.length > 0 ? (
+        <BulkBar
+          projectId={projectId}
+          targets={chosen.map((i) => ({ id: i.id, version: i.version }))}
+          members={members}
+          onClear={sel.clear}
+        />
+      ) : null}
       <div className="grid g-main">
         <Card>
           {items.length ? (
@@ -202,6 +222,16 @@ export function BacklogView({
                   onDragOver={(e) => onDragOver(e, x.id)}
                   onDrop={(e) => onDrop(e, x.id)}
                 >
+                  {canBulk ? (
+                    <input
+                      type="checkbox"
+                      className="bulk-cb"
+                      aria-label={tb('selectTask', { code: x.code })}
+                      data-testid="select-row"
+                      checked={sel.selected.has(x.id)}
+                      onChange={(e) => sel.toggle(x.id, e.target.checked)}
+                    />
+                  ) : null}
                   {canPlan ? (
                     <button
                       type="button"

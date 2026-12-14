@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { hasPermission } from '../../lib/permissions';
+import { getSession } from '../../lib/session';
 
 export type PlanningTab =
   | 'overview'
@@ -10,7 +12,9 @@ export type PlanningTab =
   | 'sprints'
   | 'backlog'
   | 'risks'
-  | 'budget';
+  | 'budget'
+  | 'files'
+  | 'settings';
 
 /** The task views share their filters through the URL, so their links carry the current query. */
 const VIEW_TABS: readonly PlanningTab[] = ['board', 'list', 'calendar'];
@@ -28,7 +32,7 @@ export async function ProjectSubnav({
   /** Current filter query (no leading `?`), kept when moving between board, list and calendar. */
   query?: string;
 }) {
-  const t = await getTranslations('planning.nav');
+  const [t, session] = await Promise.all([getTranslations('planning.nav'), getSession()]);
   const tabs: PlanningTab[] = [
     'overview',
     'board',
@@ -40,6 +44,9 @@ export async function ProjectSubnav({
     'risks',
   ];
   if (showBudget) tabs.push('budget');
+  // Files follow the project's file permission; Settings are for the people who manage the project's work.
+  if (hasPermission(session.permissions, 'file.read')) tabs.push('files');
+  if (hasPermission(session.permissions, ['project.update', 'task.create'])) tabs.push('settings');
   const base = `/projects/${encodeURIComponent(projectId)}`;
   return (
     <nav className="subnav" aria-label={t('label')} data-testid="project-subnav">

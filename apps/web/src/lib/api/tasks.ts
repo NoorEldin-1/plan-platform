@@ -131,12 +131,41 @@ export interface TaskListQuery {
   tag?: string;
 }
 
+export interface BulkTaskBody {
+  items: { id: string; expectedVersion: number }[];
+  changes: {
+    status?: TaskStatus;
+    reason?: string;
+    priority?: TaskPriority;
+    assignees?: { mode: 'set' | 'add' | 'remove'; membershipIds: string[] };
+    startDate?: string | null;
+    dueDate?: string | null;
+    addTags?: string[];
+    removeTags?: string[];
+  };
+}
+
+export interface BulkTaskResult {
+  id: string;
+  ok: boolean;
+  version?: number;
+  applied: string[];
+  error?: { code: string; status: number; message: string };
+}
+
+export interface BulkTasksResponse {
+  succeeded: number;
+  failed: number;
+  results: BulkTaskResult[];
+}
+
 export interface TasksApi {
   getTask(id: string): Promise<TaskDetail>;
   listTasks(projectId: string, query?: TaskListQuery): Promise<Page<TaskSummary>>;
   createTask(projectId: string, body: CreateTaskBody): Promise<TaskDetail>;
   updateTask(id: string, body: UpdateTaskBody): Promise<TaskDetail>;
   deleteTask(id: string, expectedVersion: number): Promise<void>;
+  bulkUpdateTasks(projectId: string, body: BulkTaskBody): Promise<BulkTasksResponse>;
   addChecklistItem(taskId: string, text: string): Promise<ChecklistItem>;
   updateChecklistItem(
     taskId: string,
@@ -180,6 +209,7 @@ export function createHttpTasksApi(transport: OrgTransport): TasksApi {
     listTasks: (pid, q) => call('GET', `/projects/${id(pid)}/tasks${qs({ ...q })}`),
     createTask: (pid, body) => call('POST', `/projects/${id(pid)}/tasks`, body),
     updateTask: (tid, body) => call('PATCH', `/tasks/${id(tid)}`, body),
+    bulkUpdateTasks: (pid, body) => call('POST', `/projects/${id(pid)}/tasks/bulk`, body),
     deleteTask: async (tid, v) => {
       await call('DELETE', `/tasks/${id(tid)}?expectedVersion=${v}`);
     },

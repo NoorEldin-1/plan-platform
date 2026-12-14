@@ -41,6 +41,11 @@ export interface WorkerConfig {
   /** Pause between scans for due automation timers (schedule / one-shot workflows), and workflows per scan. */
   automationTimersIntervalMs: number;
   automationTimersBatchSize: number;
+  /** Recurring tasks: pause between scans, templates per scan, occurrences per template per scan, catch-up window. */
+  recurringTasksIntervalMs: number;
+  recurringTasksBatchSize: number;
+  recurringTasksMaxPerTemplate: number;
+  recurringTasksCatchUpMs: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -112,5 +117,15 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     supportAccessExpiryBatchSize: int(env, 'SUPPORT_ACCESS_EXPIRY_BATCH_SIZE', 100, 1, 500),
     automationTimersIntervalMs: int(env, 'AUTOMATION_TIMERS_INTERVAL_MS', 30_000, 1000, 3_600_000),
     automationTimersBatchSize: int(env, 'AUTOMATION_TIMERS_BATCH_SIZE', 100, 1, 500),
+    recurringTasksIntervalMs: int(env, 'RECURRING_TASKS_INTERVAL_MS', 30_000, 1000, 3_600_000),
+    recurringTasksBatchSize: int(env, 'RECURRING_TASKS_BATCH_SIZE', 100, 1, 500),
+    recurringTasksMaxPerTemplate: int(env, 'RECURRING_TASKS_MAX_PER_TEMPLATE', 10, 1, 100),
+    recurringTasksCatchUpMs: int(
+      env,
+      'RECURRING_TASKS_CATCH_UP_MS',
+      7 * 86_400_000,
+      60_000,
+      90 * 86_400_000,
+    ),
   };
 }

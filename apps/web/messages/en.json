@@ -899,7 +899,8 @@
         "budget": "Budget",
         "client": "Client reference",
         "template": "Created from",
-        "none": "Not set"
+        "none": "Not set",
+        "health": "Health"
       },
       "visibility": {
         "members": "Members only",
@@ -1858,7 +1859,9 @@
       "sprints": "Sprints",
       "backlog": "Backlog",
       "risks": "Risks",
-      "budget": "Budget"
+      "budget": "Budget",
+      "files": "Files",
+      "settings": "Settings"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -5135,6 +5138,172 @@
       "AI_PROPOSAL_PARTIALLY_APPLIED": "Only part of the proposal could be applied.",
       "FEATURE_DISABLED": "The AI assistant is turned off for your organization."
     }
+  },
+  "taskTemplates": {
+    "title": "Task templates",
+    "sub": "Reusable task blueprints. A template can also repeat: the worker then creates its task on schedule.",
+    "new": "New template",
+    "emptyTitle": "No task templates yet",
+    "emptyText": "Create one to start tasks from a ready blueprint or to repeat a task every day, week or month.",
+    "deleteTitle": "Delete the template {name}?",
+    "deleteText": "Tasks already created from it stay. A repeating template stops repeating.",
+    "delete": "Delete",
+    "deleted": "Template deleted",
+    "edit": "Edit",
+    "repeating": "Repeating",
+    "paused": "Paused",
+    "next": "next {date}",
+    "actionsFor": "Actions for {name}",
+    "summary": {
+      "daily": "{every, plural, one {Every day} other {Every # days}} at {time} ({zone})",
+      "weekly": "{every, plural, one {Every week} other {Every # weeks}} on {days} at {time} ({zone})",
+      "monthly": "{every, plural, one {Every month} other {Every # months}} on day {day} at {time} ({zone})"
+    },
+    "use": {
+      "label": "Start from a template",
+      "hint": "The template fills in the details; you can still change the title and the due date.",
+      "none": "No template"
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "form": {
+      "createTitle": "New task template",
+      "editTitle": "Edit task template",
+      "submit": "Save template",
+      "name": "Template name",
+      "taskTitle": "Task title",
+      "taskTitleHint": "The title of every task made from this template.",
+      "description": "Description",
+      "status": "Starts in",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "noAssignee": "Nobody",
+      "estimate": "Estimate (minutes)",
+      "estimateHint": "Optional.",
+      "dueOffset": "Due after (days)",
+      "dueOffsetHint": "Days after the task is created. Empty: no due date.",
+      "tags": "Labels",
+      "tagsHint": "Separate with commas.",
+      "checklist": "Checklist",
+      "checklistHint": "One item per line.",
+      "repeat": "Repeat this task",
+      "frequencyLabel": "How often",
+      "frequency": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "every": "Every",
+      "everyUnit": {
+        "daily": "days",
+        "weekly": "weeks",
+        "monthly": "months"
+      },
+      "time": "At",
+      "weekdays": "On",
+      "monthDay": "Day of the month",
+      "monthDayHint": "In shorter months the last day is used.",
+      "startsOn": "Starting",
+      "endsOn": "Ending",
+      "endsOnHint": "Optional. Empty: repeats until you stop it.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "The time above is in this zone.",
+      "active": "Repeating is on",
+      "saved": "Template {name} saved",
+      "nameTaken": "A template with that name already exists in this project.",
+      "stale": "This template was changed by someone else. Close the dialog and try again.",
+      "neverFires": "The repeat ends before it ever fires. Choose a later end date.",
+      "noPermission": "You do not have permission to manage templates here.",
+      "invalid": "Check the fields and try again.",
+      "failed": "Could not save the template. Try again."
+    }
+  },
+  "projectSettings": {
+    "title": "Project settings"
+  },
+  "taskBulk": {
+    "label": "Bulk actions",
+    "selected": "{count} selected",
+    "changeStatus": "Change status",
+    "setPriority": "Set priority",
+    "more": "Assignees, dates, labels",
+    "clear": "Clear selection",
+    "selectAll": "Select all tasks",
+    "selectGroup": "Select the tasks of {name}",
+    "selectTask": "Select {code}",
+    "updated": "Updated {count} tasks",
+    "updatedSome": "Updated {ok} tasks and skipped {skipped}: {why}",
+    "failed": "The tasks could not be updated. Try again.",
+    "why": {
+      "forbidden": "you may not change some of them",
+      "stale": "changed by someone else meanwhile",
+      "archived": "the project is archived",
+      "missing": "no longer found",
+      "rule": "that move is not allowed for them"
+    },
+    "edit": {
+      "title": "Edit {count} tasks",
+      "hint": "Only what you fill in is changed. The same rules apply as when editing a task by itself.",
+      "submit": "Apply to all",
+      "assignees": "Assignees",
+      "keep": "Leave as they are",
+      "modes": {
+        "add": "Add a person",
+        "remove": "Remove a person",
+        "set": "Replace with one person",
+        "clear": "Remove everyone"
+      },
+      "member": "Person",
+      "pickMember": "Choose a person",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "datesOrder": "The due date must be on or after the start date",
+      "addLabels": "Add labels",
+      "removeLabels": "Remove labels",
+      "labelsHint": "Separate labels with commas"
+    }
+  },
+  "projectHealth": {
+    "none": "Not rated",
+    "value": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "override": "Override",
+    "manual": "Manual override",
+    "replaced": "calculated “{calculated}” replaced by “{value}”",
+    "setTo": "set to “{value}”",
+    "reset": "Reset to calculated",
+    "resetTitle": "Reset the health to the calculated value?",
+    "resetText": "The manual override is removed. The reset is recorded in the audit log.",
+    "resetDone": "Health reset to the calculated value",
+    "saved": "Health set to {value} manually",
+    "stale": "The project changed meanwhile. Check the new state and try again.",
+    "failed": "The health could not be saved. Try again.",
+    "noPermission": "You may not change the health of this project.",
+    "archived": "The project is archived.",
+    "modalTitle": "Health override",
+    "modalHint": "Health is normally calculated from the schedule, risks and budget. A manual override replaces it until reset, and is recorded with your name, the time and your reason.",
+    "why": "Why it is calculated as {value}",
+    "reasons": {
+      "overdue_milestones": "A milestone is overdue",
+      "blocking_risks": "There is an open blocking risk",
+      "budget_threshold": "The budget alert threshold is reached"
+    },
+    "valueLabel": "Health value",
+    "calculated": "Calculated",
+    "calculatedNone": "Calculated (none while the project is not Active)",
+    "reason": "Reason",
+    "reasonHint": "Visible to everyone who can see this project.",
+    "save": "Save"
   },
   "studioCompetitors": {
     "title": "Competitors",
