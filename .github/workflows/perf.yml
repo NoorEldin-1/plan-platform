@@ -86,7 +86,7 @@ jobs:
         if: always() && steps.want.outputs.run == 'true'
         run: |
           if [ -f perf-results/summary.md ]; then cat perf-results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.want.outputs.run == 'true'
         with:
           name: perf-results-${{ matrix.variant }}
