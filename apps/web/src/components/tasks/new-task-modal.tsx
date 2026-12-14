@@ -2,11 +2,16 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { Button, Field, Input, Select, useToast } from '@plan/ui';
+import { useEffect, useState } from 'react';
+import { Button, Field, Input, useToast } from '@plan/ui';
+import {
+  createTaskFromTemplateAction,
+  listTaskTemplatesAction,
+} from '../../app/(shell)/projects/[id]/template-actions';
 import { createTaskAction } from '../../app/(shell)/tasks/actions';
+import type { TaskTemplate } from '../../lib/api/task-templates';
 import type { TaskPriority } from '../../lib/api/tasks';
-import { DatePicker } from '../controls';
+import { DatePicker, Select } from '../controls';
 import { FormModal } from '../organization/form-modal';
 
 type CreateStatus = 'backlog' | 'todo';
@@ -34,14 +39,44 @@ export function NewTaskModal({
   const [status, setStatus] = useState<CreateStatus>(defaultStatus);
   const [priority, setPriority] = useState<TaskPriority>('normal');
   const [dueDate, setDueDate] = useState('');
+  const tt = useTranslations('taskTemplates');
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
+  const [templateId, setTemplateId] = useState('');
+  const template = templates.find((x) => x.id === templateId);
+
+  useEffect(() => {
+    let live = true;
+    void listTaskTemplatesAction(projectId).then((res) => {
+      if (live && res.ok) setTemplates(res.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+
+  function pickTemplate(id: string) {
+    setTemplateId(id);
+    const tpl = templates.find((x) => x.id === id);
+    if (!tpl) return;
+    setTitle(tpl.blueprint.title);
+    setStatus(tpl.blueprint.status ?? 'backlog');
+    setPriority(tpl.blueprint.priority ?? 'normal');
+  }
 
   async function submit(): Promise<string | null> {
-    const res = await createTaskAction(projectId, {
-      title: title.trim(),
-      status,
-      priority,
-      ...(dueDate ? { dueDate } : {}),
-    });
+    // From a template: the template fixes status, priority, people, checklist and the rest; the title and the due
+    // date may be overridden. The API applies the ordinary task rules either way.
+    const res = template
+      ? await createTaskFromTemplateAction(template.id, {
+          title: title.trim(),
+          ...(dueDate ? { dueDate } : {}),
+        })
+      : await createTaskAction(projectId, {
+          title: title.trim(),
+          status,
+          priority,
+          ...(dueDate ? { dueDate } : {}),
+        });
     if (!res.ok) {
       return res.error.code === 'FORBIDDEN' || res.error.status === 403
         ? t('noPermission')
@@ -60,6 +95,17 @@ export function NewTaskModal({
       onClose={onClose}
       onSubmit={submit}
     >
+      {templates.length > 0 ? (
+        <Field label={tt('use.label')} hint={tt('use.hint')}>
+          <Select
+            value={templateId}
+            onChange={pickTemplate}
+            emptyOption={tt('use.none')}
+            testId="new-task-template"
+            options={templates.map((x) => ({ value: x.id, label: x.name }))}
+          />
+        </Field>
+      ) : null}
       <Field label={t('titleLabel')} required>
         <Input
           autoFocus
@@ -74,6 +120,7 @@ export function NewTaskModal({
       <Field label={t('status')}>
         <Select
           value={status}
+          disabled={Boolean(template)}
           onChange={(v) => setStatus(v as CreateStatus)}
           options={[
             { value: 'backlog', label: ts('backlog') },
@@ -84,6 +131,7 @@ export function NewTaskModal({
       <Field label={t('priority')}>
         <Select
           value={priority}
+          disabled={Boolean(template)}
           onChange={(v) => setPriority(v as TaskPriority)}
           options={PRIORITIES.map((p) => ({ value: p, label: tp(p) }))}
         />

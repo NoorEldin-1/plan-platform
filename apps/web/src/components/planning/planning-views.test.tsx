@@ -20,6 +20,11 @@ import type {
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock('../../app/(shell)/tasks/actions', () => ({ createTaskAction: vi.fn() }));
+vi.mock('../../app/(shell)/projects/[id]/template-actions', () => ({
+  listTaskTemplatesAction: vi.fn(async () => ({ ok: true, data: [] })),
+  createTaskFromTemplateAction: vi.fn(),
+}));
+
 vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
   moveTaskAction: vi.fn(async () => ({ ok: true, data: { item: { version: 9 } } })),
   setStoryPointsAction: vi.fn(async () => ({ ok: true, data: { storyPoints: 5, version: 3 } })),

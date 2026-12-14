@@ -1851,7 +1851,9 @@
       "sprints": "Sprints",
       "backlog": "Backlog",
       "risks": "Risks",
-      "budget": "Budget"
+      "budget": "Budget",
+      "files": "Files",
+      "settings": "Settings"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -4908,5 +4910,94 @@
       "setUp": "Set up a second factor",
       "hint": "You will return to the page you came from."
     }
+  },
+  "taskTemplates": {
+    "title": "Task templates",
+    "sub": "Reusable task blueprints. A template can also repeat: the worker then creates its task on schedule.",
+    "new": "New template",
+    "emptyTitle": "No task templates yet",
+    "emptyText": "Create one to start tasks from a ready blueprint or to repeat a task every day, week or month.",
+    "deleteTitle": "Delete the template {name}?",
+    "deleteText": "Tasks already created from it stay. A repeating template stops repeating.",
+    "delete": "Delete",
+    "deleted": "Template deleted",
+    "edit": "Edit",
+    "repeating": "Repeating",
+    "paused": "Paused",
+    "next": "next {date}",
+    "actionsFor": "Actions for {name}",
+    "summary": {
+      "daily": "{every, plural, one {Every day} other {Every # days}} at {time} ({zone})",
+      "weekly": "{every, plural, one {Every week} other {Every # weeks}} on {days} at {time} ({zone})",
+      "monthly": "{every, plural, one {Every month} other {Every # months}} on day {day} at {time} ({zone})"
+    },
+    "use": {
+      "label": "Start from a template",
+      "hint": "The template fills in the details; you can still change the title and the due date.",
+      "none": "No template"
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "form": {
+      "createTitle": "New task template",
+      "editTitle": "Edit task template",
+      "submit": "Save template",
+      "name": "Template name",
+      "taskTitle": "Task title",
+      "taskTitleHint": "The title of every task made from this template.",
+      "description": "Description",
+      "status": "Starts in",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "noAssignee": "Nobody",
+      "estimate": "Estimate (minutes)",
+      "estimateHint": "Optional.",
+      "dueOffset": "Due after (days)",
+      "dueOffsetHint": "Days after the task is created. Empty: no due date.",
+      "tags": "Labels",
+      "tagsHint": "Separate with commas.",
+      "checklist": "Checklist",
+      "checklistHint": "One item per line.",
+      "repeat": "Repeat this task",
+      "frequencyLabel": "How often",
+      "frequency": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "every": "Every",
+      "everyUnit": {
+        "daily": "days",
+        "weekly": "weeks",
+        "monthly": "months"
+      },
+      "time": "At",
+      "weekdays": "On",
+      "monthDay": "Day of the month",
+      "monthDayHint": "In shorter months the last day is used.",
+      "startsOn": "Starting",
+      "endsOn": "Ending",
+      "endsOnHint": "Optional. Empty: repeats until you stop it.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "The time above is in this zone.",
+      "active": "Repeating is on",
+      "saved": "Template {name} saved",
+      "nameTaken": "A template with that name already exists in this project.",
+      "stale": "This template was changed by someone else. Close the dialog and try again.",
+      "neverFires": "The repeat ends before it ever fires. Choose a later end date.",
+      "noPermission": "You do not have permission to manage templates here.",
+      "invalid": "Check the fields and try again.",
+      "failed": "Could not save the template. Try again."
+    }
+  },
+  "projectSettings": {
+    "title": "Project settings"
   }
 }
