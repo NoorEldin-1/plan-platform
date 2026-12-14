@@ -110,7 +110,7 @@ Audit: every request writes an `ai.request` audit row (provider, model, actor, p
 
 Activation (R4): set `AI_OPENAI_BASE_URL`, `AI_OPENAI_API_KEY` and `AI_OPENAI_CHAT_MODELS` (and `AI_OPENAI_EMBEDDING_MODEL` if the provider has a 768-d embedding model), restart the API, turn the `ai.external_providers` flag on for the tenant, allow external providers and list `openai-compatible` in its AI policy, then run the AI smoke check (one completion and one embedding through the gateway, then confirm the `ai.request` audit rows). Verified so far: request shapes and error mapping against the mock LLM only; nothing against a live provider.
 
-Postgres image: pgvector needs `pgvector/pgvector:pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise).
+Postgres image: pgvector needs `pgvector/pgvector:0.8.7-pg16` (dev compose, CI, Testcontainers). The extension is created by the superuser bootstrap. Upgrading an existing database: switch the image, run `CREATE EXTENSION vector;` as a superuser, then migrate (the migration stops with a clear message otherwise). The AI retrieval (task 4.4) uses iterative HNSW scans, which need pgvector 0.8 or later; the image is pinned to an exact tag. A database created on an older image keeps its old extension version after the image is switched: run `ALTER EXTENSION vector UPDATE;` as a superuser (the extension owner), then check `SELECT extversion FROM pg_extension WHERE extname = 'vector'`. Until then retrieval still works, using exact scans only.
 
 ## Workflow automation (task 4.1)
 
@@ -162,3 +162,54 @@ Production identity activation adds MFA for privileged actions:
 3. Live check: an owner without OTP is sent to `/mfa-required`, configures OTP, and the privileged action then succeeds.
 
 Also set `INTERNAL_PROXY_SECRET` (shared with the reverse proxy), review the `RATE_LIMIT_*` defaults, set `TRUSTED_PROXY_HOPS` and `VALKEY_URL` for the web app (production refuses to start without them), and assign `plan-owner`, `plan-admin` or `plan-finance` in Keycloak to the people who must use a second factor. Existing owner roles receive `support_access.manage` in migration 20261214000600.
+
+## AI features (task 4.4)
+
+The assistant (`/ai`, API `/api/v1/ai/assist/*` and `/api/v1/ai/proposals/*`) uses only the AI gateway above: no extra
+configuration. It is behind the `ai` feature flag and the `ai.use` permission.
+
+- **Typed tools, allowlist.** Each use-case offers the model exactly one tool (JSON schema generated from zod). Calls
+  to any other tool are rejected, audited (`ai.tool_rejected`) and never executed. Invalid output is `502 AI_OUTPUT_INVALID`.
+- **Proposals.** Planning, decomposition, risks and content drafts return a proposal (`ai_proposals`: exact payload +
+  SHA-256 hash + resource versions, 30 minute expiry). Applying is a separate call by the same person that must send the
+  reviewed payload and hash (`422 AI_PROPOSAL_TAMPERED`), within the expiry (`409 AI_PROPOSAL_EXPIRED`), with the
+  resources unchanged (`409 AI_PROPOSAL_STALE`); it executes through the task, risk and content services with the
+  caller's permissions, and `ai.use` is checked again at the target project (organization for content). Every item is
+  validated before anything is created (`422 AI_PROPOSAL_INVALID`); progress is saved after each created record, so a
+  partial or interrupted apply (`409 AI_PROPOSAL_PARTIALLY_APPLIED`, or `failed` after a crash) lists the records that
+  exist, and the screen shows them. Content is only ever created as a draft.
+- **User data is never an instruction.** Task titles, descriptions, notes and documents are quoted in `<data>` blocks
+  of the context turn; the instruction turn is the person's own prompt or a fixed sentence.
+- **Retention of proposals.** The model output stored on a proposal (`payload`) follows the tenant's AI retention days
+  (default 30, 0 = purge right away): once decided (applied, rejected, failed) or expired, the worker empties the
+  payload and keeps the row (ids, hash, status, result, audit). The purge runs at the worker's next retention tick
+  (`AI_RETENTION_INTERVAL_MS`, default hourly), so with retention 0 the output is gone within one interval.
+- **Retrieval.** The worker marks changed documents, tasks and projects in `ai_index_queue` (it never reads their text
+  or calls a model). The API embeds queued sources through the gateway when a knowledge question is asked (budget,
+  redaction and audit apply) and searches `embeddings` (pgvector, cosine). The caller's access is part of the vector
+  query itself: only organization-level knowledge, knowledge of departments where they hold `knowledge.read` and
+  `ai.use`, and tasks and projects they can read where they hold `ai.use` are candidates, so restricted sources can
+  neither outrank readable ones before the limit nor be detected (the answer carries no count of anything filtered).
+  Every hit is then re-checked with the owning module (task participants, draft documents) before it reaches the model
+  or the caller; if that drops hits, a larger round runs. Retrieved text is quoted as data.
+- **Embeddings are derived tenant data.** A chunk lives with its source: re-indexed when the source changes, removed
+  when it is deleted, and covered by the same row level security as the source (organization isolated, FORCE RLS).
+  Cross-tenant isolation of `ai_proposals`, `embeddings` and `ai_index_queue` is tested at the database level.
+- **Screen.** `/ai` is a conversation (reference design): capability chips with the project, task, brand or notes each
+  one needs, answers with sources, an audit line (correlation id, model, redacted fields), and proposal cards with a "review and apply" dialog that
+  shows the exact action, the permission it needs and its effects. `GET /api/v1/ai/proposals` returns the caller's own
+  pending proposals so they survive a reload. When the gateway answers unavailable, over budget or policy denied, the
+  page shows the unavailable state and links to the normal screens. The navigation entry shows for people with
+  `ai.use` while the `ai` flag is on; people who manage the policy also see its summary beside the chat (it is edited in
+  `/admin/settings`).
+- **Report questions** go through the report service only; the model chooses a registered report type, never SQL.
+- **Backfill.** Turning `ai` on for an organization queues every existing task, project and non-archived document
+  (worker `ai-index` handler on `tenant.feature_flags.updated`, through `plan_ai_enqueue_sources`, idempotent); the
+  4.4 migration did the same once for organizations that already had it on. Queued sources are embedded by the API a
+  batch at a time as knowledge questions are asked, so a large backlog becomes retrievable progressively.
+- **Search in a shared database.** Vector search uses pgvector iterative HNSW scans (`hnsw.iterative_scan`, pgvector
+  0.8 or later) and falls back to an exact scan of the organization's own rows when the index returns too few, so a
+  small organization next to a large one still gets its results.
+- **Project filter.** A knowledge question limited to a project searches that project and its tasks only; knowledge
+  documents are not tied to a project and are left out.
+- **Activation with a real provider:** configure the gateway (above); nothing else changes.

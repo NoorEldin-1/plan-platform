@@ -35,6 +35,7 @@ import { AutomationTimersJob } from './automation/index.js';
 import { createDbDeliveryLedger } from './delivery-ledger.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
 import { createSearchIndexHandler } from './search/index.js';
+import { createAiIndexHandler } from './ai/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
   CompetitorTracker,
@@ -174,7 +175,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         logger,
       }),
     )
-    .register(createApprovalRetractionHandler({ db, logger }));
+    .register(createApprovalRetractionHandler({ db, logger }))
+    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }));
   if (deps.search)
     registry.register(
       createSearchIndexHandler({

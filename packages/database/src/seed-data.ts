@@ -216,6 +216,14 @@ export const SEED = {
       org: 'b',
       role: 'owner',
     },
+    {
+      // Own login for the AI E2E (4.4): a role without ai.use in org B, which no other spec touches.
+      id: deterministicUuid('user:aiViewerB'),
+      email: 'aiviewerb@orgb.test',
+      displayName: 'AI Viewer B',
+      org: 'b',
+      role: 'publisher',
+    },
   ],
 } as const;
 

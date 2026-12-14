@@ -1757,6 +1757,52 @@ erDiagram
   }
 ```
 
+## AI features: proposals and retrieval (4.4)
+
+```mermaid
+erDiagram
+  ai_proposals {
+    uuid id PK
+    uuid organization_id
+    uuid actor_user_id
+    text capability
+    text action
+    text target_type
+    uuid target_id
+    jsonb payload
+    text payload_hash
+    jsonb resource_versions
+    text status
+    jsonb result "nullable"
+    uuid usage_id "nullable"
+    text correlation_id "nullable"
+    timestamptz expires_at
+    timestamptz created_at
+    timestamptz decided_at "nullable"
+    timestamptz payload_purged_at "nullable"
+  }
+  embeddings {
+    uuid id PK
+    uuid organization_id
+    text source_type
+    uuid source_id
+    int chunk_index
+    uuid project_id "nullable"
+    uuid department_id "nullable"
+    text title
+    text content
+    text content_hash
+    text model
+    timestamptz created_at
+  }
+  ai_index_queue {
+    uuid organization_id
+    text source_type
+    uuid source_id
+    timestamptz enqueued_at
+  }
+```
+
 ## Notes
 
 - `scope_type` of a grant is one of organization, workspace, department, project, resource.

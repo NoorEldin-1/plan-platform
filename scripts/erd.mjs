@@ -148,6 +148,7 @@ const SECTIONS = [
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
   ['Legal holds (fix wave 2)', ['LegalHold']],
+  ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],
 ];
 
 const SCALAR = {

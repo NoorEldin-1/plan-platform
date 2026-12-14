@@ -2608,6 +2608,69 @@ model AiUsage {
   @@map("ai_usage")
 }
 
+/// AI proposal (task 4.4): the exact action a model suggested (payload + SHA-256 hash), applied only by a separate,
+/// human-approved call that re-validates the hash, the caller's permissions and the resource versions. Expires.
+model AiProposal {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  actorUserId      String    @map("actor_user_id") @db.Uuid
+  capability       String
+  action           String
+  targetType       String    @map("target_type")
+  targetId         String    @map("target_id") @db.Uuid
+  payload          Json
+  payloadHash      String    @map("payload_hash")
+  resourceVersions Json      @map("resource_versions")
+  status           String    @default("pending")
+  result           Json?
+  usageId          String?   @map("usage_id") @db.Uuid
+  correlationId    String?   @map("correlation_id")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt        DateTime? @map("decided_at") @db.Timestamptz(3)
+  /// Set when the retention job emptied `payload` (model output) after the tenant's AI retention.
+  payloadPurgedAt  DateTime? @map("payload_purged_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, actorUserId, createdAt(sort: Desc)], map: "ai_proposals_actor_idx")
+  @@map("ai_proposals")
+}
+
+/// Retrieval chunk (task 4.4): pgvector embedding of a knowledge document, task or project, with visibility keys.
+/// Read and written with raw SQL (the vector column); every hit is re-checked against the caller's permissions.
+model Embedding {
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                     @map("organization_id") @db.Uuid
+  sourceType     String                     @map("source_type")
+  sourceId       String                     @map("source_id") @db.Uuid
+  chunkIndex     Int                        @map("chunk_index")
+  projectId      String?                    @map("project_id") @db.Uuid
+  departmentId   String?                    @map("department_id") @db.Uuid
+  title          String
+  content        String
+  contentHash    String                     @map("content_hash")
+  embedding      Unsupported("vector(768)")
+  model          String
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, sourceType, sourceId, chunkIndex], map: "embeddings_source_chunk_key")
+  @@map("embeddings")
+}
+
+/// Sources whose retrieval chunks are out of date (task 4.4). The worker marks them from outbox events; the API
+/// (re)embeds them through the AI gateway, so budgets and audit apply.
+model AiIndexQueue {
+  organizationId String   @map("organization_id") @db.Uuid
+  sourceType     String   @map("source_type")
+  sourceId       String   @map("source_id") @db.Uuid
+  enqueuedAt     DateTime @default(now()) @map("enqueued_at") @db.Timestamptz(3)
+
+  @@id([organizationId, sourceType, sourceId])
+  @@index([organizationId, enqueuedAt], map: "ai_index_queue_enqueued_idx")
+  @@map("ai_index_queue")
+}
+
 /// Organization-level settings added in Phase 4 (task 4.6a): one row per organization, created on first change.
 /// Existing organization columns (name, locale, time zone) stay on `organizations`.
 model TenantSettings {

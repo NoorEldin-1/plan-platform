@@ -272,6 +272,22 @@
       ]
     },
     {
+      "id": "1e86dbb2-03b0-5711-9cc4-6883c23c0e72",
+      "username": "aiViewerB@orgb.test",
+      "email": "aiViewerB@orgb.test",
+      "firstName": "AI Viewer",
+      "lastName": "B",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Passw0rd!",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "a2cd6665-eac3-54be-9ec0-5cfb12c4c0b5",
       "username": "studioReaderA@orga.test",
       "email": "studioReaderA@orga.test",

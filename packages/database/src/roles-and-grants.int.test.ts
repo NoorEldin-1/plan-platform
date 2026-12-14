@@ -50,7 +50,7 @@ afterAll(async () => {
 const code = (r: unknown): string | undefined => (isError(r) ? r.error.code : undefined);
 
 describe('pgvector', () => {
-  it('the vector extension is installed (pgvector/pgvector:pg16 image) and usable for 768-d vectors', async () => {
+  it('the vector extension is installed (pgvector/pgvector:0.8.7-pg16 image) and usable for 768-d vectors', async () => {
     const { rows } = await su.query(`SELECT extname FROM pg_extension WHERE extname = 'vector'`);
     expect(rows).toEqual([{ extname: 'vector' }]);
     const v = await su.query(
@@ -161,6 +161,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'inbox_scan',
           'competitors_scan',
           'ai_retention_scan',
+          'ai_index_queue_scan',
           'automation_intake',
           'automation_runs_scan',
           'automation_timers_scan',
@@ -223,17 +224,53 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     );
   });
 
+  it('AI features (4.4): proposals only change status; the worker only marks sources for re-indexing', async () => {
+    const { rows } = await su.query(
+      `SELECT c.table_name AS t, c.column_name AS col,
+              has_column_privilege('plan_app', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS app_u,
+              has_column_privilege('plan_worker', format('public.%I', c.table_name), c.column_name, 'UPDATE') AS worker_u
+         FROM information_schema.columns c
+        WHERE c.table_schema = 'public' AND c.table_name IN ('ai_proposals', 'embeddings', 'ai_index_queue')`,
+    );
+    const cols = (table: string, key: 'app_u' | 'worker_u') =>
+      rows
+        .filter((r) => r.t === table && r[key])
+        .map((r) => r.col as string)
+        .sort();
+    // Payload, hash and resource versions are immutable to the API: only the decision is written.
+    expect(cols('ai_proposals', 'app_u')).toEqual(['decided_at', 'result', 'status']);
+    // The retention job may only empty the payload (model output); it cannot read it back (no SELECT on it).
+    expect(cols('ai_proposals', 'worker_u')).toEqual(['payload', 'payload_purged_at']);
+    expect(cols('embeddings', 'app_u')).toEqual([]);
+    expect(cols('embeddings', 'worker_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'app_u')).toEqual([]);
+    expect(cols('ai_index_queue', 'worker_u')).toEqual(['enqueued_at']);
+  });
+
   it('ai_retention_scan: SELECT-only, plan_migrator-only, open only while the AI retention discovery function runs', async () => {
     const { rows } = await su.query(
       `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_retention_scan' ORDER BY tablename`,
     );
     expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
       ['ai_policies', 'SELECT', '{plan_migrator}'],
+      ['ai_proposals', 'SELECT', '{plan_migrator}'],
       ['ai_usage', 'SELECT', '{plan_migrator}'],
     ]);
     for (const r of rows) {
       expect(r.qual).toMatch(/current_setting\('app\.ai_retention'::text, true\) = 'on'::text/);
     }
+  });
+
+  it('ai_index_queue_scan: SELECT-only, plan_migrator-only, open only while the AI index discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_index_queue_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['ai_index_queue', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.ai_index_scan'::text, true\) = 'on'::text/,
+    );
   });
 
   it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
@@ -644,6 +681,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: 'SI--',
       automation_destinations: 'SIU-',
       support_access_grants: 'SIU-',
+      ai_proposals: 'SI--',
+      embeddings: 'SI-D',
+      ai_index_queue: 'S--D',
     });
     for (const r of rows) {
       expect(r.tr, `${r.t} TRUNCATE`).toBe(false);
@@ -781,6 +821,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       webhook_receipts: '----',
       automation_destinations: '----',
       support_access_grants: '----',
+      ai_proposals: '----',
+      embeddings: '----',
+      ai_index_queue: 'SI--',
     });
     // approvals: the worker only reads, adds escalation approvers, and updates a few columns (see below)
     for (const r of rows) {
@@ -896,6 +939,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_ai_enqueue_sources', app: false, worker: true, public_: false },
+      { proname: 'plan_ai_index_due', app: true, worker: false, public_: false },
       { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },
       { proname: 'plan_ai_usage_guard', app: false, worker: false, public_: false },
       { proname: 'plan_approval_decision_guard', app: false, worker: false, public_: false },
