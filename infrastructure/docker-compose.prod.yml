@@ -317,6 +317,8 @@ services:
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
     volumes:
       - ./keycloak/realm-prod.json:/opt/keycloak/data/import/realm-prod.json:ro
+      # PLAN login theme. Keycloak caches themes at start: restart it after a theme change.
+      - ./keycloak/themes/plan:/opt/keycloak/themes/plan:ro
     depends_on:
       postgres:
         condition: service_healthy

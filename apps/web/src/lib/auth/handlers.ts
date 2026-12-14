@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { OidcClientError } from '@plan/auth';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isLocale } from '../../i18n/config';
+import { COOKIES } from '../prefs';
 import { passesCsrf } from './csrf';
 import { safeReturnTo } from './return-to';
 import { requestJar, responseJar, type AuthRuntime } from './server';
@@ -47,11 +49,22 @@ export async function handleLogin(
   const loginHint = hint && hint.length <= 254 && !hasControlOrSpace(hint) ? hint : undefined;
   // MFA step-up (task 4.8a): `step=mfa` re-authenticates (the IdP asks for the registered second factor),
   // `step=mfa-setup` asks the IdP to register one first.
+  // `step=reset` / `step=register` open Keycloak's forgot-password and sign-up forms (linked from /login).
   const step = request.nextUrl.searchParams.get('step');
+  // The visitor's interface language, so the identity provider's pages open in it.
+  const cookieLocale = request.cookies.get(COOKIES.locale)?.value;
+  const uiLocales = isLocale(cookieLocale) ? cookieLocale : undefined;
   let auth;
   try {
+    if (step === 'reset') {
+      const resetUrl = await runtime.oidc.createResetCredentialsUrl(uiLocales ? { uiLocales } : {});
+      // The reset form needs no OIDC round trip: no flow cookie, and the visitor signs in again afterwards.
+      if (resetUrl) return noStore(NextResponse.redirect(resetUrl, 302));
+    }
     auth = await runtime.oidc.createAuthorizationRequest({
       ...(loginHint ? { loginHint } : {}),
+      ...(uiLocales ? { uiLocales } : {}),
+      ...(step === 'register' ? { flow: 'registration' as const } : {}),
       ...(step === 'mfa' ? { prompt: 'login' as const } : {}),
       ...(step === 'mfa-setup' ? { action: 'CONFIGURE_TOTP' as const } : {}),
     });

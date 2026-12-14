@@ -22,9 +22,14 @@ const STATE_FOR_ERROR: Record<LoginErrorParam, LoginState> = {
 /** The hand-over to Keycloak is cancellable for a moment so a mis-click does not strand the user. */
 const REDIRECT_DELAY_MS = 900;
 
+/** Opens a blank message to whoever administers access (the identity theme's "Contact an owner" does the same). */
+const CONTACT_HREF = 'mailto:?subject=PLAN%20account%20access';
+
 /**
  * Login (reference `/login`). Single sign-on is Keycloak: both the SSO button and the e-mail form hand over to
- * `/auth/login` (authorization code + PKCE); the e-mail only pre-fills the Keycloak form (`login_hint`).
+ * `/auth/login` (authorization code + PKCE); the e-mail only pre-fills the Keycloak form (`login_hint`), whose themed
+ * password screen (infrastructure/keycloak/themes/plan) is the second and last step. "Forgot password" and "Create an
+ * account" open Keycloak's own reset and registration forms through `/auth/login?step=reset|register`.
  */
 export function LoginView({ error }: { error?: LoginErrorParam }) {
   const t = useTranslations('login');
@@ -150,6 +155,12 @@ export function LoginView({ error }: { error?: LoginErrorParam }) {
                   <div>
                     <b>{t('suspendedTitle')}</b>
                     <div style={{ marginTop: 2 }}>{t('suspendedText')}</div>
+                    <div className="row wrap" style={{ marginTop: 8 }}>
+                      <a className="btn btn-sm" href={CONTACT_HREF}>
+                        <Icon name="mail" size={14} />
+                        {t('contactOwner')}
+                      </a>
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -200,16 +211,25 @@ export function LoginView({ error }: { error?: LoginErrorParam }) {
                 </Button>
               </form>
               <div className="row between wrap" style={{ marginTop: 14, fontSize: 'var(--fs-sm)' }}>
-                <a href="/forgot-password" style={{ textDecoration: 'underline' }}>
+                <a href="/auth/login?step=reset" style={{ textDecoration: 'underline' }}>
                   {t('forgot')}
                 </a>
                 <span>
                   {t('newTo')}{' '}
-                  <a href="/signup" style={{ fontWeight: 600, textDecoration: 'underline' }}>
+                  <a
+                    href="/auth/login?step=register"
+                    style={{ fontWeight: 600, textDecoration: 'underline' }}
+                  >
                     {t('createAccount')}
                   </a>
                 </span>
               </div>
+              <p className="hint" style={{ margin: '18px 0 0', textAlign: 'center' }}>
+                {t('trouble')}{' '}
+                <a href={CONTACT_HREF} style={{ textDecoration: 'underline' }}>
+                  {t('troubleLink')}
+                </a>
+              </p>
             </>
           )}
         </div>

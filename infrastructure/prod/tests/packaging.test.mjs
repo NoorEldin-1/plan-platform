@@ -394,13 +394,130 @@ test('backup service follows the 4.11 contract (profile backup, env, textfile co
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Keycloak login theme (PLAN design on every sign-in page).
+
+const THEME_DIR = 'infrastructure/keycloak/themes/plan/login';
+
+function themeFiles(dir = THEME_DIR) {
+  const out = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...themeFiles(rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+const parseProps = (text) =>
+  new Map(
+    text
+      .split('\n')
+      .filter((l) => l.trim() && !l.startsWith('#'))
+      .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1)]),
+  );
+
+test('login theme: wired into both realms and both compose files', () => {
+  for (const file of ['realm-plan.json', 'realm-prod.json']) {
+    const realm = JSON.parse(read(`infrastructure/keycloak/${file}`));
+    assert.equal(realm.loginTheme, 'plan', `${file}: loginTheme`);
+    assert.equal(realm.internationalizationEnabled, true, `${file}: i18n`);
+    assert.deepEqual(realm.supportedLocales, ['en', 'ar'], `${file}: locales`);
+    assert.equal(realm.defaultLocale, 'en');
+    assert.equal(realm.registrationAllowed, true, `${file}: sign-up form of the design`);
+    assert.equal(realm.registrationEmailAsUsername, true);
+    assert.equal(realm.resetPasswordAllowed, true, `${file}: forgot password`);
+  }
+  for (const file of [
+    'infrastructure/docker-compose.dev.yml',
+    'infrastructure/docker-compose.prod.yml',
+  ])
+    assert.match(
+      read(file),
+      /- \.\/keycloak\/themes\/plan:\/opt\/keycloak\/themes\/plan:ro/,
+      `${file}: theme mount`,
+    );
+});
+
+test('login theme: structure, pages and resources', () => {
+  const props = parseProps(read(`${THEME_DIR}/theme.properties`));
+  assert.equal(props.get('parent'), 'base');
+  assert.equal(props.get('locales'), 'en,ar');
+  const files = new Set(themeFiles());
+  for (const key of ['styles', 'scripts'])
+    for (const f of props.get(key).split(' '))
+      assert.ok(files.has(`${THEME_DIR}/resources/${f}`), `${key}: ${f} exists`);
+  // login, OTP, reset, update password, register, verify e-mail, error, info, expired link
+  for (const page of [
+    'template',
+    'login',
+    'login-otp',
+    'login-reset-password',
+    'login-update-password',
+    'register',
+    'login-verify-email',
+    'error',
+    'info',
+    'login-page-expired',
+  ])
+    assert.ok(files.has(`${THEME_DIR}/${page}.ftl`), `${page}.ftl`);
+  // The e2e suites and the web app rely on these ids of the Keycloak form.
+  const login = read(`${THEME_DIR}/login.ftl`);
+  for (const id of ['id="username"', 'id="password"', 'id="kc-login"'])
+    assert.ok(login.includes(id), `login.ftl keeps ${id}`);
+  assert.match(login, /type="submit"/);
+  // Self-hosted fonts: every @font-face file exists and nothing is fetched from a third party.
+  const css = read(`${THEME_DIR}/resources/css/plan.css`);
+  for (const m of css.matchAll(/url\("\.\.\/fonts\/([^"]+)"\)/g))
+    assert.ok(files.has(`${THEME_DIR}/resources/fonts/${m[1]}`), `font ${m[1]}`);
+  for (const f of files)
+    if (/\.(css|js|ftl)$/.test(f))
+      assert.doesNotMatch(read(f), /https?:\/\/(?!www\.w3\.org)/, `${f}: no external URL`);
+});
+
+test('login theme: every message key used exists in English and Arabic', () => {
+  const en = parseProps(read(`${THEME_DIR}/messages/messages_en.properties`));
+  const arText = read(`${THEME_DIR}/messages/messages_ar.properties`);
+  const ar = parseProps(arText);
+  assert.ok(
+    [...arText].every((c) => c.charCodeAt(0) < 128),
+    'Arabic file holds \\u escapes only',
+  );
+  const used = new Set();
+  for (const f of themeFiles().filter((x) => x.endsWith('.ftl'))) {
+    for (const m of read(f).matchAll(/msg\("(plan\.[A-Za-z0-9.${}?]+)"/g)) {
+      const key = m[1];
+      // dynamic keys: plan.art.${art}.tag${n?c} -> every art variant
+      if (key.includes('${')) {
+        for (const art of ['signin', 'signup', 'verify', 'forgot']) {
+          const probe = key.replace('${art}', art);
+          if (probe.includes('${n?c}')) {
+            const counts = { signin: 4, signup: 3, verify: 3, forgot: 3 };
+            const pts = { signin: 0, signup: 3, verify: 2, forgot: 2 };
+            const isTag = probe.includes('.tag');
+            const n = isTag ? counts[art] : pts[art];
+            for (let i = 1; i <= n; i++) used.add(probe.replace('${n?c}', String(i)));
+          } else used.add(probe);
+        }
+      } else used.add(key);
+    }
+  }
+  assert.ok(used.size > 40, 'the theme uses its own messages');
+  for (const key of used) {
+    assert.ok(en.has(key), `English: ${key}`);
+    assert.ok(ar.has(key), `Arabic: ${key}`);
+  }
+  assert.deepEqual([...en.keys()].sort(), [...ar.keys()].sort(), 'same keys in both languages');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Keycloak production realm.
 
 test('production realm: no demo users, strict redirect URIs, TLS required, required actions', () => {
   const realm = JSON.parse(read('infrastructure/keycloak/realm-prod.json'));
   assert.equal(realm.users, undefined, 'no users in the production realm');
   assert.equal(realm.sslRequired, 'all');
-  assert.equal(realm.registrationAllowed, false);
+  // Self-registration backs the design's /signup (Keycloak form); the e-mail must be verified before first use.
+  assert.equal(realm.registrationAllowed, true);
   assert.equal(realm.verifyEmail, true);
   assert.ok(realm.bruteForceProtected);
   const web = realm.clients.find((c) => c.clientId === 'plan-web');

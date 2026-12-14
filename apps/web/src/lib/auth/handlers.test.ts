@@ -40,6 +40,9 @@ function runtimeWith(
       nonce: 'nonce-1',
       codeVerifier: 'verifier-1'.padEnd(50, 'x'),
     })),
+    createResetCredentialsUrl: vi.fn(
+      async () => `${env.issuer}/login-actions/reset-credentials?client_id=plan-web`,
+    ),
     exchangeCode: vi.fn(async () => tokenSet()),
     refresh: vi.fn(),
     buildEndSessionUrl: vi.fn(
@@ -103,6 +106,45 @@ describe('GET /auth/login', () => {
       action: 'CONFIGURE_TOTP',
     });
     await handleLogin(req('/auth/login?step=other'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
+  });
+
+  it('step=register opens the identity provider sign-up form, keeping the flow cookie', async () => {
+    const res = await handleLogin(req('/auth/login?step=register'), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({
+      flow: 'registration',
+    });
+    expect(res.status).toBe(302);
+    expect(res.cookies.get('plan-oidc')).toBeDefined();
+  });
+
+  it('step=reset goes straight to the identity provider forgot-password form, with no flow cookie', async () => {
+    const res = await handleLogin(req('/auth/login?step=reset'), runtime);
+    expect(runtime.oidc.createResetCredentialsUrl).toHaveBeenLastCalledWith({});
+    expect(runtime.oidc.createAuthorizationRequest).not.toHaveBeenCalled();
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(
+      `${env.issuer}/login-actions/reset-credentials?client_id=plan-web`,
+    );
+    expect(res.cookies.get('plan-oidc')).toBeUndefined();
+  });
+
+  it('step=reset falls back to the normal sign-in when the provider has no reset form URL', async () => {
+    const r = runtimeWith({ createResetCredentialsUrl: vi.fn(async () => undefined) });
+    const res = await handleLogin(req('/auth/login?step=reset'), r);
+    expect(r.oidc.createAuthorizationRequest).toHaveBeenCalledTimes(1);
+    expect(res.headers.get('location')).toContain('/protocol/openid-connect/auth');
+  });
+
+  it('passes the visitor language (plan-locale cookie) to the identity provider, ignoring unknown values', async () => {
+    await handleLogin(req('/auth/login', { headers: { cookie: 'plan-locale=ar' } }), runtime);
+    expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({ uiLocales: 'ar' });
+    await handleLogin(
+      req('/auth/login?step=reset', { headers: { cookie: 'plan-locale=ar' } }),
+      runtime,
+    );
+    expect(runtime.oidc.createResetCredentialsUrl).toHaveBeenLastCalledWith({ uiLocales: 'ar' });
+    await handleLogin(req('/auth/login', { headers: { cookie: 'plan-locale=zz' } }), runtime);
     expect(runtime.oidc.createAuthorizationRequest).toHaveBeenLastCalledWith({});
   });
 

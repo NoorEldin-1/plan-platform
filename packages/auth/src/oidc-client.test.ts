@@ -84,6 +84,57 @@ describe('authorization request', () => {
   });
 });
 
+describe('authorization request (Keycloak endpoints and locale)', () => {
+  const kcClient = async () => {
+    const kc = await createMiniIssuer();
+    kc.setDiscovery({ authorization_endpoint: `${kc.issuer}/protocol/openid-connect/auth` });
+    return { kc, client: createOidcClient({ issuer: kc.issuer, ...base }) };
+  };
+
+  it('passes the interface language as ui_locales', async () => {
+    const req = await client.createAuthorizationRequest({ uiLocales: 'ar' });
+    expect(new URL(req.url).searchParams.get('ui_locales')).toBe('ar');
+    const plain = await client.createAuthorizationRequest();
+    expect(new URL(plain.url).searchParams.has('ui_locales')).toBe(false);
+  });
+
+  it('opens the registration form with the same OIDC parameters', async () => {
+    const { kc, client: c } = await kcClient();
+    try {
+      const req = await c.createAuthorizationRequest({ flow: 'registration', uiLocales: 'en' });
+      const url = new URL(req.url);
+      expect(url.pathname).toBe('/protocol/openid-connect/registrations');
+      expect(url.searchParams.get('response_type')).toBe('code');
+      expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(url.searchParams.get('state')).toBe(req.state);
+    } finally {
+      await kc.close();
+    }
+  });
+
+  it('leaves a provider that is not Keycloak-shaped on its normal endpoint', async () => {
+    const req = await client.createAuthorizationRequest({ flow: 'registration' });
+    expect(new URL(req.url).pathname).toBe('/authorize');
+  });
+
+  it('builds the forgot-password URL without a sign-in attempt', async () => {
+    const { kc, client: c } = await kcClient();
+    try {
+      const url = new URL((await c.createResetCredentialsUrl({ uiLocales: 'ar' }))!);
+      expect(url.pathname).toBe('/login-actions/reset-credentials');
+      expect([...url.searchParams.keys()].sort()).toEqual(['client_id', 'kc_locale']);
+      expect(url.searchParams.get('client_id')).toBe('plan-web');
+      expect(url.searchParams.get('kc_locale')).toBe('ar');
+    } finally {
+      await kc.close();
+    }
+  });
+
+  it('has no forgot-password URL when the provider is not Keycloak-shaped', async () => {
+    expect(await client.createResetCredentialsUrl()).toBeUndefined();
+  });
+});
+
 describe('exchangeCode', () => {
   it('posts the code with the PKCE verifier and client credentials, then validates the id token', async () => {
     idp.onToken(async () => ({ body: await tokenBody({ nonce: 'n-1' }) }));
