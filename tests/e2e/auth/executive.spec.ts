@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { expectNoSeriousA11yViolations, ready, seedPrefs } from '../shell/helpers';
 import { pickDate } from '../ui-controls';
 
@@ -273,6 +274,7 @@ test.describe('Executive dashboard with a real Keycloak session', () => {
     await pickDate(page.getByLabel('To', { exact: true }), '2020-01-31');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31/);
+    await ready(page);
     await expect(page.getByTestId('value-completed')).toHaveText('0');
     await expect(page.getByTestId('value-ontime')).toHaveText('n/a');
     await expect(page.getByTestId('metric-ontime')).toContainText('No completed milestones');

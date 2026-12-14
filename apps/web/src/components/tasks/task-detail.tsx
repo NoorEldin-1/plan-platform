@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Avatar, Badge, Button, Card, Icon, Input, Progress, Textarea, useToast } from '@plan/ui';
@@ -14,6 +13,7 @@ import {
 } from '../../app/(shell)/tasks/actions';
 import type { ActionResult } from '../../lib/api/org';
 import type { TaskDetail, TaskPerson, UpdateTaskBody } from '../../lib/api/tasks';
+import { TaskSyncProvider, useTaskSync } from './task-sync';
 import { useFormat } from '../../lib/use-format';
 import { PRIORITIES, PRIORITY_TONE, STATUS_TONE, formatMinutes } from './labels';
 import { DatePicker, Select } from '../controls';
@@ -24,23 +24,32 @@ interface Member {
 }
 
 /** The "Details" surface of a task (reference `/tasks/:id`): header, description, criteria, checklist, subtasks, properties. */
-export function TaskDetailView({
-  task,
-  members,
-  workflow,
-}: {
+export function TaskDetailView(props: DetailProps) {
+  return (
+    <TaskSyncProvider>
+      <TaskDetailInner {...props} />
+    </TaskSyncProvider>
+  );
+}
+
+interface DetailProps {
   task: TaskDetail;
   members: Member[];
   /** The state machine panel (task 2.3): status control, submissions, history. */
   workflow?: ReactNode;
-}) {
+}
+
+function TaskDetailInner({ task, members, workflow }: DetailProps) {
   const t = useTranslations('tasks');
-  const router = useRouter();
   const toast = useToast();
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const [stale, setStale] = useState<{ current: number; by: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  // The task re-renders from the server after a save; keep the form locked until the new version has arrived, so a
+  // second edit cannot be sent with the old expectedVersion (which would raise a false conflict).
+  const { refreshing, refresh } = useTaskSync();
+  const busy = saving || refreshing;
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? '');
@@ -61,7 +70,7 @@ export function TaskDetailView({
       const res = await action;
       if (res.ok) {
         if (success) toast(success, { tone: 'green', icon: 'check' });
-        router.refresh();
+        refresh();
         return true;
       }
       if (res.error.code === 'STALE_VERSION') {
@@ -73,7 +82,7 @@ export function TaskDetailView({
         });
       } else {
         toast(errorText(res.error.code), { tone: 'red', icon: 'alert' });
-        if (res.error.code === 'PROJECT_ARCHIVED') router.refresh();
+        if (res.error.code === 'PROJECT_ARCHIVED') refresh();
       }
       return false;
     } finally {
@@ -205,7 +214,7 @@ export function TaskDetailView({
             data-testid="stale-refresh"
             onClick={() => {
               setStale(null);
-              router.refresh();
+              refresh();
             }}
           >
             {t('stale.refresh')}

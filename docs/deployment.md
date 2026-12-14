@@ -34,7 +34,11 @@ Set `PLAN_PROXY_MODE=edge` in the deployment file. `scripts/deploy/lib.sh` then 
 OpenLiteSpeed setup (done by the operator; nothing here touches a server):
 1. Create one virtual host per name (`PLAN_DOMAIN`, `AUTH_DOMAIN`, `FILES_DOMAIN`), or one with all three as aliases, with the TLS certificate and "Force HTTPS" or a rewrite to https.
 2. Add an External App of type "Web Server": address `127.0.0.1:8090` (`EDGE_PORT`), keep-alive on, max connections around 100, and initial/retry timeouts of 60 s. Use 3600 s for the realtime websocket.
-3. Add a Context `/` of type "Proxy" to that External App on each virtual host. The proxy context already passes websocket upgrades for `/realtime/`. Do **not** add a "WebSocket Proxy" entry for `/realtime/`: it answers 404 to every plain request under that path, which breaks `/realtime/ticket` (a web route) and the socket's polling transport.
+3. Add a Context `/` of type "Proxy" to that External App on each virtual host, for ordinary HTTP.
+   Then, on the `PLAN_DOMAIN` virtual host only, add a **WebSocket Proxy** (Virtual Host > WebSocket Proxy): URI `/realtime/`, address `127.0.0.1:8090` (the same `EDGE_PORT`), timeout 3600 s. It carries only the socket. The audit measured the handshake failing behind OpenLiteSpeed with `Connection header value must be Upgrade`; OpenLiteSpeed handles websocket upgrades through a WebSocket Proxy entry, not through a plain proxy context. This was analysed from the repository and the measurement, not tested on the server, so verify it as below. `infrastructure/prod/edge/openlitespeed-vhost.conf.example` has the same setup as configuration text.
+   - The socket client uses the websocket transport only (`transports: ['websocket']` in `apps/web/src/lib/notifications/realtime.ts`), so no plain request is made under `/realtime/`.
+   - The page's socket ticket is fetched from **`/rt/ticket`**, outside that prefix, and the client uses only that path. `/realtime/ticket` still exists in the web app and nginx, but **behind the WebSocket Proxy entry OpenLiteSpeed answers 404 for it** (an old tab that still asks for it simply runs without live updates until it is reloaded). It works only where no WebSocket Proxy entry covers `/realtime/`.
+   - After saving, do a graceful restart and check from any machine: `curl -si -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' 'https://PLAN_DOMAIN/realtime/?EIO=4&transport=websocket'` and expect `HTTP/1.1 101 Switching Protocols`. In the browser the network panel shows the `/realtime/` request with status 101 and the console has no websocket error.
 4. Make OpenLiteSpeed pass the original `Host` header (default for proxy contexts) and append the visitor to `X-Forwarded-For` (default). Do not strip it.
 5. Add the header `Strict-Transport-Security: max-age=31536000; includeSubDomains` on the virtual hosts.
 6. Raise the request body limit on `FILES_DOMAIN` to at least `UPLOAD_PROXY_MAX_BODY`.
@@ -50,6 +54,18 @@ Migrations run while the previous release still serves, and an image rollback pu
 - Lint (`infrastructure/prod/migrate/migration-safety.mjs`, a packaging test over every shipped migration): `DROP TABLE/COLUMN/TYPE/VIEW/SCHEMA`, `RENAME`, `ALTER COLUMN ... TYPE` and `SET NOT NULL` on a table the migration did not create must carry `-- plan:contract` or `-- plan:expand-safe <reason>` (for a flagged statement that is in fact compatible).
 - Deploy gate: `check-migrations.mjs` refuses a pending contract migration unless the operator deploys with `PLAN_ALLOW_CONTRACT_MIGRATION=true`. Set it for that one deploy, after verifying the backup. The opt-in also **disables the automatic image rollback**, and the recovery path is then the pre-deploy backup.
 - Role passwords: `db-bootstrap` re-asserts role attributes and passwords on every deploy. A changed password applies before the app containers are recreated: running pools keep working, and new connections of the old containers fail until `up` recreates them moments later. Rotate as part of a deploy.
+
+## Performance indexes: lock timeout, retry, reversal
+Migration `20261214000900_performance_indexes` (task 4.9) adds four indexes and one stored generated column, `audit_logs.project_ref`. It starts with `SET lock_timeout = '5s'` and ends with `RESET lock_timeout`.
+- **What the timeout does.** Each statement waits at most 5 s for its table lock and then fails, instead of queueing behind a long transaction and blocking every write of the still-serving previous release. It bounds the wait, not the work: once a lock is held, the build or rewrite runs to the end. Adding the generated column rewrites `audit_logs` under an exclusive lock, so on a large table (check `SELECT count(*) FROM audit_logs` first) deploy in a quiet period. The index builds block writes to `tasks`, `task_assignees` and `publishing_jobs` while they run (the repository never uses `CONCURRENTLY`; it cannot run inside Prisma's multi-statement migration).
+- **If the timeout fires.** The deploy stops at the migration step with the running release untouched. The script runs as one multi-statement query, so nothing is half-applied, and every object is `IF NOT EXISTS` in any case. Prisma still records the migration as started, so `check-migrations.mjs` refuses the next deploy with "unfinished migration". Retry: mark it rolled back (`docker compose ... run --rm migrate npx prisma migrate resolve --rolled-back 20261214000900_performance_indexes`), pick a quieter moment, and run `deploy.sh` again.
+- **Manual reversal** (never automatic; the previous release works with or without these objects, so an image rollback needs none of it). Roll the images back first, because the new release reads `audit_logs.project_ref`. Then as `plan_migrator`:
+  ```sql
+  DROP INDEX IF EXISTS audit_logs_project_ref_idx, tasks_subtask_counts_idx, task_assignees_task_idx, publishing_jobs_org_updated_idx;
+  ALTER TABLE audit_logs DROP COLUMN IF EXISTS project_ref;
+  DELETE FROM _prisma_migrations WHERE migration_name = '20261214000900_performance_indexes';
+  ```
+  Reversing the migration while the new images still run breaks the activity feed.
 
 ## Release procedure
 `PLAN_ENV_FILE=/etc/plan/.env.production PLAN_APP_ENV_FILE=/etc/plan/app.env scripts/deploy/deploy.sh <tag>`:

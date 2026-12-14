@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready } from '../shell/helpers';
 
 /**
@@ -85,6 +86,7 @@ test.describe('Organization area with a real Keycloak session', () => {
   test('owner lists the real members of their organization only', async ({ page }) => {
     await signIn(page, 'ownerA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
     await expect(rowOf(page, 'Owner A')).toContainText('Owner');
     await expect(rowOf(page, 'Member A')).toContainText('Employee');
@@ -98,6 +100,7 @@ test.describe('Organization area with a real Keycloak session', () => {
     const revokes = auditCount('grant.revoke');
     await signIn(page, 'ownerA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await rowOf(page, 'Member A').getByRole('button', { name: 'Actions for Member A' }).click();
     await page.getByRole('menuitem', { name: 'Manage roles' }).click();
     const dialog = page.getByRole('dialog', { name: /Roles of Member A/ });
@@ -126,6 +129,7 @@ test.describe('Organization area with a real Keycloak session', () => {
     const before = auditCount('member.suspend');
     await signIn(page, 'ownerA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await rowOf(page, 'Member A').getByRole('button', { name: 'Actions for Member A' }).click();
     await page.getByRole('menuitem', { name: 'Suspend' }).click();
     const dialog = page.getByRole('dialog');
@@ -227,6 +231,7 @@ test.describe('Organization area with a real Keycloak session', () => {
   }) => {
     await signIn(page, 'memberA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await expect(page.getByRole('heading', { name: "You don't have access" }).last()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Transfer ownership' })).toHaveCount(0);
     await page.context().clearCookies();
@@ -237,6 +242,7 @@ test.describe('Organization area with a real Keycloak session', () => {
     );
     await signIn(page, 'memberA@orga.test');
     await page.goto('/organization/members');
+    await ready(page);
     await expect(rowOf(page, 'Owner A')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Transfer ownership' })).toBeDisabled();
     await expect(page.getByText('Only an owner can transfer ownership.').first()).toBeVisible();

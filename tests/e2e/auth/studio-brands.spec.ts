@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { ready, seedPrefs, expectNoSeriousA11yViolations } from '../shell/helpers';
 import { pickDate } from '../ui-controls';
 

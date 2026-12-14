@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test } from '../fixtures';
 import { membershipOf, psql, q } from '../journey-helpers';
 import { ready, seedPrefs, expectNoSeriousA11yViolations } from '../shell/helpers';
 import { pickDate } from '../ui-controls';
@@ -320,6 +321,7 @@ test('members and accounts of a brand: add, assign, archived rules, remove, unas
 
   // the accounts page now shows the brand of the account
   await page.goto('/studio/accounts');
+  await ready(page);
   await expect(
     page.getByTestId('account-card').filter({ hasText: 'Mock acct-default' }),
   ).toContainText(BRAND);

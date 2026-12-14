@@ -321,7 +321,14 @@ export type UpdateTaskInput = z.output<typeof updateTask>;
 export const deleteTaskQuery = z.object({ expectedVersion: z.coerce.number().int().min(1) });
 export type DeleteTaskQuery = z.output<typeof deleteTaskQuery>;
 
+/**
+ * The board, list and calendar views read a whole project. At the general maximum of 100 a 2 000-task project cost
+ * 20 sequential round trips on every navigation; at 500 it costs 4 and a normal project exactly one.
+ */
+export const TASK_LIST_MAX_LIMIT = 500;
+
 export const taskListQuery = listQuery.extend({
+  limit: z.coerce.number().int().min(1).max(TASK_LIST_MAX_LIMIT).default(25),
   status: z.enum(TASK_STATUSES).optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   assigneeMembershipId: uuid.optional(),
