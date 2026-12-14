@@ -19,7 +19,10 @@ import type {
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
-vi.mock('../../app/(shell)/tasks/actions', () => ({ createTaskAction: vi.fn() }));
+vi.mock('../../app/(shell)/tasks/actions', () => ({
+  createTaskAction: vi.fn(),
+  bulkUpdateTasksAction: vi.fn(),
+}));
 vi.mock('../../app/(shell)/projects/[id]/template-actions', () => ({
   listTaskTemplatesAction: vi.fn(async () => ({ ok: true, data: [] })),
   createTaskFromTemplateAction: vi.fn(),
@@ -45,7 +48,7 @@ vi.mock('../../app/(shell)/projects/[id]/planning-actions', () => ({
 }));
 
 import * as actions from '../../app/(shell)/projects/[id]/planning-actions';
-import { createTaskAction } from '../../app/(shell)/tasks/actions';
+import { bulkUpdateTasksAction, createTaskAction } from '../../app/(shell)/tasks/actions';
 import { BacklogView } from './backlog-view';
 import { BudgetView } from './budget-view';
 import { ChangeRequests } from './change-requests';
@@ -102,6 +105,39 @@ const backlog = (items: PlanningTask[], over: Partial<Backlog> = {}): Backlog =>
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('BacklogView bulk edit', () => {
+  it('selects backlog tasks and sends one bulk request with their versions', async () => {
+    const user = userEvent.setup();
+    vi.mocked(bulkUpdateTasksAction).mockResolvedValue({
+      ok: true,
+      data: { succeeded: 2, failed: 0, results: [] },
+    });
+    ui(
+      <BacklogView
+        projectId="p1"
+        backlog={backlog([task('a'), task('b')])}
+        sprints={[]}
+        canBulk
+        members={[{ membershipId: 'm1', displayName: 'Omar' }]}
+      />,
+    );
+    expect(screen.queryByTestId('bulk-bar')).toBeNull();
+    for (const box of screen.getAllByTestId('select-row')) await user.click(box);
+    expect(screen.getByTestId('bulk-bar')).toHaveTextContent('2 selected');
+    await user.click(screen.getByTestId('bulk-priority'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Urgent' }));
+    await waitFor(() => expect(bulkUpdateTasksAction).toHaveBeenCalled());
+    const body = vi.mocked(bulkUpdateTasksAction).mock.calls[0]![1];
+    expect(body.changes).toEqual({ priority: 'urgent' });
+    expect(body.items.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+
+  it('shows no checkboxes without the permission', () => {
+    ui(<BacklogView projectId="p1" backlog={backlog([task('a')])} sprints={[]} />);
+    expect(screen.queryAllByTestId('select-row')).toHaveLength(0);
+  });
+});
 
 describe('BacklogView task creation', () => {
   const items = [task('a')];

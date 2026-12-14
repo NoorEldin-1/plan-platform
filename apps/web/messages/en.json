@@ -4999,5 +4999,47 @@
   },
   "projectSettings": {
     "title": "Project settings"
+  },
+  "taskBulk": {
+    "label": "Bulk actions",
+    "selected": "{count} selected",
+    "changeStatus": "Change status",
+    "setPriority": "Set priority",
+    "more": "Assignees, dates, labels",
+    "clear": "Clear selection",
+    "selectAll": "Select all tasks",
+    "selectGroup": "Select the tasks of {name}",
+    "selectTask": "Select {code}",
+    "updated": "Updated {count} tasks",
+    "updatedSome": "Updated {ok} tasks and skipped {skipped}: {why}",
+    "failed": "The tasks could not be updated. Try again.",
+    "why": {
+      "forbidden": "you may not change some of them",
+      "stale": "changed by someone else meanwhile",
+      "archived": "the project is archived",
+      "missing": "no longer found",
+      "rule": "that move is not allowed for them"
+    },
+    "edit": {
+      "title": "Edit {count} tasks",
+      "hint": "Only what you fill in is changed. The same rules apply as when editing a task by itself.",
+      "submit": "Apply to all",
+      "assignees": "Assignees",
+      "keep": "Leave as they are",
+      "modes": {
+        "add": "Add a person",
+        "remove": "Remove a person",
+        "set": "Replace with one person",
+        "clear": "Remove everyone"
+      },
+      "member": "Person",
+      "pickMember": "Choose a person",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "datesOrder": "The due date must be on or after the start date",
+      "addLabels": "Add labels",
+      "removeLabels": "Remove labels",
+      "labelsHint": "Separate labels with commas"
+    }
   }
 }

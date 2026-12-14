@@ -7,5 +7,6 @@ export * from './tasks/index.js';
 export * from './dependencies/index.js';
 export * from './task-states/index.js';
 export * from './automation/index.js';
+export * from './tasks/bulk.js';
 export * from './tasks/recurrence.js';
 export * from './tasks/templates.js';

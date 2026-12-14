@@ -1,0 +1,36 @@
+@layer components {
+  .hm-bulk {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--surface-inv);
+    color: var(--on-inv);
+    padding: 10px 14px;
+    border-radius: var(--r-pill);
+    margin-bottom: 12px;
+    box-shadow: var(--sh-3);
+  }
+  .hm-bulk .btn {
+    background: transparent;
+    color: var(--on-inv);
+    border-color: color-mix(in srgb, var(--on-inv) 30%, transparent);
+  }
+  .hm-bulk .btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--on-inv) 14%, transparent);
+  }
+  .hm-bulk .btn-ghost {
+    border-color: transparent;
+  }
+  .bulk-check {
+    width: 36px;
+    padding-inline-end: 0;
+  }
+  .bulk-check input {
+    margin: 0;
+  }
+}
