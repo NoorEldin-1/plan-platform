@@ -12833,6 +12833,45 @@
         }
       }
     },
+    "/organizations/{orgId}/invitations/policy": {
+      "get": {
+        "operationId": "get_organizations_orgId_invitations_policy",
+        "summary": "policy",
+        "tags": [
+          "organizations"
+        ],
+        "x-source": "apps/api/src/modules/invitations/invitations.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/organizations/{orgId}/invitations": {
       "get": {
         "operationId": "get_organizations_orgId_invitations",

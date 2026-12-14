@@ -721,7 +721,8 @@
         "UNAUTHENTICATED": "Your session ended. Sign in again.",
         "UNAVAILABLE": "The service did not answer. Try again in a moment.",
         "generic": "The invitation could not be sent. Try again in a moment."
-      }
+      },
+      "guestsOff": "Guest and client roles are not offered: an administrator turned guest invitations off for this organization."
     }
   },
   "projects": {
@@ -4411,10 +4412,11 @@
       "supportEmail": "Support email",
       "supportEmailHint": "Shown to people who need help. Leave empty for none.",
       "emailInvalid": "Enter a valid email address.",
-      "digestHour": "Notification digest hour (0-23)",
+      "digestHour": "Daily summary hour (0-23)",
+      "digestHourHint": "Everyone with work due gets their daily summary at this hour on the organization's clock.",
       "hourInvalid": "Enter a whole number from 0 to 23.",
       "allowGuests": "Allow guest invitations",
-      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet.",
+      "allowGuestsHint": "When off, nobody can invite a guest or client; invitations already sent still work.",
       "save": "Save settings",
       "saved": "Settings saved"
     },

@@ -43,7 +43,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
   const result = await load(async () => {
     const api = await getOrgApi();
     const status = filters.status ? { status: filters.status as 'active' | 'suspended' } : {};
-    const [page, org, suspended, candidates, departments, roles] = await Promise.all([
+    const [page, org, suspended, candidates, departments, roles, policy] = await Promise.all([
       api.listMembers({
         limit: 25,
         ...(filters.q ? { q: filters.q } : {}),
@@ -56,8 +56,10 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
       api.listMembers({ status: 'active', limit: 100 }),
       api.listDepartments({ limit: 100 }),
       api.listRoles(),
+      // Without `member.invite` the policy is not readable, and the invite button is hidden anyway.
+      api.invitationPolicy(session.organization.id).catch(() => ({ allowGuestInvites: true })),
     ]);
-    return { page, org, suspended, candidates, departments, roles };
+    return { page, org, suspended, candidates, departments, roles, policy };
   });
 
   if (result.kind === 'noAccess') {
@@ -76,14 +78,20 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
       </>
     );
   }
-  const { page, org, suspended, candidates, departments, roles } = result.data;
+  const { page, org, suspended, candidates, departments, roles, policy } = result.data;
   const departmentTargets = departments.items.map((d) => ({ id: d.id, name: d.name }));
   return (
     <>
       <PageHead
         title={t('title')}
         sub={t('sub')}
-        actions={<InviteMemberButton roles={roles} departments={departmentTargets} />}
+        actions={
+          <InviteMemberButton
+            roles={roles}
+            departments={departmentTargets}
+            allowGuests={policy.allowGuestInvites}
+          />
+        }
       />
       <MembersView
         members={page.items}

@@ -1673,7 +1673,7 @@ erDiagram
   }
 ```
 
-## Daily reports (fix wave 2)
+## Daily reports and summaries (fix wave 2)
 
 ```mermaid
 erDiagram
@@ -1691,6 +1691,13 @@ erDiagram
     int version
     timestamptz created_at
     timestamptz updated_at
+  }
+  daily_summary_runs {
+    uuid id PK
+    uuid organization_id
+    date local_date
+    int recipients
+    timestamptz created_at
   }
 ```
 

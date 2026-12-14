@@ -2734,3 +2734,16 @@ model DailyReport {
   @@index([organizationId, reportDate(sort: Desc)], map: "daily_reports_org_day_idx")
   @@map("daily_reports")
 }
+
+/// One row per organization and local day: the claim that makes the daily summary run once (worker only).
+model DailySummaryRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  localDate      DateTime @map("local_date") @db.Date
+  recipients     Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, localDate], map: "daily_summary_runs_org_day_key")
+  @@map("daily_summary_runs")
+}

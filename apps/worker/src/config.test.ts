@@ -63,6 +63,23 @@ describe('loadWorkerConfig', () => {
     expect(() => loadWorkerConfig({ ...base, ...override })).toThrowError(message);
   });
 
+  it('reads the daily summary settings, with defaults', () => {
+    expect(loadWorkerConfig(base)).toMatchObject({
+      dailySummaryIntervalMs: 60_000,
+      dailySummaryBatchSize: 50,
+    });
+    expect(
+      loadWorkerConfig({
+        ...base,
+        DAILY_SUMMARY_INTERVAL_MS: '5000',
+        DAILY_SUMMARY_BATCH_SIZE: '7',
+      }),
+    ).toMatchObject({ dailySummaryIntervalMs: 5000, dailySummaryBatchSize: 7 });
+    expect(() => loadWorkerConfig({ ...base, DAILY_SUMMARY_BATCH_SIZE: '501' })).toThrowError(
+      /DAILY_SUMMARY_BATCH_SIZE/,
+    );
+  });
+
   it('falls back to WORKER_PORT for the health port', () => {
     expect(loadWorkerConfig({ ...base, WORKER_PORT: '4300' }).healthPort).toBe(4300);
   });

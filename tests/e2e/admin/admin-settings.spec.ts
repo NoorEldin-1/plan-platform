@@ -215,6 +215,9 @@ test('organization settings validate and save', async ({ browser }) => {
     await page.goto('/admin/settings');
     await ready(page);
     const card = page.getByTestId('org-settings');
+    // Both company settings are enforced now: the old "saved for later" disclaimer is gone.
+    await expect(card.getByLabel(/Daily summary hour/)).toBeVisible();
+    await expect(card.getByText(/Saved for later/)).toHaveCount(0);
     await card.getByLabel('Support email').fill('not-an-email');
     await card.getByRole('button', { name: 'Save settings' }).click();
     await expect(card.getByText('Enter a valid email address.')).toBeVisible();

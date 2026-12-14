@@ -29,6 +29,7 @@ import {
 import { createLogger, describeError, type Logger } from './logger.js';
 import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
+import { DailySummaryJob } from './jobs/daily-summary.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
@@ -56,6 +57,8 @@ export interface WorkerRuntime {
   readonly dispatcher: OutboxDispatcher;
   /** Fires due approval reminders and escalations. */
   readonly approvalTimers: ApprovalTimerJob;
+  /** Sends each person their daily summary at the organization's summary hour, on its clock. */
+  readonly dailySummary: DailySummaryJob;
   /** Runs due scheduled reports (re-checking every recipient's access). */
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
@@ -215,6 +218,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       batchSize: config.approvalTimersBatchSize,
     },
   });
+  const dailySummary = new DailySummaryJob({
+    db,
+    logger,
+    options: {
+      intervalMs: config.dailySummaryIntervalMs,
+      batchSize: config.dailySummaryBatchSize,
+    },
+  });
   const reportSchedules = new ReportSchedulesJob({
     db,
     store: deps.files?.store,
@@ -291,6 +302,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   if (deps.autoStart !== false) {
     dispatcher.start();
     approvalTimers.start();
+    dailySummary.start();
     reportSchedules.start();
     aiRetention.start();
     supportAccessExpiry.start();
@@ -336,6 +348,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   return {
     dispatcher,
     approvalTimers,
+    dailySummary,
     reportSchedules,
     aiRetention,
     supportAccessExpiry,
@@ -364,6 +377,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         };
         await step('dispatcher', () => dispatcher.stop());
         await step('approval-timers', () => approvalTimers.stop());
+        await step('daily-summary', () => dailySummary.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
         await step('support-access-expiry', () => supportAccessExpiry.stop());
