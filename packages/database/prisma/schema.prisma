@@ -1647,6 +1647,117 @@ model SocialMetricPull {
   @@map("social_metric_pulls")
 }
 
+/// Community inbox item (comment, message or mention) pulled from a provider; deduplicated by provider event id.
+model SocialInboxItem {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  socialAccountId       String    @map("social_account_id") @db.Uuid
+  provider              String
+  providerEventId       String    @map("provider_event_id")
+  kind                  String
+  author                String
+  body                  String
+  occurredAt            DateTime  @map("occurred_at") @db.Timestamptz(3)
+  status                String    @default("open")
+  assigneeMembershipId  String?   @map("assignee_membership_id") @db.Uuid
+  handledByMembershipId String?   @map("handled_by_membership_id") @db.Uuid
+  handledAt             DateTime? @map("handled_at") @db.Timestamptz(3)
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, socialAccountId, providerEventId], map: "social_inbox_items_event_key")
+  @@index([organizationId, socialAccountId, occurredAt(sort: Desc)], map: "social_inbox_items_account_idx")
+  @@map("social_inbox_items")
+}
+
+/// Per-account state of the inbox poll: periodic, rate-limit aware, records why an account was skipped.
+model SocialInboxPull {
+  organizationId      String   @map("organization_id") @db.Uuid
+  socialAccountId     String   @map("social_account_id") @db.Uuid
+  lastAttemptAt       DateTime @map("last_attempt_at") @db.Timestamptz(3)
+  nextPullAt          DateTime @map("next_pull_at") @db.Timestamptz(3)
+  lastStatus          String   @map("last_status")
+  lastErrorCode       String?  @map("last_error_code")
+  consecutiveFailures Int      @default(0) @map("consecutive_failures")
+  itemsStored         Int      @default(0) @map("items_stored")
+
+  @@id([organizationId, socialAccountId])
+  @@map("social_inbox_pulls")
+}
+
+/// A legal hold on one project or one user's data: while active, deletion of that data and the retention purge are
+/// refused. A release keeps the row.
+model LegalHold {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  /// project | user
+  scope                  String
+  projectId              String?   @map("project_id") @db.Uuid
+  userId                 String?   @map("user_id") @db.Uuid
+  reason                 String
+  /// active | released
+  status                 String    @default("active")
+  placedByMembershipId   String    @map("placed_by_membership_id") @db.Uuid
+  placedAt               DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  releasedByMembershipId String?   @map("released_by_membership_id") @db.Uuid
+  releasedAt             DateTime? @map("released_at") @db.Timestamptz(3)
+  releaseReason          String?   @map("release_reason")
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, placedAt(sort: Desc)], map: "legal_holds_org_placed_idx")
+  @@map("legal_holds")
+}
+
+/// A public account of another organization that a brand follows (competitor tracking). Read only through an official
+/// provider API with a connected account of the brand; the worker records the outcome of each check on the row.
+model CompetitorProfile {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  brandId               String    @map("brand_id") @db.Uuid
+  provider              String
+  handle                String
+  displayName           String    @map("display_name")
+  providerProfileId     String?   @map("provider_profile_id")
+  status                String    @default("active")
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  lastCheckedAt         DateTime? @map("last_checked_at") @db.Timestamptz(3)
+  nextCheckAt           DateTime  @default(now()) @map("next_check_at") @db.Timestamptz(3)
+  lastStatus            String    @default("pending") @map("last_status")
+  lastErrorCode         String?   @map("last_error_code")
+  consecutiveFailures   Int       @default(0) @map("consecutive_failures")
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, brandId, status], map: "competitor_profiles_brand_idx")
+  @@map("competitor_profiles")
+}
+
+/// One reading of a competitor's public figures (append-only).
+model CompetitorSnapshot {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  competitorId    String   @map("competitor_id") @db.Uuid
+  socialAccountId String   @map("social_account_id") @db.Uuid
+  collectedAt     DateTime @map("collected_at") @db.Timestamptz(3)
+  followers       BigInt?
+  mediaCount      BigInt?  @map("media_count")
+  avgLikes        Float?   @map("avg_likes")
+  avgComments     Float?   @map("avg_comments")
+  sampledPosts    Int      @default(0) @map("sampled_posts")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, competitorId, collectedAt], map: "competitor_snapshots_reading_key")
+  @@map("competitor_snapshots")
+}
+
 // Task 3.13 — goals / OKRs and the knowledge base. Composite foreign keys, checks, the generated `search_vector`
 // tsvector columns (objectives, knowledge_documents) and RLS live in the migration only.
 

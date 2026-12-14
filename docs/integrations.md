@@ -58,7 +58,32 @@ A 5xx after the create call is always `uncertain`, never retried blindly. When a
 
 In-memory (buffered) media is capped separately by `SOCIAL_<PROVIDER>_MAX_BUFFERED_BYTES` (default 100 MiB): images and Pinterest video.
 
-Known gaps, deliberately left for the live-check phase: LinkedIn organizations, Instagram carousels, inbox/messages for providers other than Facebook, Instagram and YouTube, webhooks (R9).
+Known gaps, deliberately left for the live-check phase: LinkedIn organization publishing, Instagram carousels, direct messages for every provider except where the table below says so, reply-from-PLAN (the inbox is read and triage only), webhooks (R9).
+
+### Analytics and community inbox per provider (fix wave 2, readiness only)
+
+Every provider adapter reads metrics and conversation events. All of it is written against the providers' public documentation and tested against the local test double only; every capability stays `not_verified` (never `verified`) until the owner runs the live check, and an unverified or unsupported capability is never called by the worker. What each adapter reads:
+
+- LinkedIn: organization share statistics (impressions, reach, clicks, likes, comments, shares) and comments on the page's recent posts. Needs the Community Management product and `SOCIAL_LINKEDIN_COMMUNITY_MANAGEMENT=true` (adds `r_organization_social` and `r_organization_admin` to the requested scopes). A plain member profile has no analytics API: the read is reported as unsupported, never as empty.
+- TikTok: video statistics from the Display API (`video.list`: views, likes, comments, shares). Comments come from the Business API (`business-api.tiktok.com`, override with `SOCIAL_TIKTOK_BUSINESS_API_URL`) and need an approved Business Account; a Creator connection is reported as unsupported.
+- Google Business Profile: local post insights (`localPosts:reportInsights`) and customer reviews as the inbox (kind comment; a review without text shows its star rating). Needs the approved Business Profile API project.
+- X: posts that mention the account (kind mention). Direct messages need `dm.read` and are not offered. Needs the paid API tier with read access.
+- Threads: replies to the account's recent threads (needs `threads_read_replies`).
+- Pinterest: comments on recent pins. Pinterest has not published a public comments endpoint for API v5; the adapter targets the partner shape (`GET /pins/{id}/comments`) and reports a 403 or 404 as unsupported. Confirm the access with Pinterest before activating; there is no messaging API.
+- Facebook, Instagram, YouTube: unchanged (metrics and comments).
+
+The worker polls the inbox every `INBOX_SCAN_INTERVAL_MS` (default 60 s) per due account, each account at most every `INBOX_PULL_INTERVAL_SECONDS` (default 300), reading up to `INBOX_MAX_PAGES` pages (default 5) and storing each provider event once. The inbox is behind the `studio.inbox` feature flag (default off, enable it in `/admin/settings`); an organization with it off is not polled. Activation: register each app, request the scopes above, connect an account, run the live check for that account type and flip the capability to `verified` in `packages/social-connectors/src/capabilities.ts`.
+
+### Competitor tracking (fix wave 2, readiness only)
+
+A brand can follow public accounts of other organizations (`/studio/competitors`, permission `social.manage_brand` to follow, `social.read` to view). The worker (`CompetitorTracker`) reads the public follower and media counts and the average likes and comments per post through a connected account of the same organization (the brand's own account first), and stores each reading as a snapshot, so the screen can show the change since the reading before. Nothing is ever sent to the followed account.
+
+- Instagram (business and creator accounts): Business Discovery (`business_discovery.username(...)` on the connected account's Instagram user). Works only for business or creator targets.
+- X: `GET /2/users/by/username/:handle` with `public_metrics`. Needs the API tier that allows user lookup.
+- YouTube: `channels.list?forHandle=`. A channel that hides its subscriber count is stored with no follower figure.
+- Not offered, with the reason shown in the screen: Facebook (Page Public Content Access needs Meta review; no API for profiles), LinkedIn, TikTok, Threads, Pinterest and Google Business (no public API to read another account).
+
+All three readers are tested against the local test double only and stay `not_verified` in `COMPETITOR_SUPPORT` (`packages/social-connectors/src/capabilities.ts`); the worker skips a competitor whose provider is not verified and the screen says so. Settings: `COMPETITORS_SCAN_INTERVAL_MS` (60 s), `COMPETITORS_CHECK_INTERVAL_SECONDS` (21600, one reading per competitor every six hours) and `COMPETITORS_BATCH_SIZE` (20). Activation: connect an account of the provider, run the live check for the reader, flip its entry to `verified`.
 
 ## Observability and alert routes (task 4.7, R7)
 

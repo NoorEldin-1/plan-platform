@@ -127,6 +127,12 @@ export const PERMISSION_DEFINITIONS = {
     'Grant, deny and revoke time-limited support access for platform operators',
     'org',
   ),
+
+  // Legal holds
+  'legal_hold.manage': def(
+    'Place and release legal holds that block deletion and retention purge of project or user data',
+    'org',
+  ),
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSION_DEFINITIONS;

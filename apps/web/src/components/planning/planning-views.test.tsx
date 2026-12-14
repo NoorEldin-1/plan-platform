@@ -44,6 +44,7 @@ import { createTaskAction } from '../../app/(shell)/tasks/actions';
 import { BacklogView } from './backlog-view';
 import { BudgetView } from './budget-view';
 import { ChangeRequests } from './change-requests';
+import { fakeInstances } from '../../test/echarts-fake';
 import { SprintsView } from './sprints-view';
 
 function ui(node: ReactNode, locale: 'en' | 'ar' = 'en') {
@@ -298,6 +299,23 @@ describe('SprintsView close flow', () => {
   it('cannot start another sprint while one is active', () => {
     ui(<SprintsView projectId="p1" sprints={[active, next]} canPlan today="2026-12-14" />);
     expect(screen.getByTestId('start-sprint')).toBeDisabled();
+  });
+});
+
+describe('SprintsView velocity', () => {
+  it('draws completed against planned points per sprint with ECharts and a data table', async () => {
+    const closed = sprint('c', {
+      status: 'closed',
+      points: { planned: 13, completed: 8 },
+    });
+    ui(<SprintsView projectId="p1" sprints={[closed]} canPlan={false} today="2026-12-14" />);
+    await waitFor(() => expect(fakeInstances).toHaveLength(1));
+    const option = fakeInstances[0]!.options[0] as { series: { name: string; data: number[] }[] };
+    expect(option.series.map((s) => [s.name, s.data])).toEqual([
+      ['Completed points', [8]],
+      ['Planned points', [13]],
+    ]);
+    expect(screen.getByRole('img', { name: /Velocity/ })).toBeInTheDocument();
   });
 });
 

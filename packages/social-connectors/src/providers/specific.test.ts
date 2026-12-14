@@ -7,6 +7,7 @@ import { ThreadsAdapter } from './threads.js';
 import { XAdapter, xWeightedLength } from './x.js';
 import { YouTubeAdapter, youtubeTitle } from './youtube.js';
 import { PinterestAdapter } from './pinterest.js';
+import { RealAdapter } from './common.js';
 import { SPECS } from './specs.js';
 import { loadRealAdapters, requireAdapter, ProviderNotConfiguredError } from './registry.js';
 
@@ -306,9 +307,21 @@ describe('metrics and inbox', () => {
       new XAdapter({ ...O, fetchImpl: net.fetch }).fetchMetrics('AT'),
     ).rejects.toMatchObject({ kind: 'revoked' });
   });
-  it('unsupported reads say so', async () => {
-    const a = SPECS.find((s) => s.id === 'linkedin')!.make(O);
-    await expect(a.fetchInbox('AT')).rejects.toMatchObject({ kind: 'unsupported' });
+  it('every real provider implements metrics and inbox reads (none falls back to the unsupported default)', () => {
+    for (const spec of SPECS) {
+      const a = spec.make(O);
+      expect(a.fetchMetrics, `${spec.id} metrics`).not.toBe(RealAdapter.prototype.fetchMetrics);
+      expect(a.fetchInbox, `${spec.id} inbox`).not.toBe(RealAdapter.prototype.fetchInbox);
+    }
+  });
+  it('the unsupported default says so', async () => {
+    const a = new XAdapter(O);
+    await expect(RealAdapter.prototype.fetchInbox.call(a, 'AT')).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    await expect(RealAdapter.prototype.fetchMetrics.call(a, 'AT')).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
   });
   it('reads YouTube comments', async () => {
     const net = new FakeNet([

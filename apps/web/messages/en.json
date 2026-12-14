@@ -55,7 +55,8 @@
       "components": "Design system",
       "audit": "Audit log",
       "executive": "Executive dashboard",
-      "workload": "Workload"
+      "workload": "Workload",
+      "legalHolds": "Legal holds"
     }
   },
   "shell": {
@@ -616,7 +617,8 @@
         "knowledge": "Knowledge",
         "client": "Client portal",
         "automation": "Automation",
-        "ai": "AI"
+        "ai": "AI",
+        "legal_hold": "Legal holds"
       }
     }
   },
@@ -1918,7 +1920,7 @@
       "emptyTitle": "No sprints yet",
       "emptyText": "Create a sprint to plan work in short, dated cycles.",
       "velocity": "Velocity",
-      "velocitySub": "Planned (grey) vs completed points",
+      "velocitySub": "Completed (blue) vs planned (grey) points",
       "velocityLabel": "Velocity: planned vs completed points per sprint",
       "velocityEmpty": "Velocity appears once a sprint has started.",
       "goalPlaceholder": "What should be true at the end?",
@@ -1930,7 +1932,10 @@
       },
       "errors": {
         "nameRequired": "Name is required."
-      }
+      },
+      "velocityPlanned": "Planned points",
+      "velocityCompleted": "Completed points",
+      "velocitySprint": "Sprint"
     },
     "backlog": {
       "title": "Backlog",
@@ -4075,7 +4080,12 @@
       },
       "shown": "Showing {from}-{to} of {total}",
       "prevPage": "Previous page",
-      "nextPage": "Next page"
+      "nextPage": "Next page",
+      "chartTitle": "Published and failed",
+      "chartSub": "Up to eight rows of the table below",
+      "chartLabel": "Bar chart of published and failed posts, {count} rows, one per {group}",
+      "shareLabel": "Donut chart of the share of published posts per {group}",
+      "other": "Other"
     },
     "inbox": {
       "title": "Inbox",
@@ -4094,7 +4104,45 @@
       "connected": "Connected",
       "empty": "No accounts connected",
       "emptyText": "Connect a social account to see its messages and comments here.",
-      "readiness": "Readiness"
+      "readiness": "Readiness",
+      "conversations": "Conversations",
+      "statusLabel": "Show",
+      "open": "Open",
+      "done": "Done",
+      "all": "All",
+      "accountFilter": "Filter by account",
+      "allAccounts": "All accounts",
+      "syncLabel": "Sync status per account",
+      "zero": "No conversations",
+      "zeroText": "Nothing matches this filter yet. New comments and messages appear here after the next sync.",
+      "list": "Conversations",
+      "more": "Showing {shown} of {total}",
+      "assign": "Assign to",
+      "unassigned": "Unassigned",
+      "assignedTo": "Assigned to {name}",
+      "someone": "a team member",
+      "markDone": "Mark done",
+      "reopen": "Reopen",
+      "replyElsewhere": "Replies are written in the provider's own app. Nothing is sent from here.",
+      "stale": "This conversation was changed by someone else. The list was refreshed.",
+      "updateFailed": "The change could not be saved.",
+      "featureOff": "Inbox sync is turned off for this organization. An administrator can enable it in settings. The readiness of each account is shown below.",
+      "kind": {
+        "comment": "Comment",
+        "message": "Message",
+        "mention": "Mention"
+      },
+      "sync": {
+        "ok": "Synced",
+        "pending": "Waiting for the first sync",
+        "featureOff": "Sync is off",
+        "notVerified": "Not verified with this provider yet, so nothing is pulled",
+        "reauthorize": "Needs reconnecting before it can sync",
+        "rateLimited": "The provider asked us to slow down; the next sync is delayed",
+        "notConfigured": "The provider is not configured in this deployment",
+        "disconnected": "Not connected",
+        "failed": "The last sync failed and will be retried"
+      }
     },
     "events": {
       "scheduled": "Scheduled",
@@ -4128,7 +4176,8 @@
       "calendar": "Calendar",
       "queue": "Queue",
       "analytics": "Analytics",
-      "inbox": "Inbox"
+      "inbox": "Inbox",
+      "competitors": "Competitors"
     },
     "pager": {
       "label": "Pages",
@@ -4410,7 +4459,7 @@
       "budgetHint": "Leave empty for unlimited.",
       "budgetInvalid": "Enter a whole number or leave empty.",
       "retention": "Keep prompts and outputs (days)",
-      "retentionHint": "0 never stores them. Audit metadata is always kept.",
+      "retentionHint": "0 never stores them. Audit metadata is always kept. Legal holds override this.",
       "retentionInvalid": "Enter a whole number from 0 to 3650.",
       "redaction": "Redaction",
       "redactEmails": "Redact email addresses",
@@ -5086,5 +5135,112 @@
       "AI_PROPOSAL_PARTIALLY_APPLIED": "Only part of the proposal could be applied.",
       "FEATURE_DISABLED": "The AI assistant is turned off for your organization."
     }
+  },
+  "studioCompetitors": {
+    "title": "Competitors",
+    "sub": "Follow public accounts of other organizations and compare their public figures with yours.",
+    "brandFilter": "Filter by brand",
+    "allBrands": "All brands",
+    "follow": "Follow a public account",
+    "brand": "Brand",
+    "provider": "Platform",
+    "handle": "Account handle",
+    "handleHint": "Letters, digits, dots, dashes and underscores. The @ is optional.",
+    "handleInvalid": "Enter a valid handle, for example brandname.",
+    "followAction": "Follow",
+    "followed": "Now following this account.",
+    "duplicate": "This brand already follows that account.",
+    "providerUnsupported": "This platform cannot be followed.",
+    "followFailed": "Could not follow the account. Try again.",
+    "stale": "Someone else changed this. The page was refreshed.",
+    "archiveFailed": "Could not stop following. Try again.",
+    "zero": "No competitors followed yet",
+    "zeroText": "Follow a public account to see its followers and activity here.",
+    "never": "Not checked yet",
+    "stop": "Stop following",
+    "engagement": "{likes} likes, {comments} comments per post",
+    "note": "Only public figures offered by the platform's official API are read, through an account connected to your organization. Nothing is ever sent to the followed account.",
+    "col": {
+      "account": "Account",
+      "brand": "Brand",
+      "followers": "Followers",
+      "change": "Change",
+      "posts": "Posts",
+      "engagement": "Average engagement",
+      "checked": "Last checked",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "reason": {
+      "no_public_api": "no public API",
+      "requires_platform_review": "needs platform review",
+      "business_accounts_only": "business accounts only"
+    },
+    "status": {
+      "ok": "Up to date",
+      "pending": "Waiting for first check",
+      "rate_limited": "Rate limited, retrying",
+      "transient": "Temporary error, retrying",
+      "not_found": "Account not found",
+      "no_account": "No connected account to read with",
+      "reauthorization_required": "Reconnect the account",
+      "notVerified": "Not enabled for this platform yet",
+      "notConfigured": "Platform not configured",
+      "failed": "Check failed"
+    },
+    "trend": "Trend",
+    "trendTitle": "Followers over time: {name}",
+    "trendNeedsMore": "The trend appears once the account has been read twice.",
+    "trendLabel": "Line chart of the followers of {name}, {count} readings",
+    "trendDate": "Reading"
+  },
+  "charts": {
+    "legend": "Chart legend",
+    "viewData": "View data as table",
+    "unavailable": "The chart could not be drawn. The data is in the table below."
+  },
+  "legalHolds": {
+    "title": "Legal holds",
+    "sub": "Freeze deletion and retention purge of a project's or a person's data while a legal matter is open.",
+    "explain": "While a hold is active, the held project or person cannot be deleted or removed, their comments, tasks and project items cannot be deleted, and stored AI prompts and outputs of a held person are not purged. Releasing a hold lifts all of this. Every placement and release is recorded in the audit log, and legal holds override the retention settings.",
+    "place": "Place a hold",
+    "scope": "What to hold",
+    "scopeProject": "Project",
+    "scopeUser": "Person",
+    "project": "Project",
+    "person": "Person",
+    "choose": "Choose",
+    "noOptions": "Nothing to choose",
+    "reason": "Reason",
+    "reasonHint": "Required. Shown to other administrators and kept in the audit log.",
+    "placeAction": "Place hold",
+    "subjectRequired": "Choose what to hold.",
+    "reasonRequired": "Enter the reason for the hold.",
+    "alreadyHeld": "This data is already under a legal hold.",
+    "subjectGone": "That project or person was not found.",
+    "placeFailed": "Could not place the hold. Try again.",
+    "placed": "Legal hold placed.",
+    "filter": "Filter holds",
+    "active": "Active",
+    "releasedFilter": "Released",
+    "all": "All",
+    "zero": "No legal holds",
+    "zeroText": "Nothing is under a legal hold.",
+    "col": {
+      "subject": "Held data",
+      "reason": "Reason",
+      "placed": "Placed",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "statusActive": "Active",
+    "statusReleased": "Released",
+    "release": "Release",
+    "releaseReason": "Reason for releasing",
+    "confirmRelease": "Release hold",
+    "cancel": "Cancel",
+    "released": "Legal hold released.",
+    "releaseFailed": "Could not release the hold. Try again.",
+    "stale": "Someone else changed this hold. The page was refreshed."
   }
 }

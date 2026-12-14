@@ -158,6 +158,8 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'report_schedule_runs_scan',
           'publishing_scan',
           'metrics_scan',
+          'inbox_scan',
+          'competitors_scan',
           'ai_retention_scan',
           'ai_index_queue_scan',
           'automation_intake',
@@ -310,9 +312,17 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
         'status',
       ].sort(),
     );
-    // The worker never reads prompts or outputs.
+    // The worker never reads prompts or outputs (it reads the actor only to skip users under a legal hold).
     expect(cols('worker_s')).toEqual(
-      ['content_purged_at', 'created_at', 'id', 'organization_id', 'outcome', 'status'].sort(),
+      [
+        'actor_user_id',
+        'content_purged_at',
+        'created_at',
+        'id',
+        'organization_id',
+        'outcome',
+        'status',
+      ].sort(),
     );
   });
 
@@ -336,6 +346,30 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       ['social_metric_pulls', 'SELECT', '{plan_migrator}'],
     ]);
     expect(rows[0].qual).toMatch(/current_setting\('app\.metrics_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('inbox_scan: SELECT-only, plan_migrator-only, open only while the inbox discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'inbox_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['social_accounts', 'SELECT', '{plan_migrator}'],
+      ['social_inbox_pulls', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows)
+      expect(r.qual).toMatch(/current_setting\('app\.inbox_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('competitors_scan: SELECT-only, plan_migrator-only, open only while the competitor discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'competitors_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['competitor_profiles', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(
+      /current_setting\('app\.competitors_scan'::text, true\) = 'on'::text/,
+    );
   });
 
   it('automation policies: plan_migrator-only, open only while their function runs (intake bound to the event org)', async () => {
@@ -593,6 +627,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_account_locks: 'SIUD',
       social_metrics: 'S---',
       social_metric_pulls: 'S---',
+      social_inbox_items: 'S---',
+      social_inbox_pulls: 'S---',
+      competitor_profiles: 'SI--',
+      legal_holds: 'SI--',
+      competitor_snapshots: 'S---',
       objectives: 'SIU-',
       key_results: 'SIU-',
       key_result_check_ins: 'SI--',
@@ -728,6 +767,11 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       social_account_locks: 'SIUD',
       social_metrics: 'SI--',
       social_metric_pulls: 'SIU-',
+      social_inbox_items: 'SI--',
+      social_inbox_pulls: 'SIU-',
+      competitor_profiles: 'S---',
+      legal_holds: 'S---',
+      competitor_snapshots: 'SI--',
       objectives: '----',
       key_results: '----',
       key_result_check_ins: '----',
@@ -910,6 +954,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_automation_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
+      { proname: 'plan_competitors_due', app: false, worker: true, public_: false },
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },
       { proname: 'plan_content_post_guard', app: false, worker: false, public_: false },
       { proname: 'plan_content_system_transition', app: false, worker: true, public_: false },
@@ -922,6 +967,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       },
       { proname: 'plan_ensure_leave_template', app: true, worker: false, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_inbox_due', app: false, worker: true, public_: false },
+      { proname: 'plan_legal_hold_guard', app: false, worker: false, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },

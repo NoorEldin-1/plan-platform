@@ -74,12 +74,21 @@ export class AiRetentionJob {
             select: { retentionDays: true },
           });
           const days = policy?.retentionDays ?? DEFAULT_RETENTION_DAYS;
+          // a legal hold on a user keeps that user's prompts and outputs until it is released
+          const held = await tx.legalHold.findMany({
+            where: { organizationId: orgId, status: 'active', scope: 'user' },
+            select: { userId: true },
+          });
+          const heldUsers = held.flatMap((h) => (h.userId ? [h.userId] : []));
           const purged = await tx.aiUsage.updateMany({
             where: {
               organizationId: orgId,
               outcome: 'success',
               contentPurgedAt: null,
               createdAt: { lt: new Date(now.getTime() - days * DAY_MS) },
+              ...(heldUsers.length
+                ? { OR: [{ actorUserId: null }, { actorUserId: { notIn: heldUsers } }] }
+                : {}),
             },
             data: { prompt: null, output: null, contentPurgedAt: now },
           });

@@ -978,6 +978,66 @@ erDiagram
     int consecutive_failures
     int readings_stored
   }
+  social_inbox_items {
+    uuid id PK
+    uuid organization_id
+    uuid social_account_id
+    text provider
+    text provider_event_id
+    text kind
+    text author
+    text body
+    timestamptz occurred_at
+    text status
+    uuid assignee_membership_id "nullable"
+    uuid handled_by_membership_id "nullable"
+    timestamptz handled_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  social_inbox_pulls {
+    uuid organization_id
+    uuid social_account_id
+    timestamptz last_attempt_at
+    timestamptz next_pull_at
+    text last_status
+    text last_error_code "nullable"
+    int consecutive_failures
+    int items_stored
+  }
+  competitor_profiles {
+    uuid id PK
+    uuid organization_id
+    uuid brand_id
+    text provider
+    text handle
+    text display_name
+    text provider_profile_id "nullable"
+    text status
+    uuid created_by_membership_id
+    timestamptz last_checked_at "nullable"
+    timestamptz next_check_at
+    text last_status
+    text last_error_code "nullable"
+    int consecutive_failures
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  competitor_snapshots {
+    uuid id PK
+    uuid organization_id
+    uuid competitor_id
+    uuid social_account_id
+    timestamptz collected_at
+    bigint followers "nullable"
+    bigint media_count "nullable"
+    float avg_likes "nullable"
+    float avg_comments "nullable"
+    int sampled_posts
+    timestamptz created_at
+  }
 ```
 
 ## Goals and knowledge base (3.13)
@@ -1668,6 +1728,29 @@ erDiagram
     timestamptz expires_at "nullable"
     uuid ended_by_user_id "nullable"
     timestamptz ended_at "nullable"
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+## Legal holds (fix wave 2)
+
+```mermaid
+erDiagram
+  legal_holds {
+    uuid id PK
+    uuid organization_id
+    text scope
+    uuid project_id "nullable"
+    uuid user_id "nullable"
+    text reason
+    text status
+    uuid placed_by_membership_id
+    timestamptz placed_at
+    uuid released_by_membership_id "nullable"
+    timestamptz released_at "nullable"
+    text release_reason "nullable"
     int version
     timestamptz created_at
     timestamptz updated_at

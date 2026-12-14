@@ -12,6 +12,7 @@ import type { SprintDetail, SprintStatus } from '../../lib/api/planning';
 import { useFormat } from '../../lib/use-format';
 import { STATUS_TONE } from '../tasks/labels';
 import type { TaskStatus } from '../../lib/api/tasks';
+import { Chart } from '../charts/chart';
 import { usePlanningRun } from './use-planning-run';
 import { DatePicker } from '../controls';
 
@@ -29,47 +30,27 @@ function Velocity({ sprints }: { sprints: SprintDetail[] }) {
     .slice(0, 8)
     .reverse();
   if (!shown.length) return <p className="hint">{t('sprints.velocityEmpty')}</p>;
-  const h = 120;
-  const w = 56;
-  const max = Math.max(1, ...shown.map((s) => s.points.planned));
+  const planned = t('sprints.velocityPlanned');
+  const completed = t('sprints.velocityCompleted');
   return (
-    <svg
-      viewBox={`0 0 ${shown.length * 64 + 8} ${h + 28}`}
-      className="pj-vel"
-      role="img"
-      aria-label={t('sprints.velocityLabel')}
-    >
-      {shown.map((s, i) => {
-        const x = 8 + i * 64;
-        const ph = (s.points.planned / max) * h;
-        const dh = (s.points.completed / max) * h;
-        return (
-          <g key={s.id}>
-            <rect x={x} y={h - ph} width={w / 2 - 2} height={ph} rx={4} fill="var(--line-2)" />
-            <rect
-              x={x + w / 2}
-              y={h - dh}
-              width={w / 2 - 2}
-              height={dh}
-              rx={4}
-              fill="var(--brand)"
-            />
-            <text
-              x={x + w / 2 - 1}
-              y={h + 14}
-              textAnchor="middle"
-              fontSize={10}
-              fill="var(--muted)"
-            >
-              {s.name.length > 8 ? `${s.name.slice(0, 7)}…` : s.name}
-            </text>
-            <text x={x + w / 2 - 1} y={h + 25} textAnchor="middle" fontSize={9} fill="var(--faint)">
-              {f.num(s.points.completed)}/{f.num(s.points.planned)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <Chart
+      testId="velocity-chart"
+      label={t('sprints.velocityLabel')}
+      height={200}
+      spec={{
+        kind: 'bar',
+        labels: shown.map((s) => s.name),
+        // planned points in a muted second series, completed points in the brand colour
+        series: [
+          { name: completed, values: shown.map((s) => s.points.completed) },
+          { name: planned, values: shown.map((s) => s.points.planned) },
+        ],
+      }}
+      table={{
+        head: [t('sprints.velocitySprint'), completed, planned],
+        rows: shown.map((s) => [s.name, f.num(s.points.completed), f.num(s.points.planned)]),
+      }}
+    />
   );
 }
 

@@ -38,6 +38,8 @@ import { createSearchIndexHandler } from './search/index.js';
 import { createAiIndexHandler } from './ai/index.js';
 import { createExportJobHandler, ReportSchedulesJob } from './reports/index.js';
 import {
+  CompetitorTracker,
+  InboxPuller,
   MetricsPuller,
   PublishingRunner,
   loadPublishingConfig,
@@ -68,6 +70,10 @@ export interface WorkerRuntime {
   readonly publishing: PublishingRunner | undefined;
   /** Pulls provider metrics for published posts; present with publishing. */
   readonly metrics: MetricsPuller | undefined;
+  /** Polls the community inbox of connected accounts; present with publishing. */
+  readonly inbox: InboxPuller | undefined;
+  /** Reads the public figures of followed competitors; present with publishing. */
+  readonly competitors: CompetitorTracker | undefined;
   readonly registry: HandlerRegistry;
   readonly checks: ReadinessCheck[];
   /** Refreshes the pull-style gauges (queue age, stalled publishing jobs); called on each metrics scrape. */
@@ -263,6 +269,12 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const metrics = deps.publishing
     ? new MetricsPuller({ db, logger, config: deps.publishing })
     : undefined;
+  const inbox = deps.publishing
+    ? new InboxPuller({ db, logger, config: deps.publishing })
+    : undefined;
+  const competitors = deps.publishing
+    ? new CompetitorTracker({ db, logger, config: deps.publishing })
+    : undefined;
   if (!publishing) {
     logger.warn(
       'social publishing is not configured (no SOCIAL_TOKEN_ENCRYPTION_KEYS): scheduled posts are not sent',
@@ -299,6 +311,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     automationTimers.start();
     publishing?.start();
     metrics?.start();
+    inbox?.start();
+    competitors?.start();
   }
   logger.info('worker started', {
     eventTypes: registry.eventTypes(),
@@ -344,6 +358,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     automationTimers,
     publishing,
     metrics,
+    inbox,
+    competitors,
     registry,
     checks,
     sampleMetrics: () =>
@@ -372,6 +388,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('automation-timers', () => automationTimers.stop());
         if (publishing) await step('publishing', () => publishing.stop());
         if (metrics) await step('metrics', () => metrics.stop());
+        if (inbox) await step('inbox', () => inbox.stop());
+        if (competitors) await step('competitors', () => competitors.stop());
         // Active jobs finish; if they do not within the timeout they are abandoned and re-delivered after their lease.
         try {
           await withTimeout(consumer.close(), config.shutdownTimeoutMs, 'consumer');

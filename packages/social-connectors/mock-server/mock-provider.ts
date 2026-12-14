@@ -81,6 +81,7 @@ export async function startMockProvider(
   let tokenDelayMs = 0;
   let refreshGrants = 0;
   let metricsRequests = 0;
+  const competitorReads: Record<string, number> = {};
   let creations: Record<string, number> = {};
   let requests: Record<string, number> = {};
 
@@ -362,6 +363,23 @@ export async function startMockProvider(
       return json(res, 200, { status: 'done', id: p.id, url: `https://mock.invalid/p/${p.id}` });
     }
 
+    if (method === 'GET' && path.startsWith('/v1/competitors/')) {
+      const handleName = decodeURIComponent(path.slice('/v1/competitors/'.length));
+      if (!handleName || handleName.startsWith('missing'))
+        return json(res, 404, { error: 'not_found' });
+      const seen = (competitorReads[handleName] = (competitorReads[handleName] ?? 0) + 1);
+      // deterministic figures that grow with every read, so a change over time can be observed
+      return json(res, 200, {
+        providerProfileId: `profile_${handleName}`,
+        displayName: `Competitor ${handleName}`,
+        followers: 1000 + handleName.length * 10 + seen * 5,
+        mediaCount: 40 + seen,
+        avgLikes: 25,
+        avgComments: 4,
+        sampledPosts: 10,
+      });
+    }
+
     if (method === 'GET' && (path === '/v1/metrics' || path === '/v1/inbox')) {
       if (path === '/v1/metrics') {
         metricsRequests += 1;
@@ -408,6 +426,7 @@ export async function startMockProvider(
     ttl = 3600;
     tokenDelayMs = 0;
     metricsRequests = 0;
+    for (const k of Object.keys(competitorReads)) delete competitorReads[k];
     refreshGrants = 0;
     creations = {};
     requests = {};

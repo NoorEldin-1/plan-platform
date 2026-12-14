@@ -102,6 +102,7 @@ describe('permission catalog', () => {
       'ai.manage_policy',
       'settings.manage',
       'support_access.manage',
+      'legal_hold.manage',
     ] as const) {
       expect(PERMISSION_DEFINITIONS[p].narrowestScope).toBe('org');
     }
@@ -190,6 +191,7 @@ describe('default roles', () => {
         'ai.manage_policy',
         'settings.manage',
         'support_access.manage',
+        'legal_hold.manage',
       ] as const) {
         expect(DEFAULT_ROLES[key].permissions).not.toContain(p);
       }
