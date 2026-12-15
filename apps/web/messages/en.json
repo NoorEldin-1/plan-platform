@@ -1828,7 +1828,7 @@
     "criteriaIncomplete": "Every criterion must be done before submitting",
     "files": "Files to submit",
     "loading": "Loading",
-    "noFiles": "Attach a clean file to the task first",
+    "noFiles": "Upload the file you are delivering below.",
     "action": {
       "plan": "Plan (to do)",
       "unplan": "Move back to backlog",
@@ -1875,7 +1875,8 @@
       "VALIDATION_FAILED": "Check the entered values",
       "TASK_SELF_REVIEW": "You cannot review work you did or submitted"
     },
-    "openSubtasks": "{count, plural, one {This task has # open subtask} other {This task has # open subtasks}}"
+    "openSubtasks": "{count, plural, one {This task has # open subtask} other {This task has # open subtasks}}",
+    "uploadDeliverable": "Upload the deliverable"
   },
   "planning": {
     "common": {
