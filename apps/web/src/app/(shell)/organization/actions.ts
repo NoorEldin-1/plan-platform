@@ -78,6 +78,13 @@ export async function deleteTeamAction(id: string): Promise<ActionResult<void>> 
   return run((api) => api.deleteTeam(id));
 }
 
+export async function updateMemberDepartmentAction(
+  id: string,
+  departmentId: string | null,
+  expectedUpdatedAt: string,
+): Promise<ActionResult<Member>> {
+  return run((api) => api.updateMember(id, { departmentId, expectedUpdatedAt }));
+}
 export async function suspendMemberAction(
   id: string,
   reason?: string,

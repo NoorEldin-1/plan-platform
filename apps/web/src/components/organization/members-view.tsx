@@ -10,7 +10,9 @@ import {
   Button,
   Card,
   EmptyState,
+  Field,
   Menu,
+  Modal,
   Segmented,
   useConfirm,
   type MenuEntry,
@@ -19,6 +21,7 @@ import {
   reactivateMemberAction,
   removeMemberAction,
   suspendMemberAction,
+  updateMemberDepartmentAction,
 } from '../../app/(shell)/organization/actions';
 import type { Member, Role } from '../../lib/api/org';
 import { usePermissions } from '../../lib/session-context';
@@ -62,6 +65,10 @@ export function MembersView({
   const { exec } = useOrgActions();
   const { can } = usePermissions();
   const [grantsFor, setGrantsFor] = useState<Member | null>(null);
+  const [deptFor, setDeptFor] = useState<Member | null>(null);
+  const [deptValue, setDeptValue] = useState('');
+  const [deptBusy, setDeptBusy] = useState(false);
+  const canManage = can('member.manage');
   const [search, setSearch] = useState(filters.q);
 
   const canSuspend = can('member.suspend');
@@ -123,6 +130,16 @@ export function MembersView({
         label: t('manageRoles'),
         icon: 'shield',
         onSelect: () => setGrantsFor(m),
+      });
+    if (canManage)
+      items.push({
+        id: 'department',
+        label: t('changeDepartment'),
+        icon: 'folder',
+        onSelect: () => {
+          setDeptValue(m.departmentId ?? '');
+          setDeptFor(m);
+        },
       });
     if (canSuspend && !self) {
       if (items.length) items.push({ type: 'separator', id: 'sep' });
@@ -314,6 +331,47 @@ export function MembersView({
       <div className="mt">
         <OwnershipCard candidates={candidates} roles={roles} currentUserId={currentUserId} />
       </div>
+
+      {deptFor ? (
+        <Modal
+          open
+          title={t('changeDepartmentTitle', { name: deptFor.displayName })}
+          onClose={() => setDeptFor(null)}
+          footer={
+            <>
+              <Button onClick={() => setDeptFor(null)}>{t('cancel')}</Button>
+              <Button
+                variant="dark"
+                disabled={deptBusy}
+                data-testid="member-department-save"
+                onClick={async () => {
+                  setDeptBusy(true);
+                  const res = await exec(
+                    updateMemberDepartmentAction(deptFor.id, deptValue || null, deptFor.updatedAt),
+                    t('departmentChanged', { name: deptFor.displayName }),
+                  );
+                  setDeptBusy(false);
+                  if (res.ok) setDeptFor(null);
+                }}
+              >
+                {t('save')}
+              </Button>
+            </>
+          }
+        >
+          <Field label={t('department')} hint={t('changeDepartmentHint')}>
+            <Select
+              value={deptValue}
+              onChange={setDeptValue}
+              testId="member-department-select"
+              options={[
+                { value: '', label: t('noDepartment') },
+                ...departments.map((d) => ({ value: d.id, label: d.name })),
+              ]}
+            />
+          </Field>
+        </Modal>
+      ) : null}
 
       {grantsFor ? (
         <GrantsDialog

@@ -440,6 +440,14 @@ export function createMockOrgApi(orgId: string, orgName = 'Acme'): OrgApi {
       const p = page(rows, q);
       return { items: p.items.map(toMember), nextCursor: p.nextCursor };
     },
+    async updateMember(id, input) {
+      const m = member(id);
+      if (input.departmentId && !st.departments.some((d) => d.id === input.departmentId))
+        err(422, 'REFERENCE_INVALID', 'The department does not exist');
+      m.departmentId = input.departmentId;
+      m.updatedAt = now();
+      return toMember(m);
+    },
     async suspendMember(id) {
       const m = member(id);
       if (m.id === st.actor) err(409, 'CANNOT_TARGET_SELF', 'You cannot suspend yourself');

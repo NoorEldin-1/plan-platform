@@ -70,6 +70,7 @@
     "toggleTheme": "Toggle theme",
     "notifications": "Notifications",
     "accountMenu": "Account menu",
+    "myAccount": "My account",
     "myTimesheet": "My timesheet",
     "signOut": "Sign out",
     "signOutTitle": "Sign out of PLAN?",
@@ -523,7 +524,15 @@
         "chooseRole": "Choose a role",
         "chooseTarget": "Choose a department",
         "close": "Done"
-      }
+      },
+      "changeDepartment": "Change department",
+      "changeDepartmentTitle": "Department of {name}",
+      "changeDepartmentHint": "The department this person belongs to. It drives the department filter and member counts; role scope is set separately in Manage roles.",
+      "departmentChanged": "{name}'s department was updated",
+      "department": "Department",
+      "noDepartment": "No department",
+      "cancel": "Cancel",
+      "save": "Save"
     },
     "departments": {
       "title": "Departments",

@@ -154,6 +154,10 @@ export interface OrgApi {
   deleteTeam(id: string): Promise<void>;
 
   listMembers(query?: MemberQuery): Promise<Page<Member>>;
+  updateMember(
+    id: string,
+    input: { departmentId: string | null; expectedUpdatedAt: string },
+  ): Promise<Member>;
   suspendMember(id: string, reason?: string): Promise<Member>;
   reactivateMember(id: string): Promise<Member>;
   removeMember(id: string, reason?: string): Promise<void>;
@@ -239,6 +243,7 @@ export function createHttpOrgApi(transport: OrgTransport): OrgApi {
     deleteTeam: (tid) => call('DELETE', `/teams/${id(tid)}`),
 
     listMembers: (q) => call('GET', `/members${qs({ ...q })}`),
+    updateMember: (mid, input) => call('PATCH', `/members/${id(mid)}`, input),
     suspendMember: (mid, reason) =>
       call('POST', `/members/${id(mid)}/suspend`, reason ? { reason } : {}),
     reactivateMember: (mid) => call('POST', `/members/${id(mid)}/reactivate`, {}),

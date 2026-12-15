@@ -68,6 +68,12 @@ export function Topbar() {
 
   const userItems: MenuEntry[] = [
     {
+      id: 'account',
+      label: t('myAccount'),
+      icon: 'user',
+      onSelect: () => push('/account'),
+    },
+    {
       id: 'tasks',
       label: tn('items.mywork'),
       icon: 'checkSquare',
