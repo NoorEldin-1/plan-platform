@@ -188,6 +188,7 @@ export const ROUTES: readonly RouteSpec[] = [
     shell(need(['project.manage_budget', 'report.read'])),
     inProject('/projects/[id]/budget'),
   ),
+  route('/projects/[id]/files', shell(need('file.read')), inProject('/projects/[id]/files')),
   route(
     '/projects/[id]/client-access',
     shell(need('client.manage_access')),

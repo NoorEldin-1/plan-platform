@@ -280,7 +280,11 @@ export function ProjectOverview({
               </ul>
             )}
             {teamCandidates && p.capabilities.manageMembers && !p.readOnly ? (
-              <ProjectTeamManager projectId={p.id} members={p.members} candidates={teamCandidates} />
+              <ProjectTeamManager
+                projectId={p.id}
+                members={p.members}
+                candidates={teamCandidates}
+              />
             ) : null}
           </Card>
         </div>

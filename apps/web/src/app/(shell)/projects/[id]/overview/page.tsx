@@ -30,16 +30,19 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
   const result = await load(async () => {
     const detail = await (await getProjectsApi()).getProject(id);
     // The department name is shown on the page; editors also pick from the whole list.
-    const departments = detail.departmentId || detail.capabilities.update
-      ? await (await getOrgApi()).listDepartments({ limit: 100 }).catch(() => ({ items: [] }))
-      : { items: [] };
+    const departments =
+      detail.departmentId || detail.capabilities.update
+        ? await (await getOrgApi()).listDepartments({ limit: 100 }).catch(() => ({ items: [] }))
+        : { items: [] };
     // Health is a nicety of the overview: when it cannot be read the rest of the page still shows.
     const health = await getProjectHealthApi()
       .then((api) => api.getHealth(id))
       .catch(() => null);
     // The team editor needs the organization's people; only offered to those who may manage the team.
     const teamCandidates = detail.capabilities.manageMembers
-      ? await (await getOrgApi())
+      ? await (
+          await getOrgApi()
+        )
           .listMembers({ status: 'active', limit: 100 })
           .then((r) =>
             r.items.map((m) => ({ id: m.id, displayName: m.displayName, email: m.email })),

@@ -437,7 +437,8 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
         err(409, 'STALE_VERSION', 'Changed by someone else; reload and retry');
       const startDate = input.startDate ?? r.p.startDate;
       const targetDate = input.targetDate ?? r.p.targetDate;
-      if (targetDate < startDate) err(422, 'VALIDATION_FAILED', 'The target date is before the start');
+      if (targetDate < startDate)
+        err(422, 'VALIDATION_FAILED', 'The target date is before the start');
       if (input.title !== undefined) r.p.title = input.title;
       if (input.departmentId !== undefined) r.p.departmentId = input.departmentId;
       if (input.objective !== undefined) r.p.objective = input.objective;
@@ -461,7 +462,8 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
       const r = find(pid);
       writable(r);
-      if (mid === r.p.ownerMembershipId) err(422, 'PROJECT_OWNER_LOCKED', 'The owner stays on the team');
+      if (mid === r.p.ownerMembershipId)
+        err(422, 'PROJECT_OWNER_LOCKED', 'The owner stays on the team');
       const before = r.members.length;
       r.members = r.members.filter((m) => m.membershipId !== mid);
       if (r.members.length === before) err(404, 'NOT_FOUND', 'Project member not found');

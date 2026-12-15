@@ -19,16 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The project's Files tab: every deliverable with its immutable file versions and the upload area. */
 export default async function ProjectFilesPage({ params }: { params: Promise<{ id: string }> }) {
-  const [t, session, { id }] = await Promise.all([
-    getTranslations('files'),
-    getSession(),
-    params,
-  ]);
-  if (
-    !hasPermission(session.permissions, 'project.read') ||
-    !hasPermission(session.permissions, 'file.read')
-  )
-    return <NoAccess />;
+  const [t, session, { id }] = await Promise.all([getTranslations('files'), getSession(), params]);
+  // Same rule as the tab in the project sub-navigation; the API still decides which project the caller may open.
+  if (!hasPermission(session.permissions, 'file.read')) return <NoAccess />;
 
   const result = await load(async () => (await getProjectsApi()).getProject(id));
   if (result.kind === 'noAccess') return <NoAccess />;
@@ -43,7 +36,11 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
       {project.deliverables.length === 0 ? (
-        <EmptyState icon="folder" title={t('projectEmptyTitle')} description={t('projectEmptyText')} />
+        <EmptyState
+          icon="folder"
+          title={t('projectEmptyTitle')}
+          description={t('projectEmptyText')}
+        />
       ) : (
         <ProjectFiles
           deliverables={project.deliverables.map((d) => ({ id: d.id, name: d.name }))}
