@@ -8,6 +8,11 @@ import en from '../../../../messages/en.json';
 import type { Workflow } from '../../../lib/api/task-workflow';
 
 const refresh = vi.fn();
+vi.mock('../../files/actions', () => ({
+  completeUploadAction: vi.fn(),
+  createUploadAction: vi.fn(),
+  getFileAction: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock('../../../app/(shell)/tasks/workflow-actions', () => ({
   listTaskFilesAction: vi.fn(async () => ({ ok: true, data: [] })),

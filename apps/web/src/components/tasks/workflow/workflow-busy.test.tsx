@@ -6,6 +6,11 @@ import { ToastProvider } from '@plan/ui';
 import en from '../../../../messages/en.json';
 import type { Workflow } from '../../../lib/api/task-workflow';
 
+vi.mock('../../files/actions', () => ({
+  completeUploadAction: vi.fn(),
+  createUploadAction: vi.fn(),
+  getFileAction: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock('../../../app/(shell)/tasks/workflow-actions', () => ({
   listTaskFilesAction: vi.fn(),
