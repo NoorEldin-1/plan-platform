@@ -11,6 +11,7 @@ import {
 import type { FileItem } from '../../../lib/api/files';
 import type { AvailableTransition, Workflow } from '../../../lib/api/task-workflow';
 import { useFormat } from '../../../lib/use-format';
+import { FileUpload } from '../../files/file-upload';
 import { FormModal } from '../../organization/form-modal';
 import { STATUS_TONE } from '../labels';
 import { useTaskSync } from '../task-sync';
@@ -307,6 +308,17 @@ export function WorkflowPanel({
                 {x.fileName}
               </label>
             ))}
+            {/* The deliverable can be attached right here: once the scan reports it clean it is listed and picked. */}
+            <FileUpload
+              resourceType="task"
+              resourceId={workflow.taskId}
+              label={t('uploadDeliverable')}
+              testId="wf-upload"
+              onClean={(file) => {
+                setFiles((prev) => [...(prev ?? []).filter((f) => f.id !== file.id), file]);
+                setPicked((prev) => (prev.includes(file.id) ? prev : [...prev, file.id]));
+              }}
+            />
           </div>
         </FormModal>
       ) : null}
