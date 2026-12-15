@@ -36,9 +36,19 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
     const health = await getProjectHealthApi()
       .then((api) => api.getHealth(id))
       .catch(() => null);
+    // The team editor needs the organization's people; only offered to those who may manage the team.
+    const teamCandidates = detail.capabilities.manageMembers
+      ? await (await getOrgApi())
+          .listMembers({ status: 'active', limit: 100 })
+          .then((r) =>
+            r.items.map((m) => ({ id: m.id, displayName: m.displayName, email: m.email })),
+          )
+          .catch(() => null)
+      : null;
     return {
       detail,
       health,
+      teamCandidates,
       departmentName: departments.items.find((d) => d.id === detail.departmentId)?.name ?? null,
     };
   });
@@ -64,6 +74,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         project={result.data.detail}
         departmentName={result.data.departmentName}
         health={result.data.health}
+        teamCandidates={result.data.teamCandidates}
         canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
         canManageClientAccess={hasPermission(session.permissions, 'client.manage_access')}
       />

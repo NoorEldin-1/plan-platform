@@ -165,6 +165,11 @@ export interface ProjectsApi {
     deliverableId: string,
     input: { status: 'pending' | 'done' },
   ): Promise<ProjectDeliverable>;
+  addMember(
+    projectId: string,
+    input: { membershipId: string; role: ProjectMemberRole },
+  ): Promise<ProjectMember>;
+  removeMember(projectId: string, membershipId: string): Promise<void>;
   listTemplates(): Promise<ProjectTemplate[]>;
 }
 
@@ -208,6 +213,10 @@ export function createHttpProjectsApi(transport: OrgTransport): ProjectsApi {
       call('PATCH', `/projects/${id(pid)}/milestones/${id(mid)}`, input),
     updateDeliverable: (pid, did, input) =>
       call('PATCH', `/projects/${id(pid)}/deliverables/${id(did)}`, input),
+    addMember: (pid, input) => call('POST', `/projects/${id(pid)}/members`, input),
+    removeMember: async (pid, mid) => {
+      await call('DELETE', `/projects/${id(pid)}/members/${id(mid)}`);
+    },
     listTemplates: async () =>
       (await call<{ items: ProjectTemplate[] }>('GET', '/project-templates')).items,
   };

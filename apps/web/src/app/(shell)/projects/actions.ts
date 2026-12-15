@@ -5,6 +5,8 @@ import type {
   CreateProjectBody,
   ProjectDeliverable,
   ProjectDetail,
+  ProjectMember,
+  ProjectMemberRole,
   ProjectMilestone,
   ProjectStatus,
 } from '../../../lib/api/projects';
@@ -42,4 +44,18 @@ export async function setDeliverableStatusAction(
   status: 'pending' | 'done',
 ): Promise<ActionResult<ProjectDeliverable>> {
   return run((api) => api.updateDeliverable(projectId, deliverableId, { status }));
+}
+
+export async function addProjectMemberAction(
+  projectId: string,
+  input: { membershipId: string; role: ProjectMemberRole },
+): Promise<ActionResult<ProjectMember>> {
+  return run((api) => api.addMember(projectId, input));
+}
+
+export async function removeProjectMemberAction(
+  projectId: string,
+  membershipId: string,
+): Promise<ActionResult<void>> {
+  return run((api) => api.removeMember(projectId, membershipId));
 }

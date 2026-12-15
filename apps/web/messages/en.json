@@ -953,7 +953,18 @@
       "team": {
         "title": "Team",
         "owner": "Owner",
-        "empty": "No members."
+        "empty": "No members.",
+        "person": "Add a person",
+        "choosePerson": "Choose a person",
+        "roleLabel": "Project role",
+        "add": "Add to team",
+        "remove": "Remove",
+        "added": "{name} was added to the team",
+        "removed": "{name} was removed from the team",
+        "nobodyToAdd": "Everyone in the organization is already on this team.",
+        "assignHint": "Only people on the team can be assigned this project's tasks.",
+        "noPermission": "You may not change this project's team.",
+        "failed": "The team could not be changed. Try again."
       },
       "role": {
         "owner": "Owner",
@@ -1697,7 +1708,9 @@
     "pageTitle": "Files",
     "pageSub": "Attachments of the knowledge documents you can read.",
     "pageEmptyTitle": "No files yet",
-    "pageEmptyText": "Attach files to a knowledge document and they will be listed here."
+    "pageEmptyText": "Attach files to a knowledge document and they will be listed here.",
+    "projectEmptyTitle": "No deliverables yet",
+    "projectEmptyText": "Files are uploaded as versions of a deliverable. Add deliverables to the project plan first."
   },
   "timeline": {
     "title": "Timeline",

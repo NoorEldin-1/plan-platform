@@ -429,6 +429,25 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       d.completedAt = input.status === 'done' ? now() : null;
       return d;
     },
+    async addMember(pid, input) {
+      if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      writable(r);
+      if (r.members.some((m) => m.membershipId === input.membershipId))
+        err(409, 'PROJECT_MEMBER_EXISTS', 'Already a member of this project');
+      r.members.push({ membershipId: input.membershipId, role: input.role, addedAt: now() });
+      const added = (await toDetail(r)).members.find((m) => m.membershipId === input.membershipId);
+      return added ?? err(404, 'NOT_FOUND', 'Member not found');
+    },
+    async removeMember(pid, mid) {
+      if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      writable(r);
+      if (mid === r.p.ownerMembershipId) err(422, 'PROJECT_OWNER_LOCKED', 'The owner stays on the team');
+      const before = r.members.length;
+      r.members = r.members.filter((m) => m.membershipId !== mid);
+      if (r.members.length === before) err(404, 'NOT_FOUND', 'Project member not found');
+    },
     async listTemplates(): Promise<ProjectTemplate[]> {
       return BUILTIN_TEMPLATES.map((t) => ({
         id: null,
