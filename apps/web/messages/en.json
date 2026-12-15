@@ -989,6 +989,22 @@
       "STALE_VERSION": "Someone else changed this project. It was reloaded, so try again.",
       "DELIVERY_GATES_NOT_MET": "It cannot be delivered while required deliverables are open.",
       "UNAVAILABLE": "The service is unavailable. Try again in a moment."
+    },
+    "edit": {
+      "button": "Edit details",
+      "title": "Edit project details",
+      "save": "Save changes",
+      "name": "Project name",
+      "department": "Department",
+      "departmentHint": "People whose role is granted for a department see only that department's projects. Choose the department of the people who work on it.",
+      "departmentNone": "No department",
+      "start": "Start date",
+      "target": "Target date",
+      "objective": "Objective",
+      "saved": "Project details saved",
+      "noPermission": "You may not edit this project.",
+      "stale": "Someone else changed this project. Reload and try again.",
+      "failed": "The project could not be saved. Try again."
     }
   },
   "notifications": {

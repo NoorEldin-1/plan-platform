@@ -51,6 +51,7 @@ export function ProjectWizard({
   currentUserId: string;
 }) {
   const t = useTranslations('projects.wizard');
+  const te = useTranslations('projects.edit');
   const tr = useTranslations('projects');
   const to = useTranslations('projects.overview.role');
   const router = useRouter();
@@ -278,7 +279,7 @@ export function ProjectWizard({
                 onChange={(v) => set({ ownerMembershipId: v })}
               />
             </Field>
-            <Field label={t('details.department')}>
+            <Field label={t('details.department')} hint={te('departmentHint')}>
               <Select
                 options={[
                   { value: '', label: t('details.departmentNone') },

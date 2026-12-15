@@ -9,6 +9,7 @@ import type {
   ProjectMemberRole,
   ProjectMilestone,
   ProjectStatus,
+  UpdateProjectBody,
 } from '../../../lib/api/projects';
 import { getProjectsApi } from '../../../lib/api/projects.server';
 
@@ -58,4 +59,11 @@ export async function removeProjectMemberAction(
   membershipId: string,
 ): Promise<ActionResult<void>> {
   return run((api) => api.removeMember(projectId, membershipId));
+}
+
+export async function updateProjectAction(
+  id: string,
+  input: UpdateProjectBody,
+): Promise<ActionResult<ProjectDetail>> {
+  return run((api) => api.updateProject(id, input));
 }

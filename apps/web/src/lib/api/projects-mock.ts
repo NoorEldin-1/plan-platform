@@ -429,6 +429,24 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       d.completedAt = input.status === 'done' ? now() : null;
       return d;
     },
+    async updateProject(pid, input) {
+      if (!can('project.update')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      writable(r);
+      if (input.expectedVersion !== undefined && input.expectedVersion !== r.p.version)
+        err(409, 'STALE_VERSION', 'Changed by someone else; reload and retry');
+      const startDate = input.startDate ?? r.p.startDate;
+      const targetDate = input.targetDate ?? r.p.targetDate;
+      if (targetDate < startDate) err(422, 'VALIDATION_FAILED', 'The target date is before the start');
+      if (input.title !== undefined) r.p.title = input.title;
+      if (input.departmentId !== undefined) r.p.departmentId = input.departmentId;
+      if (input.objective !== undefined) r.p.objective = input.objective;
+      r.p.startDate = startDate;
+      r.p.targetDate = targetDate;
+      r.p.version += 1;
+      r.p.updatedAt = now();
+      return toDetail(r);
+    },
     async addMember(pid, input) {
       if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
       const r = find(pid);

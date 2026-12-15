@@ -37,6 +37,15 @@ describe('createHttpProjectsApi', () => {
     expect(del.request).toHaveBeenCalledWith('DELETE', '/projects/p%2F1/members/m%2F1', undefined);
   });
 
+  it('patches project details', async () => {
+    const { t, request } = transport(200, {});
+    await createHttpProjectsApi(t).updateProject('p1', { departmentId: null, expectedVersion: 3 });
+    expect(request).toHaveBeenCalledWith('PATCH', '/projects/p1', {
+      departmentId: null,
+      expectedVersion: 3,
+    });
+  });
+
   it('unwraps the template list', async () => {
     const { t } = transport(200, { items: [{ key: 'website' }] });
     expect(await createHttpProjectsApi(t).listTemplates()).toEqual([{ key: 'website' }]);
@@ -95,6 +104,27 @@ describe('mock projects api', () => {
     await expect(
       api(['project.read']).addMember(p.id, { membershipId: other, role: 'viewer' }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('edits details of an existing project and keeps version and date rules', async () => {
+    const a = api();
+    const p = await a.createProject(base);
+    const dept = '00000000-0000-4000-8000-000000000401';
+    const edited = await a.updateProject(p.id, {
+      departmentId: dept,
+      title: 'Renamed',
+      expectedVersion: p.version,
+    });
+    expect(edited).toMatchObject({ departmentId: dept, title: 'Renamed', version: p.version + 1 });
+    await expect(
+      a.updateProject(p.id, { title: 'Again', expectedVersion: p.version }),
+    ).rejects.toMatchObject({ code: 'STALE_VERSION' });
+    await expect(a.updateProject(p.id, { targetDate: '2026-01-01' })).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(api(['project.read']).updateProject(p.id, { title: 'x' })).rejects.toMatchObject({
+      status: 403,
+    });
   });
 
   it('hides archived projects by default and shows them on request', async () => {
