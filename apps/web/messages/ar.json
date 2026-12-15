@@ -523,7 +523,15 @@
         "chooseRole": "اختر دورا",
         "chooseTarget": "اختر قسما",
         "close": "تم"
-      }
+      },
+      "changeDepartment": "تغيير القسم",
+      "changeDepartmentTitle": "قسم {name}",
+      "changeDepartmentHint": "القسم الذي ينتمي إليه هذا الشخص. يعتمد عليه فلتر الأقسام وعدد الأعضاء؛ أما نطاق الدور فيُضبط من إدارة الأدوار.",
+      "departmentChanged": "تم تحديث قسم {name}",
+      "department": "القسم",
+      "noDepartment": "بدون قسم",
+      "cancel": "إلغاء",
+      "save": "حفظ"
     },
     "departments": {
       "title": "الأقسام",
