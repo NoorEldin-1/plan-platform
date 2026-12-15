@@ -147,6 +147,16 @@ export interface CreateProjectBody {
   deliverables?: { name: string; nameAr?: string; required: boolean }[];
 }
 
+/** Fields of an existing project that its editors may change; only the given ones change. */
+export interface UpdateProjectBody {
+  title?: string;
+  departmentId?: string | null;
+  objective?: string | null;
+  startDate?: string;
+  targetDate?: string;
+  expectedVersion?: number;
+}
+
 export interface ProjectsApi {
   listProjects(query?: ProjectListQuery): Promise<Page<Project>>;
   getProject(id: string): Promise<ProjectDetail>;
@@ -165,6 +175,12 @@ export interface ProjectsApi {
     deliverableId: string,
     input: { status: 'pending' | 'done' },
   ): Promise<ProjectDeliverable>;
+  updateProject(id: string, input: UpdateProjectBody): Promise<ProjectDetail>;
+  addMember(
+    projectId: string,
+    input: { membershipId: string; role: ProjectMemberRole },
+  ): Promise<ProjectMember>;
+  removeMember(projectId: string, membershipId: string): Promise<void>;
   listTemplates(): Promise<ProjectTemplate[]>;
 }
 
@@ -208,6 +224,11 @@ export function createHttpProjectsApi(transport: OrgTransport): ProjectsApi {
       call('PATCH', `/projects/${id(pid)}/milestones/${id(mid)}`, input),
     updateDeliverable: (pid, did, input) =>
       call('PATCH', `/projects/${id(pid)}/deliverables/${id(did)}`, input),
+    updateProject: (pid, input) => call('PATCH', `/projects/${id(pid)}`, input),
+    addMember: (pid, input) => call('POST', `/projects/${id(pid)}/members`, input),
+    removeMember: async (pid, mid) => {
+      await call('DELETE', `/projects/${id(pid)}/members/${id(mid)}`);
+    },
     listTemplates: async () =>
       (await call<{ items: ProjectTemplate[] }>('GET', '/project-templates')).items,
   };

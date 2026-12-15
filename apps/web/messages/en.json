@@ -953,7 +953,18 @@
       "team": {
         "title": "Team",
         "owner": "Owner",
-        "empty": "No members."
+        "empty": "No members.",
+        "person": "Add a person",
+        "choosePerson": "Choose a person",
+        "roleLabel": "Project role",
+        "add": "Add to team",
+        "remove": "Remove",
+        "added": "{name} was added to the team",
+        "removed": "{name} was removed from the team",
+        "nobodyToAdd": "Everyone in the organization is already on this team.",
+        "assignHint": "Only people on the team can be assigned this project's tasks.",
+        "noPermission": "You may not change this project's team.",
+        "failed": "The team could not be changed. Try again."
       },
       "role": {
         "owner": "Owner",
@@ -978,6 +989,22 @@
       "STALE_VERSION": "Someone else changed this project. It was reloaded, so try again.",
       "DELIVERY_GATES_NOT_MET": "It cannot be delivered while required deliverables are open.",
       "UNAVAILABLE": "The service is unavailable. Try again in a moment."
+    },
+    "edit": {
+      "button": "Edit details",
+      "title": "Edit project details",
+      "save": "Save changes",
+      "name": "Project name",
+      "department": "Department",
+      "departmentHint": "People whose role is granted for a department see only that department's projects. Choose the department of the people who work on it.",
+      "departmentNone": "No department",
+      "start": "Start date",
+      "target": "Target date",
+      "objective": "Objective",
+      "saved": "Project details saved",
+      "noPermission": "You may not edit this project.",
+      "stale": "Someone else changed this project. Reload and try again.",
+      "failed": "The project could not be saved. Try again."
     }
   },
   "notifications": {
@@ -1697,7 +1724,9 @@
     "pageTitle": "Files",
     "pageSub": "Attachments of the knowledge documents you can read.",
     "pageEmptyTitle": "No files yet",
-    "pageEmptyText": "Attach files to a knowledge document and they will be listed here."
+    "pageEmptyText": "Attach files to a knowledge document and they will be listed here.",
+    "projectEmptyTitle": "No deliverables yet",
+    "projectEmptyText": "Files are uploaded as versions of a deliverable. Add deliverables to the project plan first."
   },
   "timeline": {
     "title": "Timeline",

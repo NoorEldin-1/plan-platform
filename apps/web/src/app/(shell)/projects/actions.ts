@@ -5,8 +5,11 @@ import type {
   CreateProjectBody,
   ProjectDeliverable,
   ProjectDetail,
+  ProjectMember,
+  ProjectMemberRole,
   ProjectMilestone,
   ProjectStatus,
+  UpdateProjectBody,
 } from '../../../lib/api/projects';
 import { getProjectsApi } from '../../../lib/api/projects.server';
 
@@ -42,4 +45,25 @@ export async function setDeliverableStatusAction(
   status: 'pending' | 'done',
 ): Promise<ActionResult<ProjectDeliverable>> {
   return run((api) => api.updateDeliverable(projectId, deliverableId, { status }));
+}
+
+export async function addProjectMemberAction(
+  projectId: string,
+  input: { membershipId: string; role: ProjectMemberRole },
+): Promise<ActionResult<ProjectMember>> {
+  return run((api) => api.addMember(projectId, input));
+}
+
+export async function removeProjectMemberAction(
+  projectId: string,
+  membershipId: string,
+): Promise<ActionResult<void>> {
+  return run((api) => api.removeMember(projectId, membershipId));
+}
+
+export async function updateProjectAction(
+  id: string,
+  input: UpdateProjectBody,
+): Promise<ActionResult<ProjectDetail>> {
+  return run((api) => api.updateProject(id, input));
 }

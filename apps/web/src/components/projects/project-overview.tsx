@@ -12,6 +12,8 @@ import type { ProjectDetail } from '../../lib/api/projects';
 import { useFormat } from '../../lib/use-format';
 import { transitionKey } from './labels';
 import { HealthOverrideNote, ProjectHealthFact } from './project-health';
+import { ProjectEditButton } from './project-edit';
+import { ProjectTeamManager } from './project-team-manager';
 import { StatusBadge } from './status-badge';
 import { useProjectActions } from './use-project-actions';
 import { useProjectTransition } from './use-project-transition';
@@ -22,6 +24,8 @@ export function ProjectOverview({
   canViewBudget,
   canManageClientAccess = false,
   health = null,
+  teamCandidates = null,
+  departments = [],
 }: {
   project: ProjectDetail;
   departmentName: string | null;
@@ -31,6 +35,10 @@ export function ProjectOverview({
   canManageClientAccess?: boolean;
   /** Calculated health and its manual override; null when it could not be loaded. */
   health?: ProjectHealth | null;
+  /** Active organization members, given only to people who may manage this project's team. */
+  teamCandidates?: { id: string; displayName: string; email: string }[] | null;
+  /** The organization's departments, for the "Edit details" dialog. */
+  departments?: { id: string; name: string }[];
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
@@ -100,6 +108,7 @@ export function ProjectOverview({
               {tca('title')}
             </Link>
           ) : null}
+          {canEdit ? <ProjectEditButton project={p} departments={departments} /> : null}
           {p.transitions.map((next) => (
             <Button
               key={next}
@@ -270,6 +279,13 @@ export function ProjectOverview({
                 })}
               </ul>
             )}
+            {teamCandidates && p.capabilities.manageMembers && !p.readOnly ? (
+              <ProjectTeamManager
+                projectId={p.id}
+                members={p.members}
+                candidates={teamCandidates}
+              />
+            ) : null}
           </Card>
         </div>
 
