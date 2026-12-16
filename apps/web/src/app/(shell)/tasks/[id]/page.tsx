@@ -5,6 +5,7 @@ import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../components/organization/page-state';
 import '../../../../components/projects/projects.css';
 import { TaskDetailView } from '../../../../components/tasks/task-detail';
+import { TaskDiscussion } from '../../../../components/tasks/task-discussion';
 import '../../../../components/tasks/tasks.css';
 import { getProjectsApi } from '../../../../lib/api/projects.server';
 import { WorkflowPanel } from '../../../../components/tasks/workflow/workflow-panel';
@@ -66,11 +67,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     task.subtaskList.length,
   ].join(':');
   return (
-    <TaskDetailView
-      key={key}
-      task={task}
-      members={members}
-      workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
-    />
+    <>
+      <TaskDetailView
+        key={key}
+        task={task}
+        members={members}
+        workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
+      />
+      <TaskDiscussion taskId={task.id} readOnly={task.readOnly} />
+    </>
   );
 }

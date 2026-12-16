@@ -934,6 +934,10 @@ export const SECTIONS: Section[] = [
             en: 'Each assignee gets a notification and sees the task in My work.',
             ar: 'كل مكلّف بيوصله إشعار ويلاقي التاسك في “عملي”.',
           },
+          {
+            en: 'Under the task details there are “Files” and comments: attach files there (each one is scanned before it can be downloaded) and discuss the work, using @ to mention a teammate.',
+            ar: 'تحت تفاصيل التاسك فيه “الملفات” والتعليقات: ارفع الملفات هناك (كل ملف بيتفحص قبل ما ينفع يتنزّل)، واتناقش في الشغل، واستخدم @ عشان تشاور على زميل.',
+          },
         ],
       },
     ],

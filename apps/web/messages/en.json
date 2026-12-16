@@ -1550,7 +1550,7 @@
     },
     "description": {
       "title": "Description",
-      "sub": "Plain text for now. Rich text and @mentions arrive with comments.",
+      "sub": "Plain text. Use the comments below for discussion and @mentions.",
       "save": "Save description",
       "none": "No description yet."
     },
@@ -1606,6 +1606,12 @@
       "TASK_PARENT_CYCLE": "A task cannot be placed under one of its own subtasks.",
       "PROJECT_ARCHIVED": "The project is archived and read-only.",
       "CHECKLIST_FULL": "A checklist can hold at most 100 items."
+    },
+    "files": {
+      "title": "Files",
+      "sub": "Files attached to this task. Only clean files can be downloaded or handed in.",
+      "none": "No files attached yet.",
+      "loadFailed": "The files could not be loaded."
     }
   },
   "comments": {
