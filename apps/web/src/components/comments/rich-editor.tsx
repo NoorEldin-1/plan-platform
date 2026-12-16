@@ -6,6 +6,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
+import { isLatestAnswer } from './mention-query';
 import { Icon } from '@plan/ui';
 import { safeHref, type RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
@@ -24,11 +25,6 @@ interface MentionState {
   index: number;
   rect: { left: number; right: number; bottom: number } | null;
   command: SuggestionLike['command'];
-}
-
-/** True when a suggestion update answers the query typed last (older, late answers are dropped). */
-export function isLatestAnswer(query: string | undefined, latest: string): boolean {
-  return query === undefined || query === latest;
 }
 
 export interface RichEditorHandle {
