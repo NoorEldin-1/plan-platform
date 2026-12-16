@@ -146,7 +146,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'executive',
-    name: { en: 'Executive', ar: 'مدير تنفيذي' },
+    name: { en: 'Executive (CEO)', ar: 'المدير التنفيذي' },
     short: {
       en: 'Follows results and decides on approvals.',
       ar: 'بيتابع النتايج وبياخد قرار في الموافقات.',
@@ -176,7 +176,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'department_manager',
-    name: { en: 'Department manager', ar: 'مدير قسم' },
+    name: { en: 'Department manager', ar: 'مدير القسم' },
     short: { en: 'Runs one department and its people.', ar: 'مسؤول عن قسم وناسه.' },
     does: [
       {
@@ -209,7 +209,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'project_manager',
-    name: { en: 'Project manager', ar: 'مدير مشروع' },
+    name: { en: 'Project manager', ar: 'مدير المشروع' },
     short: { en: 'Runs the projects given to them.', ar: 'مسؤول عن المشاريع اللي معاه.' },
     does: [
       {
@@ -243,7 +243,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'team_lead',
-    name: { en: 'Team lead / QA reviewer', ar: 'قائد فريق / مراجع جودة' },
+    name: { en: 'Team lead / QA reviewer', ar: 'قائد الفريق / مراجع الجودة' },
     short: {
       en: 'Checks the team’s work before it closes.',
       ar: 'بيراجع شغل الفريق قبل ما يتقفل.',
@@ -296,7 +296,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'marketing_manager',
-    name: { en: 'Marketing manager', ar: 'مدير تسويق' },
+    name: { en: 'Marketing manager', ar: 'مدير التسويق' },
     short: {
       en: 'Runs brands, campaigns and content.',
       ar: 'مسؤول عن البراندات والحملات والمحتوى.',
@@ -329,7 +329,7 @@ export const ROLES: RoleInfo[] = [
   },
   {
     key: 'creator_designer',
-    name: { en: 'Creator / designer', ar: 'صانع محتوى / مصمم' },
+    name: { en: 'Creator / designer', ar: 'منشئ / مصمم' },
     short: { en: 'Makes the content and designs.', ar: 'بيعمل المحتوى والتصميمات.' },
     does: [
       {
@@ -1388,6 +1388,10 @@ export const SECTIONS: Section[] = [
             ar: 'افتح المؤسسة ثم الأعضاء ثم “دعوة عضو”.',
           },
           {
+            en: 'The role list shows only roles you may give. Owner is never there (it moves only by ownership transfer), Project manager is given on a project from “Manage roles”, and clients are invited from the project’s “Client access”.',
+            ar: 'قائمة الأدوار فيها بس الأدوار اللي تقدر تدّيها. “المالك” مش موجود (بيتنقل بنقل الملكية بس)، و“مدير المشروع” بيتدّي على مشروع من “إدارة الأدوار”، والعملاء بيتدعوا من “وصول العملاء” في المشروع.',
+          },
+          {
             en: 'Type their email, pick the role and “Access to” (Whole organization, One department, or One workspace), and the expiry.',
             ar: 'اكتب الإيميل، واختار الدور و“نطاق الوصول” (المؤسسة كاملة، أو قسم واحد، أو مساحة عمل واحدة)، ومدة الصلاحية.',
           },
@@ -1398,6 +1402,10 @@ export const SECTIONS: Section[] = [
           {
             en: 'They appear in Members only after they accept. Each link works once and expires.',
             ar: 'مش هيظهر في الأعضاء غير بعد ما يقبل. كل لينك بيشتغل مرة واحدة وليه مدة.',
+          },
+          {
+            en: 'If the role is given in one department, the person is also placed in that department when they accept.',
+            ar: 'لو الدور في قسم معين، الشخص بيتحط في القسم ده كمان أول ما يقبل.',
           },
         ],
       },
@@ -1441,8 +1449,8 @@ export const SECTIONS: Section[] = [
             ar: 'افتح القائمة (⋯) في صف الشخص، وبعدها “إدارة الأدوار”.',
           },
           {
-            en: 'Choose a role and its scope: “Whole organization” or one department. Project access comes from the project’s Team, not from here.',
-            ar: 'اختار الدور ونطاقه: “المؤسسة كاملة” أو قسم. الوصول لمشروع بييجي من فريق المشروع، مش من هنا.',
+            en: 'Choose a role and its scope: “Whole organization”, one department, or one project. Project manager is always given on one project: pick “Project” and the project.',
+            ar: 'اختار الدور ونطاقه: “المؤسسة كاملة” أو قسم أو مشروع. “مدير المشروع” دايمًا بيتدّي على مشروع واحد: اختار “مشروع” وبعدين المشروع.',
           },
           {
             en: 'Press “Grant role”. It applies right away. “Revoke” removes a role.',
@@ -1535,12 +1543,16 @@ export const SECTIONS: Section[] = [
         roles: ['project_manager', 'owner'],
         items: [
           {
-            en: 'Invite the person from Organization → Members → “Invite member” with the role “Client / Guest” (an owner or department manager does this).',
-            ar: 'ادعي الشخص من المؤسسة ثم الأعضاء ثم “دعوة عضو” بدور “عميل / ضيف” (ده بيعمله المالك أو مدير القسم).',
+            en: 'Open the project and press “Client access”.',
+            ar: 'افتح المشروع واضغط “وصول العملاء”.',
           },
           {
-            en: 'Open the project and press “Client access”, then “Add a client” and “Grant access”.',
-            ar: 'افتح المشروع واضغط “وصول العملاء”، وبعدها “إضافة عميل” و“منح الوصول”.',
+            en: 'Type the client’s e-mail in “Invite a client by e-mail” and press “Send invitation”. The link is e-mailed and also shown once so you can send it yourself. It works one time, only for that address.',
+            ar: 'اكتب إيميل العميل في “دعوة عميل بالبريد الإلكتروني” واضغط “إرسال الدعوة”. اللينك بيتبعت بالإيميل وبيظهرلك مرة واحدة عشان تبعته بنفسك لو حبيت. بيشتغل مرة واحدة ولنفس الإيميل بس.',
+          },
+          {
+            en: 'When the client accepts, they appear under “Clients with access” and land in the client portal on this project. A client who already has an account can be added with “Add a client” and “Grant access”.',
+            ar: 'لما العميل يقبل، بيظهر تحت “العملاء أصحاب الوصول”، وبيدخل على بوابة العملاء على المشروع ده. ولو العميل عنده حساب بالفعل تقدر تضيفه من “إضافة عميل” و“منح الوصول”.',
           },
           {
             en: 'Press “Share” on each milestone, deliverable or comment the client should see. Nothing is shared by default.',
