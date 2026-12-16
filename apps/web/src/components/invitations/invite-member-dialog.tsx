@@ -84,15 +84,16 @@ export function InviteMemberDialog({
   const [issued, setIssued] = useState<IssuedInvite | null>(null);
 
   const role = options.find((r) => r.id === roleId);
-  const allowed = role
-    ? inviteScopesFor(role).filter((s) =>
-        s === 'department'
-          ? departments.length > 0
-          : s === 'workspace'
-            ? workspaces.length > 0
-            : true,
-      )
-    : [];
+  // Scopes the role allows AND that have something to pick (no departments = no "One department").
+  const usableScopes = (r: InviteRole) =>
+    inviteScopesFor(r).filter((s) =>
+      s === 'department'
+        ? departments.length > 0
+        : s === 'workspace'
+          ? workspaces.length > 0
+          : true,
+    );
+  const allowed = role ? usableScopes(role) : [];
   const roleLabel = (r: InviteRole) => (tr.has(r.key) && r.isSystem !== false ? tr(r.key) : r.name);
   const targets = scope === 'department' ? departments : scope === 'workspace' ? workspaces : [];
   const scopeLabel = (s: InviteScopeKind) =>
@@ -110,8 +111,8 @@ export function InviteMemberDialog({
     setRoleId(id);
     const next = options.find((r) => r.id === id);
     if (!next) return;
-    const scopes = inviteScopesFor(next);
-    // Keep the chosen scope when the new role allows it, otherwise jump to the first one it does.
+    const scopes = usableScopes(next);
+    // Keep the chosen scope when the new role allows it, otherwise jump to the first usable one.
     if (!scopes.includes(scope)) {
       setScope(scopes[0] ?? 'organization');
       setTargetId('');
