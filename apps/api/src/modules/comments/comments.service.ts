@@ -27,6 +27,7 @@ import { RealtimeService } from '../../realtime/realtime.service.js';
 import { CommentTargets, type LoadedTarget } from './comment-targets.js';
 import { commentDeleted, invalidBody, invalidParent } from './comments.errors.js';
 import { principalsFor, splitMentions } from './mention-eligibility.js';
+import { rankMentionCandidates } from './mention-ranking.js';
 
 type CommentRow = Prisma.CommentGetPayload<object>;
 
@@ -188,13 +189,13 @@ export class CommentsService {
         actor.organizationId,
         members.map((m) => m.userId),
       );
-      return members
+      const readers = members
         .filter((m) => {
           const a = access.get(m.userId);
           return a && target.canRead({ principal: a.principal, membershipId: a.membershipId });
         })
-        .slice(0, 10)
         .map((m) => ({ userId: m.userId, displayName: m.user.displayName }));
+      return rankMentionCandidates(query.q, readers).slice(0, 10);
     });
   }
 
