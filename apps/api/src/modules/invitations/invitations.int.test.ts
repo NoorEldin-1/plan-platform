@@ -728,6 +728,7 @@ describe('POST /invites/:token/accept', () => {
     }));
     expect(state.memberships).toHaveLength(1);
     expect(state.memberships[0]!.status).toBe('active');
+    expect(state.memberships[0]!.departmentId).toBe(fx.orgA.department.id); // placed in the invited department
     expect(state.memberships[0]!.grants).toHaveLength(1);
     expect(state.memberships[0]!.grants[0]).toMatchObject({
       roleId: fx.orgA.roles.team_lead.id,

@@ -103,7 +103,9 @@ export function InviteView({
       ? t('scopeDepartment', { name: preview.scope.name })
       : preview.scope.type === 'workspace' && preview.scope.name
         ? t('scopeWorkspace', { name: preview.scope.name })
-        : t('scopeOrganization')
+        : preview.scope.type === 'project' && preview.scope.name
+          ? t('scopeProject', { name: preview.scope.name })
+          : t('scopeOrganization')
     : '';
 
   const meta = preview ? (

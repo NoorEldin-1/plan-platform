@@ -213,6 +213,44 @@ export class InvitationsService {
     this.visibleScopes(actor.principal); // 403 unless member.invite is held somewhere
     const role = await this.loadRole(actor, input.roleId);
     await this.authorize(actor, role, scope, null);
+    return this.issue(actor, role, scope, input);
+  }
+
+  /**
+   * Invites a client to one project (from the project's Client access page). The caller has already checked
+   * `client.manage_access` on that project; accepting grants the client role on the project and portal access.
+   */
+  async createClientInvitation(
+    actor: InviterActor,
+    projectId: string,
+    input: { email: string; expiresInDays?: number | undefined; locale?: 'en' | 'ar' | undefined },
+  ): Promise<IssuedInvitationDto> {
+    const client = await withTenant(
+      actor.organizationId,
+      actor.userId,
+      (tx) =>
+        tx.role.findFirst({
+          where: { organizationId: actor.organizationId, key: 'client', isSystem: true },
+          select: { id: true },
+        }),
+      { db: this.db },
+    );
+    if (!client) throw resourceNotFound('role');
+    const role = await this.loadRole(actor, client.id);
+    return this.issue(
+      actor,
+      role,
+      { type: 'project', id: projectId },
+      { ...input, email: normalizeEmail(input.email) },
+    );
+  }
+
+  private async issue(
+    actor: InviterActor,
+    role: Awaited<ReturnType<InvitationsService['loadRole']>>,
+    scope: InviteScope,
+    input: { email: string; expiresInDays?: number | undefined; locale?: 'en' | 'ar' | undefined },
+  ): Promise<IssuedInvitationDto> {
     const guest = this.isGuestRole(role);
 
     const now = this.clock();
@@ -547,7 +585,14 @@ export class InvitationsService {
     let membership;
     try {
       membership = await tx.membership.create({
-        data: { organizationId: orgId, userId: invitee.userId, status: 'active' },
+        data: {
+          organizationId: orgId,
+          userId: invitee.userId,
+          status: 'active',
+          // A department-scoped invitation also places the person in that department, so they show up
+          // under it (filters, counts, their manager's lists) instead of having no department at all.
+          departmentId: locked.scopeType === 'department' ? locked.scopeId : null,
+        },
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw alreadyMember();
@@ -563,6 +608,28 @@ export class InvitationsService {
         grantedByMembershipId: locked.invitedByMembershipId,
       },
     });
+    if (role.key === 'client' && locked.scopeType === 'project' && locked.scopeId) {
+      // Same shape as granting portal access from the Client access page: an organization-scope client marker
+      // (keeps the account a client principal) plus the project's portal access.
+      await tx.membershipRoleGrant.create({
+        data: {
+          organizationId: orgId,
+          membershipId: membership.id,
+          roleId: role.id,
+          scopeType: 'organization',
+          grantedByMembershipId: locked.invitedByMembershipId,
+        },
+      });
+      await tx.clientAccessGrant.create({
+        data: {
+          organizationId: orgId,
+          projectId: locked.scopeId,
+          membershipId: membership.id,
+          roleGrantId: grant.id,
+          grantedByMembershipId: locked.invitedByMembershipId ?? membership.id,
+        },
+      });
+    }
     await tx.invitation.update({
       where: { id: locked.id },
       data: { acceptedAt: now, acceptedByUserId: invitee.userId },
@@ -723,6 +790,13 @@ export class InvitationsService {
   private async scopeExists(tx: Tx, orgId: string, scope: InviteScope): Promise<boolean> {
     if (scope.type === 'organization') return true;
     if (!scope.id) return false;
+    if (scope.type === 'project') {
+      const project = await tx.project.findFirst({
+        where: { id: scope.id, organizationId: orgId },
+        select: { id: true },
+      });
+      return project !== null;
+    }
     const row =
       scope.type === 'workspace'
         ? await tx.workspace.findFirst({
@@ -752,6 +826,15 @@ export class InvitationsService {
     const departmentIds = rows
       .filter((r) => r.scopeType === 'department' && r.scopeId)
       .map((r) => r.scopeId as string);
+    const projectIds = rows
+      .filter((r) => r.scopeType === 'project' && r.scopeId)
+      .map((r) => r.scopeId as string);
+    const projects = projectIds.length
+      ? await tx.project.findMany({
+          where: { organizationId: orgId, id: { in: projectIds } },
+          select: { id: true, title: true },
+        })
+      : [];
     const [workspaces, departments] = await Promise.all([
       workspaceIds.length
         ? tx.workspace.findMany({
@@ -766,7 +849,10 @@ export class InvitationsService {
           })
         : [],
     ]);
-    return new Map([...workspaces, ...departments].map((s) => [s.id, s.name]));
+    return new Map([
+      ...[...workspaces, ...departments].map((s): [string, string] => [s.id, s.name]),
+      ...projects.map((p): [string, string] => [p.id, p.title]),
+    ]);
   }
 
   /**

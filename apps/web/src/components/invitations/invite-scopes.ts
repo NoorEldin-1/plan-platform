@@ -38,7 +38,8 @@ export interface InviteRole {
 export function inviteScopesFor(role: InviteRole): readonly InviteScopeKind[] {
   if (role.isSystem === false) return ALL_INVITE_SCOPES;
   if (role.key === 'owner') return []; // handed over through ownership transfer
-  const known = SYSTEM_ROLE_SCOPES[role.key];
+  // Seeded organizations store the creator role as 'creator' (see ROLE_KEY_ALIASES in @plan/permissions).
+  const known = SYSTEM_ROLE_SCOPES[role.key === 'creator' ? 'creator_designer' : role.key];
   return known ?? ALL_INVITE_SCOPES;
 }
 

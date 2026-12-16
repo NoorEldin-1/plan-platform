@@ -68,6 +68,11 @@ describe('createHttpPortalApi', () => {
     expect(request).toHaveBeenLastCalledWith('POST', '/projects/p/client-access/grants', {
       membershipId: 'm',
     });
+    await api.inviteClient('p', { email: 'c@x.io', locale: 'ar' });
+    expect(request).toHaveBeenLastCalledWith('POST', '/projects/p/client-access/invitations', {
+      email: 'c@x.io',
+      locale: 'ar',
+    });
     await api.revokeAccess('p', 'g');
     expect(request).toHaveBeenLastCalledWith(
       'DELETE',
