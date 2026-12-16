@@ -16763,6 +16763,89 @@
         }
       }
     },
+    "/projects/{projectId}/client-access/invitations": {
+      "post": {
+        "operationId": "post_projects_projectId_client_access_invitations",
+        "summary": "inviteClient",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/portal/portal-access.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "client.manage_access"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  },
+                  "expiresInDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "inviteClientBody"
+            }
+          }
+        }
+      }
+    },
     "/projects/{projectId}/client-access/shares/{shareId}": {
       "delete": {
         "operationId": "delete_projects_projectId_client_access_shares_shareId",

@@ -5,6 +5,7 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { conflict, notFound } from '../organizations/errors.js';
 import { ApprovalsService } from '../approvals/index.js';
+import { InvitationsService } from '../invitations/index.js';
 import { projectResource } from '../projects/projects.access.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import {
@@ -25,7 +26,12 @@ import {
   templateUnavailable,
 } from './portal.errors.js';
 import { PortalEvents } from './portal.events.js';
-import type { GrantBody, RequestApprovalBody, ShareBody } from './portal.schemas.js';
+import type {
+  GrantBody,
+  InviteClientBody,
+  RequestApprovalBody,
+  ShareBody,
+} from './portal.schemas.js';
 
 export interface ClientGrantDto {
   id: string;
@@ -104,7 +110,23 @@ export class PortalAccessService {
     private readonly projects: ProjectsService,
     private readonly approvals: ApprovalsService,
     private readonly events: PortalEvents,
+    private readonly invitations: InvitationsService,
   ) {}
+
+  // ---- invite a client by e-mail ----------------------------------------------------------------------
+
+  /** Sends a client invitation for this project; accepting it opens the portal on this project. */
+  async inviteClient(actor: Actor, projectId: string, body: InviteClientBody) {
+    const displayName = await this.projects.run(actor, async (tx) => {
+      await this.projects.loadWritable(tx, actor, projectId, CAPABILITY);
+      const me = await tx.user.findUnique({
+        where: { id: actor.userId },
+        select: { displayName: true },
+      });
+      return me?.displayName ?? '';
+    });
+    return this.invitations.createClientInvitation({ ...actor, displayName }, projectId, body);
+  }
 
   // ---- overview ---------------------------------------------------------------------------------------
 

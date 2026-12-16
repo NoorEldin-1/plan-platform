@@ -15,6 +15,13 @@ export async function grantAccessAction(
 ): Promise<ActionResult<ClientGrant>> {
   return run((api) => api.grantAccess(projectId, { membershipId }));
 }
+export async function inviteClientAction(
+  projectId: string,
+  email: string,
+  locale: 'en' | 'ar',
+): Promise<ActionResult<{ email: string; inviteLink: string; expiresAt: string }>> {
+  return run((api) => api.inviteClient(projectId, { email, locale }));
+}
 export async function revokeAccessAction(
   projectId: string,
   grantId: string,

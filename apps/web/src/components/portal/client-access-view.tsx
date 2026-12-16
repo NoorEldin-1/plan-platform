@@ -1,10 +1,11 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Badge, Button, Card, Field } from '@plan/ui';
+import { Badge, Button, Card, Field, Input } from '@plan/ui';
 import {
   grantAccessAction,
+  inviteClientAction,
   requestApprovalAction,
   revokeAccessAction,
   shareAction,
@@ -26,7 +27,10 @@ export function ClientAccessView({
   const t = useTranslations('clientAccess');
   const f = useFormat();
   const { exec } = usePortalActions();
+  const locale = useLocale() === 'ar' ? 'ar' : 'en';
   const [pick, setPick] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [issued, setIssued] = useState<{ email: string; inviteLink: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Who the next share is addressed to: nobody picked = every client with access to the project.
   const [audience, setAudience] = useState<string[]>([]);
@@ -163,6 +167,56 @@ export function ClientAccessView({
               {t('grant')}
             </Button>
           </div>
+        ) : null}
+        <form
+          className="row wrap"
+          style={{ marginTop: 12, alignItems: 'flex-end' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run('invite', async () => {
+              const r = await exec(
+                inviteClientAction(projectId, inviteEmail.trim(), locale),
+                t('invitedToast'),
+              );
+              if (r.ok) {
+                setIssued({ email: r.data.email, inviteLink: r.data.inviteLink });
+                setInviteEmail('');
+              }
+            });
+          }}
+        >
+          <Field label={t('inviteLabel')} hint={t('inviteHint')}>
+            <Input
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              dir="ltr"
+              placeholder="client@company.com"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              data-testid="client-invite-email"
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="dark"
+            disabled={!/^\S+@\S+\.\S+$/.test(inviteEmail.trim())}
+            loading={busy === 'invite'}
+          >
+            {t('inviteSend')}
+          </Button>
+        </form>
+        {issued ? (
+          <Field label={t('inviteLink', { email: issued.email })} hint={t('inviteLinkHint')}>
+            <Input
+              className="mono"
+              dir="ltr"
+              readOnly
+              value={issued.inviteLink}
+              data-testid="client-invite-link"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </Field>
         ) : null}
       </section>
 

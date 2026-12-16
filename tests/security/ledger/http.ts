@@ -527,6 +527,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /projects/{projectId}/change-requests': x(401, 403, 403, 404),
   'POST /projects/{projectId}/client-access/approvals': x(401, 403, 403, 404),
   'POST /projects/{projectId}/client-access/grants': x(401, 403, 403, 404),
+  'POST /projects/{projectId}/client-access/invitations': x(401, 403, 403, 404),
   'POST /projects/{projectId}/custom-fields': x(401, 403, 403, 404),
   'POST /projects/{projectId}/risks': x(401, 403, 403, 404),
   'POST /projects/{projectId}/saved-views': x(401, 403, 403, 404),

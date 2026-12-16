@@ -410,6 +410,39 @@ describe('a client can reach the portal and nothing else', () => {
 });
 
 describe('granting and revoking access', () => {
+  it('invites a client by e-mail: accepting opens the portal on that project only', async () => {
+    const p = await mkProject({ title: 'Invited client project' });
+    const other = await mkProject({ title: 'Not for the invited client' });
+    const email = `invited-${Date.now()}@clients.test`;
+    const sent = await pm().post<{ inviteLink: string; role: { key: string } }>(
+      `projects/${p.id}/client-access/invitations`,
+      { email: email.toUpperCase() },
+    );
+    expect(sent.status, sent.text).toBe(201);
+    const token = sent.body.inviteLink.split('/invites/')[1]!;
+
+    const user = await h.factories.user({ issuer: h.issuer.issuer, displayName: 'Invited', email });
+    const verified = { claims: { email_verified: true } };
+    const accepted = await h.api.as(user, null, verified).post(`invites/${token}/accept`);
+    expect(accepted.status, accepted.text).toBe(200);
+
+    const api = h.api.as(user, A(), verified);
+    const list = await api.get<{ items: PortalProjectSummaryDto[] }>('portal/projects');
+    expect(list.status, list.text).toBe(200);
+    expect(list.body.items.map((i) => i.id)).toEqual([p.id]);
+    expect((await api.get(`portal/projects/${other.id}`)).status).toBe(404);
+    expect((await api.get(`projects/${p.id}`)).status).toBe(403); // a client never reaches the staff API
+    expect((await overview(p)).grants.map((g) => g.email)).toContain(email);
+  });
+
+  it('only people who manage client access on the project can invite a client', async () => {
+    const p = await mkProject({ title: 'Guarded client invites' });
+    const res = await as('employee').post(`projects/${p.id}/client-access/invitations`, {
+      email: `nope-${Date.now()}@clients.test`,
+    });
+    expect(res.status).toBe(403);
+  });
+
   it('only a client account can be granted; staff, strangers and other organizations cannot', async () => {
     const p = await mkProject();
     const c = await mkClient();
