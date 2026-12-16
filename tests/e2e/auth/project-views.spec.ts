@@ -193,7 +193,7 @@ test.beforeAll(() => {
     title: 'Design homepage',
     status: 'todo',
     priority: 'normal',
-    due: '2026-12-15',
+    due: '2026-12-30',
     tags: ['ux'],
     assignee: ownerMembership,
   });
@@ -497,10 +497,10 @@ test.describe('Project views with a real Keycloak session', () => {
     await page.getByTestId('filter-clear').click();
     await expect(page).not.toHaveURL(/label=/);
 
-    await pickDate(page.getByTestId('filter-from'), '2026-12-10');
-    await expect(page).toHaveURL(/from=2026-12-10/);
-    await pickDate(page.getByTestId('filter-to'), '2026-12-18');
-    await expect(page).toHaveURL(/to=2026-12-18/);
+    await pickDate(page.getByTestId('filter-from'), '2026-12-29');
+    await expect(page).toHaveURL(/from=2026-12-29/);
+    await pickDate(page.getByTestId('filter-to'), '2026-12-31');
+    await expect(page).toHaveURL(/to=2026-12-31/);
     await expectRows(page, [code(1)]);
     await page.getByTestId('filter-clear').click();
     await expect(page).not.toHaveURL(/from=/);
@@ -541,9 +541,9 @@ test.describe('Project views with a real Keycloak session', () => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'calendar', 'month=2026-12');
     await expect(page.getByTestId('cal-month')).toHaveText('December 2026');
-    const day = page.locator('[data-testid="cal-day"][data-date="2026-12-15"]');
+    const day = page.locator('[data-testid="cal-day"][data-date="2026-12-30"]');
     await expect(day.getByTestId('cal-task')).toHaveAttribute('data-code', code(1));
-    await expect(day).toHaveAttribute('aria-label', /December 15, 2026, 1 task/);
+    await expect(day).toHaveAttribute('aria-label', /December 30, 2026, 1 task/);
     await expect(page.getByTestId('cal-summary')).toContainText('4 tasks due this month');
     await expect(page.getByTestId('cal-unscheduled')).toContainText('Own review work');
     await expect(page.getByTestId('cal-unscheduled')).toContainText('Backlog idea');
