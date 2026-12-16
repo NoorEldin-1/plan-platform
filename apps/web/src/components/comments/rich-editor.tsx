@@ -13,6 +13,8 @@ import type { MentionCandidate } from '../../lib/api/comments';
 /** The structural slice of Tiptap's suggestion props this component uses. */
 interface SuggestionLike {
   items: MentionCandidate[];
+  /** The text typed after `@` that these items answer. */
+  query: string;
   command(item: { id: string; label: string }): void;
   clientRect?: (() => DOMRect | null) | null;
 }
@@ -22,6 +24,11 @@ interface MentionState {
   index: number;
   rect: { left: number; right: number; bottom: number } | null;
   command: SuggestionLike['command'];
+}
+
+/** True when a suggestion update answers the query typed last (older, late answers are dropped). */
+export function isLatestAnswer(query: string | undefined, latest: string): boolean {
+  return query === undefined || query === latest;
 }
 
 export interface RichEditorHandle {
@@ -73,6 +80,9 @@ export function RichEditor({
   const [mention, setMention] = useState<MentionState | null>(null);
   const mentionRef = useRef<MentionState | null>(null);
   mentionRef.current = mention;
+  // The people search is async and its answers can arrive out of order (typing "@Autoa" fires one search per key).
+  // Only the answer to the latest query may be shown, or a stale, unfiltered list replaces the right one.
+  const latestQuery = useRef('');
   const callbacks = useRef({ onChange, onSubmit, onCancel, searchPeople });
   callbacks.current = { onChange, onSubmit, onCancel, searchPeople };
   const [linkOpen, setLinkOpen] = useState(false);
@@ -105,9 +115,13 @@ export function RichEditor({
         renderText: ({ node }) => `@${String(node.attrs.label ?? node.attrs.id)}`,
         suggestion: {
           char: '@',
-          items: async ({ query }: { query: string }) => callbacks.current.searchPeople(query),
+          items: async ({ query }: { query: string }) => {
+            latestQuery.current = query;
+            return callbacks.current.searchPeople(query);
+          },
           render: () => ({
             onStart: (props: SuggestionLike) =>
+              isLatestAnswer(props.query, latestQuery.current) &&
               setMention({
                 items: props.items,
                 index: 0,
@@ -115,6 +129,7 @@ export function RichEditor({
                 command: props.command,
               }),
             onUpdate: (props: SuggestionLike) =>
+              isLatestAnswer(props.query, latestQuery.current) &&
               setMention({
                 items: props.items,
                 index: 0,
