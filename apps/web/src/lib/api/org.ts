@@ -75,7 +75,7 @@ export interface Grant {
   roleId: string;
   roleKey: string;
   roleName: string;
-  scopeType: 'organization' | 'workspace' | 'department';
+  scopeType: 'organization' | 'workspace' | 'department' | 'project';
   scopeId: string | null;
   grantedByMembershipId: string | null;
   createdAt: string;
@@ -106,7 +106,7 @@ export interface MemberQuery extends PageQuery {
 
 export interface GrantInput {
   roleId: string;
-  scopeType: 'organization' | 'workspace' | 'department';
+  scopeType: 'organization' | 'workspace' | 'department' | 'project';
   scopeId?: string | null;
 }
 

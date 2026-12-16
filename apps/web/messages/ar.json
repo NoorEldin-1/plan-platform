@@ -523,7 +523,10 @@
         "scopeDepartment": "قسم",
         "chooseRole": "اختر دورا",
         "chooseTarget": "اختر قسما",
-        "close": "تم"
+        "close": "تم",
+        "scopeProject": "مشروع",
+        "chooseProject": "اختر مشروعًا",
+        "projectHint": "أدوار المشروع (مثل مدير المشروع) تنطبق على مشروع واحد فقط."
       },
       "changeDepartment": "تغيير القسم",
       "changeDepartmentTitle": "قسم {name}",

@@ -6,6 +6,7 @@ import { Badge, Button, Field, LoadingState, Modal, useConfirm, useToast } from 
 import {
   createGrantAction,
   listGrantsAction,
+  listProjectTargetsAction,
   revokeGrantAction,
 } from '../../app/(shell)/organization/actions';
 import type { Grant, Member, Role } from '../../lib/api/org';
@@ -40,6 +41,11 @@ export function GrantsDialog({
   const [scopeId, setScopeId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    if (scopeType !== 'project' || projects !== null) return;
+    void listProjectTargetsAction().then((r) => setProjects(r.ok ? r.data : []));
+  }, [scopeType, projects]);
 
   const load = useCallback(async () => {
     const r = await listGrantsAction(member.id);
@@ -51,7 +57,8 @@ export function GrantsDialog({
   }, [member.id]);
 
   const roleById = (id: string) => roles.find((r) => r.id === id);
-  const grantable = roles.filter((r) => r.key !== 'client');
+  // Owner moves only through ownership transfer, and client access is given from a project's Client access page.
+  const grantable = roles.filter((r) => r.key !== 'client' && r.key !== 'owner');
 
   async function add() {
     setError(null);
@@ -90,7 +97,14 @@ export function GrantsDialog({
     g.scopeType === 'organization'
       ? tcom('wholeOrg')
       : (departments.find((d) => d.id === g.scopeId)?.name ??
-        t(g.scopeType === 'workspace' ? 'scopeWorkspace' : 'scopeDepartment'));
+        projects?.find((p) => p.id === g.scopeId)?.name ??
+        t(
+          g.scopeType === 'workspace'
+            ? 'scopeWorkspace'
+            : g.scopeType === 'project'
+              ? 'scopeProject'
+              : 'scopeDepartment',
+        ));
   const canAdd = roleId && (scopeType === 'organization' || scopeId);
 
   return (
@@ -158,10 +172,21 @@ export function GrantsDialog({
               options={[
                 { value: 'organization', label: t('scopeOrganization') },
                 { value: 'department', label: t('scopeDepartment') },
+                { value: 'project', label: t('scopeProject') },
               ]}
             />
           </Field>
         </div>
+        {scopeType === 'project' ? (
+          <Field label={t('target')} hint={t('projectHint')}>
+            <Select
+              value={scopeId}
+              onChange={setScopeId}
+              placeholder={t('chooseProject')}
+              options={(projects ?? []).map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </Field>
+        ) : null}
         {scopeType === 'department' ? (
           <Field label={t('target')}>
             <Select

@@ -12,6 +12,7 @@ import {
   type Organization,
 } from '../../../lib/api/org';
 import { getOrgApi } from '../../../lib/api/org.server';
+import { getProjectsApi } from '../../../lib/api/projects.server';
 
 /**
  * Server actions behind the organization screens. They run on the server with the session's access token (the
@@ -96,6 +97,15 @@ export async function reactivateMemberAction(id: string): Promise<ActionResult<M
 }
 export async function removeMemberAction(id: string, reason?: string): Promise<ActionResult<void>> {
   return run((api) => api.removeMember(id, reason));
+}
+/** Projects a role can be granted on (Manage roles → Project scope): open projects the caller can see. */
+export async function listProjectTargetsAction(): Promise<
+  ActionResult<{ id: string; name: string }[]>
+> {
+  return toActionResult(async () => {
+    const page = await (await getProjectsApi()).listProjects({ limit: 100 });
+    return page.items.map((p) => ({ id: p.id, name: `${p.code} · ${p.title}` }));
+  });
 }
 export async function listGrantsAction(membershipId: string): Promise<ActionResult<Grant[]>> {
   return run((api) => api.listGrants(membershipId));
