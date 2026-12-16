@@ -178,6 +178,17 @@ export function Topbar() {
           items={roleItems}
         />
       ) : null}
+      <a
+        className="btn btn-ghost"
+        id="guide-link"
+        href="/guide"
+        target="_blank"
+        rel="noopener"
+        title={t('guide')}
+      >
+        <Icon name="book" size={16} />
+        <span className="tb-collapse">{t('guide')}</span>
+      </a>
       <Button
         variant="ghost"
         iconOnly

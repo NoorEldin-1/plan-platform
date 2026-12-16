@@ -239,6 +239,11 @@ export function LoginView({
                   {t('troubleLink')}
                 </a>
               </p>
+              <p className="hint" style={{ margin: '8px 0 0', textAlign: 'center' }}>
+                <a href="/guide" style={{ textDecoration: 'underline', fontWeight: 600 }}>
+                  {t('guide')}
+                </a>
+              </p>
             </>
           )}
         </div>
