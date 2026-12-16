@@ -1214,7 +1214,6 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'warn',
         roles: ['owner'],
-        link: '/organization/departments',
         text: {
           en: 'For leave to reach the right manager: give each department its “Manager” (Organization → Departments → Edit), and set the “Leave request” template’s approver to “Department manager” (Approvals → Templates). When no approver can be found, the request goes to the Owners.',
           ar: 'عشان الإجازة توصل للمدير الصح: حدد “المدير” لكل قسم (المؤسسة ثم الأقسام ثم تعديل)، وخلي معتمد قالب “طلب إجازة” هو “مدير القسم” (الموافقات ثم القوالب). لو مفيش معتمد يتلاقى، الطلب بيروح للمالكين.',
