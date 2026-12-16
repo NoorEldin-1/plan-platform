@@ -585,7 +585,14 @@ export class InvitationsService {
     let membership;
     try {
       membership = await tx.membership.create({
-        data: { organizationId: orgId, userId: invitee.userId, status: 'active' },
+        data: {
+          organizationId: orgId,
+          userId: invitee.userId,
+          status: 'active',
+          // A department-scoped invitation also places the person in that department, so they show up
+          // under it (filters, counts, their manager's lists) instead of having no department at all.
+          departmentId: locked.scopeType === 'department' ? locked.scopeId : null,
+        },
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw alreadyMember();

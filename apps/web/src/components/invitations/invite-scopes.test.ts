@@ -20,6 +20,12 @@ describe('inviteScopesFor', () => {
     }
   });
 
+  it('treats the seeded creator key as the Creator / Designer role', () => {
+    expect(
+      inviteScopesFor({ id: 'c', key: 'creator', name: 'Creator / Designer', isSystem: true }),
+    ).toEqual(['workspace', 'department']);
+  });
+
   it('never offers owner, and lets custom roles pick any supported scope', () => {
     expect(inviteScopesFor({ id: '1', key: 'owner', name: 'Owner', isSystem: true })).toEqual([]);
     expect(inviteScopesFor({ id: '2', key: 'auditor', name: 'Auditor', isSystem: false })).toEqual([
