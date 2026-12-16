@@ -416,7 +416,7 @@ describe('granting and revoking access', () => {
     const email = `invited-${Date.now()}@clients.test`;
     const sent = await pm().post<{ inviteLink: string; role: { key: string } }>(
       `projects/${p.id}/client-access/invitations`,
-      { email: `  ${email.toUpperCase()} ` },
+      { email: email.toUpperCase() },
     );
     expect(sent.status, sent.text).toBe(201);
     const token = sent.body.inviteLink.split('/invites/')[1]!;

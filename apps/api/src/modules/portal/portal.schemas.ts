@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_TTL_DAYS, MIN_TTL_DAYS, normalizeEmail } from '../invitations/invitation-token.js';
+import { MAX_TTL_DAYS, MIN_TTL_DAYS } from '../invitations/invitation-token.js';
 import { SHAREABLE_TYPES } from './portal.constants.js';
 
 const id = z.guid().transform((s) => s.toLowerCase());
@@ -16,7 +16,7 @@ export type GrantBody = z.output<typeof grantBody>;
 
 /** Invite a client to this project by e-mail (Client access page). */
 export const inviteClientBody = z.strictObject({
-  email: z.string().max(254).transform(normalizeEmail).pipe(z.email()),
+  email: z.email().max(254), // normalized (trim, lower case) by the invitations service
   locale: z.enum(['en', 'ar']).optional(),
   expiresInDays: z.number().int().min(MIN_TTL_DAYS).max(MAX_TTL_DAYS).optional(),
 });

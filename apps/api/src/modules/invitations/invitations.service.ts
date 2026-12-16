@@ -237,7 +237,12 @@ export class InvitationsService {
     );
     if (!client) throw resourceNotFound('role');
     const role = await this.loadRole(actor, client.id);
-    return this.issue(actor, role, { type: 'project', id: projectId }, input);
+    return this.issue(
+      actor,
+      role,
+      { type: 'project', id: projectId },
+      { ...input, email: normalizeEmail(input.email) },
+    );
   }
 
   private async issue(
