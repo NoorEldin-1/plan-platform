@@ -1090,6 +1090,16 @@
     "deliveryWhen": "Last attempt"
   },
   "approvals": {
+    "resourceType": {
+      "leave_request": "Leave request",
+      "timesheet": "Timesheet",
+      "task": "Task",
+      "content_post": "Content",
+      "change_request": "Change request",
+      "deliverable": "Deliverable",
+      "milestone": "Milestone",
+      "project": "Project"
+    },
     "content": {
       "pageTitle": "Content approval",
       "pageSub": "Review exactly what was submitted, then decide.",

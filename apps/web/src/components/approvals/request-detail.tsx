@@ -13,6 +13,7 @@ import { FormModal } from '../organization/form-modal';
 import { DecideForm } from './decide-form';
 import { DECISION_ICON, DECISION_TONE, REQUEST_TONE, STEP_TONE, shortId } from './labels';
 import { SubmitDialog } from './submit-dialog';
+import { useResourceTypeLabel } from './resource-type';
 import { useErrorMessage } from './use-approval-actions';
 import type { ApprovalTemplate } from '../../lib/api/approvals';
 
@@ -364,13 +365,14 @@ export function RequestDetail({
 }) {
   const t = useTranslations('approvals');
   const f = useFormat();
+  const typeLabel = useResourceTypeLabel();
   const message = useErrorMessage();
   const router = useRouter();
   const toast = useToast();
   const [cancelling, setCancelling] = useState(false);
   const [resubmitting, setResubmitting] = useState(false);
   const [reason, setReason] = useState('');
-  const resourceLabel = `${request.resourceType} · ${shortId(request.resourceId)}`;
+  const resourceLabel = `${typeLabel(request.resourceType)} · ${shortId(request.resourceId)}`;
   const closedWithFeedback =
     (request.status === 'changes_requested' || request.status === 'rejected') &&
     request.finalReason;
@@ -471,7 +473,7 @@ export function RequestDetail({
           </div>
           <div>
             <dt>{t('detail.resource')}</dt>
-            <dd>{request.resourceType}</dd>
+            <dd>{typeLabel(request.resourceType)}</dd>
           </div>
           <div>
             <dt>{t('detail.resourceId')}</dt>

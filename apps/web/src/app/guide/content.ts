@@ -927,8 +927,8 @@ export const SECTIONS: Section[] = [
             ar: 'افتح التاسك الجديد: ضيف الوصف والمعايير (يعني إيه التاسك خلص).',
           },
           {
-            en: 'Press “Edit properties” and pick the assignees. Only members of the project team can be assigned.',
-            ar: 'اضغط “تعديل الخصائص” واختار المكلّفين. لازم يكونوا من فريق المشروع.',
+            en: 'Press “Edit properties”, pick the assignees and the “Reviewer” who checks the work. Only members of the project team can be chosen. With no reviewer, submissions go to the project owner.',
+            ar: 'اضغط “تعديل الخصائص” واختار المكلّفين و“المراجع” اللي هيراجع الشغل. لازم يكونوا من فريق المشروع. لو مفيش مراجع، التسليم بيروح لصاحب المشروع.',
           },
           {
             en: 'Each assignee gets a notification and sees the task in My work.',
@@ -1205,10 +1205,19 @@ export const SECTIONS: Section[] = [
             ar: 'اختار أول يوم وآخر يوم والنوع (سنوية، مرضية، بدون أجر، أخرى)، واضغط “إرسال الطلب”.',
           },
           {
-            en: 'Your direct manager decides in Approvals. Until then you can press “Withdraw request”.',
-            ar: 'مديرك المباشر بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
+            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”.',
+            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
           },
         ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        roles: ['owner'],
+        text: {
+          en: 'For leave to reach the right manager: give each department its “Manager” (Organization → Departments → Edit), and set the “Leave request” template’s approver to “Department manager” (Approvals → Templates). When no approver can be found, the request goes to the Owners.',
+          ar: 'عشان الإجازة توصل للمدير الصح: حدد “المدير” لكل قسم (المؤسسة ثم الأقسام ثم تعديل)، وخلي معتمد قالب “طلب إجازة” هو “مدير القسم” (الموافقات ثم القوالب). لو مفيش معتمد يتلاقى، الطلب بيروح للمالكين.',
+        },
       },
     ],
   },
