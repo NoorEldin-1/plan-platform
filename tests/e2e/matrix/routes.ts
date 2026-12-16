@@ -88,6 +88,7 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/', (c) => (c.client ? R('renders', '/portal') : R('renders', '/dashboard'))),
   route('/login', () => RENDERS),
   route('/mfa-required', () => RENDERS),
+  route('/guide', () => RENDERS), // public user guide: renders for everyone, signed in or not
   route('/select-organization', () => RENDERS),
   route(
     '/invites/[token]',
