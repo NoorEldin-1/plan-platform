@@ -124,6 +124,25 @@ describe('InviteMemberDialog', () => {
     expect(screen.getByText('Invitation created for new.hire@example.com')).toBeInTheDocument();
   });
 
+  it('starts on a scope that has targets when the role’s first scope has none (no workspaces)', async () => {
+    const mkt = {
+      id: 'r-mkt',
+      key: 'marketing_manager',
+      name: 'Marketing Manager',
+      isSystem: true,
+    };
+    const { onInvite } = mount({ roles: [...roles, mkt], workspaces: [] });
+    fireEvent.change(screen.getByPlaceholderText('name@company.com'), {
+      target: { value: 'mkt@example.com' },
+    });
+    await choose(/Role/, 'Marketing Manager'); // allowed at workspace or department; no workspace exists
+    expect(screen.queryByRole('combobox', { name: /Choose a workspace/ })).toBeNull();
+    await choose(/Choose a department/, 'Operations');
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    await waitFor(() => expect(onInvite).toHaveBeenCalled());
+    expect(onInvite.mock.calls[0]![0]).toMatchObject({ scope: { type: 'department', id: 'd1' } });
+  });
+
   it('an organization-wide role needs no department', async () => {
     const { onInvite } = mount();
     fireEvent.change(screen.getByPlaceholderText('name@company.com'), {
