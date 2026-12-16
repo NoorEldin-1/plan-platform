@@ -59,8 +59,7 @@ export function ProjectWizard({
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const errorMessage = useProjectErrorMessage();
-  // Never default the owner to someone else: if the creator is not in the list, the owner stays empty to be chosen.
-  const me = members.find((m) => m.userId === currentUserId);
+  const me = members.find((m) => m.userId === currentUserId) ?? members[0];
   const [step, setStep] = useState<Step>('start');
   const [reached, setReached] = useState(0);
   const [touched, setTouched] = useState(false);
