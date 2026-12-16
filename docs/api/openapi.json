@@ -13051,7 +13051,8 @@
                     "enum": [
                       "organization",
                       "workspace",
-                      "department"
+                      "department",
+                      "project"
                     ]
                   },
                   "scopeId": {

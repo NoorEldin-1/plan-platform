@@ -126,7 +126,7 @@ export const updateRole = z
   });
 export type UpdateRoleInput = z.infer<typeof updateRole>;
 
-export const GRANT_SCOPE_TYPES = ['organization', 'workspace', 'department'] as const;
+export const GRANT_SCOPE_TYPES = ['organization', 'workspace', 'department', 'project'] as const;
 
 export const createGrant = z
   .object({
@@ -137,7 +137,7 @@ export const createGrant = z
   .strict()
   .refine((v) => (v.scopeType === 'organization' ? v.scopeId == null : v.scopeId != null), {
     message:
-      'scopeId is required for workspace/department scope and forbidden for organization scope',
+      'scopeId is required for workspace/department/project scope and forbidden for organization scope',
     path: ['scopeId'],
   });
 export type CreateGrantInput = z.infer<typeof createGrant>;

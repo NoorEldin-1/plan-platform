@@ -525,7 +525,10 @@
         "scopeDepartment": "Department",
         "chooseRole": "Choose a role",
         "chooseTarget": "Choose a department",
-        "close": "Done"
+        "close": "Done",
+        "scopeProject": "Project",
+        "chooseProject": "Choose a project",
+        "projectHint": "Project roles (for example Project manager) apply to one project only."
       },
       "changeDepartment": "Change department",
       "changeDepartmentTitle": "Department of {name}",

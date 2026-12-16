@@ -41,7 +41,7 @@ describe('org validation', () => {
     expect(
       createGrant.safeParse({ roleId: id, scopeType: 'department', scopeId: id }).success,
     ).toBe(true);
-    expect(createGrant.safeParse({ roleId: id, scopeType: 'project', scopeId: id }).success).toBe(
+    expect(createGrant.safeParse({ roleId: id, scopeType: 'galaxy', scopeId: id }).success).toBe(
       false,
     );
   });

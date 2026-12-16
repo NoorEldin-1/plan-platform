@@ -395,7 +395,7 @@ describe('422 / 400: validation', () => {
       [
         'POST',
         `memberships/${t.owner.membership.id}/grants`,
-        { roleId: t.roles.employee.id, scopeType: 'project', scopeId: t.org.id },
+        { roleId: t.roles.employee.id, scopeType: 'galaxy', scopeId: t.org.id },
       ],
       [
         'POST',

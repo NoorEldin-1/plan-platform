@@ -26,7 +26,7 @@ export interface GrantDto {
   roleId: string;
   roleKey: string;
   roleName: string;
-  scopeType: 'organization' | 'workspace' | 'department';
+  scopeType: 'organization' | 'workspace' | 'department' | 'project';
   scopeId: string | null;
   grantedByMembershipId: string | null;
   createdAt: string;
@@ -178,11 +178,17 @@ export class GrantsService {
               scopeType: 'org',
               scopeId: actor.organizationId,
             }
-          : {
-              organizationId: actor.organizationId,
-              scopeType: grant.scopeType as 'workspace' | 'department',
-              scopeId: grant.scopeId as string,
-            };
+          : grant.scopeType === 'project'
+            ? ((await this.projectTarget(tx, actor.organizationId, grant.scopeId as string)) ?? {
+                organizationId: actor.organizationId,
+                scopeType: 'project',
+                scopeId: grant.scopeId as string,
+              })
+            : {
+                organizationId: actor.organizationId,
+                scopeType: grant.scopeType as 'workspace' | 'department',
+                scopeId: grant.scopeId as string,
+              };
       // You can only revoke what you could grant.
       const decision = explainGrantDelegation(
         actor.principal,
@@ -239,12 +245,34 @@ export class GrantsService {
     return m;
   }
 
-  /** Phase 1 knows organization, workspace and department scopes; the target must exist in this organization. */
+  /** A project as a grant target, with its workspace and department as ancestors (for delegation). */
+  private async projectTarget(tx: Tx, organizationId: string, projectId: string) {
+    const project = await tx.project.findFirst({
+      where: { id: projectId, organizationId },
+      select: { id: true, workspaceId: true, departmentId: true },
+    });
+    if (!project) return null;
+    const ancestry = [
+      ...(project.workspaceId ? [{ type: 'workspace' as const, id: project.workspaceId }] : []),
+      ...(project.departmentId ? [{ type: 'department' as const, id: project.departmentId }] : []),
+    ];
+    return { organizationId, scopeType: 'project' as const, scopeId: project.id, ancestry };
+  }
+
+  /** Organization, workspace, department or project scope; the target must exist in this organization. */
   private async resolveScope(tx: Tx, actor: Actor, input: CreateGrantInput): Promise<GrantTarget> {
     const organizationId = actor.organizationId;
     if (input.scopeType === 'organization')
       return { organizationId, scopeType: 'org', scopeId: organizationId };
     const scopeId = input.scopeId as string;
+    if (input.scopeType === 'project') {
+      const target = await this.projectTarget(tx, organizationId, scopeId);
+      if (!target)
+        throw unprocessable(ORG_ERROR.REFERENCE_INVALID, 'The project does not exist', {
+          field: 'scopeId',
+        });
+      return target;
+    }
     const exists =
       input.scopeType === 'workspace'
         ? await tx.workspace.findFirst({ where: { id: scopeId, organizationId } })
