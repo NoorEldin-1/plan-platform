@@ -228,7 +228,7 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       'knowledge.read',
       'ai.use',
     ],
-    grantableScopes: ['workspace', 'department'],
+    grantableScopes: ['org', 'workspace', 'department'],
   }),
 
   creator_designer: role({
@@ -245,7 +245,7 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       'ai.use',
     ],
     participantOnly: ['task.update', 'task.transition', 'task.submit'],
-    grantableScopes: ['workspace', 'department', 'project'],
+    grantableScopes: ['org', 'workspace', 'department', 'project'],
   }),
 
   publisher: role({
@@ -263,7 +263,7 @@ export const DEFAULT_ROLES: Readonly<Record<DefaultRoleKey, DefaultRole>> = Obje
       'social.publish',
       'social.read_analytics',
     ],
-    grantableScopes: ['workspace', 'department', 'project'],
+    grantableScopes: ['org', 'workspace', 'department', 'project'],
   }),
 
   client: role({

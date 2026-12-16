@@ -19,9 +19,9 @@ const SYSTEM_ROLE_SCOPES: Readonly<Record<string, readonly InviteScopeKind[]>> =
   project_manager: [], // project scope only: invitations cannot target a project yet (Phase 2)
   team_lead: ['department'],
   employee: ['department'],
-  marketing_manager: ['workspace', 'department'],
-  creator_designer: ['workspace', 'department'],
-  publisher: ['workspace', 'department'],
+  marketing_manager: ['organization', 'workspace', 'department'],
+  creator_designer: ['organization', 'workspace', 'department'],
+  publisher: ['organization', 'workspace', 'department'],
   client: [], // project/resource scope only
 };
 
