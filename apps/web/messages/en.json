@@ -75,7 +75,8 @@
     "signOut": "Sign out",
     "signOutTitle": "Sign out of PLAN?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
-    "notificationsUnread": "Notifications ({count} unread)"
+    "notificationsUnread": "Notifications ({count} unread)",
+    "guide": "User guide"
   },
   "states": {
     "loading": "Loading",
@@ -191,7 +192,8 @@
     "unavailableTitle": "Sign-in is temporarily unavailable",
     "unavailableText": "We could not reach the identity provider. Try again in a moment.",
     "failedTitle": "We could not sign you in",
-    "failedText": "The sign-in did not complete. Try again; if it keeps failing, contact your administrator."
+    "failedText": "The sign-in did not complete. Try again; if it keeps failing, contact your administrator.",
+    "guide": "New here? Read the user guide"
   },
   "orgs": {
     "title": "Select organization",
