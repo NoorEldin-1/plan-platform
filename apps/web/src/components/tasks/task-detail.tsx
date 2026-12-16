@@ -616,6 +616,7 @@ function PropsEditor({
   );
   const [tags, setTags] = useState(task.tags.join(', '));
   const [assignees, setAssignees] = useState(task.assignees.map((a) => a.membershipId));
+  const [reviewer, setReviewer] = useState(task.reviewer?.membershipId ?? '');
   const [problem, setProblem] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
@@ -648,6 +649,8 @@ function PropsEditor({
       )
     )
       body.assigneeMembershipIds = assignees;
+    if (canAssign && reviewer !== (task.reviewer?.membershipId ?? ''))
+      body.reviewerMembershipId = reviewer || null;
     if (Object.keys(body).length === 0) return;
     void onSave(body);
   }
@@ -718,6 +721,20 @@ function PropsEditor({
               </label>
             ))}
           </fieldset>
+        ) : null}
+        {canAssign ? (
+          <label className="col" style={{ gap: 4 }}>
+            <span className="muted">{t('props.reviewer')}</span>
+            <Select
+              value={reviewer}
+              testId="edit-reviewer"
+              onChange={setReviewer}
+              options={[
+                { value: '', label: t('props.none') },
+                ...members.map((m) => ({ value: m.membershipId, label: m.displayName })),
+              ]}
+            />
+          </label>
         ) : null}
         {problem ? (
           <div role="alert" className="hint" data-testid="props-error">

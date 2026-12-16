@@ -168,5 +168,19 @@ describe('TaskDetailView', () => {
     await userEvent.click(screen.getByTestId('props-edit'));
     expect(screen.getByTestId('edit-priority')).toBeInTheDocument();
     expect(screen.queryByTestId('edit-assignee-m1')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^Reviewer/ })).toBeNull();
+  });
+
+  it('sets the reviewer from Edit properties', async () => {
+    vi.mocked(updateTaskAction).mockResolvedValueOnce({ ok: true, data: task() });
+    wrap(task());
+    await userEvent.click(screen.getByTestId('props-edit'));
+    await userEvent.click(screen.getByRole('combobox', { name: /^Reviewer/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Omar' }));
+    await userEvent.click(screen.getByTestId('props-save'));
+    expect(updateTaskAction).toHaveBeenCalledWith('t1', {
+      reviewerMembershipId: 'm1',
+      expectedVersion: 4,
+    });
   });
 });

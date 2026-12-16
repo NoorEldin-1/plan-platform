@@ -927,8 +927,8 @@ export const SECTIONS: Section[] = [
             ar: 'افتح التاسك الجديد: ضيف الوصف والمعايير (يعني إيه التاسك خلص).',
           },
           {
-            en: 'Press “Edit properties” and pick the assignees. Only members of the project team can be assigned.',
-            ar: 'اضغط “تعديل الخصائص” واختار المكلّفين. لازم يكونوا من فريق المشروع.',
+            en: 'Press “Edit properties”, pick the assignees and the “Reviewer” who checks the work. Only members of the project team can be chosen. With no reviewer, submissions go to the project owner.',
+            ar: 'اضغط “تعديل الخصائص” واختار المكلّفين و“المراجع” اللي هيراجع الشغل. لازم يكونوا من فريق المشروع. لو مفيش مراجع، التسليم بيروح لصاحب المشروع.',
           },
           {
             en: 'Each assignee gets a notification and sees the task in My work.',
