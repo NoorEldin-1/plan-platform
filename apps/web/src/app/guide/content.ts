@@ -1306,8 +1306,8 @@ export const SECTIONS: Section[] = [
             ar: 'ارفع التصميم الأول: الاستوديو ثم الوسائط ثم “أصل جديد”. بيتفحص، ومينفعش يتستخدم غير لما يطلع سليم.',
           },
           {
-            en: 'Open Studio → Content → “New post”. Pick the brand and campaign, write the caption, and choose the channels.',
-            ar: 'افتح الاستوديو ثم المحتوى ثم “منشور جديد”. اختار البراند والحملة، واكتب النص، واختار القنوات.',
+            en: 'Open Studio → Content → “New post”. Pick the brand, type a title, pick the campaign if any, and press “Create”. The post page opens: write the caption, choose the channels, and press “Save”.',
+            ar: 'افتح الاستوديو ثم المحتوى ثم “منشور جديد”. اختار البراند، واكتب عنوان، واختار الحملة لو فيه، واضغط “إنشاء”. صفحة المنشور هتفتح: اكتب النص، واختار القنوات، واضغط “حفظ”.',
           },
           {
             en: 'Press “Attach media” and pick the asset (from the same brand).',
@@ -1322,6 +1322,14 @@ export const SECTIONS: Section[] = [
             ar: 'وهو قيد المراجعة البوست بيتقفل. لو رجع، صلّحه واضغط “إعادة الإرسال للموافقة”.',
           },
         ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'A post needs at least one channel, and a channel is a social account connected to the brand (Studio → Accounts). If Accounts says “Not available in this deployment” for every provider, no account can be connected yet, so posts cannot be sent for approval: ask the administrator to set up the social providers.',
+          ar: 'المنشور لازم يكون ليه قناة واحدة على الأقل، والقناة هي حساب سوشيال مربوط بالبراند (الاستوديو ثم الحسابات). لو صفحة الحسابات مكتوب فيها “غير متاح في هذا النشر” قدام كل المزودين، يبقى مفيش حساب ينفع يتربط لسه، وبالتالي المنشورات مش هتتبعت للموافقة: اطلب من المسؤول يجهّز مزودي السوشيال.',
+        },
       },
       {
         kind: 'steps',
