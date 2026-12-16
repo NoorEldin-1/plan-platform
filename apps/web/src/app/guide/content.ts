@@ -1,0 +1,1640 @@
+/**
+ * The PLAN user guide (public page at /guide), in English and Arabic.
+ *
+ * RULE: every change to the platform that a user can see (a new page, a renamed button, a new
+ * status, a changed permission, a new step in a flow) must update this file in the same PR.
+ * `guide.test.ts` fails when a sidebar page has no entry here, as a reminder.
+ */
+
+export type Lang = 'en' | 'ar';
+export interface L {
+  en: string;
+  ar: string;
+}
+
+export type RoleKey =
+  | 'owner'
+  | 'executive'
+  | 'department_manager'
+  | 'project_manager'
+  | 'team_lead'
+  | 'employee'
+  | 'marketing_manager'
+  | 'creator_designer'
+  | 'publisher'
+  | 'client';
+
+export type Tone = 'gray' | 'blue' | 'amber' | 'violet' | 'green' | 'red' | 'teal';
+
+export type Block =
+  | { kind: 'p'; text: L; roles?: RoleKey[]; link?: string }
+  | { kind: 'steps'; title: L; items: L[]; roles?: RoleKey[]; link?: string }
+  | { kind: 'list'; title?: L; items: L[]; roles?: RoleKey[]; link?: string }
+  | { kind: 'note'; tone: 'tip' | 'warn'; text: L; roles?: RoleKey[] }
+  | { kind: 'flow'; title: L; states: { label: L; tone: Tone; hint: L }[]; roles?: RoleKey[] }
+  | { kind: 'pages'; items: PageEntry[] }
+  | { kind: 'faq'; items: { q: L; a: L; roles?: RoleKey[] }[] };
+
+export interface PageEntry {
+  /** Matches the sidebar item id in lib/nav.ts (checked by guide.test.ts). */
+  navId: string;
+  name: L;
+  where: string;
+  what: L;
+  who: L;
+  roles: RoleKey[];
+}
+
+export interface Section {
+  id: string;
+  title: L;
+  intro: L;
+  /** Omit = for everyone. */
+  roles?: RoleKey[];
+  blocks: Block[];
+}
+
+export interface RoleInfo {
+  key: RoleKey;
+  name: L;
+  short: L;
+  does: L[];
+  cannot: L[];
+}
+
+export const GUIDE_UPDATED = '2026-12-16';
+
+const STAFF: RoleKey[] = [
+  'owner',
+  'executive',
+  'department_manager',
+  'project_manager',
+  'team_lead',
+  'employee',
+  'marketing_manager',
+  'creator_designer',
+  'publisher',
+];
+const MANAGERS: RoleKey[] = ['owner', 'department_manager', 'project_manager', 'team_lead'];
+const DOERS: RoleKey[] = [
+  'employee',
+  'creator_designer',
+  'team_lead',
+  'project_manager',
+  'department_manager',
+  'marketing_manager',
+];
+
+export const UI: Record<string, L> = {
+  title: { en: 'PLAN user guide', ar: 'دليل استخدام PLAN' },
+  lead: {
+    en: 'Everything the team needs to work in PLAN: who does what, every page, and every step of a task from start to finish. Pick your role to see only what applies to you.',
+    ar: 'كل ما يحتاجه الفريق للعمل على PLAN: مين بيعمل إيه، كل صفحة، وكل خطوة في التاسك من أولها لآخرها. اختر دورك عشان تشوف اللي يخصك بس.',
+  },
+  pickRole: { en: 'I am a…', ar: 'أنا…' },
+  everyone: { en: 'Show everything', ar: 'اعرض الكل' },
+  filtered: {
+    en: 'Showing what applies to: ',
+    ar: 'معروض اللي يخص: ',
+  },
+  contents: { en: 'On this page', ar: 'في الصفحة دي' },
+  updated: { en: 'Last updated', ar: 'آخر تحديث' },
+  openApp: { en: 'Open PLAN', ar: 'افتح PLAN' },
+  language: { en: 'العربية', ar: 'English' },
+  theme: { en: 'Switch theme', ar: 'تغيير المظهر' },
+  does: { en: 'What you do', ar: 'اللي بتعمله' },
+  cannot: { en: 'What you can’t do', ar: 'اللي مش من صلاحيتك' },
+  where: { en: 'Where', ar: 'المكان' },
+  who: { en: 'Who sees it', ar: 'مين بيشوفها' },
+  forRoles: { en: 'For', ar: 'لـ' },
+  nothing: {
+    en: 'Nothing in this section applies to this role.',
+    ar: 'مفيش حاجة في القسم ده تخص الدور ده.',
+  },
+  roleHelp: {
+    en: 'Not sure which role you have? Look at the top of PLAN: your role is written under your name (on wide screens). You can also find it in My account.',
+    ar: 'مش متأكد دورك إيه؟ بص فوق في PLAN: دورك مكتوب تحت اسمك (على الشاشات العريضة). وتلاقيه كمان في “حسابي”.',
+  },
+};
+
+export const ROLES: RoleInfo[] = [
+  {
+    key: 'owner',
+    name: { en: 'Owner', ar: 'المالك' },
+    short: { en: 'Runs the whole organization.', ar: 'مسؤول عن المؤسسة كلها.' },
+    does: [
+      { en: 'Has every permission in the organization.', ar: 'معاه كل الصلاحيات في المؤسسة.' },
+      {
+        en: 'Invites people, creates departments and teams, and gives roles.',
+        ar: 'بيدعو الناس، وبيعمل الأقسام والفرق، وبيدّي الأدوار.',
+      },
+      {
+        en: 'Sets organization settings, integrations and AI policy from Admin.',
+        ar: 'بيظبط إعدادات المؤسسة والربط مع الأنظمة التانية وسياسة الذكاء الاصطناعي من الإدارة.',
+      },
+      {
+        en: 'Can review and close any task, and sees every report.',
+        ar: 'يقدر يراجع ويقفل أي تاسك، وبيشوف كل التقارير.',
+      },
+    ],
+    cannot: [
+      {
+        en: 'Approve their own request when a workflow forbids self-approval.',
+        ar: 'يوافق على طلب هو اللي قدمه، لو الإجراء بيمنع الموافقة على النفس.',
+      },
+    ],
+  },
+  {
+    key: 'executive',
+    name: { en: 'Executive (CEO)', ar: 'المدير التنفيذي' },
+    short: {
+      en: 'Follows results and decides on approvals.',
+      ar: 'بيتابع النتايج وبياخد قرار في الموافقات.',
+    },
+    does: [
+      {
+        en: 'Reads every project, task and file, and comments.',
+        ar: 'بيقرا كل المشاريع والتاسكات والملفات، وبيعلّق.',
+      },
+      {
+        en: 'Approves or rejects approval requests.',
+        ar: 'بيوافق أو بيرفض طلبات الموافقة.',
+      },
+      {
+        en: 'Opens the Executive dashboard, Reports and Goals, exports reports, and manages goals. Can also view Studio, Workload, Knowledge, Files and Organization.',
+        ar: 'بيفتح لوحة المدير التنفيذي والتقارير والأهداف، وبيصدّر التقارير، وبيدير الأهداف. وكمان بيشوف الاستوديو وعبء العمل والمعرفة والملفات والمؤسسة.',
+      },
+    ],
+    cannot: [
+      { en: 'Create or edit tasks and projects.', ar: 'يعمل أو يعدّل تاسكات أو مشاريع.' },
+      {
+        en: 'Change anything in Organization (view only).',
+        ar: 'يغيّر أي حاجة في المؤسسة (بيشوف بس).',
+      },
+      { en: 'Manage members or roles.', ar: 'يدير الأعضاء أو الأدوار.' },
+    ],
+  },
+  {
+    key: 'department_manager',
+    name: { en: 'Department manager', ar: 'مدير القسم' },
+    short: { en: 'Runs one department and its people.', ar: 'مسؤول عن قسم وناسه.' },
+    does: [
+      {
+        en: 'Creates and edits projects, tasks and teams in their department.',
+        ar: 'بيعمل ويعدّل المشاريع والتاسكات والفرق في قسمه.',
+      },
+      {
+        en: 'Invites people, changes their department, and gives roles inside the department.',
+        ar: 'بيدعو ناس، وبيغيّر قسمهم، وبيدّيهم أدوار جوه القسم.',
+      },
+      {
+        en: 'Reviews submitted work and closes tasks.',
+        ar: 'بيراجع الشغل المسلَّم وبيقفل التاسكات.',
+      },
+      {
+        en: 'Creates projects and archives or restores them.',
+        ar: 'بيعمل المشاريع وبيأرشفها أو يستعيدها.',
+      },
+      {
+        en: 'Approves timesheets and reads the team’s daily reports and workload.',
+        ar: 'بيوافق على جداول الوقت، وبيقرا التقارير اليومية للفريق وعبء الشغل.',
+      },
+    ],
+    cannot: [
+      {
+        en: 'Change organization settings, see the audit log, or export reports.',
+        ar: 'يغيّر إعدادات المؤسسة، أو يشوف سجل التدقيق، أو يصدّر التقارير.',
+      },
+    ],
+  },
+  {
+    key: 'project_manager',
+    name: { en: 'Project manager', ar: 'مدير المشروع' },
+    short: { en: 'Runs the projects given to them.', ar: 'مسؤول عن المشاريع اللي معاه.' },
+    does: [
+      {
+        en: 'Edits the project, its members, budget and deadline.',
+        ar: 'بيعدّل المشروع وأعضاءه وميزانيته وميعاده.',
+      },
+      {
+        en: 'Creates tasks and assigns them to the project team.',
+        ar: 'بيعمل التاسكات ويوزعها على فريق المشروع.',
+      },
+      {
+        en: 'Marks the project as delivered and gives the client access to the portal.',
+        ar: 'بيعلّم المشروع إنه اتسلّم، وبيدّي العميل دخول على بوابة العملاء.',
+      },
+      {
+        en: 'Approves timesheets of the project’s people.',
+        ar: 'بيوافق على جداول وقت ناس المشروع.',
+      },
+    ],
+    cannot: [
+      {
+        en: 'Create new projects (a department manager or owner does).',
+        ar: 'يعمل مشروع جديد (ده دور مدير القسم أو المالك).',
+      },
+      { en: 'Manage departments.', ar: 'يدير الأقسام.' },
+      {
+        en: 'Review tasks (Start review, Complete task, Request changes): a team lead or department manager does.',
+        ar: 'يراجع التاسكات (بدء المراجعة، إكمال المهمة، طلب تعديلات): ده شغل قائد الفريق أو مدير القسم.',
+      },
+    ],
+  },
+  {
+    key: 'team_lead',
+    name: { en: 'Team lead / QA reviewer', ar: 'قائد الفريق / مراجع الجودة' },
+    short: {
+      en: 'Checks the team’s work before it closes.',
+      ar: 'بيراجع شغل الفريق قبل ما يتقفل.',
+    },
+    does: [
+      {
+        en: 'Creates and assigns tasks, and reviews submitted work.',
+        ar: 'بيعمل التاسكات ويوزعها، وبيراجع الشغل المسلَّم.',
+      },
+      {
+        en: 'Completes a task or sends it back with “Request changes”.',
+        ar: 'بيقفل التاسك أو بيرجّعه بـ “طلب تعديلات”.',
+      },
+      {
+        en: 'Reads the team’s daily reports and workload.',
+        ar: 'بيقرا التقارير اليومية للفريق وعبء الشغل.',
+      },
+    ],
+    cannot: [
+      { en: 'Edit project settings or budget.', ar: 'يعدّل إعدادات المشروع أو ميزانيته.' },
+      { en: 'Manage members.', ar: 'يدير الأعضاء.' },
+    ],
+  },
+  {
+    key: 'employee',
+    name: { en: 'Employee', ar: 'موظف' },
+    short: { en: 'Does the tasks assigned to them.', ar: 'بيشتغل على التاسكات اللي متوزعة عليه.' },
+    does: [
+      {
+        en: 'Works only on tasks they are assigned to: starts them, uploads the work, and submits for review.',
+        ar: 'بيشتغل على التاسكات اللي عليه بس: بيبدأها، وبيرفع الشغل، وبيسلّمه للمراجعة.',
+      },
+      { en: 'Comments and attaches files.', ar: 'بيعلّق وبيرفع ملفات.' },
+      {
+        en: 'Logs time, submits a timesheet, and sends the daily report.',
+        ar: 'بيسجّل وقته، وبيسلّم جدول الوقت، وبيبعت التقرير اليومي.',
+      },
+    ],
+    cannot: [
+      {
+        en: 'Close their own task: a reviewer does that.',
+        ar: 'يقفل التاسك بتاعه بنفسه: المراجع هو اللي بيقفله.',
+      },
+      { en: 'Create projects or assign tasks.', ar: 'يعمل مشاريع أو يوزّع تاسكات.' },
+      {
+        en: 'Edit tasks they are not assigned to.',
+        ar: 'يعدّل تاسك مش متوزع عليه.',
+      },
+    ],
+  },
+  {
+    key: 'marketing_manager',
+    name: { en: 'Marketing manager', ar: 'مدير التسويق' },
+    short: {
+      en: 'Runs brands, campaigns and content.',
+      ar: 'مسؤول عن البراندات والحملات والمحتوى.',
+    },
+    does: [
+      {
+        en: 'Manages brands, campaigns and connected social accounts in Studio.',
+        ar: 'بيدير البراندات والحملات والحسابات المربوطة في الاستوديو.',
+      },
+      {
+        en: 'Approves, sends back or rejects content (the step after QA review).',
+        ar: 'بيوافق على المحتوى أو بيرجّعه أو بيرفضه (الخطوة اللي بعد مراجعة الجودة).',
+      },
+      {
+        en: 'Creates and assigns tasks, and reads analytics and reports.',
+        ar: 'بيعمل التاسكات ويوزعها، وبيقرا الإحصائيات والتقارير.',
+      },
+    ],
+    cannot: [
+      { en: 'Manage members or departments.', ar: 'يدير الأعضاء أو الأقسام.' },
+      {
+        en: 'Schedule or publish content: the publisher does.',
+        ar: 'يجدول أو ينشر المحتوى: ده شغل الناشر.',
+      },
+      {
+        en: 'Move a task’s status or submit work.',
+        ar: 'يغيّر حالة تاسك أو يسلّم شغل.',
+      },
+    ],
+  },
+  {
+    key: 'creator_designer',
+    name: { en: 'Creator / designer', ar: 'منشئ / مصمم' },
+    short: { en: 'Makes the content and designs.', ar: 'بيعمل المحتوى والتصميمات.' },
+    does: [
+      {
+        en: 'Uploads designs to Studio → Media, writes posts, and presses “Submit for approval”.',
+        ar: 'بيرفع التصميمات على الاستوديو ثم الوسائط، وبيكتب البوستات، وبيضغط “إرسال للموافقة”.',
+      },
+      {
+        en: 'Works on assigned tasks the same way an employee does.',
+        ar: 'بيشتغل على التاسكات اللي عليه بنفس طريقة الموظف.',
+      },
+    ],
+    cannot: [
+      { en: 'Approve, schedule or publish content.', ar: 'يوافق على المحتوى أو يجدوله أو ينشره.' },
+    ],
+  },
+  {
+    key: 'publisher',
+    name: { en: 'Publisher', ar: 'ناشر' },
+    short: {
+      en: 'Schedules and publishes approved content.',
+      ar: 'بيجدول وينشر المحتوى المتوافق عليه.',
+    },
+    does: [
+      {
+        en: 'Schedules approved content from Studio → Calendar and follows it in the Queue until it is published.',
+        ar: 'بيجدول المحتوى المعتمد من الاستوديو ثم التقويم، وبيتابعه في “قائمة الانتظار” لحد ما يتنشر.',
+      },
+      { en: 'Reads analytics of published posts.', ar: 'بيقرا إحصائيات البوستات المنشورة.' },
+    ],
+    cannot: [
+      { en: 'Write or approve content.', ar: 'يكتب المحتوى أو يوافق عليه.' },
+      { en: 'Upload files or use PLAN AI.', ar: 'يرفع ملفات أو يستخدم مساعد PLAN.' },
+    ],
+  },
+  {
+    key: 'client',
+    name: { en: 'Client / guest', ar: 'عميل / ضيف' },
+    short: {
+      en: 'Follows their project from the client portal.',
+      ar: 'بيتابع مشروعه من بوابة العملاء.',
+    },
+    does: [
+      {
+        en: 'Sees only the projects shared with them, in the client portal.',
+        ar: 'بيشوف المشاريع اللي اتشاركت معاه بس، من بوابة العملاء.',
+      },
+      {
+        en: 'Downloads shared deliverables, reads shared comments, and approves, requests changes or rejects.',
+        ar: 'بينزّل المخرجات المشتركة، وبيقرا التعليقات المشتركة، وبيوافق أو يطلب تعديلات أو يرفض.',
+      },
+    ],
+    cannot: [
+      {
+        en: 'See internal tasks, people, time or reports.',
+        ar: 'يشوف التاسكات الداخلية أو الناس أو الوقت أو التقارير.',
+      },
+    ],
+  },
+];
+
+export const SECTIONS: Section[] = [
+  {
+    id: 'start',
+    title: { en: 'Getting started', ar: 'البداية' },
+    intro: {
+      en: 'How to get in, and the parts of the screen you will use every day.',
+      ar: 'إزاي تدخل، وأجزاء الشاشة اللي هتستخدمها كل يوم.',
+    },
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'First sign-in', ar: 'أول دخول' },
+        link: '/dashboard',
+        items: [
+          {
+            en: 'Open the invitation email and press the link. If you didn’t get one, ask your manager to invite you.',
+            ar: 'افتح إيميل الدعوة واضغط على اللينك. لو موصلكش، اطلب من مديرك يبعتلك دعوة.',
+          },
+          {
+            en: 'The page shows the organization, who invited you, your role and when the invitation expires. Press “Sign in to accept”, or, if you have no account, “Create one with this e-mail address”. Use the same e-mail the invitation was sent to.',
+            ar: 'الصفحة هتوريك المؤسسة، ومين دعاك، ودورك، وامتى الدعوة تنتهي. اضغط “سجّل الدخول للقبول”، أو لو معندكش حساب “أنشئ حسابًا بهذا البريد”. لازم تستخدم نفس الإيميل اللي الدعوة اتبعتت عليه.',
+          },
+          {
+            en: 'Press “Accept invitation”, then “Open my workspace”. Each invitation link works only once.',
+            ar: 'اضغط “قبول الدعوة”، وبعدها “فتح مساحة عملي”. كل لينك دعوة بيشتغل مرة واحدة بس.',
+          },
+          {
+            en: 'If you belong to more than one organization and none is chosen yet, pick the one you want to work in. Later you switch from the organization button at the top (“Switch organization”).',
+            ar: 'لو انت في أكتر من مؤسسة ولسه مختارتش، اختار اللي عايز تشتغل فيها. وبعد كده تبدّل من زرار المؤسسة اللي فوق (“تبديل المؤسسة”).',
+          },
+          {
+            en: 'You land on Home (/dashboard). Later you sign in directly at plane.autoaimagix.com.',
+            ar: 'هتوصل للرئيسية (/dashboard). وبعد كده بتدخل على طول من plane.autoaimagix.com.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'The screen', ar: 'أجزاء الشاشة' },
+        items: [
+          {
+            en: 'Sidebar (left in English, right in Arabic): the pages you can open. You only see pages your role allows. The “[” key or the button at its bottom collapses it; on mobile it becomes a bar at the bottom.',
+            ar: 'القائمة الجانبية (يمين في العربي وشمال في الإنجليزي): الصفحات اللي تقدر تفتحها. بتشوف بس الصفحات اللي دورك يسمح بيها. زرار “[” أو الزرار اللي تحتها بيصغّرها، وعلى الموبايل بتبقى شريط تحت.',
+          },
+          {
+            en: 'Search bar at the top: find projects, tasks and people. Press Ctrl+K (⌘K on Mac) to jump to it.',
+            ar: 'خانة البحث فوق: دوّر على مشروع أو تاسك أو شخص. اضغط Ctrl+K (أو ⌘K على الماك) عشان توصلها بسرعة.',
+          },
+          {
+            en: 'Globe button: switches between Arabic and English. Moon/sun button: switches dark and light theme.',
+            ar: 'زرار الكرة الأرضية: بيبدّل بين العربي والإنجليزي. زرار القمر/الشمس: بيبدّل بين المظهر الغامق والفاتح.',
+          },
+          {
+            en: 'Bell: your notifications (a task assigned to you, a review, a comment, an approval).',
+            ar: 'الجرس: الإشعارات (تاسك اتوزع عليك، مراجعة، تعليق، موافقة).',
+          },
+          {
+            en: '“User guide” button (book icon): opens this guide in a new tab.',
+            ar: 'زرار “دليل الاستخدام” (أيقونة الكتاب): بيفتح الدليل ده في تاب جديدة.',
+          },
+          {
+            en: 'Your name: opens My account, My work, My timesheet, and Sign out (it asks you to confirm).',
+            ar: 'اسمك: بيفتح “حسابي”، و“عملي”، و“جدول وقتي”، وتسجيل الخروج (بيسألك تأكد).',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Your account', ar: 'حسابك' },
+        link: '/account',
+        items: [
+          {
+            en: 'Press your name at the top, then “My account”.',
+            ar: 'اضغط على اسمك فوق، وبعدها “حسابي”.',
+          },
+          {
+            en: 'You see your name, email and title (your role), and the organizations you belong to with your role in each.',
+            ar: 'هتلاقي اسمك وإيميلك والمسمى (دورك)، والمؤسسات اللي انت فيها ودورك في كل واحدة.',
+          },
+          {
+            en: 'Press “Change password” or “Set up two-step verification”: you finish it on the secure sign-in page, then come back. “Notification settings” is on the same page.',
+            ar: 'اضغط “تغيير كلمة المرور” أو “إعداد التحقق بخطوتين”: هتكمّل في صفحة الدخول الآمنة وبعدها ترجع. و“إعدادات الإشعارات” في نفس الصفحة.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'Your name and email come from your sign-in account. To change them, ask an admin.',
+          ar: 'اسمك وإيميلك جايين من حساب الدخول. لو عايز تغيّرهم، كلّم الأدمن.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'roles',
+    title: { en: 'Who does what', ar: 'مين بيعمل إيه' },
+    intro: {
+      en: 'Every person has a role. The role decides which pages you see and which buttons you can press. Pick your role at the top to filter the whole guide.',
+      ar: 'كل شخص ليه دور. الدور بيحدد الصفحات اللي بتشوفها والأزرار اللي تقدر تضغطها. اختار دورك فوق عشان الدليل كله يتفلتر عليه.',
+    },
+    blocks: [],
+  },
+  {
+    id: 'pages',
+    title: { en: 'Every page, explained', ar: 'شرح كل صفحة' },
+    intro: {
+      en: 'What each page in the sidebar is for, and who can open it.',
+      ar: 'كل صفحة في القائمة الجانبية بتعمل إيه، ومين يقدر يفتحها.',
+    },
+    blocks: [
+      {
+        kind: 'pages',
+        items: [
+          {
+            navId: 'home',
+            name: { en: 'Home', ar: 'الرئيسية' },
+            where: '/dashboard',
+            what: {
+              en: 'What needs you today; it depends on your role. Owners and department/project managers see projects, active and overdue tasks, what waits for them, today’s daily reports and blocked tasks. Executives see the “Executive overview”. Everyone else sees tasks due today, overdue, blocked and waiting for review, what is coming up, their timer and their day.',
+              ar: 'اللي محتاجك النهارده، وبيختلف حسب دورك. المالك ومدير القسم ومدير المشروع بيشوفوا المشاريع، والتاسكات الشغالة والمتأخرة، واللي مستنيهم، والتقارير اليومية، والتاسكات المعطلة. المدير التنفيذي بيشوف “نظرة تنفيذية”. الباقي بيشوف المطلوب النهارده، والمتأخر، والمعطل، واللي مستني مراجعة، واللي جاي، والمؤقت، ويومه.',
+            },
+            who: { en: 'Everyone', ar: 'الكل' },
+            roles: STAFF,
+          },
+          {
+            navId: 'mywork',
+            name: { en: 'My work', ar: 'عملي' },
+            where: '/me/tasks',
+            what: {
+              en: 'Your workspace, in tabs: My tasks, Calendar, Projects, Time, Leave, Timesheets and Daily report. Managers also get Approvals and Team reports; some roles also see Goals and Documents. You only see the tabs your role allows.',
+              ar: 'مساحة شغلك في تابات: “مهامي”، “التقويم”، “المشاريع”، “الوقت”، “الإجازات”، “جداول الوقت”، “التقرير اليومي”. المديرين كمان عندهم “الموافقات” و“تقارير الفريق”، وفي أدوار بتشوف “الأهداف” و“المستندات”. بتشوف بس التابات اللي دورك يسمح بيها.',
+            },
+            who: { en: 'All staff', ar: 'كل الموظفين' },
+            roles: STAFF,
+          },
+          {
+            navId: 'projects',
+            name: { en: 'Projects', ar: 'المشاريع' },
+            where: '/projects',
+            what: {
+              en: 'All projects you can see. Open one to see its board, list, timeline, files, members and budget.',
+              ar: 'كل المشاريع اللي تقدر تشوفها. افتح أي مشروع تلاقي اللوحة والقائمة والجدول الزمني والملفات والأعضاء والميزانية.',
+            },
+            who: { en: 'All staff', ar: 'كل الموظفين' },
+            roles: STAFF,
+          },
+          {
+            navId: 'approvals',
+            name: { en: 'Approvals', ar: 'الموافقات' },
+            where: '/approvals/inbox',
+            what: {
+              en: 'Requests waiting for your decision (leave, timesheets, content, tasks under an approval policy): “Approve”, “Request changes” or “Reject”. Tabs: Inbox, My requests, Templates, Delegations. Submitted tasks are NOT here: they come as notifications.',
+              ar: 'الطلبات اللي مستنية قرارك (إجازات، جداول وقت، محتوى، تاسكات عليها سياسة اعتماد): “موافقة” أو “طلب تعديلات” أو “رفض”. التابات: “الوارد”، “طلباتي”، “القوالب”، “التفويضات”. التاسكات المسلّمة مش هنا: بتوصل كإشعارات.',
+            },
+            who: {
+              en: 'Owner, executives, department and project managers, team leads and marketing managers',
+              ar: 'المالك والمدير التنفيذي ومدير القسم ومدير المشروع وقائد الفريق ومدير التسويق',
+            },
+            roles: [...MANAGERS, 'executive', 'marketing_manager'],
+          },
+          {
+            navId: 'time',
+            name: { en: 'Time & workload', ar: 'الوقت والأحمال' },
+            where: '/me/timesheets',
+            what: {
+              en: 'Your timesheet: the time you logged on tasks in each period (week or month). Submit it after the period ends.',
+              ar: 'جدول وقتك: الوقت اللي سجلته على التاسكات في كل فترة (أسبوع أو شهر). سلّمه بعد ما الفترة تخلص.',
+            },
+            who: { en: 'Everyone who logs time', ar: 'كل اللي بيسجّل وقت' },
+            roles: [...DOERS, 'owner', 'publisher'],
+          },
+          {
+            navId: 'workload',
+            name: { en: 'Workload', ar: 'عبء العمل' },
+            where: '/workload',
+            what: {
+              en: 'How busy people are in the chosen period. Managers see the people they manage; everyone else sees only their own load.',
+              ar: 'كل شخص مشغول قد إيه في الفترة اللي تختارها. المدير بيشوف الناس اللي تحته، والباقي بيشوف حِمله هو بس.',
+            },
+            who: { en: 'All staff', ar: 'كل الموظفين' },
+            roles: STAFF,
+          },
+          {
+            navId: 'studio',
+            name: { en: 'Studio', ar: 'الاستوديو' },
+            where: '/studio/dashboard',
+            what: {
+              en: 'The marketing area: brands, campaigns, content, calendar, publishing queue, inbox and analytics.',
+              ar: 'منطقة التسويق: البراندات، والحملات، والمحتوى، والتقويم، وقائمة النشر، والرسائل، والإحصائيات.',
+            },
+            who: { en: 'Marketing team', ar: 'فريق التسويق' },
+            roles: ['owner', 'executive', 'marketing_manager', 'creator_designer', 'publisher'],
+          },
+          {
+            navId: 'executive',
+            name: { en: 'Executive dashboard', ar: 'لوحة المدير التنفيذي' },
+            where: '/executive',
+            what: {
+              en: 'The big picture: project health, deadlines at risk, and team load across the organization.',
+              ar: 'الصورة الكبيرة: حالة المشاريع، والمواعيد اللي في خطر، وحِمل الفرق في المؤسسة كلها.',
+            },
+            who: { en: 'Anyone with report access', ar: 'أي حد معاه صلاحية التقارير' },
+            roles: [
+              'owner',
+              'executive',
+              'department_manager',
+              'project_manager',
+              'marketing_manager',
+            ],
+          },
+          {
+            navId: 'reports',
+            name: { en: 'Reports', ar: 'التقارير' },
+            where: '/reports',
+            what: {
+              en: 'Ready reports on projects, time, tasks and campaigns. Filter them and export.',
+              ar: 'تقارير جاهزة عن المشاريع والوقت والتاسكات والحملات. فلترها وصدّرها.',
+            },
+            who: { en: 'Anyone with report access', ar: 'أي حد معاه صلاحية التقارير' },
+            roles: [
+              'owner',
+              'executive',
+              'department_manager',
+              'project_manager',
+              'marketing_manager',
+            ],
+          },
+          {
+            navId: 'goals',
+            name: { en: 'Goals', ar: 'الأهداف' },
+            where: '/goals',
+            what: {
+              en: 'Organization goals and how far each one has come.',
+              ar: 'أهداف المؤسسة ووصلت لفين.',
+            },
+            who: {
+              en: 'Owner, executives, department managers',
+              ar: 'المالك والمدير التنفيذي ومديرين الأقسام',
+            },
+            roles: ['owner', 'executive', 'department_manager'],
+          },
+          {
+            navId: 'knowledge',
+            name: { en: 'Knowledge', ar: 'المعرفة' },
+            where: '/knowledge',
+            what: {
+              en: 'Shared pages: how-tos, policies and team notes.',
+              ar: 'صفحات مشتركة: طرق الشغل، والسياسات، وملاحظات الفريق.',
+            },
+            who: {
+              en: 'Owner, executives, department managers and marketing managers',
+              ar: 'المالك والمدير التنفيذي ومدير القسم ومدير التسويق',
+            },
+            roles: ['owner', 'executive', 'department_manager', 'marketing_manager'],
+          },
+          {
+            navId: 'files',
+            name: { en: 'Files', ar: 'الملفات' },
+            where: '/files',
+            what: {
+              en: 'Files attached to the Knowledge pages you can read. Project files are in each project’s Files tab. Every upload is scanned for viruses before it can be used.',
+              ar: 'الملفات المرفقة بصفحات المعرفة اللي تقدر تقراها. ملفات المشاريع في تبويب “الملفات” جوه كل مشروع. أي ملف بيتفحص من الفيروسات قبل ما يتستخدم.',
+            },
+            who: {
+              en: 'Owner, executives, department managers and marketing managers',
+              ar: 'المالك والمدير التنفيذي ومدير القسم ومدير التسويق',
+            },
+            roles: ['owner', 'executive', 'department_manager', 'marketing_manager'],
+          },
+          {
+            navId: 'automation',
+            name: { en: 'Automation', ar: 'الأتمتة' },
+            where: '/automation',
+            what: {
+              en: 'Rules that do work for you, for example “when a task is completed, notify the project manager”. On by default; the owner can turn it off for the organization.',
+              ar: 'قواعد بتعمل الشغل بدالك، زي “لما تاسك يتقفل، ابعت إشعار لمدير المشروع”. متفعّلة من الأول، والمالك يقدر يقفلها للمؤسسة.',
+            },
+            who: { en: 'Owner and admins', ar: 'المالك والأدمن' },
+            roles: ['owner'],
+          },
+          {
+            navId: 'ai',
+            name: { en: 'PLAN AI', ar: 'مساعد PLAN' },
+            where: '/ai',
+            what: {
+              en: 'An assistant that summarizes, drafts and answers questions about your work. On by default; the owner can turn it off for the organization.',
+              ar: 'مساعد بيلخّص ويكتب مسودات ويجاوب على أسئلة عن شغلك. متفعّل من الأول، والمالك يقدر يقفله للمؤسسة.',
+            },
+            who: { en: 'All staff, when on', ar: 'كل الموظفين، لو متفعّل' },
+            roles: STAFF.filter((r) => r !== 'publisher'),
+          },
+          {
+            navId: 'organization',
+            name: { en: 'Organization', ar: 'المؤسسة' },
+            where: '/organization/members',
+            what: {
+              en: 'Members, departments, teams, roles and work schedules.',
+              ar: 'الأعضاء، والأقسام، والفرق، والأدوار، ومواعيد الشغل.',
+            },
+            who: {
+              en: 'Owner, executives (view only) and department managers',
+              ar: 'المالك والمدير التنفيذي (عرض بس) ومدير القسم',
+            },
+            roles: ['owner', 'executive', 'department_manager'],
+          },
+          {
+            navId: 'admin',
+            name: { en: 'Admin', ar: 'الإدارة' },
+            where: '/admin/settings',
+            what: {
+              en: 'Organization settings, integrations and AI policy.',
+              ar: 'إعدادات المؤسسة، والربط مع الأنظمة التانية، وسياسة الذكاء الاصطناعي.',
+            },
+            who: { en: 'Owner', ar: 'المالك' },
+            roles: ['owner'],
+          },
+          {
+            navId: 'audit',
+            name: { en: 'Audit log', ar: 'سجل التدقيق' },
+            where: '/admin/audit',
+            what: {
+              en: 'Who did what and when, for every important action.',
+              ar: 'مين عمل إيه وامتى، لكل حركة مهمة.',
+            },
+            who: { en: 'Owner', ar: 'المالك' },
+            roles: ['owner'],
+          },
+          {
+            navId: 'legal-holds',
+            name: { en: 'Legal holds', ar: 'الحجز القانوني' },
+            where: '/admin/legal-holds',
+            what: {
+              en: 'Locks records so they cannot be deleted while a legal case is open.',
+              ar: 'بيقفل بيانات معينة عشان متتمسحش طول ما في قضية قانونية مفتوحة.',
+            },
+            who: { en: 'Owner', ar: 'المالك' },
+            roles: ['owner'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tasks',
+    title: { en: 'A task from start to finish', ar: 'التاسك من أوله لآخره' },
+    intro: {
+      en: 'Every task moves through the same statuses. All status changes are made from the “Move to” menu on the task page, except handing in the work, which has its own dark button: “Submit for review”.',
+      ar: 'كل تاسك بيمشي على نفس الحالات. كل تغيير في الحالة بيتعمل من قائمة “نقل إلى” في صفحة التاسك، ما عدا تسليم الشغل، ليه زرار غامق لوحده اسمه “تسليم للمراجعة”.',
+    },
+    roles: [...DOERS, 'owner', 'executive'],
+    blocks: [
+      {
+        kind: 'flow',
+        title: { en: 'Task statuses (main path)', ar: 'حالات التاسك (المسار الأساسي)' },
+        states: [
+          {
+            label: { en: 'Backlog', ar: 'قيد الانتظار' },
+            tone: 'gray',
+            hint: { en: 'Written down, not planned yet', ar: 'متسجل ولسه متخططش' },
+          },
+          {
+            label: { en: 'To Do', ar: 'للتنفيذ' },
+            tone: 'gray',
+            hint: { en: 'Planned, ready to start', ar: 'متخطط وجاهز يبدأ' },
+          },
+          {
+            label: { en: 'In Progress', ar: 'قيد التنفيذ' },
+            tone: 'blue',
+            hint: { en: 'Someone is working on it', ar: 'حد شغال عليه' },
+          },
+          {
+            label: { en: 'Submitted', ar: 'تم التسليم' },
+            tone: 'violet',
+            hint: { en: 'Work handed in as a revision', ar: 'الشغل اتسلّم كنسخة' },
+          },
+          {
+            label: { en: 'In Review', ar: 'قيد المراجعة' },
+            tone: 'amber',
+            hint: { en: 'A reviewer is checking it', ar: 'مراجع بيشيك عليه' },
+          },
+          {
+            label: { en: 'Completed', ar: 'مكتملة' },
+            tone: 'green',
+            hint: { en: 'Accepted and closed', ar: 'اتقبل واتقفل' },
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Other statuses', ar: 'حالات تانية' },
+        items: [
+          {
+            en: 'Changes Requested: the reviewer sent it back with a reason. Fix it, then submit a new revision (or pick “Resume work” first).',
+            ar: 'مطلوب تعديلات: المراجع رجّعه ومعاه السبب. صلّح، وسلّم نسخة جديدة (أو اختار “استئناف العمل” الأول).',
+          },
+          {
+            en: 'Blocked: something stops the work. A reason is required. Managers see it on Home in “Blockers needing attention”.',
+            ar: 'معطلة: في حاجة موقفة الشغل، والسبب لازم يتكتب. المديرين بيشوفوها في الرئيسية في كارت “عوائق تحتاج انتباهًا”.',
+          },
+          {
+            en: 'Pending Approval: waiting for the approvers named in the approval policy. They decide from Approvals and the task moves by itself; nobody moves it by hand.',
+            ar: 'بانتظار الاعتماد: مستني المعتمِدين اللي في سياسة الاعتماد. بيقرروا من “الموافقات”، والتاسك بيتنقل لوحده؛ محدش بيحركه بإيده.',
+          },
+          {
+            en: 'Cancelled: no longer needed. “Cancel task” and “Restore to backlog” need a reason and are for people who can assign tasks.',
+            ar: 'ملغاة: مبقاش مطلوب. “إلغاء المهمة” و“استعادة إلى الأعمال المتراكمة” محتاجين سبب، ومتاحين للي يقدر يوزّع التاسكات.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'If you do the work', ar: 'لو انت اللي بتشتغل' },
+        roles: [
+          'employee',
+          'creator_designer',
+          'team_lead',
+          'project_manager',
+          'department_manager',
+        ],
+        link: '/me/tasks',
+        items: [
+          {
+            en: 'Open My work → “My tasks” and press the task. You only see tasks you are assigned to.',
+            ar: 'افتح “عملي” ثم “مهامي” واضغط على التاسك. بتشوف بس التاسكات اللي متوزعة عليك.',
+          },
+          {
+            en: 'Read the description and the acceptance criteria: you will have to tick every criterion before you can submit.',
+            ar: 'اقرا الوصف والمعايير: لازم تعلّم على كل المعايير قبل ما تقدر تسلّم.',
+          },
+          {
+            en: 'Press “Move to” → “Start work”. The task becomes In Progress.',
+            ar: 'اضغط “نقل إلى” ثم “بدء العمل”. التاسك يبقى قيد التنفيذ.',
+          },
+          {
+            en: 'Log your time from My work → “Time” (/me/time): pick the task and press “Start timer”, or add minutes by hand with “Add entry”. On Home, “Open timer” takes you there.',
+            ar: 'سجّل وقتك من “عملي” ثم “الوقت” (/me/time): اختار التاسك واضغط “ابدأ المؤقت”، أو ضيف الدقايق بإيدك من “أضف إدخالًا”. وفي الرئيسية زرار “فتح المؤقت” بيوديك هناك.',
+          },
+          {
+            en: 'If you get stuck, press “Move to” → “Block” and write the reason. When it is solved, press “Move to” → “Unblock” and pick the status to return to.',
+            ar: 'لو اتعطلت، اضغط “نقل إلى” ثم “تعليق” واكتب السبب. ولما تتحل، اضغط “نقل إلى” ثم “رفع التعليق” واختار الحالة اللي ترجعلها.',
+          },
+          {
+            en: 'When you finish, press the dark “Submit for review” button.',
+            ar: 'لما تخلص، اضغط الزرار الغامق “تسليم للمراجعة”.',
+          },
+          {
+            en: 'In the dialog, upload your file with “Upload the deliverable”. It appears in the list only after the virus scan finds it clean; then tick it. The note is optional.',
+            ar: 'في النافذة ارفع ملفك من “ارفع الملف المُسلَّم”. مش هيظهر في القائمة غير لما الفحص يطلع إنه سليم، وبعدها علّم عليه. الملاحظة اختيارية.',
+          },
+          {
+            en: 'Press “Submit revision N”. Each submission is frozen as a numbered revision, and your reviewer gets a notification.',
+            ar: 'اضغط “تسليم النسخة N”. كل تسليم بيتقفل كنسخة مترقّمة، والمراجع بيوصله إشعار.',
+          },
+          {
+            en: 'If it comes back as Changes Requested, read the reason, fix, and submit again: that becomes the next revision.',
+            ar: 'لو رجع “مطلوب تعديلات”، اقرا السبب، وصلّح، وسلّم تاني: ده هيبقى النسخة اللي بعدها.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        roles: ['marketing_manager'],
+        text: {
+          en: 'Marketing managers can create and assign tasks but cannot move a task’s status or submit work.',
+          ar: 'مدير التسويق يقدر يعمل تاسكات ويوزعها، لكن ميقدرش يغيّر حالة التاسك أو يسلّم شغل.',
+        },
+      },
+      {
+        kind: 'steps',
+        title: { en: 'If you review the work', ar: 'لو انت اللي بتراجع' },
+        roles: ['owner', 'department_manager', 'team_lead'],
+        link: '/notifications',
+        items: [
+          {
+            en: 'Open the task from the “submitted for review” notification (the bell), or from the project’s “Board”. Submissions go to the task’s reviewer, or to the project owner when no reviewer is set. They do not appear in Approvals.',
+            ar: 'افتح التاسك من إشعار التسليم للمراجعة (الجرس)، أو من “اللوحة” في المشروع. التسليم بيروح لمراجع التاسك، ولو مفيش مراجع بيروح لمالك المشروع. مش بيظهر في “الموافقات”.',
+          },
+          {
+            en: 'Press “Move to” → “Start review”. The task becomes In Review.',
+            ar: 'اضغط “نقل إلى” ثم “بدء المراجعة”. التاسك يبقى قيد المراجعة.',
+          },
+          {
+            en: 'Open the files of the latest revision and read the note.',
+            ar: 'افتح ملفات آخر نسخة واقرا الملاحظة.',
+          },
+          {
+            en: 'If it is good, press “Move to” → “Complete task”. If an approval policy covers the task, the option is “Pass review to approval” instead: the task becomes Pending Approval and the approvers find it in Approvals.',
+            ar: 'لو كويس، اضغط “نقل إلى” ثم “إكمال المهمة”. ولو في سياسة اعتماد على التاسك، الاختيار هيبقى “تمرير المراجعة للاعتماد”: التاسك يبقى بانتظار الاعتماد، والمعتمِدين يلاقوه في “الموافقات”.',
+          },
+          {
+            en: 'If not, press “Move to” → “Request changes” and write exactly what to fix (required).',
+            ar: 'لو محتاج تعديل، اضغط “نقل إلى” ثم “طلب تعديلات” واكتب بالظبط إيه اللي يتعدّل (لازم).',
+          },
+          {
+            en: 'A completed task can be reopened from “Move to” → “Reopen” with a reason; it goes back to In Progress.',
+            ar: 'التاسك المكتمل يتفتح تاني من “نقل إلى” ثم “إعادة فتح” مع كتابة السبب، ويرجع قيد التنفيذ.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        roles: [
+          'owner',
+          'department_manager',
+          'team_lead',
+          'project_manager',
+          'employee',
+          'creator_designer',
+        ],
+        text: {
+          en: 'There is no “Approve” button on a task, and project managers cannot review tasks. Reviewing is done by team leads, department managers and the owner, from the “Move to” menu.',
+          ar: 'مفيش زرار “موافقة” على التاسك، ومدير المشروع ميقدرش يراجع التاسكات. المراجعة بيعملها قائد الفريق ومدير القسم والمالك، من قائمة “نقل إلى”.',
+        },
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Creating and assigning a task', ar: 'إزاي تعمل تاسك وتوزعه' },
+        roles: ['owner', 'department_manager', 'project_manager', 'team_lead', 'marketing_manager'],
+        link: '/projects',
+        items: [
+          {
+            en: 'Open the project and press “New task” at the top of Board, List or Calendar. The Board also has an add button in each column.',
+            ar: 'افتح المشروع واضغط “مهمة جديدة” فوق في اللوحة أو القائمة أو التقويم. واللوحة كمان فيها زرار إضافة في كل عمود.',
+          },
+          {
+            en: 'Write a clear title and pick the status (Backlog or To Do), priority and due date. You can start from a template. Press “Create task”.',
+            ar: 'اكتب عنوان واضح، واختار الحالة (قيد الانتظار أو للتنفيذ)، والأولوية، وتاريخ الاستحقاق. ممكن تبدأ من قالب. اضغط “إنشاء المهمة”.',
+          },
+          {
+            en: 'Open the new task: add the description and the acceptance criteria (what “done” means).',
+            ar: 'افتح التاسك الجديد: ضيف الوصف والمعايير (يعني إيه التاسك خلص).',
+          },
+          {
+            en: 'Press “Edit properties” and pick the assignees. Only members of the project team can be assigned.',
+            ar: 'اضغط “تعديل الخصائص” واختار المكلّفين. لازم يكونوا من فريق المشروع.',
+          },
+          {
+            en: 'Each assignee gets a notification and sees the task in My work.',
+            ar: 'كل مكلّف بيوصله إشعار ويلاقي التاسك في “عملي”.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'projects',
+    title: { en: 'Projects', ar: 'المشاريع' },
+    intro: {
+      en: 'A project groups tasks, people, files and a budget under one target date.',
+      ar: 'المشروع بيجمع التاسكات والناس والملفات والميزانية تحت تاريخ مستهدف واحد.',
+    },
+    roles: STAFF,
+    blocks: [
+      {
+        kind: 'flow',
+        title: { en: 'Project statuses', ar: 'حالات المشروع' },
+        states: [
+          {
+            label: { en: 'Draft', ar: 'مسودة' },
+            tone: 'gray',
+            hint: { en: 'New projects start here', ar: 'أي مشروع جديد بيبدأ هنا' },
+          },
+          {
+            label: { en: 'Active', ar: 'نشط' },
+            tone: 'green',
+            hint: { en: '“Activate”', ar: '“تفعيل”' },
+          },
+          {
+            label: { en: 'On hold', ar: 'معلّق' },
+            tone: 'amber',
+            hint: { en: '“Put on hold” / “Resume”', ar: '“تعليق” / “استئناف”' },
+          },
+          {
+            label: { en: 'Delivered', ar: 'تم التسليم' },
+            tone: 'blue',
+            hint: { en: '“Mark delivered”', ar: '“تحديد كمُسلَّم”' },
+          },
+          {
+            label: { en: 'Archived', ar: 'مؤرشف' },
+            tone: 'gray',
+            hint: { en: '“Restore” brings it back', ar: '“استعادة” بترجّعه' },
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Who can change the status', ar: 'مين يقدر يغيّر الحالة' },
+        items: [
+          {
+            en: 'The status buttons are at the top of the project’s Overview.',
+            ar: 'أزرار الحالة فوق في “نظرة عامة” بتاعة المشروع.',
+          },
+          {
+            en: 'Activate, put on hold and resume: owner, department manager, project manager.',
+            ar: 'التفعيل والتعليق والاستئناف: المالك ومدير القسم ومدير المشروع.',
+          },
+          {
+            en: 'Mark delivered: owner, department manager, project manager. It is refused while required deliverables are still open.',
+            ar: 'تحديد كمُسلَّم: المالك ومدير القسم ومدير المشروع. بيترفض لو في مخرجات مطلوبة لسه مفتوحة.',
+          },
+          {
+            en: 'Archive and restore: owner and department manager. A delivered project can only be archived.',
+            ar: 'الأرشفة والاستعادة: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Starting a project', ar: 'إزاي تبدأ مشروع' },
+        roles: ['owner', 'department_manager'],
+        link: '/projects/new',
+        items: [
+          {
+            en: 'Press “New project” on Projects, or “Create project” on Home.',
+            ar: 'اضغط “مشروع جديد” من المشاريع، أو “إنشاء مشروع” من الرئيسية.',
+          },
+          {
+            en: 'The wizard has five steps: Start, Details, Team, Plan, Review.',
+            ar: 'المعالج فيه خمس خطوات: البداية، والتفاصيل، والفريق، والخطة، والمراجعة.',
+          },
+          {
+            en: 'In Details fill in the Project name, Project code (2–6 characters, cannot change later), Owner, Department, Visibility, Start date, Target date and, if needed, Client reference and Objective.',
+            ar: 'في التفاصيل املا اسم المشروع، ورمز المشروع (من 2 لـ 6 حروف، ومش بيتغير بعد كده)، والمالك، والقسم، والظهور، وتاريخ البدء، والتاريخ المستهدف، ولو محتاج مرجع العميل والهدف.',
+          },
+          {
+            en: 'In Team add the people; in Plan add the plan. Then press “Create project”. The project starts as Draft.',
+            ar: 'في الفريق ضيف الناس، وفي الخطة ضيف الخطة. بعدها اضغط “إنشاء المشروع”. المشروع بيبدأ مسودة.',
+          },
+          {
+            en: 'When work starts, open Overview and press “Activate”.',
+            ar: 'لما الشغل يبدأ، افتح “نظرة عامة” واضغط “تفعيل”.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Adding people to a project', ar: 'إزاي تضيف ناس للمشروع' },
+        roles: ['owner', 'department_manager', 'project_manager'],
+        items: [
+          {
+            en: 'Open the project’s “Overview” and find the “Team” card.',
+            ar: 'افتح “نظرة عامة” في المشروع ودوّر على كارت “الفريق”.',
+          },
+          {
+            en: 'Pick the person with “Add a person”, choose the “Project role”, and press “Add to team”.',
+            ar: 'اختار الشخص من “إضافة شخص”، واختار “الدور في المشروع”، واضغط “إضافة إلى الفريق”.',
+          },
+          {
+            en: 'Only people on the team can be assigned to the project’s tasks.',
+            ar: 'بس الناس اللي في الفريق هما اللي ينفع يتوزع عليهم تاسكات المشروع.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Project tabs', ar: 'تبويبات المشروع' },
+        items: [
+          {
+            en: 'Overview: status buttons, key facts and the Team card.',
+            ar: 'نظرة عامة: أزرار الحالة، والمعلومات الأساسية، وكارت الفريق.',
+          },
+          {
+            en: 'Board: tasks as cards in columns by status.',
+            ar: 'اللوحة: التاسكات كروت في أعمدة حسب الحالة.',
+          },
+          {
+            en: 'List: the same tasks as a table you can sort and filter.',
+            ar: 'القائمة: نفس التاسكات في جدول تقدر ترتبه وتفلتره.',
+          },
+          {
+            en: 'Calendar: tasks on a calendar by date.',
+            ar: 'التقويم: التاسكات على تقويم حسب التاريخ.',
+          },
+          {
+            en: 'Timeline: a Gantt chart of tasks and milestones with their dependencies.',
+            ar: 'الجدول الزمني: مخطط جانت للتاسكات والمعالم والاعتماديات بينها.',
+          },
+          {
+            en: 'Sprints and Backlog: plan work in sprints.',
+            ar: 'السبرنتات والمتأخرات: تخطيط الشغل على سبرنتات.',
+          },
+          {
+            en: 'Risks: the project’s risks and how they are handled.',
+            ar: 'المخاطر: مخاطر المشروع والتعامل معاها.',
+          },
+          {
+            en: 'Budget: planned against actual per line. Seen by owner, executive, department and project managers, and marketing manager.',
+            ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها المالك والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
+          },
+          {
+            en: 'Files: everything uploaded to the project.',
+            ar: 'الملفات: كل اللي اترفع على المشروع.',
+          },
+          {
+            en: 'Settings: project settings, for those who can edit the project or create tasks.',
+            ar: 'الإعدادات: إعدادات المشروع، للي يقدر يعدّل المشروع أو يعمل تاسكات.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'daily',
+    title: { en: 'Daily report, time and leave', ar: 'التقرير اليومي والوقت والإجازات' },
+    intro: {
+      en: 'Small routines that keep managers informed without meetings. All of them live under My work.',
+      ar: 'عادات صغيرة بتخلي المديرين عارفين اللي بيحصل من غير اجتماعات. كلها موجودة جوه “عملي”.',
+    },
+    roles: STAFF.filter((r) => r !== 'executive'),
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'Daily report (every working day)', ar: 'التقرير اليومي (كل يوم شغل)' },
+        link: '/me/report',
+        items: [
+          { en: 'Open My work → “Daily report”.', ar: 'افتح “عملي” ثم “التقرير اليومي”.' },
+          {
+            en: 'Answer “What did you get done today?” (required), then “Plan for tomorrow” and “Time logged” (hours and minutes).',
+            ar: 'جاوب على “ما الذي أنجزته اليوم؟” (لازم)، وبعدها “خطة الغد” و“الوقت المسجل” (ساعات ودقائق).',
+          },
+          {
+            en: 'Under “Blockers” pick “None” or “I have a blocker”. A blocker itself is flagged on the task (“Move to” → “Block”).',
+            ar: 'في “العوائق” اختار “لا يوجد” أو “لدي عائق”. والعائق نفسه بيتسجل على التاسك (“نقل إلى” ثم “تعليق”).',
+          },
+          {
+            en: 'Press “Submit report”, or “Save draft” to finish later. Drafts are private.',
+            ar: 'اضغط “إرسال التقرير”، أو “حفظ كمسودة” عشان تكمّل بعدين. المسودة محدش بيشوفها غيرك.',
+          },
+          {
+            en: 'You can write the report for today or the two days before, and change a sent report with “Update report”.',
+            ar: 'تقدر تكتب تقرير النهارده أو اليومين اللي قبله، وتعدّل تقرير اتبعت من “تحديث التقرير”.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        roles: ['owner', 'department_manager', 'project_manager', 'team_lead', 'marketing_manager'],
+        link: '/me/team-reports',
+        text: {
+          en: 'Managers: Home shows how many people submitted today. To see who, and read the reports, open My work → “Team reports”.',
+          ar: 'للمديرين: الرئيسية بتوريك عدد اللي سلّموا النهارده. عشان تعرف مين وتقرا التقارير، افتح “عملي” ثم “تقارير الفريق”.',
+        },
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Logging time', ar: 'تسجيل الوقت' },
+        link: '/me/time',
+        items: [
+          { en: 'Open My work → “Time”.', ar: 'افتح “عملي” ثم “الوقت”.' },
+          {
+            en: 'Pick the task and press “Start timer”; stop it when you finish.',
+            ar: 'اختار التاسك واضغط “ابدأ المؤقت”، ووقّفه لما تخلص.',
+          },
+          {
+            en: 'Or add time by hand: enter minutes, or a start and end time, and press “Add entry”.',
+            ar: 'أو ضيف الوقت بإيدك: اكتب الدقايق، أو وقت البداية والنهاية، واضغط “أضف إدخالًا”.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Timesheet (end of each period)', ar: 'جدول الوقت (آخر كل فترة)' },
+        link: '/me/timesheets',
+        items: [
+          {
+            en: 'The period is a week or a month, as your organization set it. You can submit only after the period has ended, and not while a timer is still running.',
+            ar: 'الفترة أسبوع أو شهر حسب إعداد المؤسسة. مش هتقدر تسلّم غير بعد ما الفترة تخلص، ومش وانت سايب مؤقت شغال.',
+          },
+          {
+            en: 'Open My work → “Timesheets”, check the entries, and press “Submit for approval”.',
+            ar: 'افتح “عملي” ثم “جداول الوقت”، راجع الإدخالات، واضغط “تسليم للموافقة”.',
+          },
+          {
+            en: 'While it waits you can “Withdraw” it. The approver named in your organization’s timesheet approval route decides in Approvals.',
+            ar: 'وهو مستني تقدر “سحب”. المعتمد اللي محدد في مسار موافقة جداول الوقت بتاع مؤسستك بيقرر من “الموافقات”.',
+          },
+          {
+            en: 'If it comes back, fix the time and press “Submit again”. An approved period is locked.',
+            ar: 'لو رجعلك، صلّح الوقت واضغط “تسليم مرة أخرى”. الفترة المعتمدة بتتقفل.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        roles: ['owner'],
+        text: {
+          en: 'Timesheets need an approval route. If no timesheet template exists in Approvals → “Templates”, submitting fails with “No approval policy for timesheets exists yet”.',
+          ar: 'جداول الوقت محتاجة مسار موافقة. لو مفيش قالب لجداول الوقت في “الموافقات” ثم “القوالب”، التسليم هيفشل برسالة إن مفيش سياسة موافقة لجداول الوقت.',
+        },
+      },
+      {
+        kind: 'p',
+        roles: ['owner', 'department_manager', 'project_manager'],
+        link: '/me/timesheets/review',
+        text: {
+          en: 'Managers: “Review timesheets” lists your people’s periods and lets you reopen an approved one for correction.',
+          ar: 'للمديرين: “مراجعة جداول الوقت” بتعرض فترات فريقك، وتقدر منها تعيد فتح فترة معتمدة للتصحيح.',
+        },
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Leave', ar: 'الإجازات' },
+        link: '/me/leave',
+        items: [
+          { en: 'Open My work → “Leave”.', ar: 'افتح “عملي” ثم “الإجازات”.' },
+          {
+            en: 'Pick the first day, the last day and the kind (Annual, Sick, Unpaid, Other), then press “Send request”.',
+            ar: 'اختار أول يوم وآخر يوم والنوع (سنوية، مرضية، بدون أجر، أخرى)، واضغط “إرسال الطلب”.',
+          },
+          {
+            en: 'Your direct manager decides in Approvals. Until then you can press “Withdraw request”.',
+            ar: 'مديرك المباشر بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'studio',
+    title: { en: 'Studio: content from idea to post', ar: 'الاستوديو: المحتوى من الفكرة للنشر' },
+    intro: {
+      en: 'How marketing content is made, approved, scheduled and published.',
+      ar: 'إزاي محتوى التسويق بيتعمل ويتوافق عليه ويتجدول ويتنشر.',
+    },
+    roles: [
+      'owner',
+      'executive',
+      'marketing_manager',
+      'creator_designer',
+      'publisher',
+      'team_lead',
+    ],
+    blocks: [
+      {
+        kind: 'flow',
+        title: { en: 'Content statuses', ar: 'حالات المحتوى' },
+        states: [
+          {
+            label: { en: 'Draft', ar: 'مسودة' },
+            tone: 'gray',
+            hint: { en: 'Being written', ar: 'بيتكتب' },
+          },
+          {
+            label: { en: 'In production', ar: 'قيد الإنتاج' },
+            tone: 'blue',
+            hint: { en: 'Design in progress', ar: 'التصميم شغال' },
+          },
+          {
+            label: { en: 'In review', ar: 'قيد المراجعة' },
+            tone: 'amber',
+            hint: {
+              en: 'QA, then marketing, then brand/client',
+              ar: 'الجودة ثم التسويق ثم البراند/العميل',
+            },
+          },
+          {
+            label: { en: 'Approved', ar: 'معتمد' },
+            tone: 'green',
+            hint: { en: 'Ready to schedule', ar: 'جاهز للجدولة' },
+          },
+          {
+            label: { en: 'Scheduled', ar: 'مجدول' },
+            tone: 'violet',
+            hint: { en: 'Has a time and accounts', ar: 'ليه ميعاد وحسابات' },
+          },
+          {
+            label: { en: 'Published', ar: 'منشور' },
+            tone: 'teal',
+            hint: { en: 'Live on the account', ar: 'نزل على الحساب' },
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Other statuses', ar: 'حالات تانية' },
+        items: [
+          {
+            en: 'Changes requested: a reviewer sent it back with a reason.',
+            ar: 'مطلوب تعديلات: مراجع رجّعه ومعاه السبب.',
+          },
+          {
+            en: 'Publishing: being sent to the account now.',
+            ar: 'قيد النشر: بيتبعت للحساب دلوقتي.',
+          },
+          {
+            en: 'Failed: publishing did not work; the reason shows in the Queue.',
+            ar: 'فشل: النشر منجحش، والسبب بيظهر في “قائمة الانتظار”.',
+          },
+          { en: 'Cancelled: no longer going out.', ar: 'ملغى: مش هيتنشر.' },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Creator', ar: 'صانع المحتوى' },
+        roles: ['creator_designer', 'marketing_manager', 'owner'],
+        link: '/studio/content',
+        items: [
+          {
+            en: 'Upload the design first: Studio → Media → “New asset”. It is scanned and can only be used once it is clean.',
+            ar: 'ارفع التصميم الأول: الاستوديو ثم الوسائط ثم “أصل جديد”. بيتفحص، ومينفعش يتستخدم غير لما يطلع سليم.',
+          },
+          {
+            en: 'Open Studio → Content → “New post”. Pick the brand and campaign, write the caption, and choose the channels.',
+            ar: 'افتح الاستوديو ثم المحتوى ثم “منشور جديد”. اختار البراند والحملة، واكتب النص، واختار القنوات.',
+          },
+          {
+            en: 'Press “Attach media” and pick the asset (from the same brand).',
+            ar: 'اضغط “إرفاق وسائط” واختار الأصل (من نفس البراند).',
+          },
+          {
+            en: 'Press “Check” (readiness check) and fix what it flags, then press “Submit for approval”.',
+            ar: 'اضغط “فحص” (فحص الجاهزية) وصلّح اللي يطلعه، وبعدها اضغط “إرسال للموافقة”.',
+          },
+          {
+            en: 'While in review the post is frozen. If it comes back, fix it and press “Resubmit for approval”.',
+            ar: 'وهو قيد المراجعة البوست بيتقفل. لو رجع، صلّحه واضغط “إعادة الإرسال للموافقة”.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Reviewers (team lead, marketing manager, brand/client)',
+          ar: 'المراجعين (قائد الفريق، مدير التسويق، البراند/العميل)',
+        },
+        roles: ['team_lead', 'marketing_manager', 'owner', 'executive'],
+        link: '/approvals/inbox',
+        items: [
+          {
+            en: 'The default route is QA review by a team lead, then approval by the marketing manager, then brand or client approval if the brand requires it.',
+            ar: 'المسار الافتراضي: مراجعة الجودة من قائد الفريق، بعدها موافقة مدير التسويق، بعدها موافقة البراند أو العميل لو البراند طالب كده.',
+          },
+          {
+            en: 'Open the post from Approvals or the notification.',
+            ar: 'افتح البوست من “الموافقات” أو من الإشعار.',
+          },
+          {
+            en: 'Choose “Approve”, “Request changes” or “Reject”. A reason is required unless you approve.',
+            ar: 'اختار “موافقة” أو “طلب تعديلات” أو “رفض”. السبب لازم إلا لو بتوافق.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Publisher', ar: 'الناشر' },
+        roles: ['publisher', 'owner'],
+        link: '/studio/calendar',
+        items: [
+          {
+            en: 'Open Studio → Calendar → “Schedule a post”.',
+            ar: 'افتح الاستوديو ثم التقويم ثم “جدولة منشور”.',
+          },
+          {
+            en: 'Pick an approved post, the local time and time zone, and the accounts.',
+            ar: 'اختار بوست معتمد، والوقت المحلي والمنطقة الزمنية، والحسابات.',
+          },
+          {
+            en: 'Follow each send in Studio → “Queue”. A failed job shows its reason: fix it, then press “Retry”.',
+            ar: 'تابع كل إرسال من الاستوديو ثم “قائمة الانتظار”. لو مهمة فشلت هيظهر السبب: صلّحه واضغط “إعادة المحاولة”.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        roles: ['marketing_manager'],
+        text: {
+          en: 'Marketing managers approve content but cannot schedule or publish it: that is the publisher’s job.',
+          ar: 'مدير التسويق بيوافق على المحتوى لكن ميقدرش يجدوله أو ينشره: ده شغل الناشر.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'organization',
+    title: { en: 'People, departments and roles', ar: 'الناس والأقسام والأدوار' },
+    intro: {
+      en: 'For whoever manages the team. Read “Department vs. role” carefully: it is the most common mix-up.',
+      ar: 'للي بيدير الفريق. اقرا “القسم مقابل الدور” كويس: دي أكتر حاجة بتتلخبط.',
+    },
+    roles: ['owner', 'department_manager', 'executive'],
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'Inviting someone', ar: 'إزاي تدعو حد' },
+        roles: ['owner', 'department_manager'],
+        link: '/organization/members',
+        items: [
+          {
+            en: 'Open Organization → Members → “Invite member”.',
+            ar: 'افتح المؤسسة ثم الأعضاء ثم “دعوة عضو”.',
+          },
+          {
+            en: 'The role list shows only roles you may give. Owner is never there (it moves only by ownership transfer), Project manager is given on a project from “Manage roles”, and clients are invited from the project’s “Client access”.',
+            ar: 'قائمة الأدوار فيها بس الأدوار اللي تقدر تدّيها. “المالك” مش موجود (بيتنقل بنقل الملكية بس)، و“مدير المشروع” بيتدّي على مشروع من “إدارة الأدوار”، والعملاء بيتدعوا من “وصول العملاء” في المشروع.',
+          },
+          {
+            en: 'Type their email, pick the role and “Access to” (Whole organization, One department, or One workspace), and the expiry.',
+            ar: 'اكتب الإيميل، واختار الدور و“نطاق الوصول” (المؤسسة كاملة، أو قسم واحد، أو مساحة عمل واحدة)، ومدة الصلاحية.',
+          },
+          {
+            en: 'Press “Send invitation”. The link is emailed and shown to you once.',
+            ar: 'اضغط “إرسال الدعوة”. اللينك بيتبعت بالإيميل وبيظهرلك مرة واحدة.',
+          },
+          {
+            en: 'They appear in Members only after they accept. Each link works once and expires.',
+            ar: 'مش هيظهر في الأعضاء غير بعد ما يقبل. كل لينك بيشتغل مرة واحدة وليه مدة.',
+          },
+          {
+            en: 'If the role is given in one department, the person is also placed in that department when they accept.',
+            ar: 'لو الدور في قسم معين، الشخص بيتحط في القسم ده كمان أول ما يقبل.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Department vs. role: they are two separate settings. The department is where the person belongs (it drives the Department filter and member counts). The role is what they may do. Giving someone a role “in Development” does NOT move them to Development. Use “Change department” for that.',
+          ar: 'القسم مقابل الدور: دول إعدادين منفصلين. القسم هو مكان الشخص (وهو اللي بيأثر على فلتر القسم وعدد الأعضاء). الدور هو اللي يقدر يعمله. لما تدّي حد دور “في قسم التطوير” ده مش بينقله لقسم التطوير. عشان تنقله استخدم “تغيير القسم”.',
+        },
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Moving someone to a department', ar: 'إزاي تنقل حد لقسم' },
+        roles: ['owner', 'department_manager'],
+        link: '/organization/members',
+        items: [
+          { en: 'Open Organization → Members.', ar: 'افتح المؤسسة ثم الأعضاء.' },
+          {
+            en: 'Press the menu (⋯) at the end of the person’s row.',
+            ar: 'اضغط القائمة (⋯) في آخر صف الشخص.',
+          },
+          {
+            en: 'Pick “Change department”, choose the department, and save.',
+            ar: 'اختار “تغيير القسم”، وحدد القسم، واحفظ.',
+          },
+          {
+            en: 'The Department filter and the counts update right away.',
+            ar: 'فلتر القسم والعدد بيتحدثوا على طول.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Changing what someone can do', ar: 'إزاي تغيّر صلاحيات حد' },
+        roles: ['owner', 'department_manager'],
+        link: '/organization/members',
+        items: [
+          {
+            en: 'Open the menu (⋯) on the person’s row, then “Manage roles”.',
+            ar: 'افتح القائمة (⋯) في صف الشخص، وبعدها “إدارة الأدوار”.',
+          },
+          {
+            en: 'Choose a role and its scope: “Whole organization”, one department, or one project. Project manager is always given on one project: pick “Project” and the project.',
+            ar: 'اختار الدور ونطاقه: “المؤسسة كاملة” أو قسم أو مشروع. “مدير المشروع” دايمًا بيتدّي على مشروع واحد: اختار “مشروع” وبعدين المشروع.',
+          },
+          {
+            en: 'Press “Grant role”. It applies right away. “Revoke” removes a role.',
+            ar: 'اضغط “منح الدور”. بيتطبق على طول. و“سحب” بيشيل الدور.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'The member menu (⋯)', ar: 'قائمة العضو (⋯)' },
+        roles: ['owner', 'department_manager'],
+        items: [
+          { en: 'Manage roles: give or take away roles.', ar: 'إدارة الأدوار: إدّي أو اسحب أدوار.' },
+          {
+            en: 'Change department: move the person to a department.',
+            ar: 'تغيير القسم: انقل الشخص لقسم.',
+          },
+          {
+            en: 'Suspend: removes their access to this organization immediately without deleting anything. “Reactivate” restores it.',
+            ar: 'إيقاف: بيشيل دخوله على المؤسسة على طول من غير ما يمسح أي حاجة. و“إعادة تفعيل” بترجّعه.',
+          },
+          {
+            en: 'Remove from organization: deletes the membership. This cannot be undone.',
+            ar: 'إزالة من المؤسسة: بتمسح عضويته. ومينفعش ترجع فيها.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Other tabs', ar: 'تبويبات تانية' },
+        link: '/organization/departments',
+        items: [
+          {
+            en: 'Departments: create departments and pick each manager.',
+            ar: 'الأقسام: اعمل الأقسام واختار مدير كل قسم.',
+          },
+          {
+            en: 'Teams: groups of people who work together, optionally inside a department.',
+            ar: 'الفرق: مجموعات بتشتغل مع بعض، وممكن تكون جوه قسم.',
+          },
+          {
+            en: 'Roles: see what each role allows and create custom roles. System roles are fixed.',
+            ar: 'الأدوار: شوف كل دور بيسمح بإيه، واعمل أدوار مخصصة. أدوار النظام ثابتة.',
+          },
+          {
+            en: 'Schedules: working days and hours, public holidays and time zone. Capacity is calculated from them.',
+            ar: 'جداول العمل: أيام وساعات الشغل، والإجازات الرسمية، والمنطقة الزمنية. ومنها بتتحسب السعة.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        roles: ['executive'],
+        text: {
+          en: 'Executives can open Organization to view members and structure, but cannot change anything there.',
+          ar: 'المدير التنفيذي يقدر يفتح المؤسسة ويشوف الأعضاء والهيكل، لكن ميقدرش يغيّر حاجة.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'portal',
+    title: { en: 'Client portal', ar: 'بوابة العملاء' },
+    intro: {
+      en: 'Clients get their own simple view. They only see what the team shares with them.',
+      ar: 'العملاء ليهم شاشة بسيطة خاصة بيهم. بيشوفوا بس اللي الفريق بيشاركه معاهم.',
+    },
+    roles: ['client', 'project_manager', 'owner'],
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'For the client', ar: 'للعميل' },
+        roles: ['client'],
+        link: '/portal',
+        items: [
+          { en: 'Open the invitation email and sign in.', ar: 'افتح إيميل الدعوة وادخل.' },
+          {
+            en: 'You see your projects. Open one to see what your team shared: milestones, deliverables to download, and comments.',
+            ar: 'هتشوف مشاريعك. افتح أي مشروع تشوف اللي فريقك شاركه: المراحل، والمخرجات تنزلها، والتعليقات.',
+          },
+          {
+            en: 'Open “Approvals” in the portal. For each item choose “Approve”, “Request changes” or “Reject”, then press “Send decision”. A reason is asked for when you request changes or reject.',
+            ar: 'افتح “الموافقات” في البوابة. لكل حاجة اختار “موافقة” أو “طلب تعديلات” أو “رفض”، واضغط “إرسال القرار”. هيتطلب منك السبب لو طلبت تعديلات أو رفضت.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Giving a client access', ar: 'إزاي تدّي عميل دخول' },
+        roles: ['project_manager', 'owner'],
+        items: [
+          {
+            en: 'Open the project and press “Client access”.',
+            ar: 'افتح المشروع واضغط “وصول العملاء”.',
+          },
+          {
+            en: 'Type the client’s e-mail in “Invite a client by e-mail” and press “Send invitation”. The link is e-mailed and also shown once so you can send it yourself. It works one time, only for that address.',
+            ar: 'اكتب إيميل العميل في “دعوة عميل بالبريد الإلكتروني” واضغط “إرسال الدعوة”. اللينك بيتبعت بالإيميل وبيظهرلك مرة واحدة عشان تبعته بنفسك لو حبيت. بيشتغل مرة واحدة ولنفس الإيميل بس.',
+          },
+          {
+            en: 'When the client accepts, they appear under “Clients with access” and land in the client portal on this project. A client who already has an account can be added with “Add a client” and “Grant access”.',
+            ar: 'لما العميل يقبل، بيظهر تحت “العملاء أصحاب الوصول”، وبيدخل على بوابة العملاء على المشروع ده. ولو العميل عنده حساب بالفعل تقدر تضيفه من “إضافة عميل” و“منح الوصول”.',
+          },
+          {
+            en: 'Press “Share” on each milestone, deliverable or comment the client should see. Nothing is shared by default.',
+            ar: 'اضغط “مشاركة” على كل مرحلة أو مخرج أو تعليق عايز العميل يشوفه. مفيش حاجة بتتشارك لوحدها.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'faq',
+    title: { en: 'Problems and questions', ar: 'مشاكل وأسئلة' },
+    intro: { en: 'Quick answers to what people ask most.', ar: 'إجابات سريعة لأكتر الأسئلة.' },
+    blocks: [
+      {
+        kind: 'faq',
+        items: [
+          {
+            q: { en: 'I can’t see a page my colleague sees.', ar: 'مش شايف صفحة زميلي شايفها.' },
+            a: {
+              en: 'Pages depend on your role. Ask your manager to check your role from Organization → Members → Manage roles.',
+              ar: 'الصفحات بتعتمد على دورك. اطلب من مديرك يشيك على دورك من المؤسسة ثم الأعضاء ثم إدارة الأدوار.',
+            },
+          },
+          {
+            q: { en: 'I can’t edit a task.', ar: 'مش قادر أعدّل تاسك.' },
+            a: {
+              en: 'Employees and creators can only edit tasks they are assigned to, own, or review. Ask the person who manages the task to add you.',
+              ar: 'الموظف وصانع المحتوى يقدروا يعدّلوا بس التاسكات اللي متوزعة عليهم أو بتاعتهم أو بيراجعوها. اطلب من المسؤول عن التاسك يضيفك.',
+            },
+          },
+          {
+            q: {
+              en: 'I can’t find my file in the submit dialog.',
+              ar: 'مش لاقي ملفي في نافذة التسليم.',
+            },
+            a: {
+              en: 'Every file is scanned for viruses first and shows “Scanning…”. It appears once it is clean. “Infected” means a threat was found; “Rejected” means its content does not match its file type.',
+              ar: 'كل ملف بيتفحص من الفيروسات الأول ويظهر عليه “جارٍ الفحص…”. بيظهر لما يطلع سليم. “مصاب” يعني فيه فيروس، و“مرفوض” يعني محتواه مش مطابق لنوع الملف.',
+            },
+          },
+          {
+            q: { en: 'I can’t submit my timesheet.', ar: 'مش قادر أسلّم جدول الوقت.' },
+            a: {
+              en: 'The period must have ended, no timer may be running, and your organization needs a timesheet approval route.',
+              ar: 'لازم الفترة تكون خلصت، ومفيش مؤقت شغال، والمؤسسة يكون عندها مسار موافقة لجداول الوقت.',
+            },
+          },
+          {
+            q: { en: 'Someone is in the wrong department.', ar: 'حد ظاهر في قسم غلط.' },
+            a: {
+              en: 'Use “Change department” from the member menu. Changing their role does not move them.',
+              ar: 'استخدم “تغيير القسم” من قائمة العضو. تغيير الدور مش بينقله.',
+            },
+            roles: ['owner', 'department_manager'],
+          },
+          {
+            q: { en: 'I forgot my password.', ar: 'نسيت الباسورد.' },
+            a: {
+              en: 'On the sign-in page press “Forgot password?” and follow the email.',
+              ar: 'في صفحة الدخول اضغط “نسيت كلمة المرور؟” وامشي على الإيميل.',
+            },
+          },
+          {
+            q: {
+              en: 'The page shows something different from this guide.',
+              ar: 'الصفحة شكلها مختلف عن الدليل.',
+            },
+            a: {
+              en: 'Tell your manager. The guide is updated with every change to PLAN, so a difference is a mistake we fix.',
+              ar: 'بلّغ مديرك. الدليل بيتحدث مع كل تغيير في PLAN، فأي اختلاف يبقى غلطة هنصلحها.',
+            },
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const tr = (l: L, lang: Lang): string => l[lang];
+
+/** Whether a block (or section) is shown for the selected role; no role selected = everything. */
+export function visibleFor(roles: readonly RoleKey[] | undefined, role: RoleKey | null): boolean {
+  return !role || !roles || roles.includes(role);
+}
