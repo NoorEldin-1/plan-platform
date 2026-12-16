@@ -1412,6 +1412,15 @@ export const SECTIONS: Section[] = [
       {
         kind: 'note',
         tone: 'warn',
+        link: '/studio/brands',
+        text: {
+          en: 'Studio roles (Marketing manager, Creator / designer, Publisher): give them for the “Whole organization”. The Studio does not work with a department-only role. Then open Studio → Brands → the brand → “Add member” for each creator and publisher: they only see the brands they are members of. A Marketing manager sees every brand.',
+          ar: 'أدوار الاستوديو (مدير التسويق، منشئ / مصمم، ناشر): ادّيها على “المؤسسة كاملة”. الاستوديو مش بيشتغل بدور على قسم بس. بعدها افتح الاستوديو ثم البراندات ثم البراند ثم “إضافة عضو” لكل منشئ وناشر: بيشوفوا البراندات اللي هما أعضاء فيها بس. مدير التسويق بيشوف كل البراندات.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
         text: {
           en: 'Department vs. role: they are two separate settings. The department is where the person belongs (it drives the Department filter and member counts). The role is what they may do. Giving someone a role “in Development” does NOT move them to Development. Use “Change department” for that.',
           ar: 'القسم مقابل الدور: دول إعدادين منفصلين. القسم هو مكان الشخص (وهو اللي بيأثر على فلتر القسم وعدد الأعضاء). الدور هو اللي يقدر يعمله. لما تدّي حد دور “في قسم التطوير” ده مش بينقله لقسم التطوير. عشان تنقله استخدم “تغيير القسم”.',
