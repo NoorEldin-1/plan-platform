@@ -1090,6 +1090,16 @@
     "deliveryWhen": "آخر محاولة"
   },
   "approvals": {
+    "resourceType": {
+      "leave_request": "طلب إجازة",
+      "timesheet": "جدول وقت",
+      "task": "مهمة",
+      "content_post": "محتوى",
+      "change_request": "طلب تغيير",
+      "deliverable": "مُخرَج",
+      "milestone": "مرحلة رئيسية",
+      "project": "مشروع"
+    },
     "content": {
       "pageTitle": "اعتماد المحتوى",
       "pageSub": "راجع بالضبط ما تم تقديمه، ثم اتخذ قرارك.",

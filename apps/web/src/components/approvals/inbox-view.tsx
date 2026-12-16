@@ -12,6 +12,7 @@ import { DecideDialog } from './decide-dialog';
 import type { DecisionKind } from '../../lib/api/approvals';
 import { shortId } from './labels';
 import { Select } from '../controls';
+import { useResourceTypeLabel } from './resource-type';
 
 export interface InboxFilters {
   overdue: boolean;
@@ -48,6 +49,7 @@ export function InboxView({
     router.replace(sp.size ? `${pathname}?${sp}` : pathname);
   };
   const content = new Map(contentSummaries.map((c) => [c.requestId, c]));
+  const typeLabel = useResourceTypeLabel();
   const filtered = filters.overdue || Boolean(filters.resourceType);
 
   return (
@@ -59,7 +61,7 @@ export function InboxView({
           value={filters.resourceType}
           onChange={(v) => go({ resourceType: v })}
           emptyOption={t('inbox.allTypes')}
-          options={resourceTypes.map((rt) => ({ value: rt, label: rt }))}
+          options={resourceTypes.map((rt) => ({ value: rt, label: typeLabel(rt) }))}
           testId="inbox-type"
         />
         <Button
@@ -113,7 +115,8 @@ export function InboxView({
                         <span dir="auto">{summary.title}</span>
                       ) : (
                         <span>
-                          {item.request.resourceType} · {shortId(item.request.resourceId)}
+                          {typeLabel(item.request.resourceType)} ·{' '}
+                          {shortId(item.request.resourceId)}
                         </span>
                       )}
                     </Link>
@@ -186,7 +189,7 @@ export function InboxView({
           title={t('decide.title', {
             name:
               content.get(deciding.item.request.id)?.title ??
-              `${deciding.item.request.resourceType} · ${shortId(deciding.item.request.resourceId)}`,
+              `${typeLabel(deciding.item.request.resourceType)} · ${shortId(deciding.item.request.resourceId)}`,
           })}
           initial={deciding.kind}
           target={{

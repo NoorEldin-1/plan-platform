@@ -1205,10 +1205,20 @@ export const SECTIONS: Section[] = [
             ar: 'اختار أول يوم وآخر يوم والنوع (سنوية، مرضية، بدون أجر، أخرى)، واضغط “إرسال الطلب”.',
           },
           {
-            en: 'Your direct manager decides in Approvals. Until then you can press “Withdraw request”.',
-            ar: 'مديرك المباشر بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
+            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”.',
+            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
           },
         ],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        roles: ['owner'],
+        link: '/organization/departments',
+        text: {
+          en: 'For leave to reach the right manager: give each department its “Manager” (Organization → Departments → Edit), and set the “Leave request” template’s approver to “Department manager” (Approvals → Templates). When no approver can be found, the request goes to the Owners.',
+          ar: 'عشان الإجازة توصل للمدير الصح: حدد “المدير” لكل قسم (المؤسسة ثم الأقسام ثم تعديل)، وخلي معتمد قالب “طلب إجازة” هو “مدير القسم” (الموافقات ثم القوالب). لو مفيش معتمد يتلاقى، الطلب بيروح للمالكين.',
+        },
       },
     ],
   },

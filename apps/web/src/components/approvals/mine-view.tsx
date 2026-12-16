@@ -10,6 +10,7 @@ import { useFormat } from '../../lib/use-format';
 import { shortId } from './labels';
 import { RequestStatusBadge } from './request-detail';
 import { SubmitDialog } from './submit-dialog';
+import { useResourceTypeLabel } from './resource-type';
 import { Select } from '../controls';
 
 const STATUSES: RequestStatus[] = [
@@ -35,6 +36,7 @@ export function MineView({
   canSubmit: boolean;
 }) {
   const t = useTranslations('approvals');
+  const typeLabel = useResourceTypeLabel();
   const router = useRouter();
   const pathname = usePathname();
   const f = useFormat();
@@ -99,7 +101,7 @@ export function MineView({
                   </div>
                   <h2 className="ap-mine-t h3">
                     <Link href={`/approvals/requests/${r.id}`} data-testid="mine-open">
-                      {r.resourceType} · {shortId(r.resourceId)}
+                      {typeLabel(r.resourceType)} · {shortId(r.resourceId)}
                     </Link>
                   </h2>
                   <p className="muted ap-p" style={{ fontSize: 'var(--fs-sm)' }}>
