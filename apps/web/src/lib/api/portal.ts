@@ -174,6 +174,11 @@ export interface PortalApi {
     projectId: string,
     input: { membershipId: string; expiresAt?: string },
   ): Promise<ClientGrant>;
+  /** Invite a client to this project by e-mail; returns the one-time link (also e-mailed). */
+  inviteClient(
+    projectId: string,
+    input: { email: string; locale?: 'en' | 'ar' },
+  ): Promise<{ email: string; inviteLink: string; expiresAt: string }>;
   revokeAccess(projectId: string, grantId: string): Promise<void>;
   share(
     projectId: string,
@@ -226,6 +231,7 @@ export function createHttpPortalApi(transport: OrgTransport): PortalApi {
       call('GET', `/portal/content-approvals/${id(rid)}/files/${id(fid)}/download`),
     accessOverview: (pid) => call('GET', access(pid)),
     grantAccess: (pid, input) => call('POST', `${access(pid)}/grants`, input),
+    inviteClient: (pid, input) => call('POST', `${access(pid)}/invitations`, input),
     revokeAccess: async (pid, gid) => {
       await call('DELETE', `${access(pid)}/grants/${id(gid)}`);
     },

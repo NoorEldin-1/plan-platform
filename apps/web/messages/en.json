@@ -653,6 +653,7 @@
     "scopeOrganization": "Whole organization",
     "scopeDepartment": "Department: {name}",
     "scopeWorkspace": "Workspace: {name}",
+    "scopeProject": "Project: {name}",
     "signedInAs": "You are signed in as",
     "limitedAccess": "Your access is limited to what your role allows.",
     "accept": "Accept invitation",
@@ -3202,7 +3203,11 @@
       "NOT_SHARED": "This is no longer shared with you.",
       "NOT_FOUND": "This is no longer available.",
       "FORBIDDEN": "You do not have access to this.",
-      "UNAVAILABLE": "The service is unavailable. Please try again."
+      "UNAVAILABLE": "The service is unavailable. Please try again.",
+      "ALREADY_MEMBER": "This person is already a member of the organization. A staff member cannot be a client.",
+      "INVITATION_PENDING_EXISTS": "This e-mail already has a pending invitation.",
+      "GUEST_INVITES_DISABLED": "Guest invitations are turned off for this organization (Admin settings).",
+      "VALIDATION_FAILED": "Enter a valid e-mail address."
     }
   },
   "clientAccess": {
@@ -3235,7 +3240,13 @@
     "audience": "Share with",
     "audienceHint": "Tick specific clients to address the next share to them only. Leave all unticked to share with every client who has access to this project.",
     "sharedWith": "For {names}",
-    "sharedWithAll": "For all clients"
+    "sharedWithAll": "For all clients",
+    "inviteLabel": "Invite a client by e-mail",
+    "inviteHint": "They get a link by e-mail. Accepting it opens this project in the client portal; nothing is shared until you share it below.",
+    "inviteSend": "Send invitation",
+    "invitedToast": "Invitation sent",
+    "inviteLink": "Invitation link for {email}",
+    "inviteLinkHint": "Shown once. It was also e-mailed, works one time, and only for that address."
   },
   "reports": {
     "title": "Reports",

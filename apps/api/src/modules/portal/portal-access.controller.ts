@@ -10,9 +10,11 @@ import {
 } from './portal-access.service.js';
 import {
   grantBody,
+  inviteClientBody,
   requestApprovalBody,
   shareBody,
   type GrantBody,
+  type InviteClientBody,
   type RequestApprovalBody,
   type ShareBody,
 } from './portal.schemas.js';
@@ -39,6 +41,16 @@ export class PortalAccessController {
     @Body(new ZodPipe(grantBody)) body: GrantBody,
   ): Promise<ClientGrantDto> {
     return this.access.grant(actor, projectId, body);
+  }
+
+  @Post('invitations')
+  @RequireAnyScope('client.manage_access')
+  inviteClient(
+    @CurrentActor() actor: Actor,
+    @Param('projectId', UuidPipe) projectId: string,
+    @Body(new ZodPipe(inviteClientBody)) body: InviteClientBody,
+  ) {
+    return this.access.inviteClient(actor, projectId, body);
   }
 
   @Delete('grants/:grantId')

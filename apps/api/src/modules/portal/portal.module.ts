@@ -5,6 +5,7 @@ import { MemberLifecycleHooks } from '../members/member-lifecycle.hooks.js';
 import { OrgAccessModule } from '../org-access.module.js';
 import { ClientApprovers, ContentApprovalsModule } from '../content/approvals/index.js';
 import { FilesModule } from '../files/index.js';
+import { InvitationsModule } from '../invitations/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { PortalContentApprovers } from './portal-content.approvers.js';
 import { PortalContentService } from './portal-content.service.js';
@@ -22,7 +23,14 @@ import { PortalService } from './portal.service.js';
  * socket may listen to.
  */
 @Module({
-  imports: [ProjectsModule, ApprovalsModule, FilesModule, ContentApprovalsModule, OrgAccessModule],
+  imports: [
+    ProjectsModule,
+    ApprovalsModule,
+    FilesModule,
+    ContentApprovalsModule,
+    OrgAccessModule,
+    InvitationsModule,
+  ],
   controllers: [PortalController, PortalAccessController],
   providers: [
     PortalService,
