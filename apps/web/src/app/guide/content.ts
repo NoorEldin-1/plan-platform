@@ -1412,7 +1412,6 @@ export const SECTIONS: Section[] = [
       {
         kind: 'note',
         tone: 'warn',
-        link: '/studio/brands',
         text: {
           en: 'Studio roles (Marketing manager, Creator / designer, Publisher): give them for the “Whole organization”. The Studio does not work with a department-only role. Then open Studio → Brands → the brand → “Add member” for each creator and publisher: they only see the brands they are members of. A Marketing manager sees every brand.',
           ar: 'أدوار الاستوديو (مدير التسويق، منشئ / مصمم، ناشر): ادّيها على “المؤسسة كاملة”. الاستوديو مش بيشتغل بدور على قسم بس. بعدها افتح الاستوديو ثم البراندات ثم البراند ثم “إضافة عضو” لكل منشئ وناشر: بيشوفوا البراندات اللي هما أعضاء فيها بس. مدير التسويق بيشوف كل البراندات.',
