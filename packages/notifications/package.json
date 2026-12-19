@@ -28,11 +28,11 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/nodemailer": "^8.0.2",
-    "testcontainers": "^12.2.2",
+    "testcontainers": "^12.2.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
-    "nodemailer": "^10.6.6"
+    "nodemailer": "^10.6.7"
   }
 }
