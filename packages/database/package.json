@@ -26,12 +26,12 @@
     "seed": "tsx src/seed-cli.ts"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "prisma": "7.10.1",
-    "testcontainers": "^12.2.2",
-    "tsx": "^4.23.15",
+    "testcontainers": "^12.2.3",
+    "tsx": "^4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
