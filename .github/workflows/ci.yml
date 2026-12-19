@@ -226,7 +226,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-key: e2e
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-output
       # db:seed runs from TypeScript source and needs the generated Prisma client (gitignored, not in the artifact).
@@ -313,7 +313,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-key: report
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: blob-report-*
           path: all-blobs
@@ -373,7 +373,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-key: recovery
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build-output
       - run: pnpm --filter @plan/database exec prisma generate
