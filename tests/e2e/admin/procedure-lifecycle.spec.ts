@@ -47,7 +47,8 @@ test.describe.serial('procedure lifecycle', () => {
       .filter(Boolean);
     for (const key of keys) {
       const box = drawer.getByTestId(`criterion-${key}`);
-      await drawer.locator('label.x-check', { has: box }).click();
+      // `has` is matched inside each label, so the inner locator must not be scoped to the drawer again.
+      await drawer.locator('label.x-check', { has: page.getByTestId(`criterion-${key}`) }).click();
       await expect(box).toBeChecked();
     }
     const outputs = psql(
