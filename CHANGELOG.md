@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-20
+
+### Fixed
+- Client portal project page title showed the raw key `portal.project.title`; it now reads "Project" / "المشروع".
+
 ## [1.2.1] - 2026-12-20
 
 Fixes found while recording the delivery procedure demo.
