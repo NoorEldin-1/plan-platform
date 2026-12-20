@@ -153,3 +153,11 @@
     }
   }
 }
+
+.pc-tailor-head {
+  align-items: center;
+  justify-content: space-between;
+}
+.pc-tailor-head h2 {
+  margin: 0;
+}

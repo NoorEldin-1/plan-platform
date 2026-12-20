@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { AiGatewayModule } from '../ai-gateway/index.js';
 import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
+import { ChangeRequestsModule } from '../change-requests/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { GATE_RESOURCE } from './engine.js';
 import { procedureGateHook } from './gates.hook.js';
@@ -11,11 +12,12 @@ import { ProgressService } from './progress.service.js';
 import { RecommendService } from './recommend.service.js';
 import { RolesService } from './roles.service.js';
 import { StagesService } from './stages.service.js';
+import { TailoringService } from './tailoring.service.js';
 import { TemplatesService } from './templates.service.js';
 
 /** Delivery procedure (v1.2): templates, project stages and gates, progress, the project profile. */
 @Module({
-  imports: [ProjectsModule, ApprovalsModule, AiGatewayModule],
+  imports: [ProjectsModule, ApprovalsModule, AiGatewayModule, ChangeRequestsModule],
   controllers: [ProcedureTemplatesController, ProcedureRolesController, ProjectProcedureController],
   providers: [
     TemplatesService,
@@ -24,6 +26,7 @@ import { TemplatesService } from './templates.service.js';
     StagesService,
     ProgressService,
     RecommendService,
+    TailoringService,
   ],
   exports: [TemplatesService, RolesService, ProgressService],
 })

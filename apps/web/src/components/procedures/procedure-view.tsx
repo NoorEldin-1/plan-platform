@@ -20,6 +20,7 @@ import { Select } from '../controls';
 import {
   linkOutputAction,
   reopenStageAction,
+  requestTailoringAction,
   setCriterionAction,
   stageCommandAction,
   unlinkOutputAction,
@@ -58,6 +59,8 @@ export function ProcedureView({
   const [p, setP] = useState(initial);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
+  const [requested, setRequested] = useState(false);
   const name = (x: { name: string; nameAr: string | null }) =>
     locale === 'ar' && x.nameAr ? x.nameAr : x.name;
   const owner = (s: ProcedureStage) =>
@@ -193,18 +196,48 @@ export function ProcedureView({
         </section>
       ))}
 
-      {p.tailoring.length ? (
+      {p.can.manage || p.tailoring.length ? (
         <Card>
-          <h2>{t('tailoring')}</h2>
-          <ul className="pc-log" data-testid="tailoring-log">
-            {p.tailoring.map((l) => (
-              <li key={l.id}>
-                <b>{t(`action.${l.action}` as 'action.merge')}</b> {describe(l.payload)} —{' '}
-                <span className="muted">{l.reason}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="row wrap gap-sm pc-tailor-head">
+            <h2>{t('tailoring')}</h2>
+            {p.can.manage ? (
+              <Button size="sm" onClick={() => setTailoring(true)} data-testid="request-tailoring">
+                {t('requestTailoring')}
+              </Button>
+            ) : null}
+          </div>
+          {requested ? (
+            <p className="muted" data-testid="tailoring-requested">
+              {t('tailoringRequested')}{' '}
+              <a className="pc-link" href={`/projects/${encodeURIComponent(p.projectId)}/risks`}>
+                {t('openChangeRequests')}
+              </a>
+            </p>
+          ) : null}
+          {!p.tailoring.length && !requested ? <p className="muted">{t('noTailoring')}</p> : null}
+          {p.tailoring.length ? (
+            <ul className="pc-log" data-testid="tailoring-log">
+              {p.tailoring.map((l) => (
+                <li key={l.id}>
+                  <b>{t(`action.${l.action}` as 'action.merge')}</b> {describe(l.payload)} —{' '}
+                  <span className="muted">{l.reason}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </Card>
+      ) : null}
+
+      {tailoring ? (
+        <TailoringDrawer
+          procedure={p}
+          onClose={() => setTailoring(false)}
+          onRequested={() => {
+            setTailoring(false);
+            setRequested(true);
+            toast(t('tailoringRequested'), { tone: 'green', icon: 'check' });
+          }}
+        />
       ) : null}
 
       {current ? (
@@ -221,6 +254,99 @@ export function ProcedureView({
         />
       ) : null}
     </div>
+  );
+}
+
+/** The merges the procedure allows after creation (PDF p.14). */
+const MERGES = [
+  { from: 'S4', to: 'S3' },
+  { from: 'S10', to: 'internal_demo' },
+] as const;
+
+/** "Request tailoring": pick merges and a reason; the request becomes a change request decided by approvers. */
+function TailoringDrawer({
+  procedure: p,
+  onClose,
+  onRequested,
+}: {
+  procedure: ProjectProcedure;
+  onClose: () => void;
+  onRequested: () => void;
+}) {
+  const t = useTranslations('procedures.tab');
+  const toast = useToast();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const available = MERGES.filter((m) => {
+    const s = p.stages.find((x) => x.code === m.from && x.kind === 'stage');
+    return s && s.status !== 'done' && s.status !== 'merged';
+  });
+  const submit = async () => {
+    setBusy(true);
+    const res = await requestTailoringAction(
+      p.projectId,
+      available
+        .filter((m) => picked.includes(m.from))
+        .map((m) => ({ kind: 'merge' as const, from: m.from, to: m.to })),
+      reason.trim(),
+    );
+    setBusy(false);
+    if (!res.ok) {
+      toast(res.error.message || t('failed'), { tone: 'red', icon: 'alert' });
+      return;
+    }
+    onRequested();
+  };
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={t('requestTailoring')}
+      footer={
+        <Button
+          variant="primary"
+          disabled={busy || picked.length === 0 || reason.trim().length < 3}
+          onClick={() => void submit()}
+          data-testid="tailoring-submit"
+        >
+          {t('sendForApproval')}
+        </Button>
+      }
+    >
+      <div className="stack" data-testid="tailoring-drawer">
+        <p className="muted">{t('tailoringHelp')}</p>
+        {available.length ? (
+          <div className="stack">
+            {available.map((m) => (
+              <Checkbox
+                key={m.from}
+                label={t(`merge.${m.from}` as 'merge.S4')}
+                checked={picked.includes(m.from)}
+                onChange={(e) =>
+                  setPicked((cur) =>
+                    e.target.checked ? [...cur, m.from] : cur.filter((c) => c !== m.from),
+                  )
+                }
+                data-testid={`tailor-${m.from}`}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="muted" data-testid="tailoring-none">
+            {t('noMergesLeft')}
+          </p>
+        )}
+        <Field label={t('tailoringReason')}>
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            data-testid="tailoring-reason"
+          />
+        </Field>
+      </div>
+    </Drawer>
   );
 }
 

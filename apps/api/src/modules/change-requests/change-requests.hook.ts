@@ -1,6 +1,7 @@
 import type { Tx } from '@plan/database';
 import type { ApprovalResourceHook } from '../approvals/index.js';
 import type { BudgetsService } from '../budgets/index.js';
+import type { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { CHANGE_REQUEST_RESOURCE } from './change-requests.constants.js';
 import { notEditable } from './change-requests.errors.js';
 
@@ -21,7 +22,10 @@ export function statusForOutcome(
  *  - `onOutcome`: approved -> CR approved (+ planned budget line for a positive cost), rejected / changes
  *    requested / cancelled / superseded -> the matching CR status. Idempotent per (request, outcome).
  */
-export function changeRequestHook(budgets: BudgetsService): ApprovalResourceHook {
+export function changeRequestHook(
+  budgets: BudgetsService,
+  appliers?: ChangeRequestAppliers,
+): ApprovalResourceHook {
   return {
     resourceType: CHANGE_REQUEST_RESOURCE,
 
@@ -85,6 +89,18 @@ export function changeRequestHook(budgets: BudgetsService): ApprovalResourceHook
             actorMembershipId: ctx.actorMembershipId ?? cr.requestedByMembershipId,
           },
         );
+      }
+      // A change of a special kind (procedure tailoring) takes effect with the approval, in this transaction.
+      if (status === 'approved' && cr.kind !== 'general' && appliers) {
+        await appliers.apply(cr.kind, {
+          tx,
+          organizationId: ctx.organizationId,
+          changeRequestId: cr.id,
+          projectId: cr.projectId,
+          payload: cr.payload,
+          actorMembershipId: ctx.actorMembershipId ?? cr.requestedByMembershipId,
+          approvalRequestId: ctx.requestId,
+        });
       }
       await tx.changeRequest.updateMany({
         where: { id: cr.id, organizationId: ctx.organizationId },

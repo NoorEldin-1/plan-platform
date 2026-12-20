@@ -188,6 +188,11 @@ export function ChangeRequests({
             <div className="row between wrap">
               <div>
                 <span className="mono">{cr.code}</span> <b>{cr.title}</b>
+                {cr.kind === 'procedure_tailoring' ? (
+                  <Badge tone="violet" data-testid="cr-kind-tailoring">
+                    {t('changes.kindTailoring')}
+                  </Badge>
+                ) : null}
                 <div className="muted pj-sub">
                   {t('changes.requestedBy', { name: cr.requestedBy.displayName })} ·{' '}
                   {t('changes.revision', { n: f.num(cr.revision) })}

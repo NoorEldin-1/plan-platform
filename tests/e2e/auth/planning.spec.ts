@@ -182,7 +182,7 @@ test.afterAll(() => {
   try {
     setRole(MEMBER, 'executive', false);
     psql(
-      `UPDATE approval_templates SET archived_at = NULL WHERE resource_type = 'change_request' AND archived_at IS NOT NULL`,
+      `UPDATE approval_templates SET archived_at = NULL WHERE resource_type = 'change_request' AND archived_at IS NOT NULL AND organization_id = (SELECT organization_id FROM projects WHERE id = ${q(projectId)})`,
     );
     // The audit trail and outbox keep their rows; the project data of this run is archived and left in place.
     psql(
@@ -565,7 +565,7 @@ test.describe('Change requests and budget', () => {
     browser,
   }) => {
     psql(
-      `UPDATE approval_templates SET archived_at = now() WHERE resource_type = 'change_request' AND archived_at IS NULL`,
+      `UPDATE approval_templates SET archived_at = now() WHERE resource_type = 'change_request' AND archived_at IS NULL AND organization_id = (SELECT organization_id FROM projects WHERE id = ${q(projectId)})`,
     );
     const { context, page } = await session(browser, OWNER);
     await open(page, 'risks');
@@ -585,7 +585,7 @@ test.describe('Change requests and budget', () => {
     await card.getByTestId('submit-cr').click();
     await expect(page.getByTestId('cr-not-configured')).toBeVisible();
     psql(
-      `UPDATE approval_templates SET archived_at = NULL WHERE resource_type = 'change_request' AND archived_at IS NOT NULL`,
+      `UPDATE approval_templates SET archived_at = NULL WHERE resource_type = 'change_request' AND archived_at IS NOT NULL AND organization_id = (SELECT organization_id FROM projects WHERE id = ${q(projectId)})`,
     );
     await card.getByTestId('submit-cr').click();
     await expect(card).toHaveAttribute('data-status', 'pending');
