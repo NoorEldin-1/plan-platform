@@ -11,6 +11,9 @@ Fixes found while recording the delivery procedure demo.
 - Approvals inbox, "My requests", request detail and the approval notification name procedure gate requests by project and gate in the UI language (for example "HRSD Portal · G1 Management approval") instead of the raw `procedure_gate` type and id, with "Open in project" linking to the Procedure tab. Approval requests carry an optional `subject`.
 - A member who may not work on a stage (another role owns it) now sees "Start" and "Mark done" disabled with the reason in the drawer; the API refuses with `STAGE_NOT_OWNER` (403) and the toast explains it in Arabic or English instead of "Access denied". Stages carry `canAct`.
 - Stage command errors (locked, not ready, already done, invalid state) are shown in the UI language.
+- Client access page of a procedure project explains that deliverables unlock for clients after S8 and shows the current stage (`procedureHold`); the client's portal project page says the work will appear after the quality check (`workHidden`).
+- Project profile: credential and environment actions are proper small buttons with icons (reveal / hide, copy, delete, add test account, delete environment), aligned at the row end and wrapping cleanly in RTL and at phone width.
+- Tailoring dialog names the stages from the project's own procedure definition (S10 is "Customer POC", S4 "Architecture and framework"); the guide calls S8 "Quality check".
 
 ### Verified
 - A stage is marked done only by the explicit "Mark done" command: an integration test covers that ticking every criterion and linking every required output leaves it in progress.

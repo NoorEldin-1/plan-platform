@@ -861,8 +861,8 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'tip',
         text: {
-          en: 'Clients in the portal see the project’s deliverables only after S8 (the demo / proof of concept) is done.',
-          ar: 'العملاء في البوابة مبيشوفوش مخرجات المشروع غير بعد ما S8 (العرض / إثبات المفهوم) يخلص.',
+          en: 'Clients in the portal see the project’s deliverables only after S8 (Quality check) is done. Until then the project’s Client access page says which stage unlocks sharing and the current stage, and the client’s project page says the work will appear after the quality check.',
+          ar: 'العملاء في البوابة مبيشوفوش مخرجات المشروع غير بعد ما S8 (فحص الجودة) يخلص. لحد كده صفحة وصول العميل في المشروع بتقول أنهي مرحلة بتفتح المشاركة والمرحلة الحالية، وصفحة المشروع عند العميل بتقول إن الشغل هيظهر بعد اجتياز فحص الجودة.',
         },
       },
       {

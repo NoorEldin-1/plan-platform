@@ -235,6 +235,7 @@ export function ProcedureView({
       {tailoring ? (
         <TailoringDrawer
           procedure={p}
+          locale={locale}
           onClose={() => setTailoring(false)}
           onRequested={() => {
             setTailoring(false);
@@ -268,13 +269,33 @@ const MERGES = [
   { from: 'S10', to: 'internal_demo' },
 ] as const;
 
+/**
+ * The label of an allowed merge, with the stage names taken from the project's own procedure (never hard-coded):
+ * "Merge S4 Architecture and framework into S3 High-level design — a small site".
+ */
+export function mergeLabel(
+  merge: { from: string; to: string },
+  stages: Pick<ProcedureStage, 'code' | 'name' | 'nameAr'>[],
+  locale: Locale,
+  t: (key: string, values: Record<string, string>) => string,
+): string {
+  const named = (code: string) => {
+    const s = stages.find((x) => x.code === code);
+    if (!s) return code;
+    return `${code} ${locale === 'ar' ? s.nameAr || s.name : s.name}`;
+  };
+  return t(`merge.${merge.from}`, { from: named(merge.from), to: named(merge.to) });
+}
+
 /** "Request tailoring": pick merges and a reason; the request becomes a change request decided by approvers. */
 function TailoringDrawer({
   procedure: p,
+  locale,
   onClose,
   onRequested,
 }: {
   procedure: ProjectProcedure;
+  locale: Locale;
   onClose: () => void;
   onRequested: () => void;
 }) {
@@ -326,7 +347,7 @@ function TailoringDrawer({
             {available.map((m) => (
               <Checkbox
                 key={m.from}
-                label={t(`merge.${m.from}` as 'merge.S4')}
+                label={mergeLabel(m, p.stages, locale, (k, v) => t(k as 'merge.S4', v))}
                 checked={picked.includes(m.from)}
                 onChange={(e) =>
                   setPicked((cur) =>

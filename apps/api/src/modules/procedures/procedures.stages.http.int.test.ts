@@ -498,11 +498,24 @@ describe('client portal', () => {
       (await client.get<{ deliverables: { id: string }[] }>(`portal/projects/${p}`)).body
         .deliverables;
     expect(await seen()).toEqual([]);
+    // Both sides are told why: the client in plain words, the team with the stage that unlocks it.
+    const hidden = async () =>
+      (await client.get<{ workHidden: boolean }>(`portal/projects/${p}`)).body.workHidden;
+    const hold = async () =>
+      (
+        await pm.get<{
+          procedureHold: { requires: { code: string }; current: { code: string } | null } | null;
+        }>(`projects/${p}/client-access`)
+      ).body.procedureHold;
+    expect(await hidden()).toBe(true);
+    expect(await hold()).toMatchObject({ requires: { code: 'S8' }, current: { code: 'S1' } });
 
     await passG2(p);
     await finish(p, 'S6');
     await finish(p, 'S7');
     await finish(p, 'S8');
     expect((await seen()).map((x) => x.id)).toEqual([d.body.id]);
+    expect(await hidden()).toBe(false);
+    expect(await hold()).toBeNull();
   });
 });

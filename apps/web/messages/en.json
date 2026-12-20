@@ -3179,7 +3179,8 @@
       },
       "outdated": "A newer revision was shared.",
       "notFoundTitle": "Project not found",
-      "notFoundText": "This project does not exist or has not been shared with you."
+      "notFoundText": "This project does not exist or has not been shared with you.",
+      "workHidden": "Your team's work will appear here once it passes the quality check."
     },
     "approvals": {
       "title": "Approvals",
@@ -3276,7 +3277,9 @@
     "inviteSend": "Send invitation",
     "invitedToast": "Invitation sent",
     "inviteLink": "Invitation link for {email}",
-    "inviteLinkHint": "Shown once. It was also e-mailed, works one time, and only for that address."
+    "inviteLinkHint": "Shown once. It was also e-mailed, works one time, and only for that address.",
+    "procedureHold": "Deliverables unlock for clients once {stage} is done (delivery procedure rule).",
+    "procedureHoldCurrent": "Current stage: {stage}."
   },
   "reports": {
     "title": "Reports",
@@ -5861,8 +5864,8 @@
       "noMergesLeft": "No merge is available: the stages that may be merged are already done or merged.",
       "tailoringReason": "Reason",
       "merge": {
-        "S4": "Merge S4 (design system) into S3 — a small site",
-        "S10": "Merge S10 (launch) into an internal demo — an internal project"
+        "S4": "Merge {from} into {to} — a small site",
+        "S10": "Merge {from} into an internal demo — an internal project"
       },
       "notOwner": "Only the stage owner ({role}) or a project manager can work on this stage.",
       "errors": {
