@@ -147,6 +147,87 @@ export interface ProceduresApi {
     actions: TailoringMerge[],
     reason: string,
   ): Promise<TailoringRequestResult>;
+  getProfile(projectId: string): Promise<ProjectProfile>;
+  createEnvironment(projectId: string, body: EnvironmentInput): Promise<ProjectEnvironment>;
+  updateEnvironment(
+    projectId: string,
+    envId: string,
+    body: Partial<EnvironmentInput>,
+  ): Promise<ProjectEnvironment>;
+  deleteEnvironment(projectId: string, envId: string): Promise<void>;
+  createCredential(
+    projectId: string,
+    envId: string,
+    body: CredentialInput,
+  ): Promise<EnvironmentCredential>;
+  deleteCredential(projectId: string, envId: string, credId: string): Promise<void>;
+  revealCredential(projectId: string, envId: string, credId: string): Promise<{ secret: string }>;
+}
+
+export type EnvironmentKind = 'staging' | 'production' | 'demo' | 'docs' | 'other';
+
+/** A test account: the secret is never listed, only revealed one at a time (audited). */
+export interface EnvironmentCredential {
+  id: string;
+  label: string;
+  username: string;
+  updatedAt: string;
+}
+
+export interface ProjectEnvironment {
+  id: string;
+  kind: EnvironmentKind;
+  label: string;
+  url: string;
+  requiresLogin: boolean;
+  notes: string;
+  position: number;
+  credentials: EnvironmentCredential[];
+}
+
+export interface EnvironmentInput {
+  kind: EnvironmentKind;
+  label: string;
+  url: string;
+  requiresLogin: boolean;
+  notes: string;
+}
+
+export interface CredentialInput {
+  label: string;
+  username: string;
+  secret: string;
+}
+
+export type ProfileSection = 'structure' | 'logic' | 'environments' | 'marketing';
+
+/** A linked output of a stage that feeds a profile section. */
+export interface ProfileItem {
+  stageCode: string;
+  stageName: string;
+  stageNameAr: string;
+  key: string;
+  name: string;
+  nameAr: string;
+  linkKind: 'url' | 'knowledge' | 'file';
+  url: string | null;
+  knowledge: { id: string; title: string } | null;
+  file: {
+    id: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    usable: boolean;
+  } | null;
+}
+
+export interface ProjectProfile {
+  projectId: string;
+  /** `marketing`: a marketing member outside the project sees the marketing section only. */
+  access: 'full' | 'marketing';
+  environments: ProjectEnvironment[];
+  sections: Record<ProfileSection, ProfileItem[]>;
+  can: { manage: boolean; reveal: boolean };
 }
 
 /** A merge requested after creation (S4 into S3, S10 into an internal demo). */
@@ -206,5 +287,27 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/reopen`, { reason }),
     requestTailoring: (projectId, actions, reason) =>
       call('POST', `/projects/${enc(projectId)}/procedure/tailoring`, { actions, reason }),
+    getProfile: (projectId) => call('GET', `/projects/${enc(projectId)}/profile`),
+    createEnvironment: (projectId, body) =>
+      call('POST', `/projects/${enc(projectId)}/environments`, body),
+    updateEnvironment: (projectId, envId, body) =>
+      call('PATCH', `/projects/${enc(projectId)}/environments/${enc(envId)}`, body),
+    deleteEnvironment: async (projectId, envId) => {
+      await call('DELETE', `/projects/${enc(projectId)}/environments/${enc(envId)}`);
+    },
+    createCredential: (projectId, envId, body) =>
+      call('POST', `/projects/${enc(projectId)}/environments/${enc(envId)}/credentials`, body),
+    deleteCredential: async (projectId, envId, credId) => {
+      await call(
+        'DELETE',
+        `/projects/${enc(projectId)}/environments/${enc(envId)}/credentials/${enc(credId)}`,
+      );
+    },
+    revealCredential: (projectId, envId, credId) =>
+      call(
+        'POST',
+        `/projects/${enc(projectId)}/environments/${enc(envId)}/credentials/${enc(credId)}/reveal`,
+        {},
+      ),
   };
 }

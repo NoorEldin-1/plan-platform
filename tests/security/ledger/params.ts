@@ -87,6 +87,11 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/projects/{id}/members/{membershipId}', { table: 'memberships' }],
   ['/projects/{id}/milestones/{milestoneId}', { table: 'milestones' }],
   ['/projects/{id}/phases/{phaseId}', { table: 'project_phases' }],
+  [
+    '/projects/{id}/environments/{envId}/credentials/{credId}',
+    { table: 'environment_credentials' },
+  ],
+  ['/projects/{id}/environments/{envId}', { table: 'project_environments' }],
   ['/projects/{id}/procedure/stages/{code}/criteria/{key}', { value: 'scope' }],
   ['/projects/{id}/procedure/stages/{code}/outputs/{key}', { value: 'brief' }],
   ['/projects/{id}/procedure/stages/{code}', { value: 'S1' }],

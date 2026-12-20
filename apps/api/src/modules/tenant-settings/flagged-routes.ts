@@ -24,6 +24,8 @@ export const FLAGGED_ROUTE_PREFIXES: readonly FlaggedPrefix[] = [
   { prefix: 'procedure-templates', feature: 'procedures' },
   { prefix: 'organization/procedure-roles', feature: 'procedures' },
   { prefix: 'projects/:id/procedure', feature: 'procedures' },
+  { prefix: 'projects/:id/profile', feature: 'procedures' },
+  { prefix: 'projects/:id/environments', feature: 'procedures' },
 ];
 
 const segs = (p: string): string[] => p.split('/').filter(Boolean);

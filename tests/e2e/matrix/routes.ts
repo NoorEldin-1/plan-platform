@@ -197,6 +197,11 @@ export const ROUTES: readonly RouteSpec[] = [
     inProject('/projects/[id]/procedure'),
   ),
   route(
+    '/projects/[id]/profile',
+    shell(need('procedure.read')),
+    inProject('/projects/[id]/profile'),
+  ),
+  route(
     '/projects/[id]/client-access',
     shell(need('client.manage_access')),
     inProject('/projects/[id]/client-access'),

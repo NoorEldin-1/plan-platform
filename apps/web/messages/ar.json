@@ -1934,7 +1934,8 @@
       "budget": "الميزانية",
       "files": "الملفات",
       "settings": "الإعدادات",
-      "procedure": "الإجراء"
+      "procedure": "الإجراء",
+      "profile": "الملف التعريفي"
     },
     "notFoundTitle": "المشروع غير موجود",
     "notFoundText": "ربما حُذف، أو لا تملك صلاحية الوصول إليه.",
@@ -5881,6 +5882,52 @@
         "merge_S4__S3": "دمج S4 في S3",
         "merge_S10__internal_demo": "S10 كعرض داخلي"
       }
+    },
+    "profile": {
+      "title": "الملف التعريفي",
+      "environments": "البيئات وحسابات الاختبار",
+      "warning": "حسابات اختبار فقط — ممنوع بيانات دخول مدير الإنتاج.",
+      "noEnvironments": "لا توجد بيئات بعد.",
+      "marketingOnly": "تشوف المواد التسويقية للمشروع ده.",
+      "section": {
+        "structure": "الهيكل",
+        "logic": "المنطق",
+        "environments": "روابط البيئات",
+        "marketing": "التسويق"
+      },
+      "kind": {
+        "staging": "تجريبية",
+        "production": "إنتاج",
+        "demo": "عرض",
+        "docs": "توثيق",
+        "other": "أخرى"
+      },
+      "loginRequired": "يتطلب تسجيل دخول",
+      "deleteEnvironment": "حذف البيئة",
+      "reveal": "إظهار",
+      "hide": "إخفاء",
+      "copy": "نسخ",
+      "copied": "اتنسخ",
+      "copyFailed": "تعذر النسخ",
+      "delete": "حذف",
+      "failed": "حصلت مشكلة. جرّب تاني.",
+      "addEnvironment": "إضافة بيئة",
+      "kindLabel": "النوع",
+      "label": "الاسم",
+      "url": "العنوان",
+      "httpsOnly": "عناوين https:// فقط",
+      "notes": "ملاحظات",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "addAccount": "إضافة حساب اختبار",
+      "accountLabel": "اسم الحساب",
+      "username": "اسم المستخدم",
+      "secret": "كلمة المرور أو السر",
+      "sectionEmpty": "مفيش حاجة مربوطة لسه: بتتملى لما مخرجات المراحل تتربط.",
+      "open": "فتح",
+      "preview": "معاينة",
+      "download": "تنزيل",
+      "fileUnavailable": "الملف ده مش متاح."
     }
   }
 }

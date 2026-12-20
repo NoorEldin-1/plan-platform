@@ -874,6 +874,29 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        kind: 'steps',
+        title: { en: 'Keep the project profile', ar: 'حافظ على الملف التعريفي للمشروع' },
+        roles: ['owner', 'department_manager', 'project_manager'],
+        items: [
+          {
+            en: 'Open the project and its “Profile” tab. Click “Add environment”: pick the kind (staging, production, demo, docs, other), give it a name and an https:// address, and say whether it needs a login.',
+            ar: 'افتح المشروع وتبويب “الملف التعريفي”. دوس “إضافة بيئة”: اختار النوع (تجريبية، إنتاج، عرض، توثيق، أخرى)، واكتب اسم وعنوان https://، وحدد لو محتاجة تسجيل دخول.',
+          },
+          {
+            en: 'Under an environment, “Add test account” stores a name, a username and the password. The password is encrypted and shown as ••••••. Test accounts only — never production admin credentials.',
+            ar: 'تحت أي بيئة، “إضافة حساب اختبار” بيحفظ اسم واسم مستخدم وكلمة المرور. كلمة المرور بتتشفر وبتظهر كده ••••••. حسابات اختبار بس — ممنوع بيانات دخول مدير الإنتاج.',
+          },
+          {
+            en: 'Project members who may reveal secrets click “Reveal” (it hides again after 30 seconds) or “Copy”. Every reveal is recorded in the audit log, without the password.',
+            ar: 'أعضاء المشروع اللي مسموح لهم يكشفوا الأسرار بيدوسوا “إظهار” (بتستخبى تاني بعد 30 ثانية) أو “نسخ”. كل إظهار بيتسجل في سجل التدقيق، من غير كلمة المرور.',
+          },
+          {
+            en: 'Structure, Logic, Environment links and Marketing fill in from the outputs linked on the procedure stages (S3–S4, S9 and S11, S12). Marketing members outside the project see the marketing material only.',
+            ar: 'الهيكل والمنطق وروابط البيئات والتسويق بتتملى من المخرجات المربوطة على مراحل الإجراء (S3–S4، وS9 وS11، وS12). أعضاء التسويق اللي برّه المشروع بيشوفوا المواد التسويقية بس.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {
