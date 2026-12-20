@@ -88,7 +88,7 @@ describe('authentication and permissions', () => {
     // Platform defaults and override state are for managers only.
     expect(res.body).toEqual({ enabled: ['automation', 'ai', 'procedures'] });
     const mgr = await as('owner').get<FeatureFlagsDto>('settings/feature-flags');
-    expect(mgr.body.flags).toHaveLength(5);
+    expect(mgr.body.flags).toHaveLength(6);
   });
 });
 
