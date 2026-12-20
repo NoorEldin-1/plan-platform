@@ -97,9 +97,3 @@ export const credentialPatch = credentialBody.partial();
 
 export const roleDefaultsBody = z.object({ roles: z.array(procedureRoleAssignment).max(5) });
 export type RoleDefaultsBody = z.infer<typeof roleDefaultsBody>;
-
-export const tailoringRequestBody = z.object({
-  actions: z.array(tailoringAction).min(1).max(5),
-  reason,
-});
-export type TailoringRequestBody = z.infer<typeof tailoringRequestBody>;
