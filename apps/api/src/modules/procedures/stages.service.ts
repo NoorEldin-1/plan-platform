@@ -444,8 +444,15 @@ export class StagesService {
     });
   }
 
-  /** Submits every gate whose phase is finished: one approval request to the gate's approver role holder. */
-  private async submitReadyGates(tx: Tx, actor: Actor, ctx: CommandContext): Promise<string[]> {
+  /**
+   * Submits every gate whose phase is finished: one approval request to the gate's approver role holder. Also used
+   * by tailoring: merging away the last open stage of a phase finishes it.
+   */
+  async submitReadyGates(
+    tx: Tx,
+    actor: Actor,
+    ctx: Pick<CommandContext, 'definition' | 'rows'> & { project: { id: string } },
+  ): Promise<string[]> {
     const submitted: string[] = [];
     for (const gate of readyGates(ctx.definition, ctx.rows)) {
       const def = ctx.definition.gates.find((g) => g.code === gate.code);

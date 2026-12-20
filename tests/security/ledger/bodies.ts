@@ -44,6 +44,10 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   'POST /projects/{projectId}/budget/lines': () => ({ name: 'Security probe', planned: '100.00' }),
   'POST /tasks/{id}/submit': () => ({ deliverableVersionIds: [], fileIds: [] }),
   'POST /projects/{id}/procedure/stages/{code}/reopen': () => ({ reason: 'Security probe' }),
+  'POST /projects/{id}/procedure/tailoring': () => ({
+    actions: [{ kind: 'merge', from: 'S10', to: 'internal_demo' }],
+    reason: 'Security probe',
+  }),
   'PUT /projects/{id}/procedure/stages/{code}/outputs/{key}/link': () => ({
     linkKind: 'url',
     url: 'https://probe.example.com/security',

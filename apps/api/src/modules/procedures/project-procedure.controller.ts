@@ -1,11 +1,18 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
-import { linkOutput, reopenStage, type LinkOutputInput } from '@plan/validation';
+import {
+  linkOutput,
+  reopenStage,
+  tailoringRequest,
+  type LinkOutputInput,
+  type TailoringRequestInput,
+} from '@plan/validation';
 import { z } from 'zod';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
 import { StagesService } from './stages.service.js';
+import { TailoringService } from './tailoring.service.js';
 
 const CODE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const KEY = /^[a-z][a-z0-9_]{0,63}$/;
@@ -19,7 +26,21 @@ const key = new ZodPipe(z.string().regex(KEY));
 @Controller('projects/:id/procedure')
 @RequireFeature('procedures')
 export class ProjectProcedureController {
-  constructor(private readonly stages: StagesService) {}
+  constructor(
+    private readonly stages: StagesService,
+    private readonly tailoring: TailoringService,
+  ) {}
+
+  /** Requests tailoring (merges) after creation: validated now, applied when its change request is approved. */
+  @Post('tailoring')
+  @RequireAnyScope('procedure.read')
+  requestTailoring(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(tailoringRequest)) body: TailoringRequestInput,
+  ) {
+    return this.tailoring.request(actor, id, body);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

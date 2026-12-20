@@ -1,7 +1,12 @@
 'use server';
 
 import { toActionResult, type ActionResult } from '../../../../../lib/api/org';
-import type { OutputLink, ProjectProcedure } from '../../../../../lib/api/procedures';
+import type {
+  OutputLink,
+  ProjectProcedure,
+  TailoringMerge,
+  TailoringRequestResult,
+} from '../../../../../lib/api/procedures';
 import { getProceduresApi } from '../../../../../lib/api/procedures.server';
 
 /** Stage commands of the Procedure tab. They run with the session's token; the API authorizes and audits. */
@@ -52,5 +57,16 @@ export async function reopenStageAction(
 ): Promise<ActionResult<ProjectProcedure>> {
   return toActionResult(async () =>
     (await getProceduresApi()).reopenStage(projectId, code, reason),
+  );
+}
+
+/** Requests tailoring after creation: it becomes a change request, applied when approved. */
+export async function requestTailoringAction(
+  projectId: string,
+  actions: TailoringMerge[],
+  reason: string,
+): Promise<ActionResult<TailoringRequestResult>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).requestTailoring(projectId, actions, reason),
   );
 }

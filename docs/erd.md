@@ -837,6 +837,8 @@ erDiagram
     text description "nullable"
     int time_impact_days
     numeric cost_impact
+    text kind
+    jsonb payload "nullable"
     ChangeRequestStatus status
     int revision
     uuid approval_request_id "nullable"

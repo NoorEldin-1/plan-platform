@@ -1,5 +1,5 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Tx } from '@plan/database';
+import type { Prisma, Tx } from '@plan/database';
 import { EngineError } from '@plan/workflow-engine';
 import { ApprovalsService } from '../approvals/index.js';
 import { fromEngineError } from '../approvals/approvals.errors.js';
@@ -29,6 +29,9 @@ export interface ChangeRequestDto {
   projectId: string;
   number: number;
   code: string;
+  /** `general`, or `procedure_tailoring` (applied to the procedure when approved; `payload` holds the actions). */
+  kind: string;
+  payload: unknown;
   title: string;
   description: string | null;
   timeImpactDays: number;
@@ -111,6 +114,8 @@ export class ChangeRequestsService {
       projectId: r.projectId,
       number: r.number,
       code: `${project.code}-CR${r.number}`,
+      kind: r.kind,
+      payload: r.payload ?? null,
       title: r.title,
       description: r.description,
       timeImpactDays: r.timeImpactDays,
@@ -217,6 +222,50 @@ export class ChangeRequestsService {
       const fresh = await this.row(tx, actor, created.id);
       return (await this.toDtos(tx, actor, [fresh], project))[0] as ChangeRequestDto;
     });
+  }
+
+  /**
+   * Creates and submits a change request of a special kind for another module (procedure tailoring), inside the
+   * caller's transaction. The caller has already authorized the actor and validated the payload; the request goes
+   * through the organization's change-request approval template like any other, and the kind's registered applier
+   * runs when it is approved.
+   */
+  async createTrusted(
+    tx: Tx,
+    actor: Actor,
+    projectId: string,
+    input: { kind: string; title: string; description: string; payload: Prisma.InputJsonValue },
+  ): Promise<{ id: string; status: string; approvalRequestId: string | null }> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:change-requests:${projectId}`}, 0))`;
+    const last = await tx.changeRequest.aggregate({
+      where: { organizationId: actor.organizationId, projectId },
+      _max: { number: true },
+    });
+    const created = await tx.changeRequest.create({
+      data: {
+        organizationId: actor.organizationId,
+        projectId,
+        number: (last._max.number ?? 0) + 1,
+        kind: input.kind,
+        payload: input.payload,
+        title: input.title,
+        description: input.description,
+        timeImpactDays: 0,
+        costImpact: parseMoney('0'),
+        deliverablesImpact: [],
+        requestedByMembershipId: actor.membershipId,
+      },
+    });
+    await recordChange(tx, actor, {
+      operation: 'change_request.create',
+      resourceType: 'change_request',
+      resourceId: created.id,
+      summary: { projectId, title: created.title, kind: input.kind },
+      eventType: 'change_request.created',
+    });
+    await this.submitInTx(tx, actor, created.id, undefined);
+    const fresh = await this.row(tx, actor, created.id);
+    return { id: fresh.id, status: fresh.status, approvalRequestId: fresh.approvalRequestId };
   }
 
   async update(actor: Actor, id: string, body: UpdateChangeRequestBody): Promise<ChangeRequestDto> {

@@ -866,6 +866,14 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        kind: 'p',
+        roles: ['owner', 'department_manager', 'project_manager'],
+        text: {
+          en: 'To tailor a running project, use “Request tailoring” in the Procedure tab: pick the merge (S4 into S3 for a small site, S10 into an internal demo for an internal project) and give the reason. It becomes a change request decided in Approvals; the stages change only once it is approved, the merged stage’s weight moves to S7, and the tailoring log links the change request. A required stage, or one already done, cannot be merged.',
+          ar: 'علشان تكيّف مشروع شغال، استخدم “طلب تكييف” في تبويب الإجراء: اختار الدمج (S4 في S3 لموقع صغير، أو S10 في عرض داخلي لمشروع داخلي) واكتب السبب. الطلب بيبقى طلب تغيير بيتقرر في الاعتمادات؛ المراحل مبتتغيرش غير بعد اعتماده، ووزن المرحلة المدموجة بيروح لـS7، وسجل التكييف بيربط طلب التغيير. المرحلة الإلزامية أو اللي خلصت مينفعش تتدمج.',
+        },
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {

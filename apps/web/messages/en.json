@@ -2133,7 +2133,8 @@
         "titleRequired": "Title is required.",
         "days": "Enter a whole number of days.",
         "cost": "Enter an exact amount with up to 2 decimals."
-      }
+      },
+      "kindTailoring": "Procedure tailoring"
     },
     "budget": {
       "title": "Budget",
@@ -5847,7 +5848,19 @@
         "file": "Project file"
       },
       "card": "Delivery procedure",
-      "openTab": "Open procedure"
+      "openTab": "Open procedure",
+      "requestTailoring": "Request tailoring",
+      "tailoringRequested": "Tailoring sent for approval as a change request. The procedure changes when it is approved.",
+      "openChangeRequests": "Open change requests",
+      "noTailoring": "No tailoring yet.",
+      "tailoringHelp": "Pick the stages to merge and say why. The request goes to approval as a change request; stages change only once it is approved.",
+      "sendForApproval": "Send for approval",
+      "noMergesLeft": "No merge is available: the stages that may be merged are already done or merged.",
+      "tailoringReason": "Reason",
+      "merge": {
+        "S4": "Merge S4 (design system) into S3 — a small site",
+        "S10": "Merge S10 (launch) into an internal demo — an internal project"
+      }
     },
     "ranking": {
       "title": "Suggested templates",
