@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
+import { AddDeliverable } from '../../../../../components/files/add-deliverable';
 import { ProjectFiles } from '../../../../../components/files/project-files';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectNotFound } from '../../../../../components/planning/project-not-found';
@@ -35,6 +36,9 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         current="files"
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
+      {hasPermission(session.permissions, 'project.update') && !project.readOnly ? (
+        <AddDeliverable projectId={id} />
+      ) : null}
       {project.deliverables.length === 0 ? (
         <EmptyState
           icon="folder"

@@ -442,6 +442,9 @@ export class StagesService {
       await this.assertMayAct(tx, actor, project, stage, mode);
       if (project.status === 'archived') throw invalidState('The project is archived');
       const summary = await fn(tx, { stage, rows, definition: proc.definition, project });
+      if (operation === 'procedure.stage.started' || operation === 'procedure.stage.completed') {
+        await this.activateDraft(tx, actor, project);
+      }
       await recordChange(tx, actor, {
         operation,
         resourceType: 'project',
@@ -449,6 +452,40 @@ export class StagesService {
         summary: { stage: code, ...summary } as Prisma.InputJsonValue,
       });
       return this.dto(tx, actor, project.id);
+    });
+  }
+
+  /**
+   * Work on a draft procedure project has begun: it becomes active (audited as a project transition), so the portal and
+   * the project list stop calling a running project "draft".
+   */
+  private async activateDraft(
+    tx: Tx,
+    actor: Actor,
+    project: { id: string; status: string; version: number },
+  ): Promise<void> {
+    if (project.status !== 'draft') return;
+    const done = await tx.project.updateMany({
+      where: {
+        organizationId: actor.organizationId,
+        id: project.id,
+        status: 'draft',
+        version: project.version,
+      },
+      data: { status: 'active', version: { increment: 1 }, updatedAt: new Date() },
+    });
+    if (done.count === 0) return;
+    await recordChange(tx, actor, {
+      operation: 'project.transition',
+      resourceType: 'project',
+      resourceId: project.id,
+      summary: {
+        before: { status: 'draft' },
+        after: { status: 'active' },
+        reason: 'Procedure work started',
+      },
+      eventType: 'project.status_changed',
+      payload: { from: 'draft', to: 'active', reason: 'Procedure work started' },
     });
   }
 

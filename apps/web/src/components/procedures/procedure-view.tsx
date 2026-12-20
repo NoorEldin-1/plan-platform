@@ -287,6 +287,16 @@ export function mergeLabel(
   return t(`merge.${merge.from}`, { from: named(merge.from), to: named(merge.to) });
 }
 
+/** Why an output link cannot be saved yet (a `procedures.tab` key), or null when it may be sent. */
+export function linkProblem(
+  kind: OutputLink['linkKind'],
+  value: string,
+): 'linkEmpty' | 'linkHttps' | null {
+  if (!value) return 'linkEmpty';
+  if (kind === 'url' && !/^https:\/\/\S+$/i.test(value)) return 'linkHttps';
+  return null;
+}
+
 /** "Request tailoring": pick merges and a reason; the request becomes a change request decided by approvers. */
 function TailoringDrawer({
   procedure: p,
@@ -411,6 +421,7 @@ function StageDrawer({
   const [linking, setLinking] = useState<string | null>(null);
   const [kind, setKind] = useState<OutputLink['linkKind']>('url');
   const [target, setTarget] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
   const working = s.status === 'open' || s.status === 'in_progress';
   // Members who may work on stages in general, but not on this one (another role owns it), see why instead.
   const act = canWork && s.canAct;
@@ -418,6 +429,13 @@ function StageDrawer({
 
   const link = async (key: string) => {
     const value = target.trim();
+    // Say why instead of a silently disabled button: empty, or not an https address.
+    const problem = linkProblem(kind, value);
+    if (problem) {
+      setLinkError(t(problem));
+      return;
+    }
+    setLinkError(null);
     const body: OutputLink =
       kind === 'url'
         ? { linkKind: 'url', url: value }
@@ -561,15 +579,24 @@ function StageDrawer({
                   <Field label={kind === 'url' ? t('url') : t('targetId')}>
                     <Input
                       value={target}
-                      onChange={(e) => setTarget(e.target.value)}
+                      onChange={(e) => {
+                        setTarget(e.target.value);
+                        setLinkError(null);
+                      }}
                       placeholder={kind === 'url' ? 'https://' : ''}
                       data-testid="link-target"
+                      aria-invalid={linkError ? true : undefined}
                     />
                   </Field>
+                  {linkError ? (
+                    <p className="pc-warn" role="alert" data-testid="link-error">
+                      {linkError}
+                    </p>
+                  ) : null}
                   <div className="row gap-sm">
                     <Button
                       variant="dark"
-                      disabled={busy || !target.trim()}
+                      disabled={busy}
                       onClick={() => void link(o.key)}
                       data-testid="link-save"
                     >

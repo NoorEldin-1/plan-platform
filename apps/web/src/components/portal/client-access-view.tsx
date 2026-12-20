@@ -282,7 +282,14 @@ export function ClientAccessView({
 
       <section className="pt-section" aria-labelledby="ca-dl">
         <h2 id="ca-dl">{t('deliverables')}</h2>
-        {overview.deliverables.length === 0 ? <p className="muted">{t('none')}</p> : null}
+        {overview.deliverables.length === 0 ? (
+          <p className="muted" data-testid="no-deliverables">
+            {t('noDeliverables')}{' '}
+            <a href={`/projects/${projectId}/files`} className="pc-link">
+              {t('openFiles')}
+            </a>
+          </p>
+        ) : null}
         <ul className="pt-list">
           {overview.deliverables.map((d) => (
             <li key={d.id}>

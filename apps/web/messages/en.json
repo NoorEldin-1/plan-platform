@@ -1763,7 +1763,15 @@
     "pageEmptyTitle": "No files yet",
     "pageEmptyText": "Attach files to a knowledge document and they will be listed here.",
     "projectEmptyTitle": "No deliverables yet",
-    "projectEmptyText": "Files are uploaded as versions of a deliverable. Add deliverables to the project plan first."
+    "projectEmptyText": "Files are uploaded as versions of a deliverable. Add deliverables to the project plan first.",
+    "addDeliverable": {
+      "add": "Add deliverable",
+      "name": "Deliverable name",
+      "required": "Required for delivery",
+      "save": "Add",
+      "cancel": "Cancel",
+      "added": "Deliverable added"
+    }
   },
   "timeline": {
     "title": "Timeline",
@@ -3280,7 +3288,9 @@
     "inviteLink": "Invitation link for {email}",
     "inviteLinkHint": "Shown once. It was also e-mailed, works one time, and only for that address.",
     "procedureHold": "Deliverables unlock for clients once {stage} is done (delivery procedure rule).",
-    "procedureHoldCurrent": "Current stage: {stage}."
+    "procedureHoldCurrent": "Current stage: {stage}.",
+    "noDeliverables": "No deliverables yet. Add the deliverables you want to show the client (for example the proof of concept) in the Files tab, upload a version, then share it here.",
+    "openFiles": "Open Files"
   },
   "reports": {
     "title": "Reports",
@@ -5876,7 +5886,9 @@
         "STAGE_DONE": "This stage is already done.",
         "INVALID_STATE": "This cannot be done in the stage's current state. Refresh the page and try again.",
         "FORBIDDEN": "You do not have permission to do this."
-      }
+      },
+      "linkEmpty": "Enter the address, page or file id first.",
+      "linkHttps": "Use a full https:// address."
     },
     "ranking": {
       "title": "Suggested templates",

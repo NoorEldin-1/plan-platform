@@ -193,6 +193,10 @@ export interface ProjectsApi {
     deliverableId: string,
     input: { status: 'pending' | 'done' },
   ): Promise<ProjectDeliverable>;
+  createDeliverable(
+    projectId: string,
+    input: { name: string; nameAr?: string; required: boolean },
+  ): Promise<ProjectDeliverable>;
   updateProject(id: string, input: UpdateProjectBody): Promise<ProjectDetail>;
   addMember(
     projectId: string,
@@ -242,6 +246,7 @@ export function createHttpProjectsApi(transport: OrgTransport): ProjectsApi {
       call('PATCH', `/projects/${id(pid)}/milestones/${id(mid)}`, input),
     updateDeliverable: (pid, did, input) =>
       call('PATCH', `/projects/${id(pid)}/deliverables/${id(did)}`, input),
+    createDeliverable: (pid, input) => call('POST', `/projects/${id(pid)}/deliverables`, input),
     updateProject: (pid, input) => call('PATCH', `/projects/${id(pid)}`, input),
     addMember: (pid, input) => call('POST', `/projects/${id(pid)}/members`, input),
     removeMember: async (pid, mid) => {
