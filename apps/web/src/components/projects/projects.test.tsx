@@ -102,6 +102,7 @@ const detail = (over: Partial<ProjectDetail> = {}): ProjectDetail => ({
     deliverablesRequiredDone: 1,
   },
   progress: { completed: 0, eligible: 0, ratio: null },
+  procedure: null,
   deliveryBlockers: [{ code: 'REQUIRED_DELIVERABLES_OUTSTANDING', count: 1 }],
   ...over,
 });

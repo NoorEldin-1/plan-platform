@@ -102,6 +102,8 @@ export interface ProjectDetail extends Project {
   };
   progress: { completed: number; eligible: number; ratio: number | null };
   deliveryBlockers: DeliveryBlocker[];
+  /** Delivery procedure (v1.2) the project follows, if any. */
+  procedure: { primaryCode: string; hybridCodes: string[] } | null;
 }
 
 export interface ProjectTemplate {

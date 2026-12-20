@@ -1596,7 +1596,10 @@
       "version": "Version",
       "edit": "Edit properties",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "stage": "Procedure stage",
+      "stageCode": "Procedure stage code (S7 = build)",
+      "buildTrack": "Build track"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -1930,7 +1933,8 @@
       "risks": "Risks",
       "budget": "Budget",
       "files": "Files",
-      "settings": "Settings"
+      "settings": "Settings",
+      "procedure": "Procedure"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -5788,6 +5792,62 @@
         "reason": "Say why you chose this template (at least 3 characters).",
         "mergeReason": "Give a reason for this change (at least 3 characters)."
       }
+    },
+    "tab": {
+      "title": "Procedure",
+      "progress": "Calculated progress",
+      "copy": "Copy status line",
+      "copied": "Status line copied",
+      "copyFailed": "Could not copy",
+      "tracks": "Build tracks",
+      "tailoring": "Tailoring log",
+      "openApproval": "Open approval",
+      "failed": "The change was not saved",
+      "start": "Start",
+      "markDone": "Mark done",
+      "weight": "Weight {weight}%",
+      "blockedBy": "Locked until {code} is done or approved",
+      "returned": "Returned: {reason}",
+      "reopened": "Reopened: {reason}",
+      "criteria": "Exit criteria",
+      "outputs": "Outputs",
+      "required": "Required",
+      "knowledgePage": "Knowledge page",
+      "fileLinked": "File linked",
+      "unlink": "Remove link",
+      "link": "Link",
+      "linkKind": "Link to",
+      "url": "Address (https)",
+      "targetId": "Page or file id",
+      "save": "Save link",
+      "cancel": "Cancel",
+      "missing": "Still missing before done",
+      "reopenReason": "Reason to reopen",
+      "reopen": "Reopen stage",
+      "status": {
+        "locked": "Locked",
+        "open": "Open",
+        "in_progress": "In progress",
+        "awaiting_signoff": "Awaiting sign-off",
+        "done": "Done",
+        "merged": "Merged",
+        "pending": "Awaiting approval",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "action": {
+        "merge": "Merged",
+        "demote_poc": "POC demoted",
+        "add_hybrid_track": "Hybrid track",
+        "reweight": "Reweighted"
+      },
+      "kind": {
+        "url": "Web address",
+        "knowledge": "Knowledge page",
+        "file": "Project file"
+      },
+      "card": "Delivery procedure",
+      "openTab": "Open procedure"
     }
   }
 }

@@ -190,6 +190,12 @@ export const ROUTES: readonly RouteSpec[] = [
     inProject('/projects/[id]/budget'),
   ),
   route('/projects/[id]/files', shell(need('file.read')), inProject('/projects/[id]/files')),
+  // The matrix project follows no delivery procedure: readers of procedures get the project-not-found state.
+  route(
+    '/projects/[id]/procedure',
+    shell(need('procedure.read'), 'not-found'),
+    inProject('/projects/[id]/procedure'),
+  ),
   route(
     '/projects/[id]/client-access',
     shell(need('client.manage_access')),

@@ -1,0 +1,471 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Drawer,
+  Field,
+  Input,
+  Progress,
+  Textarea,
+  useToast,
+  type BadgeTone,
+} from '@plan/ui';
+import { Select } from '../controls';
+import {
+  linkOutputAction,
+  reopenStageAction,
+  setCriterionAction,
+  stageCommandAction,
+  unlinkOutputAction,
+} from '../../app/(shell)/projects/[id]/procedure/actions';
+import type { ActionResult } from '../../lib/api/org';
+import type { OutputLink, ProcedureStage, ProjectProcedure } from '../../lib/api/procedures';
+
+const TONE: Record<string, BadgeTone> = {
+  locked: 'gray',
+  open: 'blue',
+  in_progress: 'amber',
+  awaiting_signoff: 'violet',
+  done: 'green',
+  merged: 'gray',
+  pending: 'amber',
+  approved: 'green',
+  rejected: 'red',
+};
+
+type Locale = 'en' | 'ar';
+
+/** The Procedure tab: progress and status line, phases with their stages and gates, the stage drawer. */
+export function ProcedureView({
+  procedure: initial,
+  people,
+  locale,
+}: {
+  procedure: ProjectProcedure;
+  people: Record<string, string>;
+  locale: Locale;
+}) {
+  const t = useTranslations('procedures.tab');
+  const tr = useTranslations('procedures.roles');
+  const router = useRouter();
+  const toast = useToast();
+  const [p, setP] = useState(initial);
+  const [openCode, setOpenCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const name = (x: { name: string; nameAr: string | null }) =>
+    locale === 'ar' && x.nameAr ? x.nameAr : x.name;
+  const owner = (s: ProcedureStage) =>
+    (s.assigneeMembershipId && people[s.assigneeMembershipId]) ||
+    tr(s.ownerRole as 'project_owner');
+
+  const run = async (fn: () => Promise<ActionResult<ProjectProcedure>>): Promise<boolean> => {
+    setBusy(true);
+    const res = await fn();
+    setBusy(false);
+    if (!res.ok) {
+      toast(res.error.message || t('failed'), { tone: 'red', icon: 'alert' });
+      return false;
+    }
+    setP(res.data);
+    router.refresh();
+    return true;
+  };
+
+  const line = p.progress.statusLine[locale];
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(line);
+      toast(t('copied'), { tone: 'green', icon: 'check' });
+    } catch {
+      toast(t('copyFailed'), { tone: 'red', icon: 'alert' });
+    }
+  };
+  const current = p.stages.find((s) => s.code === openCode) ?? null;
+
+  return (
+    <div className="stack" data-testid="procedure-view">
+      <Card>
+        <div className="pc-head">
+          <div
+            className="pc-score"
+            data-testid="procedure-progress"
+            data-value={p.progress.progress}
+          >
+            <b>{p.progress.progress}%</b>
+            <span className="muted">{t('progress')}</span>
+          </div>
+          <div className="pc-line">
+            <Progress value={p.progress.progress / 100} brand label={t('progress')} />
+            <p data-testid="status-line">{line}</p>
+            <div className="row wrap gap-sm">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void copy()}
+                data-testid="copy-status-line"
+              >
+                {t('copy')}
+              </Button>
+              {p.primaryCode ? <Badge>{p.primaryCode}</Badge> : null}
+              {p.hybridCodes.map((c) => (
+                <Badge key={c} tone="violet">
+                  {c}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </div>
+        {p.progress.tracks.length ? (
+          <div className="pc-tracks" data-testid="build-tracks">
+            <h3>{t('tracks')}</h3>
+            {p.progress.tracks.map((tk) => (
+              <div key={tk.track} className="pc-track" data-track={tk.track}>
+                <span>{tk.track}</span>
+                <Progress value={tk.total ? tk.closed / tk.total : 0} label={tk.track} />
+                <span className="muted">
+                  {tk.closed}/{tk.total}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+
+      {p.phases.map((ph) => (
+        <section key={ph.id} className="pc-phase" aria-label={name(ph)}>
+          <h2>{name(ph)}</h2>
+          <ul className="pc-rows">
+            {p.stages
+              .filter((s) => s.phaseId === ph.id)
+              .map((s) =>
+                s.kind === 'gate' ? (
+                  <li
+                    key={s.code}
+                    className="pc-row pc-gate"
+                    data-testid={`gate-${s.code}`}
+                    data-status={s.status}
+                  >
+                    <span className="pc-code">{s.code}</span>
+                    <span className="pc-name">{name(s)}</span>
+                    <Badge tone={TONE[s.status] ?? 'gray'}>
+                      {t(`status.${s.status}` as 'status.locked')}
+                    </Badge>
+                    {s.approvalRequestId ? (
+                      <a
+                        className="pc-link"
+                        data-testid={`gate-link-${s.code}`}
+                        href={`/approvals/requests/${encodeURIComponent(s.approvalRequestId)}`}
+                      >
+                        {t('openApproval')}
+                      </a>
+                    ) : null}
+                    {s.rejectionReason ? (
+                      <span className="muted pc-why">{s.rejectionReason}</span>
+                    ) : null}
+                  </li>
+                ) : (
+                  <li key={s.code} className="pc-row" data-status={s.status}>
+                    <button
+                      type="button"
+                      className="pc-open"
+                      onClick={() => setOpenCode(s.code)}
+                      data-testid={`stage-${s.code}`}
+                      data-status={s.status}
+                    >
+                      <span className="pc-code">{s.code}</span>
+                      <span className="pc-name">{name(s)}</span>
+                      <span className="muted pc-weight">{s.weight}%</span>
+                      <span className="muted pc-owner">{owner(s)}</span>
+                      <Badge tone={TONE[s.status] ?? 'gray'}>
+                        {t(`status.${s.status}` as 'status.locked')}
+                      </Badge>
+                    </button>
+                  </li>
+                ),
+              )}
+          </ul>
+        </section>
+      ))}
+
+      {p.tailoring.length ? (
+        <Card>
+          <h2>{t('tailoring')}</h2>
+          <ul className="pc-log" data-testid="tailoring-log">
+            {p.tailoring.map((l) => (
+              <li key={l.id}>
+                <b>{t(`action.${l.action}` as 'action.merge')}</b> {describe(l.payload)} —{' '}
+                <span className="muted">{l.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {current ? (
+        <StageDrawer
+          key={current.code}
+          stage={current}
+          projectId={p.projectId}
+          canWork={p.can.work}
+          canManage={p.can.manage}
+          busy={busy}
+          locale={locale}
+          run={run}
+          onClose={() => setOpenCode(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function describe(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return '';
+  const o = payload as Record<string, unknown>;
+  if (typeof o.from === 'string' && typeof o.to === 'string') return `${o.from} → ${o.to}`;
+  if (typeof o.fromCode === 'string') return `+${o.fromCode}`;
+  return '';
+}
+
+function StageDrawer({
+  stage: s,
+  projectId,
+  canWork,
+  canManage,
+  busy,
+  locale,
+  run,
+  onClose,
+}: {
+  stage: ProcedureStage;
+  projectId: string;
+  canWork: boolean;
+  canManage: boolean;
+  busy: boolean;
+  locale: Locale;
+  run: (fn: () => Promise<ActionResult<ProjectProcedure>>) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const t = useTranslations('procedures.tab');
+  const [reason, setReason] = useState('');
+  const [linking, setLinking] = useState<string | null>(null);
+  const [kind, setKind] = useState<OutputLink['linkKind']>('url');
+  const [target, setTarget] = useState('');
+  const working = s.status === 'open' || s.status === 'in_progress';
+  const text = (a: string, b: string) => (locale === 'ar' ? b : a);
+
+  const link = async (key: string) => {
+    const value = target.trim();
+    const body: OutputLink =
+      kind === 'url'
+        ? { linkKind: 'url', url: value }
+        : kind === 'knowledge'
+          ? { linkKind: 'knowledge', knowledgePageId: value }
+          : { linkKind: 'file', fileId: value };
+    if (await run(() => linkOutputAction(projectId, s.code, key, body))) {
+      setLinking(null);
+      setTarget('');
+    }
+  };
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={`${s.code} ${text(s.name, s.nameAr)}`}
+      footer={
+        <div className="row wrap gap-sm">
+          {canWork && s.status === 'open' ? (
+            <Button
+              disabled={busy || Boolean(s.blockedBy)}
+              onClick={() => void run(() => stageCommandAction(projectId, s.code, 'start'))}
+              data-testid="stage-start"
+            >
+              {t('start')}
+            </Button>
+          ) : null}
+          {canWork && working ? (
+            <Button
+              variant="primary"
+              disabled={busy || s.missing.length > 0 || Boolean(s.blockedBy)}
+              onClick={() => void run(() => stageCommandAction(projectId, s.code, 'complete'))}
+              data-testid="stage-complete"
+            >
+              {t('markDone')}
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      <div className="stack" data-testid="stage-drawer" data-code={s.code} data-status={s.status}>
+        <p>
+          <Badge tone={TONE[s.status] ?? 'gray'}>
+            {t(`status.${s.status}` as 'status.locked')}
+          </Badge>{' '}
+          <span className="muted">{t('weight', { weight: s.weight })}</span>
+        </p>
+        {s.blockedBy ? (
+          <p className="pc-warn" role="status" data-testid="stage-blocked">
+            {t('blockedBy', { code: s.blockedBy })}
+          </p>
+        ) : null}
+        {s.rejectionReason ? (
+          <p className="pc-warn" role="status">
+            {t('returned', { reason: s.rejectionReason })}
+          </p>
+        ) : null}
+        {s.reopenReason && s.status === 'in_progress' ? (
+          <p className="muted">{t('reopened', { reason: s.reopenReason })}</p>
+        ) : null}
+
+        <h3>{t('criteria')}</h3>
+        <ul className="pc-check">
+          {s.criteria.map((c) => (
+            <li key={c.key}>
+              <Checkbox
+                label={text(c.text, c.textAr)}
+                checked={c.checked}
+                disabled={!canWork || !working || busy}
+                onChange={(e) =>
+                  void run(() => setCriterionAction(projectId, s.code, c.key, e.target.checked))
+                }
+                data-testid={`criterion-${c.key}`}
+              />
+            </li>
+          ))}
+        </ul>
+
+        <h3>{t('outputs')}</h3>
+        <ul className="pc-outputs">
+          {s.outputs.map((o) => (
+            <li key={o.key} data-testid={`output-${o.key}`} data-linked={o.linkKind ? 'yes' : 'no'}>
+              <div className="row wrap gap-sm">
+                <b>{text(o.name, o.nameAr)}</b>
+                {o.required ? <Badge tone="amber">{t('required')}</Badge> : null}
+                {o.linkKind === 'url' && o.url ? (
+                  <a href={o.url} target="_blank" rel="noreferrer noopener" className="pc-link">
+                    {o.url}
+                  </a>
+                ) : o.linkKind === 'knowledge' && o.knowledgeDocumentId ? (
+                  <a href={`/knowledge/${o.knowledgeDocumentId}`} className="pc-link">
+                    {t('knowledgePage')}
+                  </a>
+                ) : o.linkKind === 'file' ? (
+                  <span className="muted">{t('fileLinked')}</span>
+                ) : null}
+                {canWork && working && o.linkKind ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void run(() => unlinkOutputAction(projectId, s.code, o.key))}
+                  >
+                    {t('unlink')}
+                  </Button>
+                ) : null}
+                {canWork && working && !o.linkKind && linking !== o.key ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setLinking(o.key);
+                      setKind('url');
+                      setTarget('');
+                    }}
+                    data-testid={`link-${o.key}`}
+                  >
+                    {t('link')}
+                  </Button>
+                ) : null}
+              </div>
+              {linking === o.key ? (
+                <div className="pc-linker">
+                  <Field label={t('linkKind')}>
+                    <Select
+                      value={kind}
+                      onChange={(v) => setKind(v as OutputLink['linkKind'])}
+                      options={[
+                        { value: 'url', label: t('kind.url') },
+                        { value: 'knowledge', label: t('kind.knowledge') },
+                        { value: 'file', label: t('kind.file') },
+                      ]}
+                      testId="link-kind"
+                    />
+                  </Field>
+                  <Field label={kind === 'url' ? t('url') : t('targetId')}>
+                    <Input
+                      value={target}
+                      onChange={(e) => setTarget(e.target.value)}
+                      placeholder={kind === 'url' ? 'https://' : ''}
+                      data-testid="link-target"
+                    />
+                  </Field>
+                  <div className="row gap-sm">
+                    <Button
+                      variant="dark"
+                      disabled={busy || !target.trim()}
+                      onClick={() => void link(o.key)}
+                      data-testid="link-save"
+                    >
+                      {t('save')}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setLinking(null)}>
+                      {t('cancel')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+
+        {s.missing.length && working ? (
+          <div className="pc-missing" data-testid="stage-missing">
+            <b>{t('missing')}</b>
+            <ul>
+              {s.missing.map((m) => {
+                const [what, key] = m.split(':');
+                const c = s.criteria.find((x) => x.key === key);
+                const o = s.outputs.find((x) => x.key === key);
+                return (
+                  <li key={m}>
+                    {what === 'criterion' && c
+                      ? text(c.text, c.textAr)
+                      : o
+                        ? text(o.name, o.nameAr)
+                        : m}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
+        {canManage && s.status === 'done' ? (
+          <div className="pc-reopen">
+            <Field label={t('reopenReason')}>
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={2}
+                data-testid="reopen-reason"
+              />
+            </Field>
+            <Button
+              variant="danger"
+              disabled={busy || reason.trim().length < 3}
+              onClick={() => void run(() => reopenStageAction(projectId, s.code, reason.trim()))}
+              data-testid="stage-reopen"
+            >
+              {t('reopen')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </Drawer>
+  );
+}

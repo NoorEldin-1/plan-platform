@@ -36,6 +36,67 @@ export interface RoleAssignmentInput {
   teamId?: string | null;
 }
 
+export interface ProcedureStage {
+  id: string;
+  code: string;
+  kind: 'stage' | 'gate';
+  phaseId: string;
+  name: string;
+  nameAr: string;
+  position: number;
+  weight: number;
+  ownerRole: string;
+  assigneeMembershipId: string | null;
+  status: string;
+  approvalMode: string | null;
+  approvalRequestId: string | null;
+  mergedIntoCode: string | null;
+  reopenReason: string | null;
+  rejectionReason: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  missing: string[];
+  blockedBy: string | null;
+  criteria: { key: string; text: string; textAr: string; checked: boolean }[];
+  outputs: {
+    key: string;
+    name: string;
+    nameAr: string;
+    required: boolean;
+    linkKind: string | null;
+    url: string | null;
+    knowledgeDocumentId: string | null;
+    fileId: string | null;
+  }[];
+}
+
+export interface ProcedureProgress {
+  progress: number;
+  cap: number;
+  statusLine: { en: string; ar: string };
+  currentStage: { code: string; name: string; nameAr: string; track: string | null } | null;
+  nextStage: { code: string; name: string; nameAr: string } | null;
+  tracks: { track: string; closed: number; total: number }[];
+  blockers: string[];
+}
+
+export interface ProjectProcedure {
+  projectId: string;
+  primaryCode: string | null;
+  hybridCodes: string[];
+  phases: { id: string; name: string; nameAr: string | null; position: number }[];
+  stages: ProcedureStage[];
+  roles: { role: string; membershipId: string | null; teamId: string | null }[];
+  tailoring: { id: string; action: string; payload: unknown; reason: string; createdAt: string }[];
+  progress: ProcedureProgress;
+  can: { work: boolean; manage: boolean };
+}
+
+export type OutputLink =
+  | { linkKind: 'url'; url: string }
+  | { linkKind: 'knowledge'; knowledgePageId: string }
+  | { linkKind: 'file'; fileId: string };
+
 export interface ProceduresApi {
   listTemplates(): Promise<ProcedureTemplateSummary[]>;
   getTemplate(id: string): Promise<ProcedureTemplateDetail>;
@@ -44,6 +105,26 @@ export interface ProceduresApi {
   publish(id: string): Promise<ProcedureTemplateDetail>;
   getRoleDefaults(): Promise<RoleDefault[]>;
   setRoleDefaults(roles: RoleAssignmentInput[]): Promise<RoleDefault[]>;
+  getProjectProcedure(projectId: string): Promise<ProjectProcedure>;
+  stageCommand(
+    projectId: string,
+    code: string,
+    command: 'start' | 'complete',
+  ): Promise<ProjectProcedure>;
+  setCriterion(
+    projectId: string,
+    code: string,
+    key: string,
+    checked: boolean,
+  ): Promise<ProjectProcedure>;
+  linkOutput(
+    projectId: string,
+    code: string,
+    key: string,
+    link: OutputLink,
+  ): Promise<ProjectProcedure>;
+  unlinkOutput(projectId: string, code: string, key: string): Promise<ProjectProcedure>;
+  reopenStage(projectId: string, code: string, reason: string): Promise<ProjectProcedure>;
 }
 
 const enc = encodeURIComponent;
@@ -64,5 +145,27 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
     setRoleDefaults: async (roles) =>
       (await call<{ roles: RoleDefault[] }>('PUT', '/organization/procedure-roles', { roles }))
         .roles,
+    getProjectProcedure: (projectId) => call('GET', `/projects/${enc(projectId)}/procedure`),
+    stageCommand: (projectId, code, command) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/${command}`, {}),
+    setCriterion: (projectId, code, key, checked) =>
+      call(
+        'POST',
+        `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/criteria/${enc(key)}/${checked ? 'check' : 'uncheck'}`,
+        {},
+      ),
+    linkOutput: (projectId, code, key, link) =>
+      call(
+        'PUT',
+        `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/outputs/${enc(key)}/link`,
+        link,
+      ),
+    unlinkOutput: (projectId, code, key) =>
+      call(
+        'DELETE',
+        `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/outputs/${enc(key)}/link`,
+      ),
+    reopenStage: (projectId, code, reason) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/reopen`, { reason }),
   };
 }

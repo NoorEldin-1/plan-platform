@@ -263,6 +263,18 @@ export const createTask = z
     acceptanceCriteria: criteriaList.optional(),
     tags: tagList.optional(),
     customFields: customFieldsPatch.optional(),
+    stageCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z][A-Za-z0-9_]{0,31}$/)
+      .nullable()
+      .optional(),
+    buildTrack: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .nullable()
+      .optional(),
     checklist: z
       .array(text(TASK_LIMITS.checklistTextLength))
       .max(TASK_LIMITS.checklistItems)
@@ -306,6 +318,18 @@ export const updateTask = z
     acceptanceCriteria: criteriaList.optional(),
     tags: tagList.optional(),
     customFields: customFieldsPatch.optional(),
+    stageCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z][A-Za-z0-9_]{0,31}$/)
+      .nullable()
+      .optional(),
+    buildTrack: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .nullable()
+      .optional(),
     expectedVersion,
   })
   .strict()

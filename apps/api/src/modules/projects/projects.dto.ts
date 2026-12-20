@@ -228,6 +228,8 @@ export interface ProjectDetailDto extends ProjectDto {
   progress: { completed: number; eligible: number; ratio: number | null };
   /** Gates that currently stop the project from being marked Delivered. */
   deliveryBlockers: DeliveryBlocker[];
+  /** Delivery procedure (v1.2) the project follows, if any; its stages live under `/projects/:id/procedure`. */
+  procedure: { primaryCode: string; hybridCodes: string[] } | null;
 }
 
 export function toDetailDto(
@@ -264,6 +266,10 @@ export function toDetailDto(
       deliverablesRequiredDone: required.filter((d) => d.status === 'done').length,
     },
     progress: { completed: 0, eligible: 0, ratio: null },
+    procedure:
+      row.procedureTemplateVersionId && row.procedurePrimaryCode
+        ? { primaryCode: row.procedurePrimaryCode, hybridCodes: row.procedureHybridCodes }
+        : null,
     deliveryBlockers: deliveryBlockers({
       requiredPending: required.filter((d) => d.status !== 'done').length,
       optionalPending: deliverables.filter((d) => !d.required && d.status !== 'done').length,

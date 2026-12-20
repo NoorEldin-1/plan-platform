@@ -60,6 +60,9 @@ export interface TaskDto {
   dueDate: string | null;
   overdue: boolean;
   estimateMinutes: number | null;
+  /** Procedure stage this task belongs to (`S7` = build) and its build track, if any. */
+  stageCode: string | null;
+  buildTrack: string | null;
   actualMinutes: number;
   acceptanceCriteria: AcceptanceCriterionDto[];
   tags: string[];
@@ -217,6 +220,8 @@ export function toTaskDto(
     dueDate,
     overdue: open && dueDate !== null && dueDate < ctx.today,
     estimateMinutes: row.estimateMinutes,
+    stageCode: row.stageCode,
+    buildTrack: row.buildTrack,
     actualMinutes: row.actualMinutes,
     acceptanceCriteria: criteriaOf(row.acceptanceCriteria),
     tags: row.tags,

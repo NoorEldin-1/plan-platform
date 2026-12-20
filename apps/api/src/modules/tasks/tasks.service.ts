@@ -466,6 +466,8 @@ export class TasksService {
           startDate: input.startDate ? new Date(input.startDate) : null,
           dueDate: input.dueDate ? new Date(input.dueDate) : null,
           estimateMinutes: input.estimateMinutes ?? null,
+          stageCode: input.stageCode ?? null,
+          buildTrack: input.buildTrack ?? null,
           acceptanceCriteria: (input.acceptanceCriteria ?? []).map((c) => ({
             id: c.id ?? randomUUID(),
             text: c.text,
@@ -637,6 +639,8 @@ export class TasksService {
           ? { dueDate: input.dueDate ? new Date(input.dueDate) : null }
           : {}),
         ...(input.estimateMinutes !== undefined ? { estimateMinutes: input.estimateMinutes } : {}),
+        ...(input.stageCode !== undefined ? { stageCode: input.stageCode } : {}),
+        ...(input.buildTrack !== undefined ? { buildTrack: input.buildTrack } : {}),
         ...(input.acceptanceCriteria !== undefined
           ? {
               acceptanceCriteria: input.acceptanceCriteria.map((c) => ({

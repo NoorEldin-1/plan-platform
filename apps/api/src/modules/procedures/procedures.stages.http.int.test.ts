@@ -1,0 +1,441 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { withSystem } from '@plan/database';
+import type { ActingClient } from '@plan/testing';
+import { computeProgress } from '@plan/validation';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import type { ProjectProcedureDto, StageDto } from './stages.service.js';
+
+// Delivery procedure (v1.2), task 5: the stage engine, gates through the approval engine, calculated progress, the
+// status line and the client portal rule, on the real module stack and a real PostgreSQL (RLS enforced).
+
+let h: OrgAccessHarness;
+beforeAll(async () => {
+  h = await bootOrgAccess(inject('infra'));
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+interface ErrBody {
+  error: { code: string; message: string; details?: Record<string, unknown> };
+}
+
+type Role = keyof OrgAccessHarness['fx']['orgA']['users'];
+const as = (role: Role): ActingClient => h.api.as(h.fx.orgA.users[role], h.fx.orgA.id);
+const owner = (): ActingClient => as('owner');
+const A = (): string => h.fx.orgA.id;
+const sys = <T>(fn: Parameters<typeof withSystem<T>>[0], orgId = A()) =>
+  withSystem(fn, { db: h.systemDb, context: { orgId } });
+
+let seq = 0;
+const code = (): string => `G${String(++seq).padStart(3, '0')}${Math.floor(Math.random() * 9)}`;
+
+/** A T1 project: pm owns the project, team lead is tech lead, employee is QA, department manager is management. */
+async function mkProject(title = 'Support agent'): Promise<string> {
+  const list = await owner().get<{ items: { id: string; code: string }[] }>('procedure-templates');
+  expect(list.status, list.text).toBe(200);
+  const t1 = list.body.items.find((t) => t.code === 'T1')!;
+  const m = h.fx.orgA.memberships;
+  const res = await owner().post<{ id: string }>('projects', {
+    title,
+    code: code(),
+    ownerMembershipId: m.project_manager.id,
+    startDate: '2026-12-21',
+    targetDate: '2027-04-30',
+    procedure: {
+      templateId: t1.id,
+      chosenReason: 'An AI agent with two integrations',
+      roles: [
+        { role: 'project_owner', membershipId: m.project_manager.id },
+        { role: 'tech_lead', membershipId: m.team_lead.id },
+        { role: 'qa', membershipId: m.employee.id },
+        { role: 'management', membershipId: m.department_manager.id },
+      ],
+    },
+  });
+  expect(res.status, res.text).toBe(201);
+  return res.body.id;
+}
+
+const url = (p: string, rest = '') => `projects/${p}/procedure${rest}`;
+async function state(p: string, who = owner()): Promise<ProjectProcedureDto> {
+  const res = await who.get<ProjectProcedureDto>(url(p));
+  expect(res.status, res.text).toBe(200);
+  return res.body;
+}
+const stage = (s: ProjectProcedureDto, c: string): StageDto => s.stages.find((x) => x.code === c)!;
+
+/** Checks every criterion, links every output (https) and completes the stage, as the owner. */
+async function finish(p: string, c: string): Promise<ProjectProcedureDto> {
+  const st = stage(await state(p), c);
+  for (const cr of st.criteria) {
+    if (cr.checked) continue;
+    const r = await owner().post(url(p, `/stages/${c}/criteria/${cr.key}/check`), {});
+    expect(r.status, r.text).toBe(200);
+  }
+  for (const o of st.outputs) {
+    if (o.linkKind) continue;
+    const r = await owner().put(url(p, `/stages/${c}/outputs/${o.key}/link`), {
+      linkKind: 'url',
+      url: `https://docs.example.com/${c}/${o.key}`,
+    });
+    expect(r.status, r.text).toBe(200);
+  }
+  const done = await owner().post<ProjectProcedureDto>(url(p, `/stages/${c}/complete`), {});
+  expect(done.status, done.text).toBe(200);
+  return done.body;
+}
+
+async function gateRequest(gateId: string) {
+  return sys((tx) =>
+    tx.approvalRequest.findMany({
+      where: { resourceType: 'procedure_gate', resourceId: gateId },
+      orderBy: { createdAt: 'asc' },
+    }),
+  );
+}
+
+async function decide(
+  gateId: string,
+  decision: 'approve' | 'reject',
+  reason?: string,
+): Promise<void> {
+  const requests = await gateRequest(gateId);
+  const pending = requests.find((r) => r.status === 'pending')!;
+  const res = await as('department_manager').post(`approvals/requests/${pending.id}/decisions`, {
+    decision,
+    resourceRevision: pending.resourceRevision,
+    ...(reason ? { reason } : {}),
+  });
+  expect(res.status, res.text).toBe(200);
+}
+
+async function passG1(p: string): Promise<void> {
+  await finish(p, 'S1');
+  const s = await finish(p, 'S2');
+  await decide(stage(s, 'G1').id, 'approve');
+}
+
+async function passG2(p: string): Promise<void> {
+  await passG1(p);
+  await finish(p, 'S3');
+  await finish(p, 'S4');
+  const s = await finish(p, 'S5');
+  await decide(stage(s, 'G2').id, 'approve');
+}
+
+describe('stage engine', () => {
+  it('starting S3 before G1 is approved is refused with STAGE_LOCKED naming G1', async () => {
+    const p = await mkProject();
+    const res = await owner().post<ErrBody>(url(p, '/stages/S3/start'), {});
+    expect(res.status, res.text).toBe(409);
+    expect(res.body.error.code).toBe('STAGE_LOCKED');
+    expect(res.body.error.message).toContain('G1');
+    expect(res.body.error.details?.blockedBy).toBe('G1');
+  });
+
+  it('completing S1 lists unchecked criteria, then unlinked required outputs', async () => {
+    const p = await mkProject();
+    const first = await owner().post<ErrBody>(url(p, '/stages/S1/complete'), {});
+    expect(first.status, first.text).toBe(422);
+    expect(first.body.error.code).toBe('STAGE_NOT_READY');
+    const missing = first.body.error.details?.missing as string[];
+    expect(missing.some((m) => m.startsWith('criterion:'))).toBe(true);
+
+    for (const cr of stage(await state(p), 'S1').criteria) {
+      await owner().post(url(p, `/stages/S1/criteria/${cr.key}/check`), {});
+    }
+    const second = await owner().post<ErrBody>(url(p, '/stages/S1/complete'), {});
+    expect(second.status, second.text).toBe(422);
+    const left = second.body.error.details?.missing as string[];
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.every((m) => m.startsWith('output:'))).toBe(true);
+  });
+
+  it('links outputs: http refused, https / own knowledge page / own file accepted, foreign page 404', async () => {
+    const p = await mkProject();
+    const out = stage(await state(p), 'S1').outputs[0]!;
+    const link = (body: Record<string, unknown>) =>
+      owner().put<ErrBody>(url(p, `/stages/S1/outputs/${out.key}/link`), body);
+
+    expect((await link({ linkKind: 'url', url: 'http://insecure.example.com' })).status).toBe(422);
+    expect((await link({ linkKind: 'url', url: 'https://docs.example.com/a' })).status).toBe(200);
+
+    const docOf = (orgId: string, membershipId: string) =>
+      sys(
+        (tx) =>
+          tx.knowledgeDocument.create({
+            data: {
+              organizationId: orgId,
+              title: 'Requirements',
+              authorMembershipId: membershipId,
+            },
+            select: { id: true },
+          }),
+        orgId,
+      );
+    const mine = await docOf(A(), h.fx.orgA.memberships.owner.id);
+    expect((await link({ linkKind: 'knowledge', knowledgePageId: mine.id })).status).toBe(200);
+    const foreign = await docOf(h.fx.orgB.id, h.fx.orgB.memberships.owner.id);
+    const refused = await link({ linkKind: 'knowledge', knowledgePageId: foreign.id });
+    expect(refused.status, refused.text).toBe(404);
+
+    const file = await sys((tx) =>
+      tx.storedFile.create({
+        data: {
+          organizationId: A(),
+          uploadedByMembershipId: h.fx.orgA.memberships.owner.id,
+          resourceType: 'project',
+          resourceId: p,
+          fileName: 'brief.pdf',
+          declaredMime: 'application/pdf',
+          detectedMime: 'application/pdf',
+          sizeBytes: BigInt(100),
+          sha256: 'a'.repeat(64),
+          storageKey: `test/${randomUUID()}`,
+          status: 'clean',
+          expiresAt: new Date(Date.now() + 3_600_000),
+          completedAt: new Date(),
+          scannedAt: new Date(),
+        },
+        select: { id: true },
+      }),
+    );
+    expect((await link({ linkKind: 'file', fileId: file.id })).status).toBe(200);
+    const linked = stage(await state(p), 'S1').outputs.find((o) => o.key === out.key)!;
+    expect(linked).toMatchObject({ linkKind: 'file', fileId: file.id });
+  });
+
+  it('a member who neither owns the stage nor may update the project cannot complete it (403)', async () => {
+    const p = await mkProject();
+    // The employee is the QA holder (a project member with project_stage.update), not the owner of S1.
+    const res = await as('employee').post(url(p, '/stages/S1/complete'), {});
+    expect(res.status, res.text).toBe(403);
+  });
+
+  it('S1 + S2 done: G1 pending with one procedure_gate request; the public approvals API refuses the type', async () => {
+    const p = await mkProject();
+    await finish(p, 'S1');
+    expect(stage(await state(p), 'G1').status).toBe('locked');
+    const s = await finish(p, 'S2');
+    const g1 = stage(s, 'G1');
+    expect(g1.status).toBe('pending');
+    const requests = await gateRequest(g1.id);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.status).toBe('pending');
+    expect(g1.approvalRequestId).toBe(requests[0]!.id);
+    const steps = await sys((tx) =>
+      tx.approvalStepApprover.findMany({ where: { requestId: requests[0]!.id } }),
+    );
+    expect(steps.map((a) => a.membershipId)).toEqual([h.fx.orgA.memberships.department_manager.id]);
+
+    const forged = await owner().post('approvals/requests', {
+      templateKey: 'procedure_gate',
+      resourceType: 'procedure_gate',
+      resourceId: g1.id,
+      resourceRevision: 1,
+    });
+    expect(forged.status, forged.text).toBe(403);
+  });
+
+  it('approving G1 opens S3, S4, S5; rejecting G2 sends S5 back to in progress with the reason', async () => {
+    const p = await mkProject();
+    await passG1(p);
+    let s = await state(p);
+    expect(stage(s, 'G1').status).toBe('approved');
+    for (const c of ['S3', 'S4', 'S5']) expect(stage(s, c).status).toBe('open');
+    expect(stage(s, 'S6').status).toBe('locked');
+
+    await finish(p, 'S3');
+    await finish(p, 'S4');
+    s = await finish(p, 'S5');
+    await decide(stage(s, 'G2').id, 'reject', 'The test plan misses the CI rules');
+    s = await state(p);
+    expect(stage(s, 'G2').status).toBe('rejected');
+    expect(stage(s, 'S5')).toMatchObject({
+      status: 'in_progress',
+      rejectionReason: 'The test plan misses the CI rules',
+    });
+    expect(stage(s, 'S4').status).toBe('done');
+
+    // completing S5 again resubmits G2 (a second request, revision 2)
+    s = await finish(p, 'S5');
+    expect(stage(s, 'G2').status).toBe('pending');
+    const requests = await gateRequest(stage(s, 'G2').id);
+    expect(requests.map((r) => [r.status, r.resourceRevision])).toEqual([
+      ['rejected', 1],
+      ['pending', 2],
+    ]);
+  });
+
+  it('starting S10 before S8 is done is refused with STAGE_LOCKED naming S8', async () => {
+    const p = await mkProject();
+    await passG2(p);
+    const res = await owner().post<ErrBody>(url(p, '/stages/S10/start'), {});
+    expect(res.status, res.text).toBe(409);
+    expect(res.body.error.code).toBe('STAGE_LOCKED');
+    expect(res.body.error.details?.blockedBy).toBe('S8');
+  });
+
+  it('progress follows computeProgress and is capped at the first unapproved gate', async () => {
+    const p = await mkProject();
+    await finish(p, 'S1');
+    let s = await finish(p, 'S2');
+    const capG1 = stage(s, 'S1').weight + stage(s, 'S2').weight;
+    expect(s.progress.cap).toBe(capG1);
+    expect(s.progress.progress).toBe(capG1);
+
+    await decide(stage(s, 'G1').id, 'approve');
+    await finish(p, 'S3');
+    s = await state(p);
+    const expected = computeProgress({
+      stages: s.stages.map((x) => ({
+        code: x.code,
+        kind: x.kind,
+        position: x.position,
+        weight: x.weight,
+        status: x.status as never,
+      })),
+      buildTasks: [],
+    });
+    expect(s.progress.progress).toBe(expected.value);
+    const res = await owner().get<{ progress: number }>(url(p, '/progress'));
+    expect(res.status).toBe(200);
+    expect(res.body.progress).toBe(expected.value);
+    // the project detail shows the same value
+    const detail = await owner().get<{ progress: { ratio: number } }>(`projects/${p}`);
+    expect(detail.body.progress.ratio).toBeCloseTo(expected.value / 100, 5);
+  });
+
+  it('the status line in English and Arabic', async () => {
+    const p = await mkProject('Partner portal');
+    await finish(p, 'S1');
+    const s = await state(p);
+    const w = stage(s, 'S1').weight;
+    expect(s.progress.statusLine.en).toBe(
+      `Partner portal is ${w}% complete. Current stage: S2 ${stage(s, 'S2').name}. ` +
+        `Next: G1 ${stage(s, 'G1').name} by not set. Expected close: 2027-04-30. Blockers: none.`,
+    );
+    expect(s.progress.statusLine.ar).toBe(
+      `مشروع Partner portal مكتمل بنسبة ${w}%. المرحلة الحالية: S2 ${stage(s, 'S2').nameAr}. ` +
+        `التالي: G1 ${stage(s, 'G1').nameAr} بحلول غير محدد. الإغلاق المتوقع: 2027-04-30. العوائق: لا يوجد.`,
+    );
+  });
+
+  it('management reopens a done stage with a reason (later unstarted stages lock again); no reason is refused', async () => {
+    const p = await mkProject();
+    await passG1(p);
+    const noReason = await as('department_manager').post(url(p, '/stages/S2/reopen'), {});
+    expect(noReason.status, noReason.text).toBe(422);
+    const notManager = await as('employee').post(url(p, '/stages/S2/reopen'), {
+      reason: 'Scope changed',
+    });
+    expect(notManager.status, notManager.text).toBe(403);
+    const res = await as('department_manager').post<ProjectProcedureDto>(
+      url(p, '/stages/S2/reopen'),
+      { reason: 'The client changed the scope' },
+    );
+    expect(res.status, res.text).toBe(200);
+    expect(stage(res.body, 'S2')).toMatchObject({
+      status: 'in_progress',
+      reopenReason: 'The client changed the scope',
+    });
+    for (const c of ['S3', 'S4', 'S5']) expect(stage(res.body, c).status).toBe('locked');
+    expect(stage(res.body, 'G1').status).toBe('locked');
+  });
+
+  it('every command is audited', async () => {
+    const p = await mkProject();
+    await owner().post(url(p, '/stages/S1/start'), {});
+    await finish(p, 'S1');
+    const ops = await sys((tx) =>
+      tx.auditLog.findMany({
+        where: { resourceType: 'project', resourceId: p, operation: { startsWith: 'procedure.' } },
+        select: { operation: true },
+      }),
+    );
+    const names = new Set(ops.map((o) => o.operation));
+    for (const op of [
+      'procedure.project.instantiated',
+      'procedure.stage.started',
+      'procedure.criterion.checked',
+      'procedure.output.linked',
+      'procedure.stage.completed',
+    ]) {
+      expect(names.has(op), op).toBe(true);
+    }
+  });
+});
+
+describe('client portal', () => {
+  it('a client sees shared deliverables of a procedure project only once S8 is done', async () => {
+    const p = await mkProject();
+    const pm = as('project_manager');
+    const user = await h.factories.user({
+      issuer: h.issuer.issuer,
+      displayName: 'Procedure client',
+      email: `proc-client-${Date.now()}@clients.test`,
+    });
+    const membership = await h.factories.membership(A(), user.id, {});
+    await h.factories.grantRole(A(), membership.id, h.fx.orgA.roles.client.id, {
+      type: 'organization',
+    });
+    const client = h.api.as(user, A());
+    const d = await owner().post<{ id: string }>(`projects/${p}/deliverables`, {
+      name: 'Proof of concept',
+    });
+    expect(d.status, d.text).toBe(201);
+    // Fixture-only: a finished upload as the deliverable's first version (no object store needed).
+    await sys(async (tx) => {
+      const file = await tx.storedFile.create({
+        data: {
+          organizationId: A(),
+          uploadedByMembershipId: h.fx.orgA.memberships.project_manager.id,
+          resourceType: 'deliverable',
+          resourceId: d.body.id,
+          fileName: 'poc.pdf',
+          declaredMime: 'application/pdf',
+          detectedMime: 'application/pdf',
+          sizeBytes: BigInt(1000),
+          sha256: 'a'.repeat(64),
+          storageKey: `test/${randomUUID()}`,
+          status: 'clean',
+          expiresAt: new Date(Date.now() + 3_600_000),
+          completedAt: new Date(),
+          scannedAt: new Date(),
+        },
+      });
+      await tx.deliverableVersion.create({
+        data: {
+          organizationId: A(),
+          deliverableId: d.body.id,
+          versionNo: 1,
+          fileId: file.id,
+          createdByMembershipId: h.fx.orgA.memberships.project_manager.id,
+        },
+      });
+    });
+    const g = await pm.post(`projects/${p}/client-access/grants`, {
+      membershipId: membership.id,
+    });
+    expect(g.status, g.text).toBe(201);
+    const sh = await pm.put(`projects/${p}/client-access/shares`, {
+      resourceType: 'deliverable',
+      resourceId: d.body.id,
+    });
+    expect(sh.status, sh.text).toBe(200);
+
+    const seen = async () =>
+      (await client.get<{ deliverables: { id: string }[] }>(`portal/projects/${p}`)).body
+        .deliverables;
+    expect(await seen()).toEqual([]);
+
+    await passG2(p);
+    await finish(p, 'S6');
+    await finish(p, 'S7');
+    await finish(p, 'S8');
+    expect((await seen()).map((x) => x.id)).toEqual([d.body.id]);
+  });
+});

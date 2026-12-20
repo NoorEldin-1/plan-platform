@@ -270,6 +270,7 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
         deliverablesRequiredDone: req.filter((d) => d.status === 'done').length,
       },
       progress: { completed: 0, eligible: 0, ratio: null },
+      procedure: null,
       deliveryBlockers: deliveryBlockers({
         requiredPending: req.filter((d) => d.status !== 'done').length,
         optionalPending: r.deliverables.filter((d) => !d.required && d.status !== 'done').length,

@@ -9,6 +9,7 @@ import { ApprovalsService } from '../approvals/index.js';
 import { FilesService, type DownloadDto } from '../files/index.js';
 import { CLIENT_APPROVAL_RESOURCE } from './portal.constants.js';
 import { PortalEvents } from './portal.events.js';
+import { portalHiddenProjects } from '../procedures/progress.service.js';
 import type { ClientDecisionBody } from './portal.schemas.js';
 
 type ClientShare = Awaited<ReturnType<Tx['clientShare']['findFirstOrThrow']>>;
@@ -148,7 +149,7 @@ export class PortalService {
       orderBy: { sharedAt: 'asc' },
     });
     const named = rows.filter((s) => s.audience === 'named').map((s) => s.id);
-    if (named.length === 0) return rows;
+    if (named.length === 0) return this.withoutHiddenDeliverables(tx, actor, rows);
     const mine = new Set(
       (
         await tx.clientShareRecipient.findMany({
@@ -161,7 +162,28 @@ export class PortalService {
         })
       ).map((r) => r.shareId),
     );
-    return rows.filter((s) => s.audience !== 'named' || mine.has(s.id));
+    return this.withoutHiddenDeliverables(
+      tx,
+      actor,
+      rows.filter((s) => s.audience !== 'named' || mine.has(s.id)),
+    );
+  }
+
+  /** Delivery procedure (v1.2): deliverables stay hidden from clients until the procedure allows (S8 done). */
+  private async withoutHiddenDeliverables(
+    tx: Tx,
+    actor: Actor,
+    rows: ClientShare[],
+  ): Promise<ClientShare[]> {
+    const projects = rows.flatMap((s) =>
+      s.resourceType === 'deliverable' && s.projectId ? [s.projectId] : [],
+    );
+    if (projects.length === 0) return rows;
+    const hidden = await portalHiddenProjects(tx, actor.organizationId, projects);
+    if (hidden.size === 0) return rows;
+    return rows.filter(
+      (s) => s.resourceType !== 'deliverable' || !s.projectId || !hidden.has(s.projectId),
+    );
   }
 
   private async requireProject(tx: Tx, actor: Actor, projectId: string) {

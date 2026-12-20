@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectDiscussion } from '../../../../../components/comments/project-discussion';
 import { ProjectFiles } from '../../../../../components/files/project-files';
+import { ProcedureCard } from '../../../../../components/procedures/procedure-card';
+import '../../../../../components/procedures/procedures.css';
 import { ProjectOverview } from '../../../../../components/projects/project-overview';
 import '../../../../../components/projects/projects.css';
 import { getOrgApi } from '../../../../../lib/api/org.server';
+import { getProceduresApi } from '../../../../../lib/api/procedures.server';
 import { getProjectHealthApi } from '../../../../../lib/api/project-health.server';
 import { getProjectsApi } from '../../../../../lib/api/projects.server';
 import { hasPermission } from '../../../../../lib/permissions';
@@ -20,10 +23,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProjectOverviewPage({ params }: { params: Promise<{ id: string }> }) {
-  const [t, session, { id }] = await Promise.all([
+  const [t, session, { id }, locale] = await Promise.all([
     getTranslations('projects'),
     getSession(),
     params,
+    getLocale(),
   ]);
   if (!hasPermission(session.permissions, 'project.read')) return <NoAccess />;
 
@@ -49,8 +53,17 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
           )
           .catch(() => null)
       : null;
+    // Delivery procedure (v1.2): progress and the status line, when the project follows a procedure.
+    const procedure =
+      detail.procedure && !session.mock && hasPermission(session.permissions, 'procedure.read')
+        ? await getProceduresApi()
+            .then((api) => api.getProjectProcedure(id))
+            .then((x) => x.progress)
+            .catch(() => null)
+        : null;
     return {
       detail,
+      procedure,
       health,
       teamCandidates,
       departments: departments.items.map((d) => ({ id: d.id, name: d.name })),
@@ -84,6 +97,13 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
         canManageClientAccess={hasPermission(session.permissions, 'client.manage_access')}
       />
+      {result.data.procedure ? (
+        <ProcedureCard
+          projectId={id}
+          progress={result.data.procedure}
+          locale={locale === 'ar' ? 'ar' : 'en'}
+        />
+      ) : null}
       <ProjectFiles
         deliverables={result.data.detail.deliverables.map((d) => ({ id: d.id, name: d.name }))}
         readOnly={result.data.detail.readOnly}
