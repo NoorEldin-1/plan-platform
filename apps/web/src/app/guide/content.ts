@@ -840,8 +840,8 @@ export const SECTIONS: Section[] = [
             ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يبدأها ويقفلها. لأي حد تاني “بدء” و“تحديد كمكتمل” بيفضلوا مقفولين، واللوحة بتقول مين صاحب المرحلة. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
           },
           {
-            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Procedure tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason.',
-            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب الإجراء. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب.',
+            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Procedure tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب الإجراء. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
           },
           {
             en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',
@@ -1758,6 +1758,10 @@ export const SECTIONS: Section[] = [
           {
             en: 'Press “Share” on each milestone, deliverable or comment the client should see. Nothing is shared by default.',
             ar: 'اضغط “مشاركة” على كل مرحلة أو مخرج أو تعليق عايز العميل يشوفه. مفيش حاجة بتتشارك لوحدها.',
+          },
+          {
+            en: 'No deliverables yet? In the project’s Files tab press “Add deliverable” (for example the proof of concept), upload a version, then share it from Client access.',
+            ar: 'مفيش مخرجات لسه؟ من تبويب الملفات في المشروع اضغط “إضافة مُخرَج” (مثلًا إثبات المفهوم)، ارفع نسخة، وبعدين شاركه من وصول العميل.',
           },
         ],
       },

@@ -111,6 +111,19 @@ describe('tailoring after creation', () => {
         where: { resourceType: 'change_request', resourceId: req.body.changeRequestId },
       }),
     );
+    // The approver's inbox names it: the project, then the merge, in both languages (never the raw id).
+    const inbox = await as('executive').get<{
+      items: { request: { id: string; subject: unknown } }[];
+    }>('approvals/inbox?resourceType=change_request');
+    expect(inbox.status, inbox.text).toBe(200);
+    expect(inbox.body.items.find((i) => i.request.id === request.id)?.request.subject).toEqual({
+      title: 'Internal tool',
+      titleAr: 'Internal tool',
+      detail: 'Tailoring request · merge S10 into an internal demo',
+      detailAr: 'طلب تكييف · دمج S10 في عرض داخلي',
+      link: `/projects/${p}/procedure`,
+    });
+
     const decided = await as('executive').post(`approvals/requests/${request.id}/decisions`, {
       decision: 'approve',
       resourceRevision: request.resourceRevision,

@@ -430,6 +430,23 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       d.completedAt = input.status === 'done' ? now() : null;
       return d;
     },
+    async createDeliverable(pid, input) {
+      if (!can('project.update')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      writable(r);
+      const d: ProjectDeliverable = {
+        id: uuid(++st.seq),
+        name: input.name,
+        nameAr: input.nameAr ?? null,
+        milestoneId: null,
+        required: input.required,
+        status: 'pending',
+        dueDate: null,
+        completedAt: null,
+      };
+      r.deliverables.push(d);
+      return d;
+    },
     async updateProject(pid, input) {
       if (!can('project.update')) err(403, 'FORBIDDEN', 'Forbidden');
       const r = find(pid);

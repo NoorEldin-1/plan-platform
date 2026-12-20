@@ -232,6 +232,28 @@ describe('stage engine', () => {
     expect(stage(own, 'S8').canAct).toBe(true);
   });
 
+  it('a draft procedure project becomes active when its first stage starts (audited)', async () => {
+    const p = await mkProject();
+    const status = async () =>
+      (
+        await sys((tx) =>
+          tx.project.findFirstOrThrow({ where: { id: p }, select: { status: true } }),
+        )
+      ).status;
+    await sys((tx) => tx.project.update({ where: { id: p }, data: { status: 'draft' } }));
+    expect(await status()).toBe('draft');
+    const started = await owner().post(url(p, '/stages/S1/start'), {});
+    expect(started.status, started.text).toBe(200);
+    expect(await status()).toBe('active');
+    const audit = await sys((tx) =>
+      tx.auditLog.findFirst({ where: { resourceId: p, operation: 'project.transition' } }),
+    );
+    expect(audit?.summary).toMatchObject({
+      before: { status: 'draft' },
+      after: { status: 'active' },
+    });
+  });
+
   it('ticking every criterion and linking every required output never completes the stage by itself', async () => {
     const p = await mkProject();
     const started = await owner().post(url(p, '/stages/S1/start'), {});

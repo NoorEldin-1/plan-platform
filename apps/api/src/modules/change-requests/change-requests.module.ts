@@ -4,7 +4,9 @@ import { BudgetsModule, BudgetsService } from '../budgets/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { ChangeRequestsController } from './change-requests.controller.js';
+import { describeChangeRequests } from './change-requests.describe.js';
 import { changeRequestHook } from './change-requests.hook.js';
+import { CHANGE_REQUEST_RESOURCE } from './change-requests.constants.js';
 import { ChangeRequestsService } from './change-requests.service.js';
 
 /**
@@ -26,5 +28,6 @@ export class ChangeRequestsModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.hooks.register(changeRequestHook(this.budgets, this.appliers));
+    this.hooks.registerDescriber(CHANGE_REQUEST_RESOURCE, describeChangeRequests);
   }
 }

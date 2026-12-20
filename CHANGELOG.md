@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-20
+
+### Fixed
+- Approvals: change requests are named by project and change in the UI language; a procedure tailoring request reads "Project · Tailoring request · merge S4 into S3" ("طلب تكييف · دمج S4 في S3") and links to the Procedure tab (no raw id, no English step name).
+- A draft procedure project becomes active when its first stage starts (audited as a project transition), so a running or finished project is no longer shown as "draft".
+- Stage drawer: saving an output link says why it cannot be saved (empty, or not a full https:// address) instead of a silently disabled button. Any https address is accepted, including one linked elsewhere.
+
+### Added
+- Files tab: "Add deliverable" (name, required). Client access explains how to get deliverables to share (for example the proof of concept after S8) and links to Files.
+
 ## [1.2.2] - 2026-12-20
 
 ### Fixed

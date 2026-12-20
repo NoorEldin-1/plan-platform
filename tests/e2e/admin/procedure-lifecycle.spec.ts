@@ -107,6 +107,14 @@ test.describe.serial('procedure lifecycle', () => {
     const page = await context.newPage();
     await openTab(page);
     await expect(page.getByTestId('stage-S3')).toHaveAttribute('data-status', 'locked');
+    // A link that cannot be saved says why instead of a silently disabled button.
+    await page.getByTestId('stage-S1').click();
+    const drawer = page.getByTestId('stage-drawer');
+    await drawer.locator('[data-testid^="link-"]').first().click();
+    await drawer.getByTestId('link-target').fill('http://docs.example.com/plain');
+    await drawer.getByTestId('link-save').click();
+    await expect(drawer.getByTestId('link-error')).toHaveText('Use a full https:// address.');
+    await page.keyboard.press('Escape');
     await finishInDrawer(page, 'S1');
     await finishInDrawer(page, 'S2');
     await expect(page.getByTestId('gate-G1')).toHaveAttribute('data-status', 'pending');
