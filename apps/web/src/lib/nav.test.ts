@@ -143,6 +143,7 @@ describe('feature flagged nav (task 4.6a)', () => {
     expect(flagged).toEqual([
       ['automation', 'automation'],
       ['ai', 'ai'],
+      ['procedures', 'procedures'],
     ]);
   });
 });

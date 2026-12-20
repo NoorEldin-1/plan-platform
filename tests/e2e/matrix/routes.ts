@@ -288,6 +288,13 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/admin/audit', shell(need('audit.read'))),
   route('/admin/legal-holds', shell(need('legal_hold.manage'))),
   route('/admin/support-access', shell(need('support_access.manage'))),
+  route('/admin/procedures', shell(need('procedure.read'))),
+  route('/admin/procedures/roles', shell(need('procedure.read'))),
+  route(
+    '/admin/procedures/[templateId]',
+    shell(need('procedure.read'), 'not-found'),
+    missing('/admin/procedures/[templateId]'),
+  ),
 
   // ---- automation and AI (flags on by default) ----
   route('/automation', shell(need(['automation.read', 'automation.manage']))),

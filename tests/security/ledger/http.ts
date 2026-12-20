@@ -589,4 +589,11 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'PUT /projects/{projectId}/health/override': x(401, 403, 403, 404),
   'PUT /tasks/{id}/story-points': x(401, 403, 403, 404),
   'PUT /timesheets/settings': x(401, 403, 403, 'own'),
+  'GET /organization/procedure-roles': x(401, 403, 403, 'own'),
+  'GET /procedure-templates': x(401, 403, 403, 'own'),
+  'GET /procedure-templates/{id}': x(401, 403, 403, 404),
+  'POST /procedure-templates/{id}/copy': x(401, 403, 403, 404),
+  'POST /procedure-templates/{id}/publish': x(401, 403, 403, 404),
+  'PUT /organization/procedure-roles': x(401, 403, 403, 'denied'),
+  'PUT /procedure-templates/{id}/draft': x(401, 403, 403, 404),
 };

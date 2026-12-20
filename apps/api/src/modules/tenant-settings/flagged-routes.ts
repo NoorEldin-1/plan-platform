@@ -21,6 +21,8 @@ export const FLAGGED_ROUTE_PREFIXES: readonly FlaggedPrefix[] = [
   { prefix: 'webhooks/automation', feature: 'automation' },
   { prefix: 'ai', feature: 'ai', allow: ['ai/policy', 'ai/usage'] },
   { prefix: 'studio/inbox', feature: 'studio.inbox' },
+  { prefix: 'procedure-templates', feature: 'procedures' },
+  { prefix: 'organization/procedure-roles', feature: 'procedures' },
 ];
 
 const segs = (p: string): string[] => p.split('/').filter(Boolean);

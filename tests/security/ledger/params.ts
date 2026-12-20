@@ -76,6 +76,7 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   // fix wave 2 and phase 4
   ['/ai/proposals/{id}', { table: 'ai_proposals' }],
   ['/legal-holds/{id}', { table: 'legal_holds' }],
+  ['/procedure-templates/{id}', { table: 'procedure_templates' }],
   ['/studio/competitors/{id}', { table: 'competitor_profiles' }],
   ['/studio/inbox/{id}', { table: 'social_inbox_items' }],
   ['/support-access/grants/{id}', { table: 'support_access_grants' }],

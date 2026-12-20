@@ -62,7 +62,7 @@ export interface RoleInfo {
   cannot: L[];
 }
 
-export const GUIDE_UPDATED = '2026-12-16';
+export const GUIDE_UPDATED = '2026-12-20';
 
 const STAFF: RoleKey[] = [
   'owner',
@@ -730,7 +730,73 @@ export const SECTIONS: Section[] = [
             who: { en: 'Owner', ar: 'المالك' },
             roles: ['owner'],
           },
+          {
+            navId: 'procedures',
+            name: { en: 'Delivery procedures', ar: 'إجراءات التسليم' },
+            where: '/admin/procedures',
+            what: {
+              en: 'The procedure templates (Master, T1–T4 and your copies) that IT projects are created from: phases, stages, gates and weights. “Copy” makes an editable copy; “Publish” makes a new version for new projects only. “Role defaults” sets who fills each procedure role.',
+              ar: 'قوالب الإجراءات (الرئيسي وT1 لحد T4 والنسخ بتاعتكم) اللي مشاريع الـIT بتتعمل منها: المراحل الكبيرة والمراحل والبوابات والأوزان. “نسخ” بيعمل نسخة تقدر تعدلها، و“نشر” بيعمل إصدار جديد للمشاريع الجديدة بس. “الأدوار الافتراضية” بتحدد مين بيمسك كل دور.',
+            },
+            who: {
+              en: 'Everyone can view; the owner edits and publishes',
+              ar: 'الكل يقدر يشوف، والمالك بس اللي بيعدل وينشر',
+            },
+            roles: [...STAFF],
+          },
         ],
+      },
+    ],
+  },
+  {
+    id: 'procedures',
+    title: { en: 'Delivery procedures', ar: 'إجراءات التسليم' },
+    intro: {
+      en: 'IT projects can follow a delivery procedure: four phases, twelve stages (S1–S12) and three gates (G1–G3). Each stage has a weight; the weights of a procedure always add up to 100.',
+      ar: 'مشاريع الـIT ممكن تمشي على إجراء تسليم: أربع مراحل كبيرة، و12 مرحلة (S1 لحد S12)، و3 بوابات (G1 لحد G3). كل مرحلة ليها وزن، ومجموع الأوزان في أي إجراء لازم يبقى 100.',
+    },
+    roles: [...STAFF],
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'Change a procedure template', ar: 'تعديل قالب إجراء' },
+        link: '/admin/procedures',
+        roles: ['owner'],
+        items: [
+          {
+            en: 'Open Admin → Delivery procedures and click “Copy” on the template you want to start from (or “Edit” to change the template itself).',
+            ar: 'افتح الإدارة ← إجراءات التسليم ودوس “نسخ” على القالب اللي عايز تبدأ منه (أو “تعديل” عشان تعدل القالب نفسه).',
+          },
+          {
+            en: 'Change the weights, the “Done when” criteria, the outputs and the gate approvers. The “Total” chip turns red while the weights do not add up to 100.',
+            ar: 'غير الأوزان وشروط “تعتبر خلصانة لما” والمخرجات والمعتمدين في البوابات. خانة “الإجمالي” بتبقى حمرا طول ما مجموع الأوزان مش 100.',
+          },
+          {
+            en: '“Save draft” keeps your changes without publishing. “Publish” is disabled until the procedure is valid, and the reason is shown under the buttons.',
+            ar: '“حفظ المسودة” بيحفظ تعديلاتك من غير نشر. زرار “نشر” بيفضل مقفول لحد ما الإجراء يبقى سليم، والسبب بيظهر تحت الزراير.',
+          },
+          {
+            en: 'After “Publish” a new version appears. Projects that already started stay on the version they started with.',
+            ar: 'بعد “نشر” بيظهر إصدار جديد. المشاريع اللي بدأت قبل كده بتفضل على الإصدار اللي بدأت بيه.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        link: '/admin/procedures/roles',
+        roles: ['owner'],
+        text: {
+          en: 'Role defaults: choose the person (or team) for Project owner, Tech lead, QA, Marketing and Management, then “Save role defaults”. New projects start with these people.',
+          ar: 'الأدوار الافتراضية: اختار الشخص (أو الفريق) لصاحب المشروع، والقائد التقني، والجودة، والتسويق، والإدارة، وبعدين دوس “حفظ الأدوار الافتراضية”. المشاريع الجديدة بتبدأ بالناس دول.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'S1, S2, S8, S11 and the three gates are required in every procedure and can never be removed.',
+          ar: 'S1 وS2 وS8 وS11 والتلات بوابات مطلوبين في أي إجراء ومينفعش يتشالوا.',
+        },
       },
     ],
   },

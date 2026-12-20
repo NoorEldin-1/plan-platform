@@ -29,6 +29,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   demoteToRoleId: 'roles',
   scopeId: 'departments',
   departmentId: 'departments',
+  teamId: 'teams',
   workspaceId: 'workspaces',
   // work
   projectId: 'projects',
