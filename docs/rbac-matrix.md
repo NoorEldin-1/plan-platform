@@ -82,6 +82,11 @@ Where each default role can be granted (`grantableScopes`): Owner - organization
 | `goal.manage` | Y | Y | - | - | - | - | - | - | - | - |
 | `knowledge.read` | Y | Y | Y | - | - | - | Y | - | - | - |
 | `knowledge.manage` | Y | - | - | - | - | - | - | - | - | - |
+| `procedure.read` | Y | Y | Y | Y | Y | Y | Y | Y | Y | - |
+| `procedure.manage` | Y | - | - | - | - | - | - | - | - | - |
+| `project_stage.update` | Y | - | Y | Y | Y | Y | Y | Y | - | - |
+| `project_profile.manage` | Y | - | Y | Y | - | - | - | - | - | - |
+| `project_secret.reveal` | Y | - | Y | Y | - | - | - | - | - | - |
 | `client.portal_access` | - | - | - | - | - | - | - | - | - | Y |
 | `client.manage_access` | Y | - | - | Y | - | - | - | - | - | - |
 | `automation.manage` | Y | - | - | - | - | - | - | - | - | - |

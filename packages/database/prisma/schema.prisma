@@ -482,6 +482,10 @@ model Project {
   healthOverrideReason         String?           @map("health_override_reason")
   healthOverrideByMembershipId String?           @map("health_override_by_membership_id") @db.Uuid
   healthOverrideAt             DateTime?         @map("health_override_at") @db.Timestamptz(3)
+  // Delivery procedure (v1.2): the template version the project is locked to, its primary and hybrid codes.
+  procedureTemplateVersionId   String?           @map("procedure_template_version_id") @db.Uuid
+  procedurePrimaryCode         String?           @map("procedure_primary_code")
+  procedureHybridCodes         String[]          @default([]) @map("procedure_hybrid_codes")
   createdAt                    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1145,6 +1149,9 @@ model Task {
   sprintId              String?      @map("sprint_id") @db.Uuid
   backlogRank           String?      @map("backlog_rank")
   storyPoints           Int?         @map("story_points")
+  // Delivery procedure: the stage a task belongs to (S7 build tasks drive progress) and its build track.
+  stageCode             String?      @map("stage_code")
+  buildTrack            String?      @map("build_track")
   createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1161,6 +1168,7 @@ model Task {
   @@index([organizationId, projectId, parentId])
   @@index([organizationId, projectId, createdAt, id])
   @@index([organizationId, dueDate])
+  @@index([organizationId, projectId, stageCode], map: "tasks_org_project_stage_idx")
   @@map("tasks")
 }
 
@@ -2980,4 +2988,224 @@ model DailySummaryRun {
   @@unique([organizationId, id])
   @@unique([organizationId, localDate], map: "daily_summary_runs_org_day_key")
   @@map("daily_summary_runs")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Delivery procedure (v1.2): versioned procedure templates, per-project stages and gates, and the project profile.
+// Foreign keys live in the raw migrations (composite (organization_id, x) like the rest); RLS FORCE on every table.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// A procedure template of one organization (built-in MASTER/T1-T4 or a custom copy). Versions are immutable.
+model ProcedureTemplate {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  code                  String
+  name                  String
+  nameAr                String    @map("name_ar")
+  description           String    @default("")
+  builtIn               Boolean   @default(false) @map("built_in")
+  latestVersion         Int       @default(1) @map("latest_version")
+  /// Unpublished edits (a ProcedureDefinition), null when there is no draft.
+  draftDefinition       Json?     @map("draft_definition")
+  copiedFromTemplateId  String?   @map("copied_from_template_id") @db.Uuid
+  archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code], map: "procedure_templates_org_code_key")
+  @@map("procedure_templates")
+}
+
+model ProcedureTemplateVersion {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String   @map("organization_id") @db.Uuid
+  templateId              String   @map("template_id") @db.Uuid
+  version                 Int
+  definition              Json
+  publishedAt             DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  publishedByMembershipId String?  @map("published_by_membership_id") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, templateId, version], map: "procedure_template_versions_org_tpl_version_key")
+  @@map("procedure_template_versions")
+}
+
+/// Organization default person (or team) per procedure role.
+model OrgRoleDefault {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// project_owner | tech_lead | qa | marketing | management
+  role           String
+  membershipId   String?  @map("membership_id") @db.Uuid
+  teamId         String?  @map("team_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, role], map: "org_role_defaults_org_role_key")
+  @@map("org_role_defaults")
+}
+
+model ProjectRole {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  role           String
+  membershipId   String?  @map("membership_id") @db.Uuid
+  teamId         String?  @map("team_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, role], map: "project_roles_org_project_role_key")
+  @@map("project_roles")
+}
+
+/// One stage or gate of a project's procedure.
+model ProjectStage {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  projectId               String    @map("project_id") @db.Uuid
+  phaseId                 String    @map("phase_id") @db.Uuid
+  code                    String
+  /// stage | gate
+  kind                    String
+  name                    String
+  nameAr                  String    @map("name_ar")
+  position                Int
+  weight                  Int       @default(0)
+  ownerRole               String    @map("owner_role")
+  assigneeMembershipId    String?   @map("assignee_membership_id") @db.Uuid
+  /// stage: locked | open | in_progress | awaiting_signoff | done | merged; gate: locked | pending | approved | rejected
+  status                  String
+  /// any | all (gates)
+  approvalMode            String?   @map("approval_mode")
+  approvalRequestId       String?   @map("approval_request_id") @db.Uuid
+  profileSections         String[]  @default([]) @map("profile_sections")
+  startedAt               DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt             DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedByMembershipId String?   @map("completed_by_membership_id") @db.Uuid
+  mergedIntoCode          String?   @map("merged_into_code")
+  reopenReason            String?   @map("reopen_reason")
+  rejectionReason         String?   @map("rejection_reason")
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, code], map: "project_stages_org_project_code_key")
+  @@index([organizationId, projectId, position], map: "project_stages_org_project_position_idx")
+  @@map("project_stages")
+}
+
+model StageCriterion {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  stageId               String    @map("stage_id") @db.Uuid
+  key                   String
+  text                  String
+  textAr                String    @map("text_ar")
+  position              Int       @default(0)
+  checkedAt             DateTime? @map("checked_at") @db.Timestamptz(3)
+  checkedByMembershipId String?   @map("checked_by_membership_id") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, stageId, key], map: "stage_criteria_org_stage_key_key")
+  @@map("stage_criteria")
+}
+
+model StageOutput {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  stageId              String    @map("stage_id") @db.Uuid
+  key                  String
+  name                 String
+  nameAr               String    @map("name_ar")
+  required             Boolean   @default(true)
+  position             Int       @default(0)
+  /// url | knowledge | file
+  linkKind             String?   @map("link_kind")
+  url                  String?
+  knowledgeDocumentId  String?   @map("knowledge_document_id") @db.Uuid
+  fileId               String?   @map("file_id") @db.Uuid
+  linkedAt             DateTime? @map("linked_at") @db.Timestamptz(3)
+  linkedByMembershipId String?   @map("linked_by_membership_id") @db.Uuid
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, stageId, key], map: "stage_outputs_org_stage_key_key")
+  @@map("stage_outputs")
+}
+
+model TailoringLog {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  projectId         String   @map("project_id") @db.Uuid
+  /// merge | demote_poc | add_hybrid_track | reweight
+  action            String
+  payload           Json
+  reason            String
+  actorMembershipId String   @map("actor_membership_id") @db.Uuid
+  changeRequestId   String?  @map("change_request_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, createdAt], map: "tailoring_logs_org_project_created_idx")
+  @@map("tailoring_logs")
+}
+
+model TemplateRecommendation {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  projectId         String?  @map("project_id") @db.Uuid
+  brief             String
+  briefHash         String   @map("brief_hash")
+  signals           Json     @default("[]")
+  ranking           Json
+  noStrongFit       Boolean  @map("no_strong_fit")
+  /// ai | rules
+  source            String
+  chosenCode        String?  @map("chosen_code")
+  chosenReason      String?  @map("chosen_reason")
+  actorMembershipId String   @map("actor_membership_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("template_recommendations")
+}
+
+/// Project profile: an environment (staging, production, demo, docs, other) of the project.
+model ProjectEnvironment {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  kind           String
+  label          String
+  url            String
+  requiresLogin  Boolean  @default(false) @map("requires_login")
+  notes          String   @default("")
+  position       Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, position], map: "project_environments_org_project_position_idx")
+  @@map("project_environments")
+}
+
+/// A test account of an environment. The secret is sealed (AES-GCM keyring); it is never returned by a list.
+model EnvironmentCredential {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  environmentId         String   @map("environment_id") @db.Uuid
+  label                 String
+  username              String   @default("")
+  secretCiphertext      String   @map("secret_ciphertext")
+  secretKeyVersion      String   @map("secret_key_version")
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, environmentId], map: "environment_credentials_org_env_idx")
+  @@map("environment_credentials")
 }

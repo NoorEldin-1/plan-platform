@@ -145,7 +145,7 @@ describe('toSession', () => {
 
   it('exposes the tenant feature flags, defaulting to the platform defaults', () => {
     const m = me([membership(A)], active());
-    expect(toSession(m, A, opts)?.featureFlags).toEqual(['automation', 'ai']);
+    expect(toSession(m, A, opts)?.featureFlags).toEqual(['automation', 'ai', 'procedures']);
     expect(toSession(m, A, { ...opts, featureFlags: ['ai'] })?.featureFlags).toEqual(['ai']);
     expect(toSession(m, A, { ...opts, featureFlags: [] })?.featureFlags).toEqual([]);
   });

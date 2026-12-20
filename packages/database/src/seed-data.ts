@@ -28,6 +28,11 @@ const PERMISSION_KEYS = [
   ['report.export', 'Export reports'],
   ['time.log', 'Log time'],
   ['social.publish', 'Publish social content'],
+  ['procedure.read', 'View delivery procedures'],
+  ['procedure.manage', 'Manage delivery procedure templates and role defaults'],
+  ['project_stage.update', 'Work on procedure stages'],
+  ['project_profile.manage', 'Manage the project profile'],
+  ['project_secret.reveal', 'Reveal project test-account secrets'],
 ] as const;
 
 const ALL = PERMISSION_KEYS.map(([k]) => k as string);

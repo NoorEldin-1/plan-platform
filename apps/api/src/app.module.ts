@@ -49,6 +49,7 @@ import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
 import { LegalHoldsModule } from './modules/legal-holds/index.js';
+import { ProceduresModule } from './modules/procedures/index.js';
 import { SupportAccessModule } from './modules/support-access/index.js';
 import { RealtimeModule } from './realtime/index.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
@@ -107,6 +108,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     WebhooksModule,
     SupportAccessModule,
     LegalHoldsModule,
+    ProceduresModule,
   ],
   controllers: [HealthController, MetricsController],
 })

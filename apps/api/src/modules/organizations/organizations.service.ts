@@ -19,6 +19,7 @@ import {
   unprocessable,
 } from './errors.js';
 import { lockOrganization, membershipWithGrants, toSnapshot } from './owner-protection.js';
+import { seedBuiltinProcedures } from '../procedures/templates.seed.js';
 
 export interface OrganizationDto {
   id: string;
@@ -77,6 +78,7 @@ export class OrganizationsService {
           });
         }
         await tx.workspace.create({ data: { organizationId: orgId, name: 'Main workspace' } });
+        await seedBuiltinProcedures(tx, orgId);
         const department = await tx.department.create({
           data: { organizationId: orgId, name: 'Operations' },
         });
