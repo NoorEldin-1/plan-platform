@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
+import { NotFoundView } from '../../../../../components/not-found-view';
 import { TemplateEditor } from '../../../../../components/procedures/template-editor';
 import { getProceduresApi } from '../../../../../lib/api/procedures.server';
 import { hasPermission } from '../../../../../lib/permissions';
@@ -24,7 +24,7 @@ export default async function ProcedureTemplatePage({
     getSession(),
     params,
   ]);
-  if (!/^[0-9a-f-]{36}$/i.test(templateId)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(templateId)) return <NotFoundView />;
   if (session.mock || !hasPermission(session.permissions, 'procedure.read'))
     return (
       <div className="hm-pg">
@@ -33,7 +33,7 @@ export default async function ProcedureTemplatePage({
       </div>
     );
   const result = await load(async () => (await getProceduresApi()).getTemplate(templateId));
-  if (result.kind === 'notFound') notFound();
+  if (result.kind === 'notFound') return <NotFoundView />;
   if (result.kind !== 'ok')
     return (
       <div className="hm-pg">
