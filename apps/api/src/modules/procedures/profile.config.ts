@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { openToken, parseKeyring, sealToken } from '@plan/social-connectors';
+import { openToken, parseKeyring, resealIfStale, sealToken } from '@plan/social-connectors';
 
 /**
  * Test-account secrets of the project profile are sealed with AES-256-GCM under `PROFILE_SECRET_KEYS` (same keyring
@@ -11,6 +11,8 @@ import { openToken, parseKeyring, sealToken } from '@plan/social-connectors';
 export interface ProfileSecrets {
   seal(plaintext: string, aad: string): string;
   open(blob: string, aad: string): string;
+  /** A blob sealed with an older key, sealed again with the active one; null when it is already current. */
+  resealIfStale(blob: string, aad: string): string | null;
   /** The key id new secrets are sealed with. */
   readonly activeKeyId: string;
 }
@@ -35,6 +37,7 @@ export function loadProfileSecrets(
   return {
     seal: (plaintext, aad) => sealToken(keyring, plaintext, aad),
     open: (blob, aad) => openToken(keyring, blob, aad),
+    resealIfStale: (blob, aad) => resealIfStale(keyring, blob, aad),
     activeKeyId: keyring.activeKeyId,
   };
 }
