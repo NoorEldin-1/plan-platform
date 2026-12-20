@@ -3180,7 +3180,8 @@
       "outdated": "A newer revision was shared.",
       "notFoundTitle": "Project not found",
       "notFoundText": "This project does not exist or has not been shared with you.",
-      "workHidden": "Your team's work will appear here once it passes the quality check."
+      "workHidden": "Your team's work will appear here once it passes the quality check.",
+      "title": "Project"
     },
     "approvals": {
       "title": "Approvals",
