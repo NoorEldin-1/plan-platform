@@ -70,6 +70,11 @@ Releasing a hold needs a reason and lifts the block; the hold stays in the list 
 - Production needs `AUTOMATION_SECRET_KEYS`; see `integrations.md` for the settings.
 - Screens: `/automation` lists rules with their last runs, `/automation/{id}` is the builder (trigger, conditions, actions, then publish a version) and `/automation/{id}/runs` shows each run with its steps and a replay button. Failed runs across rules are in `/automation/failed`.
 
+## Delivery procedures
+- Needs the `procedures` flag (default on). Owners (`procedure.manage`) copy a built-in template in `/admin/procedures`, edit stages, weights (must total 100), criteria and outputs, and publish a new version; projects keep the version they were created with. Default role holders are set on the same page.
+- Gates are decided by the gate's role holder (management by default) in Approvals. Tailoring after creation goes through the organization's change-request approval template.
+- Project environments and test accounts need `project_profile.manage`; revealing a secret needs `project_secret.reveal` and project membership. Production needs `PROFILE_SECRET_KEYS` (see `security.md` for rotation).
+
 ## AI policy
 - Owners (permission `ai.manage_policy`) set allowed providers and models, whether hosted providers are allowed, the default model, monthly token and cost budgets, retention of prompts and outputs (default 30 days, 0 = never stored) and redaction patterns.
 - The budget is a soft cap: estimates can undercount non-Latin text.

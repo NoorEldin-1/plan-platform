@@ -67,6 +67,9 @@ Migration `20261214000900_performance_indexes` (task 4.9) adds four indexes and 
   ```
   Reversing the migration while the new images still run breaks the activity feed.
 
+## Release 1.2.0: new application secret
+`PROFILE_SECRET_KEYS` (application file) seals project test-account secrets: `id:base64-32-bytes`, generate with `openssl rand -base64 32`. Add it before deploying 1.2.0: the API refuses to start in production without it. Keep it with the other keyrings (losing it makes stored test-account secrets unreadable); rotation: `security.md`.
+
 ## Release procedure
 `PLAN_ENV_FILE=/etc/plan/.env.production PLAN_APP_ENV_FILE=/etc/plan/app.env scripts/deploy/deploy.sh <tag>`:
 1. validates both env files (no placeholders, development values, test doubles, or infrastructure secrets in the application file) and the compose file, and pulls the images if needed;

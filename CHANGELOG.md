@@ -3,6 +3,24 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-20
+
+Delivery procedure and project profile.
+
+### Added
+- Delivery procedures: versioned, organization-editable templates (T1-T5 built in) with four phases, twelve stages, three gates, five roles and per-template weights; `/admin/procedures` template editor (weights must total 100) and role defaults.
+- New-project wizard step "Delivery procedure": brief, top-3 template ranking (AI when the `ai` flag is on, keyword rules otherwise; "No strong fit" with a hybrid suggestion), chosen reason, role holders, merges and hybrid tracks.
+- Procedure tab: stage drawer with exit criteria and linked outputs (https, knowledge page, project file), enforced definition of done, gates decided through the approval engine, calculated progress capped at the first unapproved gate, S7 build tracks, the standard status line (EN/AR) and the tailoring log.
+- Tailoring after creation through change requests of kind `procedure_tailoring`: applied when approved (merged stage weight moves to S7, the log row links the change request).
+- Project profile tab: environments (https only) and test accounts sealed with `PROFILE_SECRET_KEYS`, reveal audited as `procedure.credential.revealed`, and structure / logic / environment / marketing sections from the linked stage outputs.
+- Client portal hides deliverables of a procedure project until S8 is done.
+- Permissions `procedure.read`, `procedure.manage`, `project_stage.update`, `project_profile.manage`, `project_secret.reveal`; feature flag `procedures` (default on).
+
+### Changed
+- Task progress of procedure projects uses the calculated procedure progress.
+- Change requests carry a `kind` and an optional `payload`.
+- Production needs the new `PROFILE_SECRET_KEYS` keyring: the API refuses to start without it.
+
 ## [1.0.0] - Unreleased
 
 Phase 4 (hardening and release). Entries are added as tasks merge.

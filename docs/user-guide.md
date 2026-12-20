@@ -45,6 +45,12 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 - If two people edit the same task, the second save is refused with a "changed by someone else" message. Reload and apply your change again.
 - Archived projects are read-only.
 
+## Delivery procedure and project profile
+- When creating a project, turn on "Use delivery procedure": write the brief and click "Suggest templates" for the three best fits, pick one with a reason, confirm the role holders and optional merges.
+- The project's "Procedure" tab shows phases, stages and gates. Open a stage to tick its exit criteria and link its outputs; "Mark done" stays disabled while something is missing. Gates go to Approvals automatically. "Request tailoring" sends a merge for approval as a change request.
+- Progress is calculated and the status line ("... is 42% complete. Current stage: ...") can be copied.
+- The "Profile" tab lists environments and test accounts (test accounts only, never production admin credentials). Members allowed to reveal secrets click "Reveal" (hidden again after 30 seconds); every reveal is audited.
+
 ## Comments, files and notifications
 - Comments support mentions; a mentioned person is notified. Rich text is cleaned on the server.
 - Files upload directly to private storage and are scanned for viruses first. An infected file is quarantined and cannot be opened.
