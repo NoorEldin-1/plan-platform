@@ -224,6 +224,8 @@ erDiagram
     text health_override_reason "nullable"
     uuid health_override_by_membership_id FK "nullable"
     timestamptz health_override_at "nullable"
+    uuid procedure_template_version_id "nullable"
+    text procedure_primary_code "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -327,6 +329,8 @@ erDiagram
     uuid sprint_id "nullable"
     text backlog_rank "nullable"
     int story_points "nullable"
+    text stage_code "nullable"
+    text build_track "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -1862,6 +1866,158 @@ erDiagram
     text source_type
     uuid source_id
     timestamptz enqueued_at
+  }
+```
+
+## Delivery procedure and project profile (v1.2)
+
+```mermaid
+erDiagram
+  procedure_templates {
+    uuid id PK
+    uuid organization_id
+    text code
+    text name
+    text name_ar
+    text description
+    boolean built_in
+    int latest_version
+    jsonb draft_definition "nullable"
+    uuid copied_from_template_id "nullable"
+    timestamptz archived_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  procedure_template_versions {
+    uuid id PK
+    uuid organization_id
+    uuid template_id
+    int version
+    jsonb definition
+    timestamptz published_at
+    uuid published_by_membership_id "nullable"
+  }
+  org_role_defaults {
+    uuid id PK
+    uuid organization_id
+    text role
+    uuid membership_id "nullable"
+    uuid team_id "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  project_roles {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text role
+    uuid membership_id "nullable"
+    uuid team_id "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  project_stages {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    uuid phase_id
+    text code
+    text kind
+    text name
+    text name_ar
+    int position
+    int weight
+    text owner_role
+    uuid assignee_membership_id "nullable"
+    text status
+    text approval_mode "nullable"
+    uuid approval_request_id "nullable"
+    timestamptz started_at "nullable"
+    timestamptz completed_at "nullable"
+    uuid completed_by_membership_id "nullable"
+    text merged_into_code "nullable"
+    text reopen_reason "nullable"
+    text rejection_reason "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  stage_criteria {
+    uuid id PK
+    uuid organization_id
+    uuid stage_id
+    text key
+    text text
+    text text_ar
+    int position
+    timestamptz checked_at "nullable"
+    uuid checked_by_membership_id "nullable"
+  }
+  stage_outputs {
+    uuid id PK
+    uuid organization_id
+    uuid stage_id
+    text key
+    text name
+    text name_ar
+    boolean required
+    int position
+    text link_kind "nullable"
+    text url "nullable"
+    uuid knowledge_document_id "nullable"
+    uuid file_id "nullable"
+    timestamptz linked_at "nullable"
+    uuid linked_by_membership_id "nullable"
+  }
+  tailoring_logs {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text action
+    jsonb payload
+    text reason
+    uuid actor_membership_id
+    uuid change_request_id "nullable"
+    timestamptz created_at
+  }
+  template_recommendations {
+    uuid id PK
+    uuid organization_id
+    uuid project_id "nullable"
+    text brief
+    text brief_hash
+    jsonb signals
+    jsonb ranking
+    boolean no_strong_fit
+    text source
+    text chosen_code "nullable"
+    text chosen_reason "nullable"
+    uuid actor_membership_id
+    timestamptz created_at
+  }
+  project_environments {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text kind
+    text label
+    text url
+    boolean requires_login
+    text notes
+    int position
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  environment_credentials {
+    uuid id PK
+    uuid organization_id
+    uuid environment_id
+    text label
+    text username
+    text secret_ciphertext
+    text secret_key_version
+    uuid created_by_membership_id
+    timestamptz created_at
+    timestamptz updated_at
   }
 ```
 

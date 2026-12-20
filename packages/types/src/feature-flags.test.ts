@@ -16,12 +16,14 @@ describe('feature flags', () => {
       'ai.external_providers',
       'search.meilisearch',
       'studio.inbox',
+      'procedures',
     ]);
     expect(BUILTIN_FEATURE_FLAG_DEFAULTS).toMatchObject({
       automation: true,
       ai: true,
       'ai.external_providers': false,
       'search.meilisearch': false,
+      procedures: true,
     });
   });
 
@@ -51,7 +53,7 @@ describe('feature flags', () => {
     expect(m['search.meilisearch']).toBe(true);
     expect(m.automation).toBe(true);
     expect(Object.keys(m)).not.toContain('removed.flag');
-    expect(enabledFeatureFlags(m)).toEqual(['automation', 'search.meilisearch']);
+    expect(enabledFeatureFlags(m)).toEqual(['automation', 'search.meilisearch', 'procedures']);
   });
 
   it('guards keys', () => {

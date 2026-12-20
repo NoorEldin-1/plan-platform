@@ -196,6 +196,7 @@ describe('feature flags', () => {
       { key: 'ai.external_providers', enabled: false, defaultEnabled: false, overridden: false },
       { key: 'search.meilisearch', enabled: false, defaultEnabled: false, overridden: false },
       { key: 'studio.inbox', enabled: false, defaultEnabled: false, overridden: false },
+      { key: 'procedures', enabled: true, defaultEnabled: true, overridden: false },
     ]);
   });
 

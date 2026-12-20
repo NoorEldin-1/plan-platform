@@ -109,6 +109,19 @@ export const PERMISSION_DEFINITIONS = {
   'knowledge.read': def('Read knowledge articles', 'department'),
   'knowledge.manage': def('Author and review knowledge articles', 'department'),
 
+  // Delivery procedure (v1.2)
+  'procedure.read': def('View delivery procedure templates and project procedures'),
+  'procedure.manage': def('Manage delivery procedure templates and role defaults', 'org'),
+  'project_stage.update': def(
+    'Work on procedure stages: start, check criteria, link outputs, complete',
+    'project',
+  ),
+  'project_profile.manage': def(
+    'Manage the project profile: environments and test accounts',
+    'project',
+  ),
+  'project_secret.reveal': def('Reveal project test-account secrets (audited)', 'project'),
+
   // Client portal
   'client.portal_access': def('Use the client portal', 'resource', 'client'),
   'client.manage_access': def('Share resources with clients and manage client grants', 'project'),

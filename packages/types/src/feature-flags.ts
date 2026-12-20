@@ -8,6 +8,7 @@ export const FEATURE_FLAG_KEYS = [
   'ai.external_providers',
   'search.meilisearch',
   'studio.inbox',
+  'procedures',
 ] as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
@@ -21,6 +22,7 @@ export const BUILTIN_FEATURE_FLAG_DEFAULTS: Readonly<FeatureFlagMap> = Object.fr
   'ai.external_providers': false,
   'search.meilisearch': false,
   'studio.inbox': false,
+  procedures: true,
 });
 
 export function isFeatureFlagKey(value: unknown): value is FeatureFlagKey {

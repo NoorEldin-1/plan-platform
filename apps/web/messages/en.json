@@ -4530,6 +4530,10 @@
     "studio_inbox": {
       "label": "Studio inbox",
       "description": "The unified inbox for comments and messages in Studio."
+    },
+    "procedures": {
+      "label": "Delivery procedures",
+      "description": "Procedure templates, stages, gates and calculated progress for projects."
     }
   },
   "adminSettings": {
