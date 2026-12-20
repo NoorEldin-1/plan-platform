@@ -27,6 +27,7 @@ import {
 } from '../../app/(shell)/projects/[id]/procedure/actions';
 import type { ActionResult } from '../../lib/api/org';
 import type { OutputLink, ProcedureStage, ProjectProcedure } from '../../lib/api/procedures';
+import { procedureErrorMessage } from './errors';
 
 const TONE: Record<string, BadgeTone> = {
   locked: 'gray',
@@ -63,16 +64,19 @@ export function ProcedureView({
   const [requested, setRequested] = useState(false);
   const name = (x: { name: string; nameAr: string | null }) =>
     locale === 'ar' && x.nameAr ? x.nameAr : x.name;
+  const roleName = (key: string) => (tr.has(key) ? tr(key as 'project_owner') : key);
   const owner = (s: ProcedureStage) =>
-    (s.assigneeMembershipId && people[s.assigneeMembershipId]) ||
-    tr(s.ownerRole as 'project_owner');
+    (s.assigneeMembershipId && people[s.assigneeMembershipId]) || roleName(s.ownerRole);
 
   const run = async (fn: () => Promise<ActionResult<ProjectProcedure>>): Promise<boolean> => {
     setBusy(true);
     const res = await fn();
     setBusy(false);
     if (!res.ok) {
-      toast(res.error.message || t('failed'), { tone: 'red', icon: 'alert' });
+      toast(
+        procedureErrorMessage(res.error, (k, v) => t(k as 'failed', v), roleName, locale),
+        { tone: 'red', icon: 'alert' },
+      );
       return false;
     }
     setP(res.data);
@@ -231,6 +235,7 @@ export function ProcedureView({
       {tailoring ? (
         <TailoringDrawer
           procedure={p}
+          locale={locale}
           onClose={() => setTailoring(false)}
           onRequested={() => {
             setTailoring(false);
@@ -247,6 +252,7 @@ export function ProcedureView({
           projectId={p.projectId}
           canWork={p.can.work}
           canManage={p.can.manage}
+          roleLabel={roleName(current.ownerRole)}
           busy={busy}
           locale={locale}
           run={run}
@@ -263,13 +269,33 @@ const MERGES = [
   { from: 'S10', to: 'internal_demo' },
 ] as const;
 
+/**
+ * The label of an allowed merge, with the stage names taken from the project's own procedure (never hard-coded):
+ * "Merge S4 Architecture and framework into S3 High-level design — a small site".
+ */
+export function mergeLabel(
+  merge: { from: string; to: string },
+  stages: Pick<ProcedureStage, 'code' | 'name' | 'nameAr'>[],
+  locale: Locale,
+  t: (key: string, values: Record<string, string>) => string,
+): string {
+  const named = (code: string) => {
+    const s = stages.find((x) => x.code === code);
+    if (!s) return code;
+    return `${code} ${locale === 'ar' ? s.nameAr || s.name : s.name}`;
+  };
+  return t(`merge.${merge.from}`, { from: named(merge.from), to: named(merge.to) });
+}
+
 /** "Request tailoring": pick merges and a reason; the request becomes a change request decided by approvers. */
 function TailoringDrawer({
   procedure: p,
+  locale,
   onClose,
   onRequested,
 }: {
   procedure: ProjectProcedure;
+  locale: Locale;
   onClose: () => void;
   onRequested: () => void;
 }) {
@@ -321,7 +347,7 @@ function TailoringDrawer({
             {available.map((m) => (
               <Checkbox
                 key={m.from}
-                label={t(`merge.${m.from}` as 'merge.S4')}
+                label={mergeLabel(m, p.stages, locale, (k, v) => t(k as 'merge.S4', v))}
                 checked={picked.includes(m.from)}
                 onChange={(e) =>
                   setPicked((cur) =>
@@ -363,6 +389,7 @@ function StageDrawer({
   projectId,
   canWork,
   canManage,
+  roleLabel,
   busy,
   locale,
   run,
@@ -372,6 +399,8 @@ function StageDrawer({
   projectId: string;
   canWork: boolean;
   canManage: boolean;
+  /** The stage owner role in words, for the "only the owner may work on it" reason. */
+  roleLabel: string;
   busy: boolean;
   locale: Locale;
   run: (fn: () => Promise<ActionResult<ProjectProcedure>>) => Promise<boolean>;
@@ -383,6 +412,8 @@ function StageDrawer({
   const [kind, setKind] = useState<OutputLink['linkKind']>('url');
   const [target, setTarget] = useState('');
   const working = s.status === 'open' || s.status === 'in_progress';
+  // Members who may work on stages in general, but not on this one (another role owns it), see why instead.
+  const act = canWork && s.canAct;
   const text = (a: string, b: string) => (locale === 'ar' ? b : a);
 
   const link = async (key: string) => {
@@ -408,7 +439,7 @@ function StageDrawer({
         <div className="row wrap gap-sm">
           {canWork && s.status === 'open' ? (
             <Button
-              disabled={busy || Boolean(s.blockedBy)}
+              disabled={busy || !act || Boolean(s.blockedBy)}
               onClick={() => void run(() => stageCommandAction(projectId, s.code, 'start'))}
               data-testid="stage-start"
             >
@@ -418,7 +449,7 @@ function StageDrawer({
           {canWork && working ? (
             <Button
               variant="primary"
-              disabled={busy || s.missing.length > 0 || Boolean(s.blockedBy)}
+              disabled={busy || !act || s.missing.length > 0 || Boolean(s.blockedBy)}
               onClick={() => void run(() => stageCommandAction(projectId, s.code, 'complete'))}
               data-testid="stage-complete"
             >
@@ -440,6 +471,11 @@ function StageDrawer({
             {t('blockedBy', { code: s.blockedBy })}
           </p>
         ) : null}
+        {canWork && !s.canAct && working ? (
+          <p className="pc-warn" role="status" data-testid="stage-not-owner">
+            {t('notOwner', { role: roleLabel })}
+          </p>
+        ) : null}
         {s.rejectionReason ? (
           <p className="pc-warn" role="status">
             {t('returned', { reason: s.rejectionReason })}
@@ -456,7 +492,7 @@ function StageDrawer({
               <Checkbox
                 label={text(c.text, c.textAr)}
                 checked={c.checked}
-                disabled={!canWork || !working || busy}
+                disabled={!act || !working || busy}
                 onChange={(e) =>
                   void run(() => setCriterionAction(projectId, s.code, c.key, e.target.checked))
                 }
@@ -484,7 +520,7 @@ function StageDrawer({
                 ) : o.linkKind === 'file' ? (
                   <span className="muted">{t('fileLinked')}</span>
                 ) : null}
-                {canWork && working && o.linkKind ? (
+                {act && working && o.linkKind ? (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -494,7 +530,7 @@ function StageDrawer({
                     {t('unlink')}
                   </Button>
                 ) : null}
-                {canWork && working && !o.linkKind && linking !== o.key ? (
+                {act && working && !o.linkKind && linking !== o.key ? (
                   <Button
                     size="sm"
                     onClick={() => {

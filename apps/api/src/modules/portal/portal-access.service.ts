@@ -1,3 +1,4 @@
+import { portalHold, type PortalHoldDto } from '../procedures/progress.service.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, type Tx } from '@plan/database';
 import { authorize } from '../organizations/authz.js';
@@ -72,6 +73,8 @@ export interface ClientAccessOverviewDto {
     createdAt: string;
     share: ClientShareDto | null;
   }[];
+  /** Why deliverables stay hidden from clients for now (delivery procedure, until S8); null when nothing is held. */
+  procedureHold: PortalHoldDto | null;
 }
 
 const CAPABILITY = 'client.manage_access' as const;
@@ -229,6 +232,7 @@ export class PortalAccessService {
           createdAt: g.createdAt.toISOString(),
           expiresAt: g.expiresAt ? g.expiresAt.toISOString() : null,
         })),
+        procedureHold: await portalHold(tx, org, projectId),
         eligibleClients: eligible
           .filter((m) => !granted.has(m.id))
           .map((m) => ({

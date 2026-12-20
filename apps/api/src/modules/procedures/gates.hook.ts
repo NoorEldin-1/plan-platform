@@ -1,5 +1,9 @@
 import type { Tx } from '@plan/database';
-import type { ApprovalResourceHook } from '../approvals/index.js';
+import type {
+  ApprovalDescriber,
+  ApprovalResourceHook,
+  ApprovalSubject,
+} from '../approvals/index.js';
 import {
   GATE_RESOURCE,
   gateRevision,
@@ -114,4 +118,33 @@ export const procedureGateHook: ApprovalResourceHook = {
       },
     });
   },
+};
+
+/**
+ * Names procedure gate requests on the approval screens: the project's title and the gate ("G1 Management
+ * approval" / "G1 اعتماد الإدارة"), linking to the project's Procedure tab.
+ */
+export const describeProcedureGates: ApprovalDescriber = async (tx, organizationId, ids) => {
+  const gates = await tx.projectStage.findMany({
+    where: { organizationId, id: { in: ids }, kind: 'gate' },
+    select: { id: true, projectId: true, code: true, name: true, nameAr: true },
+  });
+  const projects = await tx.project.findMany({
+    where: { organizationId, id: { in: [...new Set(gates.map((g) => g.projectId))] } },
+    select: { id: true, title: true, titleAr: true },
+  });
+  const titles = new Map(projects.map((p) => [p.id, p]));
+  const out = new Map<string, ApprovalSubject>();
+  for (const g of gates) {
+    const project = titles.get(g.projectId);
+    if (!project) continue;
+    out.set(g.id, {
+      title: project.title,
+      titleAr: project.titleAr || project.title,
+      detail: `${g.code} ${g.name}`,
+      detailAr: `${g.code} ${g.nameAr || g.name}`,
+      link: `/projects/${g.projectId}/procedure`,
+    });
+  }
+  return out;
 };

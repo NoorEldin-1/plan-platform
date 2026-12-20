@@ -113,19 +113,18 @@ function EnvironmentCard({
         </ul>
       ) : null}
       {p.can.manage ? (
-        <div className="stack">
+        <div className="pf-env-foot">
           <CredentialForm projectId={p.projectId} envId={env.id} />
-          <div>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void remove()}
-              data-testid="env-delete"
-            >
-              {t('deleteEnvironment')}
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="trash"
+            disabled={busy}
+            onClick={() => void remove()}
+            data-testid="env-delete"
+          >
+            {t('deleteEnvironment')}
+          </Button>
         </div>
       ) : null}
     </li>
@@ -192,49 +191,48 @@ function CredentialRow({
       <span className="mono pf-secret" data-testid="cred-secret" aria-live="polite">
         {secret ?? MASK}
       </span>
-      {p.can.reveal ? (
-        <span className="row gap-sm">
-          {secret === null ? (
+      <span className="pf-cred-act">
+        {p.can.reveal ? (
+          <>
+            {secret === null ? (
+              <Button
+                size="sm"
+                icon="eye"
+                disabled={busy}
+                onClick={() => void reveal()}
+                data-testid="cred-reveal"
+              >
+                {t('reveal')}
+              </Button>
+            ) : (
+              <Button size="sm" icon="eye" onClick={() => setSecret(null)} data-testid="cred-hide">
+                {t('hide')}
+              </Button>
+            )}
             <Button
               size="sm"
+              icon="copy"
               disabled={busy}
-              onClick={() => void reveal()}
-              data-testid="cred-reveal"
+              onClick={() => void copy()}
+              data-testid="cred-copy"
             >
-              {t('reveal')}
+              {t('copy')}
             </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setSecret(null)}
-              data-testid="cred-hide"
-            >
-              {t('hide')}
-            </Button>
-          )}
+          </>
+        ) : null}
+        {p.can.manage ? (
           <Button
             size="sm"
             variant="ghost"
+            icon="trash"
             disabled={busy}
-            onClick={() => void copy()}
-            data-testid="cred-copy"
+            onClick={() => void remove()}
+            data-testid="cred-delete"
           >
-            {t('copy')}
+            {t('delete')}
           </Button>
-        </span>
-      ) : null}
-      {p.can.manage ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy}
-          onClick={() => void remove()}
-          data-testid="cred-delete"
-        >
-          {t('delete')}
-        </Button>
-      ) : null}
+        ) : null}
+      </span>
     </li>
   );
 }
@@ -369,11 +367,9 @@ function CredentialForm({ projectId, envId }: { projectId: string; envId: string
 
   if (!open) {
     return (
-      <div>
-        <Button size="sm" variant="ghost" onClick={() => setOpen(true)} data-testid="cred-add">
-          {t('addAccount')}
-        </Button>
-      </div>
+      <Button size="sm" icon="plus" onClick={() => setOpen(true)} data-testid="cred-add">
+        {t('addAccount')}
+      </Button>
     );
   }
   return (

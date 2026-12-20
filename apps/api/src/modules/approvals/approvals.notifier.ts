@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { Tx } from '@plan/database';
 import { APPROVAL_EVENT, type OutboxDraft } from '@plan/workflow-engine/store';
 import { NotificationsService } from '../notifications/index.js';
+import { ApprovalHooks } from './approvals.hooks.js';
 
 interface Context {
   organizationId: string;
@@ -26,7 +27,11 @@ const strings = (v: unknown): string[] =>
  */
 @Injectable()
 export class ApprovalNotifier {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    /** Names the resource in the request text when its module registered a describer. */
+    @Optional() private readonly hooks?: ApprovalHooks,
+  ) {}
 
   async afterEvents(tx: Tx, ctx: Context, drafts: readonly OutboxDraft[]): Promise<void> {
     for (const draft of drafts) {
@@ -107,6 +112,16 @@ export class ApprovalNotifier {
         suffix: ':portal',
       },
     ];
+    const type = str(p.resourceType);
+    const id = str(p.resourceId);
+    const subject =
+      type && id && this.hooks
+        ? (
+            await this.hooks.describe(tx, ctx.organizationId, [
+              { resourceType: type, resourceId: id },
+            ])
+          ).get(`${type}:${id}`)
+        : undefined;
     for (const g of groups) {
       const recipients = await this.userIds(tx, ctx, g.ids);
       if (recipients.length === 0) continue;
@@ -114,13 +129,18 @@ export class ApprovalNotifier {
         eventType: 'approval.requested',
         recipients,
         title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
-        body: {
-          en: `A ${str(p.resourceType) ?? 'request'} is waiting for your decision (step ${str(p.stepKey) ?? ''}).`.replace(
-            ' (step )',
-            '',
-          ),
-          ar: `طلب بانتظار قرارك${str(p.stepKey) ? ` (الخطوة ${str(p.stepKey)})` : ''}.`,
-        },
+        body: subject
+          ? {
+              en: `${subject.title} · ${subject.detail} is waiting for your decision.`,
+              ar: `${subject.titleAr} · ${subject.detailAr} بانتظار قرارك.`,
+            }
+          : {
+              en: `A ${str(p.resourceType) ?? 'request'} is waiting for your decision (step ${str(p.stepKey) ?? ''}).`.replace(
+                ' (step )',
+                '',
+              ),
+              ar: `طلب بانتظار قرارك${str(p.stepKey) ? ` (الخطوة ${str(p.stepKey)})` : ''}.`,
+            },
         link: g.link,
         resource: b.resource,
         data: b.data,

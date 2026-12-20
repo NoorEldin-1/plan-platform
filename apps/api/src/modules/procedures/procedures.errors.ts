@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { conflict, unprocessable } from '../organizations/errors.js';
 
 /** Stable machine-readable codes of the procedures API. */
@@ -11,6 +12,7 @@ export const PROCEDURE_ERROR = {
   GATE_PENDING: 'GATE_PENDING',
   NO_DRAFT: 'NO_DRAFT',
   INVALID_STATE: 'INVALID_STATE',
+  STAGE_NOT_OWNER: 'STAGE_NOT_OWNER',
 } as const;
 
 /** 422 with the publish-validation errors; weight problems get their own code. */
@@ -54,3 +56,11 @@ export const stageDone = (code: string) =>
 
 export const invalidState = (message: string, details?: unknown) =>
   conflict(PROCEDURE_ERROR.INVALID_STATE, message, details);
+
+/** 403: only the stage's owner role holder, its assignee or a project manager may work on it. */
+export const stageNotOwner = (code: string, ownerRole: string) =>
+  new ForbiddenException({
+    code: PROCEDURE_ERROR.STAGE_NOT_OWNER,
+    message: `Only the ${ownerRole} holder of ${code} or a project manager may work on this stage`,
+    details: { code, ownerRole },
+  });

@@ -45,8 +45,18 @@ export function PortalProjectView({ data }: { data: PortalProject }) {
         </div>
       </div>
 
+      {data.workHidden && !empty ? (
+        <p className="muted" role="status" data-testid="portal-work-hidden">
+          {t('workHidden')}
+        </p>
+      ) : null}
+
       {empty ? (
-        <EmptyState icon="inbox" title={t('nothingTitle')} description={t('nothingText')} />
+        <EmptyState
+          icon="inbox"
+          title={t('nothingTitle')}
+          description={data.workHidden ? t('workHidden') : t('nothingText')}
+        />
       ) : null}
 
       {data.milestones.length > 0 ? (

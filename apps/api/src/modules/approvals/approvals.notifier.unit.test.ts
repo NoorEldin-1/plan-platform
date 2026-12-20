@@ -2,6 +2,7 @@ import type { Tx } from '@plan/database';
 import { APPROVAL_EVENT, type OutboxDraft } from '@plan/workflow-engine/store';
 import { describe, expect, it } from 'vitest';
 import type { NotificationsService } from '../notifications/index.js';
+import { ApprovalHooks } from './approvals.hooks.js';
 import { ApprovalNotifier } from './approvals.notifier.js';
 
 // The bridge from the approval engine's events to people: approvers are asked, the submitter hears the outcome, and
@@ -15,11 +16,12 @@ const memberships = new Map([
   ['m-client', 'u-client'],
 ]);
 
-function setup() {
+function setup(hooks?: ApprovalHooks) {
   const calls: {
     eventType: string;
     recipients: readonly string[];
     title: { en: string; ar?: string };
+    body?: { en: string; ar?: string };
     link?: string;
     dedupKey?: string;
   }[] = [];
@@ -44,7 +46,7 @@ function setup() {
         ),
     },
   } as unknown as Tx;
-  return { calls, tx, notifier: new ApprovalNotifier(notifications) };
+  return { calls, tx, notifier: new ApprovalNotifier(notifications, hooks) };
 }
 const draft = (eventType: string, payload: Record<string, unknown>): OutboxDraft =>
   ({
@@ -76,6 +78,36 @@ describe('ApprovalNotifier', () => {
       title: { en: 'Your approval is needed', ar: 'مطلوب موافقتك' },
       link: `/approvals/requests/${REQUEST}`,
       dedupKey: `approval:${REQUEST}:1:0`,
+    });
+  });
+
+  it('names the resource in the request text when its module describes it', async () => {
+    const hooks = new ApprovalHooks();
+    hooks.registerDescriber('procedure_gate', async (_tx, _org, ids) => {
+      return new Map(
+        ids.map((id) => [
+          id,
+          {
+            title: 'HRSD Portal',
+            titleAr: 'بوابة HRSD',
+            detail: 'G1 Management approval',
+            detailAr: 'G1 اعتماد الإدارة',
+            link: '/projects/p/procedure',
+          },
+        ]),
+      );
+    });
+    const { calls, tx, notifier } = setup(hooks);
+    await notifier.afterEvents(tx, ctx, [
+      draft(APPROVAL_EVENT.STEP_ACTIVATED, {
+        resourceType: 'procedure_gate',
+        stepKey: 'gate',
+        approverMembershipIds: ['m-approver'],
+      }),
+    ]);
+    expect(calls[0]?.body).toEqual({
+      en: 'HRSD Portal · G1 Management approval is waiting for your decision.',
+      ar: 'بوابة HRSD · G1 اعتماد الإدارة بانتظار قرارك.',
     });
   });
 

@@ -19,6 +19,8 @@ import { pickDate } from '../ui-controls';
  * integration tests; this journey checks that the UI drives it end to end.
  */
 const OWNER = 'ownerA@orga.test';
+/** An employee (project_stage.update) who holds the QA role on the project, so S3 (tech lead) is not theirs. */
+const QA = 'reviewerA@orga.test';
 
 test.describe.serial('procedure lifecycle', () => {
   let projectId = '';
@@ -118,6 +120,19 @@ test.describe.serial('procedure lifecycle', () => {
   test('G1 approved on its request: S3 to S5 open', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'en', DESKTOP);
     const page = await context.newPage();
+    // The inbox names the gate by project and gate, in the UI language, with a link to the Procedure tab.
+    const requestId = psql(
+      `SELECT approval_request_id FROM project_stages WHERE project_id = ${q(projectId)} AND code = 'G1'`,
+    );
+    await page.goto('/approvals/inbox?resourceType=procedure_gate');
+    await ready(page);
+    const row = page.locator(`[data-testid="inbox-item"][data-request-id="${requestId}"]`);
+    await expect(row.getByTestId('inbox-open')).toHaveText(/^Support agent · G1 /);
+    await expect(row).not.toContainText('procedure_gate');
+    await expect(row.getByTestId('inbox-subject-link')).toHaveAttribute(
+      'href',
+      `/projects/${projectId}/procedure`,
+    );
     await openTab(page);
     await page.getByTestId('gate-link-G1').click();
     await ready(page);
@@ -131,6 +146,32 @@ test.describe.serial('procedure lifecycle', () => {
       await expect(page.getByTestId(`stage-${c}`)).toHaveAttribute('data-status', 'open');
     }
     await expect(page.getByTestId('stage-S6')).toHaveAttribute('data-status', 'locked');
+    await context.close();
+  });
+
+  test('a QA holder sees why they cannot start S3 (owned by the tech lead) (Arabic)', async ({
+    browser,
+  }) => {
+    const qa = membershipOf(QA);
+    psql(`
+      INSERT INTO project_members (organization_id, project_id, membership_id, role)
+      SELECT organization_id, ${q(projectId)}::uuid, id, 'contributor'::project_member_role
+        FROM memberships WHERE id = ${q(qa)} ON CONFLICT DO NOTHING`);
+    psql(`DELETE FROM project_roles WHERE project_id = ${q(projectId)} AND role = 'qa'`);
+    psql(`
+      INSERT INTO project_roles (organization_id, project_id, role, membership_id)
+      SELECT organization_id, id, 'qa', ${q(qa)}::uuid FROM projects WHERE id = ${q(projectId)}`);
+    const context = await signInContext(browser, QA, 'ar', DESKTOP);
+    const page = await context.newPage();
+    await openTab(page);
+    await page.getByTestId('stage-S3').click();
+    const drawer = page.getByTestId('stage-drawer');
+    await expect(drawer).toHaveAttribute('data-code', 'S3');
+    await expect(page.getByTestId('stage-not-owner')).toHaveText(
+      'هذه المرحلة يعمل عليها صاحبها (القائد التقني) أو من يدير المشروع.',
+    );
+    await expect(page.getByTestId('stage-start')).toBeDisabled();
+    await expect(page.getByTestId('stage-complete')).toBeDisabled();
     await context.close();
   });
 

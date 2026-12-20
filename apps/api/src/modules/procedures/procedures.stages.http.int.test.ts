@@ -211,8 +211,75 @@ describe('stage engine', () => {
   it('a member who neither owns the stage nor may update the project cannot complete it (403)', async () => {
     const p = await mkProject();
     // The employee is the QA holder (a project member with project_stage.update), not the owner of S1.
-    const res = await as('employee').post(url(p, '/stages/S1/complete'), {});
+    const res = await as('employee').post<ErrBody>(url(p, '/stages/S1/start'), {});
     expect(res.status, res.text).toBe(403);
+    expect(res.body.error.code).toBe('STAGE_NOT_OWNER');
+    expect(res.body.error.details).toMatchObject({ code: 'S1', ownerRole: 'project_owner' });
+    const done = await as('employee').post<ErrBody>(url(p, '/stages/S1/complete'), {});
+    expect(done.status, done.text).toBe(403);
+    expect(done.body.error.code).toBe('STAGE_NOT_OWNER');
+  });
+
+  it('canAct tells each caller which stages they may work on', async () => {
+    const p = await mkProject();
+    const qa = await state(p, as('employee'));
+    expect(qa.can.work).toBe(true);
+    expect(stage(qa, 'S1').canAct).toBe(false);
+    expect(stage(qa, 'S8').canAct).toBe(true);
+    expect(stage(qa, 'G1').canAct).toBe(false);
+    const own = await state(p);
+    expect(stage(own, 'S1').canAct).toBe(true);
+    expect(stage(own, 'S8').canAct).toBe(true);
+  });
+
+  it('ticking every criterion and linking every required output never completes the stage by itself', async () => {
+    const p = await mkProject();
+    const started = await owner().post(url(p, '/stages/S1/start'), {});
+    expect(started.status, started.text).toBe(200);
+    const st = stage(await state(p), 'S1');
+    for (const cr of st.criteria) {
+      const r = await owner().post(url(p, `/stages/S1/criteria/${cr.key}/check`), {});
+      expect(r.status, r.text).toBe(200);
+    }
+    for (const o of st.outputs) {
+      const r = await owner().put(url(p, `/stages/S1/outputs/${o.key}/link`), {
+        linkKind: 'url',
+        url: `https://docs.example.com/S1/${o.key}`,
+      });
+      expect(r.status, r.text).toBe(200);
+    }
+    const ready = stage(await state(p), 'S1');
+    expect(ready.status).toBe('in_progress');
+    expect(ready.missing).toEqual([]);
+    expect(ready.completedAt).toBeNull();
+    const done = await owner().post<ProjectProcedureDto>(url(p, '/stages/S1/complete'), {});
+    expect(done.status, done.text).toBe(200);
+    expect(stage(done.body, 'S1').status).toBe('done');
+  });
+
+  it('gate requests carry a subject: project title and gate, in both languages, linking to the Procedure tab', async () => {
+    const p = await mkProject('HRSD Portal');
+    await finish(p, 'S1');
+    const s = await finish(p, 'S2');
+    const g1 = stage(s, 'G1');
+    const subject = {
+      title: 'HRSD Portal',
+      titleAr: 'HRSD Portal',
+      detail: `G1 ${g1.name}`,
+      detailAr: `G1 ${g1.nameAr}`,
+      link: `/projects/${p}/procedure`,
+    };
+    const inbox = await as('department_manager').get<{
+      items: { request: { id: string; subject: unknown } }[];
+    }>('approvals/inbox');
+    expect(inbox.status, inbox.text).toBe(200);
+    const item = inbox.body.items.find((i) => i.request.id === g1.approvalRequestId);
+    expect(item?.request.subject).toEqual(subject);
+    const detail = await as('department_manager').get<{ subject: unknown }>(
+      `approvals/requests/${g1.approvalRequestId}`,
+    );
+    expect(detail.status, detail.text).toBe(200);
+    expect(detail.body.subject).toEqual(subject);
   });
 
   it('S1 + S2 done: G1 pending with one procedure_gate request; the public approvals API refuses the type', async () => {
@@ -431,11 +498,24 @@ describe('client portal', () => {
       (await client.get<{ deliverables: { id: string }[] }>(`portal/projects/${p}`)).body
         .deliverables;
     expect(await seen()).toEqual([]);
+    // Both sides are told why: the client in plain words, the team with the stage that unlocks it.
+    const hidden = async () =>
+      (await client.get<{ workHidden: boolean }>(`portal/projects/${p}`)).body.workHidden;
+    const hold = async () =>
+      (
+        await pm.get<{
+          procedureHold: { requires: { code: string }; current: { code: string } | null } | null;
+        }>(`projects/${p}/client-access`)
+      ).body.procedureHold;
+    expect(await hidden()).toBe(true);
+    expect(await hold()).toMatchObject({ requires: { code: 'S8' }, current: { code: 'S1' } });
 
     await passG2(p);
     await finish(p, 'S6');
     await finish(p, 'S7');
     await finish(p, 'S8');
     expect((await seen()).map((x) => x.id)).toEqual([d.body.id]);
+    expect(await hidden()).toBe(false);
+    expect(await hold()).toBeNull();
   });
 });

@@ -45,6 +45,8 @@ export interface PortalDeliverable {
 }
 
 export interface PortalProject {
+  /** The delivery procedure still holds the work back from clients (until the quality check passes). */
+  workHidden?: boolean;
   project: {
     id: string;
     title: string;
@@ -116,6 +118,11 @@ export interface ClientAccessOverview {
     createdAt: string;
     share: ClientShare | null;
   }[];
+  /** Deliverables are held back from clients by the delivery procedure (until S8); null when nothing is held. */
+  procedureHold?: {
+    requires: { code: string; name: string; nameAr: string };
+    current: { code: string; name: string; nameAr: string } | null;
+  } | null;
 }
 
 export interface PortalContentItem {

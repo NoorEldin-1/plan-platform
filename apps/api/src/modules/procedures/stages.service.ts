@@ -21,7 +21,13 @@ import {
   statusMap,
   type StageRow,
 } from './engine.js';
-import { invalidState, stageDone, stageLocked, stageNotReady } from './procedures.errors.js';
+import {
+  invalidState,
+  stageDone,
+  stageLocked,
+  stageNotOwner,
+  stageNotReady,
+} from './procedures.errors.js';
 import { ProgressService, type ProcedureProgressDto } from './progress.service.js';
 
 export interface StageCriterionDto {
@@ -65,6 +71,8 @@ export interface StageDto {
   completedAt: string | null;
   missing: string[];
   blockedBy: string | null;
+  /** The caller may work on this stage (its owner role holder or assignee, or a project manager). */
+  canAct: boolean;
   criteria: StageCriterionDto[];
   outputs: StageOutputDto[];
 }
@@ -409,7 +417,7 @@ export class StagesService {
     }
     authorize(actor.principal, 'project_stage.update', resource);
     const owner = stage.assigneeMembershipId === actor.membershipId || holds(stage.ownerRole);
-    if (!owner && !manager) throw forbidden();
+    if (!owner && !manager) throw stageNotOwner(stage.code, stage.ownerRole);
   }
 
   private async command(
@@ -582,6 +590,10 @@ export class StagesService {
     ]);
     const status = statusMap(rows);
     const resource = projectResource(project);
+    const mayWork = can(actor.principal, 'project_stage.update', resource);
+    const manager = can(actor.principal, 'project.update', resource);
+    const holds = (role: string) =>
+      roles.some((r) => r.role === role && r.membershipId === actor.membershipId);
     return {
       projectId,
       primaryCode: project.procedurePrimaryCode ?? null,
@@ -630,6 +642,10 @@ export class StagesService {
                 })
               : [],
           blockedBy: block.ok ? null : block.blockedBy,
+          canAct:
+            r.kind === 'stage' &&
+            mayWork &&
+            (manager || r.assigneeMembershipId === actor.membershipId || holds(r.ownerRole)),
           criteria: c.map((x) => ({
             key: x.key,
             text: x.text,
@@ -660,10 +676,8 @@ export class StagesService {
       })),
       progress: progress as ProcedureProgressDto,
       can: {
-        work: can(actor.principal, 'project_stage.update', resource),
-        manage:
-          can(actor.principal, 'project.update', resource) ||
-          roles.some((r) => r.role === 'management' && r.membershipId === actor.membershipId),
+        work: mayWork,
+        manage: manager || holds('management'),
       },
     };
   }

@@ -103,6 +103,39 @@ export async function portalHiddenProjects(
   return hidden;
 }
 
+/** Why a procedure project still hides its work from clients: the stage that unlocks it and the current stage. */
+export interface PortalHoldDto {
+  requires: { code: string; name: string; nameAr: string };
+  current: { code: string; name: string; nameAr: string } | null;
+}
+
+/**
+ * The client portal hold of one project (`portalRequiresStage`, S8 Quality check in the built-in procedures); null
+ * when the project has no procedure or its work is already visible to clients.
+ */
+export async function portalHold(
+  tx: Tx,
+  org: string,
+  projectId: string,
+): Promise<PortalHoldDto | null> {
+  const proc = await projectDefinition(tx, org, projectId);
+  if (!proc) return null;
+  const rows = await loadStages(tx, org, projectId);
+  const status = statusMap(rows);
+  const rule = proc.definition.rules.find(
+    (r) => r.kind === 'portalRequiresStage' && status[r.requires] !== 'done',
+  );
+  if (!rule || rule.kind !== 'portalRequiresStage') return null;
+  const named = (code: string) => {
+    const r = rows.find((x) => x.code === code);
+    return { code, name: r?.name ?? code, nameAr: r?.nameAr ?? r?.name ?? code };
+  };
+  const current = rows
+    .filter((r) => r.kind === 'stage' && (r.status === 'in_progress' || r.status === 'open'))
+    .sort((a, b) => a.position - b.position)[0];
+  return { requires: named(rule.requires), current: current ? named(current.code) : null };
+}
+
 /** Progress, current stage and the standard status line of one procedure project. */
 @Injectable()
 export class ProgressService {

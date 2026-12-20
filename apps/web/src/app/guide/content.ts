@@ -836,12 +836,12 @@ export const SECTIONS: Section[] = [
             ar: 'دوس على مرحلة: علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة، أو ملف من المشروع). “تحديد كمكتمل” بيفضل مقفول طول ما فيه حاجة ناقصة، والقائمة بتقولك إيه هي.',
           },
           {
-            en: 'Only the stage owner (or someone who may edit the project) can mark it done. A locked stage says which gate or stage it waits for; S10 waits for S8.',
-            ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يقفلها. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
+            en: 'Only the stage owner (or someone who may edit the project) can start it and mark it done. For anyone else “Start” and “Mark done” stay disabled and the drawer says who owns the stage. A locked stage says which gate or stage it waits for; S10 waits for S8.',
+            ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يبدأها ويقفلها. لأي حد تاني “بدء” و“تحديد كمكتمل” بيفضلوا مقفولين، واللوحة بتقول مين صاحب المرحلة. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
           },
           {
-            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason.',
-            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب.',
+            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Procedure tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب الإجراء. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب.',
           },
           {
             en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',
@@ -861,8 +861,8 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'tip',
         text: {
-          en: 'Clients in the portal see the project’s deliverables only after S8 (the demo / proof of concept) is done.',
-          ar: 'العملاء في البوابة مبيشوفوش مخرجات المشروع غير بعد ما S8 (العرض / إثبات المفهوم) يخلص.',
+          en: 'Clients in the portal see the project’s deliverables only after S8 (Quality check) is done. Until then the project’s Client access page says which stage unlocks sharing and the current stage, and the client’s project page says the work will appear after the quality check.',
+          ar: 'العملاء في البوابة مبيشوفوش مخرجات المشروع غير بعد ما S8 (فحص الجودة) يخلص. لحد كده صفحة وصول العميل في المشروع بتقول أنهي مرحلة بتفتح المشاركة والمرحلة الحالية، وصفحة المشروع عند العميل بتقول إن الشغل هيظهر بعد اجتياز فحص الجودة.',
         },
       },
       {

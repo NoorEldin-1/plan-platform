@@ -9,7 +9,7 @@ import { ApprovalsService } from '../approvals/index.js';
 import { FilesService, type DownloadDto } from '../files/index.js';
 import { CLIENT_APPROVAL_RESOURCE } from './portal.constants.js';
 import { PortalEvents } from './portal.events.js';
-import { portalHiddenProjects } from '../procedures/progress.service.js';
+import { portalHiddenProjects, portalHold } from '../procedures/progress.service.js';
 import type { ClientDecisionBody } from './portal.schemas.js';
 
 type ClientShare = Awaited<ReturnType<Tx['clientShare']['findFirstOrThrow']>>;
@@ -74,6 +74,8 @@ export interface PortalProjectDto {
   }[];
   deliverables: PortalDeliverableDto[];
   comments: { id: string; authorName: string; text: string; createdAt: string }[];
+  /** The project's delivery procedure still holds its work back from clients (until the quality check passes). */
+  workHidden: boolean;
 }
 
 export interface PortalApprovalItemDto extends PortalApprovalStateDto {
@@ -319,8 +321,10 @@ export class PortalService {
         select: { id: true, displayName: true },
       });
       const authorName = new Map(authors.map((u) => [u.id, u.displayName]));
+      const workHidden = (await portalHold(tx, org, projectId)) !== null;
 
       return {
+        workHidden,
         project: {
           id: project.id,
           title: project.title,

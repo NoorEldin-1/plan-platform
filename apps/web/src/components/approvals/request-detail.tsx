@@ -13,7 +13,7 @@ import { FormModal } from '../organization/form-modal';
 import { DecideForm } from './decide-form';
 import { DECISION_ICON, DECISION_TONE, REQUEST_TONE, STEP_TONE, shortId } from './labels';
 import { SubmitDialog } from './submit-dialog';
-import { useResourceTypeLabel } from './resource-type';
+import { useRequestLabel, useResourceTypeLabel } from './resource-type';
 import { useErrorMessage } from './use-approval-actions';
 import type { ApprovalTemplate } from '../../lib/api/approvals';
 
@@ -372,7 +372,7 @@ export function RequestDetail({
   const [cancelling, setCancelling] = useState(false);
   const [resubmitting, setResubmitting] = useState(false);
   const [reason, setReason] = useState('');
-  const resourceLabel = `${typeLabel(request.resourceType)} · ${shortId(request.resourceId)}`;
+  const resourceLabel = useRequestLabel()(request);
   const closedWithFeedback =
     (request.status === 'changes_requested' || request.status === 'rejected') &&
     request.finalReason;
@@ -384,7 +384,9 @@ export function RequestDetail({
           <nav className="crumbs" aria-label={t('detail.breadcrumb')}>
             <Link href="/approvals/mine">{t('tabs.mine')}</Link>
           </nav>
-          <h1 data-testid="request-title">{resourceLabel}</h1>
+          <h1 data-testid="request-title" dir="auto">
+            {resourceLabel}
+          </h1>
           <div className="row wrap ap-dhead-b" style={{ gap: 8 }}>
             <RequestStatusBadge status={request.status} />
             <Badge tone="gray">{t('revisionShort', { n: request.resourceRevision })}</Badge>
@@ -402,6 +404,11 @@ export function RequestDetail({
             >
               <Icon name="eye" size={15} />
               <span>{t('content.openPreview')}</span>
+            </Link>
+          ) : null}
+          {request.subject ? (
+            <Link className="btn" href={request.subject.link} data-testid="open-subject">
+              <span>{t('inbox.openResource')}</span>
             </Link>
           ) : null}
           {request.status === 'changes_requested' &&

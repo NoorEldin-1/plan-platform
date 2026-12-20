@@ -37,7 +37,11 @@ import {
   templateNotFound,
   templateTypeMismatch,
 } from './approvals.errors.js';
-import { ApprovalHooks, type ApprovalResourceHook } from './approvals.hooks.js';
+import {
+  ApprovalHooks,
+  type ApprovalResourceHook,
+  type ApprovalSubject,
+} from './approvals.hooks.js';
 import { ApprovalNotifier } from './approvals.notifier.js';
 import {
   APPROVAL_EVENT,
@@ -129,6 +133,8 @@ export interface RequestSummaryDto {
   supersedesRequestId: string | null;
   createdAt: string;
   closedAt: string | null;
+  /** What the request is about, in both UI languages; null when the resource's module does not name it. */
+  subject: ApprovalSubject | null;
 }
 
 export interface RequestDto extends RequestSummaryDto {
@@ -164,6 +170,7 @@ export interface InboxItemDto {
     | 'templateKey'
     | 'submitter'
     | 'createdAt'
+    | 'subject'
   >;
   step: {
     id: string;
@@ -814,10 +821,11 @@ export class ApprovalsService {
         actor,
         page.items.map((r) => r.submitterMembershipId),
       );
+      const subjects = await this.hooks.describe(tx, actor.organizationId, page.items);
       return {
         items: page.items.map((r) => {
           const current = r.currentStepIndex === null ? undefined : r.steps[r.currentStepIndex];
-          return this.summary(r, names, current);
+          return this.summary(r, names, current, subjects);
         }),
         nextCursor: page.nextCursor,
       };
@@ -873,6 +881,11 @@ export class ApprovalsService {
         actor,
         page.items.map((r) => r.request.submitterMembershipId),
       );
+      const subjects = await this.hooks.describe(
+        tx,
+        actor.organizationId,
+        page.items.map((r) => r.request),
+      );
       const items = page.items.flatMap((a): InboxItemDto[] => {
         const direct = a.membershipId === actor.membershipId;
         const via = direct ? undefined : viaByApprover.get(a.membershipId);
@@ -897,6 +910,7 @@ export class ApprovalsService {
               templateKey: a.request.templateKey,
               submitter: this.ref(names, a.request.submitterMembershipId),
               createdAt: a.request.createdAt.toISOString(),
+              subject: subjects.get(`${a.request.resourceType}:${a.request.resourceId}`) ?? null,
             },
             step: {
               id: a.step.id,
@@ -1051,6 +1065,7 @@ export class ApprovalsService {
     },
     names: Map<string, string | null>,
     current: { stepIndex: number; stepKey: string; name: string; dueAt: Date | null } | undefined,
+    subjects: Map<string, ApprovalSubject>,
   ): RequestSummaryDto {
     return {
       id: r.id,
@@ -1073,6 +1088,7 @@ export class ApprovalsService {
       supersedesRequestId: r.supersedesRequestId,
       createdAt: r.createdAt.toISOString(),
       closedAt: iso(r.closedAt),
+      subject: subjects.get(`${r.resourceType}:${r.resourceId}`) ?? null,
     };
   }
 
@@ -1224,8 +1240,9 @@ export class ApprovalsService {
     const completed = steps.filter((s) => s.status === 'approved').length;
     const total = steps.filter((s) => s.status !== 'skipped').length;
 
+    const subjects = await this.hooks.describe(tx, actor.organizationId, [row]);
     return {
-      ...this.summary(row, names, active),
+      ...this.summary(row, names, active, subjects),
       version: row.version,
       data: row.data as Record<string, unknown>,
       finalReason: row.finalReason,

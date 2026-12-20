@@ -115,6 +115,27 @@ export function ClientAccessView({
         </div>
       </div>
 
+      {overview.procedureHold ? (
+        <p className="pc-warn" role="status" data-testid="procedure-hold">
+          {t('procedureHold', {
+            stage: `${overview.procedureHold.requires.code} ${
+              locale === 'ar'
+                ? overview.procedureHold.requires.nameAr
+                : overview.procedureHold.requires.name
+            }`,
+          })}{' '}
+          {overview.procedureHold.current
+            ? t('procedureHoldCurrent', {
+                stage: `${overview.procedureHold.current.code} ${
+                  locale === 'ar'
+                    ? overview.procedureHold.current.nameAr
+                    : overview.procedureHold.current.name
+                }`,
+              })
+            : null}
+        </p>
+      ) : null}
+
       <section className="pt-section" aria-labelledby="ca-clients">
         <h2 id="ca-clients">{t('clients')}</h2>
         {overview.grants.length === 0 ? <p className="muted">{t('noClients')}</p> : null}
