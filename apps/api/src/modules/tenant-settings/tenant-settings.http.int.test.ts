@@ -84,9 +84,9 @@ describe('authentication and permissions', () => {
   it('every member can read which features are on', async () => {
     const res = await as('employee').get<FeatureFlagsDto>('settings/feature-flags');
     expect(res.status, res.text).toBe(200);
-    expect(res.body.enabled).toEqual(['automation', 'ai']);
+    expect(res.body.enabled).toEqual(['automation', 'ai', 'procedures']);
     // Platform defaults and override state are for managers only.
-    expect(res.body).toEqual({ enabled: ['automation', 'ai'] });
+    expect(res.body).toEqual({ enabled: ['automation', 'ai', 'procedures'] });
     const mgr = await as('owner').get<FeatureFlagsDto>('settings/feature-flags');
     expect(mgr.body.flags).toHaveLength(5);
   });
@@ -207,7 +207,7 @@ describe('feature flags', () => {
       flags: { 'search.meilisearch': true, ai: false },
     });
     expect(on.status, on.text).toBe(200);
-    expect(on.body.enabled).toEqual(['automation', 'search.meilisearch']);
+    expect(on.body.enabled).toEqual(['automation', 'search.meilisearch', 'procedures']);
     expect(on.body.flags?.find((f) => f.key === 'ai')).toMatchObject({
       enabled: false,
       defaultEnabled: true,
@@ -224,7 +224,7 @@ describe('feature flags', () => {
     const off = await owner.patch<FeatureFlagsDto>('settings/feature-flags', {
       flags: { ai: null, 'search.meilisearch': null },
     });
-    expect(off.body.enabled).toEqual(['automation', 'ai']);
+    expect(off.body.enabled).toEqual(['automation', 'ai', 'procedures']);
     expect(off.body.flags?.every((f) => !f.overridden)).toBe(true);
 
     const log = (await audit(A(), 'feature_flags.update')).slice(base);
@@ -258,7 +258,7 @@ describe('feature flags', () => {
     const b = await h.api
       .as(h.fx.orgB.users.owner, B())
       .get<FeatureFlagsDto>('settings/feature-flags');
-    expect(b.body.enabled).toEqual(['automation', 'ai']);
+    expect(b.body.enabled).toEqual(['automation', 'ai', 'procedures']);
     const seenByB = await withTenant(
       B(),
       h.fx.orgB.users.owner.id,
