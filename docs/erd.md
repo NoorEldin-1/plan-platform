@@ -1882,6 +1882,7 @@ erDiagram
     text name
     text name_ar
     text description
+    text description_ar
     boolean built_in
     int latest_version
     jsonb draft_definition "nullable"
