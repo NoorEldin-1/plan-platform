@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
 import { BudgetsModule, BudgetsService } from '../budgets/index.js';
 import { ProjectsModule } from '../projects/index.js';
+import { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { ChangeRequestsController } from './change-requests.controller.js';
 import { changeRequestHook } from './change-requests.hook.js';
 import { ChangeRequestsService } from './change-requests.service.js';
@@ -13,16 +14,17 @@ import { ChangeRequestsService } from './change-requests.service.js';
 @Module({
   imports: [ProjectsModule, ApprovalsModule, BudgetsModule],
   controllers: [ChangeRequestsController],
-  providers: [ChangeRequestsService],
-  exports: [ChangeRequestsService],
+  providers: [ChangeRequestsService, ChangeRequestAppliers],
+  exports: [ChangeRequestsService, ChangeRequestAppliers],
 })
 export class ChangeRequestsModule implements OnModuleInit {
   constructor(
     private readonly hooks: ApprovalHooks,
     private readonly budgets: BudgetsService,
+    private readonly appliers: ChangeRequestAppliers,
   ) {}
 
   onModuleInit(): void {
-    this.hooks.register(changeRequestHook(this.budgets));
+    this.hooks.register(changeRequestHook(this.budgets, this.appliers));
   }
 }

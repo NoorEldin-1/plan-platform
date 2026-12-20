@@ -116,6 +116,8 @@ export interface ChangeRequest {
   id: string;
   projectId: string;
   code: string;
+  /** `general`, or `procedure_tailoring` (applied to the delivery procedure when approved). */
+  kind?: string;
   title: string;
   description: string | null;
   timeImpactDays: number;

@@ -1448,6 +1448,9 @@ model ChangeRequest {
   timeImpactDays          Int                 @default(0) @map("time_impact_days")
   costImpact              Decimal             @default(0) @map("cost_impact") @db.Decimal(18, 2)
   deliverablesImpact      String[]            @default([]) @map("deliverables_impact")
+  /// general | procedure_tailoring (payload = the tailoring actions and their reason)
+  kind                    String              @default("general")
+  payload                 Json?
   status                  ChangeRequestStatus @default(draft)
   // Content revision frozen by the approval request; moves only when the content changes.
   revision                Int                 @default(1)

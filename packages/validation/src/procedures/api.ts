@@ -36,6 +36,22 @@ export const createProjectProcedure = z.object({
 });
 export type CreateProjectProcedureInput = z.infer<typeof createProjectProcedure>;
 
+/** Tailoring after creation (v1.2): merges only, decided through a change request. */
+export const tailoringRequest = z.object({
+  actions: z
+    .array(
+      z.object({
+        kind: z.literal('merge'),
+        from: z.string().trim().min(1).max(32),
+        to: z.string().trim().min(1).max(32),
+      }),
+    )
+    .min(1)
+    .max(5),
+  reason,
+});
+export type TailoringRequestInput = z.infer<typeof tailoringRequest>;
+
 export const stageCommand = z.object({ reason: z.string().trim().max(1000).optional() });
 export const reopenStage = z.object({ reason });
 

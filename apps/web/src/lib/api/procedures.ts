@@ -142,6 +142,25 @@ export interface ProceduresApi {
   ): Promise<ProjectProcedure>;
   unlinkOutput(projectId: string, code: string, key: string): Promise<ProjectProcedure>;
   reopenStage(projectId: string, code: string, reason: string): Promise<ProjectProcedure>;
+  requestTailoring(
+    projectId: string,
+    actions: TailoringMerge[],
+    reason: string,
+  ): Promise<TailoringRequestResult>;
+}
+
+/** A merge requested after creation (S4 into S3, S10 into an internal demo). */
+export interface TailoringMerge {
+  kind: 'merge';
+  from: string;
+  to: string;
+}
+
+/** The change request a tailoring request became; the procedure changes when it is approved. */
+export interface TailoringRequestResult {
+  changeRequestId: string;
+  status: string;
+  approvalRequestId: string | null;
 }
 
 const enc = encodeURIComponent;
@@ -185,5 +204,7 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
       ),
     reopenStage: (projectId, code, reason) =>
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/reopen`, { reason }),
+    requestTailoring: (projectId, actions, reason) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/tailoring`, { actions, reason }),
   };
 }
