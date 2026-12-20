@@ -22,6 +22,7 @@ import { MEMBER_ROLES } from './labels';
 import { useProjectErrorMessage } from './use-project-actions';
 import { DatePicker, Select } from '../controls';
 import type { ProcedureTemplateSummary, RoleDefault } from '../../lib/api/procedures';
+import { ProcedureRanking } from './procedure-ranking';
 import {
   ProcedureStep,
   initialProcedureDraft,
@@ -65,7 +66,6 @@ export function ProjectWizard({
   departments,
   currentUserId,
   procedure,
-  ranking,
 }: {
   templates: ProjectTemplate[];
   members: Member[];
@@ -77,11 +77,6 @@ export function ProjectWizard({
     roleDefaults: RoleDefault[];
     teams: HolderOption[];
   };
-  /** Renders the template ranking for the brief (Task 6); receives the draft and a setter. */
-  ranking?: (
-    draft: ProcedureDraft,
-    set: (patch: Partial<ProcedureDraft>) => void,
-  ) => React.ReactNode;
 }) {
   const t = useTranslations('projects.wizard');
   const te = useTranslations('projects.edit');
@@ -471,7 +466,7 @@ export function ProjectWizard({
             members={members.map((m) => ({ id: m.id, label: m.displayName }))}
             teams={procedure.teams}
             touched={touched}
-            ranking={ranking ? ranking(pd, setP) : undefined}
+            ranking={<ProcedureRanking draft={pd} set={setP} />}
           />
         ) : null}
 

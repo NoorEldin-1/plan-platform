@@ -927,3 +927,31 @@
     }
   }
 }
+
+/* Delivery procedure ranking in the new-project wizard (v1.2). */
+@layer components {
+  .pj-rank {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pj-rankitem {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+  .pj-reasons {
+    margin: 0;
+    padding-inline-start: 18px;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+  }
+}

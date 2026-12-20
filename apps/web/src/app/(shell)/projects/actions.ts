@@ -11,6 +11,8 @@ import type {
   ProjectStatus,
   UpdateProjectBody,
 } from '../../../lib/api/projects';
+import type { Recommendation } from '../../../lib/api/procedures';
+import { getProceduresApi } from '../../../lib/api/procedures.server';
 import { getProjectsApi } from '../../../lib/api/projects.server';
 
 /** Server actions behind the project screens: run with the session's token, and the API re-checks every permission. */
@@ -66,4 +68,12 @@ export async function updateProjectAction(
   input: UpdateProjectBody,
 ): Promise<ActionResult<ProjectDetail>> {
   return run((api) => api.updateProject(id, input));
+}
+
+/** Delivery procedure (v1.2): ranks the procedure templates for the wizard's brief (AI or keyword rules). */
+export async function recommendProcedureAction(
+  brief: string,
+  locale: 'en' | 'ar',
+): Promise<ActionResult<Recommendation>> {
+  return toActionResult(async () => (await getProceduresApi()).recommend(brief, locale));
 }

@@ -150,6 +150,7 @@ test.describe('Reports with a real Keycloak session', () => {
     await choose(page.getByLabel('Group by'), 'week');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31&granularity=week/);
+    await ready(page);
     // Weeks start on Monday: 30 Dec, 6, 13, 20 and 27 January: five buckets, all empty.
     await expect(page.getByTestId('report-row')).toHaveCount(5);
     await expect(page.getByTestId('report-row').first()).toContainText('Dec 30, 2019');
@@ -198,6 +199,8 @@ test.describe('Reports with a real Keycloak session', () => {
     await choose(page.locator('#rp-brand'), brandIds[0]!);
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(new RegExp(`brandId=${brandIds[0]}`));
+    // The filters are a GET form: a full document load that streams in, so wait for its final state.
+    await ready(page);
     await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
     await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.10');
     // The schedule form offers the same brand filter (preselected from the page) and saves it.

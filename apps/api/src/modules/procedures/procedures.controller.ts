@@ -1,20 +1,37 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { RequirePermission } from '@plan/permissions/nest';
-import { roleDefaultsBody, type RoleDefaultsBody } from '@plan/validation';
+import { recommendBody, roleDefaultsBody, type RoleDefaultsBody } from '@plan/validation';
 import { z } from 'zod';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
+import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
+import { RecommendService } from './recommend.service.js';
 import { RolesService } from './roles.service.js';
 import { TemplatesService } from './templates.service.js';
 
 const draftBody = z.object({ definition: z.unknown() });
+const recommendInput = recommendBody.extend({ locale: z.enum(['en', 'ar']).default('en') });
 
 /** `/procedure-templates`: the organization's delivery procedure library (built-ins and versioned custom copies). */
 @Controller('procedure-templates')
 @RequireFeature('procedures')
 export class ProcedureTemplatesController {
-  constructor(private readonly templates: TemplatesService) {}
+  constructor(
+    private readonly templates: TemplatesService,
+    private readonly recommender: RecommendService,
+  ) {}
+
+  /** Ranks the templates for a project brief (AI when on and useful, keyword rules otherwise); stored for audit. */
+  @Post('recommend')
+  @HttpCode(200)
+  @RequireAnyScope('project.create')
+  recommend(
+    @CurrentActor() actor: Actor,
+    @Body(new ZodPipe(recommendInput)) body: z.output<typeof recommendInput>,
+  ) {
+    return this.recommender.recommend(actor, body.brief, body.locale);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

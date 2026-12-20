@@ -48,6 +48,9 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
     linkKind: 'url',
     url: 'https://probe.example.com/security',
   }),
+  'POST /procedure-templates/recommend': () => ({
+    brief: 'A security probe brief for the procedure ranking',
+  }),
   'PUT /procedure-templates/{id}/draft': () => ({ definition: BUILTIN_PROCEDURES.T1.definition }),
   'PUT /projects/{projectId}/client-access/shares': () => ({ audience: 'named' }),
 };

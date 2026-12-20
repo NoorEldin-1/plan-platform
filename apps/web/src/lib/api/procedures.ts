@@ -97,6 +97,22 @@ export type OutputLink =
   | { linkKind: 'knowledge'; knowledgePageId: string }
   | { linkKind: 'file'; fileId: string };
 
+export interface Recommendation {
+  recommendationId: string;
+  source: 'ai' | 'rules';
+  ranking: {
+    code: string;
+    name: string;
+    nameAr: string;
+    templateId: string;
+    score: number;
+    reasons: string[];
+    tailoring: string[];
+  }[];
+  noStrongFit: boolean;
+  hybrid?: [string, string];
+}
+
 export interface ProceduresApi {
   listTemplates(): Promise<ProcedureTemplateSummary[]>;
   getTemplate(id: string): Promise<ProcedureTemplateDetail>;
@@ -105,6 +121,7 @@ export interface ProceduresApi {
   publish(id: string): Promise<ProcedureTemplateDetail>;
   getRoleDefaults(): Promise<RoleDefault[]>;
   setRoleDefaults(roles: RoleAssignmentInput[]): Promise<RoleDefault[]>;
+  recommend(brief: string, locale: 'en' | 'ar'): Promise<Recommendation>;
   getProjectProcedure(projectId: string): Promise<ProjectProcedure>;
   stageCommand(
     projectId: string,
@@ -145,6 +162,7 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
     setRoleDefaults: async (roles) =>
       (await call<{ roles: RoleDefault[] }>('PUT', '/organization/procedure-roles', { roles }))
         .roles,
+    recommend: (brief, locale) => call('POST', '/procedure-templates/recommend', { brief, locale }),
     getProjectProcedure: (projectId) => call('GET', `/projects/${enc(projectId)}/procedure`),
     stageCommand: (projectId, code, command) =>
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/${command}`, {}),

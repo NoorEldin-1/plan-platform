@@ -37,6 +37,10 @@ test('create a T2 project with the wizard and merge S4 into S3', async ({ browse
   await page
     .getByTestId('procedure-brief')
     .fill('A partner portal with a dashboard and a small website.');
+  // The ranking (AI when it answers usefully, keyword rules otherwise) offers the top three with their scores.
+  await page.getByTestId('procedure-suggest').click();
+  await expect(page.getByTestId('ranking-item')).toHaveCount(3);
+  await expect(page.getByTestId('ranking-source')).toBeVisible();
   await page.locator('[data-testid="procedure-option"][data-code="T2"]').click();
   await page.getByTestId('procedure-reason').fill('A web portal for partners');
   await page.locator('label.x-switch', { has: page.getByTestId('procedure-merge-S4') }).click();
@@ -49,6 +53,12 @@ test('create a T2 project with the wizard and merge S4 into S3', async ({ browse
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/overview$/);
 
   const projectId = psql(`SELECT id FROM projects WHERE code = ${q(code)}`);
+  // The ranking that was shown is stored with the choice and its reason.
+  expect(
+    psql(
+      `SELECT chosen_code || ':' || chosen_reason FROM template_recommendations WHERE project_id = ${q(projectId)}`,
+    ),
+  ).toBe('T2:A web portal for partners');
   expect(psql(`SELECT procedure_primary_code FROM projects WHERE id = ${q(projectId)}`)).toBe('T2');
   expect(
     psql(

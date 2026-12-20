@@ -402,16 +402,23 @@ test('a revoked grant is found by the connection check and Reconnect restores it
   });
   expect(revoke.ok()).toBe(true);
   await connected.first().getByRole('button', { name: 'Check connection' }).click();
-  const needs = page.getByTestId('account-card').filter({ hasText: 'Reconnect needed' });
+  // Scoped to this account: other specs share the organization and may leave their own mock account revoked.
+  const needs = page
+    .getByTestId('account-card')
+    .filter({ hasText: 'Mock acct-default' })
+    .filter({ hasText: 'Reconnect needed' });
   await expect(needs).toHaveCount(1);
   await expect(needs.getByRole('button', { name: 'Check connection' })).toHaveCount(0);
   await expectNoSeriousA11yViolations(page);
-  await needs.getByRole('button', { name: 'Reconnect' }).click();
+  await needs.getByRole('button', { name: 'Reconnect Mock acct-default', exact: true }).click();
   await page.waitForURL(/\/studio\/accounts\/callback/);
   await expect(page.getByRole('status').filter({ hasText: 'is connected' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to accounts' }).click();
   await expect(
-    page.getByTestId('account-card').filter({ hasText: 'Reconnect needed' }),
+    page
+      .getByTestId('account-card')
+      .filter({ hasText: 'Mock acct-default' })
+      .filter({ hasText: 'Reconnect needed' }),
   ).toHaveCount(0);
   await context.close();
 });
