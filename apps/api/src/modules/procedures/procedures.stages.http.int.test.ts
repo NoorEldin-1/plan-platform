@@ -197,6 +197,7 @@ describe('stage engine', () => {
           status: 'clean',
           expiresAt: new Date(Date.now() + 3_600_000),
           completedAt: new Date(),
+          scannedAt: new Date(),
         },
         select: { id: true },
       }),
