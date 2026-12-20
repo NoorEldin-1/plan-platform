@@ -224,13 +224,13 @@ describe('procedure role defaults', () => {
     expect(res.status, res.text).toBe(404);
   });
 
-  it('refuses both a member and a team for one role (400)', async () => {
+  it('refuses both a member and a team for one role (422)', async () => {
     const res = await ownerA().put('organization/procedure-roles', {
       roles: [
         { role: 'qa', membershipId: h.fx.orgA.memberships.team_lead.id, teamId: h.fx.orgA.team.id },
       ],
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(422);
   });
 
   it('needs procedure.manage to change', async () => {
