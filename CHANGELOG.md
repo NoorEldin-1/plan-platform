@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.5] - 2026-12-21
+
+### Fixed
+- Arabic UI no longer shows English procedure content: built-in template descriptions have an Arabic text (stored per template; existing organizations are backfilled by migration and copies keep it), keyword-ranking reasons read "الموجز يذكر: …" in Arabic, and the template editor shows the Arabic field first with the English text left-to-right so it reads from its start.
+
 ## [1.2.4] - 2026-12-20
 
 ### Fixed

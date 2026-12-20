@@ -192,6 +192,7 @@ export function TemplateEditor({
               <div className="row wrap" key={c.key}>
                 <Field label={t('stageText')}>
                   <Input
+                    dir="ltr"
                     value={c.text}
                     disabled={!canManage}
                     maxLength={500}
@@ -205,7 +206,7 @@ export function TemplateEditor({
                     }
                   />
                 </Field>
-                <Field label={t('stageTextAr')}>
+                <Field label={t('stageTextAr')} className={ar ? 'te-first' : undefined}>
                   <Input
                     dir="rtl"
                     value={c.textAr}
@@ -267,6 +268,7 @@ export function TemplateEditor({
               <div className="row wrap" key={o.key}>
                 <Field label={t('nameEn')}>
                   <Input
+                    dir="ltr"
                     value={o.name}
                     disabled={!canManage}
                     maxLength={500}
@@ -280,7 +282,7 @@ export function TemplateEditor({
                     }
                   />
                 </Field>
-                <Field label={t('nameAr')}>
+                <Field label={t('nameAr')} className={ar ? 'te-first' : undefined}>
                   <Input
                     dir="rtl"
                     value={o.nameAr}

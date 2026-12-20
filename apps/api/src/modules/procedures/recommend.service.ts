@@ -146,7 +146,7 @@ export class RecommendService {
     if (aiOn) items = await this.askAi(actor, brief, locale, candidates);
     if (items) source = 'ai';
     else {
-      const r = rankTemplates(brief, candidates);
+      const r = rankTemplates(brief, candidates, locale);
       const hints = rulesTailoring(brief);
       items = r.ranking.map((x) => ({
         code: x.code,

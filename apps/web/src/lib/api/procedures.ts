@@ -10,6 +10,7 @@ export interface ProcedureTemplateSummary {
   name: string;
   nameAr: string;
   description: string;
+  descriptionAr: string;
   builtIn: boolean;
   latestVersion: number;
   latestVersionId: string;

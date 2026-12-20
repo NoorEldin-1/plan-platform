@@ -805,8 +805,8 @@ export const SECTIONS: Section[] = [
             ar: 'املا التفاصيل والفريق زي العادي. خطوة “إجراء التسليم” بتيجي مكان الخطة.',
           },
           {
-            en: 'Write the brief and click “Suggest templates”: the three best templates are ranked with a fit score, the reasons and suggested tailoring (click a suggestion to turn it on). The ranking uses AI when it is on, keyword rules otherwise. When nothing scores 60 or more, “No strong fit” offers a hybrid of the top two.',
-            ar: 'اكتب الموجز ودوس “اقترح قوالب”: أحسن تلات قوالب بيترتبوا بدرجة ملاءمة، والأسباب، وتخصيص مقترح (دوس على الاقتراح عشان يتفعل). الترتيب بيستخدم الذكاء الاصطناعي لو شغال، وإلا الكلمات المفتاحية. لو مفيش قالب جاب 60 أو أكتر، بيظهر “لا يوجد تطابق قوي” وبيقترح دمج أول قالبين.',
+            en: 'Write the brief and click “Suggest templates”: the three best templates are ranked with a fit score, the reasons and suggested tailoring (click a suggestion to turn it on). The ranking uses AI when it is on, keyword rules otherwise; the reasons and the template descriptions are in your interface language. When nothing scores 60 or more, “No strong fit” offers a hybrid of the top two.',
+            ar: 'اكتب الموجز ودوس “اقترح قوالب”: أحسن تلات قوالب بيترتبوا بدرجة ملاءمة، والأسباب، وتخصيص مقترح (دوس على الاقتراح عشان يتفعل). الترتيب بيستخدم الذكاء الاصطناعي لو شغال، وإلا الكلمات المفتاحية؛ والأسباب ووصف القوالب بيظهروا بلغة الواجهة. لو مفيش قالب جاب 60 أو أكتر، بيظهر “لا يوجد تطابق قوي” وبيقترح دمج أول قالبين.',
           },
           {
             en: 'Pick a template and say why in “Why this template”. The role holders are prefilled from the role defaults; change them if needed.',

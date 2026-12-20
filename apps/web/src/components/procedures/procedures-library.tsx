@@ -62,7 +62,7 @@ export function ProceduresLibrary({
                 <tr key={tpl.id} data-testid="procedure-row" data-code={tpl.code}>
                   <th scope="row">
                     <Link href={`/admin/procedures/${tpl.id}`}>{ar ? tpl.nameAr : tpl.name}</Link>
-                    <div className="muted">{tpl.description}</div>
+                    <div className="muted">{(ar && tpl.descriptionAr) || tpl.description}</div>
                   </th>
                   <td>
                     <code>{tpl.code}</code>

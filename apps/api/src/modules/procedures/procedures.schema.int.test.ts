@@ -111,13 +111,15 @@ describe('built-in templates', () => {
         tx.procedureTemplate.findMany({
           where: { organizationId: orgId },
           orderBy: { code: 'asc' },
-          select: { code: true, latestVersion: true, builtIn: true },
+          select: { code: true, latestVersion: true, builtIn: true, descriptionAr: true },
         }),
       { db: h.db },
     );
-    expect(rows).toEqual(
+    expect(rows.map(({ descriptionAr: _, ...r }) => r)).toEqual(
       ['MASTER', 'T1', 'T2', 'T3', 'T4'].map((code) => ({ code, latestVersion: 1, builtIn: true })),
     );
+    // Every built-in template has an Arabic description (shown when the UI is Arabic).
+    for (const r of rows) expect(r.descriptionAr).toMatch(/[\u0600-\u06FF]/);
     const versions = await withTenant(
       orgId,
       h.fx.orgA.users.owner.id,

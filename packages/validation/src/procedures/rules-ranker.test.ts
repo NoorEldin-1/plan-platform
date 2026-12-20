@@ -23,6 +23,11 @@ describe('rankTemplates', () => {
     const r = rankTemplates('نريد تطبيق موبايل للعملاء على أندرويد', templates);
     expect(r.ranking[0]!.code).toBe('T3');
   });
+  it('writes the reasons in the requested language', () => {
+    const r = rankTemplates('نريد تطبيق موبايل للعملاء على أندرويد', templates, 'ar');
+    expect(r.ranking[0]!.reasons[0]).toMatch(/^الموجز يذكر: /);
+    expect(r.ranking[0]!.reasons[0]).not.toMatch(/Brief/);
+  });
   it('flags no strong fit and suggests a hybrid', () => {
     const r = rankTemplates('A small page with some data for the team to review weekly', templates);
     expect(r.noStrongFit).toBe(true);
