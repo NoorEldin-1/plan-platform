@@ -191,6 +191,7 @@ describe('stage engine', () => {
           resourceId: p,
           fileName: 'brief.pdf',
           declaredMime: 'application/pdf',
+          detectedMime: 'application/pdf',
           sizeBytes: BigInt(100),
           sha256: 'a'.repeat(64),
           storageKey: `test/${randomUUID()}`,
