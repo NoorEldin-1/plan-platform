@@ -712,6 +712,85 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     );
   });
 
+  // ---- delivery procedure (v1.2): written directly in the shape the procedures module uses --------------------
+  await step('procedure rows', async () => {
+    need('project', 'phase');
+    const one = async (key: string, sql: string, params: unknown[]): Promise<void> => {
+      const rows = await w.inOrg(A.id, (tx) =>
+        tx.$queryRawUnsafe<{ id: string }[]>(sql + ' RETURNING "id"', ...params),
+      );
+      ids[key] = rows[0]!.id;
+    };
+    await one(
+      'procedureTemplate',
+      `INSERT INTO procedure_templates (organization_id, code, name, name_ar, built_in)
+       VALUES ($1::uuid, 'SEC', 'Sec procedure', 'Sec', false)`,
+      [A.id],
+    );
+    await one(
+      'procedureVersion',
+      `INSERT INTO procedure_template_versions (organization_id, template_id, version, definition)
+       VALUES ($1::uuid, $2::uuid, 1, '{}'::jsonb)`,
+      [A.id, ids.procedureTemplate],
+    );
+    await one(
+      'orgRoleDefault',
+      `INSERT INTO org_role_defaults (organization_id, role, membership_id) VALUES ($1::uuid, 'qa', $2::uuid)`,
+      [A.id, m.owner.id],
+    );
+    await one(
+      'projectRole',
+      `INSERT INTO project_roles (organization_id, project_id, role, membership_id)
+       VALUES ($1::uuid, $2::uuid, 'qa', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'projectStage',
+      `INSERT INTO project_stages (organization_id, project_id, phase_id, code, kind, name, name_ar, position, weight,
+         owner_role, status)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'S1', 'stage', 'Sec stage', 'Sec', 0, 5, 'qa', 'open')`,
+      [A.id, ids.project, ids.phase],
+    );
+    await one(
+      'stageCriterion',
+      `INSERT INTO stage_criteria (organization_id, stage_id, key, text, text_ar)
+       VALUES ($1::uuid, $2::uuid, 'sec', 'Sec', 'Sec')`,
+      [A.id, ids.projectStage],
+    );
+    await one(
+      'stageOutput',
+      `INSERT INTO stage_outputs (organization_id, stage_id, key, name, name_ar)
+       VALUES ($1::uuid, $2::uuid, 'sec', 'Sec', 'Sec')`,
+      [A.id, ids.projectStage],
+    );
+    await one(
+      'tailoringLog',
+      `INSERT INTO tailoring_logs (organization_id, project_id, action, payload, reason, actor_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'merge', '{}'::jsonb, 'Sec', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'templateRecommendation',
+      `INSERT INTO template_recommendations (organization_id, brief, brief_hash, ranking, no_strong_fit, source,
+         actor_membership_id)
+       VALUES ($1::uuid, 'Sec brief', repeat('c', 64), '[]'::jsonb, true, 'rules', $2::uuid)`,
+      [A.id, m.owner.id],
+    );
+    await one(
+      'projectEnvironment',
+      `INSERT INTO project_environments (organization_id, project_id, kind, label, url)
+       VALUES ($1::uuid, $2::uuid, 'staging', 'Sec', 'https://sec.example.test')`,
+      [A.id, ids.project],
+    );
+    await one(
+      'environmentCredential',
+      `INSERT INTO environment_credentials (organization_id, environment_id, label, secret_ciphertext,
+         secret_key_version, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'Sec', 'v1.k1.a.b.c', 'k1', $3::uuid)`,
+      [A.id, ids.projectEnvironment, m.owner.id],
+    );
+  });
+
   // ---- automation -----------------------------------------------------------------------------------------
   await step('automation', async () => {
     const wf = ok(

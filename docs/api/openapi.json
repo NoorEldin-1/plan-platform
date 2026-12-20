@@ -21940,6 +21940,12 @@
                           "boolean",
                           "null"
                         ]
+                      },
+                      "procedures": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "additionalProperties": false

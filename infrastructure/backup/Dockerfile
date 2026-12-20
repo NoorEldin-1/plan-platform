@@ -3,7 +3,9 @@
 # (see README.md). Build: docker build -t plan-backup infrastructure/backup
 FROM postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
 
-RUN apk add --no-cache bash coreutils findutils tar age gnupg aws-cli util-linux-misc diffutils
+# apk upgrade picks up Alpine security fixes released after the pinned base digest (image scan gate).
+RUN apk upgrade --no-cache \
+  && apk add --no-cache bash coreutils findutils tar age gnupg aws-cli util-linux-misc diffutils
 # The base image ships gosu (a Go binary, flagged by the image scan) only for its own server entrypoint, which this
 # image never runs (ENTRYPOINT is reset below; the drills pass --user). Both are removed; anything that must drop
 # privileges uses setpriv from util-linux-misc: setpriv --reuid=postgres --regid=postgres --init-groups <cmd>.
