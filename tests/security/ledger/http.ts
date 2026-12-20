@@ -596,4 +596,13 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /procedure-templates/{id}/publish': x(401, 403, 403, 404),
   'PUT /organization/procedure-roles': x(401, 403, 403, 'denied'),
   'PUT /procedure-templates/{id}/draft': x(401, 403, 403, 404),
+  'GET /projects/{id}/procedure': x(401, 403, 403, 404),
+  'GET /projects/{id}/procedure/progress': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/stages/{code}/start': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/stages/{code}/criteria/{key}/check': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/stages/{code}/criteria/{key}/uncheck': x(401, 403, 403, 404),
+  'PUT /projects/{id}/procedure/stages/{code}/outputs/{key}/link': x(401, 403, 403, 404),
+  'DELETE /projects/{id}/procedure/stages/{code}/outputs/{key}/link': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/stages/{code}/complete': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/stages/{code}/reopen': x(401, 403, 403, 404),
 };

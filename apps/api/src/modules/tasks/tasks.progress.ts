@@ -1,5 +1,6 @@
 import type { Tx } from '@plan/database';
 import { progressRatio } from '@plan/validation';
+import { procedureRatios } from '../procedures/progress.service.js';
 
 export interface ProjectProgress {
   completed: number;
@@ -42,6 +43,11 @@ export async function projectsTaskProgress(
     if (r.status === 'completed') p.completed += r._count._all;
   }
   for (const p of out.values()) p.ratio = progressRatio(p.completed, p.eligible);
+  // Procedure projects (v1.2) show their calculated procedure progress instead of the task ratio.
+  for (const [id, ratio] of await procedureRatios(tx, organizationId, projectIds)) {
+    const p = out.get(id);
+    if (p) p.ratio = ratio;
+  }
   return out;
 }
 

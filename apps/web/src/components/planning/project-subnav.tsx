@@ -1,10 +1,13 @@
 import Link from 'next/link';
+import { cache } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { getProjectsApi } from '../../lib/api/projects.server';
 import { hasPermission } from '../../lib/permissions';
 import { getSession } from '../../lib/session';
 
 export type PlanningTab =
   | 'overview'
+  | 'procedure'
   | 'board'
   | 'list'
   | 'calendar'
@@ -18,6 +21,15 @@ export type PlanningTab =
 
 /** The task views share their filters through the URL, so their links carry the current query. */
 const VIEW_TABS: readonly PlanningTab[] = ['board', 'list', 'calendar'];
+
+/** Whether the project follows a delivery procedure (one read per request, shared by every caller). */
+const followsProcedure = cache(async (projectId: string): Promise<boolean> => {
+  try {
+    return (await (await getProjectsApi()).getProject(projectId)).procedure !== null;
+  } catch {
+    return false;
+  }
+});
 
 /** Project sub-navigation (reference `SUBS`): the planning pages of one project. Server component. */
 export async function ProjectSubnav({
@@ -33,16 +45,15 @@ export async function ProjectSubnav({
   query?: string;
 }) {
   const [t, session] = await Promise.all([getTranslations('planning.nav'), getSession()]);
-  const tabs: PlanningTab[] = [
-    'overview',
-    'board',
-    'list',
-    'calendar',
-    'timeline',
-    'sprints',
-    'backlog',
-    'risks',
-  ];
+  const tabs: PlanningTab[] = ['overview'];
+  if (
+    hasPermission(session.permissions, 'procedure.read') &&
+    !session.mock &&
+    (await followsProcedure(projectId))
+  ) {
+    tabs.push('procedure');
+  }
+  tabs.push('board', 'list', 'calendar', 'timeline', 'sprints', 'backlog', 'risks');
   if (showBudget) tabs.push('budget');
   // Files follow the project's file permission; Settings are for the people who manage the project's work.
   if (hasPermission(session.permissions, 'file.read')) tabs.push('files');

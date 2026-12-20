@@ -1,0 +1,56 @@
+'use server';
+
+import { toActionResult, type ActionResult } from '../../../../../lib/api/org';
+import type { OutputLink, ProjectProcedure } from '../../../../../lib/api/procedures';
+import { getProceduresApi } from '../../../../../lib/api/procedures.server';
+
+/** Stage commands of the Procedure tab. They run with the session's token; the API authorizes and audits. */
+export async function stageCommandAction(
+  projectId: string,
+  code: string,
+  command: 'start' | 'complete',
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).stageCommand(projectId, code, command),
+  );
+}
+
+export async function setCriterionAction(
+  projectId: string,
+  code: string,
+  key: string,
+  checked: boolean,
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).setCriterion(projectId, code, key, checked),
+  );
+}
+
+export async function linkOutputAction(
+  projectId: string,
+  code: string,
+  key: string,
+  link: OutputLink,
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).linkOutput(projectId, code, key, link),
+  );
+}
+
+export async function unlinkOutputAction(
+  projectId: string,
+  code: string,
+  key: string,
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () => (await getProceduresApi()).unlinkOutput(projectId, code, key));
+}
+
+export async function reopenStageAction(
+  projectId: string,
+  code: string,
+  reason: string,
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).reopenStage(projectId, code, reason),
+  );
+}

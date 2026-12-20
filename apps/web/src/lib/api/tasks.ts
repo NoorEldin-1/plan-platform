@@ -53,6 +53,9 @@ export interface TaskSummary {
   dueDate: string | null;
   overdue: boolean;
   estimateMinutes: number | null;
+  /** Delivery procedure stage (`S7` = build) and build track, when the project follows a procedure. */
+  stageCode?: string | null;
+  buildTrack?: string | null;
   actualMinutes: number;
   acceptanceCriteria: { id: string; text: string; done: boolean }[];
   tags: string[];
@@ -118,6 +121,8 @@ export interface UpdateTaskBody {
   acceptanceCriteria?: { id?: string; text: string; done?: boolean }[];
   tags?: string[];
   customFields?: Record<string, string | number | boolean | null>;
+  stageCode?: string | null;
+  buildTrack?: string | null;
 }
 
 export interface TaskListQuery {

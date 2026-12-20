@@ -819,6 +819,49 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'steps',
+        title: { en: 'Work through the stages', ar: 'اشتغل على المراحل' },
+        roles: ['owner', 'department_manager', 'project_manager', 'team_lead', 'employee'],
+        items: [
+          {
+            en: 'Open the project and its “Procedure” tab. Each phase lists its stages (code, name, weight, owner, status) and the gate that closes it.',
+            ar: 'افتح المشروع وتبويب “الإجراء”. كل مرحلة كبيرة فيها المراحل بتاعتها (الرمز، الاسم، الوزن، المسؤول، الحالة) والبوابة اللي بتقفلها.',
+          },
+          {
+            en: 'Click a stage: tick its exit criteria and link its outputs (a https address, a knowledge page or a project file). “Mark done” stays disabled while something is missing, and the list says what.',
+            ar: 'دوس على مرحلة: علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة، أو ملف من المشروع). “تحديد كمكتمل” بيفضل مقفول طول ما فيه حاجة ناقصة، والقائمة بتقولك إيه هي.',
+          },
+          {
+            en: 'Only the stage owner (or someone who may edit the project) can mark it done. A locked stage says which gate or stage it waits for; S10 waits for S8.',
+            ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يقفلها. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
+          },
+          {
+            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب.',
+          },
+          {
+            en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',
+            ar: 'الإدارة تقدر تعيد فتح مرحلة خلصانة بسبب؛ المراحل اللي بعدها ولسه مبدأتش بتتقفل تاني، والبوابات اللي بعدها لازم تتعدي من جديد.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        roles: ['owner', 'department_manager', 'project_manager', 'executive'],
+        text: {
+          en: 'Progress of a procedure project is calculated: the weights of finished stages, plus S7 Build in proportion to its closed build tasks (tasks with stage S7), and it never passes the first gate that is not approved yet. The overview shows it with the status line (“… is 42% complete. Current stage: … Next: … Blockers: …”); “Copy status line” puts it on the clipboard.',
+          ar: 'تقدم مشروع الإجراء بيتحسب: أوزان المراحل اللي خلصت، وكمان S7 البناء على قد تاسكات البناء اللي اتقفلت (التاسكات اللي مرحلتها S7)، ومبيعديش أول بوابة لسه متعتمدتش. صفحة النظرة العامة بتعرضه مع سطر الحالة (“… مكتمل بنسبة 42%. المرحلة الحالية: … التالي: … العوائق: …”)، و“نسخ سطر الحالة” بينسخه.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'Clients in the portal see the project’s deliverables only after S8 (the demo / proof of concept) is done.',
+          ar: 'العملاء في البوابة مبيشوفوش مخرجات المشروع غير بعد ما S8 (العرض / إثبات المفهوم) يخلص.',
+        },
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {

@@ -23,6 +23,7 @@ export const FLAGGED_ROUTE_PREFIXES: readonly FlaggedPrefix[] = [
   { prefix: 'studio/inbox', feature: 'studio.inbox' },
   { prefix: 'procedure-templates', feature: 'procedures' },
   { prefix: 'organization/procedure-roles', feature: 'procedures' },
+  { prefix: 'projects/:id/procedure', feature: 'procedures' },
 ];
 
 const segs = (p: string): string[] => p.split('/').filter(Boolean);

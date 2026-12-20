@@ -16122,6 +16122,584 @@
         }
       }
     },
+    "/projects/{id}/procedure/progress": {
+      "get": {
+        "operationId": "get_projects_id_procedure_progress",
+        "summary": "progress",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/complete": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages_code_complete",
+        "summary": "complete",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/criteria/{key}/check": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages_code_criteria_key_check",
+        "summary": "check",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/criteria/{key}/uncheck": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages_code_criteria_key_uncheck",
+        "summary": "uncheck",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/outputs/{key}/link": {
+      "delete": {
+        "operationId": "delete_projects_id_procedure_stages_code_outputs_key_link",
+        "summary": "unlink",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_projects_id_procedure_stages_code_outputs_key_link",
+        "summary": "link",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "linkKind": {
+                        "type": "string",
+                        "const": "url"
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "linkKind",
+                      "url"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "linkKind": {
+                        "type": "string",
+                        "const": "knowledge"
+                      },
+                      "knowledgePageId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "linkKind",
+                      "knowledgePageId"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "linkKind": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "fileId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "linkKind",
+                      "fileId"
+                    ]
+                  }
+                ]
+              },
+              "x-zod-schema": "linkOutput"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/reopen": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages_code_reopen",
+        "summary": "reopen",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              },
+              "x-zod-schema": "reopenStage"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages/{code}/start": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages_code_start",
+        "summary": "start",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project_stage.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure": {
+      "get": {
+        "operationId": "get_projects_id_procedure",
+        "summary": "get",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/projects/{id}/transitions": {
       "post": {
         "operationId": "post_projects_id_transitions",
@@ -19260,6 +19838,28 @@
                         "null"
                       ]
                     }
+                  },
+                  "stageCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "buildTrack": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "checklist": {
                     "maxItems": 100,
@@ -26010,6 +26610,28 @@
                         "null"
                       ]
                     }
+                  },
+                  "stageCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "buildTrack": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "expectedVersion": {
                     "type": "integer",

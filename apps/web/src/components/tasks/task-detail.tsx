@@ -467,6 +467,14 @@ function TaskDetailInner({ task, members, workflow }: DetailProps) {
             <PropRow label={t('props.estimate')}>
               {task.estimateMinutes !== null ? formatMinutes(task.estimateMinutes) : '—'}
             </PropRow>
+            {task.stageCode ? (
+              <PropRow label={t('props.stage')}>
+                <span data-testid="prop-stage">
+                  {task.stageCode}
+                  {task.buildTrack ? ` · ${task.buildTrack}` : ''}
+                </span>
+              </PropRow>
+            ) : null}
             <PropRow label={t('props.tags')}>
               <span data-testid="prop-tags">
                 {task.tags.length ? (
@@ -615,6 +623,8 @@ function PropsEditor({
     task.estimateMinutes === null ? '' : String(task.estimateMinutes),
   );
   const [tags, setTags] = useState(task.tags.join(', '));
+  const [stageCode, setStageCode] = useState(task.stageCode ?? '');
+  const [buildTrack, setBuildTrack] = useState(task.buildTrack ?? '');
   const [assignees, setAssignees] = useState(task.assignees.map((a) => a.membershipId));
   const [reviewer, setReviewer] = useState(task.reviewer?.membershipId ?? '');
   const [problem, setProblem] = useState<string | null>(null);
@@ -640,6 +650,10 @@ function PropsEditor({
         .map((x) => x.trim())
         .filter(Boolean);
       if (nextTags.join('\n') !== task.tags.join('\n')) body.tags = nextTags;
+      if (stageCode.trim() !== (task.stageCode ?? '')) body.stageCode = stageCode.trim() || null;
+      if (buildTrack.trim() !== (task.buildTrack ?? '')) {
+        body.buildTrack = buildTrack.trim() || null;
+      }
     }
     if (
       canAssign &&
@@ -696,6 +710,27 @@ function PropsEditor({
                 value={tags}
                 data-testid="edit-tags"
                 onChange={(e) => setTags(e.target.value)}
+              />
+            </label>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="muted">{t('props.stageCode')}</span>
+              <input
+                className="input"
+                value={stageCode}
+                maxLength={32}
+                placeholder="S7"
+                data-testid="edit-stage"
+                onChange={(e) => setStageCode(e.target.value)}
+              />
+            </label>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="muted">{t('props.buildTrack')}</span>
+              <input
+                className="input"
+                value={buildTrack}
+                maxLength={64}
+                data-testid="edit-track"
+                onChange={(e) => setBuildTrack(e.target.value)}
               />
             </label>
           </>
