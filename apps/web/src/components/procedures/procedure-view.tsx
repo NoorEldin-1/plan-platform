@@ -223,7 +223,8 @@ export function ProcedureView({
             <ul className="pc-log" data-testid="tailoring-log">
               {p.tailoring.map((l) => (
                 <li key={l.id}>
-                  <b>{t(`action.${l.action}` as 'action.merge')}</b> {describe(l.payload)} —{' '}
+                  <b>{t(`action.${l.action}` as 'action.merge')}</b>{' '}
+                  {describeTailoring(l.payload, (k, v) => t(k as 'logInto', v))} —{' '}
                   <span className="muted">{l.reason}</span>
                 </li>
               ))}
@@ -386,10 +387,17 @@ function TailoringDrawer({
   );
 }
 
-function describe(payload: unknown): string {
+/** The tailoring-log detail: "S4 into S3", "S10 into an internal demo" — never a raw target key. */
+export function describeTailoring(
+  payload: unknown,
+  t: (key: string, values?: Record<string, string>) => string,
+): string {
   if (!payload || typeof payload !== 'object') return '';
   const o = payload as Record<string, unknown>;
-  if (typeof o.from === 'string' && typeof o.to === 'string') return `${o.from} → ${o.to}`;
+  if (typeof o.from === 'string' && typeof o.to === 'string') {
+    const to = /^S\d+$/.test(o.to) ? o.to : o.to === 'internal_demo' ? t('logInternalDemo') : o.to;
+    return t('logInto', { from: o.from, to });
+  }
   if (typeof o.fromCode === 'string') return `+${o.fromCode}`;
   return '';
 }
@@ -541,9 +549,10 @@ function StageDrawer({
                 {act && working && o.linkKind ? (
                   <Button
                     size="sm"
-                    variant="ghost"
+                    icon="x"
                     disabled={busy}
                     onClick={() => void run(() => unlinkOutputAction(projectId, s.code, o.key))}
+                    data-testid={`unlink-${o.key}`}
                   >
                     {t('unlink')}
                   </Button>
