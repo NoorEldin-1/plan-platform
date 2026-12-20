@@ -775,6 +775,9 @@ importers:
       '@plan/types':
         specifier: workspace:^
         version: link:../../packages/types
+      '@plan/validation':
+        specifier: workspace:^
+        version: link:../../packages/validation
       '@plan/worker':
         specifier: workspace:^
         version: link:../../apps/worker

@@ -183,6 +183,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'legal_hold.manage',
   },
   {
+    id: 'procedures',
+    icon: 'layers',
+    labelKey: 'procedures',
+    href: '/admin/procedures',
+    group: 'admin',
+    order: 88,
+    permission: 'procedure.read',
+    feature: 'procedures',
+  },
+  {
     id: 'components',
     icon: 'grid',
     labelKey: 'components',

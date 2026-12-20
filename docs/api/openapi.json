@@ -98,6 +98,9 @@
       "name": "notifications"
     },
     {
+      "name": "organization"
+    },
+    {
       "name": "organizations"
     },
     {
@@ -105,6 +108,9 @@
     },
     {
       "name": "portal"
+    },
+    {
+      "name": "procedure-templates"
     },
     {
       "name": "project-templates"
@@ -13499,6 +13505,138 @@
         }
       }
     },
+    "/organization/procedure-roles": {
+      "get": {
+        "operationId": "get_organization_procedure_roles",
+        "summary": "get",
+        "tags": [
+          "organization"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_organization_procedure_roles",
+        "summary": "set",
+        "tags": [
+          "organization"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roles": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "project_owner",
+                            "tech_lead",
+                            "qa",
+                            "marketing",
+                            "management"
+                          ]
+                        },
+                        "membershipId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teamId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "role"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "roles"
+                ]
+              },
+              "x-zod-schema": "roleDefaultsBody"
+            }
+          }
+        }
+      }
+    },
     "/organizations/{id}/transfer-ownership": {
       "post": {
         "operationId": "post_organizations_id_transfer_ownership",
@@ -14430,6 +14568,230 @@
         ],
         "x-source": "apps/api/src/modules/portal/portal.controller.ts",
         "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/procedure-templates/{id}/copy": {
+      "post": {
+        "operationId": "post_procedure_templates_id_copy",
+        "summary": "copy",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/procedure-templates/{id}/draft": {
+      "put": {
+        "operationId": "put_procedure_templates_id_draft",
+        "summary": "saveDraft",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "x-zod-schema": "draftBody"
+            }
+          }
+        }
+      }
+    },
+    "/procedure-templates/{id}/publish": {
+      "post": {
+        "operationId": "post_procedure_templates_id_publish",
+        "summary": "publish",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/procedure-templates/{id}": {
+      "get": {
+        "operationId": "get_procedure_templates_id",
+        "summary": "get",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/procedure-templates": {
+      "get": {
+        "operationId": "get_procedure_templates",
+        "summary": "list",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/OrgId"

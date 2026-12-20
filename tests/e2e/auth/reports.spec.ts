@@ -201,7 +201,9 @@ test.describe('Reports with a real Keycloak session', () => {
     await expect(page.getByTestId('report-row').filter({ hasText: MARK })).toHaveCount(1);
     await expect(page.getByTestId(`report-total-${CAMP_CUR}`)).toContainText('0.10');
     // The schedule form offers the same brand filter (preselected from the page) and saves it.
+    // After the filter navigation the streamed page briefly holds the new tree next to the old one: wait for one form.
     const form = page.getByTestId('schedule-form');
+    await expect(form).toHaveCount(1);
     await expectChosen(form.getByTestId('schedule-brand'), brandIds[0]!);
     await form.getByLabel('Name').fill(`Camp schedule ${MARK}`);
     await form.getByRole('checkbox').first().check();
