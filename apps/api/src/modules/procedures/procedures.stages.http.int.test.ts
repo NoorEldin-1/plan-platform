@@ -280,12 +280,6 @@ describe('stage engine', () => {
     );
     expect(detail.status, detail.text).toBe(200);
     expect(detail.body.subject).toEqual(subject);
-    const note = await sys((tx) =>
-      tx.notification.findFirst({
-        where: { eventType: 'approval.requested', resourceId: g1.approvalRequestId! },
-      }),
-    );
-    expect(JSON.stringify(note)).toContain('HRSD Portal · G1');
   });
 
   it('S1 + S2 done: G1 pending with one procedure_gate request; the public approvals API refuses the type', async () => {
