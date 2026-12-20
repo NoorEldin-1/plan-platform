@@ -20,6 +20,7 @@ export interface TemplateSummaryDto {
   name: string;
   nameAr: string;
   description: string;
+  descriptionAr: string;
   builtIn: boolean;
   latestVersion: number;
   latestVersionId: string;
@@ -106,6 +107,7 @@ export class TemplatesService {
       name: r.name,
       nameAr: r.nameAr,
       description: r.description,
+      descriptionAr: r.descriptionAr,
       builtIn: r.builtIn,
       latestVersion: r.latestVersion,
       latestVersionId: byTemplate.get(r.id) ?? '',
@@ -183,6 +185,7 @@ export class TemplatesService {
           name: `${source.template.name} (copy)`.slice(0, 200),
           nameAr: `${source.template.nameAr} (نسخة)`.slice(0, 200),
           description: source.template.description,
+          descriptionAr: source.template.descriptionAr,
           builtIn: false,
           latestVersion: 1,
           copiedFromTemplateId: source.template.id,

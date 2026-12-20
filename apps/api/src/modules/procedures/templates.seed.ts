@@ -9,6 +9,14 @@ const DESCRIPTIONS: Record<(typeof PROCEDURE_CODES)[number], string> = {
   T4: 'Use when: systems to connect, MCP or data flows.',
 };
 
+const DESCRIPTIONS_AR: Record<(typeof PROCEDURE_CODES)[number], string> = {
+  MASTER: 'إجراء التسليم الأساسي: أربع مراحل رئيسية، واثنتا عشرة مرحلة، وثلاث بوابات.',
+  T1: 'يُستخدم عند: نموذج لغوي أو وكيل أو خطوة قرار بالذكاء الاصطناعي.',
+  T2: 'يُستخدم عند: موقع أو بوابة أو لوحة متابعة.',
+  T3: 'يُستخدم عند: تطبيق iOS أو Android.',
+  T4: 'يُستخدم عند: ربط أنظمة أو MCP أو تدفقات بيانات.',
+};
+
 /**
  * Installs the five built-in procedures (MASTER, T1-T4) for one organization, version 1 each. Idempotent and safe
  * under concurrency: a transaction-scoped advisory lock per organization serializes seeders, and only missing codes
@@ -40,6 +48,7 @@ export async function seedBuiltinProcedures(tx: Tx, organizationId: string): Pro
         name: b.name,
         nameAr: b.nameAr,
         description: DESCRIPTIONS[code],
+        descriptionAr: DESCRIPTIONS_AR[code],
         builtIn: true,
         latestVersion: 1,
       },

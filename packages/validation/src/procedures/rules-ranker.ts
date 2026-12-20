@@ -32,6 +32,7 @@ function matches(brief: string, term: string): boolean {
 export function rankTemplates(
   brief: string,
   templates: { code: string; definition: Pick<ProcedureDefinition, 'signals'> }[],
+  locale: 'en' | 'ar' = 'en',
 ): Ranking {
   const text = brief.toLowerCase();
   const scored = templates.map((tpl, index) => {
@@ -44,7 +45,13 @@ export function rankTemplates(
       code: tpl.code,
       score,
       matched: terms,
-      reasons: terms.length ? [`Brief mentions: ${terms.join(', ')}`] : [],
+      reasons: terms.length
+        ? [
+            locale === 'ar'
+              ? `الموجز يذكر: ${terms.join('، ')}`
+              : `Brief mentions: ${terms.join(', ')}`,
+          ]
+        : [],
     };
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);

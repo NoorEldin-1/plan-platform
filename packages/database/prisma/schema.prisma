@@ -3006,6 +3006,7 @@ model ProcedureTemplate {
   name                  String
   nameAr                String    @map("name_ar")
   description           String    @default("")
+  descriptionAr         String    @default("") @map("description_ar")
   builtIn               Boolean   @default(false) @map("built_in")
   latestVersion         Int       @default(1) @map("latest_version")
   /// Unpublished edits (a ProcedureDefinition), null when there is no draft.

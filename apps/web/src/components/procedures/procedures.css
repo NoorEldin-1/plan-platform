@@ -253,3 +253,8 @@
   object-fit: contain;
   border-radius: var(--r);
 }
+
+/* Template editor in Arabic: the Arabic text field comes first, the English one after it. */
+.te-first {
+  order: -1;
+}

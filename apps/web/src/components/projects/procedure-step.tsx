@@ -140,7 +140,7 @@ export function ProcedureStep({
                 <b>
                   {x.code} · {ar ? x.nameAr : x.name}
                 </b>
-                <span className="muted">{x.description}</span>
+                <span className="muted">{(ar && x.descriptionAr) || x.description}</span>
               </span>
               {draft.templateId === x.id ? (
                 <Icon name="check" size={16} className="pj-tplck" />
