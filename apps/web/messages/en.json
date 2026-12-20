@@ -5759,6 +5759,35 @@
       "saveFailed": "The role defaults could not be saved.",
       "holder": "Person or team"
     },
-    "noAccess": "You do not have access to delivery procedures."
+    "noAccess": "You do not have access to delivery procedures.",
+    "wizard": {
+      "stepTitle": "Delivery procedure",
+      "use": "Use delivery procedure",
+      "useHint": "IT projects follow a delivery procedure: phases, stages, gates and calculated progress.",
+      "brief": "Brief",
+      "briefHint": "The idea or statement of work in a few sentences.",
+      "template": "Procedure template",
+      "reason": "Why this template",
+      "reasonHint": "Logged with the project.",
+      "roles": "Role holders",
+      "rolesHint": "Prefilled from the organization's role defaults. Each stage is assigned to its role's person.",
+      "tailoring": "Tailoring",
+      "tailoringHint": "Allowed changes to the template. Each needs a reason; merged weight moves to S7 Build.",
+      "merge": {
+        "S4": "Small site: merge S4 Architecture into S3 High-level design",
+        "S10": "Internal project: S10 Customer POC becomes an internal demo"
+      },
+      "mergeReason": "Reason",
+      "hybrid": "Hybrid: add tracks from",
+      "hybridHint": "Adds the build tracks and checks of a second template.",
+      "hybridNone": "None",
+      "versionLock": "The project keeps version {version} of this template.",
+      "reviewLine": "{merges} tailoring changes · hybrid: {hybrid}",
+      "errors": {
+        "template": "Choose a procedure template.",
+        "reason": "Say why you chose this template (at least 3 characters).",
+        "mergeReason": "Give a reason for this change (at least 3 characters)."
+      }
+    }
   }
 }

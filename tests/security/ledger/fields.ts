@@ -30,6 +30,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   scopeId: 'departments',
   departmentId: 'departments',
   teamId: 'teams',
+  recommendationId: 'template_recommendations',
   workspaceId: 'workspaces',
   // work
   projectId: 'projects',
