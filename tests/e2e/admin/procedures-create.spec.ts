@@ -1,0 +1,64 @@
+import { expect } from '@playwright/test';
+import { test } from '../fixtures';
+import { DESKTOP, psql, q, signInContext } from '../journey-helpers';
+import { ready } from '../shell/helpers';
+import { pickDate } from '../ui-controls';
+
+/**
+ * Delivery procedures (v1.2, task 4) against the real stack: the owner creates a project through the wizard with the
+ * T2 procedure, merges S4 into S3 with a reason, and lands on the new project. The stages are checked in the database.
+ */
+const OWNER = 'ownerA@orga.test';
+
+test('create a T2 project with the wizard and merge S4 into S3', async ({ browser }) => {
+  const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+  const page = await context.newPage();
+  const code = `W${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, 'X')}`;
+  await page.goto('/projects/new');
+  await ready(page);
+
+  await page.getByTestId('use-procedure').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await page.getByLabel(/Project name/).fill('Partner portal');
+  await page.getByLabel(/Project code/).fill(code);
+  await pickDate(page.getByLabel(/Start date/), '2027-01-04');
+  await pickDate(page.getByLabel(/Target date/), '2027-05-28');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByTestId('wizard-step-title')).toHaveText('Delivery procedure');
+  await page
+    .getByTestId('procedure-brief')
+    .fill('A partner portal with a dashboard and a small website.');
+  await page.locator('[data-testid="procedure-option"][data-code="T2"]').click();
+  await page.getByTestId('procedure-reason').fill('A web portal for partners');
+  await page.getByTestId('procedure-merge-S4').check();
+  await page.getByTestId('procedure-merge-S4-reason').fill('Small site, one service');
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByTestId('review-template')).toContainText('T2');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/overview$/);
+
+  const projectId = psql(`SELECT id FROM projects WHERE code = ${q(code)}`);
+  expect(psql(`SELECT procedure_primary_code FROM projects WHERE id = ${q(projectId)}`)).toBe('T2');
+  expect(
+    psql(
+      `SELECT status || ':' || weight FROM project_stages WHERE project_id = ${q(projectId)} AND code = 'S4'`,
+    ),
+  ).toBe('merged:0');
+  expect(
+    psql(`SELECT weight FROM project_stages WHERE project_id = ${q(projectId)} AND code = 'S7'`),
+  ).toBe('40');
+  expect(
+    psql(
+      `SELECT reason FROM tailoring_logs WHERE project_id = ${q(projectId)} AND action = 'merge'`,
+    ),
+  ).toBe('Small site, one service');
+  await context.close();
+});

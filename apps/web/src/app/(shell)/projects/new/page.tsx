@@ -5,6 +5,8 @@ import { ProjectWizard } from '../../../../components/projects/project-wizard';
 import '../../../../components/projects/projects.css';
 import { getOrgApi } from '../../../../lib/api/org.server';
 import { getProjectsApi } from '../../../../lib/api/projects.server';
+import { getProceduresApi } from '../../../../lib/api/procedures.server';
+import { isFeatureOn } from '../../../../lib/feature-flags';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
 import { load } from '../load';
@@ -31,7 +33,29 @@ export default async function NewProjectPage() {
       (await getOrgApi()).listMembers({ status: 'active', limit: 100 }),
       (await getOrgApi()).listDepartments({ limit: 100 }),
     ]);
-    return { templates, members: members.items, departments: departments.items };
+    // Delivery procedures: only for a real session with the feature on and the read permission.
+    const procedure =
+      !session.mock &&
+      isFeatureOn(session.featureFlags, 'procedures') &&
+      hasPermission(session.permissions, 'procedure.read')
+        ? await (async () => {
+            const api = await getProceduresApi();
+            const [procTemplates, roleDefaults, teams] = await Promise.all([
+              api.listTemplates(),
+              api.getRoleDefaults(),
+              (await getOrgApi())
+                .listTeams({ limit: 100 })
+                .then((p) => p.items)
+                .catch(() => []),
+            ]);
+            return {
+              templates: procTemplates,
+              roleDefaults,
+              teams: teams.map((x) => ({ id: x.id, label: x.name })),
+            };
+          })().catch(() => undefined)
+        : undefined;
+    return { templates, members: members.items, departments: departments.items, procedure };
   });
   if (result.kind === 'noAccess') {
     return (
@@ -57,6 +81,7 @@ export default async function NewProjectPage() {
         members={result.data.members}
         departments={result.data.departments.map((d) => ({ id: d.id, name: d.name }))}
         currentUserId={session.user.id}
+        {...(result.data.procedure ? { procedure: result.data.procedure } : {})}
       />
     </>
   );

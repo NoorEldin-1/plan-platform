@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { listQuery, uuid } from '../org/index.js';
+import { createProjectProcedure } from '../procedures/api.js';
 
 // ---------------------------------------------------------------------------
 // Lifecycle (task 2.1). Pure rules shared by the API and the dev-tools mock.
@@ -336,9 +337,21 @@ export const createProject = z
     phases: z.array(planPhase).max(30).optional(),
     milestones: z.array(planMilestone).max(60).optional(),
     deliverables: z.array(planDeliverable).max(100).optional(),
+    /** Delivery procedure (v1.2): the project follows a procedure template (phases come from the procedure). */
+    procedure: createProjectProcedure.optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (
+      v.procedure &&
+      (v.templateKey !== undefined || v.templateId !== undefined || v.phases?.length)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['procedure'],
+        message: 'a project with a delivery procedure takes its phases from the procedure',
+      });
+    }
     if (v.targetDate < v.startDate) {
       ctx.addIssue({
         code: 'custom',

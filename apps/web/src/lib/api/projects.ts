@@ -145,6 +145,22 @@ export interface CreateProjectBody {
   phases?: { name: string; nameAr?: string }[];
   milestones?: { name: string; nameAr?: string; dueDate: string; phaseIndex?: number }[];
   deliverables?: { name: string; nameAr?: string; required: boolean }[];
+  /** Delivery procedure (v1.2): the project follows a procedure template. */
+  procedure?: CreateProjectProcedureBody;
+}
+
+export interface CreateProjectProcedureBody {
+  templateId: string;
+  recommendationId?: string;
+  chosenReason: string;
+  roles: { role: string; membershipId?: string | null; teamId?: string | null }[];
+  tailoring: {
+    action:
+      | { kind: 'merge'; from: string; to: string }
+      | { kind: 'add_hybrid_track'; fromCode: string; tracks: string[] };
+    reason: string;
+  }[];
+  hybridCodes: string[];
 }
 
 /** Fields of an existing project that its editors may change; only the given ones change. */

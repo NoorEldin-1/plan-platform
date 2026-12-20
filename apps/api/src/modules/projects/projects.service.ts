@@ -18,6 +18,7 @@ import {
 import { projectTaskProgress } from '../tasks/tasks.progress.js';
 import { flushAfterCommit } from '../../database/after-commit.js';
 import { DB } from '../../database/database.module.js';
+import { ProjectCreateHooks } from './project-create.hooks.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
@@ -78,7 +79,10 @@ const SCAN_MAX_BATCHES = 20;
  */
 @Injectable()
 export class ProjectsService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly createHooks: ProjectCreateHooks,
+  ) {}
 
   /** Runs `fn` in the tenant transaction and turns the archive trigger's error into the API error. */
   async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -299,6 +303,10 @@ export class ProjectsService {
           });
         }
 
+        if (input.procedure) {
+          await this.createHooks.applyProcedure(tx, actor, created, input.procedure);
+        }
+
         await recordChange(tx, actor, {
           operation: 'project.create',
           resourceType: 'project',
@@ -314,6 +322,7 @@ export class ProjectsService {
               phases: plan.phases.length,
               milestones: plan.milestones.length,
               deliverables: plan.deliverables.length,
+              procedureTemplateId: input.procedure?.templateId ?? null,
             },
           },
           eventType: 'project.created',

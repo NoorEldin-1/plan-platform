@@ -3,7 +3,17 @@
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Button, Card, Field, Icon, Input, Textarea, useToast, type SelectOption } from '@plan/ui';
+import {
+  Button,
+  Card,
+  Field,
+  Icon,
+  Input,
+  Switch,
+  Textarea,
+  useToast,
+  type SelectOption,
+} from '@plan/ui';
 import { createProjectAction } from '../../app/(shell)/projects/actions';
 import type { Department, Member } from '../../lib/api/org';
 import type { CreateProjectBody, ProjectTemplate } from '../../lib/api/projects';
@@ -11,9 +21,19 @@ import { useFormat } from '../../lib/use-format';
 import { MEMBER_ROLES } from './labels';
 import { useProjectErrorMessage } from './use-project-actions';
 import { DatePicker, Select } from '../controls';
+import type { ProcedureTemplateSummary, RoleDefault } from '../../lib/api/procedures';
+import {
+  ProcedureStep,
+  initialProcedureDraft,
+  procedureBody,
+  procedureErrors,
+  type HolderOption,
+  type ProcedureDraft,
+} from './procedure-step';
 
 const STEPS = ['start', 'details', 'team', 'plan', 'review'] as const;
-type Step = (typeof STEPS)[number];
+const PROCEDURE_STEPS = ['start', 'details', 'team', 'procedure', 'review'] as const;
+type Step = (typeof STEPS)[number] | 'procedure';
 const CODE = /^[A-Z][A-Z0-9]{1,5}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -44,11 +64,24 @@ export function ProjectWizard({
   members,
   departments,
   currentUserId,
+  procedure,
+  ranking,
 }: {
   templates: ProjectTemplate[];
   members: Member[];
   departments: Pick<Department, 'id' | 'name'>[];
   currentUserId: string;
+  /** Delivery procedures available to this user (feature on, `procedure.read`); absent = the toggle is hidden. */
+  procedure?: {
+    templates: ProcedureTemplateSummary[];
+    roleDefaults: RoleDefault[];
+    teams: HolderOption[];
+  };
+  /** Renders the template ranking for the brief (Task 6); receives the draft and a setter. */
+  ranking?: (
+    draft: ProcedureDraft,
+    set: (patch: Partial<ProcedureDraft>) => void,
+  ) => React.ReactNode;
 }) {
   const t = useTranslations('projects.wizard');
   const te = useTranslations('projects.edit');
@@ -83,6 +116,18 @@ export function ProjectWizard({
     milestones: [],
     deliverables: [],
   });
+  const tp = useTranslations('procedures.wizard');
+  const [useProc, setUseProc] = useState(false);
+  const [pd, setPd] = useState<ProcedureDraft>(() =>
+    initialProcedureDraft(procedure?.roleDefaults ?? []),
+  );
+  const setP = (patch: Partial<ProcedureDraft>) => {
+    setPd((prev) => ({ ...prev, ...patch }));
+    setServerError(null);
+  };
+  const procErr = procedureErrors(pd);
+  const procValid = !procErr.template && !procErr.reason && !procErr.merge;
+  const steps: readonly Step[] = useProc ? PROCEDURE_STEPS : STEPS;
   const set = (patch: Partial<Draft>) => {
     setD((prev) => ({ ...prev, ...patch }));
     setServerError(null);
@@ -110,19 +155,26 @@ export function ProjectWizard({
   };
   const detailsValid =
     !errors.name && !errors.code && !errors.owner && !errors.start && !errors.target;
-  const stepIndex = STEPS.indexOf(step);
-  const canLeave = step === 'details' ? detailsValid : step === 'plan' ? !errors.milestones : true;
+  const stepIndex = steps.indexOf(step);
+  const canLeave =
+    step === 'details'
+      ? detailsValid
+      : step === 'plan'
+        ? !errors.milestones
+        : step === 'procedure'
+          ? procValid
+          : true;
   const goto = (s: Step) => {
     setTouched(false);
     setStep(s);
-    setReached((r) => Math.max(r, STEPS.indexOf(s)));
+    setReached((r) => Math.max(r, steps.indexOf(s)));
   };
   const next = () => {
     if (!canLeave) {
       setTouched(true);
       return;
     }
-    goto(STEPS[stepIndex + 1]!);
+    goto(steps[stepIndex + 1]!);
   };
 
   async function create() {
@@ -140,15 +192,17 @@ export function ProjectWizard({
       ...(d.objective.trim() ? { objective: d.objective.trim() } : {}),
       ...(d.clientReference.trim() ? { clientReference: d.clientReference.trim() } : {}),
       ...(d.members.length ? { members: d.members } : {}),
-      ...(tpl
-        ? tpl.key
-          ? { templateKey: tpl.key }
-          : { templateId: tpl.id! }
-        : {
-            ...(d.phases.length ? { phases: d.phases.map((name) => ({ name })) } : {}),
-            ...(d.milestones.length ? { milestones: d.milestones } : {}),
-            ...(d.deliverables.length ? { deliverables: d.deliverables } : {}),
-          }),
+      ...(useProc
+        ? { procedure: procedureBody(pd) }
+        : tpl
+          ? tpl.key
+            ? { templateKey: tpl.key }
+            : { templateId: tpl.id! }
+          : {
+              ...(d.phases.length ? { phases: d.phases.map((name) => ({ name })) } : {}),
+              ...(d.milestones.length ? { milestones: d.milestones } : {}),
+              ...(d.deliverables.length ? { deliverables: d.deliverables } : {}),
+            }),
     };
     const res = await createProjectAction(body);
     setBusy(false);
@@ -178,7 +232,7 @@ export function ProjectWizard({
   return (
     <div className="pj-wiz">
       <ol className="pj-steps" aria-label={t('stepsLabel')}>
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s} className={i < stepIndex ? 'is-done' : i === stepIndex ? 'is-cur' : ''}>
             <button
               type="button"
@@ -189,7 +243,9 @@ export function ProjectWizard({
               <span className="pj-stepdot">
                 {i < stepIndex ? <Icon name="check" size={14} /> : f.num(i + 1)}
               </span>
-              <span className="pj-steplbl">{t(`steps.${s}`)}</span>
+              <span className="pj-steplbl">
+                {s === 'procedure' ? tp('stepTitle') : t(`steps.${s}`)}
+              </span>
             </button>
           </li>
         ))}
@@ -201,10 +257,27 @@ export function ProjectWizard({
           {step === 'details' && t('details.title')}
           {step === 'team' && t('team.title')}
           {step === 'plan' && t('plan.title')}
+          {step === 'procedure' && tp('stepTitle')}
           {step === 'review' && t('review.title')}
         </h2>
 
-        {step === 'start' ? (
+        {step === 'start' && procedure ? (
+          <div className="mb">
+            <Switch
+              label={tp('use')}
+              checked={useProc}
+              onChange={(e) => {
+                setUseProc(e.target.checked);
+                if (e.target.checked) set({ templateKey: '' });
+                setReached(0);
+              }}
+              data-testid="use-procedure"
+            />
+            <p className="muted">{tp('useHint')}</p>
+          </div>
+        ) : null}
+
+        {step === 'start' && !useProc ? (
           <div className="grid g2 pj-tpls" role="radiogroup" aria-label={t('start.templates')}>
             {[
               { key: '', name: t('start.blank'), text: t('start.blankText') },
@@ -390,6 +463,18 @@ export function ProjectWizard({
           </>
         ) : null}
 
+        {step === 'procedure' && procedure ? (
+          <ProcedureStep
+            draft={pd}
+            onChange={setP}
+            templates={procedure.templates}
+            members={members.map((m) => ({ id: m.id, label: m.displayName }))}
+            teams={procedure.teams}
+            touched={touched}
+            ranking={ranking ? ranking(pd, setP) : undefined}
+          />
+        ) : null}
+
         {step === 'plan' ? (
           tpl ? (
             <>
@@ -557,16 +642,32 @@ export function ProjectWizard({
                 })}
               </dd>
               <dt>{t('review.template')}</dt>
-              <dd>{tpl ? label(tpl.name, tpl.nameAr) : t('review.blank')}</dd>
+              <dd data-testid="review-template">
+                {useProc
+                  ? (() => {
+                      const x = procedure?.templates.find((y) => y.id === pd.templateId);
+                      return x ? `${tp('stepTitle')}: ${x.code} · ${ar ? x.nameAr : x.name}` : '';
+                    })()
+                  : tpl
+                    ? label(tpl.name, tpl.nameAr)
+                    : t('review.blank')}
+              </dd>
               <dt>{t('steps.team')}</dt>
               <dd>{t('review.teamLine', { count: d.members.length + 1 })}</dd>
-              <dt>{t('steps.plan')}</dt>
+              <dt>{useProc ? tp('stepTitle') : t('steps.plan')}</dt>
               <dd>
-                {t('review.planLine', {
-                  phases: tpl ? tpl.definition.phases.length : d.phases.length,
-                  milestones: tpl ? tpl.definition.milestones.length : d.milestones.length,
-                  deliverables: tpl ? tpl.definition.deliverables.length : d.deliverables.length,
-                })}
+                {useProc
+                  ? tp('reviewLine', {
+                      merges: procedureBody(pd).tailoring.length,
+                      hybrid: pd.hybridCode || '—',
+                    })
+                  : t('review.planLine', {
+                      phases: tpl ? tpl.definition.phases.length : d.phases.length,
+                      milestones: tpl ? tpl.definition.milestones.length : d.milestones.length,
+                      deliverables: tpl
+                        ? tpl.definition.deliverables.length
+                        : d.deliverables.length,
+                    })}
               </dd>
             </dl>
             {serverError && !serverError.field ? (
@@ -579,11 +680,11 @@ export function ProjectWizard({
       </Card>
 
       <div className="pj-wizfoot">
-        <Button disabled={stepIndex === 0 || busy} onClick={() => goto(STEPS[stepIndex - 1]!)}>
+        <Button disabled={stepIndex === 0 || busy} onClick={() => goto(steps[stepIndex - 1]!)}>
           {t('back')}
         </Button>
         <span className="muted">
-          {t('stepOf', { current: f.num(stepIndex + 1), total: f.num(STEPS.length) })}
+          {t('stepOf', { current: f.num(stepIndex + 1), total: f.num(steps.length) })}
         </span>
         {step === 'review' ? (
           <Button variant="dark" loading={busy} onClick={() => void create()}>

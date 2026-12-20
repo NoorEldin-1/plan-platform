@@ -791,6 +791,34 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        kind: 'steps',
+        title: { en: 'Create a project with a delivery procedure', ar: 'اعمل مشروع بإجراء تسليم' },
+        link: '/projects/new',
+        roles: ['owner', 'department_manager'],
+        items: [
+          {
+            en: 'Open Projects → New project and turn on “Use delivery procedure”.',
+            ar: 'افتح المشاريع ← مشروع جديد وشغل “استخدم إجراء التسليم”.',
+          },
+          {
+            en: 'Fill in the details and the team as usual. The “Delivery procedure” step comes instead of the plan.',
+            ar: 'املا التفاصيل والفريق زي العادي. خطوة “إجراء التسليم” بتيجي مكان الخطة.',
+          },
+          {
+            en: 'Write the brief, pick a template and say why in “Why this template”. The role holders are prefilled from the role defaults; change them if needed.',
+            ar: 'اكتب الموجز، واختار قالب، وقول السبب في “ليه القالب ده”. أصحاب الأدوار متعبيين من الأدوار الافتراضية، وتقدر تغيرهم.',
+          },
+          {
+            en: 'Tailoring: a small site can merge S4 into S3, an internal project can turn S10 into an internal demo. Each change needs a reason, and the merged weight moves to S7 Build.',
+            ar: 'التخصيص: الموقع الصغير يقدر يدمج S4 في S3، والمشروع الداخلي يقدر يخلي S10 عرض داخلي. كل تغيير محتاج سبب، والوزن المدموج بيروح لـS7 البناء.',
+          },
+          {
+            en: '“Create project”: phase 1 (S1, S2) opens, everything else waits behind the gates. The project keeps this template version even if the template changes later.',
+            ar: '“إنشاء المشروع”: المرحلة الأولى (S1 وS2) بتفتح، والباقي بيستنى ورا البوابات. المشروع بيفضل على إصدار القالب ده حتى لو القالب اتغير بعدين.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {
