@@ -312,7 +312,16 @@ export class ProfileService {
         throw forbidden('Only project members can reveal secrets');
       await this.envRow(tx, org, projectId, envId);
       const cred = await this.credRow(tx, org, envId, credId);
-      const secret = this.secrets.open(cred.secretCiphertext, credentialAad(org, cred.id));
+      const aad = credentialAad(org, cred.id);
+      const secret = this.secrets.open(cred.secretCiphertext, aad);
+      // Key rotation: a secret sealed with an older key is sealed again with the active key when it is read.
+      const resealed = this.secrets.resealIfStale(cred.secretCiphertext, aad);
+      if (resealed) {
+        await tx.environmentCredential.updateMany({
+          where: { organizationId: org, id: cred.id },
+          data: { secretCiphertext: resealed, secretKeyVersion: this.secrets.activeKeyId },
+        });
+      }
       await recordChange(tx, actor, {
         operation: 'procedure.credential.revealed',
         resourceType: 'project',

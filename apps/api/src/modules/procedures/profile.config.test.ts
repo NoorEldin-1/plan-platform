@@ -30,6 +30,9 @@ describe('PROFILE_SECRET_KEYS', () => {
     expect(rotated.activeKeyId).toBe('new');
     expect(rotated.open(blob, credentialAad('org', 'cred'))).toBe('s3cret!');
     expect(() => rotated.open(blob, credentialAad('org', 'other'))).toThrow();
+    const resealed = rotated.resealIfStale(blob, credentialAad('org', 'cred'));
+    expect(resealed).toMatch(/^v1\.new\./);
+    expect(rotated.resealIfStale(resealed!, credentialAad('org', 'cred'))).toBeNull();
   });
 
   it('outside production a development key is used', () => {
