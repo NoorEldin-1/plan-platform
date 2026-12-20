@@ -66,7 +66,7 @@ test.describe.serial('procedure tailoring', () => {
     await expect(drawer).toBeVisible();
     await expect(page.getByTestId('tailoring-submit')).toBeDisabled();
     const box = drawer.getByTestId('tailor-S10');
-    await drawer.locator('label.x-check', { has: box }).click();
+    await drawer.locator('label.x-check', { has: page.getByTestId('tailor-S10') }).click();
     await expect(box).toBeChecked();
     await drawer
       .getByTestId('tailoring-reason')
