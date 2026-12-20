@@ -21,7 +21,9 @@ test('create a T2 project with the wizard and merge S4 into S3', async ({ browse
   await page.goto('/projects/new');
   await ready(page);
 
-  await page.getByTestId('use-procedure').check();
+  // The switch input is visually hidden behind its styled label: click the label, then check the state.
+  await page.locator('label.x-switch', { has: page.getByTestId('use-procedure') }).click();
+  await expect(page.getByTestId('use-procedure')).toBeChecked();
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await page.getByLabel(/Project name/).fill('Partner portal');
@@ -37,7 +39,8 @@ test('create a T2 project with the wizard and merge S4 into S3', async ({ browse
     .fill('A partner portal with a dashboard and a small website.');
   await page.locator('[data-testid="procedure-option"][data-code="T2"]').click();
   await page.getByTestId('procedure-reason').fill('A web portal for partners');
-  await page.getByTestId('procedure-merge-S4').check();
+  await page.locator('label.x-switch', { has: page.getByTestId('procedure-merge-S4') }).click();
+  await expect(page.getByTestId('procedure-merge-S4')).toBeChecked();
   await page.getByTestId('procedure-merge-S4-reason').fill('Small site, one service');
   await page.getByRole('button', { name: 'Continue' }).click();
 
