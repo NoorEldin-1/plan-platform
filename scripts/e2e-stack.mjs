@@ -116,6 +116,8 @@ const appEnv = {
   // Task 3.7b: social publishing against the compose `mock-social` test double (TEST MODE). A fixed throw-away key
   // (never a real secret) seals the mock accounts' tokens; the worker scans for due jobs twice a second.
   SOCIAL_TOKEN_ENCRYPTION_KEYS: 't1:ZTJlLXNvY2lhbC10b2tlbi1rZXktMDEyMzQ1Njc4OSE=',
+  // v1.2 project profile: a fixed throw-away key (never a real secret) seals the test-account secrets.
+  PROFILE_SECRET_KEYS: 'p1:ZTJlLXByb2ZpbGUtc2VjcmV0LWtleS0wMTIzNDU2Nzg=',
   SOCIAL_MOCK_PROVIDER_URL: `http://localhost:${port('MOCK_SOCIAL_PORT', 4900)}`,
   SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '3000',
   PUBLISHING_INTERVAL_MS: '500',

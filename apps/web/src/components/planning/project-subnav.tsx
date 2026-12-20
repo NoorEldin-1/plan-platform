@@ -8,6 +8,7 @@ import { getSession } from '../../lib/session';
 export type PlanningTab =
   | 'overview'
   | 'procedure'
+  | 'profile'
   | 'board'
   | 'list'
   | 'calendar'
@@ -46,12 +47,10 @@ export async function ProjectSubnav({
 }) {
   const [t, session] = await Promise.all([getTranslations('planning.nav'), getSession()]);
   const tabs: PlanningTab[] = ['overview'];
-  if (
-    hasPermission(session.permissions, 'procedure.read') &&
-    !session.mock &&
-    (await followsProcedure(projectId))
-  ) {
-    tabs.push('procedure');
+  if (hasPermission(session.permissions, 'procedure.read') && !session.mock) {
+    if (await followsProcedure(projectId)) tabs.push('procedure');
+    // Environments and test accounts belong to every project; the sections fill in from procedure stages.
+    tabs.push('profile');
   }
   tabs.push('board', 'list', 'calendar', 'timeline', 'sprints', 'backlog', 'risks');
   if (showBudget) tabs.push('budget');

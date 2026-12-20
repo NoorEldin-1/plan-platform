@@ -8,6 +8,9 @@ import { procedureGateHook } from './gates.hook.js';
 import { ProcedureInstantiator } from './instantiate.service.js';
 import { ProcedureRolesController, ProcedureTemplatesController } from './procedures.controller.js';
 import { ProjectProcedureController } from './project-procedure.controller.js';
+import { PROFILE_SECRETS, loadProfileSecrets } from './profile.config.js';
+import { ProfileController } from './profile.controller.js';
+import { ProfileService } from './profile.service.js';
 import { ProgressService } from './progress.service.js';
 import { RecommendService } from './recommend.service.js';
 import { RolesService } from './roles.service.js';
@@ -18,7 +21,12 @@ import { TemplatesService } from './templates.service.js';
 /** Delivery procedure (v1.2): templates, project stages and gates, progress, the project profile. */
 @Module({
   imports: [ProjectsModule, ApprovalsModule, AiGatewayModule, ChangeRequestsModule],
-  controllers: [ProcedureTemplatesController, ProcedureRolesController, ProjectProcedureController],
+  controllers: [
+    ProcedureTemplatesController,
+    ProcedureRolesController,
+    ProjectProcedureController,
+    ProfileController,
+  ],
   providers: [
     TemplatesService,
     RolesService,
@@ -27,6 +35,9 @@ import { TemplatesService } from './templates.service.js';
     ProgressService,
     RecommendService,
     TailoringService,
+    ProfileService,
+    // Read at boot: production without PROFILE_SECRET_KEYS (or with a malformed keyring) refuses to start.
+    { provide: PROFILE_SECRETS, useFactory: () => loadProfileSecrets() },
   ],
   exports: [TemplatesService, RolesService, ProgressService],
 })

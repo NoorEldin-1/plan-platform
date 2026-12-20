@@ -1934,7 +1934,8 @@
       "budget": "Budget",
       "files": "Files",
       "settings": "Settings",
-      "procedure": "Procedure"
+      "procedure": "Procedure",
+      "profile": "Profile"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -5881,6 +5882,52 @@
         "merge_S4__S3": "Merge S4 into S3",
         "merge_S10__internal_demo": "S10 as an internal demo"
       }
+    },
+    "profile": {
+      "title": "Profile",
+      "environments": "Environments and test accounts",
+      "warning": "Test accounts only — never production admin credentials.",
+      "noEnvironments": "No environments yet.",
+      "marketingOnly": "You see the marketing material of this project.",
+      "section": {
+        "structure": "Structure",
+        "logic": "Logic",
+        "environments": "Environment links",
+        "marketing": "Marketing"
+      },
+      "kind": {
+        "staging": "Staging",
+        "production": "Production",
+        "demo": "Demo",
+        "docs": "Docs",
+        "other": "Other"
+      },
+      "loginRequired": "Login required",
+      "deleteEnvironment": "Delete environment",
+      "reveal": "Reveal",
+      "hide": "Hide",
+      "copy": "Copy",
+      "copied": "Copied to the clipboard",
+      "copyFailed": "Could not copy",
+      "delete": "Delete",
+      "failed": "Something went wrong. Try again.",
+      "addEnvironment": "Add environment",
+      "kindLabel": "Kind",
+      "label": "Name",
+      "url": "Address",
+      "httpsOnly": "https:// addresses only",
+      "notes": "Notes",
+      "save": "Save",
+      "cancel": "Cancel",
+      "addAccount": "Add test account",
+      "accountLabel": "Account name",
+      "username": "Username",
+      "secret": "Password or secret",
+      "sectionEmpty": "Nothing linked yet: it fills in as the stages' outputs are linked.",
+      "open": "Open",
+      "preview": "Preview",
+      "download": "Download",
+      "fileUnavailable": "This file is not available."
     }
   }
 }
