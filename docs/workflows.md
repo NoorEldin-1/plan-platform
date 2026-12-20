@@ -8,6 +8,13 @@ Draft -> Active -> On Hold <-> Active -> Delivered -> Archived. Delivery require
 ## Task states
 Backlog -> To Do -> In Progress -> Submitted -> In Review -> (Pending Approval) -> Completed. Review or approval may return Changes Requested; the assignee resubmits a fresh revision. Any active task may become Blocked (reason + previous state recorded) or Cancelled. Every transition saves status history; writes use optimistic concurrency (`expectedVersion`, 409 on stale).
 
+## Delivery procedure (v1.2)
+A project created with a procedure is laid out from the locked template version: phase-1 stages `open`, everything else `locked`. Stage states: locked -> open -> in progress -> done (or `merged` by tailoring); management may reopen a done stage with a reason (later unstarted stages lock again, later gates must be passed again). "Mark done" needs every exit criterion ticked and every required output linked; the owner of the stage (assignee or role holder) or someone with `project.update` may complete it. Locks: G1 holds S3-S7, G2 holds S7, S10 needs S8 done.
+
+Gates: locked -> pending -> approved | rejected. When every non-merged stage of the phase before a gate is done, one approval request is submitted (resource `procedure_gate`, approver = the gate's role holder, else the organization owners; public submission of this resource is refused). Approved: the next stages open. Rejected: the last finished stage of the phase goes back to in progress with the reason.
+
+Progress = weights of done stages + S7 weight x closed / all build tasks (leaf tasks with stage S7), capped at the cumulative weight before the first unapproved gate. Tailoring after creation is a change request of kind `procedure_tailoring`; validated at request time (required stage, allowed merge, stage done -> 422) and applied in the approval decision's transaction.
+
 ## Approval engine
 Versioned templates with sequential and parallel steps (all / any / quorum), conditional steps by threshold, assignee resolution (person, scoped role, reporting line, exception owner), delegation, escalation. Request states: Pending, Approved, Rejected, Changes Requested, Cancelled, Superseded. One decision per approver per step; decision + resource transition + outbox event commit together.
 

@@ -68,7 +68,7 @@ Migration 20261214000600 gives `support_access.manage` to the system owner role 
 
 - Request logs hold method, route template, status and duration only, never the URL, query, headers or body.
 - 5xx bodies are always `Internal server error`; details go to the server log with the correlation id.
-- Provider tokens and automation secrets are stored sealed (AES-256-GCM, bound to their row); errors and audit rows hold ids and outcomes, never plaintext.
+- Provider tokens, automation secrets and project test-account secrets are stored sealed (AES-256-GCM, bound to their row; test accounts with aad `env-cred:<org>:<credential>`); errors and audit rows hold ids and outcomes, never plaintext. Test-account secrets are never listed; a reveal needs `project_secret.reveal` plus project membership and is audited (`procedure.credential.revealed`) without the secret.
 - Checked by `apps/api/src/common/security/secrets.unit.test.ts` (no log call in API or worker references a credential-bearing value; 5xx bodies do not echo messages), and by gitleaks in CI.
 
 ## Token encryption key rotation
@@ -76,7 +76,7 @@ Migration 20261214000600 gives `support_access.manage` to the system owner role 
 Keyrings: `SOCIAL_TOKEN_ENCRYPTION_KEYS` (provider tokens), `AUTOMATION_SECRET_KEYS` (automation secrets) and `PROFILE_SECRET_KEYS` (project profile test accounts; the API refuses to start in production without it), format `id:base64key,id:base64key`; the first key seals, every key opens.
 
 1. Generate a key (`openssl rand -base64 32`) and put it FIRST: `new:<key>,old:<key>`. Deploy API and worker.
-2. New writes use the new key; old blobs still open. Provider tokens are re-sealed on their next refresh; any remaining blob can be re-sealed with `resealIfStale` from `@plan/social-connectors` (a no-op for blobs already on the active key).
+2. New writes use the new key; old blobs still open. Provider tokens are re-sealed on their next refresh, project test-account secrets on their next reveal; any remaining blob can be re-sealed with `resealIfStale` from `@plan/social-connectors` (a no-op for blobs already on the active key).
 3. When no stored blob references the old key id (the key id is the blob prefix), remove the old key and deploy. A missed blob fails loudly (`key … is not configured`), never silently. See Known limitations for the missing batch sweep.
 
 Tested in `packages/social-connectors/src/rotation.test.ts`.
