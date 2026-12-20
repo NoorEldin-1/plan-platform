@@ -3,6 +3,8 @@
  * that a request needs to get past validation to the tenant lookup. Merged over the synthesized body; `undefined`
  * drops a synthesized field. Keep these minimal: the point is to reach the lookup, not to exercise the feature.
  */
+import { BUILTIN_PROCEDURES } from '@plan/validation';
+
 type IdFor = (table: string) => string;
 
 const DOC = {
@@ -41,5 +43,6 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   }),
   'POST /projects/{projectId}/budget/lines': () => ({ name: 'Security probe', planned: '100.00' }),
   'POST /tasks/{id}/submit': () => ({ deliverableVersionIds: [], fileIds: [] }),
+  'PUT /procedure-templates/{id}/draft': () => ({ definition: BUILTIN_PROCEDURES.T1.definition }),
   'PUT /projects/{projectId}/client-access/shares': () => ({ audience: 'named' }),
 };
