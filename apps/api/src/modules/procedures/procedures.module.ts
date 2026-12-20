@@ -4,7 +4,7 @@ import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
 import { ChangeRequestsModule } from '../change-requests/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { GATE_RESOURCE } from './engine.js';
-import { procedureGateHook } from './gates.hook.js';
+import { describeProcedureGates, procedureGateHook } from './gates.hook.js';
 import { ProcedureInstantiator } from './instantiate.service.js';
 import { ProcedureRolesController, ProcedureTemplatesController } from './procedures.controller.js';
 import { ProjectProcedureController } from './project-procedure.controller.js';
@@ -46,6 +46,7 @@ export class ProceduresModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.hooks.register(procedureGateHook);
+    this.hooks.registerDescriber(GATE_RESOURCE, describeProcedureGates);
     // Only the stage engine opens gate requests (it names the approvers): the public approvals API refuses them.
     this.hooks.reserveForOwner(GATE_RESOURCE);
   }

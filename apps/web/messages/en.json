@@ -1099,7 +1099,8 @@
       "change_request": "Change request",
       "deliverable": "Deliverable",
       "milestone": "Milestone",
-      "project": "Project"
+      "project": "Project",
+      "procedure_gate": "Procedure gate"
     },
     "content": {
       "pageTitle": "Content approval",
@@ -1221,7 +1222,8 @@
       "from": "From {name}",
       "viaDelegation": "On behalf of a delegator",
       "overdue": "Overdue since",
-      "due": "Due"
+      "due": "Due",
+      "openResource": "Open in project"
     },
     "mine": {
       "title": "My requests",
@@ -5861,6 +5863,15 @@
       "merge": {
         "S4": "Merge S4 (design system) into S3 — a small site",
         "S10": "Merge S10 (launch) into an internal demo — an internal project"
+      },
+      "notOwner": "Only the stage owner ({role}) or a project manager can work on this stage.",
+      "errors": {
+        "STAGE_NOT_OWNER": "Only the stage owner ({role}) or a project manager can work on this stage.",
+        "STAGE_LOCKED": "Locked until {code} is done or approved.",
+        "STAGE_NOT_READY": "Tick every criterion and link every required output first.",
+        "STAGE_DONE": "This stage is already done.",
+        "INVALID_STATE": "This cannot be done in the stage's current state. Refresh the page and try again.",
+        "FORBIDDEN": "You do not have permission to do this."
       }
     },
     "ranking": {

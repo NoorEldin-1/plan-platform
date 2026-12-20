@@ -137,6 +137,16 @@ export interface RequestSummary {
   supersedesRequestId: string | null;
   createdAt: string;
   closedAt: string | null;
+  /** What the request is about, named by the resource's module (procedure gates: project and gate). */
+  subject?: ApprovalSubject | null;
+}
+/** A request's resource in both UI languages, with the page that shows it. */
+export interface ApprovalSubject {
+  title: string;
+  titleAr: string;
+  detail: string;
+  detailAr: string;
+  link: string;
 }
 export interface ApprovalRequest extends RequestSummary {
   version: number;
@@ -168,6 +178,7 @@ export interface InboxItem {
     | 'templateKey'
     | 'submitter'
     | 'createdAt'
+    | 'subject'
   >;
   step: {
     id: string;

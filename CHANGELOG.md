@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-20
+
+Fixes found while recording the delivery procedure demo.
+
+### Fixed
+- Approvals inbox, "My requests", request detail and the approval notification name procedure gate requests by project and gate in the UI language (for example "HRSD Portal · G1 Management approval") instead of the raw `procedure_gate` type and id, with "Open in project" linking to the Procedure tab. Approval requests carry an optional `subject`.
+- A member who may not work on a stage (another role owns it) now sees "Start" and "Mark done" disabled with the reason in the drawer; the API refuses with `STAGE_NOT_OWNER` (403) and the toast explains it in Arabic or English instead of "Access denied". Stages carry `canAct`.
+- Stage command errors (locked, not ready, already done, invalid state) are shown in the UI language.
+
+### Verified
+- A stage is marked done only by the explicit "Mark done" command: an integration test covers that ticking every criterion and linking every required output leaves it in progress.
+
 ## [1.2.0] - 2026-12-20
 
 Delivery procedure and project profile.

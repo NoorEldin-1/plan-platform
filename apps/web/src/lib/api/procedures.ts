@@ -57,6 +57,8 @@ export interface ProcedureStage {
   completedAt: string | null;
   missing: string[];
   blockedBy: string | null;
+  /** The caller may work on this stage (owner role holder, assignee or project manager). */
+  canAct: boolean;
   criteria: { key: string; text: string; textAr: string; checked: boolean }[];
   outputs: {
     key: string;

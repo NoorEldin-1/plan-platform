@@ -320,6 +320,43 @@ describe('InboxView', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
+  it('names procedure gates by project and gate in the UI language, with a link to the Procedure tab', () => {
+    const gate = inboxItem({
+      request: {
+        ...inboxItem().request,
+        resourceType: 'procedure_gate',
+        templateKey: 'procedure_gate',
+        subject: {
+          title: 'HRSD Portal',
+          titleAr: 'بوابة HRSD',
+          detail: 'G1 Management approval',
+          detailAr: 'G1 اعتماد الإدارة',
+          link: '/projects/p-1/procedure',
+        },
+      },
+      step: { ...inboxItem().step, name: 'G1 Management approval' },
+    });
+    const { unmount } = wrap(
+      <InboxView items={[gate]} nextCursor={null} filters={filters} resourceTypes={[]} />,
+      'ar',
+    );
+    const row = screen.getByTestId('inbox-item');
+    expect(within(row).getByTestId('inbox-open')).toHaveTextContent(
+      'بوابة HRSD · G1 اعتماد الإدارة',
+    );
+    expect(row).not.toHaveTextContent('procedure_gate');
+    expect(row).not.toHaveTextContent('Management approval');
+    expect(within(row).getByTestId('inbox-subject-link')).toHaveAttribute(
+      'href',
+      '/projects/p-1/procedure',
+    );
+    unmount();
+    wrap(<InboxView items={[gate]} nextCursor={null} filters={filters} resourceTypes={[]} />);
+    expect(screen.getByTestId('inbox-open')).toHaveTextContent(
+      'HRSD Portal · G1 Management approval',
+    );
+  });
+
   it('decides on behalf of the delegator for delegated items', async () => {
     vi.mocked(decideAction).mockResolvedValue({ ok: true, data: request() });
     wrap(

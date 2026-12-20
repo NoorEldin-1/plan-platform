@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Avatar, Badge, Button, Card, EmptyState, Icon } from '@plan/ui';
 import type { InboxItem } from '../../lib/api/approvals';
@@ -12,7 +12,7 @@ import { DecideDialog } from './decide-dialog';
 import type { DecisionKind } from '../../lib/api/approvals';
 import { shortId } from './labels';
 import { Select } from '../controls';
-import { useResourceTypeLabel } from './resource-type';
+import { localizeSubject, useRequestLabel, useResourceTypeLabel } from './resource-type';
 
 export interface InboxFilters {
   overdue: boolean;
@@ -50,6 +50,8 @@ export function InboxView({
   };
   const content = new Map(contentSummaries.map((c) => [c.requestId, c]));
   const typeLabel = useResourceTypeLabel();
+  const requestLabel = useRequestLabel();
+  const locale = useLocale();
   const filtered = filters.overdue || Boolean(filters.resourceType);
 
   return (
@@ -92,6 +94,9 @@ export function InboxView({
             const submitter =
               item.request.submitter.displayName ?? shortId(item.request.submitter.membershipId);
             const summary = content.get(item.request.id);
+            const subject = item.request.subject
+              ? localizeSubject(item.request.subject, locale)
+              : null;
             return (
               <li
                 key={`${item.request.id}:${item.step.id}:${item.approverMembershipId}`}
@@ -114,10 +119,7 @@ export function InboxView({
                       {summary ? (
                         <span dir="auto">{summary.title}</span>
                       ) : (
-                        <span>
-                          {typeLabel(item.request.resourceType)} ·{' '}
-                          {shortId(item.request.resourceId)}
-                        </span>
+                        <span dir="auto">{requestLabel(item.request)}</span>
                       )}
                     </Link>
                     <div className="ap-row-meta muted">
@@ -125,7 +127,18 @@ export function InboxView({
                       <Badge tone="gray">
                         {t('revisionShort', { n: item.request.resourceRevision })}
                       </Badge>
-                      <span className="ap-stage">{item.step.name}</span>
+                      <span className="ap-stage" dir="auto">
+                        {subject ? subject.detail : item.step.name}
+                      </span>
+                      {subject ? (
+                        <Link
+                          className="ap-link"
+                          href={subject.link}
+                          data-testid="inbox-subject-link"
+                        >
+                          {t('inbox.openResource')}
+                        </Link>
+                      ) : null}
                       {summary ? (
                         <>
                           <Badge tone="blue" data-testid="inbox-content-kind">
@@ -188,8 +201,7 @@ export function InboxView({
         <DecideDialog
           title={t('decide.title', {
             name:
-              content.get(deciding.item.request.id)?.title ??
-              `${typeLabel(deciding.item.request.resourceType)} · ${shortId(deciding.item.request.resourceId)}`,
+              content.get(deciding.item.request.id)?.title ?? requestLabel(deciding.item.request),
           })}
           initial={deciding.kind}
           target={{
