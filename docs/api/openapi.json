@@ -14780,6 +14780,56 @@
         }
       }
     },
+    "/procedure-templates/recommend": {
+      "post": {
+        "operationId": "post_procedure_templates_recommend",
+        "summary": "recommend",
+        "tags": [
+          "procedure-templates"
+        ],
+        "x-source": "apps/api/src/modules/procedures/procedures.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.create"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "x-zod-schema": "recommendInput"
+            }
+          }
+        }
+      }
+    },
     "/procedure-templates": {
       "get": {
         "operationId": "get_procedure_templates",

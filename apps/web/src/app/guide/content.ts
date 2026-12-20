@@ -805,8 +805,12 @@ export const SECTIONS: Section[] = [
             ar: 'املا التفاصيل والفريق زي العادي. خطوة “إجراء التسليم” بتيجي مكان الخطة.',
           },
           {
-            en: 'Write the brief, pick a template and say why in “Why this template”. The role holders are prefilled from the role defaults; change them if needed.',
-            ar: 'اكتب الموجز، واختار قالب، وقول السبب في “ليه القالب ده”. أصحاب الأدوار متعبيين من الأدوار الافتراضية، وتقدر تغيرهم.',
+            en: 'Write the brief and click “Suggest templates”: the three best templates are ranked with a fit score, the reasons and suggested tailoring (click a suggestion to turn it on). The ranking uses AI when it is on, keyword rules otherwise. When nothing scores 60 or more, “No strong fit” offers a hybrid of the top two.',
+            ar: 'اكتب الموجز ودوس “اقترح قوالب”: أحسن تلات قوالب بيترتبوا بدرجة ملاءمة، والأسباب، وتخصيص مقترح (دوس على الاقتراح عشان يتفعل). الترتيب بيستخدم الذكاء الاصطناعي لو شغال، وإلا الكلمات المفتاحية. لو مفيش قالب جاب 60 أو أكتر، بيظهر “لا يوجد تطابق قوي” وبيقترح دمج أول قالبين.',
+          },
+          {
+            en: 'Pick a template and say why in “Why this template”. The role holders are prefilled from the role defaults; change them if needed.',
+            ar: 'اختار قالب، وقول السبب في “ليه القالب ده”. أصحاب الأدوار متعبيين من الأدوار الافتراضية، وتقدر تغيرهم.',
           },
           {
             en: 'Tailoring: a small site can merge S4 into S3, an internal project can turn S10 into an internal demo. Each change needs a reason, and the merged weight moves to S7 Build.',

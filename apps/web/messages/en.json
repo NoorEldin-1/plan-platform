@@ -5848,6 +5848,26 @@
       },
       "card": "Delivery procedure",
       "openTab": "Open procedure"
+    },
+    "ranking": {
+      "title": "Suggested templates",
+      "suggest": "Suggest templates",
+      "working": "Ranking…",
+      "needBrief": "Write at least 20 characters of brief first.",
+      "sourceAi": "AI ranking",
+      "sourceRules": "Keyword ranking",
+      "failed": "The ranking could not be made. Pick a template yourself.",
+      "noFit": "No strong fit.",
+      "noFitHint": "None of the templates scores 60 or more; a hybrid of the top two may fit better.",
+      "useHybrid": "Use {a} with a {b} track",
+      "score": "Fit {score}/100",
+      "pick": "Use this",
+      "picked": "Selected",
+      "tailoring": "Suggested tailoring:",
+      "hint": {
+        "merge_S4__S3": "Merge S4 into S3",
+        "merge_S10__internal_demo": "S10 as an internal demo"
+      }
     }
   }
 }
