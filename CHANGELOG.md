@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.4] - 2026-12-20
+
+### Fixed
+- Procedure tailoring log names the S10 merge target in words ("Merged S10 into an internal demo" / "دمج S10 في عرض داخلي") instead of the raw key `internal_demo`.
+- Stage drawer: "Remove link" on a linked output is a proper small button with an icon, like the other action buttons.
+
 ## [1.2.3] - 2026-12-20
 
 ### Fixed

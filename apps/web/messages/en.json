@@ -5878,6 +5878,8 @@
         "S4": "Merge {from} into {to} — a small site",
         "S10": "Merge {from} into an internal demo — an internal project"
       },
+      "logInto": "{from} into {to}",
+      "logInternalDemo": "an internal demo",
       "notOwner": "Only the stage owner ({role}) or a project manager can work on this stage.",
       "errors": {
         "STAGE_NOT_OWNER": "Only the stage owner ({role}) or a project manager can work on this stage.",
