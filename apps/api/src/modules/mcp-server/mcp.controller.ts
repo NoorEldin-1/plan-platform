@@ -147,7 +147,7 @@ export class McpController {
   }
 
   private buildServer(user: AuthUser, organization: ActiveOrganization): McpServer {
-    const server = new McpServer({ name: 'plan', version: process.env.PLAN_VERSION ?? 'dev' });
+    const server = new McpServer({ name: 'plan', version: '1.0.0' });
     server.registerTool(
       'whoami',
       {
