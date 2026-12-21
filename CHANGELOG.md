@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.12] - 2026-12-21
+
+### Added
+- "Ask PLAN" in the top bar (shortcut Alt+J): a side sheet to chat with the Plan Assistant in English or Arabic. It knows the page you are on, shows which tools it used, and shows every change as a card you confirm or cancel; confirmed results link to the new task or project. Past conversations are under "History". Visible only when the organization turns on "Plan Assistant" and the person may use AI.
+- Guide: new "Plan Assistant" section (English and Arabic).
+
 ## [1.2.11] - 2026-12-21
 
 ### Added
