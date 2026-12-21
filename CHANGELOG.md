@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20] - 2026-12-21
+
+### Fixed
+- PLAN Assistant: a project status question («ما حالة مشروع …؟», "status of project …") always reads the project and its health first, from the named project or the page the person is on, instead of relying on the model's tool choice (VIDEO-6).
+
+### Added
+- `GET /api/v1/version` returns the running release tag, to confirm deploys.
+
 ## [1.2.19] - 2026-12-21
 
 ### Fixed

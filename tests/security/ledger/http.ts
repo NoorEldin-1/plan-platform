@@ -395,6 +395,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'GET /timesheets/period/{date}': x(401, 403, 403, 'own'),
   'GET /timesheets/settings': x(401, 403, 403, 'own'),
   'GET /timesheets/{id}': x(401, 403, 403, 404),
+  'GET /version': x(200, 200, 200, 200, 'release tag only: no tenant data'),
   'PATCH /automation/workflows/{id}': x(401, 403, 403, 404),
   'PATCH /brands/{id}': x(401, 403, 403, 404),
   'PATCH /budget/lines/{id}': x(401, 403, 403, 404),

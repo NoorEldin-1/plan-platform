@@ -176,6 +176,9 @@
       "name": "timesheets"
     },
     {
+      "name": "version"
+    },
+    {
       "name": "webhooks"
     }
   ],
@@ -29677,6 +29680,33 @@
             "$ref": "#/components/responses/Error"
           }
         }
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "get_version",
+        "summary": "version",
+        "tags": [
+          "version"
+        ],
+        "x-source": "apps/api/src/health.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
       }
     },
     "/webhooks/{provider}": {

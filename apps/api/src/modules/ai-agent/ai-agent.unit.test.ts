@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { actionSummary, systemPrompt } from './agent-prompt.js';
+import {
+  STATUS_INTENT_RE,
+  actionSummary,
+  statusProjectName,
+  systemPrompt,
+} from './agent-prompt.js';
 import {
   CALL_TOOL,
   FIND_LIMIT,
@@ -271,5 +276,24 @@ describe('stream and limits', () => {
     expect(dailyCap({ AI_AGENT_DAILY_MESSAGE_CAP: '10' })).toBe(10);
     expect(dailyCap({ AI_AGENT_DAILY_MESSAGE_CAP: '-1' })).toBe(50);
     expect(dailyCap({ AI_AGENT_DAILY_MESSAGE_CAP: 'lots' })).toBe(50);
+  });
+});
+
+describe('status routing (VIDEO-6)', () => {
+  it('detects status questions in both languages', () => {
+    for (const q of [
+      'ما حالة مشروع عيادات الريان؟',
+      'ما وضع المشروع؟',
+      'What is the status of project X?',
+      'project health please',
+    ])
+      expect(STATUS_INTENT_RE.test(q), q).toBe(true);
+    for (const q of ['create a task', 'ما أخبار عملي؟'])
+      expect(STATUS_INTENT_RE.test(q), q).toBe(false);
+  });
+  it('extracts the project name', () => {
+    expect(statusProjectName('ما حالة مشروع عيادات الريان؟')).toBe('عيادات الريان');
+    expect(statusProjectName('ما حالة هذا المشروع؟')).toBeNull();
+    expect(statusProjectName('What is the status of project Atlas?')).toBe('Atlas');
   });
 });

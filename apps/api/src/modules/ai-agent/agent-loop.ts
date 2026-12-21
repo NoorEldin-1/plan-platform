@@ -5,6 +5,8 @@ import { AiGatewayService } from '../ai-gateway/index.js';
 import {
   actionSummary,
   agentText,
+  STATUS_INTENT_RE,
+  statusProjectName,
   systemPrompt,
   type AgentLocale,
   type PageContext,
@@ -41,6 +43,8 @@ export interface TurnInput {
 }
 
 type Complete = (req: CompleteRequest) => Promise<CompleteResult>;
+
+const uuid = (v: unknown) => (typeof v === 'string' && UUID_RE.test(v) ? v.toLowerCase() : null);
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…[truncated]` : s);
 
@@ -79,6 +83,8 @@ export class AgentLoop {
 
     let steps = 0;
     try {
+      // VIDEO-6: a status question always reads the project and its health first (no reliance on the model's choice)
+      await this.prefetchStatus(actor, conversationId, byName, permitted, input, emit);
       for (;;) {
         if (steps >= MAX_STEPS) {
           await append('assistant', { text: text.stepLimit });
@@ -129,6 +135,43 @@ export class AgentLoop {
     }
   }
 
+  /** Deterministic routing for project status questions: get_project + get_project_health before the model answers. */
+  private async prefetchStatus(
+    actor: Actor,
+    conversationId: string,
+    byName: Map<string, ToolDef>,
+    permitted: readonly ToolDef[],
+    input: TurnInput,
+    emit: (e: AgentEvent) => void,
+  ): Promise<void> {
+    if (!STATUS_INTENT_RE.test(input.text) || !byName.has('get_project_health')) return;
+    const name = statusProjectName(input.text);
+    let projectId: string | null = null;
+    if (name) {
+      // the named project wins over the page; looked up with the user's own visibility
+      const found = await this.projects
+        .list(actor, { q: name, limit: 2 } as Parameters<ProjectsService['list']>[1])
+        .catch(() => null);
+      projectId = found?.items[0]?.id ?? null;
+    }
+    projectId ??= uuid(input.context.projectId);
+    if (!projectId) return;
+    const calls: ToolCall[] = ['get_project', 'get_project_health']
+      .filter((n) => byName.has(n))
+      .map((n, i) => ({
+        id: `status-${i}`,
+        name: n,
+        arguments: n === 'get_project' ? { id: projectId } : { projectId },
+      }));
+    await this.conversations.append(actor, conversationId, 'assistant', {
+      text: null,
+      toolCalls: calls,
+    });
+    for (const call of calls) {
+      await this.handleCall(actor, conversationId, call, byName, permitted, input, emit);
+    }
+  }
+
   /**
    * Dry permission check of a write BEFORE a card is prepared: the same scope-aware check the service makes, on the
    * project the write targets (directly, or through the task). Null when allowed or when there is no project target
@@ -140,8 +183,6 @@ export class AgentLoop {
     args: Record<string, unknown>,
   ): Promise<'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | null> {
     if (!def.permission) return null;
-    const uuid = (v: unknown) =>
-      typeof v === 'string' && UUID_RE.test(v) ? v.toLowerCase() : null;
     // the target: projectId / taskId, a task tool's id, or a comment's resourceType + resourceId
     const resource = uuid(args.resourceId);
     const taskId =
