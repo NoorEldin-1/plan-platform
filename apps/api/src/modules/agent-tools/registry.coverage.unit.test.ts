@@ -28,7 +28,25 @@ const moduleOf = (r: Route): string =>
   /apps\/api\/src\/modules\/([^/]+)\//.exec(r.file)?.[1] ?? 'core';
 
 /** Modules whose routes must ALL be covered now. Grows with each tools PR; becomes "every module" at the end. */
-const STRICT_MODULES = ['tasks', 'projects'];
+const STRICT_MODULES = [
+  'tasks',
+  'projects',
+  'activity',
+  'approvals',
+  'blockers',
+  'budgets',
+  'change-requests',
+  'comments',
+  'daily-reports',
+  'files',
+  'my-work',
+  'procedures',
+  'risks',
+  'sprints',
+  'task-templates',
+  'time',
+  'timesheets',
+];
 
 /** Org-scoped = reached with an organization context (not public, not identity-only, not the client portal). */
 const orgScoped = routes.filter(

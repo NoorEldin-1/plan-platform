@@ -35,4 +35,35 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
   { route: 'GET /mcp-tokens', reason: 'auth/session' },
   { route: 'POST /mcp-tokens', reason: 'auth/session' },
   { route: 'POST /mcp-tokens/:id/revoke', reason: 'auth/session' },
+  // delivery (M3 PR A)
+  {
+    route: 'POST /approvals/maintenance/timers',
+    reason: 'admin-internal',
+    note: 'Fires due approval reminders and escalations; run by the scheduler, not a user action.',
+  },
+  {
+    route: 'DELETE /projects/:id/environments/:envId',
+    reason: 'hard-delete',
+    note: 'Deletes the environment row and its test accounts for good (deleteMany).',
+  },
+  {
+    route: 'DELETE /projects/:id/environments/:envId/credentials/:credId',
+    reason: 'hard-delete',
+    note: 'Deletes the stored test account for good (deleteMany).',
+  },
+  {
+    route: 'DELETE /budget/lines/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the budget line row for good (deleteMany).',
+  },
+  {
+    route: 'POST /files/uploads',
+    reason: 'binary-download/upload',
+    note: 'Returns a presigned PUT for the raw bytes, which a model cannot send; list_files / get_file / get_file_download_link cover the rest.',
+  },
+  {
+    route: 'POST /files/:id/complete',
+    reason: 'binary-download/upload',
+    note: 'Second step of the byte upload (after the presigned PUT); meaningless without it.',
+  },
 ];
