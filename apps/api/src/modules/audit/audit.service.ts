@@ -209,6 +209,8 @@ function toDto(r: {
   correlationId: string | null;
   createdAt: Date;
   outcome: AuditOutcome;
+  channel: string;
+  clientName: string | null;
 }): AuditLogDto {
   return {
     id: r.id,
@@ -222,5 +224,7 @@ function toDto(r: {
     correlationId: r.correlationId,
     createdAt: r.createdAt.toISOString(),
     outcome: r.outcome,
+    channel: r.channel === 'mcp' || r.channel === 'assistant' ? r.channel : 'ui',
+    clientName: r.clientName,
   };
 }

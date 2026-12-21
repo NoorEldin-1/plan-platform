@@ -82,6 +82,9 @@ export interface AuditEntry {
   correlationId: string | null;
   createdAt: string;
   outcome: 'success' | 'failure' | 'denied';
+  /** How the action arrived (absent from older API versions: treat as the UI). */
+  channel?: 'ui' | 'mcp' | 'assistant';
+  clientName?: string | null;
 }
 
 export interface AuditPage {

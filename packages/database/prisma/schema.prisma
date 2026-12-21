@@ -347,6 +347,10 @@ model AuditLog {
   summary          Json         @default("{}") @db.JsonB
   outcome          AuditOutcome @default(success)
   correlationId    String?      @map("correlation_id")
+  // How the action arrived: 'ui' (web/mobile), 'mcp' (an MCP client) or 'assistant' (the Plan Assistant).
+  channel          String       @default("ui")
+  // MCP client name (initialize.clientInfo.name), only for channel 'mcp'.
+  clientName       String?      @map("client_name")
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   // Task 4.9: GENERATED ALWAYS AS (summary.projectId as uuid) STORED; never written by the app (see the migration).
   projectRef       String?      @map("project_ref") @db.Uuid

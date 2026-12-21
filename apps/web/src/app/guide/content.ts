@@ -62,7 +62,7 @@ export interface RoleInfo {
   cannot: L[];
 }
 
-export const GUIDE_UPDATED = '2026-12-20';
+export const GUIDE_UPDATED = '2026-12-21';
 
 const STAFF: RoleKey[] = [
   'owner',
@@ -713,8 +713,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Audit log', ar: 'سجل التدقيق' },
             where: '/admin/audit',
             what: {
-              en: 'Who did what and when, for every important action.',
-              ar: 'مين عمل إيه وامتى، لكل حركة مهمة.',
+              en: 'Who did what and when, for every important action. Actions made through Claude or another MCP client show “via …”, actions made by the Plan Assistant show “via Assistant”.',
+              ar: 'مين عمل إيه وامتى، لكل حركة مهمة. الحركات اللي اتعملت من Claude أو أي برنامج MCP تاني بيظهر جنبها “عبر …”، واللي عملها مساعد PLAN بيظهر جنبها “عبر المساعد”.',
             },
             who: { en: 'Owner', ar: 'المالك' },
             roles: ['owner'],

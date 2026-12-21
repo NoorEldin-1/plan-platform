@@ -82,6 +82,8 @@ export const doerOf = (actor: Actor): Doer => ({
   membershipId: actor.membershipId,
   userId: actor.userId,
   correlationId: actor.correlationId,
+  ...(actor.channel ? { channel: actor.channel } : {}),
+  ...(actor.clientName ? { clientName: actor.clientName } : {}),
 });
 
 /**

@@ -14,6 +14,17 @@ export interface ChangeRecord {
   payload?: Prisma.InputJsonValue;
 }
 
+/** The channel columns of an audit row (`ui` unless the action came from MCP or the assistant). */
+export function auditChannel(actor: Pick<Actor, 'channel' | 'clientName'>): {
+  channel: 'ui' | 'mcp' | 'assistant';
+  clientName: string | null;
+} {
+  return {
+    channel: actor.channel ?? 'ui',
+    clientName: actor.channel === 'mcp' && actor.clientName ? actor.clientName.slice(0, 60) : null,
+  };
+}
+
 /**
  * Writes the audit row and the outbox event in the CALLER's transaction, so they commit
  * or roll back together with the change itself.
@@ -29,6 +40,7 @@ export async function recordChange(tx: Tx, actor: Actor, change: ChangeRecord): 
       summary: change.summary,
       outcome: 'success',
       correlationId: actor.correlationId ?? null,
+      ...auditChannel(actor),
     },
   });
   if (change.eventType) {
@@ -65,6 +77,7 @@ export async function recordDenied(
             summary: change.summary,
             outcome: 'denied',
             correlationId: actor.correlationId ?? null,
+            ...auditChannel(actor),
           },
         }),
       { db },

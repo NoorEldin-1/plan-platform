@@ -16,7 +16,7 @@ import { forbidden } from '../organizations/errors.js';
 const KEY = 'plan:tasks:any-scope';
 
 /** True when a grant gives the permission outright OR on tasks the holder participates in (participantOnly). */
-function holdsOrParticipates(principal: Principal, permission: Permission): boolean {
+export function holdsOrParticipates(principal: Principal, permission: Permission): boolean {
   if (principal.status !== 'active' || principal.membershipType !== 'internal') return false;
   const now = Date.now();
   return principal.grants.some(

@@ -72,6 +72,10 @@ export interface AuditLogDto {
   correlationId: string | null;
   createdAt: string;
   outcome: AuditOutcome;
+  /** How the action arrived: the UI, an MCP client or the Plan Assistant. */
+  channel: 'ui' | 'mcp' | 'assistant';
+  /** MCP client name, for channel `mcp`. */
+  clientName: string | null;
 }
 
 export interface AuditPage {

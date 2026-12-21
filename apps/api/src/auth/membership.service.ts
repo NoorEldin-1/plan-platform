@@ -4,6 +4,7 @@ import { DB } from '../database/database.module.js';
 import { membershipSuspended, notAMember, organizationUnavailable } from './auth.errors.js';
 import type { ActiveOrganization, RoleSummary } from './auth.types.js';
 import { toPrincipal, type MembershipRecord } from './principal.js';
+import { actorFromMembership, type Actor } from '../modules/organizations/actor.js';
 
 export interface MembershipSummary {
   organizationId: string;
@@ -77,6 +78,19 @@ export class MembershipService {
       roles: uniqueRoles(row.grants.map((g) => ({ key: g.role.key, name: g.role.name }))),
       principal: toPrincipal(record),
     };
+  }
+
+  /**
+   * The Actor for `userId` in `organizationId`, built the way `AuthGuard` + `CurrentActor` build it for a request
+   * (same membership read, same 403s). For callers that authenticate outside the guard (the MCP server).
+   */
+  async buildActorForMembership(
+    userId: string,
+    organizationId: string,
+    correlationId?: string,
+  ): Promise<Actor> {
+    const org = await this.loadActiveOrganization(userId, organizationId);
+    return actorFromMembership(userId, org, correlationId);
   }
 
   /**
