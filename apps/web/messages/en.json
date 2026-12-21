@@ -5991,6 +5991,10 @@
     "actionTitle": "Needs your confirmation",
     "confirm": "Confirm",
     "cancel": "Cancel",
+    "failedReason": {
+      "access": "Not done: the item was not found or you do not have access to it.",
+      "other": "Not done. Check the details and try again."
+    },
     "openResult": "Open",
     "status": {
       "pending": "Waiting",

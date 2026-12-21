@@ -35,7 +35,7 @@ vi.mock('../../app/assistant/actions', () => ({
 }));
 
 import { confirmActionAction, rejectActionAction } from '../../app/assistant/actions';
-import { Assistant, assistantEnabled, threadFrom } from './assistant';
+import { Assistant, assistantEnabled, failureCode, threadFrom } from './assistant';
 
 const wrap = (ui: ReactNode, locale: 'en' | 'ar' = 'en') =>
   render(
@@ -88,6 +88,12 @@ afterEach(() => {
 });
 
 describe('helpers', () => {
+  it('reads the tool error code of a failed action', () => {
+    expect(failureCode({ error: 'NOT_FOUND', message: 'x' })).toBe('NOT_FOUND');
+    expect(failureCode(null)).toBeNull();
+    expect(failureCode({ id: 'x' })).toBeNull();
+  });
+
   it('parses SSE frames across chunk boundaries and skips unknown or broken ones', () => {
     const parse = createSseParser();
     expect(parse('event: token\ndata: {"te')).toEqual([]);

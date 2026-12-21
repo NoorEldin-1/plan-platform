@@ -43,6 +43,11 @@ const TEXT = {
     confirmed: (tool: string) => `Action confirmed by the user and executed: ${tool}.`,
     failed: (tool: string, code: string) => `Action ${tool} was confirmed but failed (${code}).`,
     rejected: (tool: string) => `The user cancelled the action ${tool}.`,
+    doneLine: 'Done.',
+    failedLine: (code: string) =>
+      code === 'NOT_FOUND' || code === 'FORBIDDEN'
+        ? 'It could not be done: the item was not found or you do not have access to it.'
+        : 'It could not be done. Please check the details and try again.',
   },
   ar: {
     stepLimit: 'توقفت بعد عدة خطوات دون إكمال الطلب. من فضلك اجعل الطلب أكثر تحديدًا.',
@@ -51,6 +56,11 @@ const TEXT = {
     confirmed: (tool: string) => `Action confirmed by the user and executed: ${tool}.`,
     failed: (tool: string, code: string) => `Action ${tool} was confirmed but failed (${code}).`,
     rejected: (tool: string) => `The user cancelled the action ${tool}.`,
+    doneLine: 'تم.',
+    failedLine: (code: string) =>
+      code === 'NOT_FOUND' || code === 'FORBIDDEN'
+        ? 'تعذّر التنفيذ: العنصر غير موجود أو ليست لديك صلاحية الوصول إليه.'
+        : 'تعذّر التنفيذ. راجع التفاصيل وحاول مرة أخرى.',
   },
 } as const;
 

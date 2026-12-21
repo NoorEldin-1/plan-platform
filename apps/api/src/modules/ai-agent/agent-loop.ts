@@ -220,7 +220,8 @@ export class AgentLoop {
     actor: Actor,
     conversationId: string,
     locale: AgentLocale,
-  ): Promise<string | null> {
+    fallback: string,
+  ): Promise<string> {
     try {
       const stored = await this.conversations.tenant(actor, (tx) =>
         this.conversations.messages(tx, actor, conversationId),
@@ -243,12 +244,16 @@ export class AgentLoop {
         temperature: 0,
         correlationId: actor.correlationId ?? null,
       });
-      const line = res.content?.trim();
-      if (!line) return null;
-      await this.conversations.append(actor, conversationId, 'assistant', { text: line });
-      return line;
+      // the model may answer with a tool call instead of text: the fixed line is used then
+      return await this.say(actor, conversationId, res.content?.trim() || fallback);
     } catch {
-      return null;
+      return await this.say(actor, conversationId, fallback).catch(() => fallback);
     }
+  }
+
+  /** Stores an assistant line in the conversation and returns it. */
+  async say(actor: Actor, conversationId: string, line: string): Promise<string> {
+    await this.conversations.append(actor, conversationId, 'assistant', { text: line });
+    return line;
   }
 }

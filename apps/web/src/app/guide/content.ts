@@ -1301,8 +1301,8 @@ export const SECTIONS: Section[] = [
             ar: 'لما تطلب تغيير (إنشاء تاسك، تسجيل وقت، موافقة…)، بيظهر كارت “يحتاج تأكيدك” فيه بالظبط اللي هيحصل. اضغط “تأكيد” عشان يتنفذ، أو “إلغاء”. الكارت بينتهي بعد 15 دقيقة.',
           },
           {
-            en: 'After confirming, “Open” takes you to what was created. “New chat” starts over; “History” reopens an earlier conversation.',
-            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
+            en: 'After confirming, “Open” takes you to what was created. If it could not be done (for example you have no access to that project), the card says so and nothing changes. “New chat” starts over; “History” reopens an earlier conversation.',
+            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. ولو ماينفعش يتنفذ (مثلًا مالكش صلاحية على المشروع ده)، الكارت بيقولك كده ومفيش حاجة بتتغير. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
           },
         ],
       },

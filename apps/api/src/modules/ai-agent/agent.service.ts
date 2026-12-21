@@ -105,7 +105,12 @@ export class AgentService {
       },
       action.tool,
     );
-    return { action, followUp: await this.loop.followUp(actor, action.conversationId, locale) };
+    // A failed write gets a fixed, localized line (no model call); a done one asks the model, with a fixed fallback.
+    const fallback = run.ok ? t.doneLine : t.failedLine(run.code);
+    const followUp = run.ok
+      ? await this.loop.followUp(actor, action.conversationId, locale, fallback)
+      : await this.loop.say(actor, action.conversationId, fallback);
+    return { action, followUp };
   }
 
   async reject(actor: Actor, id: string, locale: AgentLocale): Promise<DecisionDto> {
