@@ -83,6 +83,13 @@ log "starting the stack"
 compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" --remove-orphans ||
   failed "the stack did not become healthy"
 
+# The nginx image rarely changes, so `up` keeps the container and its config rendered at start: re-render the repo's
+# templates for this release and reload (tested first; a reload keeps open connections).
+log "edge config (nginx templates)"
+compose exec -T nginx sh -c \
+  '/docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null && nginx -t -q && nginx -s reload' ||
+  failed "nginx config of $TAG is invalid"
+
 "$HERE/smoke.sh" || failed "smoke tests failed"
 
 if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then state_set previous_tag "$previous"; fi
