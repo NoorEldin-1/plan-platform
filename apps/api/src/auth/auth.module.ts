@@ -38,6 +38,6 @@ import { RequestPrincipalResolver } from './request-principal.resolver.js';
     { provide: APP_GUARD, useClass: ClientLockoutGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
-  exports: [IdentityService, MembershipService, JWT_VERIFIER],
+  exports: [IdentityService, MembershipService, JWT_VERIFIER, AUTH_CONFIG],
 })
 export class AuthModule {}

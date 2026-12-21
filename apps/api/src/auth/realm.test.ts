@@ -64,6 +64,30 @@ describe('Keycloak realm import vs. seed data', () => {
     expect(mapper?.config['access.token.claim']).toBe('true');
   });
 
+  it('has a public PKCE client for MCP clients that issues plan-api tokens (no direct grants)', () => {
+    for (const file of ['realm-plan.json', 'realm-prod.json']) {
+      const r = JSON.parse(
+        readFileSync(
+          new URL(`../../../../infrastructure/keycloak/${file}`, import.meta.url),
+          'utf8',
+        ),
+      ) as {
+        clients: (Realm['clients'][number] & {
+          directAccessGrantsEnabled?: boolean;
+          redirectUris?: string[];
+          attributes?: Record<string, string>;
+        })[];
+      };
+      const mcp = r.clients.find((c) => c.clientId === 'plan-mcp');
+      expect(mcp?.publicClient, file).toBe(true);
+      expect(mcp?.directAccessGrantsEnabled, file).toBe(false);
+      expect(mcp?.attributes?.['pkce.code.challenge.method'], file).toBe('S256');
+      expect(mcp?.redirectUris, file).toContain('https://claude.ai/api/mcp/auth_callback');
+      const mapper = mcp?.protocolMappers?.find((m) => m.protocolMapper === 'oidc-audience-mapper');
+      expect(mapper?.config['included.client.audience'], file).toBe('plan-api');
+    }
+  });
+
   it('keeps the built-in client scopes: defining `clientScopes` would make Keycloak skip them (no profile/email, no sub)', () => {
     expect(realm.clientScopes).toBeUndefined();
     const web = realm.clients.find((c) => c.clientId === 'plan-web');

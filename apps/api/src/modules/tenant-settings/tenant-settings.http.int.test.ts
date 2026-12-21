@@ -88,7 +88,7 @@ describe('authentication and permissions', () => {
     // Platform defaults and override state are for managers only.
     expect(res.body).toEqual({ enabled: ['automation', 'ai', 'procedures'] });
     const mgr = await as('owner').get<FeatureFlagsDto>('settings/feature-flags');
-    expect(mgr.body.flags).toHaveLength(6);
+    expect(mgr.body.flags).toHaveLength(7);
   });
 });
 
@@ -197,6 +197,7 @@ describe('feature flags', () => {
       { key: 'search.meilisearch', enabled: false, defaultEnabled: false, overridden: false },
       { key: 'studio.inbox', enabled: false, defaultEnabled: false, overridden: false },
       { key: 'procedures', enabled: true, defaultEnabled: true, overridden: false },
+      { key: 'mcp.server', enabled: false, defaultEnabled: false, overridden: false },
     ]);
   });
 

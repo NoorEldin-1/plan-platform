@@ -47,6 +47,7 @@ import { AiGatewayModule } from './modules/ai-gateway/index.js';
 import { AiModule } from './modules/ai/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AgentToolsModule } from './modules/agent-tools/index.js';
+import { McpServerModule } from './modules/mcp-server/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
 import { LegalHoldsModule } from './modules/legal-holds/index.js';
@@ -106,6 +107,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     AiModule,
     TenantSettingsModule,
     AgentToolsModule,
+    McpServerModule,
     AutomationModule,
     WebhooksModule,
     SupportAccessModule,

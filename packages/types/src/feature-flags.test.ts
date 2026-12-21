@@ -17,6 +17,7 @@ describe('feature flags', () => {
       'search.meilisearch',
       'studio.inbox',
       'procedures',
+      'mcp.server',
     ]);
     expect(BUILTIN_FEATURE_FLAG_DEFAULTS).toMatchObject({
       automation: true,
@@ -24,6 +25,7 @@ describe('feature flags', () => {
       'ai.external_providers': false,
       'search.meilisearch': false,
       procedures: true,
+      'mcp.server': false,
     });
   });
 
