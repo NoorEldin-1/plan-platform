@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { Tx } from '@plan/database';
 import {
   PostgresSearchAdapter,
+  normalizeText,
   type SearchAdapter,
   type SearchHit,
   type SearchQueryArgs,
@@ -35,14 +36,23 @@ export class KnowledgeSearchBackend {
     if (useMeili && this.meili) {
       try {
         // Until the tenant's complete build succeeded (marker), PostgreSQL answers instead of a partial index.
-        if (await this.meili.isReady(args.organizationId)) return await this.meili.query(args);
+        if (await this.meili.isReady(args.organizationId)) {
+          const hits = await this.meili.query({ ...args, q: normalizeText(args.q) });
+          if (hits.length >= args.limit) return hits;
+          // Meilisearch does not stem Arabic: the Arabic-aware PostgreSQL matcher tops the list up (ASSIST-11).
+          const seen = new Set(hits.map((h) => h.id));
+          const more = (await this.postgres(tx).query(args)).filter((h) => !seen.has(h.id));
+          return [...hits, ...more].slice(0, args.limit);
+        }
       } catch (error) {
         // Index not built yet, or Meilisearch unreachable: search keeps working on Postgres.
         this.log.warn(`Meilisearch unavailable, using PostgreSQL: ${String(error)}`);
       }
     }
-    return new PostgresSearchAdapter((sql, params) => tx.$queryRawUnsafe(sql, ...params)).query(
-      args,
-    );
+    return this.postgres(tx).query(args);
+  }
+
+  private postgres(tx: Tx): PostgresSearchAdapter {
+    return new PostgresSearchAdapter((sql, params) => tx.$queryRawUnsafe(sql, ...params));
   }
 }

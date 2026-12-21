@@ -29,5 +29,6 @@ import { AiRetrievalService } from './ai.retrieval.service.js';
   ],
   controllers: [AiController],
   providers: [AiAssistantService, AiProposalsService, AiRetrievalService, AiIndexRunner],
+  exports: [AiRetrievalService],
 })
 export class AiModule {}
