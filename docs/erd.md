@@ -146,6 +146,8 @@ erDiagram
     jsonb summary
     AuditOutcome outcome
     text correlation_id "nullable"
+    text channel
+    text client_name "nullable"
     timestamptz created_at
     uuid project_ref "nullable"
   }

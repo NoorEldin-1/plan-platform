@@ -150,6 +150,18 @@ export async function AuditView({
                     </td>
                     <td className="au-op" title={e.actorUserId ?? undefined}>
                       {e.actorUserId ? (e.actorName ?? e.actorUserId.slice(0, 8)) : t('system')}
+                      {e.channel === 'mcp' || e.channel === 'assistant' ? (
+                        <>
+                          {' '}
+                          <Badge tone="gray" data-testid="audit-channel">
+                            {e.channel === 'assistant'
+                              ? t('channel.assistant')
+                              : e.clientName
+                                ? t('channel.mcpClient', { client: e.clientName })
+                                : t('channel.mcp')}
+                          </Badge>
+                        </>
+                      ) : null}
                     </td>
                     <td className="au-op">
                       {e.resourceType}

@@ -2428,6 +2428,11 @@
       "failure": "Failure",
       "denied": "Denied"
     },
+    "channel": {
+      "mcp": "via MCP",
+      "mcpClient": "via {client}",
+      "assistant": "via Assistant"
+    },
     "export": "Export CSV",
     "exportHint": "Exports up to {max} entries matching the filters. The export is itself recorded in the audit log.",
     "count": "{count, plural, one {# entry} other {# entries}} on this page",

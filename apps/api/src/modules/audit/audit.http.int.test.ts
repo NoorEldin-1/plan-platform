@@ -153,6 +153,8 @@ describe('GET /audit-logs: content and tenant isolation', () => {
       correlationId: null,
       createdAt: '2026-01-02T00:00:00.000Z',
       outcome: 'denied',
+      channel: 'ui',
+      clientName: null,
     });
     expect(JSON.stringify(res.body)).not.toContain('b.secret');
     expect(res.body.items.every((i) => i.organizationId === a.org.id)).toBe(true);

@@ -1,6 +1,7 @@
 import type { Prisma, Tx } from '@plan/database';
 import type { TaskStatus } from '@plan/validation';
 import type { TransitionAction } from './transition-table.js';
+import { auditChannel } from '../../organizations/audit.js';
 
 /** Who made a change: a person (membership + user) or the system (an automatic approval has nobody). */
 export interface Doer {
@@ -8,6 +9,8 @@ export interface Doer {
   membershipId: string | null;
   userId: string | null;
   correlationId?: string | undefined;
+  channel?: 'ui' | 'mcp' | 'assistant';
+  clientName?: string;
 }
 
 export interface TaskFacts {
@@ -139,6 +142,7 @@ export async function writeTransition(tx: Tx, who: Doer, h: HistoryInput) {
       summary: { ...payload, reason: h.reason?.trim() || null },
       outcome: 'success',
       correlationId: who.correlationId ?? null,
+      ...auditChannel(who),
     },
   });
   // One status event for every move; completion and reopening additionally have their own (project progress

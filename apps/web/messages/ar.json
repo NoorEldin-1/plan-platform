@@ -2428,6 +2428,11 @@
       "failure": "فشل",
       "denied": "مرفوض"
     },
+    "channel": {
+      "mcp": "عبر MCP",
+      "mcpClient": "عبر {client}",
+      "assistant": "عبر المساعد"
+    },
     "export": "تصدير CSV",
     "exportHint": "يصدّر حتى {max} سجل مطابق للتصفية. يُسجَّل التصدير نفسه في سجل التدقيق.",
     "count": "{count, plural, one {# سجل} two {# سجلان} few {# سجلات} many {# سجلًا} other {# سجل}} في هذه الصفحة",
