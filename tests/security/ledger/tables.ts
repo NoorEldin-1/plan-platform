@@ -36,6 +36,9 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   stage_criteria: tenant(),
   stage_outputs: tenant(),
   tailoring_logs: tenant('append-only evidence: SELECT and INSERT only'),
+  mcp_tokens: tenant(
+    'own tokens only (organization AND user), plus token_lookup by the presented hash',
+  ),
   template_recommendations: tenant(),
   project_environments: tenant(),
   environment_credentials: tenant('sealed secrets only (CHECK on the blob prefix)'),
@@ -195,6 +198,9 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
     'a user reads the organizations it is a member of (user context)',
   'memberships.own_memberships_read': 'a user reads its own memberships (user context)',
   'invitations.token_lookup': 'the invitation whose token hash is presented, read-only',
+  'mcp_tokens.own_tokens': 'a user reads and revokes its own tokens in the acting organization',
+  'mcp_tokens.token_lookup':
+    'the token whose hash is presented, inside the organization of the MCP URL, read-only',
   'approval_requests.approval_timers_scan':
     'TO plan_migrator, opened by plan_approval_timers_due()',
   'approval_request_steps.approval_timers_scan':

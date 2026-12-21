@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.10] - 2026-12-21
+
+### Added
+- MCP server: all shared tools (tasks, projects, search, my work) are available to MCP clients, with the same permissions and audit as the app.
+- Personal access tokens for MCP clients without OAuth (`plan_pat_...`, read or read+write, 30/90/365 days, up to 10 per person, revocable). API: `/api/v1/mcp-tokens`.
+- Sensitive MCP actions (deleting, closing, removing people) first return a summary that must be confirmed with the user; at most 60 tool calls a minute per person.
+
 ## [1.2.9] - 2026-12-21
 
 ### Added

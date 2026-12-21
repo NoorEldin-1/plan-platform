@@ -174,7 +174,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
       expect(expr, `${p.tablename}.${p.policyname}`).toMatch(
-        /current_setting\('app\.(org_id|user_id|invite_token_hash)'::text, true\)/,
+        /current_setting\('app\.(org_id|user_id|invite_token_hash|mcp_token_hash)'::text, true\)/,
       );
       expect(String(p.roles)).toBe('{public}');
     }
@@ -659,6 +659,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       stage_outputs: 'SIU-',
       tailoring_logs: 'SI--',
       template_recommendations: 'SIU-',
+      mcp_tokens: 'SIU-',
       project_environments: 'SIUD',
       environment_credentials: 'SIUD',
       competitor_snapshots: 'S---',
@@ -814,6 +815,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       stage_outputs: '----',
       tailoring_logs: '----',
       template_recommendations: '----',
+      mcp_tokens: '----',
       project_environments: '----',
       environment_credentials: '----',
       competitor_snapshots: 'SI--',

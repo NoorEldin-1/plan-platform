@@ -31,4 +31,8 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
   { route: 'DELETE /projects/:id/milestones/:milestoneId', reason: 'hard-delete' },
   { route: 'DELETE /projects/:id/deliverables/:deliverableId', reason: 'hard-delete' },
   { route: 'DELETE /project-templates/:id', reason: 'hard-delete' },
+  // mcp-server: credentials are created and revoked by the person in the app, never by a client holding one
+  { route: 'GET /mcp-tokens', reason: 'auth/session' },
+  { route: 'POST /mcp-tokens', reason: 'auth/session' },
+  { route: 'POST /mcp-tokens/:id/revoke', reason: 'auth/session' },
 ];
