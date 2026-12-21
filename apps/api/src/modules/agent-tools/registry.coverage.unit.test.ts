@@ -27,54 +27,6 @@ const key = (method: string, path: string): string =>
 const moduleOf = (r: Route): string =>
   /apps\/api\/src\/modules\/([^/]+)\//.exec(r.file)?.[1] ?? 'core';
 
-/** Modules whose routes must ALL be covered now. Grows with each tools PR; becomes "every module" at the end. */
-const STRICT_MODULES = [
-  'tasks',
-  'projects',
-  'activity',
-  'ai',
-  'ai-gateway',
-  'approvals',
-  'audit',
-  'automation',
-  'blockers',
-  'brands',
-  'budgets',
-  'campaigns',
-  'capacity',
-  'change-requests',
-  'comments',
-  'content',
-  'daily-reports',
-  'dashboards',
-  'departments',
-  'files',
-  'goals',
-  'invitations',
-  'knowledge',
-  'legal-holds',
-  'members',
-  'my-work',
-  'notifications',
-  'organizations',
-  'portal',
-  'procedures',
-  'project-health',
-  'publishing',
-  'reports',
-  'risks',
-  'roles',
-  'saved-views',
-  'social-accounts',
-  'sprints',
-  'support-access',
-  'task-templates',
-  'teams',
-  'tenant-settings',
-  'time',
-  'timesheets',
-];
-
 /** Org-scoped = reached with an organization context (not public, not identity-only, not the client portal). */
 const orgScoped = routes.filter(
   (r) =>
@@ -130,7 +82,7 @@ describe('tool registry', () => {
     }
   });
 
-  it(`covers every org-scoped route of: ${STRICT_MODULES.join(', ')} (other modules reported)`, () => {
+  it('covers every org-scoped route of every module', () => {
     const covered = new Set([
       ...TOOL_REGISTRY.map((t) => {
         const { method, path } = parseRoute(t.route);
@@ -142,7 +94,8 @@ describe('tool registry', () => {
       }),
     ]);
     const missing = orgScoped.filter((r) => !covered.has(key(r.method, r.path)));
-    const strict = missing.filter((r) => STRICT_MODULES.includes(moduleOf(r)));
+    // Strict for EVERY module since M3 PR C: any unmapped, unexcluded org-scoped route fails CI.
+    const strict = missing;
     const report = new Map<string, number>();
     for (const r of missing) report.set(moduleOf(r), (report.get(moduleOf(r)) ?? 0) + 1);
     console.info(
