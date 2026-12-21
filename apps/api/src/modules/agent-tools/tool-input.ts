@@ -1,6 +1,7 @@
 import type { Type } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import { z } from 'zod';
+import { ToolError } from './errors.js';
 import type { ToolDef } from './tool.types.js';
 
 /** A path parameter: a UUID (the controllers' `UuidPipe`), lower-cased by {@link splitArgs}. */
@@ -61,12 +62,22 @@ export function splitArgs<S extends z.ZodTypeAny | undefined>(
   for (const [k, v] of Object.entries(args)) {
     if (paramKeys.includes(k)) params[k] = String(v).toLowerCase();
     else {
-      // The raw value when the caller sent one (parsed once, below); else the validated value (e.g. a default).
-      const value = raw && Object.hasOwn(raw, k) ? raw[k] : v;
+      // The raw value the caller sent, parsed once below by the route's schema (which applies its own defaults: a
+      // default's OUTPUT, e.g. `true` of an 'true'|'false' enum, is not valid input). Without raw values (a direct
+      // `run` call), the validated value is used.
+      const value = raw ? raw[k] : v;
       if (value !== undefined) rest[k] = value;
     }
   }
-  return { params, rest: (schema ? schema.parse(rest) : undefined) as never };
+  if (!schema) return { params, rest: undefined as never };
+  const body = schema.safeParse(rest);
+  // A route-level rule (e.g. "change at least one field") answers VALIDATION, as the controller answers 400.
+  if (!body.success)
+    throw new ToolError(
+      'VALIDATION',
+      body.error.issues.map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; '),
+    );
+  return { params, rest: body.data as never };
 }
 
 // --- services -------------------------------------------------------------------------------------------------------

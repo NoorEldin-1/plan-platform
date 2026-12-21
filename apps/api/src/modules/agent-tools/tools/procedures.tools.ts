@@ -246,7 +246,8 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
         args.id.toLowerCase(),
         args.code,
         args.key,
-        linkOutput.parse(args.link),
+        // Already validated once by the tool input (same schema): no second parse.
+        args.link,
       ),
   }),
   tool({
@@ -284,8 +285,8 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
       'Reopen a completed stage of a procedure project, with a reason (kept in the history).',
     input: routeInput({ id: projectId, code: stageCode }, reopenStage),
     run: (actor, args) => {
-      const body = reopenStage.parse({ reason: args.reason });
-      return svc(StagesService).reopen(actor, args.id.toLowerCase(), args.code, body.reason);
+      const { rest } = splitArgs(args, ['id', 'code'], reopenStage);
+      return svc(StagesService).reopen(actor, args.id.toLowerCase(), args.code, rest.reason);
     },
   }),
   // -- project profile -----------------------------------------------------------------------------------------------
