@@ -58,6 +58,12 @@ describe('public routes', () => {
     expect((await api.request('/health')).status).toBe(200);
     expect((await api.request('/ready')).status).toBe(200);
   });
+
+  it('serves the release tag at /api/v1/version without credentials', async () => {
+    const res = await api.request('/api/v1/version');
+    expect(res.status).toBe(200);
+    expect(typeof ((await res.json()) as { version: string }).version).toBe('string');
+  });
 });
 
 describe('authentication (401)', () => {

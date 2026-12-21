@@ -23,6 +23,12 @@ export class HealthController {
     return { status: 'ok' };
   }
 
+  /** The release this API runs (the image's PLAN_VERSION, e.g. "v1.2.18"); served at /api/v1/version. */
+  @Get('version')
+  version(): { version: string } {
+    return { version: process.env.PLAN_VERSION ?? 'dev' };
+  }
+
   /**
    * Readiness: the dependencies this API needs answer right now (PostgreSQL always; Valkey when VALKEY_URL is
    * configured). 200 when all do, 503 with the failing checks otherwise, so a load balancer stops routing here.

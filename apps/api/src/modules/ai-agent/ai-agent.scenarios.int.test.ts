@@ -876,6 +876,41 @@ describe('a cut stream never loses the message (ASSIST-9)', () => {
 // ---- video review (VIDEO-6, VIDEO-8, VIDEO-9) ------------------------------------------------------------
 
 describe('video review follow-ups', () => {
+  it('«ما حالة مشروع …؟» on the project page always reads the project and its health first (VIDEO-6 live)', async () => {
+    const p = await mkProject();
+    const api = as('executive');
+    const id = await conversation(api);
+    // the model would only search; the routing does not depend on it
+    const model = new AgentProvider([say('**المرحلة:** …')]);
+    const evs = await run(model, () =>
+      send(api, id, 'ما حالة مشروع عيادات الريان؟', {
+        locale: 'ar',
+        context: { route: `/projects/${p.id}/overview`, projectId: p.id },
+      }),
+    );
+    const results = evs.filter((e) => e.type === 'tool_result').map((e) => e.data);
+    expect(results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'get_project', ok: true }),
+        expect.objectContaining({ name: 'get_project_health', ok: true }),
+      ]),
+    );
+    const sent = JSON.stringify(model.requests[0]!.messages);
+    expect(sent).toContain('get_project_health');
+    expect(sent).toContain(p.id);
+  });
+
+  it('a status question names a project by title off its page (VIDEO-6)', async () => {
+    const title = `Rayan ${randomUUID().slice(0, 6)}`;
+    const p = await mkProject({ title });
+    const api = as('executive');
+    const id = await conversation(api);
+    const model = new AgentProvider([say('ok')]);
+    const evs = await run(model, () => send(api, id, `What is the status of project ${title}?`));
+    expect(evs.find((e) => e.type === 'tool_result')?.data).toMatchObject({ ok: true });
+    expect(JSON.stringify(model.requests[0]!.messages)).toContain(p.id);
+  });
+
   it('project status questions get the health tool and a rule to use it (VIDEO-6)', async () => {
     const api = as('project_manager');
     const id = await conversation(api);

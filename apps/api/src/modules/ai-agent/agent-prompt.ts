@@ -147,3 +147,14 @@ export function actionSummary(
   }
   return (values.length ? `${head}: ${values.join(' · ')}` : head).slice(0, 1000);
 }
+
+/** A project status question ("status/health of project X", «حالة / وضع المشروع»). */
+export const STATUS_INTENT_RE =
+  /\b(status|health|progress)\b.*\bproject\b|\bproject\b.*\b(status|health|progress)\b|(حالة|وضع|صحة|تقدم)\s+(ال)?مشروع|مشروع.*(حالت|وضع)/i;
+
+/** The project name after «مشروع» / "project", e.g. «ما حالة مشروع عيادات الريان؟» → «عيادات الريان». */
+export function statusProjectName(text: string): string | null {
+  const m = /(?:مشروع|project)\s+(.+?)\s*[؟?.!]*\s*$/i.exec(text.trim());
+  const name = m?.[1]?.replace(/^["'«“]|["'»”]$/g, '').trim() ?? '';
+  return name.length >= 2 && !/^(هذا|ده|دا|this|the)$/i.test(name) ? name : null;
+}
