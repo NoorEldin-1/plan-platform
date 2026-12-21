@@ -28,7 +28,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     permission: null,
     route: 'GET /me',
     description:
-      'The signed-in user, the organization this connection acts in, your membership id, roles and organization-level permissions.',
+      'Who the signed-in user is: user, organization, membership id (a uuid used as ownerMembershipId, assignee...), roles and organization-level permissions. Call it first when you need your own ids.',
     input: routeInput({}),
     run: async (actor) => {
       const [user, active] = await Promise.all([
@@ -60,7 +60,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['task.read', 'member.read', 'knowledge.read'],
     route: 'GET /search',
     description:
-      'Search projects, tasks, people and knowledge pages by text. Use it to find the id of something named by the user.',
+      'Search projects, tasks, people and knowledge pages by text (q). Use it whenever the user names something and you need its uuid; never guess ids.',
     input: routeInput({}, globalSearchQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], globalSearchQuery);
@@ -75,7 +75,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     permission: 'task.read',
     route: 'GET /me/tasks',
     description:
-      'The tasks assigned to the signed-in user (open ones by default), optionally within a due-date window.',
+      'The tasks assigned to the signed-in user (open ones by default). Use it for "what do I have to do"; optional due-date window (YYYY-MM-DD).',
     input: routeInput({}, myTasksQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], myTasksQuery);
@@ -90,7 +90,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     permission: 'approval.decide',
     route: 'GET /approvals/inbox',
     description:
-      'The approval steps waiting for the signed-in user to decide (including delegated ones).',
+      'The approval steps waiting for the signed-in user to decide (including delegated ones). Decide one with decide_approval.',
     input: routeInput({}, inboxQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], inboxQuery);
@@ -105,7 +105,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     permission: 'project.read',
     route: 'POST /comments',
     description:
-      'Comment on a task or project (resourceType "task" or "project", resourceId). Mentions use @Display Name.',
+      'Add a comment to a task or project: resourceType "task" or "project", resourceId (uuid), body text. Mention people with @Display Name.',
     input: routeInput({}, createComment),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createComment);
@@ -120,7 +120,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     permission: 'timesheet.log',
     route: 'POST /time/entries',
     description:
-      'Log time on a task or project: either workDate + durationMinutes, or startedAt + endedAt. Optional note.',
+      'Log time worked on a task or project (taskId or projectId): either workDate (YYYY-MM-DD) + durationMinutes, or startedAt + endedAt (ISO date-time). Optional note.',
     input: routeInput({}, manualEntryBody),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], manualEntryBody);

@@ -35,7 +35,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     permission: 'task.read',
     route: 'GET /projects/:projectId/tasks',
     description:
-      'List the tasks of one project, with optional filters (status, priority, assignee, parent) and cursor paging.',
+      'List the tasks of one project (projectId uuid), with optional filters (status, priority, assignee, parent) and cursor paging. For your own tasks across projects use list_my_tasks.',
     input: routeInput({ projectId }, taskListQuery),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['projectId'], taskListQuery);
@@ -50,7 +50,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     permission: 'task.create',
     route: 'POST /projects/:projectId/tasks',
     description:
-      'Create a task in a project. Title is required; status, priority, assignees, dates and parent are optional.',
+      'Create a task in a project (projectId uuid). Title is required; status, priority, assignee membership ids, dates (YYYY-MM-DD) and parent task id are optional.',
     input: routeInput({ projectId }, createTask),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['projectId'], createTask);
@@ -65,7 +65,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     permission: 'task.read',
     route: 'GET /tasks/:id',
     description:
-      'Read one task (of any project) by id: fields, assignees, dates, status and version.',
+      'Read one task (of any project) by id: fields, assignees, dates, status and version (needed as expectedVersion by update_task and delete_task).',
     input: routeInput({ id: taskId }),
     run: (actor, args) => svc(TasksService).get(actor, args.id.toLowerCase()),
   }),
@@ -253,7 +253,8 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     permission: 'task.submit',
     gate: 'task',
     route: 'POST /tasks/:id/submit',
-    description: 'Submit a task for review (the assignee hands it to the reviewer).',
+    description:
+      'Submit a finished task for review: the assignee hands it to its reviewer, who approves or returns it with transition_task.',
     input: routeInput({ id: taskId }, submitTask),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], submitTask);
@@ -284,7 +285,8 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     sensitive: false,
     permission: 'task.read',
     route: 'GET /tasks/:id/workflow',
-    description: 'The statuses a task can move to now, for the signed-in user.',
+    description:
+      'The statuses a task can move to now for the signed-in user. Call it before transition_task.',
     input: routeInput({ id: taskId }),
     run: (actor, args) => svc(TaskTransitionsService).workflow(actor, args.id.toLowerCase()),
   }),

@@ -146,6 +146,20 @@ server {
     proxy_set_header x-plan-client-ip $remote_addr;
   }
 
+  # RFC 9728 path-suffixed discovery of the MCP endpoint's protected-resource metadata: an MCP client given
+  # https://<host>/api/v1/mcp/<org> asks /.well-known/oauth-protected-resource/api/v1/mcp/<org>, which the API serves at
+  # /api/v1/mcp/.well-known/oauth-protected-resource/<org> (without this, the web app answered with a sign-in redirect).
+  location ~ "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" {
+    limit_req zone=plan_api burst=40 nodelay;
+    rewrite "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;
+    set $up_api http://api:4000;
+    proxy_pass $up_api;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_set_header Connection "";
+    proxy_set_header x-internal-proxy-secret "${INTERNAL_PROXY_SECRET}";
+    proxy_set_header x-plan-client-ip $remote_addr;
+  }
+
   location /api/ {
     limit_req zone=plan_api burst=40 nodelay;
     set $up_api http://api:4000;

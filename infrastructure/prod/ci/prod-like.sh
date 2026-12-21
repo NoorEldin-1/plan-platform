@@ -341,6 +341,12 @@ hsts=$(edge_curl -D - -o /dev/null "https://$DOMAIN/login" | tr -d '\r' | grep -
 discovery=$(edge_curl "https://$AUTH_DOMAIN/realms/plan/.well-known/openid-configuration")
 printf '%s' "$discovery" | grep -q "\"issuer\":\"https://$AUTH_DOMAIN/realms/plan\"" || die "edge: wrong OIDC issuer"
 [ "$(edge_curl -o /dev/null -w '%{http_code}' "https://$AUTH_DOMAIN/admin/")" = 404 ] || die "edge: admin is public"
+# RFC 9728 path-suffixed discovery of the MCP metadata reaches the API (not the web app's sign-in redirect).
+mcp_org=00000000-0000-4000-8000-000000000001
+prm=$(edge_curl -w '\n%{http_code}' "https://$DOMAIN/.well-known/oauth-protected-resource/api/v1/mcp/$mcp_org")
+[ "${prm##*$'\n'}" = 200 ] || die "edge: MCP protected-resource metadata (path-suffixed) is not 200"
+printf '%s' "$prm" | grep -q "\"resource\":\"https://$DOMAIN/api/v1/mcp/$mcp_org\"" ||
+  die "edge: MCP protected-resource metadata names the wrong resource"
 
 # Sign-in limit (plan_signin: 5 r/s, burst 20) is per VISITOR: visitor A exhausts it, visitor B is unaffected, and
 # visitor C claiming to be A in its own X-Forwarded-For is still C (only the hop the edge appended counts).
