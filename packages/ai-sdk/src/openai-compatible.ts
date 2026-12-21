@@ -224,7 +224,12 @@ export class OpenAiCompatibleProvider implements AiProvider {
       throw new AiProviderError('rejected', `${this.id}: no embedding model`);
     const raw = (await this.post(
       '/embeddings',
-      { model: req.model, input: req.input },
+      {
+        model: req.model,
+        input: req.input,
+        // OpenAI text-embedding-3 models return 1536+ dimensions unless asked; the platform stores 768
+        ...(/^text-embedding-3/.test(req.model) ? { dimensions: EMBEDDING_DIMENSION } : {}),
+      },
       req.signal,
     )) as {
       data?: { index?: unknown; embedding?: unknown }[];

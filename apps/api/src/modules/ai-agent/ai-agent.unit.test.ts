@@ -6,8 +6,10 @@ import {
   FIND_LIMIT,
   FIND_TOOLS,
   findTools,
+  unrequestedKinds,
   modelTools,
   resolveCall,
+  toJsonSchema,
 } from './agent-tools-adapter.js';
 import { sseFrame } from './agent.controller.js';
 import { dailyCap } from './agent.service.js';
@@ -85,11 +87,52 @@ describe('model tools', () => {
     expect(scoped.ok && scoped.tools.map((t) => (t as { name: string }).name)).toEqual([
       'create_risk',
     ]);
-    expect(findTools(REG.slice(0, 1), { query: 'risk' })).toEqual({ ok: true, tools: [] });
+    expect(findTools(REG.slice(0, 1), { query: 'risk' })).toMatchObject({ ok: true, tools: [] });
     expect(findTools(REG, {}).ok).toBe(false);
     const many = Array.from({ length: 20 }, (_, i) => def(`list_x${i}`, 'x', 'read'));
     const all = findTools(many, { query: 'list' });
     expect(all.ok && all.tools).toHaveLength(FIND_LIMIT);
+  });
+
+  it('model schemas are compact: no additionalProperties:false, uuid format instead of the regex, short descriptions', () => {
+    const schema = toJsonSchema(
+      z.strictObject({
+        id: z
+          .string()
+          .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+          .describe('x'.repeat(300)),
+      }),
+    );
+    const text = JSON.stringify(schema);
+    expect(text).not.toContain('additionalProperties');
+    expect(text).not.toContain('[0-9a-f]{8}');
+    expect(schema).toMatchObject({ properties: { id: { type: 'string', format: 'uuid' } } });
+    expect(
+      (schema as { properties: { id: { description: string } } }).properties.id.description.length,
+    ).toBe(160);
+  });
+
+  it('find_tools puts the exact tool before neighbours and notes when nothing fits exactly', () => {
+    const reg = [
+      def('delete_task_template', 'task-templates', 'write', 'Delete a task template.'),
+      def('delete_task', 'tasks', 'write', 'Delete a task.'),
+    ];
+    const r = findTools(reg, { query: 'delete task' });
+    expect(r.ok && (r.tools[0] as { name: string }).name).toBe('delete_task');
+    expect(r.ok && r.note).toBeUndefined();
+    const only = findTools(reg.slice(0, 1), { query: 'delete task' });
+    expect(only.ok && only.note).toContain('cannot do it with their role');
+  });
+
+  it('a write on a different kind of item than the person named is detected (EN and AR)', () => {
+    expect(unrequestedKinds('delete_task_template', 'Delete task HRSDV-4.')).toEqual(['template']);
+    expect(unrequestedKinds('delete_task_template', 'احذف المهمة HRSDV-4.')).toEqual(['template']);
+    expect(unrequestedKinds('delete_task_template', 'Delete the template Weekly')).toEqual([]);
+    expect(unrequestedKinds('delete_task_template', 'احذف قالب المهمة')).toEqual([]);
+    expect(unrequestedKinds('create_task_from_template', 'Create a task')).toEqual(['template']);
+    expect(unrequestedKinds('add_checklist_item', 'Add "QA" to the checklist')).toEqual([]);
+    expect(unrequestedKinds('create_task', 'Create a task')).toEqual([]);
+    expect(unrequestedKinds('update_task', 'غيّر اسم المهمة')).toEqual([]);
   });
 
   it('find_tools understands everyday verbs (rename finds update, remove finds delete)', () => {

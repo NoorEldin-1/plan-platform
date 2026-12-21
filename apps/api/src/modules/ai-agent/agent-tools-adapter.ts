@@ -31,6 +31,32 @@ const callArgs = z.strictObject({
 });
 
 /** JSON Schema of a tool's input as the model sees it (input side, transforms ignored). */
+const UUID_CORE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+/**
+ * Smaller schemas for the model (they are sent on every step, so they are most of the prompt cost): no
+ * `additionalProperties: false`, UUID regexes become `format: uuid`, descriptions are cut to 160 characters.
+ * Arguments are still validated with the full zod schema, so nothing is lost in checking.
+ */
+export function compact(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(compact);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (k === 'additionalProperties' && v === false) continue;
+    if (k === 'pattern' && typeof v === 'string' && v.includes(UUID_CORE)) {
+      out.format = 'uuid';
+      continue;
+    }
+    if (k === 'description' && typeof v === 'string') {
+      out[k] = v.length > 160 ? `${v.slice(0, 157)}...` : v;
+      continue;
+    }
+    out[k] = compact(v);
+  }
+  return out;
+}
+
 export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   try {
     const out = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Record<
@@ -38,7 +64,7 @@ export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
       unknown
     >;
     delete out.$schema;
-    return out;
+    return compact(out) as Record<string, unknown>;
   } catch {
     return { type: 'object' };
   }
@@ -101,7 +127,7 @@ const SYNONYMS: Readonly<Record<string, string>> = {
 export function findTools(
   permitted: readonly ToolDef[],
   rawArgs: unknown,
-): { ok: true; tools: unknown[] } | { ok: false; message: string } {
+): { ok: true; tools: unknown[]; note?: string } | { ok: false; message: string } {
   const parsed = findArgs.safeParse(rawArgs);
   if (!parsed.success) return { ok: false, message: 'find_tools needs a "query" text' };
   const q = words(parsed.data.query)
@@ -119,13 +145,30 @@ export function findTools(
         else if (d.module.toLowerCase().includes(w)) score += 2;
         else if (hay.includes(w)) score += 1;
       }
+      // a tool whose whole name is the query ranks first; every extra word in the name (template, checklist, ...)
+      // means a different kind of item and costs a point
+      const nameWords = d.name.split('_');
+      if (score > 0) {
+        if (nameWords.every((n) => q.includes(n.replace(/s$/, '')))) score += 5;
+        score -= nameWords.filter((n) => !q.includes(n.replace(/s$/, ''))).length;
+      }
       return { d, score };
     })
     .filter((x) => x.score > 0 || q.length === 0)
     .sort((a, b) => b.score - a.score || a.d.name.localeCompare(b.d.name))
     .slice(0, FIND_LIMIT);
+  const exact = scored.some(({ d }) =>
+    d.name.split('_').every((n) => q.includes(n.replace(/s$/, ''))),
+  );
   return {
     ok: true,
+    ...(exact || q.length === 0
+      ? {}
+      : {
+          note:
+            'No tool does exactly this for this user. If none of these fits the request exactly, tell the user ' +
+            'plainly that they cannot do it with their role; never offer an action on a different kind of item.',
+        }),
     tools: scored.map(({ d }) => ({
       name: d.name,
       kind: d.kind,
@@ -150,4 +193,30 @@ export function resolveCall(
     return { kind: 'tool', name: parsed.data.name, args: parsed.data.args ?? {} };
   }
   return { kind: 'tool', name, args };
+}
+
+/**
+ * Words in a write tool's name that mean a DIFFERENT kind of item than a plain task or project, with the words a
+ * person would use for it. A prepared write must name that kind in the person's own message; otherwise the model
+ * picked a neighbouring tool (e.g. delete_task_template for "delete task") and the card is refused.
+ */
+const ITEM_KINDS: Readonly<Record<string, readonly string[]>> = {
+  template: ['template', 'قالب', 'قوالب', 'نموذج', 'نماذج'],
+  checklist: ['checklist', 'check list', 'قائمة تحقق', 'قائمة التحقق', 'قائمة المراجعة', 'بند'],
+  dependency: ['dependenc', 'depends', 'blocked by', 'تبعية', 'اعتماد', 'يعتمد'],
+  milestone: ['milestone', 'معلم', 'مرحلة رئيسية', 'محطة'],
+  phase: ['phase', 'مرحلة', 'مراحل'],
+  deliverable: ['deliverable', 'مخرج', 'تسليم'],
+  field: ['field', 'حقل', 'حقول'],
+  custom: ['custom', 'مخصص'],
+  bulk: ['bulk', 'all', 'several', 'many', 'tasks', 'جميع', 'كل', 'عدة', 'مهام'],
+};
+
+/** The item kinds a write tool acts on that the person's message does not mention (empty = the tool fits). */
+export function unrequestedKinds(toolName: string, userText: string): string[] {
+  const text = userText.toLowerCase();
+  return toolName
+    .split('_')
+    .slice(1)
+    .filter((w) => ITEM_KINDS[w] && !ITEM_KINDS[w]!.some((k) => text.includes(k)));
 }

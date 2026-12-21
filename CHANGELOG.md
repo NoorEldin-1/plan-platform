@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.15] - 2026-12-21
+
+### Fixed
+- Plan Assistant: when your role cannot do what you asked (for example deleting tasks), it now says so plainly and never offers an action on a different kind of item, such as a task template, instead.
+- Plan Assistant: your message is saved before the answer starts, so closing the panel or a cut connection no longer loses it; the answer appears in History.
+
+### Changed
+- One name for the assistant everywhere: "PLAN Assistant" / «مساعد PLAN», with the button "Ask PLAN" / «اسأل PLAN».
+- The older AI page is renamed "AI suggestions" / «اقتراحات الذكاء الاصطناعي», so it is not confused with the PLAN Assistant.
+- Plan Assistant sends smaller tool descriptions to the AI model, which costs fewer tokens per step.
+- OpenAI text-embedding-3 models are asked for 768 dimensions (the platform's vector size), so they can be used for AI search indexing.
+
 ## [1.2.14] - 2026-12-21
 
 ### Added

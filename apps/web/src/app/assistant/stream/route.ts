@@ -61,7 +61,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         },
         body: JSON.stringify({ text: body.text, locale: body.locale, context: body.context }),
         cache: 'no-store',
-        signal: request.signal,
+        // not tied to the browser request: a tab closed mid-send must not cancel the message before the API saves it
       },
     );
   } catch {

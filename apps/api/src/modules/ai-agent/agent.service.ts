@@ -80,6 +80,9 @@ export class AgentService {
       this.conversations.require(tx, actor, conversationId),
     );
     if ((await this.conversations.sentToday(actor)) >= this.cap) throw dailyCapReached(this.cap);
+    // Saved before the stream starts: a client that goes away (closed tab, cut proxy) never loses its message, and
+    // the turn below still runs to the end, so the answer is in the history when the person comes back.
+    await this.conversations.append(actor, conversationId, 'user', { text: body.text });
     return (emit) =>
       this.loop.run(
         actor,

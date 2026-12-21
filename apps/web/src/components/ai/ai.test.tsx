@@ -196,7 +196,7 @@ describe('AiWorkspace', () => {
     wrap(<AiWorkspace {...base} />);
     await ask(user, 'Anything');
     expect(await screen.findByTestId('ai-unavailable')).toHaveTextContent(
-      'PLAN AI is unavailable right now',
+      'AI suggestions are unavailable right now',
     );
     expect(screen.getByTestId('ai-state')).toHaveTextContent('Unavailable');
     expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled();

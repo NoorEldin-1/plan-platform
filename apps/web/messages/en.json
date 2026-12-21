@@ -49,7 +49,7 @@
       "knowledge": "Knowledge",
       "files": "Files",
       "automation": "Automation",
-      "ai": "PLAN AI",
+      "ai": "AI suggestions",
       "organization": "Organization",
       "admin": "Admin",
       "components": "Design system",
@@ -4568,7 +4568,7 @@
       "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
     },
     "ai_agent": {
-      "label": "Plan Assistant",
+      "label": "PLAN Assistant",
       "description": "The chat assistant that answers questions and prepares actions you confirm."
     }
   },
@@ -5134,7 +5134,7 @@
     }
   },
   "ai": {
-    "title": "PLAN AI",
+    "title": "AI suggestions",
     "sub": "Plan, summarize and draft faster, with every change reviewed by you.",
     "assistant": "Assistant",
     "assistantSub": "Proposes, you decide. Replies only use records you can access.",
@@ -5146,7 +5146,7 @@
     "capabilitiesLabel": "Capabilities",
     "help": "I can plan projects, break tasks into subtasks, identify risks, summarize meeting notes, draft content, suggest workload changes, answer report questions and search your knowledge. Pick a capability below and ask in your own words.",
     "earlierProposal": "A proposal from earlier is still waiting for your decision.",
-    "thinking": "PLAN AI is thinking",
+    "thinking": "Preparing AI suggestions",
     "noAnswer": "The assistant had nothing to add.",
     "fields": {
       "project": "Project",
@@ -5182,12 +5182,12 @@
     "composer": {
       "label": "Message",
       "send": "Send",
-      "prompt": "Ask PLAN AI…",
+      "prompt": "Ask for AI suggestions…",
       "question": "Ask a question…",
       "notes": "Paste the meeting notes here, or leave it empty to summarize the project's recent activity",
       "unavailable": "AI is unavailable"
     },
-    "unavailableTitle": "PLAN AI is unavailable right now",
+    "unavailableTitle": "AI suggestions are unavailable right now",
     "unavailableText": "Tasks, approvals, reports and search all work as normal. Existing proposals stay reviewable. Try again shortly.",
     "continueWithoutAi": "Continue without AI",
     "keywordSearch": "Keyword search",
@@ -5974,7 +5974,7 @@
   },
   "assistant": {
     "open": "Ask PLAN",
-    "title": "Plan Assistant",
+    "title": "PLAN Assistant",
     "close": "Close the assistant",
     "newChat": "New chat",
     "history": "History",
