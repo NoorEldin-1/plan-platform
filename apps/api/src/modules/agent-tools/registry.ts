@@ -4,17 +4,36 @@ import { PROJECTS_TOOLS } from './tools/projects.tools.js';
 import { TASKS_TOOLS } from './tools/tasks.tools.js';
 import { ACTIVITY_TOOLS } from './tools/activity.tools.js';
 import { APPROVALS_TOOLS } from './tools/approvals.tools.js';
+import { AUDIT_TOOLS } from './tools/audit.tools.js';
+import { AUTOMATION_TOOLS } from './tools/automation.tools.js';
 import { BLOCKERS_TOOLS } from './tools/blockers.tools.js';
 import { BUDGETS_TOOLS } from './tools/budgets.tools.js';
+import { CAPACITY_TOOLS } from './tools/capacity.tools.js';
 import { CHANGE_REQUESTS_TOOLS } from './tools/change-requests.tools.js';
 import { COMMENTS_TOOLS } from './tools/comments.tools.js';
 import { DAILY_REPORTS_TOOLS } from './tools/daily-reports.tools.js';
+import { DASHBOARDS_TOOLS } from './tools/dashboards.tools.js';
+import { DEPARTMENTS_TOOLS } from './tools/departments.tools.js';
 import { FILES_TOOLS } from './tools/files.tools.js';
+import { GOALS_TOOLS } from './tools/goals.tools.js';
+import { INVITATIONS_TOOLS } from './tools/invitations.tools.js';
+import { KNOWLEDGE_TOOLS } from './tools/knowledge.tools.js';
+import { LEGAL_HOLDS_TOOLS } from './tools/legal-holds.tools.js';
+import { MEMBERS_TOOLS } from './tools/members.tools.js';
 import { MY_WORK_TOOLS } from './tools/my-work.tools.js';
+import { NOTIFICATIONS_TOOLS } from './tools/notifications.tools.js';
+import { ORGANIZATIONS_TOOLS } from './tools/organizations.tools.js';
 import { PROCEDURES_TOOLS } from './tools/procedures.tools.js';
+import { PROJECT_HEALTH_TOOLS } from './tools/project-health.tools.js';
+import { REPORTS_TOOLS } from './tools/reports.tools.js';
 import { RISKS_TOOLS } from './tools/risks.tools.js';
+import { ROLES_TOOLS } from './tools/roles.tools.js';
+import { SAVED_VIEWS_TOOLS } from './tools/saved-views.tools.js';
 import { SPRINTS_TOOLS } from './tools/sprints.tools.js';
+import { SUPPORT_ACCESS_TOOLS } from './tools/support-access.tools.js';
 import { TASK_TEMPLATES_TOOLS } from './tools/task-templates.tools.js';
+import { TEAMS_TOOLS } from './tools/teams.tools.js';
+import { TENANT_SETTINGS_TOOLS } from './tools/tenant-settings.tools.js';
 import { TIME_TOOLS } from './tools/time.tools.js';
 import { TIMESHEETS_TOOLS } from './tools/timesheets.tools.js';
 
@@ -25,17 +44,36 @@ export const TOOL_REGISTRY: readonly ToolDef[] = Object.freeze([
   ...PROJECTS_TOOLS,
   ...ACTIVITY_TOOLS,
   ...APPROVALS_TOOLS,
+  ...AUDIT_TOOLS,
+  ...AUTOMATION_TOOLS,
   ...BLOCKERS_TOOLS,
   ...BUDGETS_TOOLS,
+  ...CAPACITY_TOOLS,
   ...CHANGE_REQUESTS_TOOLS,
   ...COMMENTS_TOOLS,
   ...DAILY_REPORTS_TOOLS,
+  ...DASHBOARDS_TOOLS,
+  ...DEPARTMENTS_TOOLS,
   ...FILES_TOOLS,
+  ...GOALS_TOOLS,
+  ...INVITATIONS_TOOLS,
+  ...KNOWLEDGE_TOOLS,
+  ...LEGAL_HOLDS_TOOLS,
+  ...MEMBERS_TOOLS,
   ...MY_WORK_TOOLS,
+  ...NOTIFICATIONS_TOOLS,
+  ...ORGANIZATIONS_TOOLS,
   ...PROCEDURES_TOOLS,
+  ...PROJECT_HEALTH_TOOLS,
+  ...REPORTS_TOOLS,
   ...RISKS_TOOLS,
+  ...ROLES_TOOLS,
+  ...SAVED_VIEWS_TOOLS,
   ...SPRINTS_TOOLS,
+  ...SUPPORT_ACCESS_TOOLS,
   ...TASK_TEMPLATES_TOOLS,
+  ...TEAMS_TOOLS,
+  ...TENANT_SETTINGS_TOOLS,
   ...TIME_TOOLS,
   ...TIMESHEETS_TOOLS,
 ]);

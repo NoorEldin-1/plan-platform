@@ -64,7 +64,8 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     sensitive: false,
     permission: 'task.read',
     route: 'GET /tasks/:id',
-    description: 'Read one task with its fields, assignees, dates, status and version.',
+    description:
+      'Read one task (of any project) by id: fields, assignees, dates, status and version.',
     input: routeInput({ id: taskId }),
     run: (actor, args) => svc(TasksService).get(actor, args.id.toLowerCase()),
   }),
