@@ -4562,6 +4562,10 @@
     "procedures": {
       "label": "Delivery procedures",
       "description": "Procedure templates, stages, gates and calculated progress for projects."
+    },
+    "mcp_server": {
+      "label": "MCP server",
+      "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
     }
   },
   "adminSettings": {

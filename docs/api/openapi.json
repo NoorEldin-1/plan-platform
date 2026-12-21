@@ -83,6 +83,9 @@
       "name": "legal-holds"
     },
     {
+      "name": "mcp"
+    },
+    {
       "name": "me"
     },
     {
@@ -12200,6 +12203,183 @@
         }
       }
     },
+    "/mcp/{organizationId}": {
+      "delete": {
+        "operationId": "delete_mcp_organizationId",
+        "summary": "remove",
+        "tags": [
+          "mcp"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp.controller.ts",
+        "x-access": "public",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "get": {
+        "operationId": "get_mcp_organizationId",
+        "summary": "get",
+        "tags": [
+          "mcp"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp.controller.ts",
+        "x-access": "public",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "post_mcp_organizationId",
+        "summary": "handle",
+        "tags": [
+          "mcp"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp.controller.ts",
+        "x-access": "public",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
+    "/mcp/.well-known/oauth-protected-resource/{organizationId}": {
+      "get": {
+        "operationId": "get_mcp_well_known_oauth_protected_resource_organizationId",
+        "summary": "orgMetadata",
+        "tags": [
+          "mcp"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-metadata.controller.ts",
+        "x-access": "public",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
+    "/mcp/.well-known/oauth-protected-resource": {
+      "get": {
+        "operationId": "get_mcp_well_known_oauth_protected_resource",
+        "summary": "metadata",
+        "tags": [
+          "mcp"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-metadata.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
     "/me/documents": {
       "get": {
         "operationId": "get_me_documents",
@@ -23849,6 +24029,12 @@
                         ]
                       },
                       "procedures": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "mcp.server": {
                         "type": [
                           "boolean",
                           "null"

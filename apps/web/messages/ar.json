@@ -4562,6 +4562,10 @@
     "procedures": {
       "label": "إجراءات التسليم",
       "description": "قوالب الإجراءات والمراحل والبوابات والتقدم المحسوب للمشاريع."
+    },
+    "mcp_server": {
+      "label": "خادم MCP",
+      "description": "ربط Claude وأدوات MCP الأخرى بـPLAN بصلاحياتك أنت."
     }
   },
   "adminSettings": {
