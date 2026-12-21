@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 - One name for the assistant everywhere: "PLAN Assistant" / «مساعد PLAN», with the button "Ask PLAN" / «اسأل PLAN».
+- The older AI page is renamed "AI suggestions" / «اقتراحات الذكاء الاصطناعي», so it is not confused with the PLAN Assistant.
 - Plan Assistant sends smaller tool descriptions to the AI model, which costs fewer tokens per step.
 - OpenAI text-embedding-3 models are asked for 768 dimensions (the platform's vector size), so they can be used for AI search indexing.
 

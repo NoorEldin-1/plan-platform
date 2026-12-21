@@ -364,7 +364,10 @@ export const ROLES: RoleInfo[] = [
     ],
     cannot: [
       { en: 'Write or approve content.', ar: 'يكتب المحتوى أو يوافق عليه.' },
-      { en: 'Upload files or use PLAN AI.', ar: 'يرفع ملفات أو يستخدم مساعد PLAN.' },
+      {
+        en: 'Upload files or use AI suggestions.',
+        ar: 'يرفع ملفات أو يستخدم اقتراحات الذكاء الاصطناعي.',
+      },
     ],
   },
   {
@@ -677,11 +680,11 @@ export const SECTIONS: Section[] = [
           },
           {
             navId: 'ai',
-            name: { en: 'PLAN AI', ar: 'مساعد PLAN' },
+            name: { en: 'AI suggestions', ar: 'اقتراحات الذكاء الاصطناعي' },
             where: '/ai',
             what: {
-              en: 'An assistant that summarizes, drafts and answers questions about your work. On by default; the owner can turn it off for the organization.',
-              ar: 'مساعد بيلخّص ويكتب مسودات ويجاوب على أسئلة عن شغلك. متفعّل من الأول، والمالك يقدر يقفله للمؤسسة.',
+              en: 'Suggestions that summarize, draft and answer questions about your work (for a chat that can also act for you, see PLAN Assistant). On by default; the owner can turn it off for the organization.',
+              ar: 'اقتراحات بتلخّص وبتكتب مسودات وبتجاوب على أسئلة عن شغلك. متفعّل من الأول، والمالك يقدر يقفله للمؤسسة.',
             },
             who: { en: 'All staff, when on', ar: 'كل الموظفين، لو متفعّل' },
             roles: STAFF.filter((r) => r !== 'publisher'),
