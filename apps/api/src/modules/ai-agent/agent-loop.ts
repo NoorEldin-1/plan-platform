@@ -198,7 +198,19 @@ export class AgentLoop {
       emit({ type: 'action_pending', action });
       return true;
     }
-    const result = await this.runner.run(actor, def.name, args, { channel: 'assistant' });
+    // A tool that throws (a bug, not a refusal) must not end the whole turn: the model gets an error answer.
+    const result = await this.runner
+      .run(actor, def.name, args, { channel: 'assistant' })
+      .catch((error: unknown): { ok: false; code: string; message: string } => {
+        this.logger.error(
+          `tool ${def.name} threw: ${error instanceof Error ? error.name : 'error'}`,
+        );
+        return {
+          ok: false,
+          code: 'TOOL_ERROR',
+          message: 'The tool failed. Tell the user it is not available right now.',
+        };
+      });
     await answer(
       def.name,
       result.ok,

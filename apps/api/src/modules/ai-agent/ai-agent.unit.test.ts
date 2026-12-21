@@ -92,6 +92,20 @@ describe('model tools', () => {
     expect(all.ok && all.tools).toHaveLength(FIND_LIMIT);
   });
 
+  it('find_tools understands everyday verbs (rename finds update, remove finds delete)', () => {
+    const reg = [
+      ...REG,
+      def('update_task', 'tasks', 'write', 'Change the fields of a task.'),
+      def('delete_task', 'tasks', 'write', 'Delete a task.'),
+    ];
+    const first = (query: string) => {
+      const r = findTools(reg, { query });
+      return r.ok ? (r.tools[0] as { name: string }).name : null;
+    };
+    expect(first('rename task')).toBe('update_task');
+    expect(first('remove task')).toBe('delete_task');
+  });
+
   it('resolves call_tool to its target and rejects a malformed one', () => {
     expect(resolveCall('get_task', { id: 'a' })).toEqual({
       kind: 'tool',
