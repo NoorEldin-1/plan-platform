@@ -191,7 +191,7 @@ describe('error shapes', () => {
     const actor = await h.actor(h.fx.orgA.id, h.fx.orgA.users.owner);
     const pat = await h.app
       .get(McpTokensService)
-      .create(actor, { name: 'protocol', scopes: ['read'], expiresInDays: 1 });
+      .create(actor, { name: 'protocol', scopes: ['read'], expiresInDays: 30 });
     const readOnly = await connect(pat.token);
     expect(
       await errorText(readOnly, 'create_task', {

@@ -42,7 +42,13 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
 }
 
 export type ToolErrorCode =
-  'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION' | 'CONFLICT' | 'FEATURE_DISABLED' | 'RATE_LIMITED';
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'VALIDATION'
+  | 'CONFLICT'
+  | 'FEATURE_DISABLED'
+  | 'RATE_LIMITED'
+  | 'UNAVAILABLE';
 
 export type ToolResult =
   | { ok: true; data: unknown; truncated: boolean }

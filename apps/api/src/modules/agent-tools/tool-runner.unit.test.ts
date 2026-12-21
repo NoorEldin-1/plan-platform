@@ -1,5 +1,10 @@
 import 'reflect-metadata';
-import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import type { PrismaClient } from '@plan/database';
 import type { Principal } from '@plan/permissions';
@@ -166,6 +171,13 @@ describe('ToolRunner.run', () => {
       new UnprocessableEntityException({ code: 'VALIDATION_FAILED', message: 'bad' }),
     );
     expect(await runner.run(a, 'get_thing', { id: ID }, CTX)).toMatchObject({ code: 'VALIDATION' });
+    thing.get.mockRejectedValueOnce(
+      new ServiceUnavailableException({ code: 'STORAGE_UNAVAILABLE', message: 'no storage' }),
+    );
+    expect(await runner.run(a, 'get_thing', { id: ID }, CTX)).toMatchObject({
+      code: 'UNAVAILABLE',
+      message: 'no storage',
+    });
     thing.get.mockRejectedValueOnce(new Error('db down'));
     await expect(runner.run(a, 'get_thing', { id: ID }, CTX)).rejects.toThrow('db down');
   });

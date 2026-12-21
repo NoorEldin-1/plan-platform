@@ -36,7 +36,23 @@ let all: UserHandle;
 let none: UserHandle;
 const fixtures: Record<string, string> = {};
 
-const KNOWN_CODES = /^(FORBIDDEN|NOT_FOUND|VALIDATION|CONFLICT|FEATURE_DISABLED|RATE_LIMITED): /;
+const KNOWN_CODES =
+  /^(FORBIDDEN|NOT_FOUND|VALIDATION|CONFLICT|FEATURE_DISABLED|RATE_LIMITED|UNAVAILABLE): /;
+
+/**
+ * Hand-written argument parts where the generator cannot satisfy a refinement (money strings, hashes, e-mail pipes,
+ * "at least one" rules). Merged over the generated sample.
+ */
+const OVERRIDES: Record<string, Record<string, unknown>> = {
+  apply_ai_proposal: { payloadHash: 'a'.repeat(64), payload: {} },
+  create_budget_line: { planned: '100.00' },
+  log_budget_expense: { amount: '10.00' },
+  invite_member: { email: 'invitee@example.com' },
+  update_feature_flags: { flags: { automation: true } },
+  get_social_metrics: { accountId: '00000000-0000-4000-8000-0000000000aa' },
+};
+/** Tools whose flat schema accepts `{}` but whose route rule rejects it (e.g. "accountId or postIds"). */
+const EMPTY_IS_INVALID = new Set(['get_social_metrics']);
 
 beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
@@ -149,6 +165,7 @@ type Json = {
 
 const FAKE_ID = '00000000-0000-4000-8000-0000000000aa';
 const STRING_CANDIDATES = [
+  '2026-12-01T10:00',
   'x',
   'abc',
   'ABC1',
@@ -214,11 +231,15 @@ const jsonSchema = (def: ToolDef): Json =>
 
 /** Arguments the tool's own schema accepts, or undefined when the generator cannot build them (refinements). */
 function validArgs(def: ToolDef, useFixtures: boolean): Record<string, unknown> | undefined {
-  const args = sample(jsonSchema(def), '', useFixtures) as Record<string, unknown>;
+  const args = {
+    ...(sample(jsonSchema(def), '', useFixtures) as Record<string, unknown>),
+    ...OVERRIDES[def.name],
+  };
   return parseToolArgs(def.input, args).success ? args : undefined;
 }
 
-const acceptsEmpty = (def: ToolDef): boolean => parseToolArgs(def.input, {}).success;
+const acceptsEmpty = (def: ToolDef): boolean =>
+  !EMPTY_IS_INVALID.has(def.name) && parseToolArgs(def.input, {}).success;
 
 const report = (problems: string[]): string =>
   `${problems.length} problem(s):\n${problems.join('\n')}`;
@@ -327,7 +348,7 @@ describe('MCP conformance of every registry tool', () => {
           problems.push(
             `${def.name} (no valid sample): ${r.kind} ${r.kind === 'ok' ? '' : r.text}`,
           );
-        else problems.push(`${def.name}: the generator could not build valid arguments`);
+        else problems.push(`${def.name}: the generator could not build valid arguments: ${r.text}`);
         continue;
       }
       const data =

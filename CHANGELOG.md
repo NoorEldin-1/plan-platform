@@ -12,6 +12,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ### Changed
 - The `search` tool searches every kind of record (projects, tasks, people, knowledge pages) unless a type is asked for, and its description tells AI models to pass a type only when the user wants one kind.
 
+### Fixed
+- MCP and Plan Assistant tools: when a service PLAN depends on is unavailable (for example file or export storage), the tool now answers `UNAVAILABLE` with the reason instead of an internal error.
+
 ## [1.2.15] - 2026-12-21
 
 ### Fixed

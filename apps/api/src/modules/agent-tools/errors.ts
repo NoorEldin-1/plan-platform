@@ -23,6 +23,8 @@ const BY_STATUS: Record<number, ToolErrorCode> = {
   422: 'VALIDATION',
   423: 'CONFLICT',
   429: 'RATE_LIMITED',
+  // A dependency the route needs is not configured or down (e.g. file storage): the UI shows the same 503.
+  503: 'UNAVAILABLE',
 };
 
 /**
