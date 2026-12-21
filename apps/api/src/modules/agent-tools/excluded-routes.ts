@@ -31,6 +31,61 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
   { route: 'DELETE /projects/:id/milestones/:milestoneId', reason: 'hard-delete' },
   { route: 'DELETE /projects/:id/deliverables/:deliverableId', reason: 'hard-delete' },
   { route: 'DELETE /project-templates/:id', reason: 'hard-delete' },
+  // knowledge
+  {
+    route: 'DELETE /knowledge/folders/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the (empty) folder row.',
+  },
+  // capacity: these rows are deleted outright (no archive); editing or a new row is the tool path
+  {
+    route: 'DELETE /capacity/schedules/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the schedule and its holidays.',
+  },
+  {
+    route: 'DELETE /capacity/assignments/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the assignment row.',
+  },
+  {
+    route: 'DELETE /capacity/holidays/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the holiday row.',
+  },
+  {
+    route: 'DELETE /capacity/allocations/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the allocation row.',
+  },
+  // saved-views
+  { route: 'DELETE /saved-views/:id', reason: 'hard-delete', note: 'Deletes the saved view row.' },
+  // members: removal deletes the membership and its grants; suspend_member is the reversible tool
+  {
+    route: 'DELETE /members/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the membership; use suspend_member.',
+  },
+  // roles / teams / departments
+  {
+    route: 'DELETE /roles/:id',
+    reason: 'hard-delete',
+    note: 'Deletes the role and its grant history rows.',
+  },
+  { route: 'DELETE /teams/:id', reason: 'hard-delete', note: 'Deletes the team row.' },
+  { route: 'DELETE /departments/:id', reason: 'hard-delete', note: 'Deletes the department row.' },
+  // audit: list_audit_logs covers reading
+  {
+    route: 'GET /audit-logs/export',
+    reason: 'binary-download/upload',
+    note: 'Streams a CSV file and requires a fresh MFA step-up; list_audit_logs reads the same rows.',
+  },
+  // support-access
+  {
+    route: 'POST /support-access/grants/:id/approve',
+    reason: 'admin-internal',
+    note: 'Lets a platform operator into the tenant and requires a fresh MFA step-up: a person approves in the app.',
+  },
   // mcp-server: credentials are created and revoked by the person in the app, never by a client holding one
   { route: 'GET /mcp-tokens', reason: 'auth/session' },
   { route: 'POST /mcp-tokens', reason: 'auth/session' },
