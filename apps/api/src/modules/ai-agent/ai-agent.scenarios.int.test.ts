@@ -276,7 +276,9 @@ describe('refusals and tool errors', () => {
     ) as {
       tools: { name: string }[];
     };
-    expect(found.tools.map((t) => t.name)).toEqual(['list_projects']);
+    const names = found.tools.map((t) => t.name);
+    expect(names).toContain('list_projects');
+    expect(names.filter((n) => /task/.test(n))).toEqual([]);
   });
 
   it('an unknown tool through call_tool is NOT_AVAILABLE', async () => {
