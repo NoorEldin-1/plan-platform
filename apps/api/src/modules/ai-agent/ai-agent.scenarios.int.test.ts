@@ -259,7 +259,8 @@ describe('refusals and tool errors', () => {
     ]);
     await run(model, () => send(api, id, 'what can I do?'));
     const found = model.requests[1]!.messages.find((m) => m.role === 'tool')!.content;
-    expect(found).toContain('get_task');
+    expect(found).toContain('"tools"');
+    expect(found).not.toContain('create_project');
     expect(found).not.toContain('create_task');
   });
 
