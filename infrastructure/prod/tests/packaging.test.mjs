@@ -784,7 +784,7 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   // RFC 9728 path-suffixed MCP metadata discovery goes to the API's metadata route, not to the web app.
   assert.ok(
     web.includes(
-      '/api/v1/mcp/.well-known/oauth-protected-resource$1 break;\n    set $up_api http://api:4000;',
+      'set $up_api http://api:4000;\n    rewrite "^/\\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;',
     ),
     'MCP metadata rewrite proxies to the API',
   );
