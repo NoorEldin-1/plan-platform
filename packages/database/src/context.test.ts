@@ -44,6 +44,10 @@ describe('buildContextStatements', () => {
 
   it('rejects an invitation hash that is not 64 hex chars', () => {
     expect(() => buildContextStatements({ inviteTokenHash: 'abc' })).toThrow(/inviteTokenHash/);
+    expect(buildContextStatements({ mcpTokenHash: 'B'.repeat(64) })).toEqual([
+      { name: TENANT_SETTING.mcpTokenHash, value: 'b'.repeat(64) },
+    ]);
+    expect(() => buildContextStatements({ mcpTokenHash: 'abc' })).toThrow(/mcpTokenHash/);
   });
 
   it('rejects an invalid org id before any SQL can be built', () => {

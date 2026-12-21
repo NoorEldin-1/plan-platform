@@ -81,6 +81,7 @@ model User {
   memberships         Membership[]
   auditLogs           AuditLog[]
   acceptedInvitations Invitation[]
+  mcpTokens           McpToken[]
 
   @@unique([oidcIssuer, oidcSubject])
   @@index([email])
@@ -137,6 +138,7 @@ model Organization {
   approvalStepApprovers    ApprovalStepApprover[]
   approvalDecisions        ApprovalDecision[]
   approvalDelegations      ApprovalDelegation[]
+  mcpTokens                McpToken[]
 
   @@map("organizations")
 }
@@ -3216,4 +3218,27 @@ model EnvironmentCredential {
   @@unique([organizationId, id])
   @@index([organizationId, environmentId], map: "environment_credentials_org_env_idx")
   @@map("environment_credentials")
+}
+
+/// MCP personal access tokens (`plan_pat_...`): bound to one user in one organization, stored as a sha-256 hash.
+model McpToken {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  name           String
+  /// First 12 characters of the token, shown to recognise it (never enough to use it).
+  tokenPrefix    String    @map("token_prefix")
+  tokenHash      String    @unique @map("token_hash")
+  /// 'read' and/or 'write'.
+  scopes         String[]
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, userId])
+  @@map("mcp_tokens")
 }

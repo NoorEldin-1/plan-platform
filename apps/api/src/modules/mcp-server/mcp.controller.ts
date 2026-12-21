@@ -1,20 +1,36 @@
 import { Controller, Delete, Get, Inject, Logger, Param, Post, Req, Res } from '@nestjs/common';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  type CallToolResult,
+  type Tool,
+} from '@modelcontextprotocol/sdk/types.js';
 import { TokenVerificationError, type JwtVerifier } from '@plan/auth';
 import { SkipPermissionCheck } from '@plan/permissions/nest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
 import { AUTH_ERROR } from '../../auth/auth.errors.js';
 import { extractBearerToken, JWT_VERIFIER } from '../../auth/auth.guard.js';
-import type { ActiveOrganization, AuthUser } from '../../auth/auth.types.js';
 import { Public } from '../../auth/decorators.js';
 import { IdentityService } from '../../auth/identity.service.js';
 import { MembershipService } from '../../auth/membership.service.js';
+import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
+import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
+import { passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import type { Actor } from '../organizations/actor.js';
 import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
+import { McpClientNames } from './mcp-client-names.js';
+import { McpConfirmations } from './mcp-confirmation.js';
 import { MCP_CONFIG, resourceMetadataUrl, type McpConfig } from './mcp.config.js';
+import { MCP_CONFIRMATIONS } from './mcp-server.tokens.js';
+import { isPatShaped, McpTokensService, type McpScope } from './mcp-tokens.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Tool calls per user per organization per minute. */
+export const MCP_CALLS_PER_MINUTE = 60;
 
 type Req = IncomingMessage & { body?: unknown; correlationId?: string };
 type Res = ServerResponse;
@@ -24,17 +40,30 @@ class McpHttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
-    readonly authenticate?: string,
+    readonly headers: Record<string, string> = {},
   ) {
     super(message);
   }
 }
 
+interface McpCaller {
+  actor: Actor;
+  scopes: McpScope[];
+}
+
+const SERVER_INSTRUCTIONS =
+  'PLAN project-management tools, acting as the signed-in user with exactly their permissions in one organization. ' +
+  'Use search to find ids by name. Tools marked SENSITIVE first return status "confirmation_required" with a ' +
+  'summary: show the summary to the user and only call again with the same arguments plus "confirmation" after ' +
+  'they agree. Never invent ids.';
+
 /**
- * MCP endpoint of one organization (Streamable HTTP, stateless: every POST carries its own bearer token).
- * Authentication is done here instead of by the global `AuthGuard` because MCP clients need the RFC 9728
- * `WWW-Authenticate` challenge to discover the authorization server, and the organization comes from the path.
+ * MCP endpoint of one organization (Streamable HTTP, stateless: every POST carries its own credentials).
+ * Credentials: an OAuth access token from the PLAN identity provider (audience `plan-api`), or a personal access
+ * token (`plan_pat_...`) of this organization. Authentication is done here instead of by the global `AuthGuard`
+ * because MCP clients need the RFC 9728 `WWW-Authenticate` challenge, and the organization comes from the path.
  * The membership is re-read on every call (suspension and removal apply at once). Feature flag `mcp.server`.
+ * Tools are the shared registry (`agent-tools`): the same permission checks, services and audit as the app.
  */
 @Controller('mcp')
 @Public()
@@ -49,6 +78,11 @@ export class McpController {
     private readonly identities: IdentityService,
     private readonly memberships: MembershipService,
     private readonly flags: FeatureFlagsService,
+    private readonly tokens: McpTokensService,
+    private readonly runner: ToolRunner,
+    private readonly clientNames: McpClientNames,
+    @Inject(MCP_CONFIRMATIONS) private readonly confirmations: McpConfirmations,
+    @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
   ) {}
 
   @Post(':organizationId')
@@ -58,8 +92,26 @@ export class McpController {
     @Res() res: Res,
   ): Promise<void> {
     try {
-      const { user, organization } = await this.authenticate(req, organizationId);
-      const server = this.buildServer(user, organization);
+      const caller = await this.authenticate(req, organizationId);
+      const messages = [req.body].flat() as ({ method?: unknown; params?: unknown } | null)[];
+      if (messages.some((m) => m?.method === 'tools/call')) {
+        const d = await this.limits.hit(
+          `mcp:calls:${caller.actor.userId}:${caller.actor.organizationId}`,
+          MCP_CALLS_PER_MINUTE,
+          60_000,
+        );
+        if (!d.allowed)
+          throw new McpHttpError(429, 'RATE_LIMITED', 'Too many tool calls; slow down', {
+            'Retry-After': String(d.retryAfterSeconds),
+          });
+      }
+      const init = messages.find((m) => m?.method === 'initialize');
+      const clientName = (init?.params as { clientInfo?: { name?: unknown } } | undefined)
+        ?.clientInfo?.name;
+      if (typeof clientName === 'string' && clientName.trim())
+        await this.clientNames.remember(caller.actor, clientName.trim().slice(0, 60));
+
+      const server = this.buildServer(caller);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
@@ -88,14 +140,19 @@ export class McpController {
     this.methodNotAllowed(res);
   }
 
-  private async authenticate(
-    req: Req,
-    rawOrganizationId: string,
-  ): Promise<{ user: AuthUser; organization: ActiveOrganization }> {
+  private async authenticate(req: Req, rawOrganizationId: string): Promise<McpCaller> {
     if (!UUID.test(rawOrganizationId)) throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
     const organizationId = rawOrganizationId.toLowerCase();
-    const challenge = (extra = ''): string =>
-      `Bearer resource_metadata="${resourceMetadataUrl(this.config, organizationId)}"${extra}`;
+    const challenge = (extra = ''): Record<string, string> => ({
+      'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(this.config, organizationId)}"${extra}`,
+    });
+    const invalid = (): McpHttpError =>
+      new McpHttpError(
+        401,
+        AUTH_ERROR.UNAUTHENTICATED,
+        'Invalid access token',
+        challenge(', error="invalid_token"'),
+      );
 
     const token = extractBearerToken(req);
     if (!token)
@@ -105,73 +162,116 @@ export class McpController {
         'Authentication required',
         challenge(),
       );
-    let identity;
-    try {
-      identity = await this.verifier.verify(token);
-    } catch (error) {
-      if (error instanceof TokenVerificationError) {
-        if (error.code === 'provider_unavailable')
-          throw new McpHttpError(
-            503,
-            AUTH_ERROR.PROVIDER_UNAVAILABLE,
-            'Identity provider unavailable',
-          );
-        throw new McpHttpError(
-          401,
-          AUTH_ERROR.UNAUTHENTICATED,
-          'Invalid access token',
-          challenge(', error="invalid_token"'),
-        );
-      }
-      throw error;
-    }
-    const user = await this.identities.resolveUser(identity);
 
-    let organization: ActiveOrganization;
+    let userId: string;
+    let scopes: McpScope[];
+    if (isPatShaped(token)) {
+      const pat = await this.tokens.verify(token, organizationId);
+      if (!pat) throw invalid();
+      userId = pat.userId;
+      scopes = pat.scopes;
+    } else {
+      let identity;
+      try {
+        identity = await this.verifier.verify(token);
+      } catch (error) {
+        if (error instanceof TokenVerificationError) {
+          if (error.code === 'provider_unavailable')
+            throw new McpHttpError(
+              503,
+              AUTH_ERROR.PROVIDER_UNAVAILABLE,
+              'Identity provider unavailable',
+            );
+          throw invalid();
+        }
+        throw error;
+      }
+      userId = (await this.identities.resolveUser(identity)).id;
+      scopes = ['read', 'write'];
+    }
+
+    let actor: Actor;
     try {
-      organization = await this.memberships.loadActiveOrganization(user.id, organizationId);
+      actor = await this.memberships.buildActorForMembership(
+        userId,
+        organizationId,
+        req.correlationId,
+      );
     } catch (error) {
-      const code = (error as { getResponse?(): unknown }).getResponse?.() as
+      const body = (error as { getResponse?(): unknown }).getResponse?.() as
         { code?: string; message?: string } | undefined;
       // Not a member: same answer as an unknown organization (no existence oracle).
-      if (code?.code === AUTH_ERROR.NOT_A_MEMBER)
+      if (body?.code === AUTH_ERROR.NOT_A_MEMBER)
         throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
-      if (code?.code) throw new McpHttpError(403, code.code, code.message ?? 'Forbidden');
+      if (body?.code) throw new McpHttpError(403, body.code, body.message ?? 'Forbidden');
       throw error;
     }
-    if (organization.principal.membershipType === 'client')
+    if (actor.principal.membershipType === 'client')
       throw new McpHttpError(403, 'PORTAL_ONLY', 'Client accounts can only use the client portal');
     if (!(await this.flags.isEnabled(organizationId, 'mcp.server')))
       throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
-    return { user, organization };
+    return { actor: { ...actor, channel: 'mcp' }, scopes };
   }
 
-  private buildServer(user: AuthUser, organization: ActiveOrganization): McpServer {
-    const server = new McpServer({ name: 'plan', version: '1.0.0' });
-    server.registerTool(
-      'whoami',
-      {
-        title: 'Who am I',
-        description:
-          'Returns the signed-in PLAN user, the organization this connection is bound to and the roles held there.',
-        annotations: { readOnlyHint: true },
-      },
-      () => {
-        const data = {
-          user: { id: user.id, email: user.email, displayName: user.displayName },
-          organization: {
-            id: organization.organizationId,
-            name: organization.organizationName,
-            slug: organization.organizationSlug,
-          },
-          roles: organization.roles,
-        };
-        return {
-          content: [{ type: 'text' as const, text: JSON.stringify(data) }],
-          structuredContent: data,
-        };
-      },
+  private buildServer(caller: McpCaller): Server {
+    const server = new Server(
+      { name: 'plan', version: '1.3.0' },
+      { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
     );
+    const allowed = (t: ToolDef): boolean => t.kind === 'read' || caller.scopes.includes('write');
+
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      const tools = (await this.runner.list(caller.actor)).filter(allowed);
+      return { tools: tools.map(toMcpTool) };
+    });
+
+    server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
+      const { name } = request.params;
+      const { confirmation, ...args } = request.params.arguments ?? {};
+      const def = (await this.runner.list(caller.actor)).find((t) => t.name === name);
+      if (def && !allowed(def))
+        return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
+
+      if (def?.sensitive) {
+        const parsed = def.input.safeParse(args);
+        if (!parsed.success)
+          return toolError(
+            'VALIDATION',
+            parsed.error.issues
+              .map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`)
+              .join('; '),
+          );
+        if (!passesGate(caller.actor.principal, def))
+          return toolError('FORBIDDEN', 'You do not have permission to do this');
+        if (typeof confirmation !== 'string' || confirmation === '') {
+          const pending = {
+            status: 'confirmation_required',
+            summary: `${def.description} Arguments: ${JSON.stringify(args)}`,
+            confirmation: this.confirmations.issue(caller.actor, name, args),
+            expiresInSeconds: 300,
+            next: 'Show the summary to the user. Only if they agree, call this tool again with the same arguments plus "confirmation".',
+          };
+          return {
+            content: [{ type: 'text', text: JSON.stringify(pending) }],
+            structuredContent: pending,
+          };
+        }
+        if (!(await this.confirmations.consume(caller.actor, name, args, confirmation)))
+          return toolError(
+            'CONFIRMATION_INVALID',
+            'The confirmation is invalid, expired, already used, or for other arguments: call again without "confirmation" to get a new one',
+          );
+      }
+
+      const clientName = await this.clientNames.recall(caller.actor);
+      const result = await this.runner.run(caller.actor, name, args, {
+        channel: 'mcp',
+        ...(clientName ? { clientName } : {}),
+      });
+      if (!result.ok) return toolError(result.code, result.message);
+      const payload = result.truncated ? { data: result.data, truncated: true } : result.data;
+      return { content: [{ type: 'text', text: JSON.stringify(payload ?? null) }] };
+    });
     return server;
   }
 
@@ -190,8 +290,41 @@ export class McpController {
 
   private fail(res: Res, error: McpHttpError): void {
     res.statusCode = error.status;
-    if (error.authenticate) res.setHeader('WWW-Authenticate', error.authenticate);
+    for (const [k, v] of Object.entries(error.headers)) res.setHeader(k, v);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ code: error.code, message: error.message }));
   }
+}
+
+function toolError(code: string, message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: `${code}: ${message}` }] };
+}
+
+/** The MCP description of one registry tool (JSON Schema of its input; sensitive tools take `confirmation`). */
+export function toMcpTool(def: ToolDef): Tool {
+  const schema = z.toJSONSchema(def.input, { io: 'input', unrepresentable: 'any' }) as Record<
+    string,
+    unknown
+  > & { properties?: Record<string, unknown> };
+  delete schema.$schema;
+  if (def.sensitive)
+    schema.properties = {
+      ...(schema.properties ?? {}),
+      confirmation: {
+        type: 'string',
+        description: 'The confirmation token returned by the first call, after the user agreed.',
+      },
+    };
+  return {
+    name: def.name,
+    description: def.sensitive
+      ? `${def.description} SENSITIVE: the first call only returns a summary to confirm with the user.`
+      : def.description,
+    inputSchema: { ...schema, type: 'object' } as Tool['inputSchema'],
+    annotations: {
+      readOnlyHint: def.kind === 'read',
+      destructiveHint: def.sensitive,
+      openWorldHint: false,
+    },
+  };
 }

@@ -1776,6 +1776,26 @@ erDiagram
   }
 ```
 
+## MCP server (v1.3)
+
+```mermaid
+erDiagram
+  organizations ||--o{ mcp_tokens : "organization_id"
+  users ||--o{ mcp_tokens : "user_id"
+  mcp_tokens {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text name
+    text token_prefix
+    text token_hash
+    timestamptz expires_at
+    timestamptz last_used_at "nullable"
+    timestamptz revoked_at "nullable"
+    timestamptz created_at
+  }
+```
+
 ## Legal holds (fix wave 2)
 
 ```mermaid

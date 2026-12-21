@@ -14,6 +14,7 @@ const DOC = {
 
 export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<string, unknown>>> = {
   'PATCH /automation/workflows/{id}': () => ({ name: 'Security probe' }),
+  'POST /mcp-tokens': () => ({ name: 'Security probe', scopes: ['read'], expiresInDays: 30 }),
   'PATCH /comments/{id}': () => ({ body: DOC }),
   'PATCH /organizations/{id}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{id}/phases/{phaseId}': () => ({ name: 'Security probe' }),

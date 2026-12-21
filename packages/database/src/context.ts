@@ -10,6 +10,7 @@ export const TENANT_SETTING = {
   orgId: 'app.org_id',
   userId: 'app.user_id',
   inviteTokenHash: 'app.invite_token_hash',
+  mcpTokenHash: 'app.mcp_token_hash',
 } as const;
 
 export type TenantSettingName = (typeof TENANT_SETTING)[keyof typeof TENANT_SETTING];
@@ -21,6 +22,8 @@ export interface TenantContext {
   userId?: string;
   /** sha-256 hex of an invitation token being looked up (pre-membership). */
   inviteTokenHash?: string;
+  /** sha-256 hex of an MCP personal access token being verified (before the user is known). */
+  mcpTokenHash?: string;
 }
 
 export interface ContextStatement {
@@ -57,6 +60,13 @@ export function buildContextStatements(ctx: TenantContext): ContextStatement[] {
       throw new TypeError('inviteTokenHash must be a 64 character hex sha-256 digest');
     }
     out.push({ name: TENANT_SETTING.inviteTokenHash, value: hash });
+  }
+  if (ctx.mcpTokenHash !== undefined) {
+    const hash = typeof ctx.mcpTokenHash === 'string' ? ctx.mcpTokenHash.toLowerCase() : '';
+    if (!SHA256_HEX_RE.test(hash)) {
+      throw new TypeError('mcpTokenHash must be a 64 character hex sha-256 digest');
+    }
+    out.push({ name: TENANT_SETTING.mcpTokenHash, value: hash });
   }
   return out;
 }

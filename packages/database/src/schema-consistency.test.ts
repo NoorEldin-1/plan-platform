@@ -158,6 +158,7 @@ describe('schema/migration consistency', () => {
         'stage_outputs',
         'tailoring_logs',
         'template_recommendations',
+        'mcp_tokens',
         'project_environments',
         'environment_credentials',
         'users',

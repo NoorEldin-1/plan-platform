@@ -86,6 +86,9 @@
       "name": "mcp"
     },
     {
+      "name": "mcp-tokens"
+    },
+    {
       "name": "me"
     },
     {
@@ -12198,6 +12201,123 @@
                 ]
               },
               "x-zod-schema": "placeHoldBody"
+            }
+          }
+        }
+      }
+    },
+    "/mcp-tokens/{id}/revoke": {
+      "post": {
+        "operationId": "post_mcp_tokens_id_revoke",
+        "summary": "revoke",
+        "tags": [
+          "mcp-tokens"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-tokens.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-tokens": {
+      "get": {
+        "operationId": "get_mcp_tokens",
+        "summary": "list",
+        "tags": [
+          "mcp-tokens"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-tokens.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_mcp_tokens",
+        "summary": "create",
+        "tags": [
+          "mcp-tokens"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-tokens.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "x-zod-schema": "createMcpTokenBody"
             }
           }
         }

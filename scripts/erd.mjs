@@ -149,6 +149,7 @@ const SECTIONS = [
     ],
   ],
   ['Support access (4.8a)', ['SupportAccessGrant']],
+  ['MCP server (v1.3)', ['McpToken']],
   ['Legal holds (fix wave 2)', ['LegalHold']],
   ['Daily reports and summaries (fix wave 2)', ['DailyReport', 'DailySummaryRun']],
   ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],

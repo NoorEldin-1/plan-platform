@@ -5,6 +5,7 @@ import { withSystem } from '@plan/database';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
+import { McpTokensService } from './mcp-tokens.service.js';
 
 // MCP spike (task M0): stateless Streamable HTTP endpoint per organization, bearer auth with the RFC 9728
 // challenge, protected-resource metadata, flag `mcp.server`, and the `whoami` tool through the official SDK client.
@@ -124,12 +125,126 @@ describe('whoami through the SDK client', () => {
       }),
     );
     const tools = await client.listTools();
-    expect(tools.tools.map((t) => t.name)).toEqual(['whoami']);
-    const result = (await client.callTool({ name: 'whoami', arguments: {} })) as unknown as {
-      structuredContent: { user: { id: string }; organization: { id: string } };
+    const names = tools.tools.map((t) => t.name);
+    expect(names).toContain('whoami');
+    expect(names).toContain('delete_task');
+    const result = await textOf(client, 'whoami', {});
+    expect(result.user.id).toBe(h.fx.orgA.users.owner.id);
+    expect(result.organization.id).toBe(h.fx.orgA.id);
+    await client.close();
+  });
+});
+
+type ToolText = { isError?: boolean; content: { type: string; text: string }[] };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function textOf(client: Client, name: string, args: Record<string, unknown>): Promise<any> {
+  const r = (await client.callTool({ name, arguments: args })) as unknown as ToolText;
+  const text = r.content[0]!.text;
+  return r.isError ? { error: text } : JSON.parse(text);
+}
+
+async function connect(token: string, orgId = h.fx.orgA.id): Promise<Client> {
+  const client = new Client({ name: 'plan-int-test', version: '1.0.0' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url(orgId)), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
+}
+
+async function ownerPat(scopes: ('read' | 'write')[]): Promise<{ token: string; id: string }> {
+  const actor = await h.actor(h.fx.orgA.id, h.fx.orgA.users.owner);
+  const created = await h.app
+    .get(McpTokensService)
+    .create(actor, { name: 'int test', scopes, expiresInDays: 30 });
+  return { token: created.token, id: created.item.id };
+}
+
+describe('personal access tokens', () => {
+  it('a read-only token lists no write tool and cannot call one', async () => {
+    await enable(h.fx.orgA.id);
+    const pat = await ownerPat(['read']);
+    expect(pat.token.startsWith('plan_pat_')).toBe(true);
+    const client = await connect(pat.token);
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toContain('whoami');
+    expect(names).not.toContain('delete_task');
+    expect((await textOf(client, 'whoami', {})).user.id).toBe(h.fx.orgA.users.owner.id);
+    const denied = await textOf(client, 'delete_task', {
+      id: '00000000-0000-4000-8000-000000000000',
+      expectedVersion: 1,
+    });
+    expect(denied.error).toMatch(/^FORBIDDEN/);
+    await client.close();
+  });
+
+  it('is rejected on another organization and after revocation', async () => {
+    await enable(h.fx.orgA.id);
+    await enable(h.fx.orgB.id);
+    const pat = await ownerPat(['read', 'write']);
+    expect((await initialize(pat.token, h.fx.orgB.id)).status).toBe(401);
+    expect((await initialize(pat.token)).status).toBe(200);
+    const actor = await h.actor(h.fx.orgA.id, h.fx.orgA.users.owner);
+    await h.app.get(McpTokensService).revoke(actor, pat.id);
+    const res = await initialize(pat.token);
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain('error="invalid_token"');
+  });
+
+  it("the REST routes list, create and revoke only the caller's tokens", async () => {
+    await enable(h.fx.orgA.id);
+    const token = await ownerToken();
+    const headers = {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      'x-org-id': h.fx.orgA.id,
     };
-    expect(result.structuredContent.user.id).toBe(h.fx.orgA.users.owner.id);
-    expect(result.structuredContent.organization.id).toBe(h.fx.orgA.id);
+    const created = await fetch(`${base}/api/v1/mcp-tokens`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'rest', scopes: ['read'], expiresInDays: 90 }),
+    });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { token: string; item: { id: string } };
+    expect(body.token.startsWith('plan_pat_')).toBe(true);
+    const list = (await (await fetch(`${base}/api/v1/mcp-tokens`, { headers })).json()) as {
+      items: { id: string }[];
+    };
+    expect(list.items.map((i) => i.id)).toContain(body.item.id);
+    expect(JSON.stringify(list)).not.toContain(body.token);
+    const revoked = await fetch(`${base}/api/v1/mcp-tokens/${body.item.id}/revoke`, {
+      method: 'POST',
+      headers,
+    });
+    expect(revoked.status).toBe(200);
+  });
+});
+
+describe('sensitive tools need a confirmation', () => {
+  it('returns confirmation_required first, accepts the confirmation once', async () => {
+    await enable(h.fx.orgA.id);
+    const client = await connect(await ownerToken());
+    const args = { id: '00000000-0000-4000-8000-000000000000', expectedVersion: 1 };
+    const first = await textOf(client, 'delete_task', args);
+    expect(first.status).toBe('confirmation_required');
+    expect(typeof first.confirmation).toBe('string');
+    const other = await textOf(client, 'delete_task', {
+      ...args,
+      expectedVersion: 2,
+      confirmation: first.confirmation,
+    });
+    expect(other.error).toMatch(/^CONFIRMATION_INVALID/);
+    const second = await textOf(client, 'delete_task', {
+      ...args,
+      confirmation: first.confirmation,
+    });
+    expect(second.error).toMatch(/^NOT_FOUND/);
+    const replay = await textOf(client, 'delete_task', {
+      ...args,
+      confirmation: first.confirmation,
+    });
+    expect(replay.error).toMatch(/^CONFIRMATION_INVALID/);
     await client.close();
   });
 });
