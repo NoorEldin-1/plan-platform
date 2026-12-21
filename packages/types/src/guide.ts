@@ -1332,6 +1332,88 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'mcp-server',
+    title: {
+      en: 'Connect Claude and other AI apps (MCP)',
+      ar: 'ربط Claude وتطبيقات الذكاء الاصطناعي (MCP)',
+    },
+    intro: {
+      en: 'PLAN speaks the Model Context Protocol (MCP), so Claude and other AI apps can read and update your work for you. The app acts as you: it can only see and do what you can.',
+      ar: 'PLAN بيدعم بروتوكول MCP، فـ Claude وتطبيقات الذكاء الاصطناعي التانية تقدر تقرا شغلك وتحدّثه بدالك. التطبيق بيشتغل باسمك: بيشوف ويعمل بس اللي إنت تقدر تعمله.',
+    },
+    roles: STAFF,
+    blocks: [
+      {
+        kind: 'steps',
+        title: {
+          en: 'Connect claude.ai or Claude Desktop',
+          ar: 'اربط claude.ai أو Claude Desktop',
+        },
+        link: '/me/connections',
+        items: [
+          {
+            en: 'Open your menu (your name, top right) → “Connections” and copy the MCP server URL.',
+            ar: 'افتح القائمة بتاعتك (اسمك فوق) ← “الاتصالات” وانسخ عنوان خادم MCP.',
+          },
+          {
+            en: 'In claude.ai open Settings → Connectors → “Add custom connector” and paste the URL.',
+            ar: 'في claude.ai افتح Settings ← Connectors ← “Add custom connector” والصق العنوان.',
+          },
+          {
+            en: 'Under “Advanced settings” choose “Your own OAuth client”, enter the Client ID plan-mcp and leave the secret empty. (“Claude’s OAuth client (CIMD)” is not supported yet.)',
+            ar: 'من “Advanced settings” اختار “Your own OAuth client” واكتب معرّف العميل plan-mcp وسيب الـ secret فاضي. (خيار “Claude’s OAuth client (CIMD)” مش مدعوم لسه.)',
+          },
+          {
+            en: 'Press Connect and sign in with your PLAN account. Claude Desktop shows the same connector.',
+            ar: 'اضغط Connect وسجل دخول بحساب PLAN. Claude Desktop بيظهر فيه نفس الـ connector.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        text: {
+          en: 'Claude Code: run “claude mcp add --transport http plan <URL>”, then /mcp to sign in. The exact command is on the Connections page.',
+          ar: 'Claude Code: شغّل “claude mcp add --transport http plan <URL>” وبعدين /mcp عشان تسجل دخول. الأمر بالظبط موجود في صفحة “الاتصالات”.',
+        },
+      },
+      {
+        kind: 'list',
+        title: { en: 'Personal tokens', ar: 'التوكنات الشخصية' },
+        items: [
+          {
+            en: 'For apps that cannot sign in with OAuth: on the Connections page create a token (read only, or read and write; 30, 90 or 365 days) and send it as “Authorization: Bearer plan_pat_…”.',
+            ar: 'للتطبيقات اللي ماتقدرش تسجل دخول بـ OAuth: من صفحة “الاتصالات” اعمل توكن (قراءة بس، أو قراءة وكتابة؛ 30 أو 90 أو 365 يوم) وابعته كده: “Authorization: Bearer plan_pat_…”.',
+          },
+          {
+            en: 'The token is shown only once. Copy it right away; PLAN keeps only a fingerprint of it.',
+            ar: 'التوكن بيظهر مرة واحدة بس. انسخه على طول؛ PLAN بيحتفظ ببصمة منه بس.',
+          },
+          {
+            en: '“Revoke” stops a token at once. The list shows when each token was last used.',
+            ar: '“إلغاء التوكن” بيوقفه فورًا. والقائمة بتوضح آخر مرة كل توكن اتستخدم فيها.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'Sensitive actions (deleting, approving and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
+          ar: 'الإجراءات الحساسة (الحذف والموافقة وغيرها) بتطلب من التطبيق تأكيد الأول. الحد 60 استدعاء أداة في الدقيقة لكل شخص. وكل تغيير بيتعمل من تطبيق بيظهر في سجل التدقيق بعلامة “عبر …” فيها اسم التطبيق.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Administrators turn this on with the “MCP server” feature flag (Admin → Settings). While it is off, “Connections” is hidden and apps cannot connect.',
+          ar: 'المسؤولين بيشغّلوا ده من علامة الميزة “خادم MCP” (الإدارة ← الإعدادات). وهي مقفولة، “الاتصالات” بتختفي والتطبيقات ماتقدرش تتصل.',
+        },
+        roles: ['owner'],
+      },
+    ],
+  },
+  {
     id: 'daily',
     title: { en: 'Daily report, time and leave', ar: 'التقرير اليومي والوقت والإجازات' },
     intro: {

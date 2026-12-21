@@ -86,6 +86,16 @@ export function Topbar() {
       icon: 'clock',
       onSelect: () => push('/me/timesheets'),
     },
+    ...(session.featureFlags.includes('mcp.server')
+      ? [
+          {
+            id: 'connections',
+            label: t('connections'),
+            icon: 'link' as const,
+            onSelect: () => push('/me/connections'),
+          },
+        ]
+      : []),
     ...(devTools
       ? [
           {

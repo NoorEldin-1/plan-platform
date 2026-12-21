@@ -77,7 +77,8 @@
     "signOutTitle": "Sign out of PLAN?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
     "notificationsUnread": "Notifications ({count} unread)",
-    "guide": "User guide"
+    "guide": "User guide",
+    "connections": "Connections"
   },
   "states": {
     "loading": "Loading",
@@ -6008,5 +6009,83 @@
     "dailyCap": "You reached today's limit of assistant messages. It resets at midnight UTC.",
     "expired": "This action expired. Ask the assistant again.",
     "decided": "This action was already decided."
+  },
+  "mcpServer": {
+    "title": "Connections",
+    "sub": "Connect Claude and other AI apps to PLAN with the Model Context Protocol (MCP). They act as you, with your permissions.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text and copy it.",
+    "url": {
+      "title": "Your organization's MCP address",
+      "sub": "Paste this address into your AI app. It is the same for everyone in this organization; each person signs in as themselves.",
+      "label": "MCP server URL"
+    },
+    "clients": {
+      "title": "Connect an app",
+      "sub": "Pick the app you use and follow the steps.",
+      "claudeAi": "claude.ai",
+      "claudeCode": "Claude Code",
+      "claudeDesktop": "Claude Desktop",
+      "other": "Other apps",
+      "clientId": "Client ID",
+      "command": "Command",
+      "claudeAiSteps": {
+        "s1": "In claude.ai open Settings, then Connectors, then “Add custom connector”.",
+        "s2": "Give it a name (for example PLAN) and paste the MCP server URL above.",
+        "s3": "Open “Advanced settings”, choose “Your own OAuth client” and enter the Client ID below. Leave the client secret empty.",
+        "s4": "Press Add, then Connect, and sign in with your PLAN account."
+      },
+      "cimdNote": "“Claude's OAuth client (CIMD)” is not supported yet: choose “Your own OAuth client”.",
+      "claudeCodeSteps": {
+        "s1": "Run this command in a terminal.",
+        "s2": "Start Claude Code, run /mcp, choose plan and sign in with your PLAN account in the browser."
+      },
+      "desktopSteps": {
+        "s1": "Claude Desktop uses the same connectors as claude.ai: open Settings, then Connectors, and add the custom connector the same way.",
+        "s2": "A connector you added on claude.ai already appears in Claude Desktop when you use the same Claude account."
+      },
+      "otherSteps": {
+        "s1": "Create a personal token below (read only, or read and write).",
+        "s2": "Set the MCP server URL above in your app and send the token in the Authorization header:"
+      }
+    },
+    "tokens": {
+      "title": "Personal tokens",
+      "sub": "For apps that cannot sign in with OAuth. A token works only in this organization and never allows more than you can do.",
+      "emptyTitle": "No personal tokens",
+      "emptyText": "Apps that sign in with OAuth (claude.ai, Claude Code, Claude Desktop) do not need one.",
+      "statusActive": "Active",
+      "statusExpired": "Expired",
+      "statusRevoked": "Revoked",
+      "readOnly": "Read only",
+      "readWrite": "Read and write",
+      "created": "Created",
+      "lastUsed": "Last used",
+      "never": "Never",
+      "expires": "Expires",
+      "revokedOn": "Revoked",
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {name}",
+      "revokeTitle": "Revoke “{name}”?",
+      "revokeText": "Apps that use this token stop working at once. This cannot be undone.",
+      "revoked": "Token revoked",
+      "revokeFailed": "Could not revoke the token. Try again.",
+      "new": "New token",
+      "name": "Name",
+      "nameHint": "Where you use it, for example “Cursor on my laptop”.",
+      "nameRequired": "Enter a name.",
+      "access": "Access",
+      "expiry": "Expires after",
+      "days": "{n} days",
+      "create": "Create token",
+      "createFailed": "Could not create the token. Try again.",
+      "secretTitle": "Copy your token now",
+      "secretText": "This is the only time the token is shown. Store it somewhere safe; PLAN keeps only a fingerprint of it.",
+      "secretLabel": "Personal token",
+      "secretDone": "I copied it",
+      "secretClose": "Close",
+      "secretWarning": "Copy the token first: once this window closes it cannot be shown again."
+    }
   }
 }

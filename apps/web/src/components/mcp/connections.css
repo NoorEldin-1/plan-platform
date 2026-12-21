@@ -1,0 +1,96 @@
+.mcp-area {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.mcp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mcp-copy input {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.mcp-steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.5;
+}
+.mcp-code {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.mcp-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mcp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-block-end: 1px solid var(--line);
+}
+.mcp-row:last-child {
+  border-block-end: 0;
+}
+.mcp-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.mcp-row-main strong {
+  overflow-wrap: anywhere;
+}
+.mcp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+.mcp-meta dt {
+  display: inline;
+  color: var(--muted);
+}
+.mcp-meta dt::after {
+  content: ': ';
+}
+.mcp-meta dd {
+  display: inline;
+  margin: 0;
+}
+.mcp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 16px;
+}
+.mcp-form .seg {
+  flex-wrap: wrap;
+}
+.mcp-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
