@@ -67,6 +67,11 @@ fi
 expect_status 200 "$WEB/health"
 expect_status 200 "$WEB/login"
 expect_status 401 "$WEB/api/v1/me"
+# The API runs the release being deployed (deploy.sh sets SMOKE_EXPECT_VERSION to the tag).
+if [ -n "${SMOKE_EXPECT_VERSION:-}" ]; then
+  running=$("${CURL[@]}" "$WEB/api/v1/version" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)
+  if [ "$running" = "$SMOKE_EXPECT_VERSION" ]; then pass "api version $running"; else fail "api version '$running' (expected $SMOKE_EXPECT_VERSION)"; fi
+fi
 discovery=$("${CURL[@]}" "$AUTH/realms/plan/.well-known/openid-configuration" || true)
 if printf '%s' "$discovery" | grep -q "\"issuer\":\"https://$AUTH_DOMAIN/realms/plan\""; then
   pass "OIDC discovery issuer https://$AUTH_DOMAIN/realms/plan"

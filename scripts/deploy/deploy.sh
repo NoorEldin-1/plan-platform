@@ -91,7 +91,7 @@ compose exec -T nginx sh -c \
   '/docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null && nginx -t -q && nginx -s reload' ||
   failed "nginx config of $TAG is invalid"
 
-"$HERE/smoke.sh" || failed "smoke tests failed"
+SMOKE_EXPECT_VERSION="$TAG" "$HERE/smoke.sh" || failed "smoke tests failed (or the API does not report $TAG)"
 
 if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then state_set previous_tag "$previous"; fi
 state_set current_tag "$TAG"
