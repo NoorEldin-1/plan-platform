@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess, PageHead } from '../../../../../components/organization/page-state';
 import { NotFoundView } from '../../../../../components/not-found-view';
 import { TemplateEditor } from '../../../../../components/procedures/template-editor';
+import '../../../../../components/procedures/procedures.css';
 import { getProceduresApi } from '../../../../../lib/api/procedures.server';
 import { hasPermission } from '../../../../../lib/permissions';
 import { getSession } from '../../../../../lib/session';
