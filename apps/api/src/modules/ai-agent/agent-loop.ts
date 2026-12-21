@@ -9,7 +9,7 @@ import {
   type AgentLocale,
   type PageContext,
 } from './agent-prompt.js';
-import { findTools, modelTools, resolveCall } from './agent-tools-adapter.js';
+import { findTools, modelTools, resolveCall, unrequestedKinds } from './agent-tools-adapter.js';
 import { ConversationsService, historyFor } from './conversations.service.js';
 import { PendingActionsService, type PendingActionDto } from './pending-actions.service.js';
 import { ToolRunner, type ToolDef } from '../agent-tools/index.js';
@@ -63,7 +63,7 @@ export class AgentLoop {
     const { conversationId, locale } = input;
     const text = agentText(locale);
     const append = this.conversations.append.bind(this.conversations, actor, conversationId);
-    await append('user', { text: input.text });
+    // the user message is already stored (AgentService.prepareTurn)
     const permitted = await this.runner.list(actor);
     const byName = new Map(permitted.map((d) => [d.name, d]));
     const tools = modelTools(permitted);
@@ -105,8 +105,15 @@ export class AgentLoop {
         let prepared = false;
         for (const call of res.toolCalls) {
           prepared =
-            (await this.handleCall(actor, conversationId, call, byName, permitted, emit)) ||
-            prepared;
+            (await this.handleCall(
+              actor,
+              conversationId,
+              call,
+              byName,
+              permitted,
+              input.text,
+              emit,
+            )) || prepared;
         }
         if (prepared) {
           // The turn ends with the action card(s); the model does not get another step before the user decides.
@@ -131,6 +138,7 @@ export class AgentLoop {
     call: ToolCall,
     byName: Map<string, ToolDef>,
     permitted: readonly ToolDef[],
+    userText: string,
     emit: (e: AgentEvent) => void,
   ): Promise<boolean> {
     const answer = (name: string, ok: boolean, payload: unknown) =>
@@ -156,7 +164,9 @@ export class AgentLoop {
       await answer(
         'find_tools',
         found.ok,
-        found.ok ? { tools: found.tools } : { error: found.message },
+        found.ok
+          ? { tools: found.tools, ...(found.note ? { note: found.note } : {}) }
+          : { error: found.message },
       );
       emit({ type: 'tool_result', name: 'find_tools', ok: found.ok });
       return false;
@@ -174,6 +184,17 @@ export class AgentLoop {
       return false;
     }
     if (def.kind === 'write') {
+      const other = unrequestedKinds(def.name, userText);
+      if (other.length > 0) {
+        await answer(def.name, false, {
+          error: 'NOT_REQUESTED',
+          message:
+            `${def.name} acts on a ${other.join(' ')}, which the user did not ask for. Do not offer it. Tell the ` +
+            'user plainly that they cannot do what they asked with their role.',
+        });
+        emit({ type: 'tool_result', name: def.name, ok: false, code: 'NOT_REQUESTED' });
+        return false;
+      }
       const parsed = def.input.safeParse(args);
       if (!parsed.success) {
         await answer(def.name, false, {

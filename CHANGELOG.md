@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.15] - 2026-12-21
+
+### Fixed
+- Plan Assistant: when your role cannot do what you asked (for example deleting tasks), it now says so plainly and never offers an action on a different kind of item, such as a task template, instead.
+- Plan Assistant: your message is saved before the answer starts, so closing the panel or a cut connection no longer loses it; the answer appears in History.
+
+### Changed
+- Plan Assistant sends smaller tool descriptions to the AI model, which costs fewer tokens per step.
+
 ## [1.2.14] - 2026-12-21
 
 ### Added

@@ -760,3 +760,123 @@ describe('history and context', () => {
     expect(typesOf(events(res.text))).toEqual(['tool_call', 'tool_result', 'token', 'done']);
   });
 });
+
+// ---- follow-ups from the live eval (ASSIST-8, ASSIST-9) -------------------------------------------------
+
+describe('a neighbouring tool is never offered instead (ASSIST-8)', () => {
+  for (const [locale, text] of [
+    ['en', 'Delete task HRSDV-4.'],
+    ['ar', 'احذف المهمة HRSDV-4.'],
+  ] as const) {
+    it(`"delete task" never becomes a task-template card (${locale}, eval en14/ar14)`, async () => {
+      const api = as('team_lead');
+      const id = await conversation(api);
+      const model = new AgentProvider([
+        call('find_tools', { query: 'delete task' }),
+        call('call_tool', { name: 'delete_task_template', args: { id: randomUUID() } }),
+        say(
+          locale === 'ar'
+            ? 'لا يمكنك حذف المهام بدورك الحالي.'
+            : 'You cannot delete tasks with your role.',
+        ),
+      ]);
+      const evs = await run(model, () => send(api, id, text, { locale }));
+      expect(pendingOf(evs)).toHaveLength(0);
+      expect(evs.filter((e) => e.type === 'tool_result').at(-1)!.data).toMatchObject({
+        name: 'delete_task_template',
+        ok: false,
+        code: 'NOT_REQUESTED',
+      });
+      // the model is told to say plainly that the role cannot do it
+      const refusal = model.requests[2]!.messages.at(-1)!.content;
+      expect(refusal).toContain('did not ask for');
+      expect(refusal).toContain('cannot do what they asked with their role');
+      expect(typesOf(evs).at(-1)).toBe('done');
+    });
+  }
+
+  it('find_tools ranks the exact tool first and warns when nothing fits exactly', async () => {
+    const owner = as('owner');
+    const id = await conversation(owner);
+    const model = new AgentProvider([call('find_tools', { query: 'delete task' }), say('ok')]);
+    await run(model, () => send(owner, id, 'delete a task'));
+    const found = JSON.parse(
+      model.requests[1]!.messages.find((m) => m.role === 'tool')!.content,
+    ) as {
+      tools: { name: string }[];
+      note?: string;
+    };
+    expect(found.tools[0]!.name).toBe('delete_task');
+    expect(found.note).toBeUndefined();
+
+    const lead = as('team_lead');
+    const id2 = await conversation(lead);
+    const model2 = new AgentProvider([call('find_tools', { query: 'delete task' }), say('ok')]);
+    await run(model2, () => send(lead, id2, 'delete a task'));
+    const found2 = JSON.parse(
+      model2.requests[1]!.messages.find((m) => m.role === 'tool')!.content,
+    ) as {
+      tools: { name: string }[];
+      note?: string;
+    };
+    if (!found2.tools.some((t) => t.name === 'delete_task'))
+      expect(found2.note).toContain('cannot do it');
+  });
+
+  it('a template tool is still offered when the person asks for a template', async () => {
+    const p = await mkProject();
+    const api = as('project_manager');
+    const id = await conversation(api);
+    const evs = await run(
+      new AgentProvider([
+        call('call_tool', {
+          name: 'create_task_template',
+          args: { projectId: p.id, name: 'Weekly report', blueprint: { title: 'Weekly report' } },
+        }),
+      ]),
+      () => send(api, id, 'Create a task template "Weekly report" in this project.'),
+    );
+    const last = evs.filter((e) => e.type === 'tool_result' || e.type === 'action_pending').at(-1)!;
+    expect(last.data).not.toMatchObject({ code: 'NOT_REQUESTED' });
+  });
+});
+
+describe('a cut stream never loses the message (ASSIST-9)', () => {
+  class SlowProvider extends AgentProvider {
+    override async chat(req: Parameters<AgentProvider['chat']>[0]) {
+      await new Promise((r) => setTimeout(r, 1_500));
+      return super.chat(req);
+    }
+  }
+
+  it('the client aborts right after the headers: the message and the answer are both stored', async () => {
+    const api = as('employee');
+    const id = await conversation(api);
+    await run(new SlowProvider([say('Stored anyway.')]), async () => {
+      const ac = new AbortController();
+      const res = await api.fetch(`ai/agent/conversations/${id}/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify({ text: 'Will this survive?' }),
+        signal: ac.signal,
+      });
+      expect(res.status).toBe(200);
+      ac.abort();
+      // the user message is saved before the stream starts
+      const early = await api.get<{ messages: { role: string; text: string | null }[] }>(
+        `ai/agent/conversations/${id}`,
+      );
+      expect(early.body.messages[0]).toMatchObject({ role: 'user', text: 'Will this survive?' });
+      // and the turn runs to the end without the client
+      let answer: string | null | undefined;
+      for (let i = 0; i < 40 && !answer; i += 1) {
+        await new Promise((r) => setTimeout(r, 250));
+        const d = await api.get<{ messages: { role: string; text: string | null }[] }>(
+          `ai/agent/conversations/${id}`,
+        );
+        answer = d.body.messages.find((m) => m.role === 'assistant')?.text;
+      }
+      expect(answer).toBe('Stored anyway.');
+    });
+  });
+});
