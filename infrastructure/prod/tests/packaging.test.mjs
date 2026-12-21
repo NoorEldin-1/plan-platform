@@ -526,6 +526,52 @@ test(
   },
 );
 
+test('clamav: the healthcheck pings clamd, and the worker does not wait for it', () => {
+  const svc = services();
+  assert.match(svc.get('clamav'), /clamdscan --ping/);
+  assert.doesNotMatch(svc.get('clamav'), /clamdcheck\.sh/);
+  assert.match(svc.get('worker'), /clamav:\s*\n\s*condition: service_started/);
+  assert.doesNotMatch(svc.get('worker'), /clamav:\s*\n\s*condition: service_healthy/);
+  for (const f of ['scripts/deploy/deploy.sh', 'scripts/deploy/rollback.sh'])
+    assert.match(read(f), /^ensure_clamav$/m, `${f} must restart an unhealthy clamav first`);
+  const dp = read('scripts/deploy/deploy.sh');
+  assert.ok(dp.indexOf('ensure_clamav') < dp.indexOf('compose up -d --wait'));
+  const rb = read('scripts/deploy/rollback.sh');
+  assert.ok(rb.indexOf('ensure_clamav') < rb.indexOf('start_apps "$TARGET"'));
+});
+
+test(
+  'ensure_clamav: restarts an unhealthy clamd and waits, bounded, never fatal',
+  { skip: spawnSync('bash', ['-c', 'true']).status !== 0 },
+  () => {
+    const lib = join(root, 'scripts/deploy/lib.sh');
+    // states: the health status docker inspect reports on each call, in order (the last one repeats).
+    const run = (states, env = {}) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `set -euo pipefail; . "$LIB"; c=$(mktemp); echo 0 >$c; S=(${states});
+           compose() { echo "compose $*"; [ "$1" = ps ] && echo cid; return 0; }
+           docker() { n=$(cat $c); echo $((n+1)) >$c; i=$(( n < \${#S[@]} ? n : \${#S[@]}-1 )); echo "\${S[$i]}"; }
+           sleep() { :; }; ensure_clamav; echo done`,
+        ],
+        { encoding: 'utf8', env: { ...process.env, LIB: lib, ...env } },
+      );
+    let r = run('healthy');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /restarting it/);
+    r = run('unhealthy starting healthy');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /clamav is unhealthy: restarting it/);
+    assert.match(r.stderr, /clamav healthy again/);
+    r = run('unhealthy', { PLAN_CLAMAV_WAIT: '15' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /done/);
+    assert.match(r.stderr, /WARNING: clamav still unhealthy after 15s/);
+  },
+);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Keycloak login theme (PLAN design on every sign-in page).
 

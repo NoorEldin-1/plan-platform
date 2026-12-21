@@ -221,6 +221,67 @@ describe('personal access tokens', () => {
   });
 });
 
+describe('GET /me/mcp-activity', () => {
+  const headersOf = async (u: { sub: string; email: string }) => ({
+    authorization: `Bearer ${await h.issuer.mint({ sub: u.sub, email: u.email })}`,
+    'x-org-id': h.fx.orgA.id,
+  });
+  const audit = (
+    actorUserId: string,
+    channel: string,
+    operation: string,
+    clientName: string | null,
+  ) =>
+    withSystem(
+      (tx) =>
+        tx.auditLog.create({
+          data: {
+            organizationId: h.fx.orgA.id,
+            actorUserId,
+            operation,
+            resourceType: 'task',
+            channel,
+            clientName,
+          },
+        }),
+      { db: h.systemDb, context: { orgId: h.fx.orgA.id } },
+    );
+
+  it("lists only the caller's own MCP rows, and is 404 while the flag is off", async () => {
+    const owner = h.fx.orgA.users.owner;
+    const other = h.fx.orgA.users.employee;
+    const mine = await audit(owner.id, 'mcp', 'task.update', 'Claude Code');
+    const notMcp = await audit(owner.id, 'ui', 'task.update', null);
+    const theirs = await audit(other.id, 'mcp', 'task.create', 'Claude Desktop');
+
+    const off = await fetch(`${base}/api/v1/me/mcp-activity`, { headers: await headersOf(owner) });
+    expect(off.status).toBe(404);
+
+    await enable(h.fx.orgA.id);
+    const res = await fetch(`${base}/api/v1/me/mcp-activity`, { headers: await headersOf(owner) });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: { id: string; operation: string; clientName: string | null }[];
+    };
+    const ids = body.items.map((i) => i.id);
+    expect(ids).toContain(mine.id);
+    expect(ids).not.toContain(notMcp.id);
+    expect(ids).not.toContain(theirs.id);
+    expect(body.items.find((i) => i.id === mine.id)?.clientName).toBe('Claude Code');
+    expect(body.items.length).toBeLessThanOrEqual(20);
+
+    const theirRes = await fetch(`${base}/api/v1/me/mcp-activity`, {
+      headers: await headersOf(other),
+    });
+    expect(theirRes.status).toBe(200);
+    const theirIds = ((await theirRes.json()) as { items: { id: string }[] }).items.map(
+      (i) => i.id,
+    );
+    expect(theirIds).toContain(theirs.id);
+    expect(theirIds).not.toContain(mine.id);
+  });
+});
+
 describe('sensitive tools need a confirmation', () => {
   it('returns confirmation_required first, accepts the confirmation once', async () => {
     await enable(h.fx.orgA.id);

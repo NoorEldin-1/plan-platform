@@ -6101,6 +6101,16 @@
       "secretDone": "I copied it",
       "secretClose": "Close",
       "secretWarning": "Copy the token first: once this window closes it cannot be shown again."
+    },
+    "activity": {
+      "title": "Recent MCP activity",
+      "sub": "Your last 20 actions through MCP clients in this organization. Only you see this list.",
+      "emptyTitle": "No MCP activity yet",
+      "emptyText": "Changes you make through Claude or another MCP client show up here.",
+      "when": "When",
+      "client": "Client",
+      "unknownClient": "Unknown client",
+      "failed": "Failed"
     }
   }
 }

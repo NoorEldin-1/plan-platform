@@ -17,6 +17,8 @@ export interface HealthServerOptions {
 interface CheckResult {
   name: string;
   status: 'ok' | 'fail';
+  /** An optional dependency: reported, but its failure does not make the worker unready. */
+  optional?: true;
 }
 
 export function createHealthServer(options: HealthServerOptions = {}): Server {
@@ -52,14 +54,22 @@ export function createHealthServer(options: HealthServerOptions = {}): Server {
         probes.map(async (probe): Promise<CheckResult> => {
           try {
             await probe.check();
-            return { name: probe.name, status: 'ok' };
+            return {
+              name: probe.name,
+              status: 'ok',
+              ...(probe.optional ? { optional: true } : {}),
+            };
           } catch {
             // Never echo the failure: it can carry connection strings.
-            return { name: probe.name, status: 'fail' };
+            return {
+              name: probe.name,
+              status: 'fail',
+              ...(probe.optional ? { optional: true } : {}),
+            };
           }
         }),
       ).then((checks) => {
-        const ok = checks.every((c) => c.status === 'ok');
+        const ok = checks.every((c) => c.status === 'ok' || c.optional);
         send(ok ? 200 : 503, { status: ok ? 'ready' : 'not_ready', checks });
       });
       return;

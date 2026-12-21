@@ -89,4 +89,11 @@ Health/readiness probes (`/health`, `/ready`), alerts (errors, queue age, stalle
 - Object storage: private bucket (no public ACL). Set `S3_ENDPOINT`, `S3_BUCKET`, credentials and `S3_PUBLIC_ENDPOINT` (the https origin browsers use).
 - **Bucket CORS (required):** browsers upload with a presigned PUT directly to the bucket. Allow exactly the web origin(s), methods `PUT, GET, HEAD`, allowed headers `*`, expose `ETag`. Apply with your provider, or `node infrastructure/seaweedfs/configure-cors.mjs https://app.example.com`. Never use `*` as the origin in production.
 - ClamAV: a clamd reachable at `CLAMAV_HOST`:`CLAMAV_PORT` with signature updates enabled (freshclam). The worker refuses to start in production without storage and scanner settings; files stay unusable while the scanner is down (fail closed).
+
+### ClamAV outages
+
+- Healthcheck: the `clamav` service is healthy only when clamd itself answers `PING` (`clamdscan --ping`), not when freshclam or the container's init merely runs.
+- The worker does not wait for ClamAV (`depends_on: condition: service_started`), and its `/ready` reports `virus-scanner` but stays 200 while it fails (the check is marked `optional`). Every other job keeps running.
+- An upload scanned while clamd is down stays "scan pending" (`uploaded`): it is never served as clean. Its scan is retried with backoff for at least 20 attempts (with the default backoff, well over an hour) instead of the usual `JOB_MAX_ATTEMPTS`; only then is the event dead-lettered, and the file stays unusable.
+- `deploy.sh` and `rollback.sh` check ClamAV before starting the stack: an unhealthy clamav container is restarted and waited for, up to `PLAN_CLAMAV_WAIT` seconds (default 300). This is logged and never fatal by itself; a clamd that never recovers still fails the `up --wait` of a deploy.
 - Limits: `UPLOAD_MAX_BYTES` (max 100 MB), `UPLOAD_ALLOWED_MIME_TYPES` (only types whose content can be verified).

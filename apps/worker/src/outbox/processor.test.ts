@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { PermanentDeliveryError, TransientDeliveryError } from '../errors.js';
+import {
+  DEPENDENCY_DOWN_MIN_ATTEMPTS,
+  DependencyDownError,
+  PermanentDeliveryError,
+  TransientDeliveryError,
+} from '../errors.js';
 import { capturingLogger, fakeStore, handlerFor, record, registryOf } from '../testing/fakes.js';
 import { createOutboxProcessor, OutboxJobError } from './processor.js';
 
@@ -84,6 +89,21 @@ describe('outbox processor', () => {
     ).rejects.toMatchObject({ outcome: 'dead_letter' });
     expect(methods(store)).toEqual(['load', 'deadLetter']);
     expect(store.calls[1]?.args[2]).toMatch(/still down/);
+  });
+
+  it('keeps retrying a dependency outage (scanner down) past the ordinary budget, then dead-letters', async () => {
+    const down = () => Promise.reject(new DependencyDownError('scanner unavailable'));
+    const e = record({ attempts: 5 });
+    const store = fakeStore([e]);
+    await expect(make(store, down, { maxAttempts: 5 })(job(e))).rejects.toMatchObject({
+      outcome: 'retry',
+    });
+    expect(methods(store)).toEqual(['load', 'scheduleRetry']);
+    const last = record({ attempts: DEPENDENCY_DOWN_MIN_ATTEMPTS });
+    const store2 = fakeStore([last]);
+    await expect(make(store2, down, { maxAttempts: 5 })(job(last))).rejects.toMatchObject({
+      outcome: 'dead_letter',
+    });
   });
 
   it('does not retry a permanent failure: dead-letters on the first attempt', async () => {

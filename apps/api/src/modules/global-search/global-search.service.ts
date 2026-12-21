@@ -72,7 +72,7 @@ const PROJECT_ACCESS = {
  * the caller may not read is simply empty. RLS is the outer wall around everything.
  *
  * Hybrid (ASSIST-11): keyword matching is Arabic-aware (normalized + lightly stemmed on both sides), and when the
- * organization has AI on and an embedding index, one semantic query runs alongside and its candidates are merged by
+ * caller asks for it (`semantic=1`) and the organization has AI on and an embedding index, one semantic query runs alongside and its candidates are merged by
  * reciprocal rank fusion. Semantic candidates go through EXACTLY the same per-group read checks as keyword ones
  * (loaded by id, then filtered), so they can never surface a record the caller could not open. AI off, no index,
  * budget exhausted or an outage: keyword results only, no error.
@@ -116,7 +116,7 @@ export class GlobalSearchService {
 
   /** Semantic candidates (never throws: any failure means keyword-only). Ids only; the groups re-check them. */
   private async semantic(actor: Actor, query: GlobalSearchQuery): Promise<Semantic> {
-    if (query.q.trim().length < SEMANTIC_MIN_CHARS) return NO_SEMANTIC;
+    if (query.semantic !== '1' || query.q.trim().length < SEMANTIC_MIN_CHARS) return NO_SEMANTIC;
     try {
       if (!(await this.flags.isEnabled(actor.organizationId, 'ai'))) return NO_SEMANTIC;
       const hits = await this.retrieval.semantic(

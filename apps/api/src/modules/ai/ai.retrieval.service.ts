@@ -10,6 +10,12 @@ import type { Actor } from '../organizations/actor.js';
 import { departmentResource } from '../organizations/authz.js';
 import { ProjectsService, canReadProject, projectResource } from '../projects/index.js';
 import { TasksService } from '../tasks/index.js';
+import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
+import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
+import { QueryEmbeddingCache } from './query-embedding-cache.js';
+
+/** Semantic (embedding-paid) global searches per user per organization per minute; beyond it: keyword only. */
+export const SEMANTIC_SEARCHES_PER_MINUTE = 30;
 
 export type SourceType = 'knowledge_document' | 'task' | 'project';
 
@@ -91,7 +97,11 @@ export class AiRetrievalService {
     private readonly knowledge: KnowledgeService,
     private readonly tasks: TasksService,
     private readonly projects: ProjectsService,
+    @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
   ) {}
+
+  /** Query embeddings reused across searches (model + normalized text; no tenant or user data in the key). */
+  readonly queryCache = new QueryEmbeddingCache();
 
   /** Organization-only transaction (no user): the background indexer. */
   private inOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -328,30 +338,38 @@ export class AiRetrievalService {
   /**
    * Semantic candidates for global search (ASSIST-11): the same permission-scoped vector query and per-hit owning
    * module re-check as {@link search}, but at most ONE embedding call (the query; the index queue is left to the
-   * background runner) and none at all when the organization has no vectors yet. Gateway errors (AI off, budget,
-   * outage) propagate: the caller falls back to keyword search.
+   * background runner) and none at all when the organization has no vectors yet. The query embedding is cached
+   * in process (a hit costs no AI call and no budget); a cache miss counts against the caller's per-minute semantic
+   * limit, and over it the answer is empty (keyword only). Gateway errors (AI off, budget, outage) propagate: the
+   * caller falls back to keyword search.
    */
   async semantic(actor: Actor, question: string, max: number): Promise<RetrievalHit[]> {
     const indexed = await this.tenant(
       actor,
-      (tx) => tx.$queryRaw<{ one: number }[]>`
-        SELECT 1 AS one FROM "embeddings" WHERE "organization_id" = ${actor.organizationId}::uuid LIMIT 1`,
+      (tx) => tx.$queryRaw<{ model: string }[]>`
+        SELECT "model" FROM "embeddings" WHERE "organization_id" = ${actor.organizationId}::uuid LIMIT 1`,
     );
-    if (indexed.length === 0) return [];
-    const q = await this.gateway.embed({
-      orgId: actor.organizationId,
-      actorId: actor.userId,
-      purpose: 'assistant.retrieval',
-      input: [question],
-      correlationId: actor.correlationId ?? null,
-    });
-    return this.readableNearest(
-      actor,
-      vectorLiteral(q.vectors[0] ?? []),
-      max,
-      undefined,
-      SEMANTIC_MIN_SCORE,
-    );
+    const model = indexed[0]?.model;
+    if (model === undefined) return [];
+    let vector = this.queryCache.get(model, question);
+    if (!vector) {
+      const allowed = await this.limits.hit(
+        `search:semantic:${actor.userId}:${actor.organizationId}`,
+        SEMANTIC_SEARCHES_PER_MINUTE,
+        60_000,
+      );
+      if (!allowed.allowed) return [];
+      const q = await this.gateway.embed({
+        orgId: actor.organizationId,
+        actorId: actor.userId,
+        purpose: 'assistant.retrieval',
+        input: [question],
+        correlationId: actor.correlationId ?? null,
+      });
+      vector = q.vectors[0] ?? [];
+      if (vector.length > 0) this.queryCache.set(q.model, question, vector);
+    }
+    return this.readableNearest(actor, vectorLiteral(vector), max, undefined, SEMANTIC_MIN_SCORE);
   }
 
   private readableNearest(

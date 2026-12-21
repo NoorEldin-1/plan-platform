@@ -61,7 +61,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     );
   }
 
-  const res = await load(async () => (await getSearchApi()).search(q, type));
+  // The page renders a submitted search (the form is a plain GET, nothing is sent while typing): hybrid.
+  const res = await load(async () => (await getSearchApi()).search(q, type, { semantic: true }));
   if (res.kind !== 'ok') {
     return (
       <>

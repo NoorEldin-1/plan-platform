@@ -20,8 +20,20 @@ export interface CreateMcpTokenInput {
   expiresInDays: 30 | 90 | 365;
 }
 
+/** One of the caller's own recent MCP actions (an audit row with channel `mcp`). */
+export interface McpActivity {
+  id: string;
+  at: string;
+  operation: string;
+  resourceType: string;
+  outcome: string;
+  clientName: string | null;
+}
+
 export interface McpTokensApi {
   list(): Promise<McpToken[]>;
+  /** The caller's own last MCP actions in this organization (`GET /me/mcp-activity`). */
+  activity(): Promise<McpActivity[]>;
   /** The raw token is in this answer only. */
   create(input: CreateMcpTokenInput): Promise<{ token: string; item: McpToken }>;
   revoke(id: string): Promise<McpToken>;
@@ -32,6 +44,7 @@ export function createHttpMcpTokensApi(transport: OrgTransport): McpTokensApi {
   const call = makeCall(transport);
   return {
     list: async () => (await call<{ items: McpToken[] }>('GET', '/mcp-tokens')).items,
+    activity: async () => (await call<{ items: McpActivity[] }>('GET', '/me/mcp-activity')).items,
     create: (input) => call('POST', '/mcp-tokens', input),
     revoke: (id) => call('POST', `/mcp-tokens/${encodeURIComponent(id)}/revoke`),
   };

@@ -90,6 +90,11 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
   { route: 'GET /mcp-tokens', reason: 'auth/session' },
   { route: 'POST /mcp-tokens', reason: 'auth/session' },
   { route: 'POST /mcp-tokens/:id/revoke', reason: 'auth/session' },
+  {
+    route: 'GET /me/mcp-activity',
+    reason: 'auth/session',
+    note: 'The connections page view of what MCP clients did as the person; not a tool for those clients.',
+  },
   // delivery (M3 PR A)
   {
     route: 'POST /approvals/maintenance/timers',

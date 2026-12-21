@@ -14,6 +14,7 @@ import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-h
 import { AiGatewayService, PrismaAiGatewayStore } from '../ai-gateway/index.js';
 import {
   AiRetrievalService,
+  SEMANTIC_SEARCHES_PER_MINUTE,
   vectorLiteral,
   type RetrievalHit,
 } from '../ai/ai.retrieval.service.js';
@@ -57,8 +58,12 @@ const mkTask = async (c: ActingClient, projectId: string, title: string) => {
   expect(res.status, res.text).toBe(201);
   return res.body;
 };
-const search = (c: ActingClient, q: string, type?: string) =>
-  c.get<GlobalSearchDto>(`search?${new URLSearchParams(type ? { q, type } : { q }).toString()}`);
+/** A deliberate search (what the search page sends on submit): hybrid, `semantic=1`. */
+const search = (c: ActingClient, q: string, type?: string, semantic = true) => {
+  const qs = new URLSearchParams(type ? { q, type } : { q });
+  if (semantic) qs.set('semantic', '1');
+  return c.get<GlobalSearchDto>(`search?${qs.toString()}`);
+};
 
 let openProject: { id: string; code: string };
 let secretProject: { id: string; code: string };
@@ -145,6 +150,7 @@ describe('GET /search', () => {
     expect((await owner.get(`search?q=${'x'.repeat(101)}`)).status).toBe(422);
     expect((await owner.get('search?q=a&type=files')).status).toBe(422);
     expect((await owner.get('search?q=a&extra=1')).status).toBe(422);
+    expect((await owner.get('search?q=a&semantic=yes')).status).toBe(422);
     await expectUnauthorized(await h.api.anonymous().get('search?q=a'));
   });
 });
@@ -298,6 +304,60 @@ describe('hybrid search (ASSIST-11)', () => {
     } finally {
       await boss.patch('settings/feature-flags', { flags: { ai: true } });
     }
+  });
+
+  it('without semantic=1 (typing) it is keyword only: no embedding call', async () => {
+    const provider = new LeaveProvider();
+    const res = await withProvider(provider, () =>
+      search(boss, 'leave requests typed', undefined, false),
+    );
+    expect(res.status, res.text).toBe(200);
+    expect(provider.embedded).toBe(0);
+  });
+
+  it('two identical searches pay for one embedding (query cache)', async () => {
+    const provider = new LeaveProvider();
+    await withProvider(provider, async () => {
+      expect((await search(boss, 'leave requests cached once')).status).toBe(200);
+      expect((await search(boss, '  Leave requests   cached once ')).status).toBe(200);
+    });
+    expect(provider.embedded).toBe(1);
+  });
+
+  it('over the per-user semantic limit it stops embedding but still answers by keyword', async () => {
+    const t = await h.freshOrg('GlobalSearchLimit');
+    const lOrg = t.org.id;
+    const lBoss = h.api.as(t.owner.user, lOrg);
+    const doc = await lBoss.post<{ id: string }>('knowledge/documents', {
+      title: TITLE,
+      kind: 'article',
+      body: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }],
+      },
+    });
+    expect(doc.status, doc.text).toBe(201);
+    await withSystem(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index",
+                          "project_id", "department_id", "title", "content", "content_hash", "embedding", "model")
+                       VALUES (${lOrg}::uuid, 'knowledge_document', ${doc.body.id}::uuid, 0, NULL, NULL,
+                               ${TITLE}, ${TITLE}, ${createHash('sha256').update(randomUUID()).digest('hex')},
+                               ${vectorLiteral(LEAVE)}::vector, 'mock-embed')`,
+      { db: h.systemDb, context: { orgId: lOrg } },
+    );
+    const provider = new LeaveProvider();
+    await withProvider(provider, async () => {
+      for (let i = 0; i < SEMANTIC_SEARCHES_PER_MINUTE + 3; i++) {
+        const res = await search(lBoss, `limit probe ${randomUUID()}`);
+        expect(res.status, res.text).toBe(200);
+      }
+      expect(provider.embedded).toBe(SEMANTIC_SEARCHES_PER_MINUTE);
+      const kw = await search(lBoss, 'طلبات الإجازة', 'articles');
+      expect(kw.status, kw.text).toBe(200);
+      expect(kw.body.groups.articles.map((a) => a.id)).toContain(doc.body.id);
+    });
+    expect(provider.embedded).toBe(SEMANTIC_SEARCHES_PER_MINUTE);
   });
 
   it('drops a semantic hit the caller cannot open (re-checked with the keyword rules)', async () => {

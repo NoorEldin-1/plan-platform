@@ -21,11 +21,13 @@ export default async function ConnectionsPage() {
   const result = session.mock
     ? ({ kind: 'error' } as const)
     : await load(async () => {
-        const [tokens, url] = await Promise.all([
-          getMcpTokensApi().then((a) => a.list()),
+        const api = await getMcpTokensApi();
+        const [tokens, activity, url] = await Promise.all([
+          api.list(),
+          api.activity(),
           mcpServerUrl(),
         ]);
-        return { tokens, url };
+        return { tokens, activity, url };
       });
   if (result.kind !== 'ok')
     return (
@@ -37,7 +39,11 @@ export default async function ConnectionsPage() {
   return (
     <>
       {head}
-      <ConnectionsView url={result.data.url} tokens={result.data.tokens} />
+      <ConnectionsView
+        url={result.data.url}
+        tokens={result.data.tokens}
+        activity={result.data.activity}
+      />
     </>
   );
 }

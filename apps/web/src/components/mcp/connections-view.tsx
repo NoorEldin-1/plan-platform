@@ -20,7 +20,7 @@ import {
   createMcpTokenAction,
   revokeMcpTokenAction,
 } from '../../app/(shell)/me/connections/actions';
-import type { McpScope, McpToken } from '../../lib/api/mcp-tokens';
+import type { McpActivity, McpScope, McpToken } from '../../lib/api/mcp-tokens';
 
 type Access = 'read' | 'write';
 type Days = 30 | 90 | 365;
@@ -69,7 +69,15 @@ function Steps({ items }: { items: string[] }) {
  * Claude Desktop) or any other MCP client, and the caller's personal access tokens. A token's raw value is shown
  * once, right after it is created; the API never returns it again. Revoking is immediate.
  */
-export function ConnectionsView({ url, tokens }: { url: string; tokens: McpToken[] }) {
+export function ConnectionsView({
+  url,
+  tokens,
+  activity,
+}: {
+  url: string;
+  tokens: McpToken[];
+  activity: McpActivity[];
+}) {
   const t = useTranslations('mcpServer');
   const format = useFormatter();
   const router = useRouter();
@@ -84,6 +92,8 @@ export function ConnectionsView({ url, tokens }: { url: string; tokens: McpToken
   const [warn, setWarn] = useState(false);
 
   const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' });
+  const whenTime = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
   const now = Date.now();
 
   async function create(e: FormEvent) {
@@ -309,6 +319,43 @@ export function ConnectionsView({ url, tokens }: { url: string; tokens: McpToken
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card title={t('activity.title')} sub={t('activity.sub')} data-testid="mcp-activity">
+        {activity.length === 0 ? (
+          <EmptyState
+            icon="clock"
+            title={t('activity.emptyTitle')}
+            description={t('activity.emptyText')}
+          />
+        ) : (
+          <ul className="mcp-list">
+            {activity.map((a) => (
+              <li key={a.id} className="mcp-row" data-testid="mcp-activity-row">
+                <div className="mcp-row-main">
+                  <div className="row wrap">
+                    <code className="mono" dir="ltr">
+                      {a.operation}
+                    </code>
+                    {a.outcome !== 'success' ? (
+                      <Badge tone="red">{t('activity.failed')}</Badge>
+                    ) : null}
+                  </div>
+                  <dl className="mcp-meta">
+                    <div>
+                      <dt>{t('activity.when')}</dt>
+                      <dd>{whenTime(a.at)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('activity.client')}</dt>
+                      <dd dir="auto">{a.clientName ?? t('activity.unknownClient')}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       <Modal

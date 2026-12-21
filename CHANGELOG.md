@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.18] - 2026-12-21
+
+### Added
+- "Recent MCP activity" on the Connections page (`/me/connections`): your last 20 actions through MCP clients in this organization (when, what, which app), with an empty state. Only you see your own rows; no audit permission is needed. API: `GET /me/mcp-activity` (flag "MCP server").
+
+### Changed
+- Search cost guard: the meaning-based half of search (one AI embedding call) runs only for a deliberate search. The search page asks for it on submit (`semantic=1`); requests without it are keyword only. The MCP and assistant `search` tool stays hybrid by default.
+- Query embeddings are cached in the API (up to 1000 queries for 10 minutes, keyed by model and normalized text, no user or organization data): repeating a search costs no AI call and no budget.
+- At most 30 meaning-based searches per user per organization per minute; beyond that search quietly answers by keyword only.
+- ClamAV healthcheck now checks that clamd itself answers, and deploys and rollbacks restart an unhealthy ClamAV and wait for it (bounded, logged).
+
+### Fixed
+- The worker no longer waits for ClamAV to start, and its readiness no longer fails while ClamAV is down. Uploads scanned during a ClamAV outage stay pending (never served as clean) and are retried with backoff for much longer instead of giving up after a few attempts.
+
 ## [1.2.17] - 2026-12-21
 
 ### Fixed
@@ -11,7 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - PLAN Assistant: action cards show a summary and field labels in the interface language with human values, never ids; the header no longer says "Needs your confirmation" after a decision (VIDEO-8).
 - PLAN Assistant: permission is checked before an action card is prepared; denied requests are refused up front (VIDEO-9).
 
- - 2026-12-21
+## [1.2.16] - 2026-12-21
 
 ### Added
 - "Connections" page (your menu → Connections, `/me/connections`): the organization's MCP server address with Copy, step-by-step setup for claude.ai (Your own OAuth client, Client ID `plan-mcp`), Claude Code, Claude Desktop and other MCP clients. Visible only when the organization turns on "MCP server".
