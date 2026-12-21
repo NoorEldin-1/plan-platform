@@ -121,4 +121,10 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     reason: 'binary-download/upload',
     note: 'Second step of the byte upload (after the presigned PUT); meaningless without it.',
   },
+  // social-accounts
+  {
+    route: 'POST /social/accounts/callback',
+    reason: 'auth/session',
+    note: 'OAuth step 2: the browser callback page posts the provider state and code; connect_social_account starts it',
+  },
 ];
