@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.8] - 2026-12-21
+
+### Added
+- MCP endpoint (first step): `POST /api/v1/mcp/<organization id>` lets an MCP client such as Claude sign in with the PLAN account (OAuth through Keycloak, public client `plan-mcp`) and call a first tool, `whoami`. Off by default behind the new organization feature "MCP server" (`mcp.server`).
+
 ## [1.2.7] - 2026-12-21
 
 ### Fixed
