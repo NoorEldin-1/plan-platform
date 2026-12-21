@@ -115,6 +115,7 @@ describe('overdue counts (VIDEO-12)', () => {
       await withSystem(
         (tx) =>
           tx.$executeRaw`UPDATE "tasks" SET "due_date" = ${dueDate}::date WHERE "id" = ${t.id}::uuid`,
+        { db: h.systemDb, context: { orgId: A() } },
       );
       if (status) await setStatus(t.id, status);
     };
