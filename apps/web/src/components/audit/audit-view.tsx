@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Badge, Button, Card, EmptyState, Icon, type BadgeTone } from '@plan/ui';
 import type { AuditEntry } from '../../lib/api/my-work';
+import { friendlyClientName } from '../../lib/mcp-client-name';
 import { getFormat } from '../../lib/server-format';
 import { TransitionLink } from '../../lib/view-transitions';
 import { DatePicker } from '../controls';
@@ -156,8 +157,10 @@ export async function AuditView({
                           <Badge tone="gray" data-testid="audit-channel">
                             {e.channel === 'assistant'
                               ? t('channel.assistant')
-                              : e.clientName
-                                ? t('channel.mcpClient', { client: e.clientName })
+                              : friendlyClientName(e.clientName)
+                                ? t('channel.mcpClient', {
+                                    client: friendlyClientName(e.clientName)!,
+                                  })
                                 : t('channel.mcp')}
                           </Badge>
                         </>

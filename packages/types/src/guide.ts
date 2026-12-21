@@ -1343,7 +1343,7 @@ export const SECTIONS: Section[] = [
     },
     intro: {
       en: 'PLAN speaks the Model Context Protocol (MCP), so Claude and other AI apps can read and update your work for you. The app acts as you: it can only see and do what you can.',
-      ar: 'PLAN بيدعم بروتوكول MCP، فـ Claude وتطبيقات الذكاء الاصطناعي التانية تقدر تقرا شغلك وتحدّثه بدالك. التطبيق بيشتغل باسمك: بيشوف ويعمل بس اللي إنت تقدر تعمله.',
+      ar: 'يدعم PLAN بروتوكول MCP، فيستطيع Claude وتطبيقات الذكاء الاصطناعي الأخرى قراءة عملك وتحديثه نيابةً عنك. يعمل التطبيق باسمك: فلا يرى ولا يفعل إلا ما تستطيعه أنت.',
     },
     roles: STAFF,
     blocks: [
@@ -1351,25 +1351,25 @@ export const SECTIONS: Section[] = [
         kind: 'steps',
         title: {
           en: 'Connect claude.ai or Claude Desktop',
-          ar: 'اربط claude.ai أو Claude Desktop',
+          ar: 'ربط claude.ai أو Claude Desktop',
         },
         link: '/me/connections',
         items: [
           {
             en: 'Open your menu (your name, top right) → “Connections” and copy the MCP server URL.',
-            ar: 'افتح القائمة بتاعتك (اسمك فوق) ← “الاتصالات” وانسخ عنوان خادم MCP.',
+            ar: 'افتح قائمتك (اسمك في الأعلى) ثم “الاتصالات”، وانسخ عنوان خادم MCP.',
           },
           {
             en: 'In claude.ai open Settings → Connectors → “Add custom connector” and paste the URL.',
-            ar: 'في claude.ai افتح Settings ← Connectors ← “Add custom connector” والصق العنوان.',
+            ar: 'في claude.ai افتح Settings ثم Connectors ثم “Add custom connector”، والصق العنوان.',
           },
           {
             en: 'Under “Advanced settings” choose “Your own OAuth client”, enter the Client ID plan-mcp and leave the secret empty. (“Claude’s OAuth client (CIMD)” is not supported yet.)',
-            ar: 'من “Advanced settings” اختار “Your own OAuth client” واكتب معرّف العميل plan-mcp وسيب الـ secret فاضي. (خيار “Claude’s OAuth client (CIMD)” مش مدعوم لسه.)',
+            ar: 'من “Advanced settings” اختر “Your own OAuth client” واكتب معرّف العميل plan-mcp واترك حقل secret فارغًا. (خيار “Claude’s OAuth client (CIMD)” غير مدعوم بعد.)',
           },
           {
             en: 'Press Connect and sign in with your PLAN account. Claude Desktop shows the same connector.',
-            ar: 'اضغط Connect وسجل دخول بحساب PLAN. Claude Desktop بيظهر فيه نفس الـ connector.',
+            ar: 'اضغط Connect وسجّل الدخول بحسابك في PLAN. ويظهر الموصّل نفسه في Claude Desktop.',
           },
         ],
       },
@@ -1377,28 +1377,28 @@ export const SECTIONS: Section[] = [
         kind: 'p',
         text: {
           en: 'Claude Code: run “claude mcp add --transport http plan <URL>”, then /mcp to sign in. The exact command is on the Connections page.',
-          ar: 'Claude Code: شغّل “claude mcp add --transport http plan <URL>” وبعدين /mcp عشان تسجل دخول. الأمر بالظبط موجود في صفحة “الاتصالات”.',
+          ar: 'في Claude Code: شغّل “claude mcp add --transport http plan <URL>” ثم /mcp لتسجيل الدخول. تجد الأمر كاملًا في صفحة “الاتصالات”.',
         },
       },
       {
         kind: 'list',
-        title: { en: 'Personal tokens', ar: 'التوكنات الشخصية' },
+        title: { en: 'Personal tokens', ar: 'الرموز الشخصية' },
         items: [
           {
             en: 'For apps that cannot sign in with OAuth: on the Connections page create a token (read only, or read and write; 30, 90 or 365 days) and send it as “Authorization: Bearer plan_pat_…”.',
-            ar: 'للتطبيقات اللي ماتقدرش تسجل دخول بـ OAuth: من صفحة “الاتصالات” اعمل توكن (قراءة بس، أو قراءة وكتابة؛ 30 أو 90 أو 365 يوم) وابعته كده: “Authorization: Bearer plan_pat_…”.',
+            ar: 'للتطبيقات التي لا تستطيع تسجيل الدخول عبر OAuth: أنشئ رمزًا من صفحة “الاتصالات” (قراءة فقط، أو قراءة وكتابة؛ لمدة 30 أو 90 أو 365 يومًا) وأرسله بهذا الشكل: “Authorization: Bearer plan_pat_…”.',
           },
           {
             en: 'The token is shown only once. Copy it right away; PLAN keeps only a fingerprint of it.',
-            ar: 'التوكن بيظهر مرة واحدة بس. انسخه على طول؛ PLAN بيحتفظ ببصمة منه بس.',
+            ar: 'يظهر الرمز مرة واحدة فقط، فانسخه فورًا؛ لا يحتفظ PLAN إلا ببصمة منه.',
           },
           {
             en: '“Revoke” stops a token at once. The list shows when each token was last used.',
-            ar: '“إلغاء التوكن” بيوقفه فورًا. والقائمة بتوضح آخر مرة كل توكن اتستخدم فيها.',
+            ar: '“إلغاء الرمز” يوقفه فورًا. وتوضّح القائمة آخر مرة استُخدم فيها كل رمز.',
           },
           {
             en: '“Recent MCP activity” on the same page lists your last 20 actions through MCP apps (when, what, which app). Only you see it.',
-            ar: '“آخر نشاط عبر MCP” في نفس الصفحة بيعرض آخر 20 حاجة عملتها من تطبيقات MCP (إمتى، إيه، وأنهي تطبيق). بيظهرلك إنت بس.',
+            ar: 'يعرض قسم “آخر نشاط عبر MCP” في الصفحة نفسها آخر 20 إجراءً نفّذته عبر تطبيقات MCP (متى، وماذا، وبأي تطبيق). ولا يظهر إلا لك.',
           },
         ],
       },
@@ -1407,7 +1407,7 @@ export const SECTIONS: Section[] = [
         tone: 'tip',
         text: {
           en: 'Sensitive actions (deleting, approving and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
-          ar: 'الإجراءات الحساسة (الحذف والموافقة وغيرها) بتطلب من التطبيق تأكيد الأول. الحد 60 استدعاء أداة في الدقيقة لكل شخص. وكل تغيير بيتعمل من تطبيق بيظهر في سجل التدقيق بعلامة “عبر …” فيها اسم التطبيق.',
+          ar: 'تطلب الإجراءات الحساسة (الحذف والموافقة وما شابههما) تأكيدًا من التطبيق أولًا. والحد الأقصى 60 استدعاء أداة في الدقيقة لكل شخص. ويظهر كل تغيير يُجرى من تطبيق في سجل التدقيق بشارة “عبر …” تحمل اسم التطبيق.',
         },
       },
       {
@@ -1415,7 +1415,7 @@ export const SECTIONS: Section[] = [
         tone: 'warn',
         text: {
           en: 'Administrators turn this on with the “MCP server” feature flag (Admin → Settings). While it is off, “Connections” is hidden and apps cannot connect.',
-          ar: 'المسؤولين بيشغّلوا ده من علامة الميزة “خادم MCP” (الإدارة ← الإعدادات). وهي مقفولة، “الاتصالات” بتختفي والتطبيقات ماتقدرش تتصل.',
+          ar: 'يفعّل المسؤولون هذه الميزة من علامة الميزة “خادم MCP” (الإدارة ثم الإعدادات). وما دامت معطّلة تختفي صفحة “الاتصالات” ولا تستطيع التطبيقات الاتصال.',
         },
         roles: ['owner'],
       },

@@ -390,4 +390,33 @@ describe('hybrid search (ASSIST-11)', () => {
       retrieval.semantic = original;
     }
   });
+
+  it('drops a weak semantic-only project hit, keeps a strong one, never drops a keyword hit', async () => {
+    const retrieval = h.app.get(AiRetrievalService);
+    const original = retrieval.semantic.bind(retrieval);
+    const hit = (sourceType: RetrievalHit['sourceType'], sourceId: string, score: number) => ({
+      sourceType,
+      sourceId,
+      title: 'x',
+      snippet: 'x',
+      score,
+    });
+    try {
+      // Semantic-only: below SEMANTIC_ONLY_MIN_SCORE.project is dropped (the «طلبات الإجازة» -> clinic app case).
+      retrieval.semantic = async () => [hit('project', hiddenProject.id, 0.42)];
+      const weak = await search(boss, 'quarterly anything');
+      expect(weak.status, weak.text).toBe(200);
+      expect(weak.body.groups.projects).toEqual([]);
+      // Strong semantic-only: kept.
+      retrieval.semantic = async () => [hit('project', hiddenProject.id, 0.8)];
+      const strong = await search(boss, 'quarterly anything');
+      expect(strong.body.groups.projects.map((p) => p.id)).toEqual([hiddenProject.id]);
+      // Keyword hit with a weak semantic score: still found.
+      retrieval.semantic = async () => [hit('project', hrProject.id, 0.31)];
+      const kw = await search(boss, 'الموارد البشرية');
+      expect(kw.body.groups.projects.map((p) => p.id)).toContain(hrProject.id);
+    } finally {
+      retrieval.semantic = original;
+    }
+  });
 });

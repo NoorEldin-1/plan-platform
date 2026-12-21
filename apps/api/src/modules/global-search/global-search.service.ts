@@ -17,7 +17,7 @@ import type {
   ProjectHitDto,
   TaskHitDto,
 } from './global-search.schemas.js';
-import { rrfMerge } from './global-search.rank.js';
+import { fuseHybrid, SEMANTIC_ONLY_MIN_SCORE, type ScoredId } from './global-search.rank.js';
 
 /** Candidates fetched per hit wanted: the permission re-check drops some, so ask for more than is shown. */
 const OVERFETCH = 4;
@@ -29,8 +29,8 @@ const SNIPPET_CHARS = 240;
 const SEARCH_SEMANTIC_MAX = 30;
 
 interface Semantic {
-  projects: string[];
-  tasks: string[];
+  projects: ScoredId[];
+  tasks: ScoredId[];
   articles: RetrievalHit[];
 }
 const NO_SEMANTIC: Semantic = { projects: [], tasks: [], articles: [] };
@@ -103,10 +103,14 @@ export class GlobalSearchService {
     const keywordArticles = want('articles') ? await this.keywordArticles(actor, query) : [];
     const sem = await semantic;
     const projects = want('projects')
-      ? await this.projects(actor, query, rrfMerge([projectIds, sem.projects]))
+      ? await this.projects(
+          actor,
+          query,
+          fuseHybrid(projectIds, sem.projects, SEMANTIC_ONLY_MIN_SCORE.project),
+        )
       : [];
     const tasks = want('tasks')
-      ? await this.tasks(actor, query, rrfMerge([taskIds, sem.tasks]))
+      ? await this.tasks(actor, query, fuseHybrid(taskIds, sem.tasks, SEMANTIC_ONLY_MIN_SCORE.task))
       : [];
     const articles = want('articles')
       ? await this.articles(actor, query, keywordArticles, sem.articles)
@@ -125,9 +129,10 @@ export class GlobalSearchService {
         Math.min(query.limit * 3, SEARCH_SEMANTIC_MAX),
       );
       const of = (t: RetrievalHit['sourceType']) => hits.filter((h) => h.sourceType === t);
+      const scored = (h: RetrievalHit): ScoredId => ({ id: h.sourceId, score: h.score });
       return {
-        projects: of('project').map((h) => h.sourceId),
-        tasks: of('task').map((h) => h.sourceId),
+        projects: of('project').map(scored),
+        tasks: of('task').map(scored),
         articles: of('knowledge_document'),
       };
     } catch (error) {
@@ -316,6 +321,10 @@ export class GlobalSearchService {
   ): Promise<ArticleHitDto[]> {
     if (!holdsAnywhere(actor.principal, 'knowledge.read')) return [];
     const byId = new Map(keyword.map((a) => [a.id, a]));
+    // A semantic-only article must be a strong match (see SEMANTIC_ONLY_MIN_SCORE); keyword hits are never dropped.
+    semantic = semantic.filter(
+      (h) => byId.has(h.sourceId) || h.score >= SEMANTIC_ONLY_MIN_SCORE.article,
+    );
     const extra = semantic.filter((h) => !byId.has(h.sourceId));
     if (extra.length > 0) {
       await withTenant(
@@ -342,7 +351,11 @@ export class GlobalSearchService {
         { db: this.db },
       );
     }
-    return rrfMerge([keyword.map((a) => a.id), semantic.map((h) => h.sourceId)])
+    return fuseHybrid(
+      keyword.map((a) => a.id),
+      semantic.map((h) => ({ id: h.sourceId, score: h.score })),
+      SEMANTIC_ONLY_MIN_SCORE.article,
+    )
       .map((id) => byId.get(id))
       .filter((a): a is ArticleHitDto => !!a)
       .slice(0, query.limit);

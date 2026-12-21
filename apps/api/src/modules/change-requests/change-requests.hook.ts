@@ -4,6 +4,7 @@ import type { BudgetsService } from '../budgets/index.js';
 import type { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { CHANGE_REQUEST_RESOURCE } from './change-requests.constants.js';
 import { notEditable } from './change-requests.errors.js';
+import { auditChannel } from '../organizations/audit.js';
 
 type Outcome = 'approved' | 'rejected' | 'changes_requested' | 'cancelled' | 'superseded';
 
@@ -135,6 +136,7 @@ export function changeRequestHook(
             appliedBudgetLineId,
           },
           outcome: 'success',
+          ...auditChannel(),
         },
       });
       await tx.outboxEvent.create({

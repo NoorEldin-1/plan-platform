@@ -13,6 +13,7 @@ import { BudgetsService } from '../budgets/budgets.service.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
 import type { ChangeRequestDto, ChangeRequestListDto } from './change-requests.service.js';
 import { ChangeRequestsService } from './change-requests.service.js';
+import { ToolRunner } from '../agent-tools/tool-runner.js';
 
 // Task 2.6: change requests decided through the real approval engine, on a real PostgreSQL.
 
@@ -668,5 +669,32 @@ describe('cross-tenant isolation', () => {
       { db: h.db },
     );
     expect(seen).toEqual([]);
+  });
+});
+
+describe('VIDEO-11: derived audit rows keep the channel', () => {
+  it('approving a change request through MCP writes the decision and the derived row with channel mcp', async () => {
+    const p = await mkProject();
+    const cr = await submitted(p.id);
+    const actor = await h.actor(A(), h.fx.orgA.users.executive);
+    const res = await h.app
+      .get(ToolRunner)
+      .run(
+        actor,
+        'decide_approval',
+        { id: cr.approvalRequestId, decision: 'approve', resourceRevision: cr.revision },
+        { channel: 'mcp', clientName: 'Anthropic/ClaudeAI' },
+      );
+    expect(res.ok, JSON.stringify(res)).toBe(true);
+    const decision = (await audit(A(), 'approval.decision.approve')).filter(
+      (a) => a.resourceId === cr.approvalRequestId,
+    );
+    const derived = (await audit(A(), 'change_request.approved')).filter(
+      (a) => a.resourceId === cr.id,
+    );
+    expect(decision).toHaveLength(1);
+    expect(derived).toHaveLength(1);
+    for (const row of [...decision, ...derived])
+      expect(row).toMatchObject({ channel: 'mcp', clientName: 'Anthropic/ClaudeAI' });
   });
 });
