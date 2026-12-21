@@ -170,6 +170,23 @@ describe('OpenAiCompatibleProvider', () => {
     });
   });
 
+  it('asks text-embedding-3 models for the platform dimension, other models unchanged', async () => {
+    const ok = {
+      data: [{ index: 0, embedding: new Array(768).fill(0.1) }],
+      usage: { prompt_tokens: 1 },
+    };
+    const oa = providerAnswering(200, ok);
+    await oa.p.embed({
+      model: 'text-embedding-3-small',
+      input: ['x'],
+      signal: AbortSignal.timeout(1000),
+    });
+    expect(JSON.parse(String(oa.seen[0]!.init.body))).toMatchObject({ dimensions: 768 });
+    const other = providerAnswering(200, ok);
+    await other.p.embed({ model: 'e', input: ['x'], signal: AbortSignal.timeout(1000) });
+    expect(JSON.parse(String(other.seen[0]!.init.body))).not.toHaveProperty('dimensions');
+  });
+
   it('validates its options', () => {
     expect(
       () =>
