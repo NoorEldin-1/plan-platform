@@ -5990,6 +5990,21 @@
     "note": "يعمل المساعد بصلاحياتك. أي تغيير في البيانات ينتظر تأكيدك.",
     "used": "استخدم: {name}",
     "actionTitle": "يحتاج تأكيدك",
+    "actionTitleDecided": "إجراء",
+    "fields": {
+      "title": "العنوان",
+      "name": "الاسم",
+      "body": "النص",
+      "text": "النص",
+      "description": "الوصف",
+      "minutes": "الدقائق",
+      "date": "التاريخ",
+      "startDate": "تاريخ البدء",
+      "dueDate": "تاريخ الاستحقاق",
+      "priority": "الأولوية",
+      "decision": "القرار",
+      "note": "ملاحظة"
+    },
     "confirm": "تأكيد",
     "cancel": "إلغاء",
     "failedReason": {

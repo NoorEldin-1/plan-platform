@@ -177,13 +177,23 @@ describe('prompt', () => {
     expect(systemPrompt('ar', {}, '2026-12-21')).not.toContain('looking at');
   });
 
-  it('summarizes an action from its key arguments', () => {
-    expect(
-      actionSummary('create_task', 'Create a task.', { title: 'Ship it', projectId: 'x' }),
-    ).toBe('create task (title: Ship it)');
-    expect(actionSummary('archive_project', 'Archive a project.', { id: 'x' })).toBe(
-      'archive project: Archive a project.',
+  it('summarizes an action in the UI language with human values only (no keys, no ids)', () => {
+    const args = {
+      title: 'Ship it',
+      dueDate: '2026-12-24',
+      projectId: '0b1e3c4d-1111-4222-8333-444455556666',
+    };
+    expect(actionSummary('create_task', 'Create a task.', args, 'en')).toBe(
+      'Create task: Ship it · 2026-12-24',
     );
+    expect(actionSummary('create_task', 'Create a task.', args, 'ar')).toBe(
+      'إنشاء مهمة: Ship it · 2026-12-24',
+    );
+    expect(actionSummary('archive_project', 'Archive a project.', { id: 'x' }, 'ar')).toBe(
+      'أرشفة مشروع',
+    );
+    expect(actionSummary('frobnicate', 'Do a thing.', {}, 'en')).toBe('Do a thing.');
+    expect(actionSummary('frobnicate', 'Do a thing.', {}, 'ar')).toBe('تنفيذ الإجراء المطلوب');
     expect(actionSummary('t', 'd', { title: 'x'.repeat(2000) }).length).toBeLessThanOrEqual(1000);
   });
 });

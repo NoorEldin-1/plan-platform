@@ -268,3 +268,42 @@ describe('Assistant', () => {
     expect(await screen.findByText('ما مهامي المتأخرة؟')).toBeTruthy();
   });
 });
+
+describe('assistant formatting (VIDEO-7/8)', () => {
+  it('renders bold, lists and safe links only', async () => {
+    const { Markdown } = await import('./markdown');
+    const { container } = render(
+      <Markdown
+        text={
+          '**Phase:** Build\n- one\n- two\n[ok](https://example.com) [bad](javascript:alert(1))'
+        }
+      />,
+    );
+    expect(container.querySelector('strong')?.textContent).toBe('Phase:');
+    expect(container.querySelectorAll('li')).toHaveLength(2);
+    const links = container.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('https://example.com');
+    expect(container.textContent).not.toContain('**');
+  });
+
+  it('keeps only human card fields and has a label for each', async () => {
+    const { cardRows, CARD_FIELDS } = await import('./assistant');
+    expect(
+      cardRows({
+        projectId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        title: 'Check',
+        dueDate: '2027-01-10',
+        tags: ['a'],
+      }),
+    ).toEqual([
+      ['title', 'Check'],
+      ['dueDate', '2027-01-10'],
+    ]);
+    for (const k of CARD_FIELDS) {
+      expect((en.assistant.fields as Record<string, string>)[k]).toBeTruthy();
+      expect((ar.assistant.fields as Record<string, string>)[k]).toBeTruthy();
+    }
+    expect(ar.assistant.actionTitleDecided).not.toBe(ar.assistant.actionTitle);
+  });
+});

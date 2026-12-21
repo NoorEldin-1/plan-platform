@@ -13,6 +13,10 @@ import { findTools, modelTools, resolveCall, unrequestedKinds } from './agent-to
 import { ConversationsService, historyFor } from './conversations.service.js';
 import { PendingActionsService, type PendingActionDto } from './pending-actions.service.js';
 import { ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import { ProjectsService } from '../projects/index.js';
+import type { Permission } from '@plan/permissions';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Model steps per user message. */
 export const MAX_STEPS = 6;
@@ -55,6 +59,7 @@ export class AgentLoop {
     private readonly conversations: ConversationsService,
     private readonly actions: PendingActionsService,
     private readonly runner: ToolRunner,
+    private readonly projects: ProjectsService,
   ) {}
 
   private complete: Complete = (req) => this.gateway.complete(req);
@@ -105,15 +110,8 @@ export class AgentLoop {
         let prepared = false;
         for (const call of res.toolCalls) {
           prepared =
-            (await this.handleCall(
-              actor,
-              conversationId,
-              call,
-              byName,
-              permitted,
-              input.text,
-              emit,
-            )) || prepared;
+            (await this.handleCall(actor, conversationId, call, byName, permitted, input, emit)) ||
+            prepared;
         }
         if (prepared) {
           // The turn ends with the action card(s); the model does not get another step before the user decides.
@@ -131,6 +129,47 @@ export class AgentLoop {
     }
   }
 
+  /**
+   * Dry permission check of a write BEFORE a card is prepared: the same scope-aware check the service makes, on the
+   * project the write targets (directly, or through the task). Null when allowed or when there is no project target
+   * (the service still checks everything at confirm time).
+   */
+  private async precheck(
+    actor: Actor,
+    def: ToolDef,
+    args: Record<string, unknown>,
+  ): Promise<'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | null> {
+    if (!def.permission) return null;
+    const uuid = (v: unknown) =>
+      typeof v === 'string' && UUID_RE.test(v) ? v.toLowerCase() : null;
+    // the target: projectId / taskId, a task tool's id, or a comment's resourceType + resourceId
+    const resource = uuid(args.resourceId);
+    const taskId =
+      uuid(args.taskId) ??
+      (args.resourceType === 'task' ? resource : null) ??
+      (def.module === 'tasks' ? uuid(args.id) : null);
+    let projectId = uuid(args.projectId) ?? (args.resourceType === 'project' ? resource : null);
+    try {
+      return await this.conversations.tenant(actor, async (tx) => {
+        if (!projectId && taskId) {
+          const task = await tx.task.findFirst({
+            where: { id: taskId, organizationId: actor.organizationId },
+            select: { projectId: true },
+          });
+          if (!task) return 'NOT_FOUND';
+          projectId = task.projectId;
+        }
+        if (!projectId) return null;
+        await this.projects.loadWritable(tx, actor, projectId, def.permission as Permission);
+        return null;
+      });
+    } catch (error) {
+      if (!(error instanceof HttpException)) throw error;
+      const status = error.getStatus();
+      return status === 403 ? 'FORBIDDEN' : status === 404 ? 'NOT_FOUND' : 'CONFLICT';
+    }
+  }
+
   /** Runs one tool call; returns true when it prepared a pending action. Always stores the tool answer. */
   private async handleCall(
     actor: Actor,
@@ -138,7 +177,7 @@ export class AgentLoop {
     call: ToolCall,
     byName: Map<string, ToolDef>,
     permitted: readonly ToolDef[],
-    userText: string,
+    turn: { text: string; locale: AgentLocale },
     emit: (e: AgentEvent) => void,
   ): Promise<boolean> {
     const answer = (name: string, ok: boolean, payload: unknown) =>
@@ -185,7 +224,7 @@ export class AgentLoop {
       return false;
     }
     if (def.kind === 'write') {
-      const other = unrequestedKinds(def.name, userText);
+      const other = unrequestedKinds(def.name, turn.text);
       if (other.length > 0) {
         await answer(def.name, false, {
           error: 'NOT_REQUESTED',
@@ -205,12 +244,27 @@ export class AgentLoop {
         emit({ type: 'tool_result', name: def.name, ok: false, code: 'VALIDATION' });
         return false;
       }
+      const denied = await this.precheck(actor, def, parsed.data as Record<string, unknown>);
+      if (denied) {
+        await answer(def.name, false, {
+          error: denied,
+          message:
+            denied === 'FORBIDDEN'
+              ? 'The user does not have permission to do this there. Nothing was prepared. Tell the user plainly, in ' +
+                'one sentence, that their role cannot do it in that project.'
+              : denied === 'CONFLICT'
+                ? 'This cannot be done now (for example the project is archived). Nothing was prepared; say so.'
+                : 'That item was not found or the user cannot see it. Nothing was prepared; say so.',
+        });
+        emit({ type: 'tool_result', name: def.name, ok: false, code: denied });
+        return false;
+      }
       const action = await this.actions.create(
         actor,
         conversationId,
         def.name,
         args,
-        actionSummary(def.name, def.description, args),
+        actionSummary(def.name, def.description, args, turn.locale),
       );
       await answer(def.name, true, {
         status: 'awaiting_user_confirmation',
