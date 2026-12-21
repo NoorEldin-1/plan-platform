@@ -149,9 +149,9 @@ export function plan(mode, files, allSpecs, runsInput = '1', read, event = 'pull
     reason: 'full mode',
   };
   if (mode !== 'fast') return full;
-  // Fast mode with an unknown change set (empty diff) also runs everything.
-  if (files.length === 0)
-    return { ...full, mode: 'fast', shards: [1, 2], reason: 'unknown change set' };
+  // Fast mode with an unknown change set (empty diff) also runs everything, on the full shard set: the whole suite
+  // on 2 shards exceeds the job timeout.
+  if (files.length === 0) return { ...full, mode: 'fast', reason: 'unknown change set' };
   const integ = planIntegration(files);
   const e2e = planE2e(files, allSpecs, read);
   const allE2e = e2e === 'all';
@@ -165,7 +165,9 @@ export function plan(mode, files, allSpecs, runsInput = '1', read, event = 'pull
     integ: integ === 'all' ? jobsFor(new Set(ALL_JOB_KEYS)) : jobsFor(integ),
     e2eRun,
     specs,
-    shards: [1, 2],
+    // All specs need the full shard set (the whole suite on 2 shards runs past the 30-minute job timeout);
+    // a narrowed spec list fits in 2.
+    shards: allE2e ? full.shards : [1, 2],
     reason: `integration ${integ === 'all' ? 'all' : [...integ].join(',') || 'none'}; e2e ${allE2e ? 'all specs' : `${specs.length} spec(s)`}`,
   };
 }

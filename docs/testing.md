@@ -48,7 +48,7 @@ The old local lock file (`C:/tmp/plan-e2e.lock`) is retired: there is no local f
 
 The same workflow runs in two modes, chosen by the `changes` job (`mode` output):
 
-- **Fast mode**: only for a pull request that is still a draft. `static` always runs. Integration jobs run only for the affected areas, the build and E2E run only when specs are selected, and E2E uses 2 shards instead of 4. `scripts/ci-plan.mjs` makes the choice from the changed files.
+- **Fast mode**: only for a pull request that is still a draft. `static` always runs. Integration jobs run only for the affected areas, the build and E2E run only when specs are selected, and E2E uses 2 shards when the specs are narrowed, or the full 12 when every spec must run (the whole suite on 2 shards runs past the 30-minute job timeout). `scripts/ci-plan.mjs` makes the choice from the changed files.
 - **Full mode**: everything else: non-draft PRs, the `ready_for_review` event, pushes to main, tags and `workflow_dispatch` (with the `runs` input). All suites, 12 E2E shards (the serial auth phase dominates a shard, so more shards cut wall time), no narrowing. On a pull request, the three packaging jobs (`prod-like`, `recovery` and the Trivy image scan inside `security-audit`) run only when the PR touches packaging-relevant files (`isInfra` in `scripts/ci-plan.mjs`: infrastructure, deploy/security scripts, recovery tests, workflows, migrations, Dockerfiles, package manifests and the lockfile); pushes to main, tags and manual runs always run them. Nothing about it changed: no retries, no raised timeouts, no skipped tests.
 
 Fast-mode selection rules (anything unclear runs everything):
