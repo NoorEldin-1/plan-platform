@@ -720,10 +720,15 @@ test('production realm: no demo users, strict redirect URIs, TLS required, requi
     ],
     'plan-api',
   );
+  const LOOPBACK_REDIRECTS = ['http://127.0.0.1/*', 'http://localhost/*'];
   for (const c of realm.clients) {
     assert.equal(c.directAccessGrantsEnabled, false, `${c.clientId}: no password grant`);
-    for (const uri of c.redirectUris ?? [])
+    for (const uri of c.redirectUris ?? []) {
+      // RFC 8252 7.3: the public PKCE client of MCP desktop/CLI apps (Claude Code, Claude Desktop, MCP Inspector)
+      // redirects to a loopback listener on a random port. Allowed for plan-mcp only, loopback hosts only.
+      if (c.clientId === 'plan-mcp' && LOOPBACK_REDIRECTS.includes(uri)) continue;
       assert.doesNotMatch(uri, /\*|localhost/, `${c.clientId}: ${uri}`);
+    }
   }
   const actions = new Map(realm.requiredActions.map((a) => [a.alias, a]));
   assert.equal(actions.get('VERIFY_EMAIL')?.defaultAction, true);

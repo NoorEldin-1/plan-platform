@@ -184,6 +184,8 @@
       "redirectUris": [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
+        "http://127.0.0.1/*",
+        "http://localhost/*",
         "https://chatgpt.com/connector_platform_oauth_redirect"
       ],
       "webOrigins": ["+"],

@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased] - 2026-12-21
 
+### Fixed
+- MCP sign-in from Claude Code, Claude Desktop and MCP Inspector: the `plan-mcp` client now accepts their local loopback redirect (`http://127.0.0.1` / `http://localhost`, any port).
+
 ### Added
 - Search understands Arabic word forms: «طلبات الإجازة» finds «طلب الإجازة» (alef / ya / ta marbuta forms, diacritics and tatweel are ignored, common prefixes like ال / و / بال and plural or possessive endings are stripped); English plurals match their singular. Applies to projects, tasks and knowledge pages, on PostgreSQL and Meilisearch.
 - Search by meaning: when AI is on for the organization and its AI search index has content, the search box, the MCP `search` tool and the Plan Assistant also find records by meaning, across Arabic and English (for example "leave requests" finds «صفحة طلب الإجازة»). Each result is checked with the same read rules as before, so nothing you cannot open is returned. One embedding call per search at most; with AI off, search works as before.
