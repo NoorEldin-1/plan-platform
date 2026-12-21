@@ -23,10 +23,19 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, rmSync, openSync, closeSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  openSync,
+  closeSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isAtomicSource, planShards, testsFromJsonReport, verifyPartition } from './e2e-shard.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -264,6 +273,51 @@ function webEnv(extra, variant) {
   return { ...appEnv, ...dist, ...extra };
 }
 
+const TIMINGS = join(root, 'scripts', 'e2e-timings.json');
+
+/**
+ * `--shard=i/n` -> `--test-list <this shard's tests>`, packed by recorded duration (scripts/e2e-shard.mjs). Falls
+ * back to Playwright's count-based `--shard` when there is no timings file or the plan cannot be built and verified.
+ */
+function balancedShard(phase, base, env) {
+  const shardArg = playwrightExtra.find((a) => a.startsWith('--shard='));
+  if (!shardArg || !existsSync(TIMINGS)) return playwrightExtra;
+  const rest = playwrightExtra.filter((a) => a !== shardArg);
+  const [current, total] = shardArg.slice('--shard='.length).split('/').map(Number);
+  try {
+    const listJson = join(logDir, `${phase}.list.json`);
+    rmSync(listJson, { force: true });
+    const r = spawnSync(process.execPath, [...base, ...rest, '--list', '--reporter=json'], {
+      cwd: root,
+      env: { ...env, PLAYWRIGHT_JSON_OUTPUT_NAME: listJson },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    if (r.status !== 0 || !existsSync(listJson)) throw new Error(`--list exited ${r.status}`);
+    const tests = testsFromJsonReport(JSON.parse(readFileSync(listJson, 'utf8')));
+    const atomic = new Map();
+    const isAtomicFile = (file) => {
+      if (!atomic.has(file))
+        atomic.set(file, isAtomicSource(readFileSync(join(root, 'tests/e2e', file), 'utf8')));
+      return atomic.get(file);
+    };
+    const timings = JSON.parse(readFileSync(TIMINGS, 'utf8'));
+    const { shards, counts, loads } = planShards(tests, timings, total, isAtomicFile);
+    verifyPartition(tests, shards);
+    const listFile = join(logDir, `${phase}.shard-${current}.txt`);
+    writeFileSync(listFile, shards[current - 1].map((l) => `${l}\n`).join(''));
+    const secs = loads.map((l) => Math.round(l / 1000));
+    log(
+      `phase "${phase}": ${tests.length} tests balanced by duration; this shard ${counts[current - 1]} tests ~${secs[current - 1]}s (all shards: ${secs.join(' ')}s)`,
+    );
+    return [...rest, `--test-list=${listFile}`];
+  } catch (err) {
+    log(
+      `phase "${phase}": duration balancing unavailable (${err instanceof Error ? err.message : err}); using ${shardArg}`,
+    );
+    return playwrightExtra;
+  }
+}
+
 /** Runs Playwright for one phase and returns its stats from the JSON report. */
 function playwright(phase, projects, extraEnv, extraArgs = []) {
   mkdirSync(logDir, { recursive: true });
@@ -278,16 +332,15 @@ function playwright(phase, projects, extraEnv, extraArgs = []) {
     E2E_OUTPUT_DIR: `test-results/${phase}`,
     PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/${phase}`,
     PLAYWRIGHT_JSON_OUTPUT_NAME: json,
-    PLAYWRIGHT_BLOB_OUTPUT_DIR: join(root, 'blob-report'),
+    // One directory per phase: the blob reporter empties its directory first, so a shared one kept only the last phase.
+    PLAYWRIGHT_BLOB_OUTPUT_DIR: join(root, 'blob-report', phase),
     PLAYWRIGHT_BLOB_OUTPUT_NAME: `${phase}-${process.env.E2E_SHARD_NAME ?? 'local'}.zip`,
     ...extraEnv,
   };
+  const base = [playwrightCli(), 'test', ...projects.map((p) => `--project=${p}`), ...extraArgs];
   const args = [
-    playwrightCli(),
-    'test',
-    ...projects.map((p) => `--project=${p}`),
-    ...extraArgs,
-    ...playwrightExtra,
+    ...base,
+    ...balancedShard(phase, base, env),
     // A shard can legitimately own no spec of a small phase (e.g. the single prod-no-devtools spec).
     ...(playwrightExtra.some((a) => a.startsWith('--shard')) ? ['--pass-with-no-tests'] : []),
   ];

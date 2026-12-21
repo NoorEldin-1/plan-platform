@@ -318,12 +318,25 @@ jobs:
           pattern: blob-report-*
           path: all-blobs
           merge-multiple: true
-      - run: pnpm exec playwright merge-reports --reporter=html ./all-blobs
+      # Each shard uploads one blob per phase (blob-report/<phase>/); merge-reports reads a flat directory.
+      - run: find all-blobs -mindepth 2 -name '*.zip' -exec mv -t all-blobs {} +
+      - name: Merge, count the tests and record their durations
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: merged-report.json
+        run: |
+          pnpm exec playwright merge-reports --reporter=html,json ./all-blobs
+          node scripts/e2e-shard.mjs timings merged-report.json e2e-timings.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: playwright-report
           retention-days: 14
+      # Input for duration-balanced sharding: commit it as scripts/e2e-timings.json when the suite has drifted.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-timings
+          path: e2e-timings.json
+          retention-days: 30
 
   # Single required check for branch protection. It is green ONLY in full mode with every job passed (E2E and build
   # may be skipped only when the change is documentation-only). In fast mode (draft PR) it ALWAYS fails with a
