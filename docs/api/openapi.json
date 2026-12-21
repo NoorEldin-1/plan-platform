@@ -217,6 +217,376 @@
         "x-query-schema": "resourceActivityQuery"
       }
     },
+    "/ai/agent/actions/{id}/confirm": {
+      "post": {
+        "operationId": "post_ai_agent_actions_id_confirm",
+        "summary": "confirm",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "decideActionBody"
+            }
+          }
+        }
+      }
+    },
+    "/ai/agent/actions/{id}/reject": {
+      "post": {
+        "operationId": "post_ai_agent_actions_id_reject",
+        "summary": "reject",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "decideActionBody"
+            }
+          }
+        }
+      }
+    },
+    "/ai/agent/conversations/{id}/messages": {
+      "post": {
+        "operationId": "post_ai_agent_conversations_id_messages",
+        "summary": "send",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "route": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^\\/[^\\s]*$"
+                      },
+                      "projectId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "taskId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "sendMessageBody"
+            }
+          }
+        }
+      }
+    },
+    "/ai/agent/conversations/{id}": {
+      "get": {
+        "operationId": "get_ai_agent_conversations_id",
+        "summary": "get",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/ai/agent/conversations": {
+      "get": {
+        "operationId": "get_ai_agent_conversations",
+        "summary": "list",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_ai_agent_conversations",
+        "summary": "create",
+        "tags": [
+          "ai"
+        ],
+        "x-source": "apps/api/src/modules/ai-agent/agent.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "ai.use"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "createConversationBody"
+            }
+          }
+        }
+      }
+    },
     "/ai/assist/content-draft": {
       "post": {
         "operationId": "post_ai_assist_content_draft",
@@ -24196,6 +24566,12 @@
                         ]
                       },
                       "mcp.server": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "ai.agent": {
                         "type": [
                           "boolean",
                           "null"

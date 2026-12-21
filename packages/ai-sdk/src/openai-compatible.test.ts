@@ -54,6 +54,39 @@ describe('OpenAiCompatibleProvider', () => {
     });
   });
 
+  it('replays assistant tool calls and tool answers in the history, with the temperature', async () => {
+    const { p, seen } = providerAnswering(200, {
+      choices: [{ finish_reason: 'stop', message: { content: 'done' } }],
+      usage: { prompt_tokens: 3, completion_tokens: 1 },
+    });
+    await p.chat({
+      ...chatReq(),
+      temperature: 0,
+      messages: [
+        { role: 'user', content: 'hi' },
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [{ id: 'c1', name: 'known', arguments: { a: 1 } }],
+        },
+        { role: 'tool', content: '{"ok":true}', toolCallId: 'c1' },
+      ],
+    });
+    const body = JSON.parse(String(seen[0]!.init.body)) as Record<string, unknown>;
+    expect(body.temperature).toBe(0);
+    expect(body.messages).toEqual([
+      { role: 'user', content: 'hi' },
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          { id: 'c1', type: 'function', function: { name: 'known', arguments: '{"a":1}' } },
+        ],
+      },
+      { role: 'tool', content: '{"ok":true}', tool_call_id: 'c1' },
+    ]);
+  });
+
   it.each([
     ['not JSON', 'nope'],
     ['no choices', {}],

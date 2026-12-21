@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@plan/database';
+import { setTenantContext, type PrismaClient } from '@plan/database';
 import { describeError, type Logger } from '../logger.js';
 import { inTenant } from '../tenant.js';
 
@@ -24,11 +24,14 @@ export interface AiRetentionTickResult {
   /** Proposals whose payload (model output) was emptied. */
   proposals: number;
   abandoned: number;
+  /** Idle assistant conversations deleted (with their messages and prepared actions). */
+  conversations: number;
   failed: number;
 }
 
 const DEFAULT_RETENTION_DAYS = 30;
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 /**
  * AI retention (task 4.3): removes stored prompts and outputs once they are older than the tenant's
@@ -59,6 +62,7 @@ export class AiRetentionJob {
       purged: 0,
       proposals: 0,
       abandoned: 0,
+      conversations: 0,
       failed: 0,
     };
     const rows = await db.$queryRaw<{ organization_id: string }[]>`
@@ -126,19 +130,77 @@ export class AiRetentionJob {
             purged: purged.count,
             proposals: proposals.count,
             abandoned: abandoned.count,
+            cutoff,
+            heldUsers,
           };
         });
+        const conversations = await this.purgeConversations(
+          orgId,
+          now,
+          done.cutoff,
+          done.heldUsers,
+        );
         result.purged += done.purged;
         result.proposals += done.proposals;
         result.abandoned += done.abandoned;
-        if (done.purged || done.proposals || done.abandoned)
-          logger.info('ai retention applied', { organizationId: orgId, ...done });
+        result.conversations += conversations;
+        if (done.purged || done.proposals || done.abandoned || conversations)
+          logger.info('ai retention applied', {
+            organizationId: orgId,
+            purged: done.purged,
+            proposals: done.proposals,
+            abandoned: done.abandoned,
+            conversations,
+          });
       } catch (error) {
         result.failed += 1;
         logger.error('ai retention failed', { organizationId: orgId, error: describeError(error) });
       }
     }
     return result;
+  }
+
+  /**
+   * Plan Assistant conversations: deleted whole (prepared actions, messages, the thread) once idle past the retention,
+   * never before one hour idle (retention 0 must not cut a conversation in progress). They are private to their user
+   * (RLS on organization AND user), so the owners come from a discovery function and each is handled in its own
+   * context. Users under a legal hold keep theirs.
+   */
+  private async purgeConversations(
+    orgId: string,
+    now: Date,
+    cutoff: Date,
+    heldUsers: readonly string[],
+  ): Promise<number> {
+    const { db } = this.deps;
+    const owners = await db.$queryRaw<{ user_id: string }[]>`
+      SELECT "user_id" FROM plan_ai_conversation_owners_due(${orgId}::uuid, ${now}::timestamptz)`;
+    const idleCutoff = new Date(Math.min(cutoff.getTime(), now.getTime() - HOUR_MS));
+    let deleted = 0;
+    for (const { user_id: userId } of owners) {
+      if (heldUsers.includes(userId)) continue;
+      deleted += await db.$transaction(
+        async (tx) => {
+          await setTenantContext(tx, { orgId, userId });
+          const idle = await tx.aiConversation.findMany({
+            where: { organizationId: orgId, userId, updatedAt: { lt: idleCutoff } },
+            select: { id: true },
+            take: 500,
+          });
+          const ids = idle.map((c) => c.id);
+          if (ids.length === 0) return 0;
+          const inIds = { organizationId: orgId, userId, conversationId: { in: ids } };
+          await tx.aiPendingAction.deleteMany({ where: inIds });
+          await tx.aiConversationMessage.deleteMany({ where: inIds });
+          await tx.aiConversation.deleteMany({
+            where: { organizationId: orgId, userId, id: { in: ids } },
+          });
+          return ids.length;
+        },
+        { timeout: 15_000, maxWait: 5_000 },
+      );
+    }
+    return deleted;
   }
 
   start(): void {

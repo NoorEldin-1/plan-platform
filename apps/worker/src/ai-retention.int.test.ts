@@ -283,6 +283,81 @@ describe('AI retention job', () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it('deletes idle assistant conversations (messages and actions too) after the retention, never within one hour', async () => {
+    const org = await h.newOrg();
+    const zero = await h.newOrg();
+    await asTenant(h.appDb, zero, (tx) =>
+      tx.aiPolicy.create({ data: { organizationId: zero, retentionDays: 0 } }),
+    );
+    const user = await h.factories.user();
+    await h.factories.membership(org, user.id);
+    await h.factories.membership(zero, user.id);
+    const asUser = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
+      h.appDb.$transaction(async (tx) => {
+        await setTenantContext(tx, { orgId, userId: user.id });
+        return fn(tx);
+      });
+    const conversation = (orgId: string, updatedAt: Date) =>
+      asUser(orgId, async (tx) => {
+        const c = await tx.aiConversation.create({
+          data: {
+            organizationId: orgId,
+            userId: user.id,
+            title: 'Chat',
+            createdAt: updatedAt,
+            updatedAt,
+          },
+        });
+        await tx.aiConversationMessage.create({
+          data: {
+            organizationId: orgId,
+            conversationId: c.id,
+            userId: user.id,
+            role: 'user',
+            content: { text: 'secret question' },
+            createdAt: updatedAt,
+          },
+        });
+        await tx.aiPendingAction.create({
+          data: {
+            organizationId: orgId,
+            conversationId: c.id,
+            userId: user.id,
+            tool: 'create_task',
+            args: { title: 'x' },
+            summary: 'create task',
+            createdAt: updatedAt,
+            expiresAt: new Date(updatedAt.getTime() + 900_000),
+          },
+        });
+        return c.id;
+      });
+    const old = await conversation(org, ago(31 * DAY));
+    const fresh = await conversation(org, ago(5 * DAY));
+    const zeroIdle = await conversation(zero, ago(2 * 3_600_000));
+    const zeroActive = await conversation(zero, ago(10 * 60_000));
+
+    const r = await job().tick();
+    expect(r.failed).toBe(0);
+    expect(r.conversations).toBeGreaterThanOrEqual(2);
+    const exists = (orgId: string, id: string) =>
+      asUser(orgId, async (tx) => ({
+        conversation: await tx.aiConversation.count({ where: { id } }),
+        messages: await tx.aiConversationMessage.count({ where: { conversationId: id } }),
+        actions: await tx.aiPendingAction.count({ where: { conversationId: id } }),
+      }));
+    expect(await exists(org, old)).toEqual({ conversation: 0, messages: 0, actions: 0 });
+    expect(await exists(zero, zeroIdle)).toEqual({ conversation: 0, messages: 0, actions: 0 });
+    expect(await exists(org, fresh)).toEqual({ conversation: 1, messages: 1, actions: 1 });
+    expect(await exists(zero, zeroActive)).toEqual({ conversation: 1, messages: 1, actions: 1 });
+    // the worker never reads the content of a conversation
+    await expect(
+      asTenant(h.workerDb, org, (tx) =>
+        tx.aiConversationMessage.findMany({ select: { content: true } }),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it('the worker role can null content but never read it, and only plan_worker may run the discovery', async () => {
     const org = await h.newOrg();
     await usage(org, ago(DAY));

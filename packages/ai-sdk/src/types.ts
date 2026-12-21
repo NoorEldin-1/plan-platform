@@ -8,6 +8,8 @@ export interface ChatMessage {
   content: string;
   /** For `tool` messages: the call being answered. */
   toolCallId?: string;
+  /** For `assistant` messages of a tool-using conversation: the calls the model made in that turn. */
+  toolCalls?: ToolCall[];
 }
 
 /** An OpenAI-style function tool. `parameters` is a JSON Schema object. */
@@ -37,6 +39,8 @@ export interface ProviderChatRequest {
   messages: ChatMessage[];
   tools?: ToolDefinition[];
   maxTokens: number;
+  /** Sampling temperature (provider default when absent). */
+  temperature?: number;
   signal: AbortSignal;
 }
 
@@ -140,6 +144,8 @@ export interface CompleteRequest {
   provider?: string;
   model?: string;
   maxTokens?: number;
+  /** Sampling temperature 0-2 (provider default when absent). */
+  temperature?: number;
 }
 
 export interface CompleteResult {

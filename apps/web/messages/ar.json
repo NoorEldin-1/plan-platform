@@ -4566,6 +4566,10 @@
     "mcp_server": {
       "label": "خادم MCP",
       "description": "ربط Claude وأدوات MCP الأخرى بـPLAN بصلاحياتك أنت."
+    },
+    "ai_agent": {
+      "label": "مساعد PLAN",
+      "description": "مساعد محادثة يجيب عن الأسئلة ويجهّز إجراءات تؤكدها أنت."
     }
   },
   "adminSettings": {

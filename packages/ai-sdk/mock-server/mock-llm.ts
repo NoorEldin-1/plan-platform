@@ -146,6 +146,95 @@ export interface MockChatResponse {
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
+/** The tool every Plan Assistant (agent) request offers; its presence switches the mock to agent mode. */
+export const MOCK_AGENT_MARKER_TOOL = 'find_tools';
+
+/**
+ * `#tool <name> <json args>` lines of a user message: the scripted tool calls of the mock in agent mode, made one per
+ * model step in order (a step after the last one answers with text). Lets end-to-end tests drive the assistant
+ * deterministically, e.g. `#tool create_task {"projectId":"...","title":"X"}`.
+ */
+export function mockAgentDirectives(
+  text: string,
+): { name: string; args: Record<string, unknown> }[] {
+  const out: { name: string; args: Record<string, unknown> }[] = [];
+  for (const line of text.split('\n')) {
+    const m = /^\s*#tool\s+([a-z][a-z0-9_]{0,63})\s*(\{.*\})?\s*$/.exec(line);
+    if (!m) continue;
+    let args: unknown;
+    try {
+      args = m[2] ? JSON.parse(m[2]) : {};
+    } catch {
+      args = {};
+    }
+    out.push({
+      name: m[1]!,
+      args:
+        typeof args === 'object' && args !== null && !Array.isArray(args)
+          ? (args as Record<string, unknown>)
+          : {},
+    });
+  }
+  return out;
+}
+
+function agentResponse(
+  req: MockChatRequest,
+  id: string,
+  model: string,
+  promptTokens: number,
+): MockChatResponse {
+  const lastUserIndex = req.messages.map((m) => m.role).lastIndexOf('user');
+  const lastUser = req.messages[lastUserIndex]?.content ?? '';
+  const after = req.messages.slice(lastUserIndex + 1);
+  const answered = after.filter((m) => m.role === 'tool');
+  const next = mockAgentDirectives(lastUser)[answered.length];
+  const offered = new Set((req.tools ?? []).map((t) => t.function.name));
+  if (next) {
+    const direct = offered.has(next.name);
+    const call = {
+      id: `${id}-call-${answered.length}`,
+      type: 'function' as const,
+      function: direct
+        ? { name: next.name, arguments: JSON.stringify(next.args) }
+        : { name: 'call_tool', arguments: JSON.stringify({ name: next.name, args: next.args }) },
+    };
+    return {
+      id,
+      object: 'chat.completion',
+      model,
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: { role: 'assistant', content: null, tool_calls: [call] },
+        },
+      ],
+      usage: {
+        prompt_tokens: promptTokens,
+        completion_tokens: 12,
+        total_tokens: promptTokens + 12,
+      },
+    };
+  }
+  const last = answered.at(-1)?.content;
+  const content = last
+    ? `[mock:${model}] ${last.replace(/\s+/g, ' ').trim().slice(0, 160)}`
+    : `[mock:${model}] ${lastUser.replace(/\s+/g, ' ').trim().slice(0, 200)}`;
+  const completionTokens = mockTokenCount(content);
+  return {
+    id,
+    object: 'chat.completion',
+    model,
+    choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
+    usage: {
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: promptTokens + completionTokens,
+    },
+  };
+}
+
 /** The deterministic answer of the mock for a successful (`ok` / `tool_call` / `malformed_tool_call`) outcome. */
 export function mockChatResponse(
   req: MockChatRequest,
@@ -156,6 +245,9 @@ export function mockChatResponse(
   const lastUser = [...req.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const id = `mock-${createHash('sha256').update(prompt).digest('hex').slice(0, 16)}`;
   const promptTokens = mockTokenCount(prompt);
+  if (outcome === 'ok' && req.tools?.some((t) => t.function.name === MOCK_AGENT_MARKER_TOOL)) {
+    return agentResponse(req, id, model, promptTokens);
+  }
   const tool = req.tools?.[0]?.function.name;
   const typed = outcome === 'ok' ? structuredTool(req) : undefined;
   if (typed) {

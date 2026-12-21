@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createHash, randomUUID } from 'node:crypto';
 import type { ActingClient, ApiResponse } from '@plan/testing';
+import { withSystem } from '@plan/database';
 import { suQuery, type World } from './world.js';
 
 /**
@@ -675,6 +676,28 @@ export async function seedOrgA(w: World): Promise<Seeded> {
          '{}'::jsonb, repeat('a', 64), '[]'::jsonb, now() + interval '1 day')`,
       [A.id, A.users.owner.id, ids.project],
     );
+    // Plan Assistant rows are owner-only (organization AND user): written in the owner's user context.
+    const asOwner = <T>(sql: string, params: unknown[]) =>
+      withSystem((tx) => tx.$queryRawUnsafe<T>(sql + ' RETURNING "id"', ...params), {
+        db: w.systemDb,
+        context: { orgId: A.id, userId: A.users.owner.id },
+      });
+    const [conv] = await asOwner<{ id: string }[]>(
+      `INSERT INTO ai_conversations (organization_id, user_id, title) VALUES ($1::uuid, $2::uuid, 'Sec chat')`,
+      [A.id, A.users.owner.id],
+    );
+    ids.aiConversation = conv!.id;
+    await asOwner(
+      `INSERT INTO ai_conversation_messages (organization_id, conversation_id, user_id, role, content)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'user', '{"text":"Sec"}'::jsonb)`,
+      [A.id, conv!.id, A.users.owner.id],
+    );
+    const [action] = await asOwner<{ id: string }[]>(
+      `INSERT INTO ai_pending_actions (organization_id, conversation_id, user_id, tool, args, summary, expires_at)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'create_task', '{}'::jsonb, 'Sec action', now() + interval '1 day')`,
+      [A.id, conv!.id, A.users.owner.id],
+    );
+    ids.aiPendingAction = action!.id;
     await one(
       'embedding',
       `INSERT INTO embeddings (organization_id, source_type, source_id, chunk_index, title, content, content_hash,

@@ -20,7 +20,14 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
     kind: 'organization',
     note: 'the tenant itself: policy on id, plus member_can_read',
   },
+  ai_conversation_messages: tenant(
+    'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
+  ),
+  ai_conversations: tenant('owner_only: organization AND user'),
   ai_index_queue: tenant(),
+  ai_pending_actions: tenant(
+    'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
+  ),
   ai_proposals: tenant(),
   competitor_profiles: tenant(),
   competitor_snapshots: tenant(),
@@ -186,6 +193,8 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
   'tenant_settings.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'daily_summary_runs.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'ai_index_queue.ai_index_queue_scan': 'TO plan_migrator, opened by plan_ai_index_due()',
+  'ai_conversations.ai_retention_scan':
+    'TO plan_migrator, opened by the AI retention discovery function',
   'ai_proposals.ai_retention_scan':
     'TO plan_migrator, opened by the AI retention discovery function',
   'support_access_grants.support_access_expiry_scan':

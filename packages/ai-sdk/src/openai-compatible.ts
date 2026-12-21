@@ -129,9 +129,20 @@ export class OpenAiCompatibleProvider implements AiProvider {
       messages: req.messages.map((m) =>
         m.role === 'tool'
           ? { role: 'tool', content: m.content, tool_call_id: m.toolCallId }
-          : { role: m.role, content: m.content },
+          : m.role === 'assistant' && m.toolCalls?.length
+            ? {
+                role: 'assistant',
+                content: m.content === '' ? null : m.content,
+                tool_calls: m.toolCalls.map((c) => ({
+                  id: c.id,
+                  type: 'function',
+                  function: { name: c.name, arguments: JSON.stringify(c.arguments) },
+                })),
+              }
+            : { role: m.role, content: m.content },
       ),
       max_tokens: req.maxTokens,
+      ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
       ...(req.tools?.length
         ? {
             tools: req.tools.map((t) => ({

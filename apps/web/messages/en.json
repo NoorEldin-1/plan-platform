@@ -4566,6 +4566,10 @@
     "mcp_server": {
       "label": "MCP server",
       "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
+    },
+    "ai_agent": {
+      "label": "Plan Assistant",
+      "description": "The chat assistant that answers questions and prepares actions you confirm."
     }
   },
   "adminSettings": {

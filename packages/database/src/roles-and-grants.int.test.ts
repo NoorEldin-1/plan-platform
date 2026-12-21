@@ -255,6 +255,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'ai_retention_scan' ORDER BY tablename`,
     );
     expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['ai_conversations', 'SELECT', '{plan_migrator}'],
       ['ai_policies', 'SELECT', '{plan_migrator}'],
       ['ai_proposals', 'SELECT', '{plan_migrator}'],
       ['ai_usage', 'SELECT', '{plan_migrator}'],
@@ -715,6 +716,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       daily_reports: 'SIU-',
       daily_summary_runs: '----',
       ai_proposals: 'SI--',
+      ai_conversations: 'SI--',
+      ai_conversation_messages: 'SI--',
+      ai_pending_actions: 'SI--',
       embeddings: 'SI-D',
       ai_index_queue: 'S--D',
     });
@@ -871,6 +875,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       daily_reports: '----',
       daily_summary_runs: 'SI--',
       ai_proposals: '----',
+      ai_conversations: '---D',
+      ai_conversation_messages: '---D',
+      ai_pending_actions: '---D',
       embeddings: '----',
       ai_index_queue: 'SI--',
     });
@@ -988,6 +995,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'plan\\_%' ORDER BY 1`,
     );
     expect(rows).toEqual([
+      { proname: 'plan_ai_conversation_owners_due', app: false, worker: true, public_: false },
       { proname: 'plan_ai_enqueue_sources', app: false, worker: true, public_: false },
       { proname: 'plan_ai_index_due', app: true, worker: false, public_: false },
       { proname: 'plan_ai_retention_due', app: false, worker: true, public_: false },

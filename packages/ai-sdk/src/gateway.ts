@@ -131,9 +131,16 @@ export class AiGateway {
       MAX_MAX_TOKENS,
     );
     if (req.messages.length === 0) throw new RangeError('messages must not be empty');
-    if (req.messages.reduce((s, m) => s + m.content.length, 0) > MAX_PROMPT_CHARS) {
+    const callChars = (m: ChatMessage): number =>
+      (m.toolCalls ?? []).reduce(
+        (s, c) => s + c.name.length + JSON.stringify(c.arguments).length,
+        0,
+      );
+    if (req.messages.reduce((s, m) => s + m.content.length + callChars(m), 0) > MAX_PROMPT_CHARS) {
       throw new RangeError(`prompt exceeds ${MAX_PROMPT_CHARS} characters`);
     }
+    const temperature =
+      req.temperature === undefined ? undefined : Math.min(Math.max(req.temperature, 0), 2);
     return this.run(req, action, 'chat', async (policy, sel, signal) => {
       const redactor = new Redactor(policy.redaction);
       let redactions = 0;
@@ -159,6 +166,7 @@ export class AiGateway {
                 }
               : {}),
             maxTokens,
+            ...(temperature !== undefined ? { temperature } : {}),
             signal: signal(),
           });
           return {
