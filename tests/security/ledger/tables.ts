@@ -20,7 +20,14 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
     kind: 'organization',
     note: 'the tenant itself: policy on id, plus member_can_read',
   },
+  ai_conversation_messages: tenant(
+    'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
+  ),
+  ai_conversations: tenant('owner_only: organization AND user (+ tenant_isolation TO plan_worker)'),
   ai_index_queue: tenant(),
+  ai_pending_actions: tenant(
+    'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
+  ),
   ai_proposals: tenant(),
   competitor_profiles: tenant(),
   competitor_snapshots: tenant(),
@@ -157,6 +164,9 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
  * Each needs a reason; an entry whose table DOES have rows is reported as stale.
  */
 export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
+  ai_conversation_messages: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
+  ai_conversations: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
+  ai_pending_actions: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
   ai_usage:
     'written by AI calls only; no AI producer reachable on main without a provider (4.4 pending)',
   content_approval_files: 'written only when a client approval carries files (portal flow)',
@@ -186,6 +196,8 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
   'tenant_settings.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'daily_summary_runs.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'ai_index_queue.ai_index_queue_scan': 'TO plan_migrator, opened by plan_ai_index_due()',
+  'ai_conversations.ai_retention_scan':
+    'TO plan_migrator, opened by the AI retention discovery function',
   'ai_proposals.ai_retention_scan':
     'TO plan_migrator, opened by the AI retention discovery function',
   'support_access_grants.support_access_expiry_scan':

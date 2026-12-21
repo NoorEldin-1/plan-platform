@@ -19,6 +19,7 @@ export interface FlaggedPrefix {
 export const FLAGGED_ROUTE_PREFIXES: readonly FlaggedPrefix[] = [
   { prefix: 'automation', feature: 'automation' },
   { prefix: 'webhooks/automation', feature: 'automation' },
+  { prefix: 'ai/agent', feature: 'ai.agent' },
   { prefix: 'ai', feature: 'ai', allow: ['ai/policy', 'ai/usage'] },
   { prefix: 'studio/inbox', feature: 'studio.inbox' },
   { prefix: 'procedure-templates', feature: 'procedures' },

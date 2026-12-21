@@ -77,6 +77,8 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/portal/projects/{projectId}/deliverables/{deliverableId}', { table: 'deliverables' }],
   ['/portal/projects/{projectId}', { table: 'projects' }],
   // fix wave 2 and phase 4
+  ['/ai/agent/actions/{id}', { table: 'ai_pending_actions' }],
+  ['/ai/agent/conversations/{id}', { table: 'ai_conversations' }],
   ['/ai/proposals/{id}', { table: 'ai_proposals' }],
   ['/legal-holds/{id}', { table: 'legal_holds' }],
   ['/procedure-templates/{id}', { table: 'procedure_templates' }],

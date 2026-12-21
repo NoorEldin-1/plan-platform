@@ -24,11 +24,14 @@ export interface AiRetentionTickResult {
   /** Proposals whose payload (model output) was emptied. */
   proposals: number;
   abandoned: number;
+  /** Idle assistant conversations deleted (with their messages and prepared actions). */
+  conversations: number;
   failed: number;
 }
 
 const DEFAULT_RETENTION_DAYS = 30;
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 /**
  * AI retention (task 4.3): removes stored prompts and outputs once they are older than the tenant's
@@ -59,6 +62,7 @@ export class AiRetentionJob {
       purged: 0,
       proposals: 0,
       abandoned: 0,
+      conversations: 0,
       failed: 0,
     };
     const rows = await db.$queryRaw<{ organization_id: string }[]>`
@@ -122,16 +126,40 @@ export class AiRetentionJob {
             },
             data: { payload: {}, payloadPurgedAt: now },
           });
+          // Plan Assistant conversations: deleted whole (messages, prepared actions, the thread) once idle past the
+          // retention, never before one hour idle (retention 0 must not cut a conversation in progress). Users under
+          // a legal hold keep theirs.
+          const idleCutoff = new Date(Math.min(cutoff.getTime(), now.getTime() - HOUR_MS));
+          const idle = await tx.aiConversation.findMany({
+            where: {
+              organizationId: orgId,
+              updatedAt: { lt: idleCutoff },
+              ...(heldUsers.length ? { userId: { notIn: heldUsers } } : {}),
+            },
+            select: { id: true },
+            take: 500,
+          });
+          const ids = idle.map((c) => c.id);
+          if (ids.length) {
+            const inIds = { organizationId: orgId, conversationId: { in: ids } };
+            await tx.aiPendingAction.deleteMany({ where: inIds });
+            await tx.aiConversationMessage.deleteMany({ where: inIds });
+            await tx.aiConversation.deleteMany({
+              where: { organizationId: orgId, id: { in: ids } },
+            });
+          }
           return {
             purged: purged.count,
             proposals: proposals.count,
             abandoned: abandoned.count,
+            conversations: ids.length,
           };
         });
         result.purged += done.purged;
         result.proposals += done.proposals;
         result.abandoned += done.abandoned;
-        if (done.purged || done.proposals || done.abandoned)
+        result.conversations += done.conversations;
+        if (done.purged || done.proposals || done.abandoned || done.conversations)
           logger.info('ai retention applied', { organizationId: orgId, ...done });
       } catch (error) {
         result.failed += 1;

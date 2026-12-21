@@ -45,6 +45,7 @@ import { ContentApprovalsModule } from './modules/content/approvals/index.js';
 import { PublishingModule } from './modules/publishing/index.js';
 import { AiGatewayModule } from './modules/ai-gateway/index.js';
 import { AiModule } from './modules/ai/index.js';
+import { AiAgentModule } from './modules/ai-agent/index.js';
 import { TenantSettingsModule } from './modules/tenant-settings/index.js';
 import { AgentToolsModule } from './modules/agent-tools/index.js';
 import { McpServerModule } from './modules/mcp-server/index.js';
@@ -105,6 +106,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     PublishingModule,
     AiGatewayModule,
     AiModule,
+    AiAgentModule,
     TenantSettingsModule,
     AgentToolsModule,
     McpServerModule,

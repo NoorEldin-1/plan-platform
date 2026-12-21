@@ -1893,6 +1893,44 @@ erDiagram
   }
 ```
 
+## Plan Assistant (agent)
+
+```mermaid
+erDiagram
+  ai_conversations {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text title
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  ai_conversation_messages {
+    uuid id PK
+    uuid organization_id
+    uuid conversation_id
+    uuid user_id
+    text role
+    jsonb content
+    text tool_name "nullable"
+    timestamptz created_at
+  }
+  ai_pending_actions {
+    uuid id PK
+    uuid organization_id
+    uuid conversation_id
+    uuid user_id
+    text tool
+    jsonb args
+    text summary
+    text status
+    jsonb result "nullable"
+    timestamptz expires_at
+    timestamptz created_at
+    timestamptz decided_at "nullable"
+  }
+```
+
 ## Delivery procedure and project profile (v1.2)
 
 ```mermaid

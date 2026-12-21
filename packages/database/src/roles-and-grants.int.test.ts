@@ -715,6 +715,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       daily_reports: 'SIU-',
       daily_summary_runs: '----',
       ai_proposals: 'SI--',
+      ai_conversations: 'SI--',
+      ai_conversation_messages: 'SI--',
+      ai_pending_actions: 'SI--',
       embeddings: 'SI-D',
       ai_index_queue: 'S--D',
     });
@@ -871,6 +874,9 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       daily_reports: '----',
       daily_summary_runs: 'SI--',
       ai_proposals: '----',
+      ai_conversations: '---D',
+      ai_conversation_messages: '---D',
+      ai_pending_actions: '---D',
       embeddings: '----',
       ai_index_queue: 'SI--',
     });

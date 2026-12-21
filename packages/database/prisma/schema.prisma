@@ -2706,6 +2706,58 @@ model AiProposal {
   @@map("ai_proposals")
 }
 
+/// Plan Assistant conversation: private to its user (RLS needs app.org_id AND app.user_id). Deleted whole by the AI
+/// retention job once idle longer than the tenant's AI retention.
+model AiConversation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  title          String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, userId, updatedAt(sort: Desc)], map: "ai_conversations_owner_idx")
+  @@map("ai_conversations")
+}
+
+/// One message of an assistant conversation (append-only): the user's text, the assistant's text and tool calls, or a
+/// tool result.
+model AiConversationMessage {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           String
+  content        Json
+  toolName       String?  @map("tool_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, conversationId, createdAt, id], map: "ai_conversation_messages_thread_idx")
+  @@map("ai_conversation_messages")
+}
+
+/// A write the assistant prepared: runs only when its user confirms it (once, before `expiresAt`).
+model AiPendingAction {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tool           String
+  args           Json
+  summary        String
+  status         String    @default("pending")
+  result         Json?
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, conversationId, createdAt], map: "ai_pending_actions_conversation_idx")
+  @@map("ai_pending_actions")
+}
+
 /// Retrieval chunk (task 4.4): pgvector embedding of a knowledge document, task or project, with visibility keys.
 /// Read and written with raw SQL (the vector column); every hit is re-checked against the caller's permissions.
 model Embedding {

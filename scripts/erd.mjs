@@ -153,6 +153,7 @@ const SECTIONS = [
   ['Legal holds (fix wave 2)', ['LegalHold']],
   ['Daily reports and summaries (fix wave 2)', ['DailyReport', 'DailySummaryRun']],
   ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],
+  ['Plan Assistant (agent)', ['AiConversation', 'AiConversationMessage', 'AiPendingAction']],
   [
     'Delivery procedure and project profile (v1.2)',
     [
