@@ -2,7 +2,7 @@ name: MCP live check
 
 # Task M5: the official MCP Inspector CLI against the PRODUCTION MCP endpoint of the "Mobile Sandbox" organization, with
 # a dedicated personal access token (secret MCP_LIVE_PAT) of a test account. Lists tools/resources/prompts, then a fixed
-# read + write script; writes go to that sandbox organization only and are cleaned up (the task goes to the bin through
+# read + write script; writes go to that sandbox organization only and are cleaned up (the test task is
 # cancelled at the end). Never runs on pull requests. There is no deploy workflow to follow: manual + daily.
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions:
 
 env:
   MCP_URL: https://plane.autoaimagix.com/api/v1/mcp/1c3f4bd2-fe97-4768-9c8c-89c178c481c5
-  INSPECTOR: '@modelcontextprotocol/inspector@1.0.9'
+  INSPECTOR: '@modelcontextprotocol/inspector@2.20.0'
 
 jobs:
   live:
@@ -39,7 +39,7 @@ jobs:
 
           # One Inspector CLI call; the JSON answer goes to out.json. Fails on a CLI error.
           mcp() {
-            npx -y "$INSPECTOR" --cli "$MCP_URL" --transport http \
+            npx -y "$INSPECTOR" --cli --server-url "$MCP_URL" --transport http \
               --header "Authorization: Bearer ${MCP_LIVE_PAT}" "$@" > out.json
           }
           # A tools/call whose result must not be an error; prints the tool's JSON text to text.json.
