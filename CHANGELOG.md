@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Fixed
+- Project health now reports overdue tasks (`overdueTasks`, open tasks past their due date) next to overdue milestones, so the assistant no longer says there is no overdue work when tasks are late (VIDEO-12).
+
 ### Changed
 - Deploys fail (and roll back) when `GET /api/v1/version` does not report the tag being deployed.
 

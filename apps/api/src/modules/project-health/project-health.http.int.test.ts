@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { withTenant } from '@plan/database';
 import { crossTenantMatrix, expectUnauthorized, type MatrixResource } from '@plan/testing';
+import { withSystem } from '@plan/database';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
@@ -16,7 +17,7 @@ afterAll(async () => {
   await h?.close();
 });
 const k = makeKit(() => h);
-const { as, expectErr, mkProject, audit } = k;
+const { as, expectErr, mkProject, mkTask, setStatus, audit } = k;
 const A = (): string => h.fx.orgA.id;
 const pm = () => as('project_manager');
 const emp = () => as('employee');
@@ -103,6 +104,26 @@ describe('calculated health', () => {
       calculated: { value: 'at_risk', reasons: ['overdue_milestones'] },
       effective: 'at_risk',
     });
+  });
+});
+
+describe('overdue counts (VIDEO-12)', () => {
+  it('counts open tasks past their due date, also on a Draft project (the RAYAN shape)', async () => {
+    const p = await mkProject(); // Draft, like RAYAN
+    const due = async (dueDate: string, status?: string) => {
+      const t = await mkTask(p.id, { title: `T ${dueDate}` });
+      await withSystem(
+        (tx) =>
+          tx.$executeRaw`UPDATE "tasks" SET "due_date" = ${dueDate}::date WHERE "id" = ${t.id}::uuid`,
+      );
+      if (status) await setStatus(t.id, status);
+    };
+    await due('2026-12-15');
+    await due('2026-12-16');
+    await due('2026-12-18');
+    await due('2026-12-10', 'completed');
+    await due('2099-01-01');
+    expect(await health(p.id)).toMatchObject({ overdueTasks: 3, overdueMilestones: 0 });
   });
 });
 

@@ -33,6 +33,10 @@ export interface ProjectHealthDto {
   /** The caller may override or reset it (project.update on the project, not archived). */
   canOverride: boolean;
   version: number;
+  /** Open milestones past their due date (these drive the calculated value). */
+  overdueMilestones: number;
+  /** Open tasks (not completed or cancelled) past their due date; informational, not part of the calculation. */
+  overdueTasks: number;
 }
 
 const todayUtc = (): string => new Date().toISOString().slice(0, 10);
@@ -133,13 +137,23 @@ export class ProjectHealthService {
 
   private async dto(tx: Tx, actor: Actor, project: ProjectDetailRow): Promise<ProjectHealthDto> {
     const org = actor.organizationId;
-    const [overdueMilestones, riskStats, budgetRows, by] = await Promise.all([
+    const before = new Date(`${todayUtc()}T00:00:00Z`);
+    const [overdueMilestones, overdueTasks, riskStats, budgetRows, by] = await Promise.all([
       tx.milestone.count({
         where: {
           organizationId: org,
           projectId: project.id,
           status: 'open',
-          dueDate: { lt: new Date(`${todayUtc()}T00:00:00Z`) },
+          dueDate: { lt: before },
+        },
+      }),
+      tx.task.count({
+        where: {
+          organizationId: org,
+          projectId: project.id,
+          deletedAt: null,
+          status: { notIn: ['completed', 'cancelled'] },
+          dueDate: { not: null, lt: before },
         },
       }),
       this.risks.projectRiskStats(tx, org, [project.id]),
@@ -178,6 +192,8 @@ export class ProjectHealthService {
         project.status !== 'archived' &&
         can(actor.principal, 'project.update', projectResource(project)),
       version: project.version,
+      overdueMilestones,
+      overdueTasks,
     };
   }
 }
