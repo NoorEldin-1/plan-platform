@@ -560,10 +560,10 @@ test(
       );
     let r = run('healthy');
     assert.equal(r.status, 0, r.stderr);
-    assert.doesNotMatch(r.stdout, /compose restart/);
+    assert.doesNotMatch(r.stderr, /restarting it/);
     r = run('unhealthy starting healthy');
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /compose restart clamav/);
+    assert.match(r.stderr, /clamav is unhealthy: restarting it/);
     assert.match(r.stderr, /clamav healthy again/);
     r = run('unhealthy', { PLAN_CLAMAV_WAIT: '15' });
     assert.equal(r.status, 0, r.stderr);

@@ -13012,6 +13012,36 @@
         }
       }
     },
+    "/me/mcp-activity": {
+      "get": {
+        "operationId": "get_me_mcp_activity",
+        "summary": "list",
+        "tags": [
+          "me"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-activity.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/organizations": {
       "get": {
         "operationId": "get_me_organizations",
@@ -24432,6 +24462,18 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 25
+            }
+          },
+          {
+            "name": "semantic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
             }
           }
         ],
