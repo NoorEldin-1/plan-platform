@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.6] - 2026-12-21
+
+### Fixed
+- The Arabic description backfill for existing built-in procedure templates now runs (the 1.2.5 migration ran under row-level security and updated no rows).
+
 ## [1.2.5] - 2026-12-21
 
 ### Fixed
