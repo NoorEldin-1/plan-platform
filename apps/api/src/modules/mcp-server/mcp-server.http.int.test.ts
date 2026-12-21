@@ -125,7 +125,7 @@ describe('whoami through the SDK client', () => {
     );
     const tools = await client.listTools();
     expect(tools.tools.map((t) => t.name)).toEqual(['whoami']);
-    const result = (await client.callTool({ name: 'whoami', arguments: {} })) as {
+    const result = (await client.callTool({ name: 'whoami', arguments: {} })) as unknown as {
       structuredContent: { user: { id: string }; organization: { id: string } };
     };
     expect(result.structuredContent.user.id).toBe(h.fx.orgA.users.owner.id);

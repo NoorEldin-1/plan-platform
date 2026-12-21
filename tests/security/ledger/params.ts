@@ -63,6 +63,8 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/memberships/{id}', { table: 'memberships' }],
   ['/notifications/{id}', { table: 'notifications' }],
   ['/organizations/{id}', { table: 'organizations' }],
+  ['/mcp/{organizationId}', { table: 'organizations' }],
+  ['/oauth-protected-resource/{organizationId}', { table: 'organizations' }],
   ['/organizations/{orgId}/invitations/{id}', { table: 'invitations' }],
   ['/organizations/{orgId}', { table: 'organizations' }],
   ['/roles/{id}', { table: 'roles' }],

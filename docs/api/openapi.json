@@ -24033,6 +24033,12 @@
                           "boolean",
                           "null"
                         ]
+                      },
+                      "mcp.server": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
                       }
                     },
                     "additionalProperties": false
