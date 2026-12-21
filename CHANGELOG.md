@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.13] - 2026-12-21
+
+### Fixed
+- Plan Assistant: after you confirm a change that cannot be done (for example a project you have no access to), the card and the assistant now say why; a confirmation always gets a short reply. Action cards no longer show raw ids.
+
 ## [1.2.12] - 2026-12-21
 
 ### Added
