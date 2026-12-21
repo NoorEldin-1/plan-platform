@@ -164,9 +164,6 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
  * Each needs a reason; an entry whose table DOES have rows is reported as stale.
  */
 export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
-  ai_conversation_messages: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
-  ai_conversations: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
-  ai_pending_actions: 'written by Plan Assistant turns only (flag ai.agent, off by default)',
   ai_usage:
     'written by AI calls only; no AI producer reachable on main without a provider (4.4 pending)',
   content_approval_files: 'written only when a client approval carries files (portal flow)',
