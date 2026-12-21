@@ -214,9 +214,9 @@ test('keyboard: the client tabs, the copy button and the token form are reachabl
     await expect(page.getByTestId('mcp-token-create')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('mcp-secret')).toBeVisible();
-    // Escape does not drop the one-time token: it warns instead
+    // Escape does not drop the one-time token
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('mcp-secret-warning')).toBeVisible();
+    await expect(page.getByTestId('mcp-secret')).toBeVisible();
     await page.getByTestId('mcp-secret-done').click();
   } finally {
     await context.close();
