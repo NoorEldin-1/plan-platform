@@ -6024,9 +6024,9 @@
     "clients": {
       "title": "اربط تطبيق",
       "sub": "اختار التطبيق اللي بتستخدمه واتبع الخطوات.",
-      "claudeAi": "claude.ai",
-      "claudeCode": "Claude Code",
-      "claudeDesktop": "Claude Desktop",
+      "claudeAi": "موقع claude.ai",
+      "claudeCode": "أداة Claude Code",
+      "claudeDesktop": "تطبيق Claude Desktop",
       "other": "تطبيقات تانية",
       "clientId": "معرّف العميل (Client ID)",
       "command": "الأمر",
