@@ -83,6 +83,7 @@ function variablesReadByApps() {
 const NOT_DEPLOYMENT_CONFIG = new Map([
   ['NEXT_PHASE', 'set by Next.js itself'],
   ['NEXT_RUNTIME', 'set by Next.js itself'],
+  ['PLAN_VERSION', 'baked into the image at build time (Dockerfile ARG)'],
   ['AI_MOCK_URL', 'test double (refused in production)'],
   ['AI_MOCK_INPROCESS', 'test double (refused in production)'],
   ['SOCIAL_MOCK_PROVIDER_URL', 'test double (refused in production)'],
