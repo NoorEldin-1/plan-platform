@@ -102,3 +102,39 @@ describe('worker /ready reflects its dependencies', () => {
     expect((await ready()).status).toBe(200);
   });
 });
+
+describe('worker /ready with an optional dependency (virus scanner)', () => {
+  let scannerUp = false;
+  const server = createHealthServer({
+    checks: () => [
+      { name: 'database', check: () => Promise.resolve() },
+      {
+        name: 'virus-scanner',
+        optional: true,
+        check: () => (scannerUp ? Promise.resolve() : Promise.reject(new Error('ECONNREFUSED'))),
+      },
+    ],
+  });
+  let base = '';
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('stays ready while ClamAV is down, and reports it', async () => {
+    const down = await fetch(`${base}/ready`);
+    expect(down.status).toBe(200);
+    expect(await down.json()).toEqual({
+      status: 'ready',
+      checks: [
+        { name: 'database', status: 'ok' },
+        { name: 'virus-scanner', status: 'fail', optional: true },
+      ],
+    });
+    scannerUp = true;
+    expect((await fetch(`${base}/ready`)).status).toBe(200);
+  });
+});

@@ -5,6 +5,7 @@ import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
 import { ReadinessModule } from '../../readiness/readiness.module.js';
 import { AgentToolsModule } from '../agent-tools/index.js';
+import { McpActivityController } from './mcp-activity.controller.js';
 import { McpClientNames } from './mcp-client-names.js';
 import { confirmationKey, McpConfirmations } from './mcp-confirmation.js';
 import { McpController } from './mcp.controller.js';
@@ -17,7 +18,7 @@ import { McpTokensService } from './mcp-tokens.service.js';
 /** MCP server: PLAN as tools for external MCP clients (claude.ai, Claude Code, ...). Flag `mcp.server`. */
 @Module({
   imports: [AuthModule, AgentToolsModule, ReadinessModule],
-  controllers: [McpController, McpMetadataController, McpTokensController],
+  controllers: [McpController, McpMetadataController, McpTokensController, McpActivityController],
   providers: [
     {
       provide: MCP_CONFIG,

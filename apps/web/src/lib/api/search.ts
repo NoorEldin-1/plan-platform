@@ -42,15 +42,23 @@ export interface SearchResult {
   groups: { projects: ProjectHit[]; tasks: TaskHit[]; people: PersonHit[]; articles: ArticleHit[] };
 }
 
+/** Shorter queries are never sent for the meaning-based (paid) half: the API ignores it below this length anyway. */
+export const SEMANTIC_MIN_CHARS = 3;
+
 export interface SearchApi {
-  search(q: string, type?: SearchType): Promise<SearchResult>;
+  /**
+   * `semantic` asks for the hybrid search (one embedding call on the API): pass it only for a deliberate search
+   * (the form was submitted), never for an as-you-type request.
+   */
+  search(q: string, type?: SearchType, opts?: { semantic?: boolean }): Promise<SearchResult>;
 }
 
 export function createHttpSearchApi(transport: OrgTransport): SearchApi {
   return {
-    async search(q, type) {
+    async search(q, type, opts) {
       const qs = new URLSearchParams({ q });
       if (type) qs.set('type', type);
+      if (opts?.semantic && q.trim().length >= SEMANTIC_MIN_CHARS) qs.set('semantic', '1');
       const res = await transport.request('GET', `/search?${qs.toString()}`);
       if (res.status >= 200 && res.status < 300) return res.body as SearchResult;
       const e = (

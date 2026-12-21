@@ -28,6 +28,7 @@ ensure_images "$TARGET"
 # The data services may have been restarted by the failed deploy; the apps need them (S3 included) healthy. A failure
 # here must not stop the rollback: the previous release is still started below.
 ensure_data_services keep || log "WARNING: data services are not all healthy; continuing the rollback anyway"
+ensure_clamav
 start_apps "$TARGET"
 "$HERE/smoke.sh" || die "smoke tests failed after the rollback to $TARGET"
 if [ "$TARGET" != "$current" ]; then

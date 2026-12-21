@@ -12,7 +12,7 @@
 #   5. db-bootstrap (superuser: roles, extensions incl. pgvector), then migrate (plan_migrator): check-migrations
 #      refuses a database that is ahead of the image, a failed migration, or a pending CONTRACT (backward-incompatible)
 #      migration unless the operator opted in (PLAN_ALLOW_CONTRACT_MIGRATION=true), then `prisma migrate deploy`
-#   6. start everything, wait for every healthcheck
+#   6. restart ClamAV first when it is unhealthy (bounded wait), then start everything, wait for every healthcheck
 #   7. smoke.sh; only then are the tags recorded (current -> previous = rollback target)
 #   8. a failed health wait or failed smoke tests -> automatic image rollback to the previous good tag
 #      (PLAN_AUTO_ROLLBACK=false disables it), exit 1. The recorded tags are left untouched.
@@ -79,6 +79,7 @@ failed() {
   exit 1
 }
 
+ensure_clamav
 log "starting the stack"
 compose up -d --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" --remove-orphans ||
   failed "the stack did not become healthy"

@@ -1396,6 +1396,10 @@ export const SECTIONS: Section[] = [
             en: '“Revoke” stops a token at once. The list shows when each token was last used.',
             ar: '“إلغاء التوكن” بيوقفه فورًا. والقائمة بتوضح آخر مرة كل توكن اتستخدم فيها.',
           },
+          {
+            en: '“Recent MCP activity” on the same page lists your last 20 actions through MCP apps (when, what, which app). Only you see it.',
+            ar: '“آخر نشاط عبر MCP” في نفس الصفحة بيعرض آخر 20 حاجة عملتها من تطبيقات MCP (إمتى، إيه، وأنهي تطبيق). بيظهرلك إنت بس.',
+          },
         ],
       },
       {

@@ -1,6 +1,6 @@
 import { runWithCorrelation } from '@plan/observability';
 import { backoffDelayMs, type BackoffOptions } from '../backoff.js';
-import { PermanentDeliveryError } from '../errors.js';
+import { DependencyDownError, PermanentDeliveryError } from '../errors.js';
 import type { HandlerRegistry } from '../handlers/registry.js';
 import { describeError, type Logger } from '../logger.js';
 import type { OutboxJob, OutboxStore } from './types.js';
@@ -68,7 +68,12 @@ export function createOutboxProcessor(
     } catch (error) {
       const text = describeError(error);
       const permanent = error instanceof PermanentDeliveryError;
-      if (permanent || event.attempts >= maxAttempts) {
+      // A dependency outage (the virus scanner restarting) is retried for longer: the work is fine, the service is not.
+      const limit =
+        error instanceof DependencyDownError
+          ? Math.max(maxAttempts, error.minAttempts)
+          : maxAttempts;
+      if (permanent || event.attempts >= limit) {
         await store.deadLetter(event.organizationId, event.id, text);
         logger.error('outbox event dead-lettered', { ...log, permanent, error: text });
         throw new OutboxJobError(`dead-lettered: ${text}`, 'dead_letter', error);

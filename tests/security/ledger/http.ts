@@ -155,6 +155,13 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
     'static RFC 9728 metadata: no organization data, any UUID answers the same',
   ),
   'GET /mcp/{organizationId}': x(405, 405, 405, 405, 'stateless MCP: POST only'),
+  'GET /me/mcp-activity': x(
+    401,
+    403,
+    'own',
+    'own',
+    "the caller's own MCP audit rows only (RLS: organization; query: actor = caller)",
+  ),
   'GET /mcp-tokens': x(
     401,
     403,

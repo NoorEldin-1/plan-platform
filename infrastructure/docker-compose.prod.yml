@@ -137,8 +137,10 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      # Not clamav: the worker starts and stays ready without it. Uploads scanned while clamd is down stay "scan
+      # pending" (unusable, never served as clean) and their scans are retried with backoff.
       clamav:
-        condition: service_healthy
+        condition: service_started
 
   web:
     <<: *app
@@ -381,7 +383,8 @@ services:
     volumes:
       - plan_clamavdata:/var/lib/clamav
     healthcheck:
-      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
+      # clamd itself must answer PING (not just freshclam or the init process being alive).
+      test: ['CMD-SHELL', 'clamdscan --ping 1 >/dev/null 2>&1 || exit 1']
       interval: 15s
       timeout: 10s
       retries: 30

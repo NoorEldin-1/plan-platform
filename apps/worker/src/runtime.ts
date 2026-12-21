@@ -55,6 +55,12 @@ import { createOutboxConsumer, createOutboxQueue, createValkeyConnection } from 
 export interface ReadinessCheck {
   name: string;
   check(): Promise<void>;
+  /**
+   * Reported on `/ready` but never makes the worker unready. The virus scanner is one: while ClamAV is down, uploads
+   * stay unscanned (unusable, never served as clean) and their scans are retried with backoff, while every other job
+   * keeps running.
+   */
+  optional?: boolean;
 }
 
 export interface WorkerRuntime {
@@ -369,6 +375,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       },
       {
         name: 'virus-scanner',
+        optional: true,
         check: () => withTimeout(scanner.ping(), 3000, 'virus scanner check'),
       },
     );

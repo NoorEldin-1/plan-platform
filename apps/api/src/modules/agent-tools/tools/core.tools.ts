@@ -64,7 +64,8 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     input: routeInput({}, globalSearchQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], globalSearchQuery);
-      return svc(GlobalSearchService).search(actor, rest);
+      // One tool call is one deliberate search: hybrid unless the caller explicitly turned it off.
+      return svc(GlobalSearchService).search(actor, { ...rest, semantic: rest.semantic ?? '1' });
     },
   }),
   tool({

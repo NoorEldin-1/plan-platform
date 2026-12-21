@@ -8,7 +8,7 @@ import {
   type Scanner,
   type UploadPolicy,
 } from '@plan/storage';
-import { PermanentDeliveryError, TransientDeliveryError } from '../errors.js';
+import { DependencyDownError, PermanentDeliveryError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { inTenant } from '../tenant.js';
 import type { EventHandler } from './registry.js';
@@ -84,7 +84,8 @@ export function createFileScanHandler(deps: FileScanHandlerDeps): EventHandler {
         );
         logger?.info('file scanned', { fileId, result: outcome.result });
       } catch (error) {
-        if (error instanceof ScanRetryError) throw new TransientDeliveryError(error.message);
+        // Scanner or storage down: the file stays unscanned (never served as clean) and the scan is retried.
+        if (error instanceof ScanRetryError) throw new DependencyDownError(error.message);
         if (error instanceof ScanFatalError) throw new PermanentDeliveryError(error.message);
         throw error;
       }

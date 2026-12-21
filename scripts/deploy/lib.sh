@@ -160,6 +160,30 @@ ensure_data_services() {
   compose up -d ${flag[@]+"${flag[@]}"} --wait --wait-timeout "${PLAN_WAIT_TIMEOUT:-600}" postgres valkey seaweedfs
 }
 
+# ClamAV (clamd) unhealthy before an `up`: restart it and wait, bounded by PLAN_CLAMAV_WAIT seconds (default 300), for
+# its healthcheck (clamd answering PING). Never fatal here: the worker does not wait for ClamAV (uploads stay "scan
+# pending" and are retried), and a later `up --wait` still reports a ClamAV that never recovers. No container yet
+# (first deployment): nothing to do, `up` creates it.
+ensure_clamav() {
+  local id status waited=0 limit=${PLAN_CLAMAV_WAIT:-300}
+  id=$(compose ps -q clamav 2>/dev/null || true)
+  [ -n "$id" ] || return 0
+  status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo unknown)
+  [ "$status" = healthy ] && return 0
+  log "clamav is $status: restarting it (waiting up to ${limit}s for clamd)"
+  compose restart clamav >/dev/null || { log "WARNING: clamav restart failed"; return 0; }
+  while [ "$waited" -lt "$limit" ]; do
+    status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo unknown)
+    if [ "$status" = healthy ]; then
+      log "clamav healthy again after ${waited}s"
+      return 0
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  log "WARNING: clamav still $status after ${limit}s; uploads stay scan pending until clamd answers"
+}
+
 # Waits for the application services of the CURRENT tag to be healthy.
 start_apps() {
   local tag=$1
