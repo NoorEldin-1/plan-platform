@@ -151,8 +151,9 @@ server {
   # /api/v1/mcp/.well-known/oauth-protected-resource/<org> (without this, the web app answered with a sign-in redirect).
   location ~ "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" {
     limit_req zone=plan_api burst=40 nodelay;
-    rewrite "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;
+    # `set` must come before `rewrite ... break`: break stops every later rewrite-module directive, `set` included.
     set $up_api http://api:4000;
+    rewrite "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;
     proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
