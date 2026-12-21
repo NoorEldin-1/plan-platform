@@ -367,7 +367,7 @@ describe('turns', () => {
       (tx) =>
         tx.$executeRaw`UPDATE "ai_pending_actions" SET "created_at" = now() - interval '20 minutes',
                        "expires_at" = now() - interval '5 minutes' WHERE "id" = ${action!.id}::uuid`,
-      { db: h.systemDb, context: { orgId: A() } },
+      { db: h.systemDb, context: { orgId: A(), userId: h.fx.orgA.users.project_manager.id } },
     );
     await expectErr(
       await as('project_manager').post(`ai/agent/actions/${action!.id}/confirm`, {}),
@@ -473,7 +473,7 @@ describe('turns', () => {
           });
         }
       },
-      { db: h.systemDb, context: { orgId: A() } },
+      { db: h.systemDb, context: { orgId: A(), userId: h.fx.orgA.users.team_lead.id } },
     );
     const model = new AgentProvider([say('never')]);
     const res = await withModel(model, () =>

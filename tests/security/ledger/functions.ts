@@ -144,6 +144,11 @@ export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
     roles: ['plan_worker'],
     note: 'due approval timers (ids)',
   },
+  plan_ai_conversation_owners_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'users of one organization with idle assistant conversations (ids only)',
+  },
   plan_ai_retention_due: {
     kind: 'discovery',
     roles: ['plan_worker'],

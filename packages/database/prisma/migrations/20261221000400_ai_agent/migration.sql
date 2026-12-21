@@ -1,8 +1,9 @@
 -- Plan Assistant (agent): conversations, their messages and the write actions waiting for the user's confirmation.
 --
--- Isolation model: private to the user who owns the conversation. The API policy needs app.org_id AND app.user_id
--- (an administrator cannot read a colleague's conversations either). The retention worker runs with app.org_id only
--- and may only delete (it never reads content columns).
+-- Isolation model: private to the user who owns the conversation. The policy needs app.org_id AND app.user_id (an
+-- administrator cannot read a colleague's conversations either). The retention worker learns which users have idle
+-- conversations from a SECURITY DEFINER discovery function, then deletes inside each user's own context; it never
+-- reads content columns.
 -- New tables only: no existing row or column is touched.
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -79,7 +80,7 @@ CREATE INDEX "ai_pending_actions_conversation_idx"
   ON "ai_pending_actions" ("organization_id", "conversation_id", "created_at");
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 2. Row level security: the API sees only the acting user's rows; the worker sees the tenant (for retention).
+-- 2. Row level security: only the acting user's rows (app.org_id AND app.user_id), for the API and the worker alike.
 -- ---------------------------------------------------------------------------------------------------------------
 ALTER TABLE "ai_conversations" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ai_conversations" FORCE ROW LEVEL SECURITY;
@@ -104,16 +105,6 @@ CREATE POLICY owner_only ON "ai_pending_actions" AS PERMISSIVE FOR ALL
   WITH CHECK ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid
      AND "user_id" = NULLIF(current_setting('app.user_id', true), '')::uuid);
 
-CREATE POLICY tenant_isolation ON "ai_conversations" AS PERMISSIVE FOR ALL TO plan_worker
-  USING ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid)
-  WITH CHECK ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid);
-CREATE POLICY tenant_isolation ON "ai_conversation_messages" AS PERMISSIVE FOR ALL TO plan_worker
-  USING ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid)
-  WITH CHECK ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid);
-CREATE POLICY tenant_isolation ON "ai_pending_actions" AS PERMISSIVE FOR ALL TO plan_worker
-  USING ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid)
-  WITH CHECK ("organization_id" = NULLIF(current_setting('app.org_id', true), '')::uuid);
-
 -- ---------------------------------------------------------------------------------------------------------------
 -- 3. Grants.
 --    plan_app: writes the thread (messages are append-only), moves an action's status exactly once.
@@ -127,8 +118,8 @@ GRANT SELECT, INSERT ON "ai_pending_actions" TO plan_app;
 GRANT UPDATE ("status", "result", "decided_at") ON "ai_pending_actions" TO plan_app;
 
 GRANT SELECT ("id", "organization_id", "user_id", "updated_at"), DELETE ON "ai_conversations" TO plan_worker;
-GRANT SELECT ("id", "organization_id", "conversation_id"), DELETE ON "ai_conversation_messages" TO plan_worker;
-GRANT SELECT ("id", "organization_id", "conversation_id"), DELETE ON "ai_pending_actions" TO plan_worker;
+GRANT SELECT ("id", "organization_id", "conversation_id", "user_id"), DELETE ON "ai_conversation_messages" TO plan_worker;
+GRANT SELECT ("id", "organization_id", "conversation_id", "user_id"), DELETE ON "ai_pending_actions" TO plan_worker;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 4. Retention discovery also finds organizations with idle conversations past their AI retention.
@@ -186,3 +177,31 @@ BEGIN
   PERFORM set_config('app.ai_retention', 'off', true);
 END
 $$;
+
+-- Users of one organization that have idle conversations past the AI retention (user ids only). The worker then
+-- deletes them inside each user's own RLS context.
+CREATE OR REPLACE FUNCTION "plan_ai_conversation_owners_due"(p_org uuid, p_now timestamptz)
+  RETURNS TABLE ("user_id" uuid)
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF p_org IS NULL OR p_now IS NULL THEN
+    RAISE EXCEPTION 'p_org and p_now are required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM set_config('app.ai_retention', 'on', true);
+  RETURN QUERY
+  SELECT DISTINCT c."user_id"
+    FROM public."ai_conversations" c
+    LEFT JOIN public."ai_policies" p ON p."organization_id" = c."organization_id"
+   WHERE c."organization_id" = p_org
+     AND c."updated_at" < p_now - GREATEST(make_interval(days => COALESCE(p."retention_days", 30)),
+                                           make_interval(hours => 1))
+   ORDER BY c."user_id"
+   LIMIT 500;
+  PERFORM set_config('app.ai_retention', 'off', true);
+END
+$$;
+REVOKE ALL ON FUNCTION "plan_ai_conversation_owners_due"(uuid, timestamptz) FROM PUBLIC, plan_app;
+GRANT EXECUTE ON FUNCTION "plan_ai_conversation_owners_due"(uuid, timestamptz) TO plan_worker;

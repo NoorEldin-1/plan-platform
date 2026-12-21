@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@plan/database';
+import { setTenantContext, type PrismaClient } from '@plan/database';
 import { describeError, type Logger } from '../logger.js';
 import { inTenant } from '../tenant.js';
 
@@ -126,47 +126,81 @@ export class AiRetentionJob {
             },
             data: { payload: {}, payloadPurgedAt: now },
           });
-          // Plan Assistant conversations: deleted whole (messages, prepared actions, the thread) once idle past the
-          // retention, never before one hour idle (retention 0 must not cut a conversation in progress). Users under
-          // a legal hold keep theirs.
-          const idleCutoff = new Date(Math.min(cutoff.getTime(), now.getTime() - HOUR_MS));
-          const idle = await tx.aiConversation.findMany({
-            where: {
-              organizationId: orgId,
-              updatedAt: { lt: idleCutoff },
-              ...(heldUsers.length ? { userId: { notIn: heldUsers } } : {}),
-            },
-            select: { id: true },
-            take: 500,
-          });
-          const ids = idle.map((c) => c.id);
-          if (ids.length) {
-            const inIds = { organizationId: orgId, conversationId: { in: ids } };
-            await tx.aiPendingAction.deleteMany({ where: inIds });
-            await tx.aiConversationMessage.deleteMany({ where: inIds });
-            await tx.aiConversation.deleteMany({
-              where: { organizationId: orgId, id: { in: ids } },
-            });
-          }
           return {
             purged: purged.count,
             proposals: proposals.count,
             abandoned: abandoned.count,
-            conversations: ids.length,
+            cutoff,
+            heldUsers,
           };
         });
+        const conversations = await this.purgeConversations(
+          orgId,
+          now,
+          done.cutoff,
+          done.heldUsers,
+        );
         result.purged += done.purged;
         result.proposals += done.proposals;
         result.abandoned += done.abandoned;
-        result.conversations += done.conversations;
-        if (done.purged || done.proposals || done.abandoned || done.conversations)
-          logger.info('ai retention applied', { organizationId: orgId, ...done });
+        result.conversations += conversations;
+        if (done.purged || done.proposals || done.abandoned || conversations)
+          logger.info('ai retention applied', {
+            organizationId: orgId,
+            purged: done.purged,
+            proposals: done.proposals,
+            abandoned: done.abandoned,
+            conversations,
+          });
       } catch (error) {
         result.failed += 1;
         logger.error('ai retention failed', { organizationId: orgId, error: describeError(error) });
       }
     }
     return result;
+  }
+
+  /**
+   * Plan Assistant conversations: deleted whole (prepared actions, messages, the thread) once idle past the retention,
+   * never before one hour idle (retention 0 must not cut a conversation in progress). They are private to their user
+   * (RLS on organization AND user), so the owners come from a discovery function and each is handled in its own
+   * context. Users under a legal hold keep theirs.
+   */
+  private async purgeConversations(
+    orgId: string,
+    now: Date,
+    cutoff: Date,
+    heldUsers: readonly string[],
+  ): Promise<number> {
+    const { db } = this.deps;
+    const owners = await db.$queryRaw<{ user_id: string }[]>`
+      SELECT "user_id" FROM plan_ai_conversation_owners_due(${orgId}::uuid, ${now}::timestamptz)`;
+    const idleCutoff = new Date(Math.min(cutoff.getTime(), now.getTime() - HOUR_MS));
+    let deleted = 0;
+    for (const { user_id: userId } of owners) {
+      if (heldUsers.includes(userId)) continue;
+      deleted += await db.$transaction(
+        async (tx) => {
+          await setTenantContext(tx, { orgId, userId });
+          const idle = await tx.aiConversation.findMany({
+            where: { organizationId: orgId, userId, updatedAt: { lt: idleCutoff } },
+            select: { id: true },
+            take: 500,
+          });
+          const ids = idle.map((c) => c.id);
+          if (ids.length === 0) return 0;
+          const inIds = { organizationId: orgId, userId, conversationId: { in: ids } };
+          await tx.aiPendingAction.deleteMany({ where: inIds });
+          await tx.aiConversationMessage.deleteMany({ where: inIds });
+          await tx.aiConversation.deleteMany({
+            where: { organizationId: orgId, userId, id: { in: ids } },
+          });
+          return ids.length;
+        },
+        { timeout: 15_000, maxWait: 5_000 },
+      );
+    }
+    return deleted;
   }
 
   start(): void {

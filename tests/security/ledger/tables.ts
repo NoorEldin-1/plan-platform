@@ -23,7 +23,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   ai_conversation_messages: tenant(
     'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
   ),
-  ai_conversations: tenant('owner_only: organization AND user (+ tenant_isolation TO plan_worker)'),
+  ai_conversations: tenant('owner_only: organization AND user'),
   ai_index_queue: tenant(),
   ai_pending_actions: tenant(
     'owner_only: organization AND user (+ tenant_isolation TO plan_worker)',
