@@ -833,6 +833,17 @@ export async function seedOrgA(w: World): Promise<Seeded> {
     });
   });
 
+  await step('mcp tokens', async () => {
+    ok(
+      await owner.post(v1('mcp-tokens'), {
+        name: 'Sec token',
+        scopes: ['read'],
+        expiresInDays: 30,
+      }),
+      'mcp token',
+    );
+  });
+
   // ---- reports, AI, notifications ------------------------------------------------------------------------
   await step('reports', async () => {
     ok(

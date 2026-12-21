@@ -39,6 +39,9 @@ async function applySetting(tx: Tx, stmt: ContextStatement): Promise<void> {
     case TENANT_SETTING.inviteTokenHash:
       await tx.$queryRaw`SELECT set_config('app.invite_token_hash', ${stmt.value}, true)`;
       return;
+    case TENANT_SETTING.mcpTokenHash:
+      await tx.$queryRaw`SELECT set_config('app.mcp_token_hash', ${stmt.value}, true)`;
+      return;
   }
 }
 

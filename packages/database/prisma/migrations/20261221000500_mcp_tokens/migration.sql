@@ -26,6 +26,7 @@ CREATE TABLE "mcp_tokens" (
   CONSTRAINT "mcp_tokens_expiry_after_creation" CHECK ("expires_at" > "created_at")
 );
 
+CREATE UNIQUE INDEX "mcp_tokens_organization_id_id_key" ON "mcp_tokens"("organization_id", "id");
 CREATE UNIQUE INDEX "mcp_tokens_token_hash_key" ON "mcp_tokens"("token_hash");
 CREATE INDEX "mcp_tokens_organization_id_user_id_idx" ON "mcp_tokens"("organization_id", "user_id");
 
@@ -54,4 +55,5 @@ CREATE POLICY token_lookup ON "mcp_tokens"
   );
 
 -- No DELETE: revocation is an update (revoked_at), the row stays as evidence.
+REVOKE ALL ON "mcp_tokens" FROM plan_app;
 GRANT SELECT, INSERT, UPDATE ON "mcp_tokens" TO plan_app;

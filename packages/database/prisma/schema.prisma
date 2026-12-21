@@ -3239,6 +3239,7 @@ model McpToken {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([organizationId, id])
   @@index([organizationId, userId])
   @@map("mcp_tokens")
 }
