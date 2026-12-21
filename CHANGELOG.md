@@ -3,7 +3,15 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
-## [1.2.16] - 2026-12-21
+## [1.2.17] - 2026-12-21
+
+### Fixed
+- PLAN Assistant: project status questions now use project health (phase, progress, overdue work, risks, next gate) (VIDEO-6).
+- PLAN Assistant: answers render Markdown safely (bold, lists, links), RTL-correct, instead of raw `**` (VIDEO-7).
+- PLAN Assistant: action cards show a summary and field labels in the interface language with human values, never ids; the header no longer says "Needs your confirmation" after a decision (VIDEO-8).
+- PLAN Assistant: permission is checked before an action card is prepared; denied requests are refused up front (VIDEO-9).
+
+ - 2026-12-21
 
 ### Added
 - "Connections" page (your menu → Connections, `/me/connections`): the organization's MCP server address with Copy, step-by-step setup for claude.ai (Your own OAuth client, Client ID `plan-mcp`), Claude Code, Claude Desktop and other MCP clients. Visible only when the organization turns on "MCP server".

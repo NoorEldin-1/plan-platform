@@ -5990,6 +5990,21 @@
     "note": "The assistant uses your permissions. Anything that changes data waits for you to confirm it.",
     "used": "used: {name}",
     "actionTitle": "Needs your confirmation",
+    "actionTitleDecided": "Action",
+    "fields": {
+      "title": "Title",
+      "name": "Name",
+      "body": "Text",
+      "text": "Text",
+      "description": "Description",
+      "minutes": "Minutes",
+      "date": "Date",
+      "startDate": "Start date",
+      "dueDate": "Due date",
+      "priority": "Priority",
+      "decision": "Decision",
+      "note": "Note"
+    },
     "confirm": "Confirm",
     "cancel": "Cancel",
     "failedReason": {

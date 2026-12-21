@@ -9,6 +9,7 @@ export const CORE_TOOL_NAMES = [
   'list_my_tasks',
   'get_task',
   'get_project',
+  'get_project_health',
   'list_projects',
   'list_my_approvals',
   'create_task',

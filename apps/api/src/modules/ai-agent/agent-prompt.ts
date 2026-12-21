@@ -18,6 +18,10 @@ export function systemPrompt(locale: AgentLocale, context: PageContext, today: s
       'timelines, milestones, checklists), call find_tools with short English keywords such as "update task", ' +
       'then call_tool. Never call a tool name you have not been given or found.',
     '- To look up content in PLAN (projects, tasks, people, articles) use search; find_tools only finds tools.',
+    '- "Status" / «حالة» of a project means how it is going, not its lifecycle state: find the project, then call ' +
+      'get_project_health and get_project, and answer with the phase, progress, overdue work, risks and the next ' +
+      'gate or milestone.',
+    '- Format answers with short Markdown: **bold** for names, "- " bullet lists; no tables, no headings.',
     '- Do not say an action is not allowed before trying: the tools check permissions and answer FORBIDDEN.',
     '- Only use a tool that does exactly what was asked. If no tool does (for example your role has no tool to ' +
       'delete tasks), say plainly that the user cannot do it with their role. Never offer an action on a ' +
@@ -74,29 +78,72 @@ const TEXT = {
 export const agentText = (locale: AgentLocale) => TEXT[locale];
 
 /** A short, deterministic summary of a prepared write for the action card (the args are shown too). */
+const VERBS: Record<string, { en: string; ar: string }> = {
+  create: { en: 'Create', ar: 'إنشاء' },
+  add: { en: 'Add', ar: 'إضافة' },
+  update: { en: 'Update', ar: 'تعديل' },
+  delete: { en: 'Delete', ar: 'حذف' },
+  remove: { en: 'Remove', ar: 'إزالة' },
+  log: { en: 'Log', ar: 'تسجيل' },
+  submit: { en: 'Submit', ar: 'إرسال' },
+  transition: { en: 'Move', ar: 'نقل' },
+  decide: { en: 'Decide', ar: 'البت في' },
+  archive: { en: 'Archive', ar: 'أرشفة' },
+  publish: { en: 'Publish', ar: 'نشر' },
+};
+const NOUNS: Record<string, { en: string; ar: string }> = {
+  task: { en: 'task', ar: 'مهمة' },
+  project: { en: 'project', ar: 'مشروع' },
+  comment: { en: 'comment', ar: 'تعليق' },
+  time: { en: 'time', ar: 'وقت' },
+  member: { en: 'member', ar: 'عضو' },
+  milestone: { en: 'milestone', ar: 'معلم' },
+  phase: { en: 'phase', ar: 'مرحلة' },
+  deliverable: { en: 'deliverable', ar: 'مُخرَج' },
+  checklist: { en: 'checklist', ar: 'قائمة تحقق' },
+  item: { en: 'item', ar: 'بند' },
+  dependency: { en: 'dependency', ar: 'اعتمادية' },
+  template: { en: 'template', ar: 'قالب' },
+  approval: { en: 'approval', ar: 'موافقة' },
+};
+/** Fields whose values people recognise (titles, names, text, dates, amounts); ids are never shown. */
+const HUMAN_FIELDS = [
+  'title',
+  'name',
+  'body',
+  'text',
+  'minutes',
+  'date',
+  'dueDate',
+  'startDate',
+  'decision',
+];
+
+/**
+ * A short, deterministic summary of a prepared write for the action card, in the UI language: a verb and the kind
+ * of item ("إنشاء مهمة"), then the human values ("فحص المساعد · 2026-12-24"). Ids are never part of it.
+ */
 export function actionSummary(
   tool: string,
   description: string,
   args: Record<string, unknown>,
+  locale: AgentLocale = 'en',
 ): string {
-  const pick = [
-    'title',
-    'name',
-    'body',
-    'text',
-    'minutes',
-    'decision',
-    'status',
-    'date',
-    'dueDate',
-  ];
-  const parts: string[] = [];
-  for (const k of pick) {
-    const v = args[k];
-    if (typeof v === 'string' || typeof v === 'number')
-      parts.push(`${k}: ${String(v).slice(0, 120)}`);
+  const [verb, ...rest] = tool.split('_');
+  const v = VERBS[verb ?? ''];
+  const nouns = rest.map((w) => NOUNS[w.replace(/s$/, '')]?.[locale]).filter(Boolean);
+  const head = v
+    ? [v[locale], ...nouns].join(' ')
+    : locale === 'ar'
+      ? 'تنفيذ الإجراء المطلوب'
+      : description;
+  const values: string[] = [];
+  for (const k of HUMAN_FIELDS) {
+    const val = args[k];
+    if (typeof val === 'string' || typeof val === 'number') {
+      const text = String(val).trim();
+      if (text && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text)) values.push(text.slice(0, 120));
+    }
   }
-  const head = `${tool.replace(/_/g, ' ')}`;
-  const text = parts.length ? `${head} (${parts.join(', ')})` : `${head}: ${description}`;
-  return text.slice(0, 1000);
+  return (values.length ? `${head}: ${values.join(' · ')}` : head).slice(0, 1000);
 }

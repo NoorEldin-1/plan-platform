@@ -33,6 +33,7 @@ import {
 import { hasPermission } from '../../lib/permissions';
 import { useSession } from '../../lib/session-context';
 import './assistant.css';
+import { Markdown } from './markdown';
 
 /** One row of the thread. */
 export type ThreadItem =
@@ -97,19 +98,41 @@ export function failureCode(result: unknown): string | null {
 let seq = 0;
 const nextId = () => `local-${++seq}`;
 
+/** Arguments people recognise, shown with a translated label; ids, lists and objects are never shown. */
+export const CARD_FIELDS = [
+  'title',
+  'name',
+  'body',
+  'text',
+  'description',
+  'minutes',
+  'date',
+  'startDate',
+  'dueDate',
+  'priority',
+  'decision',
+  'note',
+] as const;
+
+export function cardRows(args: Record<string, unknown>): [string, string][] {
+  return CARD_FIELDS.flatMap((k) => {
+    const v = args[k];
+    if (typeof v !== 'string' && typeof v !== 'number') return [];
+    const text = String(v).trim();
+    return text && !UUID.test(text) ? [[k, text] as [string, string]] : [];
+  });
+}
+
 function ArgsPreview({ args }: { args: Record<string, unknown> }) {
-  // raw ids mean nothing to people (the page context already names the project or task)
-  const rows = Object.entries(args).filter(
-    ([, v]) =>
-      v !== null && v !== undefined && v !== '' && !(typeof v === 'string' && UUID.test(v)),
-  );
+  const t = useTranslations('assistant.fields');
+  const rows = cardRows(args);
   if (rows.length === 0) return null;
   return (
     <dl className="as-args">
-      {rows.slice(0, 8).map(([k, v]) => (
+      {rows.map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
-          <dd dir="auto">{typeof v === 'string' ? v : JSON.stringify(v)}</dd>
+          <dt>{t(k)}</dt>
+          <dd dir="auto">{v}</dd>
         </div>
       ))}
     </dl>
@@ -133,7 +156,9 @@ function ActionCard({
     <div className="as-card" data-testid="assistant-action" data-status={action.status}>
       <div className="as-card-head">
         <Icon name="bolt" size={15} />
-        <span className="as-card-title">{t('actionTitle')}</span>
+        <span className="as-card-title">
+          {t(action.status === 'pending' ? 'actionTitle' : 'actionTitleDecided')}
+        </span>
         <Badge tone={TONE[action.status]}>{t(`status.${action.status}`)}</Badge>
       </div>
       <p className="as-card-summary" dir="auto">
@@ -447,7 +472,7 @@ function AssistantPanel({ csrfToken }: { csrfToken: string | undefined }) {
                 </div>
               ) : item.kind === 'assistant' ? (
                 <div key={item.id} className="as-msg as-bot" dir="auto">
-                  {item.text}
+                  <Markdown text={item.text} />
                 </div>
               ) : item.kind === 'tool' ? (
                 <div

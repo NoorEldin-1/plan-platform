@@ -1303,12 +1303,16 @@ export const SECTIONS: Section[] = [
             ar: 'العلامات الصغيرة زي “استخدم: get_task” بتوضح هو بص على إيه. وهو عارف إنت في أنهي صفحة، فـ“هذا المشروع” بتشتغل.',
           },
           {
-            en: 'When you ask for a change (create a task, log time, approve…), a card “Needs your confirmation” shows exactly what will happen. Press Confirm to run it, or Cancel. A card expires after 15 minutes.',
-            ar: 'لما تطلب تغيير (إنشاء تاسك، تسجيل وقت، موافقة…)، بيظهر كارت “يحتاج تأكيدك” فيه بالظبط اللي هيحصل. اضغط “تأكيد” عشان يتنفذ، أو “إلغاء”. الكارت بينتهي بعد 15 دقيقة.',
+            en: 'Ask “What is the status of project X?” to get its phase, progress, overdue work, risks and next gate. Answers use bold text, lists and links where they help.',
+            ar: 'اسأل “ما حالة مشروع كذا؟” عشان تعرف المرحلة والتقدم والشغل المتأخر والمخاطر والبوابة الجاية. والردود بتستخدم خط عريض وقوائم ولينكات لما تفيد.',
           },
           {
-            en: 'After confirming, “Open” takes you to what was created. If it could not be done (for example you have no access to that project), the card says so and nothing changes. If your role cannot do something at all, the assistant tells you plainly instead of offering something else. Your message is kept even if you close the panel while it is answering. “New chat” starts over; “History” reopens an earlier conversation.',
-            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. ولو ماينفعش يتنفذ (مثلًا مالكش صلاحية على المشروع ده)، الكارت بيقولك كده ومفيش حاجة بتتغير. ولو دورك مايسمحش بالحاجة دي خالص، المساعد بيقولك ده بوضوح بدل ما يعرض عليك حاجة تانية. ورسالتك بتتحفظ حتى لو قفلت اللوحة وهو بيرد. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
+            en: 'When you ask for a change (create a task, log time, approve…), a card “Needs your confirmation” shows exactly what will happen, in your language, with names and dates rather than ids. Press Confirm to run it, or Cancel. A card expires after 15 minutes.',
+            ar: 'لما تطلب تغيير (إنشاء تاسك، تسجيل وقت، موافقة…)، بيظهر كارت “يحتاج تأكيدك” فيه بالظبط اللي هيحصل، بلغتك وبالأسماء والتواريخ مش بالأرقام التعريفية. اضغط “تأكيد” عشان يتنفذ، أو “إلغاء”. الكارت بينتهي بعد 15 دقيقة.',
+          },
+          {
+            en: 'After confirming, “Open” takes you to what was created. If it could not be done (for example you have no access to that project), the card says so and nothing changes. If you have no access to the target at all, the assistant says so up front and no card appears. If your role cannot do something at all, the assistant tells you plainly instead of offering something else. Your message is kept even if you close the panel while it is answering. “New chat” starts over; “History” reopens an earlier conversation.',
+            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. ولو ماينفعش يتنفذ (مثلًا مالكش صلاحية على المشروع ده)، الكارت بيقولك كده ومفيش حاجة بتتغير. ولو مالكش وصول للحاجة دي أصلًا، المساعد بيقولك من الأول ومن غير ما يظهر كارت. ولو دورك مايسمحش بالحاجة دي خالص، المساعد بيقولك ده بوضوح بدل ما يعرض عليك حاجة تانية. ورسالتك بتتحفظ حتى لو قفلت اللوحة وهو بيرد. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
           },
         ],
       },

@@ -872,3 +872,84 @@ describe('a cut stream never loses the message (ASSIST-9)', () => {
     });
   });
 });
+
+// ---- video review (VIDEO-6, VIDEO-8, VIDEO-9) ------------------------------------------------------------
+
+describe('video review follow-ups', () => {
+  it('project status questions get the health tool and a rule to use it (VIDEO-6)', async () => {
+    const api = as('project_manager');
+    const id = await conversation(api);
+    const model = new AgentProvider([say('ok')]);
+    await run(model, () => send(api, id, 'ما حالة المشروع؟', { locale: 'ar' }));
+    const req = model.requests[0]!;
+    expect(req.tools!.map((t) => t.name)).toContain('get_project_health');
+    expect(req.messages[0]!.content).toContain('get_project_health');
+  });
+
+  it('get_project_health runs as a read and feeds the answer (VIDEO-6)', async () => {
+    const p = await mkProject();
+    const api = as('project_manager');
+    const id = await conversation(api);
+    const evs = await run(
+      new AgentProvider([call('get_project_health', { projectId: p.id }), say('On track.')]),
+      () => send(api, id, 'How is the project going?'),
+    );
+    expect(evs.find((e) => e.type === 'tool_result')?.data).toMatchObject({
+      name: 'get_project_health',
+      ok: true,
+    });
+  });
+
+  it('the action card summary is in Arabic with human values, no field keys or ids (VIDEO-8)', async () => {
+    const p = await mkProject();
+    const api = as('project_manager');
+    const id = await conversation(api);
+    const evs = await run(
+      new AgentProvider([
+        call('create_task', { projectId: p.id, title: 'فحص المساعد', dueDate: '2027-01-10' }),
+      ]),
+      () => send(api, id, 'أنشئ مهمة', { locale: 'ar' }),
+    );
+    const [card] = pendingOf(evs);
+    expect(card!.summary).toBe('إنشاء مهمة: فحص المساعد · 2027-01-10');
+    expect(card!.summary).not.toContain(p.id);
+    expect(card!.summary).not.toMatch(/title|dueDate/);
+  });
+
+  for (const locale of LOCALES) {
+    it(`no card for a project the person cannot write in: plain refusal up front (VIDEO-9, ${locale})`, async () => {
+      const hidden = await mkProject({ visibility: 'members', members: [] });
+      const api = as('team_lead');
+      const id = await conversation(api);
+      const title = `Refused ${randomUUID().slice(0, 6)}`;
+      const model = new AgentProvider([
+        call('create_task', { projectId: hidden.id, title }),
+        say(
+          locale === 'ar' ? 'لا يمكنك ذلك في هذا المشروع.' : 'You cannot do that in this project.',
+        ),
+      ]);
+      const evs = await run(model, () => send(api, id, 'create a task there', { locale }));
+      expect(pendingOf(evs)).toHaveLength(0);
+      const result = evs.find((e) => e.type === 'tool_result')!.data;
+      expect(result.ok).toBe(false);
+      expect(['FORBIDDEN', 'NOT_FOUND']).toContain(result.code);
+      expect(model.requests[1]!.messages.at(-1)!.content).toContain('Nothing was prepared');
+      expect(await tasksTitled(title)).toBe(0);
+    });
+  }
+
+  it('a comment on a task the person can only read is refused before any card (VIDEO-9)', async () => {
+    const hidden = await mkProject({ visibility: 'members', members: [] });
+    const t = await mkTask(hidden.id, { title: 'Hidden task' }, as('owner'));
+    const api = as('team_lead');
+    const id = await conversation(api);
+    const evs = await run(
+      new AgentProvider([
+        call('add_comment', { resourceType: 'task', resourceId: t.id, body: 'hi' }),
+        say('no'),
+      ]),
+      () => send(api, id, 'comment on it'),
+    );
+    expect(pendingOf(evs)).toHaveLength(0);
+  });
+});
