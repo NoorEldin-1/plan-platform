@@ -3,7 +3,7 @@ name: MCP live check
 # Task M5: the official MCP Inspector CLI against the PRODUCTION MCP endpoint of the "Mobile Sandbox" organization, with
 # a dedicated personal access token (secret MCP_LIVE_PAT) of a test account. Lists tools/resources/prompts, then a fixed
 # read + write script; writes go to that sandbox organization only and are cleaned up (the task goes to the bin through
-# the confirmation two-step). Never runs on pull requests. There is no deploy workflow to follow: manual + daily.
+# cancelled at the end). Never runs on pull requests. There is no deploy workflow to follow: manual + daily.
 on:
   workflow_dispatch:
   schedule:
@@ -61,7 +61,7 @@ jobs:
           echo "tools: $count"
           # tools/list is filtered by the token owner's permissions (a project manager sees ~200 of ~350).
           [ "$count" -gt 150 ] || { echo "::error::expected more than 150 tools, got $count"; exit 1; }
-          for t in whoami search create_task get_task delete_task search_help my_permissions; do
+          for t in whoami search create_task get_task transition_task search_help my_permissions; do
             jq -e --arg t "$t" '.tools | map(.name) | index($t) != null' out.json >/dev/null \
               || { echo "::error::tool $t is missing"; exit 1; }
           done
@@ -87,14 +87,15 @@ jobs:
           task=$(jq -r '.id' text.json)
           [ -n "$task" ] && [ "$task" != "null" ] || { echo "::error::create_task returned no id"; exit 1; }
 
-          # From here on, always try to clean up the task.
+          # From here on, always try to clean up the task. The test account is a project manager (no task.delete, as
+          # intended), so cleanup moves the task to "cancelled". The confirmation protocol of sensitive tools is
+          # covered for every tool by the CI conformance suite.
           cleanup() {
             set +e
             call get_task "id=$task" >/dev/null 2>&1 || return
             local v; v=$(jq -r '.version' text.json)
-            call delete_task "id=$task" "expectedVersion=$v" >/dev/null 2>&1 || return
-            local c; c=$(jq -r '.confirmation // empty' text.json)
-            [ -n "$c" ] && call delete_task "id=$task" "expectedVersion=$v" "confirmation=$c" >/dev/null 2>&1
+            [ "$(jq -r '.status' text.json)" = "cancelled" ] && return
+            call transition_task "id=$task" "to=cancelled" "expectedVersion=$v" "reason=mcp live check cleanup" >/dev/null 2>&1
           }
           trap cleanup EXIT
 
@@ -102,15 +103,8 @@ jobs:
           [ "$(jq -r '.title' text.json)" = "$title" ] || { echo "::error::read-back title differs"; exit 1; }
           version=$(jq -r '.version' text.json)
 
-          call delete_task "id=$task" "expectedVersion=$version"
-          [ "$(jq -r '.status' text.json)" = "confirmation_required" ] \
-            || { echo "::error::delete_task did not ask for a confirmation"; exit 1; }
-          confirmation=$(jq -r '.confirmation' text.json)
-          call delete_task "id=$task" "expectedVersion=$version" "confirmation=$confirmation"
-          [ "$(jq -r '.deleted' text.json)" = "true" ] || { echo "::error::delete_task did not delete"; exit 1; }
+          call transition_task "id=$task" "to=cancelled" "expectedVersion=$version" "reason=mcp live check cleanup"
+          call get_task "id=$task"
+          [ "$(jq -r '.status' text.json)" = "cancelled" ] || { echo "::error::the task was not cancelled"; exit 1; }
           trap - EXIT
-
-          mcp --method tools/call --tool-name get_task --tool-arg "id=$task"
-          jq -r '.content[0].text' out.json | grep -q '^NOT_FOUND' \
-            || { echo "::error::the deleted task is still readable"; exit 1; }
           echo "MCP live check passed"
