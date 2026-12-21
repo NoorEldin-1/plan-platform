@@ -157,9 +157,9 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /mcp/{organizationId}': x(
     401,
     404,
+    [404, 406],
     404,
-    404,
-    'bearer auth on the path org: non-members and a disabled mcp.server flag look like an unknown endpoint',
+    'bearer auth on the path org: non-members and a disabled mcp.server flag look like an unknown endpoint; an Org A member with the flag on reaches the MCP transport (406 without the MCP Accept header; tools re-check permissions)',
   ),
   'GET /knowledge/documents': x(
     401,
