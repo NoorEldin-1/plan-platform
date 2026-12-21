@@ -17,7 +17,7 @@ import {
   toMessageDto,
   type StoredMessage,
 } from './conversations.service.js';
-import type { ToolDef } from './tool-runner.port.js';
+import type { ToolDef } from '../agent-tools/index.js';
 
 const def = (
   name: string,

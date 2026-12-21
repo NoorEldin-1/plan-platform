@@ -1,6 +1,6 @@
 import type { ToolDefinition } from '@plan/ai-sdk';
 import { z } from 'zod';
-import type { ToolDef } from './tool-runner.port.js';
+import type { ToolDef } from '../agent-tools/index.js';
 
 /** Tools inlined in every request (the most common needs); everything else is reached through find_tools/call_tool. */
 export const CORE_TOOL_NAMES = [

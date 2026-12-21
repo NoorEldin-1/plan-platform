@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { ChatMessage, CompleteRequest, CompleteResult, ToolCall } from '@plan/ai-sdk';
 import type { Actor } from '../organizations/actor.js';
 import { AiGatewayService } from '../ai-gateway/index.js';
@@ -12,7 +12,7 @@ import {
 import { findTools, modelTools, resolveCall } from './agent-tools-adapter.js';
 import { ConversationsService, historyFor } from './conversations.service.js';
 import { PendingActionsService, type PendingActionDto } from './pending-actions.service.js';
-import { AGENT_TOOL_RUNNER, type ToolDef, type ToolRunnerLike } from './tool-runner.port.js';
+import { ToolRunner, type ToolDef } from '../agent-tools/index.js';
 
 /** Model steps per user message. */
 export const MAX_STEPS = 6;
@@ -54,7 +54,7 @@ export class AgentLoop {
     private readonly gateway: AiGatewayService,
     private readonly conversations: ConversationsService,
     private readonly actions: PendingActionsService,
-    @Inject(AGENT_TOOL_RUNNER) private readonly runner: ToolRunnerLike,
+    private readonly runner: ToolRunner,
   ) {}
 
   private complete: Complete = (req) => this.gateway.complete(req);

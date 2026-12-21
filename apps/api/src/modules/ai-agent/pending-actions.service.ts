@@ -1,11 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { type Prisma, type Tx } from '@plan/database';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { notFound } from '../organizations/errors.js';
 import { actionExpired, actionNotPending } from './ai-agent.schemas.js';
 import { ConversationsService } from './conversations.service.js';
-import { AGENT_TOOL_RUNNER, type ToolRunResult, type ToolRunnerLike } from './tool-runner.port.js';
+import { ToolRunner, type ToolResult } from '../agent-tools/index.js';
 
 /** How long a prepared write can be confirmed. */
 export const ACTION_TTL_MS = 15 * 60 * 1000;
@@ -55,7 +55,7 @@ export function toActionDto(row: Row, now = new Date()): PendingActionDto {
 export class PendingActionsService {
   constructor(
     private readonly conversations: ConversationsService,
-    @Inject(AGENT_TOOL_RUNNER) private readonly runner: ToolRunnerLike,
+    private readonly runner: ToolRunner,
   ) {}
 
   async create(
@@ -136,9 +136,9 @@ export class PendingActionsService {
     actor: Actor,
     id: string,
     now = new Date(),
-  ): Promise<{ action: PendingActionDto; run: ToolRunResult }> {
+  ): Promise<{ action: PendingActionDto; run: ToolResult }> {
     const row = await this.claim(actor, id, now);
-    let run: ToolRunResult;
+    let run: ToolResult;
     try {
       run = await this.runner.run(actor, row.tool, row.args, { channel: 'assistant' });
     } catch {

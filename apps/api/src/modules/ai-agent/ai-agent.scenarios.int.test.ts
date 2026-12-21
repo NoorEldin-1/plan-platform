@@ -405,6 +405,16 @@ describe('decisions', () => {
     expect(res.body.followUp).toBe('Done.');
     expect(await tasksTitled(title)).toBe(1);
     expect((await audit(A(), 'ai.agent.action')).length).toBe(before + 1);
+    // The write itself is audited by the tasks service with the assistant channel.
+    const rows = await withSystem(
+      async (tx) => {
+        const task = await tx.task.findFirstOrThrow({ where: { title } });
+        return tx.auditLog.findMany({ where: { resourceId: task.id } });
+      },
+      { db: h.systemDb, context: { orgId: A() } },
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.channel === 'assistant')).toBe(true);
   });
 
   it('confirm in Arabic asks the follow-up in Arabic', async () => {
