@@ -1,0 +1,233 @@
+/* Plan Assistant sheet. Ink/gray with the brand accent only on the send / confirm buttons; logical properties so it
+   mirrors in RTL; full screen at 640px and below. */
+@layer components {
+  .as-drawer {
+    display: flex;
+    flex-direction: column;
+    width: min(460px, 100vw);
+  }
+  .as-drawer > div:not(.modal-head):not(.modal-foot) {
+    flex: 1;
+  }
+  .as-drawer .modal-foot {
+    display: block;
+    margin-top: 0;
+    padding: 12px 16px;
+    z-index: 2;
+  }
+  .as-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .as-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .as-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .as-msg {
+    padding: 9px 13px;
+    border-radius: var(--r-lg);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 92%;
+  }
+  .as-user {
+    align-self: flex-end;
+    background: var(--surface-inv);
+    color: var(--on-inv);
+  }
+  .as-bot {
+    align-self: flex-start;
+    background: var(--surface-3);
+    color: var(--ink);
+  }
+  .as-chip {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-family: var(--mono);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .as-chip[data-ok='pending'] {
+    opacity: 0.7;
+  }
+  .as-chip[data-ok='false'] {
+    color: var(--red);
+  }
+  .as-card {
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-lg);
+    padding: 12px 14px;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .as-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-2);
+  }
+  .as-card-title {
+    font-weight: 600;
+    flex: 1;
+  }
+  .as-card-summary {
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .as-args {
+    margin: 0;
+    display: grid;
+    gap: 3px;
+    font-size: var(--fs-sm);
+    min-width: 0;
+  }
+  .as-args > div {
+    display: grid;
+    grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .as-args dt {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+  }
+  .as-args dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .as-card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .as-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+  }
+  .as-error {
+    color: var(--red);
+    background: var(--red-bg);
+    border-radius: var(--r);
+    padding: 8px 12px;
+  }
+  .as-empty {
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .as-empty p {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .as-empty ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .as-example {
+    width: 100%;
+    text-align: start;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface-2);
+    color: var(--ink);
+    padding: 8px 10px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .as-example:hover {
+    border-color: var(--line-2);
+  }
+  .as-empty .as-note {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  .as-thinking {
+    display: inline-flex;
+    gap: 4px;
+    padding: 6px 2px;
+  }
+  .as-thinking span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--faint);
+    animation: as-pulse 1s infinite ease-in-out;
+  }
+  .as-thinking span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .as-thinking span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  .as-composer {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .as-composer textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 10px;
+    font: inherit;
+    line-height: 1.45;
+    max-height: 9em;
+  }
+  .as-composer textarea:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  @media (max-width: 640px) {
+    .as-drawer {
+      width: 100vw;
+      border-inline-start: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .as-thinking span {
+      animation: none;
+    }
+  }
+  @keyframes as-pulse {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}

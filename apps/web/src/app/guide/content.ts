@@ -1272,6 +1272,60 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'assistant',
+    title: { en: 'Plan Assistant (Ask PLAN)', ar: 'المساعد الذكي (اسأل PLAN)' },
+    intro: {
+      en: 'A chat panel on every page that answers questions about your work and prepares actions for you. It works with your own permissions and never changes anything until you confirm.',
+      ar: 'لوحة محادثة في كل صفحة بتجاوب على أسئلتك عن شغلك وبتجهّز لك إجراءات. بتشتغل بصلاحياتك أنت، ومبتغيرش أي حاجة غير لما تأكد.',
+    },
+    roles: STAFF.filter((r) => r !== 'publisher'),
+    blocks: [
+      {
+        kind: 'steps',
+        title: { en: 'Ask a question or get something done', ar: 'اسأل سؤال أو خلّص حاجة' },
+        items: [
+          {
+            en: 'Click “Ask PLAN” in the top bar, or press Alt+J. On a phone the assistant opens full screen.',
+            ar: 'اضغط “اسأل PLAN” في الشريط العلوي، أو اضغط Alt+J. على الموبايل المساعد بيفتح بملء الشاشة.',
+          },
+          {
+            en: 'Type in English or Arabic and press Enter (Shift+Enter for a new line). The assistant answers in the language of the interface.',
+            ar: 'اكتب بالعربي أو بالإنجليزي واضغط Enter (Shift+Enter لسطر جديد). المساعد بيرد بلغة الواجهة.',
+          },
+          {
+            en: 'Small chips such as “used: get_task” show what it looked up. It knows which page you are on, so “this project” works.',
+            ar: 'العلامات الصغيرة زي “استخدم: get_task” بتوضح هو بص على إيه. وهو عارف إنت في أنهي صفحة، فـ“هذا المشروع” بتشتغل.',
+          },
+          {
+            en: 'When you ask for a change (create a task, log time, approve…), a card “Needs your confirmation” shows exactly what will happen. Press Confirm to run it, or Cancel. A card expires after 15 minutes.',
+            ar: 'لما تطلب تغيير (إنشاء تاسك، تسجيل وقت، موافقة…)، بيظهر كارت “يحتاج تأكيدك” فيه بالظبط اللي هيحصل. اضغط “تأكيد” عشان يتنفذ، أو “إلغاء”. الكارت بينتهي بعد 15 دقيقة.',
+          },
+          {
+            en: 'After confirming, “Open” takes you to what was created. “New chat” starts over; “History” reopens an earlier conversation.',
+            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'The assistant can only do what you can do in PLAN. If you lack a permission it tells you so. Conversations are private to you and are deleted after the organization’s AI retention period.',
+          ar: 'المساعد يقدر يعمل بس اللي إنت تقدر تعمله في PLAN. لو ناقصك صلاحية هيقولك. المحادثات خاصة بيك وبتتمسح بعد مدة الاحتفاظ بالذكاء الاصطناعي اللي حددتها المؤسسة.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Administrators turn it on with the “Plan Assistant” feature flag (Admin → Settings); it also needs “AI assistance” on. Each person can send up to 50 messages a day.',
+          ar: 'المسؤولين بيشغّلوه من علامة الميزة “المساعد الذكي” (الإدارة ← الإعدادات)، ولازم “مساعدة الذكاء الاصطناعي” تكون شغالة كمان. كل شخص يقدر يبعت لحد 50 رسالة في اليوم.',
+        },
+        roles: ['owner'],
+      },
+    ],
+  },
+  {
     id: 'daily',
     title: { en: 'Daily report, time and leave', ar: 'التقرير اليومي والوقت والإجازات' },
     intro: {

@@ -7,6 +7,7 @@ import { Avatar, Button, Icon, Kbd, Menu, useConfirm, useToast, type MenuEntry }
 import { isDevToolsEnabled } from '../../lib/dev-tools';
 import { COOKIES, writeCookie } from '../../lib/prefs';
 import { usePrefs } from '../../lib/prefs-context';
+import { Assistant } from '../assistant/assistant';
 import { NotificationBell } from '../notifications/bell';
 import { useSignOut } from '../sign-out';
 import { useSession } from '../../lib/session-context';
@@ -178,6 +179,7 @@ export function Topbar() {
           items={roleItems}
         />
       ) : null}
+      <Assistant />
       <a
         className="btn btn-ghost"
         id="guide-link"

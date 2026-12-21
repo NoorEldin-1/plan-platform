@@ -5971,5 +5971,38 @@
       "download": "Download",
       "fileUnavailable": "This file is not available."
     }
+  },
+  "assistant": {
+    "open": "Ask PLAN",
+    "title": "Plan Assistant",
+    "close": "Close the assistant",
+    "newChat": "New chat",
+    "history": "History",
+    "noHistory": "No conversations yet",
+    "placeholder": "Ask about your work, or ask PLAN to do something…",
+    "send": "Send",
+    "thinking": "The assistant is working",
+    "emptyTitle": "Ask a question or describe what you want done. Try:",
+    "example1": "What are my overdue tasks?",
+    "example2": "Summarize the status of this project.",
+    "example3": "Create a task to review the launch checklist, due Friday.",
+    "note": "The assistant uses your permissions. Anything that changes data waits for you to confirm it.",
+    "used": "used: {name}",
+    "actionTitle": "Needs your confirmation",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "openResult": "Open",
+    "status": {
+      "pending": "Waiting",
+      "running": "Running",
+      "confirmed": "Done",
+      "rejected": "Cancelled",
+      "expired": "Expired",
+      "failed": "Failed"
+    },
+    "error": "Something went wrong. Please try again.",
+    "dailyCap": "You reached today's limit of assistant messages. It resets at midnight UTC.",
+    "expired": "This action expired. Ask the assistant again.",
+    "decided": "This action was already decided."
   }
 }
