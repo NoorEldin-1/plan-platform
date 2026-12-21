@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-21
+
+### Added
+- "Connections" page (your menu → Connections, `/me/connections`): the organization's MCP server address with Copy, step-by-step setup for claude.ai (Your own OAuth client, Client ID `plan-mcp`), Claude Code, Claude Desktop and other MCP clients. Visible only when the organization turns on "MCP server".
+- Personal tokens for MCP clients that cannot sign in with OAuth: create (read only or read and write; 30, 90 or 365 days; the token is shown once), list (scopes, prefix, created, last used, expiry) and revoke.
+- Guide: new "Connect Claude and other AI apps (MCP)" section (English and Arabic).
+- `docs/mcp.md`: MCP server reference (address, OAuth and token setup per client, scopes, confirmation of sensitive tools, rate limit, audit, revocation, troubleshooting).
+
 ## [1.2.14] - 2026-12-21
 
 ### Added

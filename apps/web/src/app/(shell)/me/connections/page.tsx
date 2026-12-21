@@ -1,0 +1,43 @@
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import '../../../../components/mcp/connections.css';
+import { ConnectionsView } from '../../../../components/mcp/connections-view';
+import { LoadFailed, PageHead } from '../../../../components/organization/page-state';
+import { getMcpTokensApi, mcpServerUrl } from '../../../../lib/api/mcp-tokens.server';
+import { requireFeatureOr404 } from '../../../../lib/feature-guard';
+import { getSession } from '../../../../lib/session';
+import { load } from '../../approvals/load';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('mcpServer');
+  return { title: t('title') };
+}
+
+/** Connect Claude and other MCP clients to PLAN, and manage the caller's personal access tokens (flag `mcp.server`). */
+export default async function ConnectionsPage() {
+  await requireFeatureOr404('mcp.server');
+  const [t, session] = await Promise.all([getTranslations('mcpServer'), getSession()]);
+  const head = <PageHead title={t('title')} sub={t('sub')} />;
+  const result = session.mock
+    ? ({ kind: 'error' } as const)
+    : await load(async () => {
+        const [tokens, url] = await Promise.all([
+          getMcpTokensApi().then((a) => a.list()),
+          mcpServerUrl(),
+        ]);
+        return { tokens, url };
+      });
+  if (result.kind !== 'ok')
+    return (
+      <>
+        {head}
+        <LoadFailed />
+      </>
+    );
+  return (
+    <>
+      {head}
+      <ConnectionsView url={result.data.url} tokens={result.data.tokens} />
+    </>
+  );
+}

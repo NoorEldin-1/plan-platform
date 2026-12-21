@@ -128,6 +128,8 @@ export const ROUTES: readonly RouteSpec[] = [
   route('/me/calendar', shell(need('task.read'))),
   route('/me/leave', shell(need('timesheet.log'))),
   route('/me/time', shell(need('timesheet.log'))),
+  // MCP connections: the `mcp.server` flag is off by default, so the page is the shell 404 for staff.
+  route('/me/connections', shell(undefined, 'not-found')),
   route(
     '/me/timesheets',
     shell((can) => can('timesheet.log') && can('timesheet.submit')),

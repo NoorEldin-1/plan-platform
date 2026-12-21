@@ -1,0 +1,121 @@
+# PLAN MCP server
+
+PLAN is a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. Claude (claude.ai, Claude Desktop,
+Claude Code) and other MCP clients can read and change PLAN data for a signed-in person. The client always acts as that
+person: every tool call goes through the same permission checks, services and audit log as the web app, so a client
+can never see or do more than the person can.
+
+The server is behind the tenant feature flag **`mcp.server`** (Admin → Settings, "MCP server"; off by default). While
+the flag is off the endpoint answers 404, the token API answers 404 and the "Connections" page is hidden.
+
+## Address
+
+One endpoint per organization (Streamable HTTP, stateless; every request carries its own credentials):
+
+```
+https://<your PLAN host>/api/v1/mcp/<organization id>
+```
+
+Each person finds the exact address of the current organization under their menu → **Connections**
+(`/me/connections`), with a Copy button. The address is the same for everyone in the organization.
+
+Discovery for OAuth clients:
+
+- `401` answers carry `WWW-Authenticate: Bearer resource_metadata="…/api/v1/mcp/.well-known/oauth-protected-resource/<organization id>"`.
+- The protected-resource metadata (RFC 9728) points to the PLAN identity provider (Keycloak), which publishes its
+  OAuth/OIDC discovery documents.
+
+## Connecting a client
+
+### claude.ai
+
+1. Settings → Connectors → **Add custom connector**.
+2. Name: `PLAN`; URL: the address above.
+3. **Advanced settings** → choose **"Your own OAuth client"**, Client ID **`plan-mcp`**, leave the client secret empty.
+   "Claude's OAuth client (CIMD)" is not supported yet.
+4. Add → Connect → sign in with the PLAN account.
+
+### Claude Desktop
+
+Claude Desktop uses the same Connectors as claude.ai (Settings → Connectors, same steps). A connector added on
+claude.ai appears in Claude Desktop for the same Claude account.
+
+### Claude Code
+
+```
+claude mcp add --transport http plan https://<your PLAN host>/api/v1/mcp/<organization id>
+```
+
+Then run `/mcp` in Claude Code, choose `plan` and sign in in the browser.
+
+### Other clients: personal access tokens
+
+Clients that cannot do OAuth use a personal access token (PAT):
+
+1. Connections → **Personal tokens** → name, access (**Read only** or **Read and write**), expiry (30, 90 or 365 days)
+   → Create token.
+2. Copy the token from the dialog. It is shown **once**; PLAN stores only its SHA-256 hash.
+3. Configure the client with the address above and the header:
+
+```
+Authorization: Bearer plan_pat_...
+```
+
+A token belongs to one person in one organization. It is refused in any other organization, after it expires, after it
+is revoked, and when the person's membership is suspended or removed (the membership is re-read on every call).
+
+Token API (used by the Connections page; flag `mcp.server`; any staff member, own tokens only):
+
+| Method and path | What |
+| --- | --- |
+| `GET /api/v1/mcp-tokens` | List own tokens (name, prefix, scopes, created, last used, expires, revoked) |
+| `POST /api/v1/mcp-tokens` | `{ name, scopes: ["read"] \| ["read","write"], expiresInDays: 30 \| 90 \| 365 }` → `{ token, item }` |
+| `POST /api/v1/mcp-tokens/:id/revoke` | Revoke at once (idempotent) |
+
+## Scopes
+
+- OAuth sign-in: read and write (limited by the person's permissions).
+- PAT `read`: only read tools are listed and callable; a write tool answers `FORBIDDEN`.
+- PAT `read` + `write`: read and write tools.
+
+In every case each tool re-checks the person's PLAN permissions; a missing permission answers `FORBIDDEN`.
+
+## Sensitive tools: confirmation
+
+Tools marked SENSITIVE (deleting, approving, rejecting and similar) work in two steps:
+
+1. The first call (without `confirmation`) changes nothing. It answers `status: "confirmation_required"` with a
+   summary and a `confirmation` token.
+2. The client shows the summary to the person. Only if they agree, it calls the same tool again with the **same
+   arguments** plus `confirmation`.
+
+A confirmation token is valid for 5 minutes, once, for that person, tool and exact arguments.
+
+## Rate limit
+
+60 tool calls per minute per person per organization. Above it the endpoint answers `429` with `Retry-After`.
+
+## Audit
+
+Every change made through MCP is written to the audit log with channel `mcp` and the client's name (from MCP
+`initialize`). The audit view (Admin → Audit log) shows it as a "via <client>" badge. Creating and revoking tokens are
+audited too.
+
+## Revocation
+
+- One token: Connections → Revoke (takes effect on the next call).
+- OAuth access: sign the person out in the identity provider or suspend the membership; remove the connector in the
+  client.
+- Everyone: turn off the `mcp.server` flag.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `404` from the endpoint | The `mcp.server` flag is off for the organization, the organization id is wrong, or the person is not a member of it. |
+| `401` | No token, an expired or revoked PAT, a PAT of another organization, or an expired OAuth session: reconnect or create a new token. |
+| claude.ai cannot sign in | Use "Your own OAuth client" with Client ID `plan-mcp` and no secret; CIMD is not supported yet. |
+| A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the PLAN permission for that action. |
+| `confirmation_required` | Expected for sensitive tools: confirm with the person and call again with `confirmation`. |
+| `429` | More than 60 calls a minute: wait for `Retry-After`. |
+| No "via" badge in the audit log | The audit log records changes; reading data does not add a row. |
