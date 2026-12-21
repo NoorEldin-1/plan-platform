@@ -325,7 +325,7 @@ describe('refusals and tool errors', () => {
   });
 
   it('a task the user cannot see is refused by the service, not the assistant', async () => {
-    const p = await mkProject({ visibility: 'private', members: [] });
+    const p = await mkProject({ visibility: 'members', members: [] });
     const t = await mkTask(p.id, { title: 'Private one' }, as('owner'));
     const api = as('employee');
     const id = await conversation(api);
