@@ -86,11 +86,23 @@ export function assistantEnabled(
   return flags.includes('ai') && flags.includes('ai.agent') && hasPermission(permissions, 'ai.use');
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The tool error code of a failed action, if any. */
+export function failureCode(result: unknown): string | null {
+  const code = (result as { error?: unknown } | null)?.error;
+  return typeof code === 'string' ? code : null;
+}
+
 let seq = 0;
 const nextId = () => `local-${++seq}`;
 
 function ArgsPreview({ args }: { args: Record<string, unknown> }) {
-  const rows = Object.entries(args).filter(([, v]) => v !== null && v !== undefined && v !== '');
+  // raw ids mean nothing to people (the page context already names the project or task)
+  const rows = Object.entries(args).filter(
+    ([, v]) =>
+      v !== null && v !== undefined && v !== '' && !(typeof v === 'string' && UUID.test(v)),
+  );
   if (rows.length === 0) return null;
   return (
     <dl className="as-args">
@@ -137,6 +149,15 @@ function ActionCard({
             {t('cancel')}
           </Button>
         </div>
+      ) : null}
+      {action.status === 'failed' ? (
+        <p className="as-card-reason" dir="auto">
+          {t(
+            ['NOT_FOUND', 'FORBIDDEN'].includes(failureCode(action.result) ?? '')
+              ? 'failedReason.access'
+              : 'failedReason.other',
+          )}
+        </p>
       ) : null}
       {link ? (
         <Link className="as-link" href={link}>

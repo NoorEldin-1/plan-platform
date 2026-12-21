@@ -500,19 +500,38 @@ describe('decisions', () => {
     const title = `Archived ${randomUUID().slice(0, 6)}`;
     const { id, action } = await pendingCreate(as('project_manager'), p.id, title);
     await archive(p.id);
-    const res = await run(new AgentProvider([say('It failed.')]), () =>
-      as('project_manager').post<{ action: { status: string } }>(
+    const model = new AgentProvider([say('never used')]);
+    const res = await run(model, () =>
+      as('project_manager').post<{ action: { status: string }; followUp: string }>(
         `ai/agent/actions/${action.id}/confirm`,
-        {},
+        { locale: 'ar' },
       ),
     );
     expect(res.status).toBe(200);
     expect(res.body.action.status).toBe('failed');
+    // a failed write is explained with a fixed line in the UI language, without a model call
+    expect(res.body.followUp).toContain('تعذّر التنفيذ');
+    expect(model.requests).toHaveLength(0);
     expect(await tasksTitled(title)).toBe(0);
     const detail = await as('project_manager').get<{
       messages: { actionId: string | null; ok: boolean | null }[];
     }>(`ai/agent/conversations/${id}`);
     expect(detail.body.messages.find((m) => m.actionId === action.id)?.ok).toBe(false);
+  });
+
+  it('a follow-up that answers with a tool call instead of text falls back to a fixed line', async () => {
+    const p = await mkProject();
+    const title = `Fallback ${randomUUID().slice(0, 6)}`;
+    const { id, action } = await pendingCreate(as('project_manager'), p.id, title);
+    const res = await run(new AgentProvider([call('whoami', {})]), () =>
+      as('project_manager').post<{ followUp: string }>(`ai/agent/actions/${action.id}/confirm`, {}),
+    );
+    expect(res.body.followUp).toBe('Done.');
+    expect(await tasksTitled(title)).toBe(1);
+    const detail = await as('project_manager').get<{
+      messages: { role: string; text: string | null }[];
+    }>(`ai/agent/conversations/${id}`);
+    expect(detail.body.messages.at(-1)).toMatchObject({ role: 'assistant', text: 'Done.' });
   });
 
   it('the conversation shows the decision after a reload', async () => {

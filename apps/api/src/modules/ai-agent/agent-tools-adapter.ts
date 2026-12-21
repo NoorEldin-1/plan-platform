@@ -82,13 +82,31 @@ const words = (s: string): string[] =>
     .filter((w) => w.length > 1);
 
 /** Keyword ranking of permitted tools for `find_tools` (name, module and description; singular/plural tolerant). */
+/** Everyday verbs mapped to the verbs the tool names use (models search with the user's words). */
+const SYNONYMS: Readonly<Record<string, string>> = {
+  rename: 'update',
+  edit: 'update',
+  change: 'update',
+  modify: 'update',
+  move: 'update',
+  remove: 'delete',
+  erase: 'delete',
+  make: 'create',
+  schedule: 'timeline',
+  gantt: 'timeline',
+  team: 'member',
+  people: 'member',
+};
+
 export function findTools(
   permitted: readonly ToolDef[],
   rawArgs: unknown,
 ): { ok: true; tools: unknown[] } | { ok: false; message: string } {
   const parsed = findArgs.safeParse(rawArgs);
   if (!parsed.success) return { ok: false, message: 'find_tools needs a "query" text' };
-  const q = words(parsed.data.query).map((w) => w.replace(/s$/, ''));
+  const q = words(parsed.data.query)
+    .map((w) => w.replace(/s$/, ''))
+    .flatMap((w) => (SYNONYMS[w] ? [w, SYNONYMS[w]] : [w]));
   const mod = parsed.data.module?.toLowerCase();
   const scored = permitted
     .filter((d) => !mod || d.module.toLowerCase() === mod)
