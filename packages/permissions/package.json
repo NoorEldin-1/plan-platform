@@ -26,10 +26,10 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@nestjs/common": "^12.6.3",
-    "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-express": "^12.6.3",
-    "@nestjs/testing": "^12.6.3",
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/platform-express": "^12.7.3",
+    "@nestjs/testing": "^12.7.3",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "5.1.2",
     "reflect-metadata": "^0.2.2",
