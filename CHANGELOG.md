@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.11] - 2026-12-21
+
+### Added
+- Plan Assistant backend (API only, no screen yet): conversations under `/api/v1/ai/agent`, answered through the AI gateway with the shared tools. Reads run directly; every change (create a task, comment, log time, ...) is prepared as an action the user confirms or cancels, valid 15 minutes, written once and audited with the "assistant" channel. Off by default behind the new organization feature "Plan Assistant" (`ai.agent`), needs `ai` and the `ai.use` permission.
+- Limits: 6 steps per message, a daily message cap per person (`AI_AGENT_DAILY_MESSAGE_CAP`, default 50), the organization's AI budget and policy.
+- Conversations are private to their author and deleted after the AI retention period (at least one hour after the last message).
+
 ## [1.2.10] - 2026-12-21
 
 ### Added
