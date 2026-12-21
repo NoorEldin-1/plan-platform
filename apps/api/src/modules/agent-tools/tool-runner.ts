@@ -12,7 +12,7 @@ import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js
 import { FLAGGED_ROUTE_PREFIXES, flaggedRuleFor } from '../tenant-settings/flagged-routes.js';
 import { toToolFailure } from './errors.js';
 import { parseRoute, TOOL_REGISTRY } from './registry.js';
-import { setToolServices } from './tool-input.js';
+import { parseToolArgs, setToolServices } from './tool-input.js';
 import type { ToolContext, ToolDef, ToolResult } from './tool.types.js';
 
 /** Results above this size (UTF-8 JSON) are cut down and flagged `truncated: true`. */
@@ -74,7 +74,7 @@ export class ToolRunner implements OnModuleInit {
     const def = this.registry.find((t) => t.name === name);
     if (!def) return { ok: false, code: 'NOT_FOUND', message: `Unknown tool: ${name}` };
 
-    const parsed = def.input.safeParse(rawArgs ?? {});
+    const parsed = parseToolArgs(def.input, rawArgs);
     if (!parsed.success) {
       const issues = parsed.error.issues
         .map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`)

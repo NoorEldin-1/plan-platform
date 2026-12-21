@@ -25,16 +25,46 @@ export function routeInput<P extends z.ZodRawShape, B extends AnyObject | undefi
 }
 
 /** Splits flat tool arguments into the path parameters and the rest, parsed with the route's own schema. */
+/**
+ * The caller's raw arguments behind each validated argument object (filled by `parseToolArgs`). Arguments are
+ * validated ONCE against the tool's flat input; route bodies are then parsed ONCE from the raw values with the route's
+ * own schema in `splitArgs`. Re-parsing already-parsed output broke every schema with a transform (ASSIST-5: an enum
+ * transform 'false' -> false, then the second parse rejected the boolean).
+ */
+const RAW_ARGS = new WeakMap<object, Record<string, unknown>>();
+
+/** Validates raw tool arguments against the tool's input and remembers the raw values for `splitArgs`. */
+export function parseToolArgs(
+  input: z.ZodTypeAny,
+  raw: unknown,
+): ReturnType<z.ZodTypeAny['safeParse']> {
+  const source = raw ?? {};
+  const parsed = input.safeParse(source);
+  if (
+    parsed.success &&
+    parsed.data &&
+    typeof parsed.data === 'object' &&
+    typeof source === 'object'
+  )
+    RAW_ARGS.set(parsed.data as object, source as Record<string, unknown>);
+  return parsed;
+}
+
 export function splitArgs<S extends z.ZodTypeAny | undefined>(
   args: Record<string, unknown>,
   paramKeys: readonly string[],
   schema?: S,
 ): { params: Record<string, string>; rest: S extends z.ZodTypeAny ? z.output<S> : undefined } {
+  const raw = RAW_ARGS.get(args);
   const params: Record<string, string> = {};
   const rest: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     if (paramKeys.includes(k)) params[k] = String(v).toLowerCase();
-    else if (v !== undefined) rest[k] = v;
+    else {
+      // The raw value when the caller sent one (parsed once, below); else the validated value (e.g. a default).
+      const value = raw && Object.hasOwn(raw, k) ? raw[k] : v;
+      if (value !== undefined) rest[k] = value;
+    }
   }
   return { params, rest: (schema ? schema.parse(rest) : undefined) as never };
 }
