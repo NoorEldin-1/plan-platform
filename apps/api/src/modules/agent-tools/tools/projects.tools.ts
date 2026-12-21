@@ -31,7 +31,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     permission: 'project.read',
     route: 'GET /projects',
     description:
-      'List the projects the user can see (archived ones only with status "all"), with filters and cursor paging.',
+      'List the projects the user can see (archived ones only with status "all"), with filters and cursor paging. For the ones you are a member of use list_my_projects.',
     input: routeInput({}, projectListQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], projectListQuery);
@@ -46,7 +46,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     permission: 'project.create',
     route: 'POST /projects',
     description:
-      'Create a project. Needs a title, a unique short code and the owner membership id (whoami gives your own).',
+      'Create a project. Needs a title, a unique short code, ownerMembershipId (whoami gives your own), startDate and targetDate (YYYY-MM-DD); optional templateId from list_project_templates.',
     input: routeInput({}, createProject),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createProject);
@@ -61,7 +61,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     permission: 'project.read',
     route: 'GET /projects/:id',
     description:
-      'Read one project: status, owner, dates, phases, milestones, deliverables and version.',
+      'Read one project by id: status, owner, dates, phases, milestones, deliverables and version (needed as expectedVersion by update_project).',
     input: routeInput({ id }),
     run: (actor, args) => svc(ProjectsService).get(actor, args.id.toLowerCase()),
   }),
@@ -73,7 +73,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     permission: 'project.update',
     route: 'PATCH /projects/:id',
     description:
-      'Edit a project (title, dates, department, client reference...). Pass expectedVersion.',
+      'Edit a project (title, dates YYYY-MM-DD, department, client reference...). Pass expectedVersion from get_project.',
     input: routeInput({ id }, updateProject),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], updateProject);

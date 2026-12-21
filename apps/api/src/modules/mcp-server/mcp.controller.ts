@@ -3,7 +3,13 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
   CallToolRequestSchema,
+  ErrorCode,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
   ListToolsRequestSchema,
+  McpError,
+  ReadResourceRequestSchema,
   type CallToolResult,
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
@@ -22,7 +28,11 @@ import { passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
+import { GUIDE_SECTIONS, renderSection } from './help/guide-help.js';
+import { helpTools } from './help/help.tools.js';
 import { McpClientNames } from './mcp-client-names.js';
+import { withLinks } from './mcp-links.js';
+import { PROMPTS, SERVER_INSTRUCTIONS } from './mcp-prompts.js';
 import { McpConfirmations } from './mcp-confirmation.js';
 import { MCP_CONFIG, resourceMetadataUrl, type McpConfig } from './mcp.config.js';
 import { MCP_CONFIRMATIONS } from './mcp-server.tokens.js';
@@ -51,11 +61,7 @@ interface McpCaller {
   scopes: McpScope[];
 }
 
-const SERVER_INSTRUCTIONS =
-  'PLAN project-management tools, acting as the signed-in user with exactly their permissions in one organization. ' +
-  'Use search to find ids by name. Tools marked SENSITIVE first return status "confirmation_required" with a ' +
-  'summary: show the summary to the user and only call again with the same arguments plus "confirmation" after ' +
-  'they agree. Never invent ids.';
+const GUIDE_URI = 'plan://guide/';
 
 /**
  * MCP endpoint of one organization (Streamable HTTP, stateless: every POST carries its own credentials).
@@ -216,18 +222,87 @@ export class McpController {
   private buildServer(caller: McpCaller): Server {
     const server = new Server(
       { name: 'plan', version: '1.3.0' },
-      { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
+      {
+        capabilities: { tools: {}, prompts: {}, resources: {} },
+        instructions: SERVER_INSTRUCTIONS,
+      },
     );
     const allowed = (t: ToolDef): boolean => t.kind === 'read' || caller.scopes.includes('write');
+    const help = helpTools({
+      origin: this.config.publicOrigin,
+      memberships: this.memberships,
+      usable: async (actor) =>
+        new Set((await this.runner.list(actor)).filter(allowed).map((t) => t.name)),
+    });
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       const tools = (await this.runner.list(caller.actor)).filter(allowed);
-      return { tools: tools.map(toMcpTool) };
+      return { tools: [...tools, ...help].map(toMcpTool) };
+    });
+
+    server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+      prompts: PROMPTS.map(({ name, title, description, arguments: args }) => ({
+        name,
+        title,
+        description,
+        arguments: args,
+      })),
+    }));
+
+    server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+      const prompt = PROMPTS.find((p) => p.name === request.params.name);
+      if (!prompt)
+        throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${request.params.name}`);
+      const args = request.params.arguments ?? {};
+      const missing = prompt.arguments.filter((a) => a.required && !args[a.name]?.trim());
+      if (missing.length)
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Missing argument(s): ${missing.map((a) => a.name).join(', ')}`,
+        );
+      return {
+        description: prompt.description,
+        messages: [{ role: 'user', content: { type: 'text', text: prompt.text(args) } }],
+      };
+    });
+
+    server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+      resources: GUIDE_SECTIONS.map((s) => ({
+        uri: `${GUIDE_URI}${s.id}`,
+        name: `guide-${s.id}`,
+        title: s.title.en,
+        description: `${s.intro.en} (Arabic: add ?lang=ar)`,
+        mimeType: 'text/markdown',
+      })),
+    }));
+
+    server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+      const { uri } = request.params;
+      const m = /^plan:\/\/guide\/([a-z0-9-]+)\/?(?:\?lang=(en|ar))?$/i.exec(uri);
+      const section = m && GUIDE_SECTIONS.find((s) => s.id === m[1]!.toLowerCase());
+      if (!section) throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${uri}`);
+      const lang = m[2]?.toLowerCase() === 'ar' ? 'ar' : 'en';
+      return {
+        contents: [{ uri, mimeType: 'text/markdown', text: renderSection(section, lang) }],
+      };
     });
 
     server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
       const { name } = request.params;
       const { confirmation, ...args } = request.params.arguments ?? {};
+      const helpDef = help.find((t) => t.name === name);
+      if (helpDef) {
+        const parsed = helpDef.input.safeParse(args);
+        if (!parsed.success)
+          return toolError(
+            'VALIDATION',
+            parsed.error.issues
+              .map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`)
+              .join('; '),
+          );
+        const data = await helpDef.run(caller.actor, parsed.data, { channel: 'mcp' });
+        return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+      }
       const def = (await this.runner.list(caller.actor)).find((t) => t.name === name);
       if (def && !allowed(def))
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
@@ -269,7 +344,8 @@ export class McpController {
         ...(clientName ? { clientName } : {}),
       });
       if (!result.ok) return toolError(result.code, result.message);
-      const payload = result.truncated ? { data: result.data, truncated: true } : result.data;
+      const data = withLinks(name, result.data, args, this.config.publicOrigin);
+      const payload = result.truncated ? { data, truncated: true } : data;
       return { content: [{ type: 'text', text: JSON.stringify(payload ?? null) }] };
     });
     return server;

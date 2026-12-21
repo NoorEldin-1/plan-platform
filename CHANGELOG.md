@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.14] - 2026-12-21
+
+### Added
+- MCP server explains PLAN itself: on connect, Claude gets a short description of PLAN (projects, procedure stages and gates, tasks, approvals, change requests, time, Studio), how to find ids, the confirmation rule for sensitive actions, and to answer in the user's language.
+- MCP help tools: `search_help` and `get_help_topic` (the user guide, English and Arabic), `explain_page` (what a pasted PLAN link is, what you can do there and which tools do it), `my_permissions` (what you can and cannot do, and your roles).
+- MCP resources `plan://guide/<section>` (markdown, `?lang=ar` for Arabic) and prompts with guided recipes: start a project from a template, run a procedure stage, submit for approval, log my week, weekly status report.
+- MCP results for projects, tasks, approval requests, change requests, procedures, knowledge pages, goals and Studio records include a `url` to their page in PLAN.
+
+### Fixed
+- MCP sign-in discovery: `/.well-known/oauth-protected-resource/api/v1/mcp/<organization>` now returns the API's metadata instead of redirecting to the sign-in page.
+
 ## [1.2.13] - 2026-12-21
 
 ### Fixed

@@ -768,6 +768,7 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
     'location /realtime/ {',
     'location /auth/ {',
     'location /api/v1/webhooks/ {',
+    'location ~ "^/\\.well-known/oauth-protected-resource/api/v1/mcp',
   ]) {
     const start = web.indexOf(loc);
     assert.ok(start >= 0, loc);
@@ -780,6 +781,13 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
     assert.match(block, /proxy_set_header x-plan-client-ip \$remote_addr;/, loc);
   }
   assert.doesNotMatch(conf, /x-plan-client-ip ""/);
+  // RFC 9728 path-suffixed MCP metadata discovery goes to the API's metadata route, not to the web app.
+  assert.ok(
+    web.includes(
+      'set $up_api http://api:4000;\n    rewrite "^/\\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;',
+    ),
+    'MCP metadata rewrite proxies to the API',
+  );
   assert.match(web.slice(web.indexOf('location /auth/ {')), /limit_req zone=plan_signin/);
   assert.match(
     web.slice(web.indexOf('location /api/v1/webhooks/ {')),
