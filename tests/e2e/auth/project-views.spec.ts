@@ -201,8 +201,7 @@ test.beforeAll(() => {
     title: 'Write copy',
     status: 'todo',
     priority: 'high',
-    // Never overdue and never inside the Dec 29-31 range filter: two months from the day the suite runs.
-    due: new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10),
+    due: '2026-12-20',
     tags: ['content'],
     assignee: memberMembership,
   });
@@ -514,7 +513,17 @@ test.describe('Project views with a real Keycloak session', () => {
 
     await page.getByTestId('filter-overdue').click();
     await expect(page).toHaveURL(/overdue=1/);
-    await expectRows(page, [code(3)]);
+    // Overdue depends on the day the suite runs: open tasks (1 to 3; 6 is completed) whose due day is before today.
+    const today = new Date().toISOString().slice(0, 10);
+    const dues: [number, string][] = [
+      [1, '2026-12-30'],
+      [2, '2026-12-20'],
+      [3, '2026-12-05'],
+    ];
+    await expectRows(
+      page,
+      dues.filter(([, due]) => due < today).map(([n]) => code(n)),
+    );
     await context.close();
   });
 
