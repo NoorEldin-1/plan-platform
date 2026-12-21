@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-21
+
+### Fixed
+- MCP sign-in from Claude Code, Claude Desktop and MCP Inspector: the `plan-mcp` client now accepts their local loopback redirect (`http://127.0.0.1` / `http://localhost`, any port).
+
 ## [1.2.15] - 2026-12-21
 
 ### Fixed
