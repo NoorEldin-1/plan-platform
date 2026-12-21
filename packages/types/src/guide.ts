@@ -716,7 +716,7 @@ export const SECTIONS: Section[] = [
             name: { en: 'Audit log', ar: 'سجل التدقيق' },
             where: '/admin/audit',
             what: {
-              en: 'Who did what and when, for every important action. Actions made through Claude or another MCP client show “via …”, actions made by the Plan Assistant show “via Assistant”.',
+              en: 'Who did what and when, for every important action. Actions made through Claude or another MCP client show “via …”, actions made by the PLAN Assistant show “via Assistant”.',
               ar: 'مين عمل إيه وامتى، لكل حركة مهمة. الحركات اللي اتعملت من Claude أو أي برنامج MCP تاني بيظهر جنبها “عبر …”، واللي عملها مساعد PLAN بيظهر جنبها “عبر المساعد”.',
             },
             who: { en: 'Owner', ar: 'المالك' },
@@ -1276,7 +1276,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'assistant',
-    title: { en: 'Plan Assistant (Ask PLAN)', ar: 'المساعد الذكي (اسأل PLAN)' },
+    title: { en: 'PLAN Assistant (Ask PLAN)', ar: 'مساعد PLAN (اسأل PLAN)' },
     intro: {
       en: 'A chat panel on every page that answers questions about your work and prepares actions for you. It works with your own permissions and never changes anything until you confirm.',
       ar: 'لوحة محادثة في كل صفحة بتجاوب على أسئلتك عن شغلك وبتجهّز لك إجراءات. بتشتغل بصلاحياتك أنت، ومبتغيرش أي حاجة غير لما تأكد.',
@@ -1304,8 +1304,8 @@ export const SECTIONS: Section[] = [
             ar: 'لما تطلب تغيير (إنشاء تاسك، تسجيل وقت، موافقة…)، بيظهر كارت “يحتاج تأكيدك” فيه بالظبط اللي هيحصل. اضغط “تأكيد” عشان يتنفذ، أو “إلغاء”. الكارت بينتهي بعد 15 دقيقة.',
           },
           {
-            en: 'After confirming, “Open” takes you to what was created. If it could not be done (for example you have no access to that project), the card says so and nothing changes. “New chat” starts over; “History” reopens an earlier conversation.',
-            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. ولو ماينفعش يتنفذ (مثلًا مالكش صلاحية على المشروع ده)، الكارت بيقولك كده ومفيش حاجة بتتغير. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
+            en: 'After confirming, “Open” takes you to what was created. If it could not be done (for example you have no access to that project), the card says so and nothing changes. If your role cannot do something at all, the assistant tells you plainly instead of offering something else. Your message is kept even if you close the panel while it is answering. “New chat” starts over; “History” reopens an earlier conversation.',
+            ar: 'بعد التأكيد، “فتح” بيوديك للحاجة اللي اتعملت. ولو ماينفعش يتنفذ (مثلًا مالكش صلاحية على المشروع ده)، الكارت بيقولك كده ومفيش حاجة بتتغير. ولو دورك مايسمحش بالحاجة دي خالص، المساعد بيقولك ده بوضوح بدل ما يعرض عليك حاجة تانية. ورسالتك بتتحفظ حتى لو قفلت اللوحة وهو بيرد. “محادثة جديدة” بتبدأ من الأول، و“السجل” بيفتح محادثة قديمة.',
           },
         ],
       },
@@ -1321,8 +1321,8 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'warn',
         text: {
-          en: 'Administrators turn it on with the “Plan Assistant” feature flag (Admin → Settings); it also needs “AI assistance” on. Each person can send up to 50 messages a day.',
-          ar: 'المسؤولين بيشغّلوه من علامة الميزة “المساعد الذكي” (الإدارة ← الإعدادات)، ولازم “مساعدة الذكاء الاصطناعي” تكون شغالة كمان. كل شخص يقدر يبعت لحد 50 رسالة في اليوم.',
+          en: 'Administrators turn it on with the “PLAN Assistant” feature flag (Admin → Settings); it also needs “AI assistance” on. Each person can send up to 50 messages a day.',
+          ar: 'المسؤولين بيشغّلوه من علامة الميزة “مساعد PLAN” (الإدارة ← الإعدادات)، ولازم “مساعدة الذكاء الاصطناعي” تكون شغالة كمان. كل شخص يقدر يبعت لحد 50 رسالة في اليوم.',
         },
         roles: ['owner'],
       },
