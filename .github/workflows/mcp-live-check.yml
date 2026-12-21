@@ -59,7 +59,8 @@ jobs:
           mcp --method tools/list
           count=$(jq '.tools | length' out.json)
           echo "tools: $count"
-          [ "$count" -gt 300 ] || { echo "::error::expected more than 300 tools, got $count"; exit 1; }
+          # tools/list is filtered by the token owner's permissions (a project manager sees ~200 of ~350).
+          [ "$count" -gt 150 ] || { echo "::error::expected more than 150 tools, got $count"; exit 1; }
           for t in whoami search create_task get_task delete_task search_help my_permissions; do
             jq -e --arg t "$t" '.tools | map(.name) | index($t) != null' out.json >/dev/null \
               || { echo "::error::tool $t is missing"; exit 1; }
