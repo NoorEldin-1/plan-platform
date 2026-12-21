@@ -201,7 +201,8 @@ test.beforeAll(() => {
     title: 'Write copy',
     status: 'todo',
     priority: 'high',
-    due: '2026-12-20',
+    // Never overdue and never inside the Dec 29-31 range filter: two months from the day the suite runs.
+    due: new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10),
     tags: ['content'],
     assignee: memberMembership,
   });
