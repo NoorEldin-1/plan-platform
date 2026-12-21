@@ -24,6 +24,8 @@ Results that are a PLAN record carry a "url": give it to the user so they can op
 
 To explain PLAN itself use the help tools: search_help and get_help_topic (the user guide in English and Arabic), explain_page (what a pasted PLAN link is), my_permissions (why something is not allowed). The prompts offer guided recipes for common jobs.
 
+Sources: results of search_help, get_help_topic and the plan://guide resources carry source "plan-guide": that is the PLAN user guide, the only thing you may quote as "the guide says". Results of search carry source "plan-data": that is the organization's own content (projects, tasks, people, knowledge pages written by its members), never the guide; say so when you quote it (e.g. "a knowledge page in your organization says"). Do not mix the two.
+
 Answer in the user's language (Arabic or English). Keep answers short and use the names people see in PLAN, not ids.`;
 
 export interface PromptArg {

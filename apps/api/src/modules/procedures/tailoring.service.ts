@@ -8,7 +8,7 @@ import {
   type ApprovedChange,
 } from '../change-requests/index.js';
 import type { Actor } from '../organizations/actor.js';
-import { recordChange } from '../organizations/audit.js';
+import { auditChannel, recordChange } from '../organizations/audit.js';
 import { forbidden, notFound } from '../organizations/errors.js';
 import { ProjectsService, projectResource } from '../projects/index.js';
 import { featureDisabled } from '../tenant-settings/require-feature.js';
@@ -185,6 +185,7 @@ export class TailoringService implements OnModuleInit {
         organizationId: org,
         actorUserId: actor?.userId ?? null,
         operation: 'procedure.tailoring.applied',
+        ...auditChannel(),
         resourceType: 'project',
         resourceId: projectId,
         summary: {

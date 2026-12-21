@@ -5,7 +5,7 @@ import { can, orgResource, type Permission, type Principal } from '@plan/permiss
 import type { FeatureFlagKey, FeatureFlagMap } from '@plan/types';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
-import { recordDenied } from '../organizations/audit.js';
+import { recordDenied, runWithAuditChannel } from '../organizations/audit.js';
 import { holdsAnywhere } from '../organizations/authz.js';
 import { holdsOrParticipates } from '../tasks/tasks.guard.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
@@ -106,7 +106,9 @@ export class ToolRunner implements OnModuleInit {
     }
 
     try {
-      const data = await def.run(acting, parsed.data, ctx);
+      const data = await runWithAuditChannel(acting, () =>
+        Promise.resolve(def.run(acting, parsed.data, ctx)),
+      );
       return { ok: true, ...trimResult(data) };
     } catch (error) {
       return toToolFailure(error);

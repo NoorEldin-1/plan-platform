@@ -19,6 +19,35 @@ import type { ToolDef } from '../tool.types.js';
  * Everyday tools: who am I, search, my tasks, my approvals, comment, log time. The assistant inlines these in every
  * request; the rest of the registry is reached through `find_tools`.
  */
+type SearchResult = Awaited<ReturnType<GlobalSearchService['search']>>;
+
+/** Record type of each search group, as written on every hit. */
+const GROUP_TYPE = {
+  projects: 'project',
+  tasks: 'task',
+  people: 'person',
+  articles: 'knowledge_page',
+} as const;
+
+/**
+ * Labels every `search` hit as the organization's own data (`source: "plan-data"` and its record type), so a model
+ * never presents a knowledge page or a task as the PLAN user guide (MCP-1; the guide is `search_help`, `plan-guide`).
+ */
+export function labelPlanData(res: SearchResult) {
+  const tag = <T extends object, K extends keyof typeof GROUP_TYPE>(hits: T[], k: K) =>
+    hits.map((hit) => ({ source: 'plan-data' as const, type: GROUP_TYPE[k], ...hit }));
+  return {
+    source: 'plan-data' as const,
+    q: res.q,
+    groups: {
+      projects: tag(res.groups.projects, 'projects'),
+      tasks: tag(res.groups.tasks, 'tasks'),
+      people: tag(res.groups.people, 'people'),
+      articles: tag(res.groups.articles, 'articles'),
+    },
+  };
+}
+
 export const CORE_TOOLS: readonly ToolDef[] = [
   tool({
     name: 'whoami',
@@ -60,12 +89,16 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['task.read', 'member.read', 'knowledge.read'],
     route: 'GET /search',
     description:
-      'Search projects, tasks, people and knowledge pages by text (q), in Arabic or English: matching understands Arabic word forms (plurals, prefixes) and, when AI is on, meaning across languages. It searches everything by default; only pass type when the user asked for one kind. Use it whenever the user names something and you need its uuid; never guess ids.',
+      'Search projects, tasks, people and knowledge pages by text (q), Arabic or English, also by meaning when AI is on. Hits are source "plan-data": the organization’s own content, not the PLAN guide (use search_help). Pass type only if the user asked for one kind. Use it to find uuids; never guess ids.',
     input: routeInput({}, globalSearchQuery),
-    run: (actor, args) => {
+    run: async (actor, args) => {
       const { rest } = splitArgs(args, [], globalSearchQuery);
       // One tool call is one deliberate search: hybrid unless the caller explicitly turned it off.
-      return svc(GlobalSearchService).search(actor, { ...rest, semantic: rest.semantic ?? '1' });
+      const res = await svc(GlobalSearchService).search(actor, {
+        ...rest,
+        semantic: rest.semantic ?? '1',
+      });
+      return labelPlanData(res);
     },
   }),
   tool({

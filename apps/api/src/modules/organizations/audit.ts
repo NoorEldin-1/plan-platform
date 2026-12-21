@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Prisma, Tx } from '@plan/database';
 import { withTenant, type PrismaClient } from '@plan/database';
 import type { Actor } from './actor.js';
@@ -14,14 +15,32 @@ export interface ChangeRecord {
   payload?: Prisma.InputJsonValue;
 }
 
-/** The channel columns of an audit row (`ui` unless the action came from MCP or the assistant). */
-export function auditChannel(actor: Pick<Actor, 'channel' | 'clientName'>): {
+type ChannelSource = Pick<Actor, 'channel' | 'clientName'>;
+
+/**
+ * The channel of the action being run (VIDEO-11). The tool runner sets it around a tool call, so rows written deeper
+ * in the same call chain by code that only has a membership id or a synthetic actor (approval outcome hooks, change
+ * request appliers, gate submissions) still carry the channel and client name of the person who acted.
+ */
+const currentChannel = new AsyncLocalStorage<ChannelSource>();
+
+/** Runs `fn` with `source` as the channel of every audit row written inside it that has none of its own. */
+export function runWithAuditChannel<T>(source: ChannelSource, fn: () => Promise<T>): Promise<T> {
+  return currentChannel.run({ channel: source.channel, clientName: source.clientName }, fn);
+}
+
+/**
+ * The channel columns of an audit row (`ui` unless the action came from MCP or the assistant). An actor with its own
+ * channel wins; otherwise (a derived row, a synthetic actor) the channel of the running tool call is used.
+ */
+export function auditChannel(actor: ChannelSource = {}): {
   channel: 'ui' | 'mcp' | 'assistant';
   clientName: string | null;
 } {
+  const src = actor.channel ? actor : (currentChannel.getStore() ?? actor);
   return {
-    channel: actor.channel ?? 'ui',
-    clientName: actor.channel === 'mcp' && actor.clientName ? actor.clientName.slice(0, 60) : null,
+    channel: src.channel ?? 'ui',
+    clientName: src.channel === 'mcp' && src.clientName ? src.clientName.slice(0, 60) : null,
   };
 }
 

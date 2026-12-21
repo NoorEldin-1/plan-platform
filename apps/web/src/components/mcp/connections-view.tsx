@@ -21,6 +21,7 @@ import {
   revokeMcpTokenAction,
 } from '../../app/(shell)/me/connections/actions';
 import type { McpActivity, McpScope, McpToken } from '../../lib/api/mcp-tokens';
+import { friendlyClientName } from '../../lib/mcp-client-name';
 
 type Access = 'read' | 'write';
 type Days = 30 | 90 | 365;
@@ -348,7 +349,9 @@ export function ConnectionsView({
                     </div>
                     <div>
                       <dt>{t('activity.client')}</dt>
-                      <dd dir="auto">{a.clientName ?? t('activity.unknownClient')}</dd>
+                      <dd dir="auto">
+                        {friendlyClientName(a.clientName) ?? t('activity.unknownClient')}
+                      </dd>
                     </div>
                   </dl>
                 </div>

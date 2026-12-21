@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.19] - 2026-12-21
+
+### Fixed
+- Search precision: a meaning-based (semantic) hit with no keyword match is shown only when it is a strong match (projects 0.55, tasks and knowledge pages 0.5 similarity), so a search such as «طلبات الإجازة» no longer lists an unrelated project. Keyword hits are never dropped.
+- Audit rows written as a side effect of an action (for example `change_request.approved` after an approval decided through MCP, leave and gate outcomes, procedure tailoring) now keep the channel and the app name of the action.
+
+### Changed
+- MCP results are labelled by source: help tools and `plan://guide` resources return `source: "plan-guide"` with the guide section and a `/guide#...` link; `search` hits return `source: "plan-data"` with their record type. Tool descriptions and server instructions tell the app to quote the guide only from the help tools.
+- The audit "via" badge and the recent MCP activity list show friendly app names (Claude, Claude Code, Claude Desktop, ChatGPT, Cursor, VS Code, MCP Inspector) instead of raw client names; unknown names are shown trimmed to 40 characters. The raw name is stored unchanged.
+- The Arabic text of the Connections page and of the guide section on MCP is now in Modern Standard Arabic.
+
 ## [1.2.18] - 2026-12-21
 
 ### Added

@@ -13,6 +13,7 @@ import {
   openUnlocked,
   projectDefinition,
 } from './engine.js';
+import { auditChannel } from '../organizations/audit.js';
 
 /**
  * The approval engine's contract with procedure gates. Runs INSIDE the decision's transaction:
@@ -104,6 +105,7 @@ export const procedureGateHook: ApprovalResourceHook = {
         organizationId: org,
         actorUserId: actorUser?.userId ?? null,
         operation: approved ? 'procedure.gate.approved' : 'procedure.gate.rejected',
+        ...auditChannel(),
         resourceType: 'project',
         resourceId: gate.projectId,
         summary: {

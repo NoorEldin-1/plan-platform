@@ -45,6 +45,9 @@ const help = <I extends z.ZodTypeAny>(
     ...def,
   }) as unknown as ToolDef;
 
+/** Source label of every help result: the PLAN user guide (never organization data, see the `search` tool). */
+export const GUIDE_SOURCE = 'plan-guide';
+
 const arabic = (s: string): boolean => /\p{Script=Arabic}/u.test(s);
 
 /** Plain-word names of the permission groups (the part before the dot). */
@@ -75,7 +78,7 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
     help({
       name: 'search_help',
       description:
-        'Search the PLAN user guide (English and Arabic) for how something works: pages, roles, task statuses, procedures, approvals, time, Studio. Returns ranked topic ids with a snippet; read one with get_help_topic.',
+        'Search the PLAN user guide (English and Arabic) for how something works: pages, roles, task statuses, procedures, approvals, time, Studio. Returns ranked topic ids with a snippet, each labelled source "plan-guide" with its guide section and /guide link; read one with get_help_topic. Only these help results are the guide: quote the guide from them, never from search (organization data).',
       input: z.object({
         query: z.string().min(1).max(200).describe('Words to look for, in English or Arabic.'),
         lang,
@@ -88,14 +91,23 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
           .describe('Most results to return (default 8).'),
       }),
       run: async (_actor, args: { query: string; lang?: 'en' | 'ar'; limit?: number }) => ({
-        results: searchHelp(args.query, args.lang, args.limit ?? 8),
+        source: GUIDE_SOURCE,
+        results: searchHelp(args.query, args.lang, args.limit ?? 8).map((r) => {
+          const sectionId = helpTopic(r.id)?.sectionId ?? r.id.split('/')[0]!;
+          return {
+            source: GUIDE_SOURCE,
+            ...r,
+            sectionId,
+            guideUrl: link(`/guide#${sectionId}`),
+          };
+        }),
         guide: link('/guide'),
       }),
     }),
     help({
       name: 'get_help_topic',
       description:
-        'The full text (markdown) of one user-guide topic from search_help: a section id like "tasks", a page like "page/projects", a role like "role/employee", or a block id like "tasks/2". Includes the PLAN link.',
+        'The full text (markdown) of one user-guide topic from search_help: a section id like "tasks", a page like "page/projects", a role like "role/employee", or a block id like "tasks/2". Labelled source "plan-guide" (the PLAN user guide) with its section and /guide link; includes the PLAN link.',
       input: z.object({
         id: z.string().min(1).max(80).describe('Topic id returned by search_help.'),
         lang,
@@ -111,7 +123,9 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
             ],
           };
         return {
+          source: GUIDE_SOURCE,
           id: t.id,
+          sectionId: t.sectionId,
           kind: t.kind,
           title: t.title[l],
           markdown: renderTopic(t.id, l),

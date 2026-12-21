@@ -1,4 +1,5 @@
 import type { ApprovalResourceHook } from '../approvals/index.js';
+import { auditChannel } from '../organizations/audit.js';
 
 export const LEAVE_RESOURCE = 'leave_request';
 
@@ -69,6 +70,7 @@ export function leaveRequestHook(): ApprovalResourceHook {
           organizationId: ctx.organizationId,
           actorUserId: actorUser?.userId ?? null,
           operation: `capacity.leave.${status}`,
+          ...auditChannel(),
           resourceType: 'leave_entry',
           resourceId: leave.id,
           summary: {

@@ -111,7 +111,19 @@ describe('PLAN explains itself over MCP', () => {
     const topic = await call(client, 'get_help_topic', { id: 'page/approvals', lang: 'ar' });
     expect(topic.markdown).toContain('الموافقات');
     expect(topic.url).toMatch(/\/approvals\/inbox$/);
+    // MCP-1: help results are labelled as the PLAN guide, with the section and a /guide link.
+    expect(en.source).toBe('plan-guide');
+    expect(en.results[0]).toMatchObject({ source: 'plan-guide' });
+    expect(en.results[0].guideUrl).toMatch(/\/guide#[a-z0-9-]+$/);
+    expect(topic).toMatchObject({ source: 'plan-guide' });
+    expect(topic.guideUrl).toContain(`/guide#${topic.sectionId}`);
+    // ...while `search` labels the organization's own data.
+    expect(client.getInstructions()).toContain('plan-guide');
     await client.close();
+    const owner = await connect(h.fx.orgA.users.owner);
+    const data = await call(owner, 'search', { q: 'zzz-no-such-thing', semantic: '0' });
+    expect(data.source).toBe('plan-data');
+    await owner.close();
   });
 
   it('explain_page names the project screen for /projects/<uuid>', async () => {

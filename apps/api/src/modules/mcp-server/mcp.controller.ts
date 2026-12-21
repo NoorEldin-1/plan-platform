@@ -271,7 +271,7 @@ export class McpController {
         uri: `${GUIDE_URI}${s.id}`,
         name: `guide-${s.id}`,
         title: s.title.en,
-        description: `${s.intro.en} (Arabic: add ?lang=ar)`,
+        description: `PLAN user guide (source "plan-guide", /guide#${s.id}). ${s.intro.en} (Arabic: add ?lang=ar)`,
         mimeType: 'text/markdown',
       })),
     }));
@@ -283,7 +283,18 @@ export class McpController {
       if (!section) throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${uri}`);
       const lang = m[2]?.toLowerCase() === 'ar' ? 'ar' : 'en';
       return {
-        contents: [{ uri, mimeType: 'text/markdown', text: renderSection(section, lang) }],
+        contents: [
+          {
+            uri,
+            mimeType: 'text/markdown',
+            text: renderSection(section, lang),
+            _meta: {
+              source: 'plan-guide',
+              sectionId: section.id,
+              guidePath: `/guide#${section.id}`,
+            },
+          },
+        ],
       };
     });
 
