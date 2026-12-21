@@ -5,7 +5,7 @@ export class PermanentDeliveryError extends Error {
 
 /** Delivery is already in progress elsewhere or a dependency is momentarily unavailable: retry with backoff. */
 export class TransientDeliveryError extends Error {
-  override readonly name = 'TransientDeliveryError';
+  override readonly name: string = 'TransientDeliveryError';
 }
 
 /** Attempts a {@link DependencyDownError} gets at least (with the default backoff: well over an hour of retries). */
