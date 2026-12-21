@@ -3,12 +3,14 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 2026-12-21
-
-### Fixed
-- MCP sign-in from Claude Code, Claude Desktop and MCP Inspector: the `plan-mcp` client now accepts their local loopback redirect (`http://127.0.0.1` / `http://localhost`, any port).
+## [1.2.16] - 2026-12-21
 
 ### Added
+- "Connections" page (your menu → Connections, `/me/connections`): the organization's MCP server address with Copy, step-by-step setup for claude.ai (Your own OAuth client, Client ID `plan-mcp`), Claude Code, Claude Desktop and other MCP clients. Visible only when the organization turns on "MCP server".
+- Personal tokens for MCP clients that cannot sign in with OAuth: create (read only or read and write; 30, 90 or 365 days; the token is shown once), list (scopes, prefix, created, last used, expiry) and revoke.
+- Guide: new "Connect Claude and other AI apps (MCP)" section (English and Arabic).
+- `docs/mcp.md`: MCP server reference (address, OAuth and token setup per client, scopes, confirmation of sensitive tools, rate limit, audit, revocation, troubleshooting).
+- MCP conformance tests for every tool (schema, permissions, confirmations, error shapes) and a daily live check of the production MCP endpoint with the official MCP Inspector.
 - Search understands Arabic word forms: «طلبات الإجازة» finds «طلب الإجازة» (alef / ya / ta marbuta forms, diacritics and tatweel are ignored, common prefixes like ال / و / بال and plural or possessive endings are stripped); English plurals match their singular. Applies to projects, tasks and knowledge pages, on PostgreSQL and Meilisearch.
 - Search by meaning: when AI is on for the organization and its AI search index has content, the search box, the MCP `search` tool and the Plan Assistant also find records by meaning, across Arabic and English (for example "leave requests" finds «صفحة طلب الإجازة»). Each result is checked with the same read rules as before, so nothing you cannot open is returned. One embedding call per search at most; with AI off, search works as before.
 
@@ -16,7 +18,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The `search` tool searches every kind of record (projects, tasks, people, knowledge pages) unless a type is asked for, and its description tells AI models to pass a type only when the user wants one kind.
 
 ### Fixed
+- MCP sign-in from Claude Code, Claude Desktop and MCP Inspector: the `plan-mcp` client now accepts their local loopback redirect (`http://127.0.0.1` / `http://localhost`, any port).
 - MCP and Plan Assistant tools: when a service PLAN depends on is unavailable (for example file or export storage), the tool now answers `UNAVAILABLE` with the reason instead of an internal error.
+- Deploys now re-render and reload the edge (nginx) configuration, so edge changes such as the MCP discovery route reach production.
 
 ## [1.2.15] - 2026-12-21
 
