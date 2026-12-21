@@ -59,7 +59,9 @@ export const isAtomicSource = (src) =>
  */
 export function planShards(tests, timings, total, isAtomicFile) {
   const known = Object.values(timings);
-  const median = known.length ? [...known].sort((a, b) => a - b)[Math.floor(known.length / 2)] : 1000;
+  const median = known.length
+    ? [...known].sort((a, b) => a - b)[Math.floor(known.length / 2)]
+    : 1000;
   const byFile = new Map();
   for (const t of tests) {
     const k = `[${t.project}]${SEP}${t.file}`;
@@ -134,7 +136,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     perProject[t.project] = (perProject[t.project] ?? 0) + 1;
     if (t.ran) timings[testKey(t)] = Math.max(100, Math.round(t.duration / 100) * 100);
   }
-  const sorted = Object.fromEntries(Object.keys(timings).sort().map((k) => [k, timings[k]]));
+  const sorted = Object.fromEntries(
+    Object.keys(timings)
+      .sort()
+      .map((k) => [k, timings[k]]),
+  );
   writeFileSync(output, `${JSON.stringify(sorted, null, 2)}\n`);
   console.log(`tests in the merged report: ${tests.length}`);
   for (const [p, n] of Object.entries(perProject).sort()) console.log(`  ${p}: ${n}`);

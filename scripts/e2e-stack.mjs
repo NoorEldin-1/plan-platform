@@ -35,12 +35,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import {
-  isAtomicSource,
-  planShards,
-  testsFromJsonReport,
-  verifyPartition,
-} from './e2e-shard.mjs';
+import { isAtomicSource, planShards, testsFromJsonReport, verifyPartition } from './e2e-shard.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
