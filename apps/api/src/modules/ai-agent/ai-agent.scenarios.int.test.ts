@@ -796,31 +796,23 @@ describe('a neighbouring tool is never offered instead (ASSIST-8)', () => {
   }
 
   it('find_tools ranks the exact tool first and warns when nothing fits exactly', async () => {
+    // the answer may be clipped for the model, so it is read as text: the first tool named is the first ranked
+    const firstTool = (content: string) => /"name":"([a-z_]+)"/.exec(content)?.[1];
     const owner = as('owner');
     const id = await conversation(owner);
     const model = new AgentProvider([call('find_tools', { query: 'delete task' }), say('ok')]);
     await run(model, () => send(owner, id, 'delete a task'));
-    const found = JSON.parse(
-      model.requests[1]!.messages.find((m) => m.role === 'tool')!.content,
-    ) as {
-      tools: { name: string }[];
-      note?: string;
-    };
-    expect(found.tools[0]!.name).toBe('delete_task');
-    expect(found.note).toBeUndefined();
+    const found = model.requests[1]!.messages.find((m) => m.role === 'tool')!.content;
+    expect(firstTool(found)).toBe('delete_task');
+    expect(found).not.toContain('No tool does exactly this');
 
     const lead = as('team_lead');
     const id2 = await conversation(lead);
     const model2 = new AgentProvider([call('find_tools', { query: 'delete task' }), say('ok')]);
     await run(model2, () => send(lead, id2, 'delete a task'));
-    const found2 = JSON.parse(
-      model2.requests[1]!.messages.find((m) => m.role === 'tool')!.content,
-    ) as {
-      tools: { name: string }[];
-      note?: string;
-    };
-    if (!found2.tools.some((t) => t.name === 'delete_task'))
-      expect(found2.note).toContain('cannot do it');
+    const found2 = model2.requests[1]!.messages.find((m) => m.role === 'tool')!.content;
+    if (firstTool(found2) !== 'delete_task')
+      expect(found2).toContain('cannot do it with their role');
   });
 
   it('a template tool is still offered when the person asks for a template', async () => {

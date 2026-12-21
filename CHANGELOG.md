@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Plan Assistant: your message is saved before the answer starts, so closing the panel or a cut connection no longer loses it; the answer appears in History.
 
 ### Changed
+- One name for the assistant everywhere: "PLAN Assistant" / «مساعد PLAN», with the button "Ask PLAN" / «اسأل PLAN».
 - Plan Assistant sends smaller tool descriptions to the AI model, which costs fewer tokens per step.
 - OpenAI text-embedding-3 models are asked for 768 dimensions (the platform's vector size), so they can be used for AI search indexing.
 

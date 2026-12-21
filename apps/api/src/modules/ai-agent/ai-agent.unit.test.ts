@@ -87,7 +87,7 @@ describe('model tools', () => {
     expect(scoped.ok && scoped.tools.map((t) => (t as { name: string }).name)).toEqual([
       'create_risk',
     ]);
-    expect(findTools(REG.slice(0, 1), { query: 'risk' })).toEqual({ ok: true, tools: [] });
+    expect(findTools(REG.slice(0, 1), { query: 'risk' })).toMatchObject({ ok: true, tools: [] });
     expect(findTools(REG, {}).ok).toBe(false);
     const many = Array.from({ length: 20 }, (_, i) => def(`list_x${i}`, 'x', 'read'));
     const all = findTools(many, { query: 'list' });

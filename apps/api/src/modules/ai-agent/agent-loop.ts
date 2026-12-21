@@ -165,7 +165,8 @@ export class AgentLoop {
         'find_tools',
         found.ok,
         found.ok
-          ? { tools: found.tools, ...(found.note ? { note: found.note } : {}) }
+          ? // the note first: a long answer is clipped at the end
+            { ...(found.note ? { note: found.note } : {}), tools: found.tools }
           : { error: found.message },
       );
       emit({ type: 'tool_result', name: 'find_tools', ok: found.ok });

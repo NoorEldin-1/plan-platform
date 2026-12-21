@@ -4568,7 +4568,7 @@
       "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
     },
     "ai_agent": {
-      "label": "Plan Assistant",
+      "label": "PLAN Assistant",
       "description": "The chat assistant that answers questions and prepares actions you confirm."
     }
   },
@@ -5974,7 +5974,7 @@
   },
   "assistant": {
     "open": "Ask PLAN",
-    "title": "Plan Assistant",
+    "title": "PLAN Assistant",
     "close": "Close the assistant",
     "newChat": "New chat",
     "history": "History",
