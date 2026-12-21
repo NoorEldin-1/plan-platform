@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.7] - 2026-12-21
+
+### Fixed
+- Template editor in Arabic: the Arabic text field now really comes first (the editor page did not load the procedure styles).
+
 ## [1.2.6] - 2026-12-21
 
 ### Fixed
