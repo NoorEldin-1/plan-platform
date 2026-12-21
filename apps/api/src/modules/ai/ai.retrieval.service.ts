@@ -31,6 +31,12 @@ const ROUNDS = [40, 200, 1000] as const;
 /** HNSW candidate list per scan step (see {@link nearest}). */
 const HNSW_EF_SEARCH = 200;
 export const MAX_HITS = 6;
+/**
+ * Cosine similarity a global-search semantic hit must reach. Nearest-neighbour search always returns something, so
+ * without a floor every search would be padded with unrelated records; related text with text-embedding-3-small
+ * scores well above it (also across Arabic / English), unrelated text below.
+ */
+export const SEMANTIC_MIN_SCORE = 0.3;
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -316,7 +322,45 @@ export class AiRetrievalService {
     } catch (error) {
       this.logger.warn(`retrieval index not refreshed: ${String(error)}`);
     }
-    const vec = vectorLiteral(q.vectors[0] ?? []);
+    return this.readableNearest(actor, vectorLiteral(q.vectors[0] ?? []), MAX_HITS, projectId);
+  }
+
+  /**
+   * Semantic candidates for global search (ASSIST-11): the same permission-scoped vector query and per-hit owning
+   * module re-check as {@link search}, but at most ONE embedding call (the query; the index queue is left to the
+   * background runner) and none at all when the organization has no vectors yet. Gateway errors (AI off, budget,
+   * outage) propagate: the caller falls back to keyword search.
+   */
+  async semantic(actor: Actor, question: string, max: number): Promise<RetrievalHit[]> {
+    const indexed = await this.tenant(
+      actor,
+      (tx) => tx.$queryRaw<{ one: number }[]>`
+        SELECT 1 AS one FROM "embeddings" WHERE "organization_id" = ${actor.organizationId}::uuid LIMIT 1`,
+    );
+    if (indexed.length === 0) return [];
+    const q = await this.gateway.embed({
+      orgId: actor.organizationId,
+      actorId: actor.userId,
+      purpose: 'assistant.retrieval',
+      input: [question],
+      correlationId: actor.correlationId ?? null,
+    });
+    return this.readableNearest(
+      actor,
+      vectorLiteral(q.vectors[0] ?? []),
+      max,
+      undefined,
+      SEMANTIC_MIN_SCORE,
+    );
+  }
+
+  private readableNearest(
+    actor: Actor,
+    vec: string,
+    max: number,
+    projectId?: string,
+    minScore = -Infinity,
+  ): Promise<RetrievalHit[]> {
     return this.tenant(actor, async (tx) => {
       const access = await this.access(tx, actor);
       if (projectId && !access.projects.includes(projectId)) return [];
@@ -326,6 +370,7 @@ export class AiRetrievalService {
         hits = [];
         const seen = new Set<string>();
         for (const r of rows) {
+          if (Number(r.score) < minScore) return hits; // rows are sorted by score: the rest score lower
           const key = `${r.source_type}:${r.source_id}`;
           if (seen.has(key)) continue;
           seen.add(key);
@@ -337,7 +382,7 @@ export class AiRetrievalService {
             snippet: r.content.slice(0, 1200),
             score: Number(r.score),
           });
-          if (hits.length >= MAX_HITS) return hits;
+          if (hits.length >= max) return hits;
         }
         if (rows.length < limit) break; // the whole readable index has been seen
       }

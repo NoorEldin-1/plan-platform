@@ -1,7 +1,23 @@
 import 'reflect-metadata';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  AiGateway,
+  EMBEDDING_DIMENSION,
+  mockEmbedding,
+  type AiProvider,
+  type ProviderChatResult,
+} from '@plan/ai-sdk';
+import { withSystem } from '@plan/database';
 import { expectUnauthorized, type ActingClient } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import { AiGatewayService, PrismaAiGatewayStore } from '../ai-gateway/index.js';
+import {
+  AiRetrievalService,
+  vectorLiteral,
+  type RetrievalHit,
+} from '../ai/ai.retrieval.service.js';
+import { FeatureFlagsService } from '../tenant-settings/index.js';
 import type { GlobalSearchDto } from './global-search.schemas.js';
 
 // Global search against the real module stack and PostgreSQL: every group applies the read rule of the module that
@@ -130,5 +146,188 @@ describe('GET /search', () => {
     expect((await owner.get('search?q=a&type=files')).status).toBe(422);
     expect((await owner.get('search?q=a&extra=1')).status).toBe(422);
     await expectUnauthorized(await h.api.anonymous().get('search?q=a'));
+  });
+});
+
+// ---- ASSIST-11: Arabic-aware keyword matching + semantic merge ------------------------------------
+
+/** One fixed direction: the test's "meaning" of a leave request, in both languages. */
+const LEAVE = Array.from({ length: EMBEDDING_DIMENSION }, (_, i) => (i === 0 ? 1 : 0));
+
+/** Embeds "leave request(s)" onto {@link LEAVE}; anything else gets the deterministic (unrelated) mock vector. */
+class LeaveProvider implements AiProvider {
+  readonly id = 'mock';
+  readonly kind = 'local' as const;
+  readonly chatModels = ['mock-chat'];
+  readonly embeddingModel = 'mock-embed';
+  readonly costPer1kTokensMicros = 0;
+  embedded = 0;
+  async chat(): Promise<ProviderChatResult> {
+    return {
+      content: null,
+      toolCalls: [],
+      usage: { promptTokens: 1, completionTokens: 1 },
+      finishReason: 'stop',
+    };
+  }
+  async embed(req: { input: string[] }) {
+    this.embedded += req.input.length;
+    return {
+      vectors: req.input.map((t) => (/leave request/i.test(t) ? LEAVE : mockEmbedding(t))),
+      usage: { promptTokens: req.input.length, completionTokens: 0 },
+    };
+  }
+}
+
+async function withProvider<T>(provider: AiProvider, fn: () => Promise<T>): Promise<T> {
+  const service = h.app.get(AiGatewayService) as unknown as { gateway: AiGateway };
+  const original = service.gateway;
+  service.gateway = new AiGateway({
+    providers: [provider],
+    store: new PrismaAiGatewayStore(h.db),
+    flags: h.app.get(FeatureFlagsService),
+    timeoutMs: 2_000,
+    breaker: { failureThreshold: 100, cooldownMs: 1 },
+  });
+  try {
+    return await fn();
+  } finally {
+    service.gateway = original;
+  }
+}
+
+describe('hybrid search (ASSIST-11)', () => {
+  const TITLE = 'صفحة طلب الإجازة للموظف';
+  let org: string;
+  let boss: ActingClient;
+  let staff: ActingClient; // employee on no project, cannot read the draft page
+  let page: { id: string };
+  let task: { id: string };
+  let hrProject: { id: string; code: string };
+  let hiddenProject: { id: string; code: string };
+  let hiddenTask: { id: string };
+
+  const putChunk = (c: {
+    type: 'task' | 'project' | 'knowledge_document';
+    id: string;
+    projectId?: string | null;
+    title: string;
+  }) =>
+    withSystem(
+      (tx) =>
+        tx.$executeRaw`INSERT INTO "embeddings" ("organization_id", "source_type", "source_id", "chunk_index",
+                          "project_id", "department_id", "title", "content", "content_hash", "embedding", "model")
+                       VALUES (${org}::uuid, ${c.type}, ${c.id}::uuid, 0, ${c.projectId ?? null}::uuid, NULL,
+                               ${c.title}, ${c.title}, ${createHash('sha256').update(randomUUID()).digest('hex')},
+                               ${vectorLiteral(LEAVE)}::vector, 'mock-embed')`,
+      { db: h.systemDb, context: { orgId: org } },
+    );
+
+  beforeAll(async () => {
+    const t = await h.freshOrg('GlobalSearchHybrid');
+    org = t.org.id;
+    boss = h.api.as(t.owner.user, org);
+    staff = h.api.as((await t.addMember('employee', { label: 'Hybrid staff' })).user, org);
+    const doc = await boss.post<{ id: string }>('knowledge/documents', {
+      title: TITLE,
+      kind: 'article',
+      body: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'نموذج وخطوات' }] }],
+      },
+    });
+    expect(doc.status, doc.text).toBe(201);
+    page = doc.body;
+    hrProject = await mkProject(boss, t.owner.membership.id, 'مشروع الموارد البشرية', []);
+    task = await mkTask(boss, hrProject.id, TITLE);
+    hiddenProject = await mkProject(boss, t.owner.membership.id, 'Board only', []);
+    hiddenTask = await mkTask(boss, hiddenProject.id, 'Board leave requests review');
+  });
+
+  it('finds the page and the task by «طلبات الإجازة» (plural, other alef form) on the keyword path alone', async () => {
+    const res = await search(boss, 'طلبات الإجازة');
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.groups.articles.map((a) => a.id)).toContain(page.id);
+    expect(res.body.groups.tasks.map((x) => x.id)).toContain(task.id);
+  });
+
+  it('finds them by "leave requests" through the semantic path, with one embedding call', async () => {
+    // No vectors yet: keyword only, and no embedding is paid for.
+    const before = new LeaveProvider();
+    const empty = await withProvider(before, () => search(boss, 'leave requests', 'articles'));
+    expect(empty.status, empty.text).toBe(200);
+    expect(empty.body.groups.articles.map((a) => a.id)).not.toContain(page.id);
+    expect(before.embedded).toBe(0);
+
+    await putChunk({ type: 'knowledge_document', id: page.id, title: TITLE });
+    await putChunk({ type: 'task', id: task.id, projectId: hrProject.id, title: TITLE });
+    await putChunk({
+      type: 'task',
+      id: hiddenTask.id,
+      projectId: hiddenProject.id,
+      title: 'Board',
+    });
+
+    const provider = new LeaveProvider();
+    const res = await withProvider(provider, () => search(boss, 'leave requests'));
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.groups.articles.map((a) => a.id)).toContain(page.id);
+    expect(res.body.groups.tasks.map((x) => x.id)).toContain(task.id);
+    expect(provider.embedded).toBe(1);
+
+    // The employee reads neither the draft page nor the board project: nothing of it comes back.
+    const theirs = await withProvider(new LeaveProvider(), () => search(staff, 'leave requests'));
+    expect(theirs.status, theirs.text).toBe(200);
+    const ids = JSON.stringify(theirs.body);
+    expect(ids).not.toContain(page.id);
+    expect(ids).not.toContain(hiddenTask.id);
+    expect(ids).not.toContain(task.id);
+  });
+
+  it('with AI off it is keyword only, without an error or an embedding call', async () => {
+    const off = await boss.patch('settings/feature-flags', { flags: { ai: false } });
+    expect(off.status, off.text).toBe(200);
+    try {
+      const provider = new LeaveProvider();
+      const res = await withProvider(provider, () => search(boss, 'leave requests'));
+      expect(res.status, res.text).toBe(200);
+      expect(res.body.groups.articles.map((a) => a.id)).not.toContain(page.id);
+      expect(provider.embedded).toBe(0);
+      const ar = await search(boss, 'طلبات الإجازة', 'articles');
+      expect(ar.body.groups.articles.map((a) => a.id)).toContain(page.id);
+    } finally {
+      await boss.patch('settings/feature-flags', { flags: { ai: true } });
+    }
+  });
+
+  it('drops a semantic hit the caller cannot open (re-checked with the keyword rules)', async () => {
+    const retrieval = h.app.get(AiRetrievalService);
+    const original = retrieval.semantic.bind(retrieval);
+    const hit = (sourceType: RetrievalHit['sourceType'], sourceId: string): RetrievalHit => ({
+      sourceType,
+      sourceId,
+      title: 'x',
+      snippet: 'x',
+      score: 0.99,
+    });
+    retrieval.semantic = async () => [
+      hit('task', hiddenTask.id),
+      hit('project', hiddenProject.id),
+      hit('knowledge_document', page.id),
+    ];
+    try {
+      const theirs = await search(staff, 'quarterly anything');
+      expect(theirs.status, theirs.text).toBe(200);
+      expect(theirs.body.groups.tasks).toEqual([]);
+      expect(theirs.body.groups.projects).toEqual([]);
+      expect(theirs.body.groups.articles).toEqual([]);
+      // The same candidates are returned to someone allowed to open them.
+      const mine = await search(boss, 'quarterly anything');
+      expect(mine.body.groups.tasks.map((x) => x.id)).toEqual([hiddenTask.id]);
+      expect(mine.body.groups.projects.map((p) => p.id)).toEqual([hiddenProject.id]);
+      expect(mine.body.groups.articles.map((a) => a.id)).toEqual([page.id]);
+    } finally {
+      retrieval.semantic = original;
+    }
   });
 });

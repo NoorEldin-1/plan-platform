@@ -60,7 +60,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['task.read', 'member.read', 'knowledge.read'],
     route: 'GET /search',
     description:
-      'Search projects, tasks, people and knowledge pages by text (q). Use it whenever the user names something and you need its uuid; never guess ids.',
+      'Search projects, tasks, people and knowledge pages by text (q), in Arabic or English: matching understands Arabic word forms (plurals, prefixes) and, when AI is on, meaning across languages. It searches everything by default; only pass type when the user asked for one kind. Use it whenever the user names something and you need its uuid; never guess ids.',
     input: routeInput({}, globalSearchQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], globalSearchQuery);

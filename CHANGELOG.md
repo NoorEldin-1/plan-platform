@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-21
+
+### Added
+- Search understands Arabic word forms: «طلبات الإجازة» finds «طلب الإجازة» (alef / ya / ta marbuta forms, diacritics and tatweel are ignored, common prefixes like ال / و / بال and plural or possessive endings are stripped); English plurals match their singular. Applies to projects, tasks and knowledge pages, on PostgreSQL and Meilisearch.
+- Search by meaning: when AI is on for the organization and its AI search index has content, the search box, the MCP `search` tool and the Plan Assistant also find records by meaning, across Arabic and English (for example "leave requests" finds «صفحة طلب الإجازة»). Each result is checked with the same read rules as before, so nothing you cannot open is returned. One embedding call per search at most; with AI off, search works as before.
+
+### Changed
+- The `search` tool searches every kind of record (projects, tasks, people, knowledge pages) unless a type is asked for, and its description tells AI models to pass a type only when the user wants one kind.
+
 ## [1.2.15] - 2026-12-21
 
 ### Fixed
