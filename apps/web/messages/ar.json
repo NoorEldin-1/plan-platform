@@ -77,7 +77,8 @@
     "signOutTitle": "تسجيل الخروج من PLAN؟",
     "signOutText": "سيتم تسجيل خروجك من هذا الجهاز. ستفقد التغييرات غير المحفوظة ويستمر أي مؤقت يعمل.",
     "notificationsUnread": "الإشعارات ({count} غير مقروءة)",
-    "guide": "دليل الاستخدام"
+    "guide": "دليل الاستخدام",
+    "connections": "الاتصالات"
   },
   "states": {
     "loading": "جارٍ التحميل",
@@ -6008,5 +6009,83 @@
     "dailyCap": "وصلت إلى الحد اليومي لرسائل المساعد. يُعاد ضبطه عند منتصف الليل بتوقيت UTC.",
     "expired": "انتهت صلاحية هذا الإجراء. اطلبه من المساعد مرة أخرى.",
     "decided": "تم البت في هذا الإجراء من قبل."
+  },
+  "mcpServer": {
+    "title": "الاتصالات",
+    "sub": "اربط Claude وتطبيقات الذكاء الاصطناعي التانية بـ PLAN عن طريق بروتوكول MCP. التطبيق بيشتغل باسمك وبصلاحياتك أنت.",
+    "copy": "نسخ",
+    "copied": "اتنسخ",
+    "copyFailed": "مقدرناش ننسخ. حدد النص وانسخه بنفسك.",
+    "url": {
+      "title": "عنوان MCP لمؤسستك",
+      "sub": "الصق العنوان ده في تطبيق الذكاء الاصطناعي. هو نفس العنوان لكل اللي في المؤسسة، وكل واحد بيسجل دخول بحسابه.",
+      "label": "عنوان خادم MCP"
+    },
+    "clients": {
+      "title": "اربط تطبيق",
+      "sub": "اختار التطبيق اللي بتستخدمه واتبع الخطوات.",
+      "claudeAi": "موقع claude.ai",
+      "claudeCode": "أداة Claude Code",
+      "claudeDesktop": "تطبيق Claude Desktop",
+      "other": "تطبيقات تانية",
+      "clientId": "معرّف العميل (Client ID)",
+      "command": "الأمر",
+      "claudeAiSteps": {
+        "s1": "في claude.ai افتح الإعدادات (Settings)، بعدين Connectors، بعدين “Add custom connector”.",
+        "s2": "اكتب اسم (مثلًا PLAN) والصق عنوان خادم MCP اللي فوق.",
+        "s3": "افتح “Advanced settings” واختار “Your own OAuth client” واكتب معرّف العميل اللي تحت. سيب الـ client secret فاضي.",
+        "s4": "اضغط Add وبعدين Connect، وسجل دخول بحساب PLAN بتاعك."
+      },
+      "cimdNote": "خيار “Claude's OAuth client (CIMD)” مش مدعوم لسه: اختار “Your own OAuth client”.",
+      "claudeCodeSteps": {
+        "s1": "شغّل الأمر ده في الترمينال.",
+        "s2": "افتح Claude Code واكتب /mcp واختار plan وسجل دخول بحساب PLAN في المتصفح."
+      },
+      "desktopSteps": {
+        "s1": "Claude Desktop بيستخدم نفس الـ Connectors بتاعة claude.ai: افتح الإعدادات، بعدين Connectors، وضيف الـ connector بنفس الطريقة.",
+        "s2": "لو ضفت الـ connector في claude.ai هتلاقيه في Claude Desktop طالما نفس حساب Claude."
+      },
+      "otherSteps": {
+        "s1": "اعمل توكن شخصي من تحت (قراءة بس، أو قراءة وكتابة).",
+        "s2": "حط عنوان خادم MCP اللي فوق في التطبيق، وابعت التوكن في هيدر Authorization:"
+      }
+    },
+    "tokens": {
+      "title": "التوكنات الشخصية",
+      "sub": "للتطبيقات اللي ماتقدرش تسجل دخول بـ OAuth. التوكن بيشتغل في المؤسسة دي بس، وعمره ما يسمح بأكتر من اللي إنت تقدر تعمله.",
+      "emptyTitle": "مفيش توكنات شخصية",
+      "emptyText": "التطبيقات اللي بتسجل دخول بـ OAuth (claude.ai و Claude Code و Claude Desktop) مش محتاجة توكن.",
+      "statusActive": "شغال",
+      "statusExpired": "منتهي",
+      "statusRevoked": "ملغي",
+      "readOnly": "قراءة بس",
+      "readWrite": "قراءة وكتابة",
+      "created": "اتعمل",
+      "lastUsed": "آخر استخدام",
+      "never": "عمره ما اتستخدم",
+      "expires": "بينتهي",
+      "revokedOn": "اتلغى",
+      "revoke": "إلغاء التوكن",
+      "revokeNamed": "إلغاء التوكن {name}",
+      "revokeTitle": "تلغي “{name}”؟",
+      "revokeText": "التطبيقات اللي بتستخدم التوكن ده هتقف فورًا. ومينفعش ترجع في الخطوة دي.",
+      "revoked": "التوكن اتلغى",
+      "revokeFailed": "مقدرناش نلغي التوكن. جرب تاني.",
+      "new": "توكن جديد",
+      "name": "الاسم",
+      "nameHint": "هتستخدمه فين، مثلًا “Cursor على اللابتوب”.",
+      "nameRequired": "اكتب اسم.",
+      "access": "الصلاحية",
+      "expiry": "ينتهي بعد",
+      "days": "{n} يوم",
+      "create": "اعمل التوكن",
+      "createFailed": "مقدرناش نعمل التوكن. جرب تاني.",
+      "secretTitle": "انسخ التوكن دلوقتي",
+      "secretText": "دي المرة الوحيدة اللي التوكن هيظهر فيها. احفظه في مكان آمن؛ PLAN بيحتفظ ببصمة منه بس.",
+      "secretLabel": "التوكن الشخصي",
+      "secretDone": "نسخته",
+      "secretClose": "إغلاق",
+      "secretWarning": "انسخ التوكن الأول: لما الشباك ده يتقفل مش هيظهر تاني."
+    }
   }
 }

@@ -20,6 +20,7 @@
     "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
+    "ajv": "8.20.0",
     "jose": "^6.1.0",
     "pg": "^8.23.1",
     "socket.io-client": "^4.8.4",

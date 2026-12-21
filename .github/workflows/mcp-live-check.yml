@@ -1,0 +1,115 @@
+name: MCP live check
+
+# Task M5: the official MCP Inspector CLI against the PRODUCTION MCP endpoint of the "Mobile Sandbox" organization, with
+# a dedicated personal access token (secret MCP_LIVE_PAT) of a test account. Lists tools/resources/prompts, then a fixed
+# read + write script; writes go to that sandbox organization only and are cleaned up (the task goes to the bin through
+# the confirmation two-step). Never runs on pull requests. There is no deploy workflow to follow: manual + daily.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+
+concurrency:
+  group: mcp-live-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MCP_URL: https://plane.autoaimagix.com/api/v1/mcp/1c3f4bd2-fe97-4768-9c8c-89c178c481c5
+  INSPECTOR: '@modelcontextprotocol/inspector@1.0.9'
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inspector CLI script
+        env:
+          MCP_LIVE_PAT: ${{ secrets.MCP_LIVE_PAT }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MCP_LIVE_PAT:-}" ]; then echo "::error::secret MCP_LIVE_PAT is not set"; exit 1; fi
+          echo "::add-mask::${MCP_LIVE_PAT}"
+
+          # One Inspector CLI call; the JSON answer goes to out.json. Fails on a CLI error.
+          mcp() {
+            npx -y "$INSPECTOR" --cli "$MCP_URL" --transport http \
+              --header "Authorization: Bearer ${MCP_LIVE_PAT}" "$@" > out.json
+          }
+          # A tools/call whose result must not be an error; prints the tool's JSON text to text.json.
+          call() {
+            local name="$1"; shift
+            local args=()
+            for a in "$@"; do args+=(--tool-arg "$a"); done
+            mcp --method tools/call --tool-name "$name" "${args[@]}"
+            if [ "$(jq -r '.isError // false' out.json)" = "true" ]; then
+              echo "::error::$name failed: $(jq -r '.content[0].text' out.json | head -c 500)"
+              exit 1
+            fi
+            jq -r '.content[0].text' out.json > text.json
+            echo "ok: $name"
+          }
+
+          mcp --method tools/list
+          count=$(jq '.tools | length' out.json)
+          echo "tools: $count"
+          [ "$count" -gt 300 ] || { echo "::error::expected more than 300 tools, got $count"; exit 1; }
+          for t in whoami search create_task get_task delete_task search_help my_permissions; do
+            jq -e --arg t "$t" '.tools | map(.name) | index($t) != null' out.json >/dev/null \
+              || { echo "::error::tool $t is missing"; exit 1; }
+          done
+
+          mcp --method resources/list
+          r=$(jq '.resources | length' out.json); echo "resources: $r"
+          [ "$r" -gt 0 ] || { echo "::error::no resources"; exit 1; }
+          mcp --method prompts/list
+          p=$(jq '.prompts | length' out.json); echo "prompts: $p"
+          [ "$p" -gt 0 ] || { echo "::error::no prompts"; exit 1; }
+
+          call whoami
+          org=$(jq -r '.organization.id' text.json)
+          [ "$org" = "${MCP_URL##*/}" ] || { echo "::error::whoami is in organization $org"; exit 1; }
+
+          call search q=sandbox
+          call list_projects limit=1
+          project=$(jq -r '(.items // .data.items // [])[0].id // empty' text.json)
+          [ -n "$project" ] || { echo "::error::the sandbox organization has no project to write into"; exit 1; }
+
+          title="mcp-live-check ${RUN_ID}"
+          call create_task "projectId=$project" "title=$title"
+          task=$(jq -r '.id' text.json)
+          [ -n "$task" ] && [ "$task" != "null" ] || { echo "::error::create_task returned no id"; exit 1; }
+
+          # From here on, always try to clean up the task.
+          cleanup() {
+            set +e
+            call get_task "id=$task" >/dev/null 2>&1 || return
+            local v; v=$(jq -r '.version' text.json)
+            call delete_task "id=$task" "expectedVersion=$v" >/dev/null 2>&1 || return
+            local c; c=$(jq -r '.confirmation // empty' text.json)
+            [ -n "$c" ] && call delete_task "id=$task" "expectedVersion=$v" "confirmation=$c" >/dev/null 2>&1
+          }
+          trap cleanup EXIT
+
+          call get_task "id=$task"
+          [ "$(jq -r '.title' text.json)" = "$title" ] || { echo "::error::read-back title differs"; exit 1; }
+          version=$(jq -r '.version' text.json)
+
+          call delete_task "id=$task" "expectedVersion=$version"
+          [ "$(jq -r '.status' text.json)" = "confirmation_required" ] \
+            || { echo "::error::delete_task did not ask for a confirmation"; exit 1; }
+          confirmation=$(jq -r '.confirmation' text.json)
+          call delete_task "id=$task" "expectedVersion=$version" "confirmation=$confirmation"
+          [ "$(jq -r '.deleted' text.json)" = "true" ] || { echo "::error::delete_task did not delete"; exit 1; }
+          trap - EXIT
+
+          mcp --method tools/call --tool-name get_task --tool-arg "id=$task"
+          jq -r '.content[0].text' out.json | grep -q '^NOT_FOUND' \
+            || { echo "::error::the deleted task is still readable"; exit 1; }
+          echo "MCP live check passed"

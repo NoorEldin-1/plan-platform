@@ -38,6 +38,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "^1.65.2",
     "@types/node": "catalog:",
     "eslint": "^10.16.0",
