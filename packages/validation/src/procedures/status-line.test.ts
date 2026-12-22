@@ -21,7 +21,7 @@ describe('buildStatusLine', () => {
       'مشروع HRSD مكتمل بنسبة 75%. المرحلة الحالية: S7 البناء، مسار backend. التالي: S8 فحص الجودة بحلول 2027-02-01. الإغلاق المتوقع: 2027-03-01. العوائق: لا يوجد.',
     );
   });
-  it('says "not set" for missing dates and lists blockers', () => {
+  it('leaves out a missing next date, says "not set" for a missing close date and lists blockers', () => {
     const s = {
       ...input,
       next: { ...input.next, due: null },
@@ -29,9 +29,9 @@ describe('buildStatusLine', () => {
       blockers: ['G2 rejected'],
     };
     expect(buildStatusLine('en', s)).toBe(
-      'HRSD is 75% complete. Current stage: S7 Build, backend track. Next: S8 Quality check by not set. Expected close: not set. Blockers: G2 rejected.',
+      'HRSD is 75% complete. Current stage: S7 Build, backend track. Next: S8 Quality check. Expected close: not set. Blockers: G2 rejected.',
     );
-    expect(buildStatusLine('ar', s)).toContain('بحلول غير محدد');
+    expect(buildStatusLine('ar', s)).toContain('التالي: S8 فحص الجودة.');
     expect(buildStatusLine('ar', s)).toContain('الإغلاق المتوقع: غير محدد.');
   });
 });

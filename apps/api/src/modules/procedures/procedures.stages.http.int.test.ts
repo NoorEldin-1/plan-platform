@@ -405,11 +405,11 @@ describe('stage engine', () => {
     const w = stage(s, 'S1').weight;
     expect(s.progress.statusLine.en).toBe(
       `Partner portal is ${w}% complete. Current stage: S2 ${stage(s, 'S2').name}. ` +
-        `Next: G1 ${stage(s, 'G1').name} by not set. Expected close: 2027-04-30. Blockers: none.`,
+        `Next: G1 ${stage(s, 'G1').name}. Expected close: 2027-04-30. Blockers: none.`,
     );
     expect(s.progress.statusLine.ar).toBe(
       `مشروع Partner portal مكتمل بنسبة ${w}%. المرحلة الحالية: S2 ${stage(s, 'S2').nameAr}. ` +
-        `التالي: G1 ${stage(s, 'G1').nameAr} بحلول غير محدد. الإغلاق المتوقع: 2027-04-30. العوائق: لا يوجد.`,
+        `التالي: G1 ${stage(s, 'G1').nameAr}. الإغلاق المتوقع: 2027-04-30. العوائق: لا يوجد.`,
     );
   });
 

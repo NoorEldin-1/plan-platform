@@ -58,6 +58,11 @@ export function proposalItems(p: AiProposal): ItemView[] {
   ];
 }
 
+const ACTION_LABEL = {
+  'tasks.create': 'tasks',
+  'risks.create': 'risks',
+  'content.create_draft': 'content',
+} as const;
 const TONE: Record<ProposalStatus, BadgeTone> = {
   pending: 'amber',
   applying: 'amber',
@@ -179,7 +184,9 @@ export function ProposalCard({
         </span>
         <div className="ai-prop-title">
           <div className="eyebrow">{eyebrow}</div>
-          <div className="mono ai-prop-act">{proposal.action}</div>
+          <div className="ai-prop-act">
+            {t(`proposal.actions.${ACTION_LABEL[proposal.action]}`)}
+          </div>
         </div>
         <Badge tone={TONE[proposal.status]} dot={pending || proposal.status === 'applied'}>
           {t(`status.${proposal.status}`)}

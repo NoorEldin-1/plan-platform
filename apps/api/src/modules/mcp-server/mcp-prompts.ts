@@ -14,7 +14,8 @@ Concepts:
 - Change requests: proposed scope/budget/date changes on a project, submitted for approval.
 - Time: timers and manual entries; weekly timesheets are submitted and reviewed. Daily reports: what each person did today.
 - Studio: the images, designs and files of each project, kept for its marketing (list_files with resourceType project_studio).
-- Automation: describe_automation_workflow builds a draft from plain words; the user turns it on.
+- Automation: describe_automation_workflow builds a draft from plain words; the user turns it on. A notification can go to named people, to the people assigned to the task (assigneesOfTaskId) or to the project owner (ownerOfProjectId). No event exists for a task becoming late.
+- Late tasks and who has them: run_report with type overdue_tasks. Risks: list_risks. Say there are none only when that tool returned none.
 - analyze_project: status, top risks, reasons for delay and next steps of one project.
 - Knowledge pages and goals (objectives with key results).
 
@@ -62,8 +63,9 @@ export const PROMPTS: readonly PlanPrompt[] = [
         '1. whoami: get my membership id (the project owner unless I name someone else; find others with search).',
         '2. list_project_templates: pick the template I named (or show me the choices).',
         '3. recommend_procedure_templates: suggest a procedure template for this kind of project.',
-        '4. Ask me for a unique short code and dates, then create_project (title, code, ownerMembershipId, startDate and targetDate as YYYY-MM-DD, templateId).',
-        '5. get_project_procedure on the new project id: show the stages S1..S12 and gates, and offer start_procedure_stage for S1.',
+        '4. Ask me for a unique short code and dates, and the client name, then create_project (title, code, ownerMembershipId, startDate and targetDate as YYYY-MM-DD, clientReference for the client, templateId, and an objective that says what is being built).',
+        '5. If I agree, prepare_project_plan adds tasks for every stage with risks, sprints and milestones, and suggest_procedure_stages shows extra stages this project needs (add_procedure_stages only for the ones I choose).',
+        '6. get_project_procedure on the new project id: show the stages (S1..S12, C1, M1) and gates, and offer start_procedure_stage for S1.',
         'Give me the project url at the end.',
       ].join('\n'),
   },
@@ -133,6 +135,35 @@ export const PROMPTS: readonly PlanPrompt[] = [
         `Write a weekly status report ${a.project ? `for project "${a.project}"` : 'for my projects'}. Read only: change nothing.`,
         '1. list_my_projects (or search for the project), then for each: get_project, get_project_procedure_progress, list_tasks (done, in progress, overdue), list_blockers, list_risks, list_project_activity for the last 7 days.',
         '2. Report per project: done this week, in progress, blocked/overdue (with owner), risks, next steps. Link every project and task with its url.',
+      ].join('\n'),
+  },
+  {
+    name: 'full_project_report',
+    title: 'Full project report',
+    description: 'Everything about one project in one report, with an analysis on top.',
+    arguments: [{ name: 'project', description: 'Project name or code', required: true }],
+    text: (a) =>
+      [
+        `Write the full report of project "${a.project ?? ''}". Read only: change nothing.`,
+        '1. search for the project, then get_project and analyze_project (status, top risks, reasons for delay, next steps).',
+        '2. get_project_procedure_progress (stages), list_tasks (every page), list_risks, list_sprints, get_project_timeline, get_project_budget, list_change_requests, list_project_members and list_files. Skip what I may not read and say so.',
+        '3. Report: summary and status, stages, tasks (done, open, late with their people), milestones, sprints, risks, budget, team, files, next steps. Use only what the tools returned.',
+        'End with the project url and add /report to it: that page has the same report as Excel and PDF.',
+      ].join('\n'),
+  },
+  {
+    name: 'build_automation',
+    title: 'Build an automation from words',
+    description: 'Turn a sentence into an automation, review it with me, then turn it on.',
+    arguments: [
+      { name: 'description', description: 'When it starts and what it should do', required: true },
+    ],
+    text: (a) =>
+      [
+        `Build this Plane automation: "${a.description ?? ''}".`,
+        '1. describe_automation_workflow with my words unchanged, and locale ar or en to match them.',
+        '2. Show me the steps it returns, its open questions and any problems. If something is wrong, change it with update_automation_workflow.',
+        '3. Only after I agree: publish_automation_workflow, then enable_automation_workflow. Nothing runs before that.',
       ].join('\n'),
   },
 ];

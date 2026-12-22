@@ -4,6 +4,7 @@ import {
   describeSystemPrompt,
   describeWorkflowBody,
   resolveAliases,
+  unnamedRefs,
   utcOffset,
 } from './describe-workflow.js';
 
@@ -58,8 +59,21 @@ describe('describe a workflow', () => {
     expect(describeWorkflowBody.parse({ description: text }).timezone).toBe('UTC');
   });
   it('asks for the texts in the language of the person', () => {
-    const p = describeSystemPrompt([], { locale: 'ar', timezone: 'Africa/Cairo' }, new Date(0));
-    expect(p).toContain('in Arabic');
-    expect(p).toContain('task.completed');
+    const prompt = (locale: 'en' | 'ar', description: string) =>
+      describeSystemPrompt([], { locale, description, timezone: 'Africa/Cairo' }, new Date(0));
+    expect(prompt('ar', 'x')).toContain('in Arabic');
+    expect(prompt('en', 'لما تاسك تخلص ابعتلي')).toContain('in Arabic');
+    expect(prompt('en', 'When a task is done')).toContain('in English');
+    expect(prompt('en', 'x')).toContain('task.completed');
+  });
+  it('doubts a project or person the description does not name', () => {
+    const { listing } = buildAliases(refs);
+    const definition = {
+      conditions: [{ path: 'payload.projectId', op: 'eq', value: 'P1' }],
+      actions: [{ key: 'notification.send', input: { recipientMembershipIds: ['M1', 'ME'] } }],
+    };
+    const doubts = (text: string) => unnamedRefs(definition, listing, text).map((d) => d.path);
+    expect(doubts('When a task is done in any project, tell me')).toEqual(['P1', 'M1']);
+    expect(doubts('When a task of the clinic is done, tell Sara')).toEqual([]);
   });
 });

@@ -110,4 +110,20 @@ describe('renewSession (proxy)', () => {
     expect(results).toEqual(['refreshed', 'refreshed', 'refreshed']);
     expect(calls).toBe(1);
   });
+
+  it('a request that still carries the old refresh token shortly after gets the same new tokens', async () => {
+    const base = await jarWith(now() + 5);
+    const copy = (): RecordingJar => new RecordingJar((n) => base.get(n));
+    let calls = 0;
+    // Like the IdP: a refresh token works once, a second use ends the session.
+    const refresh = vi.fn(async () => {
+      if (++calls > 1) throw new OidcClientError('invalid_grant', 'reuse exceeded');
+      return tokens(now() + 300);
+    });
+    expect(await renewSession(copy(), store, { refresh })).toBe('refreshed');
+    const late = copy();
+    expect(await renewSession(late, store, { refresh })).toBe('refreshed');
+    expect((await store.readSession(late))!.atExp).toBeGreaterThan(now() + 250);
+    expect(calls).toBe(1);
+  });
 });

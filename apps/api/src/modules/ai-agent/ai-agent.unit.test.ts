@@ -73,6 +73,7 @@ describe('model tools', () => {
       CALL_TOOL,
       'whoami',
       'get_task',
+      'list_risks',
       'create_task',
     ]);
     expect(tools.find((t) => t.name === 'create_task')!.description).toContain('confirm');

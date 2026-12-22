@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { reportTypeIds, type ReportResult } from '@plan/reports';
 import { can, orgResource } from '@plan/permissions';
-import { taskListQuery } from '@plan/validation';
+import { projectListQuery, taskListQuery } from '@plan/validation';
 import type { z } from 'zod';
 import { DB } from '../../database/database.module.js';
 import { AiGatewayService } from '../ai-gateway/index.js';
@@ -15,7 +15,7 @@ import { ProjectsService, projectResource } from '../projects/index.js';
 import { ReportsService } from '../reports/index.js';
 import { TasksService } from '../tasks/index.js';
 import type { ResourceVersion } from './ai.hash.js';
-import { buildMessages, type ContextItem } from './ai.prompt.js';
+import { buildMessages, namedProject, type ContextItem } from './ai.prompt.js';
 import { AiProposalsService, type ProposalDto } from './ai.proposals.service.js';
 import { AiRetrievalService, type RetrievalHit } from './ai.retrieval.service.js';
 import {
@@ -402,7 +402,14 @@ export class AiAssistantService {
   async knowledgeQuery(actor: Actor, body: KnowledgeBody): Promise<AssistResponseDto> {
     if (!holdsAnywhere(actor.principal, 'ai.use')) throw forbidden();
     if (body.projectId) await this.projectFor(actor, body.projectId, [], false);
-    const hits = await this.retrieval.search(actor, body.question, body.projectId);
+    // A question that names a project is answered from that project, not from similar text of the others.
+    const projectId =
+      body.projectId ??
+      namedProject(
+        body.question,
+        (await this.projects.list(actor, projectListQuery.parse({ limit: 100 }))).items,
+      )?.id;
+    const hits = await this.retrieval.search(actor, body.question, projectId);
     const r = await this.ask(
       actor,
       'knowledge',

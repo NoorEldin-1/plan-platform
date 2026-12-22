@@ -84,7 +84,7 @@ Reports (`/reports`) cover progress, overdue tasks, team performance, risks, tim
 Clients see only what has been shared with them explicitly, and approve work from there.
 
 ## Automation
-If your organization turned it on and your role allows it, `/automation` shows rules and their runs. Press "New workflow" and describe what should happen: AI builds the rule, you read its steps and turn it on. Open a rule to edit it: pick a trigger (an event, a schedule, a date or an inbound webhook), add conditions and actions, then publish. Each run is listed under the rule with its steps; a failed run can be replayed.
+If your organization turned it on and your role allows it, `/automation` shows rules and their runs. Press "New workflow" and describe what should happen: AI builds the rule, you read its steps and turn it on. A notification can go to named people, the people assigned to the task, or the project owner. Open a rule to edit it: pick a trigger (an event, a schedule, a date or an inbound webhook), add conditions and actions, then publish. Each run is listed under the rule with its steps; a failed run can be replayed.
 
 ## AI assistant
 ## AI assistant

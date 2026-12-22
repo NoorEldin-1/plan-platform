@@ -2427,7 +2427,7 @@
     "mgr": {
       "kpi": {
         "projects": "Total projects",
-        "open": "Active tasks",
+        "open": "My open tasks",
         "overdue": "Overdue tasks",
         "approvals": "Waiting for you"
       },
@@ -5034,6 +5034,8 @@
       "to": "To",
       "reason": "Reason",
       "recipientMembershipIds": "Recipient member IDs",
+      "assigneesOfTaskId": "People assigned to this task (task id)",
+      "ownerOfProjectId": "Owner of this project (project id)",
       "body": "Message",
       "link": "Link (app path)",
       "templateKey": "Approval template",
@@ -5442,6 +5444,11 @@
       "expired": "Expired"
     },
     "proposal": {
+      "actions": {
+        "tasks": "Create tasks",
+        "risks": "Add risks",
+        "content": "Create a content draft"
+      },
       "region": "Proposed action",
       "proposed": "Proposed action",
       "appliedByHuman": "Applied by a human",

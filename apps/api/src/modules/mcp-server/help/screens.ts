@@ -185,13 +185,44 @@ export const SCREENS: readonly Screen[] = [
     'projects',
   ),
   s(
+    '/projects/:id/report',
+    { en: 'Full project report', ar: 'تقرير المشروع الكامل' },
+    {
+      en: 'Every detail of the project on one page: stages, tasks, milestones, sprints, risks, budget, team and files. Download it as Excel or save it as PDF.',
+      ar: 'كل تفاصيل المشروع في صفحة واحدة: المراحل والتاسكات والمعالم والسبرنتات والمخاطر والميزانية والفريق والملفات. نزّله Excel أو احفظه PDF.',
+    },
+    ['analyze_project', 'get_project', 'list_tasks', 'list_risks', 'get_project_budget'],
+    'projects',
+  ),
+  s(
+    '/automation/new',
+    { en: 'New automation', ar: 'أتمتة جديدة' },
+    {
+      en: 'Write what should happen in your own words and AI builds a draft, or build it step by step. Nothing runs until you turn it on.',
+      ar: 'اكتب اللي عايزه يحصل بكلامك والذكاء الاصطناعي يبني مسودة، أو ابنيها خطوة بخطوة. مفيش حاجة بتشتغل قبل ما تشغّلها.',
+    },
+    [
+      'describe_automation_workflow',
+      'list_automation_actions',
+      'create_automation_workflow',
+      'publish_automation_workflow',
+      'enable_automation_workflow',
+    ],
+    'page/automation',
+  ),
+  s(
     '/projects/new',
     { en: 'New project', ar: 'مشروع جديد' },
     {
-      en: 'Create a project, optionally from a template; a procedure template can be recommended.',
-      ar: 'اعمل مشروع جديد، ممكن من قالب؛ وممكن يتقترح عليك قالب إجراء.',
+      en: 'Create a project with its client name and files, optionally from a template; AI can recommend a delivery procedure, and a starting plan can be added.',
+      ar: 'اعمل مشروع جديد باسم العميل وملفاته، ممكن من قالب؛ والذكاء الاصطناعي ممكن يرشّح إجراء التسليم، وتقدر تضيف خطة بداية جاهزة.',
     },
-    ['create_project', 'list_project_templates', 'recommend_procedure_templates'],
+    [
+      'create_project',
+      'list_project_templates',
+      'recommend_procedure_templates',
+      'prepare_project_plan',
+    ],
     'projects',
   ),
   s(
