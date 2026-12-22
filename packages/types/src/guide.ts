@@ -1250,8 +1250,8 @@ export const SECTIONS: Section[] = [
             ar: 'الجدول الزمني: مخطط جانت للتاسكات والمعالم والاعتماديات بينها.',
           },
           {
-            en: 'Sprints: plan work in sprints, from the backlog.',
-            ar: 'السبرنتات: تخطيط الشغل على سبرنتات من المتأخرات.',
+            en: 'Sprints: short periods of work, usually two weeks. Put tasks in a sprint from the Backlog view, start it, then close it and choose where unfinished tasks go. A starting plan puts its tasks in the sprint of their due date.',
+            ar: 'السبرنتات: فترات شغل قصيرة، غالبًا أسبوعين. حط التاسكات في السبرنت من قائمة الانتظار، وابدأه، وفي الآخر اقفله واختار اللي مخلصش يروح فين. وخطة البداية بتحط كل تاسك في السبرنت اللي ميعاده جواه.',
           },
           {
             en: 'Risks: the project’s risks and how they are handled.',

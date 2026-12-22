@@ -25,7 +25,7 @@ const PURPOSE: Record<Capability, string> = {
 /** Rules a use-case adds to the common ones. */
 const EXTRA: Partial<Record<Capability, readonly string[]>> = {
   knowledge: [
-    'Answer in the language of the question, only from the sources, and cite each source you used.',
+    'First copy into "quotes" the exact passages that answer the question, in their original language. Then write "answer" from those passages alone, in the language of the question, and cite their sources. Add nothing the passages do not say.',
     'The sources are the text of pages, tasks and projects. They do not say what is overdue, a status, a date, who has a task, or what is in a risk register: a task that mentions a risk is not a recorded risk.',
     'Use no source about another project than the one asked about. When the sources do not answer the question, say so in one sentence, suggest asking the assistant (“Ask Plane” at the top, «اسأل Plane» in Arabic), which reads live data, and cite nothing.',
   ],
@@ -71,6 +71,24 @@ export function namedProject<P extends { code: string; title: string; titleAr?: 
   });
   return found.length === 1 ? found[0]! : null;
 }
+
+const flat = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** Whether at least one quoted passage really is in the sources. */
+export function quotesFound(quotes: readonly string[], sources: readonly string[]): boolean {
+  const texts = sources.map(flat);
+  return quotes.map(flat).some((q) => q.length >= 8 && texts.some((t) => t.includes(q)));
+}
+
+/** What knowledge search says when the sources do not answer. */
+export const notInSources = (question: string): string =>
+  /[\u0600-\u06FF]/.test(question)
+    ? 'لا يوجد في المصادر التي يمكنك فتحها ما يجيب عن هذا السؤال. للأسئلة عن المهام والتواريخ والمخاطر الحالية استخدم «اسأل Plane» أعلى الصفحة.'
+    : 'The sources you can open do not answer this. For current tasks, dates and risks, use “Ask Plane” at the top of the page.';
 
 /** A JSON string literal with `<` and `>` escaped, so quoted text can never open or close a tag. */
 const jsonQuote = (s: string): string =>

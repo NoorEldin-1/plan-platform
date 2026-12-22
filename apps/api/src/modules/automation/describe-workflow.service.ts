@@ -17,6 +17,8 @@ import {
   DESCRIBE_LIMITS,
   describeSystemPrompt,
   draftAnswer,
+  fixRecipients,
+  lateNote,
   resolveAliases,
   unnamedRefs,
   type DescribeWorkflowBody,
@@ -130,17 +132,20 @@ export class DescribeWorkflowService {
       description: body.description.slice(0, AUTOMATION_LIMITS.description),
       definition: check.definition,
     });
+    const late = lateNote(body.description, check.definition, body.locale);
     return {
       workflow,
-      steps: answer.steps,
-      questions: answer.questions,
+      steps: late?.steps ?? answer.steps,
+      questions: late ? [late.question] : answer.questions,
       valid: check.issues.length === 0,
       issues: check.issues,
     };
   }
 
   private check(answer: DraftAnswer, ids: Map<string, string>) {
-    const definition = resolveAliases(answer.definition, ids) as Record<string, unknown>;
+    const definition = fixRecipients(
+      resolveAliases(answer.definition, ids) as Record<string, unknown>,
+    );
     const r = validateDefinition(definition, this.registry);
     return { definition, issues: r.ok ? [] : r.issues };
   }

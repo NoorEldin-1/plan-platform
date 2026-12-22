@@ -15,7 +15,13 @@ import { ProjectsService, projectResource } from '../projects/index.js';
 import { ReportsService } from '../reports/index.js';
 import { TasksService } from '../tasks/index.js';
 import type { ResourceVersion } from './ai.hash.js';
-import { buildMessages, namedProject, type ContextItem } from './ai.prompt.js';
+import {
+  buildMessages,
+  namedProject,
+  notInSources,
+  quotesFound,
+  type ContextItem,
+} from './ai.prompt.js';
 import { AiProposalsService, type ProposalDto } from './ai.proposals.service.js';
 import { AiRetrievalService, type RetrievalHit } from './ai.retrieval.service.js';
 import {
@@ -95,7 +101,12 @@ export class AiAssistantService {
     request: string,
     context: ContextItem[],
     schema: z.ZodType<T>,
-    opts: { permittedAction: 'read_only' | 'propose'; reportTypes?: string[] },
+    opts: {
+      permittedAction: 'read_only' | 'propose';
+      reportTypes?: string[];
+      /** Used when the model answers without calling any tool. */
+      fallback?: T;
+    },
   ): Promise<{
     args: T;
     rejected: string[];
@@ -122,9 +133,10 @@ export class AiAssistantService {
         summary: { capability, tools: out.rejected },
       });
     }
-    if (!out.ok) throw outputInvalid(out.reason);
+    const args = out.ok ? out.args : res.toolCalls.length === 0 ? opts.fallback : undefined;
+    if (args === undefined) throw outputInvalid(out.ok ? 'invalid_arguments' : out.reason);
     return {
-      args: out.args,
+      args,
       rejected: out.rejected,
       usageId: res.usageId,
       provider: res.provider,
@@ -416,8 +428,23 @@ export class AiAssistantService {
       body.question,
       hits.map((h, i) => ({ label: `source ${i + 1}: ${h.title}`, text: h.snippet })),
       TOOL_ARGS.knowledge,
-      { permittedAction: 'read_only' },
+      {
+        permittedAction: 'read_only',
+        fallback: { quotes: [], answer: notInSources(body.question), citations: [] },
+      },
     );
+    const { quotes } = r.args;
+    if (
+      quotes &&
+      !quotesFound(
+        quotes,
+        hits.map((h) => `${h.title}\n${h.snippet}`),
+      )
+    ) {
+      return AiAssistantService.response(actor, 'knowledge', r, {
+        answer: notInSources(body.question),
+      });
+    }
     const cited = [...new Set(r.args.citations)]
       .map((n) => hits[n - 1])
       .filter((h): h is RetrievalHit => h !== undefined)
