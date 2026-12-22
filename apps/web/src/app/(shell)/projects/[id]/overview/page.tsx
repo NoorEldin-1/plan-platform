@@ -5,8 +5,11 @@ import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectDiscussion } from '../../../../../components/comments/project-discussion';
 import { ProjectFiles } from '../../../../../components/files/project-files';
-import { ProcedureCard } from '../../../../../components/procedures/procedure-card';
 import '../../../../../components/procedures/procedures.css';
+import { ProjectSubnav } from '../../../../../components/planning/project-subnav';
+import '../../../../../components/planning/planning.css';
+import { loadAllTasks } from '../../../../../components/project-views/view-page';
+import { ProjectBrief } from '../../../../../components/projects/project-brief';
 import { ProjectOverview } from '../../../../../components/projects/project-overview';
 import '../../../../../components/projects/projects.css';
 import { getOrgApi } from '../../../../../lib/api/org.server';
@@ -58,11 +61,16 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
       detail.procedure && !session.mock && hasPermission(session.permissions, 'procedure.read')
         ? await getProceduresApi()
             .then((api) => api.getProjectProcedure(id))
-            .then((x) => x.progress)
             .catch(() => null)
         : null;
+    const tasks = hasPermission(session.permissions, 'task.read')
+      ? await loadAllTasks(id)
+          .then((x) => x.tasks)
+          .catch(() => null)
+      : null;
     return {
       detail,
+      tasks,
       procedure,
       health,
       teamCandidates,
@@ -88,22 +96,26 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
   if (result.kind !== 'ok') return <LoadFailed />;
   return (
     <>
+      <ProjectSubnav
+        projectId={id}
+        current="overview"
+        showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
+      />
       <ProjectOverview
         project={result.data.detail}
         departmentName={result.data.departmentName}
         health={result.data.health}
         teamCandidates={result.data.teamCandidates}
         departments={result.data.departments}
-        canViewBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
-        canManageClientAccess={hasPermission(session.permissions, 'client.manage_access')}
-      />
-      {result.data.procedure ? (
-        <ProcedureCard
-          projectId={id}
-          progress={result.data.procedure}
+      >
+        <ProjectBrief
+          project={result.data.detail}
+          procedure={result.data.procedure}
+          tasks={result.data.tasks}
+          session={session}
           locale={locale === 'ar' ? 'ar' : 'en'}
         />
-      ) : null}
+      </ProjectOverview>
       <ProjectFiles
         deliverables={result.data.detail.deliverables.map((d) => ({ id: d.id, name: d.name }))}
         readOnly={result.data.detail.readOnly}

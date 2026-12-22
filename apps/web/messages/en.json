@@ -1000,7 +1000,8 @@
         "approver": "Approver",
         "client_guest": "Client guest"
       },
-      "actions": "Project actions"
+      "actions": "Project actions",
+      "menu": "Actions"
     },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
@@ -1030,6 +1031,30 @@
       "noPermission": "You may not edit this project.",
       "stale": "Someone else changed this project. Reload and try again.",
       "failed": "The project could not be saved. Try again."
+    },
+    "brief": {
+      "tasksDone": "Tasks done",
+      "overdue": "Overdue",
+      "noTasks": "No tasks yet.",
+      "openRisks": "Open risks",
+      "blocking": "Blocking",
+      "score": "Probability times impact",
+      "noRisks": "No open risks.",
+      "start": "Starts",
+      "target": "Due",
+      "nextMilestone": "Next milestone:",
+      "noMilestones": "No open milestones.",
+      "activeSprint": "Active",
+      "nextSprint": "Next",
+      "dates": "Dates",
+      "noSprints": "No sprint is planned.",
+      "spent": "Spent",
+      "planned": "Planned",
+      "noBudget": "No budget is set.",
+      "environments": "Environments",
+      "linkedOutputs": "Linked outputs",
+      "moreFiles": "{count, plural, one {and # more file} other {and # more files}}",
+      "noFiles": "No files yet."
     }
   },
   "notifications": {

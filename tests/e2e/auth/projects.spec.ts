@@ -321,6 +321,7 @@ test.describe('Project overview (real API)', () => {
     );
     await settledAxe(page);
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(
@@ -335,10 +336,12 @@ test.describe('Project overview (real API)', () => {
     await page.getByRole('checkbox', { name: 'Mark Design approved achieved' }).click();
     await expect(page.getByTestId('kpi-milestones')).toContainText('1/3');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(page.getByTestId('project-status')).toHaveText('Delivered');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-archived').click();
     await confirmDialog(page, 'Archive').click();
     await expect(page.getByTestId('readonly-banner')).toBeVisible();
@@ -371,13 +374,13 @@ test.describe('Project overview (real API)', () => {
     };
     const owner = await session(browser, OWNER);
     await overview(owner.page);
-    await expect(owner.page.getByTestId('open-budget')).toBeVisible();
+    await expect(owner.page.getByTestId('subnav-budget')).toBeVisible();
     await owner.context.close();
 
     const member = await session(browser, MEMBER);
     await overview(member.page);
-    await expect(member.page.getByTestId('open-risks')).toBeVisible();
-    await expect(member.page.getByTestId('open-budget')).toHaveCount(0);
+    await expect(member.page.getByTestId('subnav-risks')).toBeVisible();
+    await expect(member.page.getByTestId('subnav-budget')).toHaveCount(0);
     await member.context.close();
   });
 

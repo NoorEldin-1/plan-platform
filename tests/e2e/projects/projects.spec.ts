@@ -232,6 +232,7 @@ test.describe('Project overview', () => {
     );
     await expectNoSeriousA11yViolations(page);
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(
@@ -246,10 +247,12 @@ test.describe('Project overview', () => {
     await page.getByRole('checkbox', { name: 'Mark Design approved achieved' }).click();
     await expect(page.getByTestId('kpi-milestones')).toContainText('1/2');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(page.getByTestId('project-status')).toHaveText('Delivered');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-archived').click();
     await confirmDialog(page, 'Archive').click();
     await expect(page.getByTestId('readonly-banner')).toBeVisible();
