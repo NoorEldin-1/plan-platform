@@ -14417,7 +14417,7 @@
                 "type": "object",
                 "properties": {
                   "roles": {
-                    "maxItems": 5,
+                    "maxItems": 6,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -14429,7 +14429,8 @@
                             "tech_lead",
                             "qa",
                             "marketing",
-                            "management"
+                            "management",
+                            "checklist"
                           ]
                         },
                         "membershipId": {
@@ -18372,7 +18373,8 @@
                             "tech_lead",
                             "qa",
                             "marketing",
-                            "management"
+                            "management",
+                            "checklist"
                           ]
                         },
                         "criteria": {
@@ -22310,7 +22312,7 @@
                       },
                       "roles": {
                         "default": [],
-                        "maxItems": 5,
+                        "maxItems": 6,
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -22322,7 +22324,8 @@
                                 "tech_lead",
                                 "qa",
                                 "marketing",
-                                "management"
+                                "management",
+                                "checklist"
                               ]
                             },
                             "membershipId": {
