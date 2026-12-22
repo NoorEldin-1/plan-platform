@@ -27,9 +27,11 @@ const mergeKey = (m: { from: string; to: string }) => `${m.from}>${m.to}`;
 const encode = (r: Pick<RoleDefault, 'membershipId' | 'teamId'>): string =>
   r.membershipId ? `m:${r.membershipId}` : r.teamId ? `t:${r.teamId}` : '';
 
-export function initialProcedureDraft(defaults: RoleDefault[]): ProcedureDraft {
+/** `creatorId`: the project owner role starts with the person creating the project when it has no default. */
+export function initialProcedureDraft(defaults: RoleDefault[], creatorId = ''): ProcedureDraft {
   const roles = Object.fromEntries(ROLE_KEYS.map((r) => [r, ''])) as Record<RoleKey, string>;
   for (const d of defaults) roles[d.role] = encode(d);
+  if (!roles.project_owner && creatorId) roles.project_owner = `m:${creatorId}`;
   return {
     brief: '',
     templateId: '',
@@ -76,7 +78,7 @@ export function procedureBody(d: ProcedureDraft): CreateProjectProcedureBody {
 }
 
 /**
- * New-project wizard step "Delivery procedure": the brief, the template choice with its reason, the five role
+ * New-project wizard step "Delivery procedure": the brief, the template choice with its reason, the role
  * holders (prefilled from the organization defaults) and the allowed tailoring (merges with a reason, a hybrid
  * second template). The ranking (`children`, Task 6) sits between the brief and the template cards.
  */

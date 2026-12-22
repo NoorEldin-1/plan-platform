@@ -55,6 +55,7 @@ describe('built-in procedures', () => {
       S5: 'qa',
       S8: 'qa',
       S12: 'marketing',
+      C1: 'checklist',
     });
     expect(
       BUILTIN_PROCEDURES.MASTER.definition.gates.every((g) => g.approverRole === 'management'),

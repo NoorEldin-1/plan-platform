@@ -19,7 +19,7 @@ export interface RoleDefaultDto extends RoleHolder {
 }
 
 /**
- * The five procedure roles (project owner, tech lead, QA, marketing, management). The organization keeps a default
+ * The procedure roles (project owner, tech lead, QA, marketing, management, checklist). The organization keeps a default
  * person or team per role (Settings); a project starts from those defaults and may override them.
  */
 @Injectable()

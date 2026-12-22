@@ -134,7 +134,7 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     gate: 'org',
     route: 'GET /organization/procedure-roles',
     description:
-      'The default person or team for each of the five procedure roles of the organization.',
+      'The default person or team for each procedure role of the organization (checklist = who owns the pre-launch checklist, C1). A project without its own project owner role uses the person who creates it.',
     input: routeInput({}),
     run: (actor) => svc(RolesService).getDefaults(actor),
   }),

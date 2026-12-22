@@ -14,6 +14,11 @@ type Seed = readonly [en: string, ar: string, priority: Priority];
 const TASKS: Record<string, readonly Seed[]> = {
   S1: [
     ['Interview the client and write down the problem', 'مقابلة العميل وتدوين المشكلة', 'high'],
+    [
+      'Write the statement of issue: what is wrong, who it affects and what it costs',
+      'كتابة بيان المشكلة (Statement of Issue): ما المشكلة، ومن يتأثر بها، وما تكلفتها',
+      'high',
+    ],
     ['List the users and what each one needs', 'تحديد المستخدمين واحتياج كل منهم', 'normal'],
     [
       'Agree on what is in scope and what is not',

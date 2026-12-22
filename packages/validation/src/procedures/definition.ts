@@ -5,7 +5,15 @@ import { z } from 'zod';
 // are instantiated from it and keep reading their locked version forever.
 // ---------------------------------------------------------------------------
 
-export const ROLE_KEYS = ['project_owner', 'tech_lead', 'qa', 'marketing', 'management'] as const;
+export const ROLE_KEYS = [
+  'project_owner',
+  'tech_lead',
+  'qa',
+  'marketing',
+  'management',
+  /** Owns the pre-launch checklist (C1). */
+  'checklist',
+] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const STAGE_STATUSES = [

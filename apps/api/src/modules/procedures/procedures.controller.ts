@@ -71,7 +71,7 @@ export class ProcedureTemplatesController {
   }
 }
 
-/** `/organization/procedure-roles`: the default person or team for each of the five procedure roles. */
+/** `/organization/procedure-roles`: the default person or team for each procedure role. */
 @Controller('organization/procedure-roles')
 @RequireFeature('procedures')
 export class ProcedureRolesController {

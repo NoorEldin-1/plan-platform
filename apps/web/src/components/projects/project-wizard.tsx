@@ -123,7 +123,7 @@ export function ProjectWizard({
   const tp = useTranslations('procedures.wizard');
   const [useProc, setUseProc] = useState(false);
   const [pd, setPd] = useState<ProcedureDraft>(() =>
-    initialProcedureDraft(procedure?.roleDefaults ?? []),
+    initialProcedureDraft(procedure?.roleDefaults ?? [], me?.id),
   );
   const setP = (patch: Partial<ProcedureDraft>) => {
     setPd((prev) => ({ ...prev, ...patch }));
@@ -367,7 +367,12 @@ export function ProjectWizard({
                 options={ownerOptions}
                 value={d.ownerMembershipId}
                 placeholder={t('details.ownerPlaceholder')}
-                onChange={(v) => set({ ownerMembershipId: v })}
+                onChange={(v) => {
+                  // The project owner role follows the owner until someone picks another person for it.
+                  if (pd.roles.project_owner === `m:${d.ownerMembershipId}`)
+                    setP({ roles: { ...pd.roles, project_owner: v ? `m:${v}` : '' } });
+                  set({ ownerMembershipId: v });
+                }}
               />
             </Field>
             <Field label={t('details.department')} hint={te('departmentHint')}>

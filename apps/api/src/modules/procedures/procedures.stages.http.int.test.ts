@@ -52,6 +52,7 @@ async function mkProject(title = 'Support agent'): Promise<string> {
         { role: 'tech_lead', membershipId: m.team_lead.id },
         { role: 'qa', membershipId: m.employee.id },
         { role: 'management', membershipId: m.department_manager.id },
+        { role: 'checklist', membershipId: m.employee.id },
       ],
     },
   });
@@ -411,6 +412,16 @@ describe('stage engine', () => {
     expect(planned).toBeGreaterThan(0);
     expect(planned).toBeLessThanOrEqual(res.body.tasks);
     expect(list.body.items.filter((s) => s.taskCount > 0).length).toBeGreaterThan(1);
+    // Every C1 task starts with the checklist holder; the other stages' tasks start unassigned.
+    const tasks = await sys((tx) =>
+      tx.task.findMany({ where: { projectId: p }, include: { assignees: true } }),
+    );
+    const c1 = tasks.filter((t) => t.stageCode === 'C1');
+    expect(c1.length).toBeGreaterThan(0);
+    for (const t of c1) {
+      expect(t.assignees.map((a) => a.membershipId)).toEqual([h.fx.orgA.memberships.employee.id]);
+    }
+    expect(tasks.filter((t) => t.stageCode === 'S1').every((t) => !t.assignees.length)).toBe(true);
   });
 
   it('the status line in English and Arabic', async () => {

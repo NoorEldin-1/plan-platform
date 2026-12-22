@@ -6014,6 +6014,7 @@
       "qa": "QA",
       "marketing": "Marketing",
       "management": "Management",
+      "checklist": "Checklist",
       "none": "Not set",
       "member": "Person",
       "team": "Team",
@@ -6033,7 +6034,7 @@
       "reason": "Why this template",
       "reasonHint": "Logged with the project.",
       "roles": "Role holders",
-      "rolesHint": "Prefilled from the organization's role defaults. Each stage is assigned to its role's person.",
+      "rolesHint": "Prefilled from the organization's role defaults; the project owner is you. Each stage is assigned to its role's person, and Checklist owns C1 Pre-launch checklist.",
       "tailoring": "Tailoring",
       "tailoringHint": "Allowed changes to the template. Each needs a reason; merged weight moves to S7 Build.",
       "merge": {

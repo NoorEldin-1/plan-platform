@@ -3111,7 +3111,7 @@ model ProcedureTemplateVersion {
 model OrgRoleDefault {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
-  /// project_owner | tech_lead | qa | marketing | management
+  /// project_owner | tech_lead | qa | marketing | management | checklist
   role           String
   membershipId   String?  @map("membership_id") @db.Uuid
   teamId         String?  @map("team_id") @db.Uuid

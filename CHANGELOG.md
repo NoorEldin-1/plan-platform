@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- Procedure role **Checklist**: it owns stage C1 Pre-launch checklist, has its own default person, and the starting plan gives that person the C1 tasks. Running projects keep their stage owners.
+- The starting plan of S1 Idea and scope includes writing the statement of issue.
+
+### Changed
+- The project owner role of a new project is filled with the person who creates it, unless the organization set a default.
+
 ## [1.3.3] - 2026-12-22
 
 ### Fixed

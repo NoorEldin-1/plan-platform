@@ -66,7 +66,21 @@ export class StarterService {
       const open = new Set(
         stages.filter((s) => s.status !== 'done' && !has.has(s.code)).map((s) => s.code),
       );
-      const tasks = plan.tasks.filter((t) => open.has(t.stageCode));
+      // The checklist belongs to one person from the start, so its tasks do too (while they are in the project).
+      const checklist = stages.find((s) => s.ownerRole === 'checklist' && s.assigneeMembershipId);
+      const holder = checklist
+        ? await tx.projectMember.findFirst({
+            where: { ...where, membershipId: checklist.assigneeMembershipId! },
+            select: { membershipId: true },
+          })
+        : null;
+      const tasks = plan.tasks
+        .filter((t) => open.has(t.stageCode))
+        .map((t) =>
+          holder && t.stageCode === checklist!.code
+            ? { ...t, assigneeMembershipId: holder.membershipId }
+            : t,
+        );
       await createStageTasks(tx, actor, project, tasks);
       const newRisks = risks ? [] : plan.risks;
       if (newRisks.length) {

@@ -144,6 +144,9 @@ describe('create a project with a procedure', () => {
     expect(by.S4!.weight).toBe(0);
     expect(by.S4!.mergedIntoCode).toBe('S3');
     expect(by.S7!.weight).toBe(33);
+    // Nobody was named: the person creating the project owns it, and C1 waits for its own role.
+    expect(by.S1!.assigneeMembershipId).toBe(h.fx.orgA.memberships.owner.id);
+    expect(by.C1!).toMatchObject({ ownerRole: 'checklist', assigneeMembershipId: null });
     const log = await sys((tx) => tx.tailoringLog.findMany({ where: { projectId: res.body.id } }));
     expect(log).toHaveLength(1);
     expect(log[0]!.action).toBe('merge');

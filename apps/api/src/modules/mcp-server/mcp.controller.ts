@@ -221,7 +221,7 @@ export class McpController {
 
   private buildServer(caller: McpCaller): Server {
     const server = new Server(
-      { name: 'plan', version: '1.3.3' },
+      { name: 'plan', version: '1.4.0' },
       {
         capabilities: { tools: {}, prompts: {}, resources: {} },
         instructions: SERVER_INSTRUCTIONS,

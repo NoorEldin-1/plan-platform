@@ -122,6 +122,15 @@ export class ProcedureInstantiator implements OnModuleInit {
 
     if (input.roles.length) await this.roles.assertHolders(tx, org, input.roles);
     const holders = await this.roles.resolveForProject(tx, org, input.roles);
+    // The project owner is the person who creates the project unless a default or the request says otherwise.
+    const owner = holders.project_owner;
+    if (
+      !owner.membershipId &&
+      !owner.teamId &&
+      !input.roles.some((r) => r.role === 'project_owner')
+    ) {
+      holders.project_owner = { membershipId: actor.membershipId, teamId: null };
+    }
 
     await this.layout(tx, org, project.id, tailored, holders);
 

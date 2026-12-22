@@ -82,7 +82,7 @@ function systemPrompt(locale: 'en' | 'ar'): string {
     'Rules for each stage:',
     '- "name" in English and "nameAr" in Arabic, 2 to 5 words;',
     '- "afterCode": one code from "places", the stage it should follow;',
-    `- "ownerRole": one of ${ROLE_KEYS.join(', ')};`,
+    `- "ownerRole": one of ${ROLE_KEYS.filter((r) => r !== 'checklist').join(', ')};`,
     '- "criteria": 2 or 3 checks that prove the stage is finished, each {"text","textAr"};',
     '- "outputs": 0 to 2 results to attach, each {"name","nameAr","required"};',
     `- "tasks": 2 to 4 short task titles in ${locale === 'ar' ? 'Arabic' : 'English'};`,

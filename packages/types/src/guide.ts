@@ -792,8 +792,8 @@ export const SECTIONS: Section[] = [
         link: '/admin/procedures/roles',
         roles: ['owner'],
         text: {
-          en: 'Role defaults: choose the person (or team) for Project owner, Tech lead, QA, Marketing and Management, then “Save role defaults”. New projects start with these people.',
-          ar: 'الأدوار الافتراضية: اختار الشخص (أو الفريق) لصاحب المشروع، والقائد التقني، والجودة، والتسويق، والإدارة، وبعدين دوس “حفظ الأدوار الافتراضية”. المشاريع الجديدة بتبدأ بالناس دول.',
+          en: 'Role defaults: choose the person (or team) for Project owner, Tech lead, QA, Marketing, Management and Checklist (who owns the C1 pre-launch checklist), then “Save role defaults”. New projects start with these people; when Project owner is not set, it is the person who creates the project.',
+          ar: 'الأدوار الافتراضية: اختار الشخص (أو الفريق) لصاحب المشروع، والقائد التقني، والجودة، والتسويق، والإدارة، وقائمة الفحص (المسؤول عن قائمة ما قبل الإطلاق C1)، وبعدين دوس “حفظ الأدوار الافتراضية”. المشاريع الجديدة بتبدأ بالناس دول، ولو صاحب المشروع مش متحدد بيبقى اللي عمل المشروع.',
         },
       },
       {
