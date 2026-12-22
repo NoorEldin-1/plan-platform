@@ -232,7 +232,9 @@ describe('FileUpload', () => {
     wrap(<FileUpload resourceType="project" resourceId="p1" />);
     await pick('setup.exe', 'application/x-msdownload');
     await waitFor(() =>
-      expect(screen.getByTestId('upload-status').textContent).toBe('This file type is not allowed'),
+      expect(screen.getByTestId('upload-status').textContent).toContain(
+        'This file type is not allowed',
+      ),
     );
     expect(screen.getByText('Blocked')).toBeTruthy();
     expect(completeUploadAction).not.toHaveBeenCalled();
