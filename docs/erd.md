@@ -222,6 +222,7 @@ erDiagram
     uuid created_by_membership_id FK "nullable"
     int version
     timestamptz archived_at "nullable"
+    timestamptz deleted_at "nullable"
     text health_override "nullable"
     text health_override_reason "nullable"
     uuid health_override_by_membership_id FK "nullable"
