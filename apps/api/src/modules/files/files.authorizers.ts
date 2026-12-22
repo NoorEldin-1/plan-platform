@@ -51,10 +51,13 @@ export class FileAuthorizerRegistry {
   }
 }
 
-/** Files of a project: readable by whoever may read the project (+ `file.read`), uploadable with `file.upload`. */
-export function projectFileAuthorizer(projects: ProjectsService): FileTargetAuthorizer {
+/** Files kept directly on a project (`project`) or in its Studio library (`project_studio`): readable by whoever may read the project (+ `file.read`), uploadable with `file.upload`. */
+export function projectFileAuthorizer(
+  projects: ProjectsService,
+  resourceType: 'project' | 'project_studio' = 'project',
+): FileTargetAuthorizer {
   return {
-    resourceType: 'project',
+    resourceType,
     async authorizeRead(tx, actor, projectId) {
       const project = await projects.loadReadable(tx, actor, projectId);
       authorize(actor.principal, 'file.read', projectResource(project));

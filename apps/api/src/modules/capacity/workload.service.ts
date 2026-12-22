@@ -8,6 +8,7 @@ import { ProjectsService, canReadProject, projectResource } from '../projects/in
 import {
   assigneeShare,
   buildWeeks,
+  carryOverdue,
   loadState,
   taskWindow,
   utilizationBp,
@@ -26,6 +27,7 @@ import { addDays, daysBetween, weekStart } from './capacity.time.js';
 const day = (d: Date): string => d.toISOString().slice(0, 10);
 const date = (s: string): Date => new Date(`${s}T00:00:00Z`);
 const MAX_CONTRIBUTORS = 25;
+const MAX_ITEMS = 50;
 
 export interface ContributorDto {
   /** null when the task belongs to a project the caller cannot read (only its minutes are shown). */
@@ -37,6 +39,27 @@ export interface ContributorDto {
 export interface WeekDto extends Omit<WeekResult, 'contributors' | 'allocations'> {
   contributors: ContributorDto[];
   allocations: { allocationId: string | null; projectId: string | null; minutes: number }[];
+}
+
+/** One open task of a member in the period (or without dates), with their share of its estimate. */
+export interface WorkItemDto {
+  taskId: string;
+  /** The member's share in minutes; null when the task has no estimate. */
+  minutes: number | null;
+  overdue: boolean;
+  scheduled: boolean;
+}
+
+export interface WorkloadTaskDto {
+  code: string;
+  title: string;
+  projectId: string;
+  status: string;
+  startDate: string | null;
+  dueDate: string | null;
+  estimateMinutes: number | null;
+  version: number;
+  assigneeIds: string[];
 }
 
 export interface TotalsDto {
@@ -65,6 +88,11 @@ export interface MemberWorkloadDto {
   weeks: WeekDto[];
   /** Open assigned tasks with no dates: effort that cannot be placed in any week. */
   unscheduled: { tasks: number; unestimatedTasks: number; minutes: number };
+  /** Open tasks of the period plus the undated ones, including those in projects the caller cannot read. */
+  openTasks: number;
+  overdueTasks: number;
+  /** The same tasks one by one, only from projects the caller may read: overdue first, then by due date. */
+  items: WorkItemDto[];
 }
 
 export interface WorkloadDto {
@@ -73,7 +101,7 @@ export interface WorkloadDto {
   truncated: boolean;
   /** Names for the ids used by `contributors` / `allocations`, only for projects and tasks the caller may read. */
   projects: Record<string, { code: string; title: string }>;
-  tasks: Record<string, { code: string; title: string; projectId: string }>;
+  tasks: Record<string, WorkloadTaskDto>;
   members: MemberWorkloadDto[];
   totals: TotalsDto;
 }
@@ -141,7 +169,9 @@ export class WorkloadService {
       const scope = await workloadScope(tx, actor);
       const people = await this.people(tx, actor, q, scope);
       const ids = people.members.map((m) => m.id);
-      const data = await this.load(tx, actor, ids, from, to);
+      // Overdue work is carried forward only in a period that contains today.
+      const carry = from <= today && today <= to;
+      const data = await this.load(tx, actor, ids, from, to, carry ? today : null);
 
       const projectIds = new Set<string>([
         ...data.tasks.map((t) => t.projectId),
@@ -153,11 +183,22 @@ export class WorkloadService {
         const own = m.id === actor.membershipId;
         const cal = data.calendars.get(m.id) as MemberCalendar;
         const loads: TaskLoad[] = [];
+        const items: (WorkItemDto & { projectId: string; due: string })[] = [];
         let unscheduled = { tasks: 0, unestimatedTasks: 0, minutes: 0 };
         for (const t of data.tasks.filter((x) => x.assigneeIds.includes(m.id))) {
           const minutes =
             t.estimate !== null ? assigneeShare(t.estimate, t.assigneeIds, m.id) : null;
-          const window = taskWindow(t.startDate, t.dueDate);
+          const planned = taskWindow(t.startDate, t.dueDate);
+          const overdue = t.dueDate !== null && t.dueDate < today;
+          items.push({
+            taskId: t.id,
+            projectId: t.projectId,
+            minutes,
+            overdue,
+            scheduled: planned !== null,
+            due: t.dueDate ?? '9999-12-31',
+          });
+          const window = planned && overdue && carry ? carryOverdue(planned, today) : planned;
           if (!window) {
             unscheduled = {
               tasks: unscheduled.tasks + 1,
@@ -219,16 +260,40 @@ export class WorkloadService {
           totals: totalsOf(weeks),
           weeks: dtoWeeks,
           unscheduled,
+          openTasks: items.length,
+          overdueTasks: items.filter((x) => x.overdue).length,
+          items: items
+            .filter((x) => shown(x.projectId))
+            .sort((a, b) => a.due.localeCompare(b.due) || a.taskId.localeCompare(b.taskId))
+            .slice(0, MAX_ITEMS)
+            .map(({ taskId, minutes, overdue, scheduled }) => ({
+              taskId,
+              minutes,
+              overdue,
+              scheduled,
+            })),
         };
       });
 
       const used = new Set<string>();
       for (const m of members) {
+        for (const x of m.items) used.add(x.taskId);
         for (const w of m.weeks) for (const c of w.contributors) if (c.taskId) used.add(c.taskId);
       }
       const tasks: WorkloadDto['tasks'] = {};
       for (const t of data.tasks) {
-        if (used.has(t.id)) tasks[t.id] = { code: t.code, title: t.title, projectId: t.projectId };
+        if (!used.has(t.id)) continue;
+        tasks[t.id] = {
+          code: t.code,
+          title: t.title,
+          projectId: t.projectId,
+          status: t.status,
+          startDate: t.startDate,
+          dueDate: t.dueDate,
+          estimateMinutes: t.estimate,
+          version: t.version,
+          assigneeIds: t.assigneeIds,
+        };
       }
       const projects: WorkloadDto['projects'] = {};
       for (const [id, p] of visible) projects[id] = p;
@@ -314,7 +379,14 @@ export class WorkloadService {
     return out;
   }
 
-  private async load(tx: Tx, actor: Actor, ids: string[], from: string, to: string) {
+  private async load(
+    tx: Tx,
+    actor: Actor,
+    ids: string[],
+    from: string,
+    to: string,
+    overdueBefore: string | null,
+  ) {
     const orgId = actor.organizationId;
     const fromD = date(from);
     const toD = date(to);
@@ -351,6 +423,7 @@ export class WorkloadService {
               { startDate: null, dueDate: { gte: fromD, lte: toD } },
               { dueDate: null, startDate: { gte: fromD, lte: toD } },
               { dueDate: { gte: fromD, lte: toD } },
+              ...(overdueBefore ? [{ dueDate: { lt: date(overdueBefore) } }] : []),
             ],
           },
         },
@@ -362,6 +435,8 @@ export class WorkloadService {
               projectId: true,
               code: true,
               title: true,
+              status: true,
+              version: true,
               estimateMinutes: true,
               startDate: true,
               dueDate: true,
@@ -385,6 +460,8 @@ export class WorkloadService {
       projectId: t.projectId,
       code: t.code,
       title: t.title,
+      status: t.status as string,
+      version: t.version,
       estimate: t.estimateMinutes,
       startDate: t.startDate ? day(t.startDate) : null,
       dueDate: t.dueDate ? day(t.dueDate) : null,

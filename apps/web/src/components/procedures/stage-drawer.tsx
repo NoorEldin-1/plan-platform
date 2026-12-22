@@ -1,17 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   Badge,
   Button,
-  Card,
   Checkbox,
   Drawer,
   Field,
   Input,
-  Progress,
   Textarea,
   useToast,
   type BadgeTone,
@@ -27,9 +24,8 @@ import {
 } from '../../app/(shell)/projects/[id]/procedure/actions';
 import type { ActionResult } from '../../lib/api/org';
 import type { OutputLink, ProcedureStage, ProjectProcedure } from '../../lib/api/procedures';
-import { procedureErrorMessage } from './errors';
 
-const TONE: Record<string, BadgeTone> = {
+export const STAGE_TONE: Record<string, BadgeTone> = {
   locked: 'gray',
   open: 'blue',
   in_progress: 'amber',
@@ -42,227 +38,6 @@ const TONE: Record<string, BadgeTone> = {
 };
 
 type Locale = 'en' | 'ar';
-
-/** The Procedure tab: progress and status line, phases with their stages and gates, the stage drawer. */
-export function ProcedureView({
-  procedure: initial,
-  people,
-  locale,
-}: {
-  procedure: ProjectProcedure;
-  people: Record<string, string>;
-  locale: Locale;
-}) {
-  const t = useTranslations('procedures.tab');
-  const tr = useTranslations('procedures.roles');
-  const router = useRouter();
-  const toast = useToast();
-  const [p, setP] = useState(initial);
-  const [openCode, setOpenCode] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [tailoring, setTailoring] = useState(false);
-  const [requested, setRequested] = useState(false);
-  const name = (x: { name: string; nameAr: string | null }) =>
-    locale === 'ar' && x.nameAr ? x.nameAr : x.name;
-  const roleName = (key: string) => (tr.has(key) ? tr(key as 'project_owner') : key);
-  const owner = (s: ProcedureStage) =>
-    (s.assigneeMembershipId && people[s.assigneeMembershipId]) || roleName(s.ownerRole);
-
-  const run = async (fn: () => Promise<ActionResult<ProjectProcedure>>): Promise<boolean> => {
-    setBusy(true);
-    const res = await fn();
-    setBusy(false);
-    if (!res.ok) {
-      toast(
-        procedureErrorMessage(res.error, (k, v) => t(k as 'failed', v), roleName, locale),
-        { tone: 'red', icon: 'alert' },
-      );
-      return false;
-    }
-    setP(res.data);
-    router.refresh();
-    return true;
-  };
-
-  const line = p.progress.statusLine[locale];
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(line);
-      toast(t('copied'), { tone: 'green', icon: 'check' });
-    } catch {
-      toast(t('copyFailed'), { tone: 'red', icon: 'alert' });
-    }
-  };
-  const current = p.stages.find((s) => s.code === openCode) ?? null;
-
-  return (
-    <div className="stack" data-testid="procedure-view">
-      <Card>
-        <div className="pc-head">
-          <div
-            className="pc-score"
-            data-testid="procedure-progress"
-            data-value={p.progress.progress}
-          >
-            <b>{p.progress.progress}%</b>
-            <span className="muted">{t('progress')}</span>
-          </div>
-          <div className="pc-line">
-            <Progress value={p.progress.progress / 100} brand label={t('progress')} />
-            <p data-testid="status-line">{line}</p>
-            <div className="row wrap gap-sm">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void copy()}
-                data-testid="copy-status-line"
-              >
-                {t('copy')}
-              </Button>
-              {p.primaryCode ? <Badge>{p.primaryCode}</Badge> : null}
-              {p.hybridCodes.map((c) => (
-                <Badge key={c} tone="violet">
-                  {c}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </div>
-        {p.progress.tracks.length ? (
-          <div className="pc-tracks" data-testid="build-tracks">
-            <h3>{t('tracks')}</h3>
-            {p.progress.tracks.map((tk) => (
-              <div key={tk.track} className="pc-track" data-track={tk.track}>
-                <span>{tk.track}</span>
-                <Progress value={tk.total ? tk.closed / tk.total : 0} label={tk.track} />
-                <span className="muted">
-                  {tk.closed}/{tk.total}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </Card>
-
-      {p.phases.map((ph) => (
-        <section key={ph.id} className="pc-phase" aria-label={name(ph)}>
-          <h2>{name(ph)}</h2>
-          <ul className="pc-rows">
-            {p.stages
-              .filter((s) => s.phaseId === ph.id)
-              .map((s) =>
-                s.kind === 'gate' ? (
-                  <li
-                    key={s.code}
-                    className="pc-row pc-gate"
-                    data-testid={`gate-${s.code}`}
-                    data-status={s.status}
-                  >
-                    <span className="pc-code">{s.code}</span>
-                    <span className="pc-name">{name(s)}</span>
-                    <Badge tone={TONE[s.status] ?? 'gray'}>
-                      {t(`status.${s.status}` as 'status.locked')}
-                    </Badge>
-                    {s.approvalRequestId ? (
-                      <a
-                        className="pc-link"
-                        data-testid={`gate-link-${s.code}`}
-                        href={`/approvals/requests/${encodeURIComponent(s.approvalRequestId)}`}
-                      >
-                        {t('openApproval')}
-                      </a>
-                    ) : null}
-                    {s.rejectionReason ? (
-                      <span className="muted pc-why">{s.rejectionReason}</span>
-                    ) : null}
-                  </li>
-                ) : (
-                  <li key={s.code} className="pc-row" data-status={s.status}>
-                    <button
-                      type="button"
-                      className="pc-open"
-                      onClick={() => setOpenCode(s.code)}
-                      data-testid={`stage-${s.code}`}
-                      data-status={s.status}
-                    >
-                      <span className="pc-code">{s.code}</span>
-                      <span className="pc-name">{name(s)}</span>
-                      <span className="muted pc-weight">{s.weight}%</span>
-                      <span className="muted pc-owner">{owner(s)}</span>
-                      <Badge tone={TONE[s.status] ?? 'gray'}>
-                        {t(`status.${s.status}` as 'status.locked')}
-                      </Badge>
-                    </button>
-                  </li>
-                ),
-              )}
-          </ul>
-        </section>
-      ))}
-
-      {p.can.manage || p.tailoring.length ? (
-        <Card>
-          <div className="row wrap gap-sm pc-tailor-head">
-            <h2>{t('tailoring')}</h2>
-            {p.can.manage ? (
-              <Button size="sm" onClick={() => setTailoring(true)} data-testid="request-tailoring">
-                {t('requestTailoring')}
-              </Button>
-            ) : null}
-          </div>
-          {requested ? (
-            <p className="muted" data-testid="tailoring-requested">
-              {t('tailoringRequested')}{' '}
-              <a className="pc-link" href={`/projects/${encodeURIComponent(p.projectId)}/risks`}>
-                {t('openChangeRequests')}
-              </a>
-            </p>
-          ) : null}
-          {!p.tailoring.length && !requested ? <p className="muted">{t('noTailoring')}</p> : null}
-          {p.tailoring.length ? (
-            <ul className="pc-log" data-testid="tailoring-log">
-              {p.tailoring.map((l) => (
-                <li key={l.id}>
-                  <b>{t(`action.${l.action}` as 'action.merge')}</b>{' '}
-                  {describeTailoring(l.payload, (k, v) => t(k as 'logInto', v))} —{' '}
-                  <span className="muted">{l.reason}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {tailoring ? (
-        <TailoringDrawer
-          procedure={p}
-          locale={locale}
-          onClose={() => setTailoring(false)}
-          onRequested={() => {
-            setTailoring(false);
-            setRequested(true);
-            toast(t('tailoringRequested'), { tone: 'green', icon: 'check' });
-          }}
-        />
-      ) : null}
-
-      {current ? (
-        <StageDrawer
-          key={current.code}
-          stage={current}
-          projectId={p.projectId}
-          canWork={p.can.work}
-          canManage={p.can.manage}
-          roleLabel={roleName(current.ownerRole)}
-          busy={busy}
-          locale={locale}
-          run={run}
-          onClose={() => setOpenCode(null)}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 /** The merges the procedure allows after creation (PDF p.14). */
 const MERGES = [
@@ -299,7 +74,7 @@ export function linkProblem(
 }
 
 /** "Request tailoring": pick merges and a reason; the request becomes a change request decided by approvers. */
-function TailoringDrawer({
+export function TailoringDrawer({
   procedure: p,
   locale,
   onClose,
@@ -398,11 +173,14 @@ export function describeTailoring(
     const to = /^S\d+$/.test(o.to) ? o.to : o.to === 'internal_demo' ? t('logInternalDemo') : o.to;
     return t('logInto', { from: o.from, to });
   }
+  if (typeof o.code === 'string' && typeof o.after === 'string') {
+    return t('logAdded', { code: o.code, after: o.after });
+  }
   if (typeof o.fromCode === 'string') return `+${o.fromCode}`;
   return '';
 }
 
-function StageDrawer({
+export function StageDrawer({
   stage: s,
   projectId,
   canWork,
@@ -487,7 +265,7 @@ function StageDrawer({
     >
       <div className="stack" data-testid="stage-drawer" data-code={s.code} data-status={s.status}>
         <p>
-          <Badge tone={TONE[s.status] ?? 'gray'}>
+          <Badge tone={STAGE_TONE[s.status] ?? 'gray'}>
             {t(`status.${s.status}` as 'status.locked')}
           </Badge>{' '}
           <span className="muted">{t('weight', { weight: s.weight })}</span>
@@ -665,5 +443,25 @@ function StageDrawer({
         ) : null}
       </div>
     </Drawer>
+  );
+}
+
+/** What was tailored after creation, and why. Renders nothing while the log is empty. */
+export function TailoringLog({ entries }: { entries: ProjectProcedure['tailoring'] }) {
+  const t = useTranslations('procedures.tab');
+  if (!entries.length) return null;
+  return (
+    <details>
+      <summary className="muted">{t('tailoring')}</summary>
+      <ul className="pc-log" data-testid="tailoring-log">
+        {entries.map((l) => (
+          <li key={l.id}>
+            <b>{t(`action.${l.action}` as 'action.merge')}</b>{' '}
+            {describeTailoring(l.payload, (k, v) => t(k as 'logInto', v))}{' '}
+            <span className="muted">{l.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

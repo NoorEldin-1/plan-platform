@@ -18,6 +18,25 @@ import { tailoringError } from './instantiate.service.js';
 import { invalidState, stageDone } from './procedures.errors.js';
 import { StagesService } from './stages.service.js';
 
+/** Changing the procedure is a management decision: `project.update` on the project or the management role holder. */
+export async function assertProcedureManager(
+  tx: Tx,
+  actor: Actor,
+  project: Awaited<ReturnType<ProjectsService['loadReadable']>>,
+): Promise<void> {
+  if (can(actor.principal, 'project.update', projectResource(project))) return;
+  const holder = await tx.projectRole.findFirst({
+    where: {
+      organizationId: actor.organizationId,
+      projectId: project.id,
+      role: 'management',
+      membershipId: actor.membershipId,
+    },
+    select: { id: true },
+  });
+  if (!holder) throw forbidden();
+}
+
 export const TAILORING_KIND = 'procedure_tailoring';
 
 const BUILD = 'S7';
@@ -68,20 +87,7 @@ export class TailoringService implements OnModuleInit {
       const org = actor.organizationId;
       if (!(await this.flags.resolveIn(tx, org)).procedures) throw featureDisabled('procedures');
       const project = await this.projects.loadReadable(tx, actor, projectId);
-      // Tailoring is a management decision: `project.update` on the project or the management role holder.
-      const manager = can(actor.principal, 'project.update', projectResource(project));
-      if (!manager) {
-        const holder = await tx.projectRole.findFirst({
-          where: {
-            organizationId: org,
-            projectId: project.id,
-            role: 'management',
-            membershipId: actor.membershipId,
-          },
-          select: { id: true },
-        });
-        if (!holder) throw forbidden();
-      }
+      await assertProcedureManager(tx, actor, project);
       if (project.status === 'archived') throw invalidState('The project is archived');
       const proc = await projectDefinition(tx, org, project.id);
       if (!proc) throw notFound('Project procedure');

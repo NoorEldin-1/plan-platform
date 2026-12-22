@@ -87,14 +87,14 @@ export function modelTools(permitted: readonly ToolDef[]): ToolDefinition[] {
     {
       name: FIND_TOOLS,
       description:
-        'Search the other PLAN tools this user may use (by keywords such as "risk", "approve", "budget", "timesheet"). ' +
+        'Search the other Plane tools this user may use (by keywords such as "risk", "approve", "budget", "timesheet"). ' +
         'Returns names, descriptions and argument schemas; then use call_tool.',
       parameters: toJsonSchema(findArgs),
     },
     {
       name: CALL_TOOL,
       description:
-        'Call a PLAN tool found with find_tools by its exact name with its arguments. Write tools are not run: they ' +
+        'Call a Plane tool found with find_tools by its exact name with its arguments. Write tools are not run: they ' +
         'are prepared as an action card that the user confirms.',
       parameters: toJsonSchema(callArgs),
     },

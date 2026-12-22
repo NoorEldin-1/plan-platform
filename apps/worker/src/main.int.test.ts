@@ -75,7 +75,7 @@ const baseEnv = (healthPort: number): Record<string, string> => ({
   WORKER_HEALTH_PORT: String(healthPort),
   SMTP_HOST: h.infra.smtpHost,
   SMTP_PORT: String(h.infra.smtpPort),
-  EMAIL_FROM: 'PLAN <no-reply@plan.test>',
+  EMAIL_FROM: 'Plane <no-reply@plan.test>',
   APP_URL: 'http://localhost:3000',
   SESSION_SECRET: 'worker-integration-test-secret-0123456789',
 });

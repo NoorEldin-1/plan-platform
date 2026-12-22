@@ -10,7 +10,7 @@ import { DatePicker, Select } from '../controls';
 import { FormModal } from '../organization/form-modal';
 
 /**
- * "Edit details" for an existing project (`project.update`): name, department, dates and objective. The department
+ * "Edit details" for an existing project (`project.update`): name, client, department, dates and objective. The department
  * matters for access: people whose role is granted for a department only see that department's projects.
  */
 export function ProjectEditButton({
@@ -47,6 +47,7 @@ function ProjectEditModal({
   const router = useRouter();
   const toast = useToast();
   const [title, setTitle] = useState(p.title);
+  const [client, setClient] = useState(p.clientReference ?? '');
   const [departmentId, setDepartmentId] = useState(p.departmentId ?? '');
   const [startDate, setStartDate] = useState(p.startDate);
   const [targetDate, setTargetDate] = useState(p.targetDate);
@@ -57,6 +58,8 @@ function ProjectEditModal({
     // Send only what changed: the API refuses an update that changes nothing.
     const input: UpdateProjectBody = { expectedVersion: p.version };
     if (title.trim() !== p.title) input.title = title.trim();
+    if ((client.trim() || null) !== p.clientReference)
+      input.clientReference = client.trim() || null;
     if ((departmentId || null) !== p.departmentId) input.departmentId = departmentId || null;
     if (startDate !== p.startDate) input.startDate = startDate;
     if (targetDate !== p.targetDate) input.targetDate = targetDate;
@@ -90,6 +93,14 @@ function ProjectEditModal({
           value={title}
           data-testid="project-edit-title"
           onChange={(e) => setTitle(e.target.value)}
+        />
+      </Field>
+      <Field label={t('client')}>
+        <Input
+          maxLength={200}
+          value={client}
+          data-testid="project-edit-client"
+          onChange={(e) => setClient(e.target.value)}
         />
       </Field>
       <Field label={t('department')} hint={t('departmentHint')}>

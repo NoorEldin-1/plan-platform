@@ -7,7 +7,7 @@ const mail = {
   SMTP_USER: 'u',
   SMTP_PASSWORD: 'p',
   SMTP_SECURE: 'true',
-  EMAIL_FROM: 'PLAN <no-reply@example.com>',
+  EMAIL_FROM: 'Plane <no-reply@example.com>',
   APP_URL: 'https://plan.example.com',
   SESSION_SECRET: 'worker-unit-test-secret-0123456789abcdef',
 };

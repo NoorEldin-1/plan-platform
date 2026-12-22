@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chartRows,
   addDays,
   filterQuery,
   formatCell,
@@ -111,5 +112,32 @@ describe('brand filter and drill-down', () => {
   it('links a project row to its page and a campaign row to its studio campaign', () => {
     expect(refHref({ kind: 'project', id: 'abc' })).toBe('/projects/abc');
     expect(refHref({ kind: 'campaign', id: 'abc' })).toBe('/studio/campaigns/abc');
+  });
+});
+
+describe('chart rows', () => {
+  it('keeps every period in order and adds rows of the same period up', () => {
+    const rows = [
+      { bucket: '2027-01-04', hours: '1.50' },
+      { bucket: '2027-01-04', hours: '2.00' },
+      { bucket: '2027-01-11', hours: '9.00' },
+    ];
+    expect(chartRows({ type: 'time_by_period', rows }, false)).toEqual([
+      { label: '2027-01-04', values: [3.5] },
+      { label: '2027-01-11', values: [9] },
+    ]);
+  });
+
+  it('shows the biggest ten of the others, and nothing for zeros or reports without a chart', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      person: `P${i}`,
+      completed: i,
+      tasksOverdue: 0,
+    }));
+    const shown = chartRows({ type: 'team_performance', rows }, false);
+    expect(shown).toHaveLength(10);
+    expect(shown[0]).toEqual({ label: 'P11', values: [11, 0] });
+    expect(chartRows({ type: 'team_performance', rows: rows.slice(0, 1) }, false)).toEqual([]);
+    expect(chartRows({ type: 'risks_overview', rows }, false)).toEqual([]);
   });
 });

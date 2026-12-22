@@ -61,6 +61,21 @@ export interface MemberWorkload {
   totals: Totals;
   weeks: Week[];
   unscheduled: { tasks: number; unestimatedTasks: number; minutes: number };
+  openTasks: number;
+  overdueTasks: number;
+  items: { taskId: string; minutes: number | null; overdue: boolean; scheduled: boolean }[];
+}
+
+export interface WorkloadTask {
+  code: string;
+  title: string;
+  projectId: string;
+  status: string;
+  startDate: string | null;
+  dueDate: string | null;
+  estimateMinutes: number | null;
+  version: number;
+  assigneeIds: string[];
 }
 
 export interface Workload {
@@ -68,7 +83,7 @@ export interface Workload {
   generatedAt: string;
   truncated: boolean;
   projects: Record<string, { code: string; title: string }>;
-  tasks: Record<string, { code: string; title: string; projectId: string }>;
+  tasks: Record<string, WorkloadTask>;
   members: MemberWorkload[];
   totals: Totals;
 }

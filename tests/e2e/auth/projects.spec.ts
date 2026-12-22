@@ -242,7 +242,7 @@ test.describe('New project (real API)', () => {
       page.getByRole('heading', { level: 1, name: `Brand refresh ${MARK}` }),
     ).toBeVisible();
     await expect(page.getByTestId('project-status')).toHaveText('Draft');
-    await expect(page.getByTestId('phase-list')).toContainText('Research');
+    await expect(page.getByTestId('brief-timeline')).toBeVisible();
     expect(psql(`SELECT status FROM projects WHERE code = ${q(code('B'))}`)).toBe('draft');
 
     await page.getByTestId('transition-active').click();
@@ -265,7 +265,11 @@ test.describe('New project (real API)', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page).toHaveURL(/\/overview$/);
-    await expect(page.getByTestId('phase-list').getByRole('listitem')).toHaveCount(5);
+    expect(
+      psql(
+        `SELECT count(*) FROM project_phases f JOIN projects p ON p.id = f.project_id WHERE p.code = ${q(code('W'))}`,
+      ),
+    ).toBe('5');
     await expect(page.getByTestId('milestone-row')).toHaveCount(3);
     await expect(page.getByTestId('deliverable-row')).toHaveCount(3);
     await context.close();
@@ -321,6 +325,7 @@ test.describe('Project overview (real API)', () => {
     );
     await settledAxe(page);
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(
@@ -335,10 +340,12 @@ test.describe('Project overview (real API)', () => {
     await page.getByRole('checkbox', { name: 'Mark Design approved achieved' }).click();
     await expect(page.getByTestId('kpi-milestones')).toContainText('1/3');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
     await expect(page.getByTestId('project-status')).toHaveText('Delivered');
 
+    await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-archived').click();
     await confirmDialog(page, 'Archive').click();
     await expect(page.getByTestId('readonly-banner')).toBeVisible();
@@ -371,13 +378,13 @@ test.describe('Project overview (real API)', () => {
     };
     const owner = await session(browser, OWNER);
     await overview(owner.page);
-    await expect(owner.page.getByTestId('open-budget')).toBeVisible();
+    await expect(owner.page.getByTestId('subnav-budget')).toBeVisible();
     await owner.context.close();
 
     const member = await session(browser, MEMBER);
     await overview(member.page);
-    await expect(member.page.getByTestId('open-risks')).toBeVisible();
-    await expect(member.page.getByTestId('open-budget')).toHaveCount(0);
+    await expect(member.page.getByTestId('subnav-risks')).toBeVisible();
+    await expect(member.page.getByTestId('subnav-budget')).toHaveCount(0);
     await member.context.close();
   });
 

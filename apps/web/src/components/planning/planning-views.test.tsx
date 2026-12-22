@@ -141,11 +141,10 @@ describe('BacklogView bulk edit', () => {
 });
 
 describe('BacklogView task creation', () => {
-  const items = [task('a')];
-  it('creates a backlog task from the header button', async () => {
+  it('creates a backlog task from the empty state', async () => {
     const user = userEvent.setup();
     vi.mocked(createTaskAction).mockResolvedValue({ ok: true, data: { code: 'WEB-9' } } as never);
-    ui(<BacklogView projectId="p1" backlog={backlog(items)} sprints={[]} canCreate />);
+    ui(<BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />);
     await user.click(screen.getByTestId('new-task'));
     await user.type(screen.getByTestId('new-task-title'), 'Plan launch');
     await user.click(screen.getByRole('button', { name: 'Create task' }));
@@ -179,7 +178,8 @@ describe('BacklogView task creation', () => {
     const { unmount } = ui(
       <BacklogView projectId="p1" backlog={backlog([])} sprints={[]} canCreate />,
     );
-    expect(screen.getAllByTestId('new-task')).toHaveLength(2);
+    // The page header has the other one, on every view of the Work page.
+    expect(screen.getAllByTestId('new-task')).toHaveLength(1);
     unmount();
     ui(<BacklogView projectId="p1" backlog={backlog([])} sprints={[]} />);
     expect(screen.queryByTestId('new-task')).toBeNull();

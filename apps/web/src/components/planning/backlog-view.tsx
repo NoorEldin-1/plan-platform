@@ -17,6 +17,7 @@ import { NewTaskButton } from '../tasks/new-task-modal';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
 import { Select } from '../controls';
+import { TASK_DRAG_TYPE } from '../work/work-context';
 import { BulkBar, type BulkMember } from '../tasks/bulk-bar';
 import { useSelection } from '../tasks/use-selection';
 
@@ -174,13 +175,11 @@ export function BacklogView({
     <div data-testid="backlog">
       <div className="page-head">
         <div>
-          <h1>{t('backlog.title')}</h1>
           <p className="muted" data-testid="backlog-totals">
             {t('backlog.sub', { count: f.num(items.length), points: f.num(total) })}
           </p>
         </div>
         <div className="row wrap">
-          {canCreate ? <NewTaskButton projectId={projectId} defaultStatus="backlog" /> : null}
           <Link href={`/projects/${encodeURIComponent(projectId)}/sprints`} className="btn">
             <Icon name="layers" size={15} />
             {t('nav.sprints')}
@@ -214,7 +213,10 @@ export function BacklogView({
                   data-testid="backlog-row"
                   data-code={x.code}
                   draggable={canPlan}
-                  onDragStart={() => setDragId(x.id)}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(TASK_DRAG_TYPE, `${x.id}|${currentVersion(x.id)}`);
+                    setDragId(x.id);
+                  }}
                   onDragEnd={() => {
                     setDragId(null);
                     setDrop(null);

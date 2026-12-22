@@ -1,12 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
-import { Badge, Progress } from '@plan/ui';
-import { AddKeyResultForm, ObjectiveActions } from '../../../../components/goals/goal-forms';
-import { KeyResultRow } from '../../../../components/goals/objective-views';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { Badge } from '@plan/ui';
+import {
+  AddKeyResultForm,
+  ObjectiveActions,
+  ObjectiveButton,
+} from '../../../../components/goals/goal-forms';
+import { goalOptions } from '../../../../components/goals/goal-options.server';
+import {
+  GoalProgress,
+  KeyResultRow,
+  LinkedProjects,
+} from '../../../../components/goals/objective-views';
 import { LoadFailed, NoAccess, PageHead } from '../../../../components/organization/page-state';
 import { NotFoundView } from '../../../../components/not-found-view';
-import { percent } from '../../../../lib/api/goals';
 import { getGoalsApi } from '../../../../lib/api/workspace.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getFormat } from '../../../../lib/server-format';
@@ -20,11 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ObjectivePage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, t, session, f] = await Promise.all([
+  const [{ id }, t, session, f, locale] = await Promise.all([
     params,
     getTranslations('goals'),
     getSession(),
     getFormat(),
+    getLocale(),
   ]);
   if (!hasPermission(session.permissions, 'goal.read')) {
     return (
@@ -39,6 +48,21 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
   if (result.kind === 'noAccess') return <NoAccess />;
   if (result.kind !== 'ok') return <LoadFailed />;
   const o = result.data;
+  const [options, others] = o.canManage
+    ? await Promise.all([
+        goalOptions(locale === 'ar'),
+        getGoalsApi()
+          .then((api) => api.list())
+          .then((r) => r.items)
+          .catch(() => []),
+      ])
+    : [null, []];
+  const parent = o.parentObjectiveId
+    ? (others.find((x) => x.id === o.parentObjectiveId) ??
+      (await getGoalsApi()
+        .then((api) => api.get(o.parentObjectiveId!))
+        .catch(() => null)))
+    : null;
   return (
     <>
       <PageHead
@@ -46,28 +70,65 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
         sub={`${o.department?.name ?? t('wholeOrganization')} · ${f.date(o.periodStart)} – ${f.date(o.periodEnd)}`}
         actions={
           o.canManage ? (
-            <ObjectiveActions
-              id={o.id}
-              version={o.version}
-              status={o.status}
-              keyResultCount={o.keyResultCount}
-            />
+            <div className="row wrap gap-sm">
+              {options ? (
+                <ObjectiveButton
+                  key={o.version}
+                  objective={o}
+                  departments={options.departments}
+                  projects={options.projects}
+                  parents={others
+                    .filter((x) => x.id !== o.id && x.status !== 'closed')
+                    .map((x) => ({ id: x.id, label: x.title }))}
+                />
+              ) : null}
+              <ObjectiveActions
+                id={o.id}
+                version={o.version}
+                status={o.status}
+                measurable={o.keyResultCount + o.projects.length > 0}
+              />
+            </div>
           ) : null
         }
       />
       <p>
         <Link href="/goals">{t('back')}</Link> ·{' '}
         <Badge tone="dark">{t(`status.${o.status}`)}</Badge>
+        {o.pace ? (
+          <>
+            {' '}
+            <Badge tone={o.pace === 'late' ? 'red' : o.pace === 'behind' ? 'amber' : 'green'}>
+              {t(`pace.${o.pace}`)}
+            </Badge>
+          </>
+        ) : null}
       </p>
       {o.description ? <p dir="auto">{o.description}</p> : null}
-      <Progress value={percent(o.progress) / 100} label={t('progressOf', { title: o.title })} />
+      {parent ? (
+        <p>
+          {t('supports')}{' '}
+          <Link href={`/goals/${parent.id}`} dir="auto">
+            {parent.title}
+          </Link>
+        </p>
+      ) : null}
+      <GoalProgress o={o} />
+      <h2 className="h3" style={{ marginBlockStart: 20 }}>
+        {t('fields.projects')}
+      </h2>
+      {o.projects.length ? (
+        <LinkedProjects projects={o.projects} />
+      ) : (
+        <p className="muted">{t('noProjects')}</p>
+      )}
       <h2 className="h3" style={{ marginBlockStart: 20 }}>
         {t('keyResults')}
       </h2>
       {o.keyResults.length ? (
         <ul className="gl-list" data-testid="key-result-list">
           {o.keyResults.map((k) => (
-            <KeyResultRow key={k.id} kr={k} />
+            <KeyResultRow key={k.id} kr={k} canEdit={o.canManage} />
           ))}
         </ul>
       ) : (

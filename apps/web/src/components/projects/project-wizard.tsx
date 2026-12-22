@@ -14,6 +14,7 @@ import {
   useToast,
   type SelectOption,
 } from '@plan/ui';
+import { applyStarterPlanAction } from '../../app/(shell)/projects/[id]/procedure/actions';
 import { createProjectAction } from '../../app/(shell)/projects/actions';
 import type { Department, Member } from '../../lib/api/org';
 import type { CreateProjectBody, ProjectTemplate } from '../../lib/api/projects';
@@ -22,6 +23,8 @@ import { MEMBER_ROLES } from './labels';
 import { useProjectErrorMessage } from './use-project-actions';
 import { DatePicker, Select } from '../controls';
 import type { ProcedureTemplateSummary, RoleDefault } from '../../lib/api/procedures';
+import { uploadFile } from '../files/upload-file';
+import { ProjectFilePicker } from './project-file-picker';
 import { ProcedureRanking } from './procedure-ranking';
 import {
   ProcedureStep,
@@ -65,12 +68,15 @@ export function ProjectWizard({
   members,
   departments,
   currentUserId,
+  canUpload = false,
   procedure,
 }: {
   templates: ProjectTemplate[];
   members: Member[];
   departments: Pick<Department, 'id' | 'name'>[];
   currentUserId: string;
+  /** The user may attach files (`file.upload`). */
+  canUpload?: boolean;
   /** Delivery procedures available to this user (feature on, `procedure.read`); absent = the toggle is hidden. */
   procedure?: {
     templates: ProcedureTemplateSummary[];
@@ -94,6 +100,9 @@ export function ProjectWizard({
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<{ field?: string; text: string } | null>(null);
   const [addId, setAddId] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const [starter, setStarter] = useState(true);
+  const [progress, setProgress] = useState('');
   const [d, setD] = useState<Draft>({
     templateKey: '',
     title: '',
@@ -200,8 +209,22 @@ export function ProjectWizard({
             }),
     };
     const res = await createProjectAction(body);
-    setBusy(false);
+    if (!res.ok) setBusy(false);
     if (res.ok) {
+      // The project exists from here on: a file or plan that fails is reported, never blocks opening it.
+      const failed: string[] = [];
+      for (const [i, file] of files.entries()) {
+        setProgress(t('files.uploading', { current: i + 1, total: files.length }));
+        const up = await uploadFile({ resourceType: 'project', resourceId: res.data.id }, file);
+        if (!up.ok) failed.push(file.name);
+      }
+      if (failed.length)
+        toast(t('files.failed', { names: failed.join(', ') }), { tone: 'red', icon: 'alert' });
+      if (useProc && starter) {
+        setProgress(tp('starter.preparing'));
+        const plan = await applyStarterPlanAction(res.data.id, ar ? 'ar' : 'en');
+        if (!plan.ok) toast(tp('starter.failed'), { tone: 'red', icon: 'alert' });
+      }
       toast(tr('wizard.review.created', { name: res.data.title }), {
         tone: 'green',
         icon: 'check',
@@ -398,6 +421,9 @@ export function ProjectWizard({
             </Field>
           </div>
         ) : null}
+        {step === 'details' && canUpload ? (
+          <ProjectFilePicker files={files} onChange={setFiles} />
+        ) : null}
 
         {step === 'team' ? (
           <>
@@ -458,6 +484,17 @@ export function ProjectWizard({
           </>
         ) : null}
 
+        {step === 'procedure' && procedure ? (
+          <div className="mb">
+            <Switch
+              label={tp('starter.label')}
+              checked={starter}
+              onChange={(e) => setStarter(e.target.checked)}
+              data-testid="starter-plan"
+            />
+            <p className="muted">{tp('starter.hint')}</p>
+          </div>
+        ) : null}
         {step === 'procedure' && procedure ? (
           <ProcedureStep
             draft={pd}
@@ -647,6 +684,18 @@ export function ProjectWizard({
                     ? label(tpl.name, tpl.nameAr)
                     : t('review.blank')}
               </dd>
+              {d.clientReference.trim() ? (
+                <>
+                  <dt>{t('details.client')}</dt>
+                  <dd>{d.clientReference.trim()}</dd>
+                </>
+              ) : null}
+              {files.length ? (
+                <>
+                  <dt>{t('files.title')}</dt>
+                  <dd>{t('files.count', { count: files.length })}</dd>
+                </>
+              ) : null}
               <dt>{t('steps.team')}</dt>
               <dd>{t('review.teamLine', { count: d.members.length + 1 })}</dd>
               <dt>{useProc ? tp('stepTitle') : t('steps.plan')}</dt>
@@ -683,7 +732,7 @@ export function ProjectWizard({
         </span>
         {step === 'review' ? (
           <Button variant="dark" loading={busy} onClick={() => void create()}>
-            {busy ? t('creating') : t('create')}
+            {busy ? progress || t('creating') : t('create')}
           </Button>
         ) : (
           <Button variant="dark" onClick={next}>

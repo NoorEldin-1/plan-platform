@@ -1,0 +1,56 @@
+import { sha256Hex, uploadErrorKind, type FileItem } from '../../lib/api/files';
+import { completeUploadAction, createUploadAction } from './actions';
+
+/** Sends the bytes to the presigned URL (XHR: `fetch` has no upload progress). Resolves with the HTTP status. */
+function putWithProgress(
+  upload: { url: string; headers: Record<string, string> },
+  body: Blob,
+  onProgress: (pct: number) => void,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', upload.url);
+    for (const [k, v] of Object.entries(upload.headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => resolve(xhr.status);
+    xhr.onerror = () => reject(new Error('network'));
+    xhr.send(body);
+  });
+}
+
+export type UploadResult = { ok: true; file: FileItem } | { ok: false; error: string };
+
+/**
+ * Uploads one file: hash, intent, PUT to the object store, complete. The file is stored when this resolves but stays
+ * unusable until its malware scan is clean. `error` is a key under `files.errors`.
+ */
+export async function uploadFile(
+  target: { resourceType: string; resourceId: string },
+  file: File,
+  options: { note?: string; onProgress?: (pct: number) => void } = {},
+): Promise<UploadResult> {
+  try {
+    const sha256 = await sha256Hex(await file.arrayBuffer());
+    const created = await createUploadAction({
+      ...target,
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      sha256,
+    });
+    if (!created.ok) return { ok: false, error: uploadErrorKind(created.error.code) };
+    options.onProgress?.(0);
+    const status = await putWithProgress(created.data.upload, file, (pct) =>
+      options.onProgress?.(pct),
+    );
+    if (status < 200 || status >= 300) return { ok: false, error: 'network' };
+    const done = await completeUploadAction(created.data.file.id, options.note);
+    return done.ok
+      ? { ok: true, file: done.data }
+      : { ok: false, error: uploadErrorKind(done.error.code) };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}

@@ -21,6 +21,8 @@ export interface ViewFilters {
   to?: string;
   q?: string;
   overdue?: '1';
+  /** Delivery stage picked on the Work page (`none`: no stage). Lives in the URL only, never in a saved view. */
+  stage?: string | undefined;
 }
 
 export interface SavedView {

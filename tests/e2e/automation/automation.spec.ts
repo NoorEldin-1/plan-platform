@@ -146,9 +146,10 @@ test('build and publish a workflow with the keyboard only, trigger it and see th
   await expect(page).toHaveURL(/\/automation\/new$/);
   await ready(page);
   // The route skeleton commits (and the URL changes) before the form exists: wait for the form to take focus.
-  await expect(page.getByTestId('workflow-name')).toBeFocused();
+  await expect(page.getByTestId('describe-text')).toBeFocused();
 
-  // The name field has focus on arrival; Enter submits.
+  // The description comes first; the manual form is below it, and Enter submits its name.
+  await page.getByTestId('workflow-name').focus();
   await page.keyboard.type(`Notify ${MARK}`);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/automation\/[0-9a-f-]{36}$/);

@@ -23,7 +23,7 @@ export const GOALS_TOOLS: readonly ToolDef[] = [
     permission: 'goal.read',
     route: 'GET /goals/objectives',
     description:
-      'List goals (OKR objectives) with their progress, filtered by status, department (uuid) or a text query q.',
+      'List goals (OKR objectives) with their progress, pace against the calendar (on_track, behind, late, done) and linked projects, filtered by status, department (uuid) or a text query q.',
     input: routeInput({}, objectiveListQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], objectiveListQuery);
@@ -38,7 +38,7 @@ export const GOALS_TOOLS: readonly ToolDef[] = [
     permission: 'goal.manage',
     route: 'POST /goals/objectives',
     description:
-      'Create a goal (OKR objective) with a title and a period (periodStart and periodEnd as YYYY-MM-DD); owner, department and parent are optional uuids.',
+      'Create a goal (OKR objective) with a title and a period (periodStart and periodEnd as YYYY-MM-DD); owner, department and parent are optional uuids, and projectIds links the projects that deliver it (progress then follows their tasks until key results exist).',
     input: routeInput({}, createObjectiveBody),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createObjectiveBody);

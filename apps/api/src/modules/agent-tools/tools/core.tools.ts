@@ -31,7 +31,7 @@ const GROUP_TYPE = {
 
 /**
  * Labels every `search` hit as the organization's own data (`source: "plan-data"` and its record type), so a model
- * never presents a knowledge page or a task as the PLAN user guide (MCP-1; the guide is `search_help`, `plan-guide`).
+ * never presents a knowledge page or a task as the Plane user guide (MCP-1; the guide is `search_help`, `plan-guide`).
  */
 export function labelPlanData(res: SearchResult) {
   const tag = <T extends object, K extends keyof typeof GROUP_TYPE>(hits: T[], k: K) =>
@@ -89,7 +89,7 @@ export const CORE_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['task.read', 'member.read', 'knowledge.read'],
     route: 'GET /search',
     description:
-      'Search projects, tasks, people and knowledge pages by text (q), Arabic or English, also by meaning when AI is on. Hits are source "plan-data": the organization’s own content, not the PLAN guide (use search_help). Pass type only if the user asked for one kind. Use it to find uuids; never guess ids.',
+      'Search projects, tasks, people and knowledge pages by text (q), Arabic or English, also by meaning when AI is on. Hits are source "plan-data": the organization’s own content, not the Plane guide (use search_help). Pass type only if the user asked for one kind. Use it to find uuids; never guess ids.',
     input: routeInput({}, globalSearchQuery),
     run: async (actor, args) => {
       const { rest } = splitArgs(args, [], globalSearchQuery);

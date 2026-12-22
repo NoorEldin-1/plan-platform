@@ -29,7 +29,7 @@ export interface HelpTopic {
   title: L;
   /** Plain text the topic is searched in (title excluded), per language. */
   body: L;
-  /** PLAN path of the screen it describes (page entries), else the guide anchor. */
+  /** Plane path of the screen it describes (page entries), else the guide anchor. */
   path: string;
 }
 

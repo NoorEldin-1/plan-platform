@@ -13,7 +13,7 @@ export type LoginError = 'expired' | 'state' | 'denied' | 'failed' | 'unavailabl
 
 const ORG_COOKIE = 'plan-org';
 
-/** `login_hint` that makes the PLAN Keycloak theme go straight to its forgot-password form (see login.ftl). */
+/** `login_hint` that makes the Plane Keycloak theme go straight to its forgot-password form (see login.ftl). */
 export const RESET_LOGIN_HINT = 'plan:reset';
 
 const noStore = (res: NextResponse): NextResponse => {
@@ -64,7 +64,7 @@ export async function handleLogin(
   try {
     // Forgot password is a normal authorization request (state, PKCE and the flow cookie exist, so finishing the
     // reset signs the visitor in and lands on /auth/callback like any sign-in). The marker login hint tells the
-    // PLAN sign-in theme to open its "Forgot password?" form straight away.
+    // Plane sign-in theme to open its "Forgot password?" form straight away.
     const hintForIdp = step === 'reset' ? RESET_LOGIN_HINT : loginHint;
     auth = await runtime.oidc.createAuthorizationRequest({
       ...(hintForIdp ? { loginHint: hintForIdp } : {}),

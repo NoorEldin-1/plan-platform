@@ -52,7 +52,7 @@ export interface ScopedProject {
 
 /** Where a row can be opened (drill-down). Only records the principal may read are ever referenced. */
 export interface RowRef {
-  kind: 'project' | 'campaign';
+  kind: 'project' | 'campaign' | 'task';
   id: string;
 }
 

@@ -5,7 +5,7 @@ import { ready } from '../shell/helpers';
 import { pickDate } from '../ui-controls';
 
 /**
- * Delivery procedures (v1.2, task 7): tailoring a running project from the Procedure tab becomes a change request;
+ * Delivery procedures (v1.2, task 7): tailoring a running project from the Work page becomes a change request;
  * the stages stay as they are until it is approved. Approval applying the merge (S10 merged, its weight on S7, the
  * log row linked to the change request) is covered by the API integration tests. Runs in organization B, whose
  * change-request approval template no other spec archives.
@@ -22,8 +22,9 @@ test.describe.serial('procedure tailoring', () => {
 
   async function openTab(page: Page): Promise<void> {
     await page.goto(`/projects/${projectId}/procedure`);
+    await expect(page).toHaveURL(/\/board/); // the old address opens the Work page
     await ready(page);
-    await expect(page.getByTestId('procedure-view')).toBeVisible();
+    await expect(page.getByTestId('work')).toBeVisible();
   }
 
   test('create a T1 project with the wizard', async ({ browser }) => {
@@ -72,7 +73,7 @@ test.describe.serial('procedure tailoring', () => {
       .getByTestId('tailoring-reason')
       .fill('Internal project: an internal demo replaces the launch');
     await page.getByTestId('tailoring-submit').click();
-    await expect(page.getByTestId('tailoring-requested')).toBeVisible();
+    await expect(page.getByText('Tailoring sent for approval as a change request.')).toBeVisible();
     await expect(drawer).toHaveCount(0);
 
     expect(

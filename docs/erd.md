@@ -1103,6 +1103,13 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  objective_projects {
+    uuid id PK
+    uuid organization_id
+    uuid objective_id
+    uuid project_id
+    timestamptz created_at
+  }
   key_results {
     uuid id PK
     uuid organization_id

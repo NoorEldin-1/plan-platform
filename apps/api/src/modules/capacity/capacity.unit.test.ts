@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assigneeShare,
   buildWeeks,
+  carryOverdue,
   dayCapacity,
   divRound,
   loadState,
@@ -427,6 +428,15 @@ describe('planned utilization = assigned effort / available', () => {
       actualByDay: new Map(),
     });
     expect(clipped.map((w) => w.assignedMinutes)).toEqual([300]);
+  });
+
+  it('carries an overdue open task to the next seven days and leaves other windows alone', () => {
+    expect(carryOverdue({ start: '2026-03-02', end: '2026-03-04' }, '2026-03-05')).toEqual({
+      start: '2026-03-05',
+      end: '2026-03-11',
+    });
+    const due = { start: '2026-03-02', end: '2026-03-05' };
+    expect(carryOverdue(due, '2026-03-05')).toEqual(due);
   });
 
   it('unestimated tasks are counted apart and add no minutes', () => {

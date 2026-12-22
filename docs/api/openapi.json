@@ -3932,6 +3932,80 @@
         }
       }
     },
+    "/automation/workflows/describe": {
+      "post": {
+        "operationId": "post_automation_workflows_describe",
+        "summary": "describe",
+        "tags": [
+          "automation"
+        ],
+        "x-source": "apps/api/src/modules/automation/automation.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "automation.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  },
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  },
+                  "timezone": {
+                    "default": "UTC",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "describeWorkflowBody"
+            }
+          }
+        }
+      }
+    },
     "/automation/workflows": {
       "get": {
         "operationId": "get_automation_workflows",
@@ -11113,6 +11187,15 @@
                       "active",
                       "closed"
                     ]
+                  },
+                  "projectIds": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
                   }
                 },
                 "required": [
@@ -11293,6 +11376,15 @@
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "projectIds": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
                   }
                 },
                 "required": [
@@ -15909,6 +16001,76 @@
         }
       }
     },
+    "/projects/{id}/analysis": {
+      "post": {
+        "operationId": "post_projects_id_analysis",
+        "summary": "analyze",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/ai/project-analysis.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "analysisBody"
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/deliverables/{deliverableId}": {
       "delete": {
         "operationId": "delete_projects_id_deliverables_deliverableId",
@@ -17560,6 +17722,80 @@
         }
       }
     },
+    "/projects/{id}/procedure/stage-suggestions": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stage_suggestions",
+        "summary": "suggestStages",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "suggestStagesBody"
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/procedure/stages/{code}/complete": {
       "post": {
         "operationId": "post_projects_id_procedure_stages_code_complete",
@@ -18050,6 +18286,253 @@
           },
           "409": {
             "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/stages": {
+      "post": {
+        "operationId": "post_projects_id_procedure_stages",
+        "summary": "addStages",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stages": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "nameAr": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "afterCode": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                        },
+                        "ownerRole": {
+                          "default": "project_owner",
+                          "type": "string",
+                          "enum": [
+                            "project_owner",
+                            "tech_lead",
+                            "qa",
+                            "marketing",
+                            "management"
+                          ]
+                        },
+                        "criteria": {
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "textAr": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "text",
+                              "textAr"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "outputs": {
+                          "default": [],
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "nameAr": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "required": {
+                                "default": false,
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "nameAr"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tasks": {
+                          "default": [],
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "nameAr",
+                        "afterCode",
+                        "criteria"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "stages"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "addStagesBody"
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/procedure/starter-plan": {
+      "post": {
+        "operationId": "post_projects_id_procedure_starter_plan",
+        "summary": "starterPlan",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "project.update"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                },
+                "required": [
+                  "locale"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "starterPlanRequest"
+            }
           }
         }
       }

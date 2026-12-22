@@ -11,9 +11,11 @@ import {
   summaryBody,
   workloadBody,
 } from '../../ai/ai.schemas.js';
+import { analysisBody, ProjectAnalysisService } from '../../ai/project-analysis.service.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
 import type { ToolDef } from '../tool.types.js';
 
+const projectId = idParam('Project id (use search or list_my_projects to find it)');
 const proposalId = idParam('AI proposal id (use list_ai_proposals to find it)');
 
 /**
@@ -21,6 +23,21 @@ const proposalId = idParam('AI proposal id (use list_ai_proposals to find it)');
  * Every route sits behind the `ai` feature flag and `ai.use` held at some scope (class-level on the controller).
  */
 export const AI_TOOLS: readonly ToolDef[] = [
+  tool({
+    name: 'analyze_project',
+    module: 'ai',
+    kind: 'read',
+    sensitive: false,
+    permission: 'project.read',
+    route: 'POST /projects/:id/analysis',
+    description:
+      'Analyse one project: status summary, top 3 risks with an action each, the reasons it is late and the next steps. Changes nothing. Works without AI too (source "rules").',
+    input: routeInput({ id: projectId }, analysisBody),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, ['id'], analysisBody);
+      return svc(ProjectAnalysisService).analyze(actor, args.id.toLowerCase(), rest);
+    },
+  }),
   tool({
     name: 'ai_assist_planning',
     module: 'ai',

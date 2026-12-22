@@ -57,13 +57,13 @@ describe('applyTailoring', () => {
     const s4 = d.stages.find((s) => s.code === 'S4')!;
     expect(s4.weight).toBe(0);
     expect(s4.mergedInto).toBe('S3');
-    expect(d.stages.find((s) => s.code === 'S7')!.weight).toBe(37);
+    expect(d.stages.find((s) => s.code === 'S7')!.weight).toBe(33);
     expect(validateForPublish(d)).toEqual({ ok: true });
     expect(T1.stages.find((s) => s.code === 'S4')!.weight).toBe(7);
   });
   it('turns S10 into an internal demo', () => {
     const d = applyTailoring(T1, [{ kind: 'merge', from: 'S10', to: 'internal_demo' }]);
-    expect(d.stages.find((s) => s.code === 'S7')!.weight).toBe(40);
+    expect(d.stages.find((s) => s.code === 'S7')!.weight).toBe(36);
   });
   it.each(['S1', 'S2', 'S8', 'S11', 'G1', 'G2', 'G3'])('refuses to merge required %s', (code) => {
     expect(() => applyTailoring(T1, [{ kind: 'merge', from: code, to: 'S3' }])).toThrow(

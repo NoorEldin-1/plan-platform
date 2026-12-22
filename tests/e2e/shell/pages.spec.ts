@@ -6,7 +6,7 @@ test.describe('Dashboard', () => {
   test('renders the shell and the reference-style content', async ({ page }) => {
     await page.goto('/dashboard');
     await ready(page);
-    await expect(page).toHaveTitle('Dashboard · PLAN');
+    await expect(page).toHaveTitle('Dashboard · Plane');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome back, Roger');
     await expect(page.locator('header.topbar')).toBeVisible();
     await expect(page.locator('nav.sidebar')).toBeVisible();
@@ -33,7 +33,7 @@ test.describe('Login placeholder', () => {
   test('shows the reference layout and validates the email', async ({ page }) => {
     await page.goto('/login');
     await ready(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Plane');
     await expect(page.getByRole('button', { name: /Continue with SSO/ })).toBeVisible();
     await page.getByRole('button', { name: 'Continue with email' }).click();
     const email = page.getByLabel('Work email');
@@ -51,7 +51,7 @@ test.describe('Login placeholder', () => {
     await page.getByRole('button', { name: /Continue with SSO/ }).click();
     await expect(page.getByRole('heading', { name: 'Redirecting to Keycloak…' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Plane');
     // This page's job is the hand-over: the browser must ask the web app's /auth/login (which then redirects to the
     // identity provider). How fast the real Keycloak answers is not a property of this page and varies with the load
     // of this phase (parallel browsers on one machine), so it is not asserted here; arriving at Keycloak is asserted by

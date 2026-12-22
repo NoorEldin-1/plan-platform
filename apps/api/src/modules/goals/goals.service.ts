@@ -17,13 +17,17 @@ import {
   staleVersion,
   unprocessable,
 } from '../organizations/errors.js';
-import { can } from '@plan/permissions';
+import { can, canReadProject } from '@plan/permissions';
+import { dayInZone } from '../dashboards/dashboards.dates.js';
 import {
   keyResultProgress,
+  elapsedShare,
   objectiveProgress,
+  paceOf,
   ratioString,
   worstConfidence,
   type Confidence,
+  type Pace,
 } from './goals.progress.js';
 import type {
   CheckInBody,
@@ -64,6 +68,18 @@ export interface KeyResultDto {
   updatedAt: string;
 }
 
+export interface GoalProjectDto {
+  id: string;
+  code: string;
+  title: string;
+  titleAr: string | null;
+  status: string;
+  targetDate: string;
+  /** Completed share of the project's live tasks; null while it has none. */
+  progress: string | null;
+  overdueTasks: number;
+}
+
 export interface ObjectiveDto {
   id: string;
   title: string;
@@ -75,6 +91,15 @@ export interface ObjectiveDto {
   periodEnd: string;
   status: 'draft' | 'active' | 'closed';
   progress: string | null;
+  /** What `progress` is measured from: the key results, or the linked projects while there are none. */
+  progressSource: 'key_results' | 'projects' | null;
+  /** The share of the period that has passed. */
+  expected: string;
+  /** Progress against the calendar, for active goals only. */
+  pace: Pace | null;
+  lastCheckInAt: string | null;
+  /** Linked projects the caller may open. */
+  projects: GoalProjectDto[];
   confidence: Confidence | null;
   keyResultCount: number;
   canManage: boolean;
@@ -201,6 +226,131 @@ export class GoalsService {
     return new Map(people.map((p) => [p.id, p.user.displayName]));
   }
 
+  /** Every link of the given objectives with the project's figures; `readable` says whether the caller may see it. */
+  private async linkedProjects(tx: Tx, actor: Actor, objectiveIds: string[], today: string) {
+    const out = new Map<
+      string,
+      { dto: GoalProjectDto; ratio: number | null; readable: boolean }[]
+    >();
+    const links = objectiveIds.length
+      ? await tx.objectiveProject.findMany({
+          where: { organizationId: actor.organizationId, objectiveId: { in: objectiveIds } },
+          select: { objectiveId: true, projectId: true },
+        })
+      : [];
+    const ids = [...new Set(links.map((l) => l.projectId))];
+    if (ids.length === 0) return out;
+    const live = {
+      organizationId: actor.organizationId,
+      projectId: { in: ids },
+      deletedAt: null,
+    };
+    const [projects, counts, late] = await Promise.all([
+      tx.project.findMany({
+        where: { organizationId: actor.organizationId, id: { in: ids } },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          titleAr: true,
+          status: true,
+          targetDate: true,
+          organizationId: true,
+          workspaceId: true,
+          departmentId: true,
+          ownerMembershipId: true,
+          visibility: true,
+          members: { where: { membershipId: actor.membershipId }, select: { id: true } },
+        },
+      }),
+      tx.task.groupBy({
+        by: ['projectId', 'status'],
+        where: { ...live, status: { not: 'cancelled' } },
+        _count: { _all: true },
+      }),
+      tx.task.groupBy({
+        by: ['projectId'],
+        where: {
+          ...live,
+          status: { notIn: ['completed', 'cancelled'] },
+          dueDate: { lt: asDate(today) },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const byId = new Map(
+      projects.map((p) => {
+        const mine = counts.filter((c) => c.projectId === p.id);
+        const total = mine.reduce((n, c) => n + c._count._all, 0);
+        const done = mine.find((c) => c.status === 'completed')?._count._all ?? 0;
+        const ratio = total > 0 ? done / total : null;
+        return [
+          p.id,
+          {
+            ratio,
+            readable: canReadProject(actor.principal, p, p.members.length > 0),
+            dto: {
+              id: p.id,
+              code: p.code,
+              title: p.title,
+              titleAr: p.titleAr,
+              status: p.status as string,
+              targetDate: dayOf(p.targetDate),
+              progress: ratioString(ratio),
+              overdueTasks: late.find((x) => x.projectId === p.id)?._count._all ?? 0,
+            },
+          },
+        ] as const;
+      }),
+    );
+    for (const l of links) {
+      const p = byId.get(l.projectId);
+      if (p) out.set(l.objectiveId, [...(out.get(l.objectiveId) ?? []), p]);
+    }
+    return out;
+  }
+
+  /** Links exactly `wanted`, leaving links to projects the caller cannot see as they are. */
+  private async setProjects(tx: Tx, actor: Actor, objectiveId: string, wanted: string[]) {
+    const next = new Set(wanted);
+    const existing = await tx.objectiveProject.findMany({
+      where: { organizationId: actor.organizationId, objectiveId },
+      select: { projectId: true },
+    });
+    const have = new Set(existing.map((x) => x.projectId));
+    const rows = await tx.project.findMany({
+      where: { organizationId: actor.organizationId, id: { in: [...next, ...have] } },
+      select: {
+        id: true,
+        organizationId: true,
+        workspaceId: true,
+        departmentId: true,
+        ownerMembershipId: true,
+        visibility: true,
+        members: { where: { membershipId: actor.membershipId }, select: { id: true } },
+      },
+    });
+    const readable = new Set(
+      rows.filter((p) => canReadProject(actor.principal, p, p.members.length > 0)).map((p) => p.id),
+    );
+    if ([...next].some((id) => !readable.has(id)))
+      throw unprocessable(ORG_ERROR.REFERENCE_INVALID, 'Unknown project', { field: 'projectIds' });
+    const drop = [...have].filter((id) => !next.has(id) && readable.has(id));
+    if (drop.length)
+      await tx.objectiveProject.deleteMany({
+        where: { organizationId: actor.organizationId, objectiveId, projectId: { in: drop } },
+      });
+    const add = [...next].filter((id) => !have.has(id));
+    if (add.length)
+      await tx.objectiveProject.createMany({
+        data: add.map((projectId) => ({
+          organizationId: actor.organizationId,
+          objectiveId,
+          projectId,
+        })),
+      });
+  }
+
   private krDto(
     actor: Actor,
     o: ObjectiveRow,
@@ -264,8 +414,45 @@ export class GoalsService {
       ...rows.map((r) => r.ownerMembershipId),
       ...krRows.map((k) => k.ownerMembershipId),
     ]);
+    const org = await tx.organization.findUniqueOrThrow({
+      where: { id: actor.organizationId },
+      select: { timeZone: true },
+    });
+    const today = dayInZone(new Date(), org.timeZone);
+    const linked = await this.linkedProjects(
+      tx,
+      actor,
+      rows.map((r) => r.id),
+      today,
+    );
+    const checkIns = krRows.length
+      ? await tx.keyResultCheckIn.groupBy({
+          by: ['keyResultId'],
+          where: {
+            organizationId: actor.organizationId,
+            keyResultId: { in: krRows.map((k) => k.id) },
+          },
+          _max: { createdAt: true },
+        })
+      : [];
+    const lastCheckIn = new Map(checkIns.map((c) => [c.keyResultId, c._max.createdAt]));
     const dtos = rows.map((r): ObjectiveDto => {
       const own = krs.get(r.id) ?? [];
+      const projects = linked.get(r.id) ?? [];
+      const measured = projects.flatMap((p) => (p.ratio === null ? [] : [p.ratio]));
+      const source = own.length ? 'key_results' : measured.length ? 'projects' : null;
+      const progress = objectiveProgress(
+        own.length
+          ? own.map((k) =>
+              keyResultProgress(num(k.startValue), num(k.targetValue), num(k.currentValue)),
+            )
+          : measured,
+      );
+      const start = dayOf(r.periodStart);
+      const end = dayOf(r.periodEnd);
+      const last = own
+        .flatMap((k) => lastCheckIn.get(k.id) ?? [])
+        .sort((a, b) => b.getTime() - a.getTime())[0];
       return {
         id: r.id,
         title: r.title,
@@ -281,13 +468,12 @@ export class GoalsService {
         periodStart: dayOf(r.periodStart),
         periodEnd: dayOf(r.periodEnd),
         status: r.status as ObjectiveDto['status'],
-        progress: ratioString(
-          objectiveProgress(
-            own.map((k) =>
-              keyResultProgress(num(k.startValue), num(k.targetValue), num(k.currentValue)),
-            ),
-          ),
-        ),
+        progress: ratioString(progress),
+        progressSource: source,
+        expected: elapsedShare(start, end, today).toFixed(4),
+        pace: r.status === 'active' ? paceOf(progress, start, end, today) : null,
+        lastCheckInAt: last?.toISOString() ?? null,
+        projects: projects.filter((p) => p.readable).map((p) => p.dto),
         confidence: worstConfidence(own.map((k) => k.confidence as Confidence)),
         keyResultCount: own.length,
         canManage: this.mayManage(actor, r) && r.status !== 'closed',
@@ -393,6 +579,7 @@ export class GoalsService {
           createdByMembershipId: actor.membershipId,
         },
       });
+      if (body.projectIds?.length) await this.setProjects(tx, actor, row.id, body.projectIds);
       await recordChange(tx, actor, {
         operation: 'objective.create',
         resourceType: 'objective',
@@ -438,10 +625,15 @@ export class GoalsService {
         const n = await tx.keyResult.count({
           where: { organizationId: actor.organizationId, objectiveId: id },
         });
-        if (n === 0)
+        const linked = body.projectIds
+          ? body.projectIds.length
+          : await tx.objectiveProject.count({
+              where: { organizationId: actor.organizationId, objectiveId: id },
+            });
+        if (n + linked === 0)
           throw unprocessable(
             GOAL_ERROR.NEEDS_KEY_RESULT,
-            'Add a key result before activating the objective',
+            'Add a key result or link a project before activating the objective',
           );
       }
       const res = await tx.objective.updateMany({
@@ -463,6 +655,7 @@ export class GoalsService {
         },
       });
       if (res.count !== 1) throw staleVersion('Objective');
+      if (body.projectIds) await this.setProjects(tx, actor, id, body.projectIds);
       await recordChange(tx, actor, {
         operation: 'objective.update',
         resourceType: 'objective',

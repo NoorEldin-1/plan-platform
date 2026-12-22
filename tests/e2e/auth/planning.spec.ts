@@ -199,7 +199,8 @@ test.describe('Backlog with a real Keycloak session', () => {
   }) => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'backlog');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Backlog');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Work');
+    await expect(page.getByTestId('view-backlog')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('backlog-row')).toHaveCount(4);
     const start = await rowCodes(page);
     expect(start).toHaveLength(4);
@@ -627,7 +628,7 @@ test.describe('Permissions', () => {
 test.describe('Arabic, mobile and accessibility', () => {
   const headings: Record<string, string> = {
     sprints: 'السبرنتات',
-    backlog: 'المتأخرات',
+    backlog: 'العمل',
     risks: 'المخاطر',
     budget: 'الميزانية',
   };

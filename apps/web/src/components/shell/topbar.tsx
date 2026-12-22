@@ -135,11 +135,11 @@ export function Topbar() {
   return (
     <header className="topbar">
       {signOut.form}
-      <TransitionLink className="brandmark" href="/dashboard" aria-label="PLAN">
+      <TransitionLink className="brandmark" href="/dashboard" aria-label="Plane">
         <span className="logo">
           <Icon name="layers" size={17} />
         </span>
-        <span>PLAN</span>
+        <span>Plane</span>
       </TransitionLink>
 
       <Menu

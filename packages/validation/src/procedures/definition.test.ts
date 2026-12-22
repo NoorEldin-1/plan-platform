@@ -3,7 +3,7 @@ import { BUILTIN_PROCEDURES, PROCEDURE_WEIGHTS, withExtras } from './builtins.js
 import { procedureDefinition, validateForPublish } from './definition.js';
 
 const CODES = ['MASTER', 'T1', 'T2', 'T3', 'T4'] as const;
-// PDF p.13, copied independently of builtins.ts.
+// PDF p.13, copied independently of builtins.ts. Version 2 adds C1 and M1 with 2 points each, taken from S7.
 const TABLE: Record<string, number[]> = {
   S1: [5, 5, 6, 5, 5],
   S2: [5, 5, 6, 5, 5],
@@ -11,10 +11,12 @@ const TABLE: Record<string, number[]> = {
   S4: [7, 7, 5, 6, 10],
   S5: [5, 8, 4, 5, 7],
   S6: [5, 4, 4, 4, 4],
-  S7: [35, 30, 35, 34, 30],
+  S7: [31, 26, 31, 30, 26],
   S8: [10, 10, 12, 12, 10],
   S9: [5, 4, 4, 5, 5],
+  C1: [2, 2, 2, 2, 2],
   S10: [7, 10, 6, 6, 6],
+  M1: [2, 2, 2, 2, 2],
   S11: [5, 6, 5, 7, 5],
   S12: [3, 3, 3, 3, 3],
 };
@@ -24,10 +26,10 @@ describe('built-in procedures', () => {
     const d = BUILTIN_PROCEDURES[code].definition;
     expect(procedureDefinition.safeParse(d).success).toBe(true);
     expect(validateForPublish(d)).toEqual({ ok: true });
-    expect(d.stages).toHaveLength(12);
+    expect(d.stages).toHaveLength(14);
     expect(d.gates.map((g) => g.code)).toEqual(['G1', 'G2', 'G3']);
   });
-  it('uses the exact weights from the PDF', () => {
+  it('uses the weights of version 2', () => {
     CODES.forEach((code, col) => {
       for (const [stage, weights] of Object.entries(TABLE)) {
         const s = BUILTIN_PROCEDURES[code].definition.stages.find((x) => x.code === stage);

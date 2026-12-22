@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectNotFound } from '../../../../../components/planning/project-not-found';
@@ -18,10 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProjectSettingsPage({ params }: { params: Promise<{ id: string }> }) {
-  const [session, { id }, t] = await Promise.all([
+  const [session, { id }, t, tca] = await Promise.all([
     getSession(),
     params,
     getTranslations('projectSettings'),
+    getTranslations('clientAccess'),
   ]);
   if (!hasPermission(session.permissions, 'project.read')) return <NoAccess />;
 
@@ -52,7 +54,18 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
       <div className="pj-set">
-        <h1 className="h2">{t('title')}</h1>
+        <div className="page-head">
+          <h1>{t('title')}</h1>
+          {hasPermission(session.permissions, 'client.manage_access') ? (
+            <Link
+              className="btn"
+              href={`/projects/${encodeURIComponent(id)}/client-access`}
+              data-testid="open-client-access"
+            >
+              {tca('title')}
+            </Link>
+          ) : null}
+        </div>
         <TaskTemplatesPanel
           projectId={id}
           templates={templates}

@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, bpToPercent, isDay, parsePeriod } from './workload-logic';
+import type { MemberWorkload } from '../../lib/api/capacity';
+import {
+  addDays,
+  bpToPercent,
+  byLoad,
+  dataGaps,
+  isDay,
+  parseFilters,
+  parsePeriod,
+  weekStart,
+  weeksOf,
+  workloadHref,
+} from './workload-logic';
+
+const member = (
+  name: string,
+  over: Partial<MemberWorkload> & { bp?: number; conflicts?: number },
+) =>
+  ({
+    displayName: name,
+    openTasks: 0,
+    items: [],
+    ...over,
+    totals: { utilizationBp: over.bp ?? 0, conflictWeeks: over.conflicts ?? 0 },
+  }) as unknown as MemberWorkload;
 
 describe('workload logic', () => {
   it('shows basis points as an exact two decimal percentage', () => {
@@ -9,6 +33,32 @@ describe('workload logic', () => {
     expect(bpToPercent(0)).toBe('0.00');
     expect(bpToPercent(15000)).toBe('150.00');
     expect(bpToPercent(null)).toBeNull();
+  });
+
+  it('works in whole weeks starting on Monday', () => {
+    expect(weekStart('2027-01-10')).toBe('2027-01-04');
+    expect(weekStart('2027-01-04')).toBe('2027-01-04');
+    expect(weeksOf('2027-01-04', '2027-01-31')).toBe(4);
+    expect(weeksOf('2027-01-05', '2027-01-11')).toBeNull();
+  });
+
+  it('keeps valid filters in the link and drops the rest', () => {
+    const departmentId = '0b8a5b1e-3c55-4c1e-9d3b-0f0a51d8c001';
+    expect(parseFilters({ departmentId, projectId: 'x' })).toEqual({ departmentId });
+    expect(workloadHref('2027-01-04', '2027-01-10', { departmentId })).toBe(
+      `/workload?from=2027-01-04&to=2027-01-10&departmentId=${departmentId}`,
+    );
+  });
+
+  it('counts a shared task once and puts the busiest people first', () => {
+    const items = [{ taskId: 'a', minutes: null, overdue: true, scheduled: true }];
+    const people = [
+      member('Idle', { items }),
+      member('Busy', { bp: 9000, items }),
+      member('Over', { bp: 100, conflicts: 1 }),
+    ];
+    expect(dataGaps({ members: people })).toEqual({ overdue: 1, noEstimate: 1, noDates: 0 });
+    expect([...people].sort(byLoad).map((m) => m.displayName)).toEqual(['Over', 'Busy', 'Idle']);
   });
 
   it('validates days and periods', () => {

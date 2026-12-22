@@ -1,7 +1,14 @@
 'use server';
 
 import { toActionResult, type ActionResult } from '../../../lib/api/org';
-import type { Hook, Run, ValidationIssue, Workflow } from '../../../lib/api/automation';
+import type {
+  DescribedWorkflow,
+  DescribeWorkflowInput,
+  Hook,
+  Run,
+  ValidationIssue,
+  Workflow,
+} from '../../../lib/api/automation';
 import { getAutomationApi } from '../../../lib/api/automation.server';
 
 /** Server actions of the automation screens (task 4.2). The API owns every authorization decision. */
@@ -11,6 +18,22 @@ export async function createWorkflowAction(input: {
   description?: string;
 }): Promise<ActionResult<Workflow>> {
   return toActionResult(async () => (await getAutomationApi()).createWorkflow(input));
+}
+
+/** Builds a draft from a person's words. It is not published or enabled. */
+export async function describeWorkflowAction(
+  input: DescribeWorkflowInput,
+): Promise<ActionResult<DescribedWorkflow>> {
+  return toActionResult(async () => (await getAutomationApi()).describeWorkflow(input));
+}
+
+export async function archiveWorkflowAction(
+  id: string,
+  expectedVersion: number,
+): Promise<ActionResult<void>> {
+  return toActionResult(async () =>
+    (await getAutomationApi()).archiveWorkflow(id, expectedVersion),
+  );
 }
 
 export async function saveWorkflowAction(

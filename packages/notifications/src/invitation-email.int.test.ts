@@ -76,7 +76,7 @@ beforeAll(async () => {
     host: container.getHost(),
     port: container.getMappedPort(1025),
     secure: false,
-    from: 'PLAN <no-reply@plan.local>',
+    from: 'Plane <no-reply@plan.local>',
   });
 });
 
@@ -97,7 +97,7 @@ describe('invitation e-mail against a real Mailpit', () => {
 
     const mail = await waitForMessage('en.user@example.test');
     expect(mail.From.Address).toBe('no-reply@plan.local');
-    expect(mail.Subject).toBe('Roger invited you to join Nile Agency on PLAN');
+    expect(mail.Subject).toBe('Roger invited you to join Nile Agency on Plane');
     const link = `http://localhost:3000/invites/${TOKEN}`;
     expect(mail.Text).toContain(link);
     expect(mail.HTML).toContain(`href="${link}"`);

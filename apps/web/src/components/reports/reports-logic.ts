@@ -4,6 +4,8 @@ import {
   type Cell,
   type CellKind,
   type ReportFilters,
+  type ReportResult,
+  type ReportType,
 } from '../../lib/api/reports';
 
 /** Pure helpers of the reports page (task 3.12): URL filters and exact-decimal display. */
@@ -113,8 +115,52 @@ export function formatCell(
 }
 
 /** Where a drill-down link goes (the pages enforce their own authorization). */
-export const refHref = (ref: { kind: 'project' | 'campaign'; id: string }): string =>
-  ref.kind === 'project' ? `/projects/${ref.id}` : `/studio/campaigns/${ref.id}`;
+export const refHref = (ref: { kind: 'project' | 'campaign' | 'task'; id: string }): string =>
+  ref.kind === 'campaign'
+    ? `/studio/campaigns/${ref.id}`
+    : `/${ref.kind === 'task' ? 'tasks' : 'projects'}/${ref.id}`;
+
+/** What the chart above a report draws: its label column and at most two measures. No entry = no chart. */
+export const CHARTS: Partial<
+  Record<
+    ReportType,
+    { label: string; series: [string, ...string[]]; kind: CellKind; time?: boolean }
+  >
+> = {
+  projects_overview: { label: 'title', series: ['tasksOpen', 'tasksOverdue'], kind: 'integer' },
+  task_throughput: {
+    label: 'bucket',
+    series: ['created', 'completed'],
+    kind: 'integer',
+    time: true,
+  },
+  time_by_period: { label: 'bucket', series: ['hours'], kind: 'decimal', time: true },
+  team_performance: { label: 'person', series: ['completed', 'tasksOverdue'], kind: 'integer' },
+};
+
+export interface ChartRow {
+  label: string;
+  values: number[];
+}
+
+/** The ten biggest rows of a report (or every period, in order), with rows of the same label added up. */
+export function chartRows(result: Pick<ReportResult, 'rows' | 'type'>, ar: boolean): ChartRow[] {
+  const spec = isReportType(result.type) ? CHARTS[result.type] : undefined;
+  if (!spec) return [];
+  const byLabel = new Map<string, number[]>();
+  for (const row of result.rows) {
+    const label = spec.label === 'title' ? rowTitle(row, ar) : String(row[spec.label] ?? '');
+    const values = byLabel.get(label) ?? spec.series.map(() => 0);
+    byLabel.set(
+      label,
+      values.map((v, i) => v + Number(row[spec.series[i]!] ?? 0)),
+    );
+  }
+  const rows = [...byLabel].map(([label, values]) => ({ label, values }));
+  if (rows.every((r) => r.values.every((v) => v === 0))) return [];
+  if (spec.time) return rows;
+  return rows.sort((a, b) => Math.max(...b.values) - Math.max(...a.values)).slice(0, 10);
+}
 
 /** The Arabic title column is merged into the title cell (shown instead of the English one in Arabic). */
 export const hiddenColumn = (key: string): boolean => key === 'titleAr';

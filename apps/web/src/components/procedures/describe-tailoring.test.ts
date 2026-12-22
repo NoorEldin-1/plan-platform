@@ -5,7 +5,7 @@ import en from '../../../messages/en.json';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({}));
 
-const { describeTailoring } = await import('./procedure-view');
+const { describeTailoring } = await import('./stage-drawer');
 
 const tr =
   (m: typeof en) =>

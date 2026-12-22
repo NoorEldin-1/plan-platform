@@ -1,6 +1,6 @@
 {
   "common": {
-    "tagline": "PLAN work management platform",
+    "tagline": "Plane work management platform",
     "skipToContent": "Skip to content",
     "confirm": "Confirm",
     "cancel": "Cancel",
@@ -74,7 +74,7 @@
     "myAccount": "My account",
     "myTimesheet": "My timesheet",
     "signOut": "Sign out",
-    "signOutTitle": "Sign out of PLAN?",
+    "signOutTitle": "Sign out of Plane?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
     "notificationsUnread": "Notifications ({count} unread)",
     "guide": "User guide",
@@ -172,7 +172,7 @@
     "invalidText": "For your security we signed you out. Sign in again to continue.",
     "suspendedTitle": "Your membership is suspended",
     "suspendedText": "An owner of Nile Digital Agency suspended your access. Contact them to restore it.",
-    "heading": "Sign in to PLAN",
+    "heading": "Sign in to Plane",
     "sub": "Use your organization account. We never see your password.",
     "sso": "Continue with SSO (Keycloak)",
     "or": "or",
@@ -181,7 +181,7 @@
     "emailError": "Enter a valid email address.",
     "continueEmail": "Continue with email",
     "forgot": "Forgot password?",
-    "newTo": "New to PLAN?",
+    "newTo": "New to Plane?",
     "createAccount": "Create an account",
     "trouble": "Trouble signing in?",
     "troubleLink": "Contact your administrator",
@@ -861,7 +861,7 @@
         "visibilityMembers": "Members only",
         "visibilityOrg": "Whole organization",
         "objective": "Objective",
-        "client": "Client reference"
+        "client": "Client name"
       },
       "team": {
         "title": "Project team",
@@ -908,6 +908,14 @@
         "start": "Enter a start date.",
         "target": "Enter a target date on or after the start date.",
         "milestoneRange": "Every milestone date must fall between the start and target dates."
+      },
+      "files": {
+        "title": "Project files",
+        "hint": "Up to {max} files: images, PDF, text and video. They upload when you create the project.",
+        "remove": "Remove {name}",
+        "uploading": "Uploading file {current} of {total}…",
+        "failed": "The project was created, but these files were not uploaded: {names}. Add them from the Files tab.",
+        "count": "{count, plural, one {# file} other {# files}}"
       }
     },
     "overview": {
@@ -921,7 +929,7 @@
         "dates": "Dates",
         "visibility": "Visibility",
         "budget": "Budget",
-        "client": "Client reference",
+        "client": "Client name",
         "template": "Created from",
         "none": "Not set",
         "health": "Health"
@@ -992,7 +1000,9 @@
         "approver": "Approver",
         "client_guest": "Client guest"
       },
-      "actions": "Project actions"
+      "actions": "Project actions",
+      "menu": "Actions",
+      "fullReport": "Full report"
     },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
@@ -1021,7 +1031,54 @@
       "saved": "Project details saved",
       "noPermission": "You may not edit this project.",
       "stale": "Someone else changed this project. Reload and try again.",
-      "failed": "The project could not be saved. Try again."
+      "failed": "The project could not be saved. Try again.",
+      "client": "Client name"
+    },
+    "brief": {
+      "tasksDone": "Tasks done",
+      "overdue": "Overdue",
+      "noTasks": "No tasks yet.",
+      "openRisks": "Open risks",
+      "blocking": "Blocking",
+      "score": "Probability times impact",
+      "noRisks": "No open risks.",
+      "start": "Starts",
+      "target": "Due",
+      "nextMilestone": "Next milestone:",
+      "noMilestones": "No open milestones.",
+      "activeSprint": "Active",
+      "nextSprint": "Next",
+      "dates": "Dates",
+      "noSprints": "No sprint is planned.",
+      "spent": "Spent",
+      "planned": "Planned",
+      "noBudget": "No budget is set.",
+      "environments": "Environments",
+      "linkedOutputs": "Linked outputs",
+      "moreFiles": "{count, plural, one {and # more file} other {and # more files}}",
+      "noFiles": "No files yet."
+    },
+    "analysis": {
+      "title": "Project analysis",
+      "sub": "Where the project stands, its main risks and what to do next.",
+      "run": "Analyse the project",
+      "again": "Analyse again",
+      "failed": "The analysis did not finish. Try again.",
+      "risks": "Top risks",
+      "noRisks": "No open risks recorded.",
+      "delays": "Reasons for delay",
+      "noDelays": "Nothing is late.",
+      "nextSteps": "Next steps",
+      "noSteps": "Nothing to do now.",
+      "byAi": "Written by AI from the project's data. Check it before you act on it.",
+      "byRules": "Calculated from the project's data, without AI.",
+      "status": {
+        "not_started": "Not started",
+        "on_track": "On track",
+        "at_risk": "Needs attention",
+        "late": "Late",
+        "done": "Done"
+      }
     }
   },
   "notifications": {
@@ -1601,8 +1658,9 @@
       "yes": "Yes",
       "no": "No",
       "stage": "Procedure stage",
-      "stageCode": "Procedure stage code (S7 = build)",
-      "buildTrack": "Build track"
+      "stageCode": "Stage",
+      "buildTrack": "Build track",
+      "noStage": "No stage"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -1946,7 +2004,8 @@
       "files": "Files",
       "settings": "Settings",
       "procedure": "Procedure",
-      "profile": "Profile"
+      "profile": "Profile",
+      "work": "Work"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -2765,27 +2824,28 @@
       "created": "{code} created",
       "titleRequired": "Enter a title for the task.",
       "failed": "Could not create the task. Try again.",
-      "noPermission": "You do not have permission to create tasks here."
+      "noPermission": "You do not have permission to create tasks here.",
+      "stageNotSet": "The task was created, but not placed in {stage}."
     }
   },
   "goals": {
     "title": "Goals",
-    "sub": "Objectives and key results, rolled up from check-ins.",
-    "newObjective": "New objective",
-    "create": "Create objective",
+    "sub": "What the company wants to reach, and whether the projects behind it are getting there.",
+    "newObjective": "New goal",
+    "create": "Create goal",
     "add": "Add",
     "addKeyResult": "Add a key result",
-    "emptyTitle": "No objectives yet",
-    "emptyText": "Objectives you may read appear here.",
+    "emptyTitle": "No goals yet",
+    "emptyText": "Create a goal, link the projects that deliver it, and follow its progress here.",
     "wholeOrganization": "Whole organization",
     "back": "Back to goals",
     "keyResults": "Key results",
-    "children": "Supporting objectives",
+    "children": "Supporting goals",
     "noKeyResults": "No key results yet",
     "progressOf": "Progress of {title}",
     "valueOf": "{current} of {target}",
     "activate": "Activate",
-    "close": "Close objective",
+    "close": "Close goal",
     "checkIn": "Check in",
     "history": "History",
     "noCheckIns": "No check-ins yet.",
@@ -2801,7 +2861,9 @@
       "unit": "Unit",
       "value": "Current value",
       "confidence": "Confidence",
-      "note": "Note"
+      "note": "Note",
+      "parent": "Supports the goal",
+      "projects": "Projects that deliver it"
     },
     "units": {
       "number": "Number",
@@ -2823,11 +2885,52 @@
       "STALE_VERSION": "Someone else changed this. Reload and retry.",
       "OBJECTIVE_CLOSED": "A closed objective can no longer be changed.",
       "OBJECTIVE_NOT_ACTIVE": "Check-ins are recorded on active objectives only.",
-      "OBJECTIVE_NEEDS_KEY_RESULT": "Add a key result before activating.",
+      "OBJECTIVE_NEEDS_KEY_RESULT": "Add a key result or link a project before activating.",
       "OBJECTIVE_CYCLE": "An objective cannot sit under itself.",
       "FORBIDDEN": "You do not have access to do this.",
       "REFERENCE_INVALID": "One of the selected values is not valid.",
       "VALIDATION_FAILED": "Check the values and try again."
+    },
+    "editObjective": "Edit goal",
+    "editKeyResult": "Edit key result",
+    "edit": "Edit",
+    "save": "Save",
+    "titleExample": "For example: launch the client portal",
+    "datesOrder": "The end date is before the start date.",
+    "noParent": "None",
+    "projectsHint": "Until the goal has key results, its progress follows the tasks of these projects.",
+    "addProject": "Add a project",
+    "removeProject": "Remove {name}",
+    "notMeasured": "Not measured yet: add a key result or link a project",
+    "expected": "{value} of the time has passed",
+    "fromProjects": "measured from its projects",
+    "noTasks": "No tasks yet",
+    "dueOn": "Due {date}",
+    "overdueTasks": "{count, plural, one {# overdue task} other {# overdue tasks}}",
+    "keyResultCount": "{count, plural, =0 {No key results} one {# key result} other {# key results}}",
+    "stale": "No check-in for {count} days",
+    "supports": "Supports",
+    "noProjects": "No linked projects. Edit the goal to link the projects that deliver it.",
+    "search": "Search goals",
+    "statusFilter": "Status",
+    "openGoals": "Open goals",
+    "allGoals": "All goals",
+    "allDepartments": "All departments",
+    "noMatchTitle": "No goals match",
+    "noMatchText": "Change the filters to see more goals.",
+    "clearFilters": "Clear filters",
+    "summary": {
+      "active": "Active goals",
+      "average": "Average progress",
+      "onTrack": "On track",
+      "behind": "Behind",
+      "late": "Late"
+    },
+    "pace": {
+      "done": "Reached",
+      "on_track": "On track",
+      "behind": "Behind",
+      "late": "Late"
     }
   },
   "knowledge": {
@@ -3307,14 +3410,20 @@
       "task_throughput": "Task throughput",
       "budget_variance": "Budget variance",
       "time_by_period": "Time by period",
-      "campaigns_overview": "Campaigns overview"
+      "campaigns_overview": "Campaigns overview",
+      "overdue_tasks": "Overdue tasks",
+      "team_performance": "Team performance",
+      "risks_overview": "Open risks"
     },
     "typeHelp": {
       "projects_overview": "Open, overdue and completed tasks per project. Overdue means open with a due day before today in the organization time zone.",
       "task_throughput": "Tasks created and completed per period. A task counts as completed on the day of its latest completion event, if it is still completed.",
       "budget_variance": "Planned, actual and variance per project, grouped by currency. Amounts in different currencies are never added together.",
       "time_by_period": "Recorded time per period and project, never per person. Hours are minutes divided by 60, rounded half up to two decimals.",
-      "campaigns_overview": "Campaigns of the brands you can see whose dates overlap the period, with their budgets per currency. Budgets in different currencies are never added together."
+      "campaigns_overview": "Campaigns of the brands you can see whose dates overlap the period, with their budgets per currency. Budgets in different currencies are never added together.",
+      "overdue_tasks": "Every open task past its due day, the longest overdue first. This is the state right now, whatever the period.",
+      "team_performance": "Tasks per assignee. Completed tasks are the ones finished in the period; on time looks only at those that had a due day. A task with two assignees counts for both.",
+      "risks_overview": "Every risk that is not closed, the highest score first. This is the state right now, whatever the period."
     },
     "filters": {
       "label": "Report filters",
@@ -3372,7 +3481,21 @@
       "name": "Campaign",
       "startDate": "Start",
       "endDate": "End",
-      "budget": "Budget"
+      "budget": "Budget",
+      "taskCode": "Task",
+      "task": "Title",
+      "assignees": "Assigned to",
+      "dueDate": "Due",
+      "daysLate": "Days late",
+      "person": "Person",
+      "onTimeRate": "On time",
+      "riskCode": "Risk",
+      "risk": "Description",
+      "score": "Score",
+      "probability": "Probability",
+      "impact": "Impact",
+      "owner": "Owner",
+      "response": "Response"
     },
     "status": {
       "draft": "Draft",
@@ -3383,7 +3506,19 @@
       "planned": "Planned",
       "paused": "Paused",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "backlog": "Backlog",
+      "todo": "To do",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "in_review": "In review",
+      "pending_approval": "Awaiting approval",
+      "changes_requested": "Changes requested",
+      "blocked": "Blocked",
+      "open": "Open",
+      "mitigated": "Mitigated",
+      "accepted": "Accepted",
+      "closed": "Closed"
     },
     "exports": {
       "title": "Exports",
@@ -3457,29 +3592,55 @@
         "default": "The schedule could not be saved."
       },
       "brand": "Brand (optional)"
+    },
+    "typeShort": {
+      "projects_overview": "Where each project stands",
+      "overdue_tasks": "What is late, and with whom",
+      "task_throughput": "Work created and finished",
+      "team_performance": "What each person delivered",
+      "risks_overview": "What may go wrong",
+      "budget_variance": "Planned against spent",
+      "time_by_period": "Hours per project",
+      "campaigns_overview": "Campaigns and their budgets"
+    },
+    "totals": {
+      "task": "Overdue tasks",
+      "risk": "Open risks"
+    },
+    "project": {
+      "title": "Full project report",
+      "sub": "Every detail of one project: stages, tasks, risks, sprints, budget, team and files.",
+      "pick": "Project",
+      "open": "Open report",
+      "excel": "Download Excel"
     }
   },
   "workload": {
     "title": "Workload",
-    "sub": "Available time, planned effort and utilization for the people you manage.",
-    "formula": "Available time = scheduled working time minus holidays and approved leave. Utilization = planned effort divided by available time. When nothing is available it is shown as unavailable, never as a percentage.",
+    "sub": "Who has room, who is overloaded, and which tasks cause it.",
+    "formula": "Available time = working hours minus holidays and approved leave. Utilization = planned effort divided by available time. A task's estimate is shared equally by its assignees and spread over the working days between its start and due dates. An overdue task still has to be done, so its effort counts in the next seven days.",
     "percent": "{value}%",
     "nav": {
       "label": "Period",
-      "previous": "Previous period",
-      "next": "Next period"
+      "previous": "Previous",
+      "next": "Next",
+      "today": "Today",
+      "length": "Length of the period",
+      "weeks": "{count, plural, one {# week} other {# weeks}}"
     },
     "summary": {
       "title": "Summary",
-      "sub": "All people shown, for the selected period."
+      "sub": "All people shown, for the selected period.",
+      "over": "People over capacity",
+      "overdue": "Overdue tasks"
     },
     "col": {
       "person": "Person",
       "available": "Available",
       "assigned": "Planned effort",
       "utilization": "Utilization",
-      "actual": "Actual time",
-      "notes": "Notes"
+      "actual": "Logged time",
+      "total": "Whole period"
     },
     "state": {
       "unavailable": "Unavailable",
@@ -3494,16 +3655,19 @@
     "flags": {
       "scheduledWhileUnavailable": "Work is scheduled while this person is unavailable",
       "conflict": "Booked beyond capacity in {count, plural, one {# week} other {# weeks}}",
-      "unestimated": "{count, plural, one {# task has} other {# tasks have}} no estimate",
-      "unavailableEffort": "{count} min fall on days with no available time"
+      "unavailableEffort": "{time} of work falls on days off",
+      "overdue": "{count, plural, one {# overdue task} other {# overdue tasks}}"
     },
     "detail": {
-      "summary": "Weeks and tasks",
-      "caption": "Weekly breakdown for {name}",
-      "week": "Week",
-      "tasks": "Contributing tasks",
-      "hidden": "Work in projects you cannot see",
-      "unscheduled": "{count, plural, one {# open task has} other {# open tasks have}} no dates ({minutes} not placed in any week)."
+      "summary": "{count, plural, =0 {No open tasks} one {# open task} other {# open tasks}}",
+      "caption": "Open tasks of {name}",
+      "noEstimate": "No estimate",
+      "noDates": "No dates",
+      "overdue": "Overdue since {date}",
+      "due": "Due {date}",
+      "starts": "Starts {date}",
+      "hidden": "{count, plural, one {# more task is} other {# more tasks are}} not listed: in projects you cannot open, or beyond the first 50.",
+      "none": "Nothing is assigned in this period."
     },
     "table": {
       "label": "Workload by person"
@@ -3513,7 +3677,38 @@
       "text": "No people are in your scope for this period."
     },
     "truncated": "Only the first 100 people are shown. Narrow the scope to see the rest.",
-    "timeZone": "Weeks run Monday to Sunday. Organization time zone: {zone}."
+    "timeZone": "Weeks run Monday to Sunday. Organization time zone: {zone}.",
+    "how": "How this is calculated",
+    "cell": "{planned} of {available}",
+    "logged": "Logged {time}",
+    "gaps": {
+      "title": "The real load is higher than shown",
+      "noEstimate": "{count, plural, one {# task has} other {# tasks have}} no estimate, so its effort is not counted.",
+      "noDates": "{count, plural, one {# task has} other {# tasks have}} no dates, so it is not in any week.",
+      "noSchedule": "{count, plural, one {# person has} other {# people have}} no working hours. Set them in Organization, Work schedules."
+    },
+    "filters": {
+      "department": "Department",
+      "project": "Project",
+      "allDepartments": "All departments",
+      "allProjects": "All projects"
+    },
+    "plan": {
+      "button": "Plan",
+      "open": "Plan {code}",
+      "estimate": "Estimate in hours",
+      "estimateHint": "For the whole task. Assignees share it equally.",
+      "start": "Start date",
+      "due": "Due date",
+      "datesOrder": "The due date is before the start date.",
+      "who": "Assigned to",
+      "whoHint": "People with the most room come first.",
+      "save": "Save",
+      "saved": "{code} updated",
+      "noPermission": "You cannot edit this task.",
+      "changed": "Someone else changed this task. Refresh the page and try again.",
+      "failed": "The task was not saved. Try again."
+    }
   },
   "schedules": {
     "title": "Work schedules",
@@ -4566,10 +4761,10 @@
     },
     "mcp_server": {
       "label": "MCP server",
-      "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
+      "description": "Connect Claude and other MCP clients to Plane with your own permissions."
     },
     "ai_agent": {
-      "label": "PLAN Assistant",
+      "label": "Plane Assistant",
       "description": "The chat assistant that answers questions and prepares actions you confirm."
     }
   },
@@ -4998,13 +5193,14 @@
       "secretWarning": "Copy the secret first: it cannot be shown again. When it is stored, choose “I have copied the secret”."
     },
     "new": {
-      "title": "New workflow",
-      "sub": "Name it, then build it on the canvas.",
+      "title": "New automation",
+      "sub": "Describe it in your words, or build it step by step.",
       "name": "Name",
       "nameRequired": "Enter a name.",
       "description": "Description",
       "create": "Create and open builder",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "manual": "Build it yourself"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -5018,7 +5214,11 @@
       "STALE_VERSION": "Someone else changed this workflow. Reload the page and try again.",
       "FORBIDDEN": "You do not have permission to do this.",
       "VALIDATION_FAILED": "Some values are not valid.",
-      "NOT_FOUND": "It no longer exists."
+      "NOT_FOUND": "It no longer exists.",
+      "AUTOMATION_NOT_UNDERSTOOD": "The description was not clear enough. Say when it starts and what it should do.",
+      "AI_UNAVAILABLE": "AI is not available right now. Try again later, or build the automation yourself below.",
+      "AI_BUDGET_EXCEEDED": "The AI budget is used up. You can build the automation yourself below.",
+      "AI_POLICY_DENIED": "AI is not allowed for this in your organization. Build the automation yourself below."
     },
     "events": {
       "project_created": "Project created",
@@ -5093,6 +5293,26 @@
       "VALIDATION_FAILED": "Some values were not valid.",
       "STALE_VERSION": "The record was changed by someone else.",
       "CONFLICT": "The change conflicts with the current state."
+    },
+    "describe": {
+      "label": "Describe what should happen",
+      "hint": "Say when it starts, what it should do and for whom.",
+      "examples": "Examples",
+      "example": {
+        "done": "When a task is completed, notify me",
+        "monday": "Every Monday at 9 am, remind me to review the late tasks",
+        "blocked": "When a task becomes blocked, send me a notification"
+      },
+      "tooShort": "Write a sentence that says when it starts and what it should do.",
+      "build": "Build the automation",
+      "building": "Building it now…",
+      "reviewSub": "Check what it will do. It does not run until you turn it on.",
+      "questions": "Please check",
+      "incomplete": "Some details are missing. Open the editor to complete them, then turn it on there.",
+      "turnOn": "Turn it on",
+      "turnedOn": "“{name}” is on",
+      "edit": "Open in the editor",
+      "discard": "Discard"
     }
   },
   "security": {
@@ -5823,6 +6043,12 @@
         "template": "Choose a procedure template.",
         "reason": "Say why you chose this template (at least 3 characters).",
         "mergeReason": "Give a reason for this change (at least 3 characters)."
+      },
+      "starter": {
+        "label": "Prepare a starting plan",
+        "hint": "Adds suggested tasks for every stage, plus risks, sprints and milestones spread over your dates. You can edit or delete all of it.",
+        "preparing": "Preparing the plan…",
+        "failed": "The project was created, but its starting plan was not. Add it from the Work tab."
       }
     },
     "tab": {
@@ -5871,7 +6097,8 @@
         "merge": "Merged",
         "demote_poc": "POC demoted",
         "add_hybrid_track": "Hybrid track",
-        "reweight": "Reweighted"
+        "reweight": "Reweighted",
+        "add_stage": "Stage added"
       },
       "kind": {
         "url": "Web address",
@@ -5904,7 +6131,8 @@
         "FORBIDDEN": "You do not have permission to do this."
       },
       "linkEmpty": "Enter the address, page or file id first.",
-      "linkHttps": "Use a full https:// address."
+      "linkHttps": "Use a full https:// address.",
+      "logAdded": "{code} after {after}"
     },
     "ranking": {
       "title": "Suggested templates",
@@ -5974,13 +6202,13 @@
     }
   },
   "assistant": {
-    "open": "Ask PLAN",
-    "title": "PLAN Assistant",
+    "open": "Ask Plane",
+    "title": "Plane Assistant",
     "close": "Close the assistant",
     "newChat": "New chat",
     "history": "History",
     "noHistory": "No conversations yet",
-    "placeholder": "Ask about your work, or ask PLAN to do something…",
+    "placeholder": "Ask about your work, or ask Plane to do something…",
     "send": "Send",
     "thinking": "The assistant is working",
     "emptyTitle": "Ask a question or describe what you want done. Try:",
@@ -6027,7 +6255,7 @@
   },
   "mcpServer": {
     "title": "Connections",
-    "sub": "Connect Claude and other AI apps to PLAN with the Model Context Protocol (MCP). They act as you, with your permissions.",
+    "sub": "Connect Claude and other AI apps to Plane with the Model Context Protocol (MCP). They act as you, with your permissions.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the text and copy it.",
@@ -6047,14 +6275,14 @@
       "command": "Command",
       "claudeAiSteps": {
         "s1": "In claude.ai open Settings, then Connectors, then “Add custom connector”.",
-        "s2": "Give it a name (for example PLAN) and paste the MCP server URL above.",
+        "s2": "Give it a name (for example Plane) and paste the MCP server URL above.",
         "s3": "Open “Advanced settings”, choose “Your own OAuth client” and enter the Client ID below. Leave the client secret empty.",
-        "s4": "Press Add, then Connect, and sign in with your PLAN account."
+        "s4": "Press Add, then Connect, and sign in with your Plane account."
       },
       "cimdNote": "“Claude's OAuth client (CIMD)” is not supported yet: choose “Your own OAuth client”.",
       "claudeCodeSteps": {
         "s1": "Run this command in a terminal.",
-        "s2": "Start Claude Code, run /mcp, choose plan and sign in with your PLAN account in the browser."
+        "s2": "Start Claude Code, run /mcp, choose plan and sign in with your Plane account in the browser."
       },
       "desktopSteps": {
         "s1": "Claude Desktop uses the same connectors as claude.ai: open Settings, then Connectors, and add the custom connector the same way.",
@@ -6096,7 +6324,7 @@
       "create": "Create token",
       "createFailed": "Could not create the token. Try again.",
       "secretTitle": "Copy your token now",
-      "secretText": "This is the only time the token is shown. Store it somewhere safe; PLAN keeps only a fingerprint of it.",
+      "secretText": "This is the only time the token is shown. Store it somewhere safe; Plane keeps only a fingerprint of it.",
       "secretLabel": "Personal token",
       "secretDone": "I copied it",
       "secretClose": "Close",
@@ -6111,6 +6339,192 @@
       "client": "Client",
       "unknownClient": "Unknown client",
       "failed": "Failed"
+    }
+  },
+  "work": {
+    "title": "Work",
+    "stages": "Stages",
+    "views": "Task views",
+    "all": "All tasks",
+    "noStage": "No stage",
+    "requirements": "Requirements {done}/{total}",
+    "moved": "{code} moved to {stage}",
+    "movedOut": "{code} is no longer in a stage",
+    "moveFailed": "The task was not moved. Refresh the page and try again.",
+    "starter": {
+      "title": "Start with a suggested plan",
+      "text": "Adds tasks for every stage, plus risks, sprints and milestones where the project has none. You can edit all of it.",
+      "apply": "Add the plan",
+      "done": "Added {tasks} tasks, {risks} risks, {sprints} sprints and {milestones} milestones",
+      "failed": "The plan was not added. Try again."
+    },
+    "openStudio": "Open Studio",
+    "extra": {
+      "open": "Suggest extra stages",
+      "title": "Extra stages for this project",
+      "help": "Pick the stages to add. You can rename them and choose where they go. Nothing is added until you confirm.",
+      "prompt": "What should they cover? (optional)",
+      "promptHint": "For example: we also need a security review",
+      "suggest": "Suggest again",
+      "own": "Write your own stage",
+      "thinking": "Reading the project and preparing suggestions…",
+      "suggestFailed": "The suggestions did not load. Try again.",
+      "none": "No extra stage is needed. You can still write your own.",
+      "closed": "Every phase is already approved, so no stage can be added.",
+      "unnamed": "New stage",
+      "name": "Name",
+      "after": "Comes after",
+      "ownTasks": "Tasks",
+      "onePerLine": "One task per line",
+      "contents": "Requirements: {criteria}, tasks: {tasks}",
+      "criteria": "Requirements",
+      "tasks": "Tasks",
+      "byAi": "Suggested by AI from the project's details.",
+      "byRules": "Suggested from the words in the project's details, without AI.",
+      "add": "{count, plural, =0 {Add stages} one {Add # stage} other {Add # stages}}",
+      "added": "{count, plural, one {# stage added} other {# stages added}}",
+      "failed": "The stages were not added. Refresh the page and try again."
+    }
+  },
+  "fileLibrary": {
+    "filter": "Filter by kind",
+    "all": "All",
+    "kind": {
+      "image": "Images",
+      "video": "Videos",
+      "document": "Documents",
+      "other": "Other"
+    },
+    "download": "Download {name}",
+    "downloadFailed": "The download did not start. Try again.",
+    "projectTitle": "Project files",
+    "emptyTitle": "No project files yet",
+    "emptyText": "Upload the files the team needs for this project."
+  },
+  "studioLibrary": {
+    "title": "Studio",
+    "sub": "Images, designs and files of each project, ready for its marketing.",
+    "project": "Project",
+    "openProject": "Open project",
+    "emptyTitle": "This project has no images or designs yet",
+    "emptyText": "Upload screenshots, designs and files you want to use in marketing.",
+    "noProjectsTitle": "No projects yet",
+    "noProjectsText": "The Studio keeps the marketing files of your projects. Create a project first.",
+    "openProjects": "Open projects"
+  },
+  "projectReport": {
+    "title": "Project report",
+    "sub": "Full project report, {date}",
+    "back": "Back to project",
+    "excel": "Download Excel",
+    "pdf": "Save as PDF",
+    "summary": "Summary",
+    "none": "Nothing recorded.",
+    "missing": "Not in this report, because you cannot read it or it did not load: {parts}.",
+    "truncated": "Only the first {count} tasks are listed.",
+    "partialTasks": "The task list is not complete: the project has more tasks than a report holds.",
+    "of": "{done} of {total}",
+    "yes": "Yes",
+    "no": "No",
+    "done": "Done",
+    "open": "Open",
+    "late": "Late",
+    "achieved": "Achieved",
+    "total": "Total",
+    "sections": {
+      "stages": "Delivery stages",
+      "tasks": "Tasks",
+      "milestones": "Milestones",
+      "deliverables": "Deliverables",
+      "sprints": "Sprints",
+      "risks": "Risks",
+      "changes": "Change requests",
+      "budget": "Budget",
+      "team": "Team",
+      "files": "Files",
+      "studio": "Studio files"
+    },
+    "facts": {
+      "code": "Code",
+      "client": "Client",
+      "owner": "Owner",
+      "status": "Status",
+      "health": "Health",
+      "stage": "Current stage",
+      "start": "Start",
+      "target": "Target date",
+      "objective": "Objective",
+      "scope": "Scope"
+    },
+    "figures": {
+      "progress": "Progress",
+      "done": "Tasks done",
+      "overdue": "Overdue tasks",
+      "estimate": "Estimated hours",
+      "logged": "Logged hours",
+      "milestones": "Milestones reached",
+      "risks": "Open risks"
+    },
+    "health": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "contributor": "Contributor",
+      "reviewer": "Reviewer"
+    },
+    "cols": {
+      "code": "Code",
+      "stage": "Stage",
+      "status": "Status",
+      "weight": "Weight %",
+      "tasks": "Tasks",
+      "tasksDone": "Done",
+      "tasksLate": "Late",
+      "started": "Started",
+      "finished": "Finished",
+      "task": "Task",
+      "priority": "Priority",
+      "assignees": "Assigned to",
+      "start": "Start",
+      "end": "End",
+      "due": "Due",
+      "late": "Overdue",
+      "estimate": "Estimated hours",
+      "logged": "Logged hours",
+      "milestone": "Milestone",
+      "deliverable": "Deliverable",
+      "required": "Required",
+      "sprint": "Sprint",
+      "goal": "Goal",
+      "unfinished": "Unfinished",
+      "points": "Points",
+      "pointsDone": "Points done",
+      "risk": "Risk",
+      "description": "Description",
+      "score": "Score",
+      "probability": "Probability",
+      "impact": "Impact",
+      "owner": "Owner",
+      "response": "Response",
+      "change": "Change",
+      "days": "Days added",
+      "cost": "Cost added",
+      "currency": "Currency",
+      "requestedBy": "Requested by",
+      "note": "Decision note",
+      "line": "Budget line",
+      "planned": "Planned",
+      "spent": "Spent",
+      "remaining": "Remaining",
+      "person": "Person",
+      "role": "Role",
+      "file": "File",
+      "type": "Type",
+      "uploaded": "Uploaded"
     }
   }
 }

@@ -20,6 +20,13 @@ vi.mock('../../app/(shell)/projects/[id]/health-actions', () => ({
   setProjectHealthOverrideAction: vi.fn(),
   resetProjectHealthOverrideAction: vi.fn(),
 }));
+vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({
+  applyStarterPlanAction: vi.fn(),
+}));
+vi.mock('../files/actions', () => ({
+  createUploadAction: vi.fn(),
+  completeUploadAction: vi.fn(),
+}));
 vi.mock('../../app/(shell)/projects/actions', () => ({
   transitionProjectAction: vi.fn(async () => ({ ok: true, data: {} })),
   setMilestoneStatusAction: vi.fn(async () => ({ ok: true, data: {} })),
@@ -163,7 +170,7 @@ describe('ProjectsView', () => {
 describe('ProjectOverview', () => {
   it('toggles a milestone and shows the delivery gate', async () => {
     const user = userEvent.setup();
-    wrap(<ProjectOverview project={detail()} departmentName={null} canViewBudget />);
+    wrap(<ProjectOverview project={detail()} departmentName={null} />);
     expect(screen.getByTestId('kpi-progress')).toHaveTextContent('—');
     expect(screen.getByTestId('delivery-gate')).toHaveTextContent(
       '1 required deliverable is still open.',
@@ -177,25 +184,11 @@ describe('ProjectOverview', () => {
       <ProjectOverview
         project={detail({ status: 'archived', readOnly: true, transitions: ['active'] })}
         departmentName={null}
-        canViewBudget
       />,
     );
     expect(screen.getByTestId('readonly-banner')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Design approved/ })).toBeDisabled();
     expect(screen.getByTestId('transition-active')).toHaveTextContent('Restore');
-  });
-});
-
-describe('ProjectOverview budget link', () => {
-  it('offers the budget tab only with budget or report access', () => {
-    const { unmount } = wrap(
-      <ProjectOverview project={detail()} departmentName={null} canViewBudget />,
-    );
-    expect(screen.getByTestId('open-budget')).toBeInTheDocument();
-    unmount();
-    wrap(<ProjectOverview project={detail()} departmentName={null} canViewBudget={false} />);
-    expect(screen.queryByTestId('open-budget')).not.toBeInTheDocument();
-    expect(screen.getByTestId('open-risks')).toBeInTheDocument();
   });
 });
 

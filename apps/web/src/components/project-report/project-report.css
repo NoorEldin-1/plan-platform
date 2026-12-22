@@ -1,0 +1,75 @@
+/* The full project report: a document on screen and on paper. */
+@layer components {
+  .pr {
+    display: grid;
+    gap: 28px;
+  }
+  .pr-facts,
+  .pr-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    gap: 14px 24px;
+    margin: 0;
+  }
+  .pr-facts dt,
+  .pr-figures dt {
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
+  .pr-facts dd,
+  .pr-figures dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .pr-figures dd {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+  }
+  .pr-scroll {
+    overflow-x: auto;
+  }
+  .pr-scroll td,
+  .pr-scroll th {
+    text-align: start;
+    vertical-align: top;
+  }
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  body:has(.pr) :is(aside, header, nav, .pr-actions) {
+    display: none !important;
+  }
+  html:has(.pr),
+  body:has(.pr),
+  .app:has(.pr),
+  .frame:has(.pr),
+  .main:has(.pr) {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .pr {
+    display: block;
+    color: #000;
+    font-size: 9pt;
+  }
+  .pr > * {
+    margin-block-end: 8mm;
+  }
+  .pr h2 {
+    break-after: avoid;
+  }
+  .pr-scroll {
+    overflow: visible;
+  }
+  .pr-scroll tr {
+    break-inside: avoid;
+  }
+}

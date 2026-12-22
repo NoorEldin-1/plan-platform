@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Avatar, Badge, Button, Card, Icon, Progress } from '@plan/ui';
+import { Avatar, Badge, Button, Card, Icon, Menu, Progress } from '@plan/ui';
 import {
   setDeliverableStatusAction,
   setMilestoneStatusAction,
@@ -21,18 +22,15 @@ import { useProjectTransition } from './use-project-transition';
 export function ProjectOverview({
   project: p,
   departmentName,
-  canViewBudget,
-  canManageClientAccess = false,
+  children,
   health = null,
   teamCandidates = null,
   departments = [],
 }: {
   project: ProjectDetail;
   departmentName: string | null;
-  /** The budget tab needs project.manage_budget or report.read; without either the link is not offered. */
-  canViewBudget: boolean;
-  /** client.manage_access: offers the client-portal sharing page. */
-  canManageClientAccess?: boolean;
+  /** The summary of the other tabs, rendered on the server. */
+  children?: ReactNode;
   /** Calculated health and its manual override; null when it could not be loaded. */
   health?: ProjectHealth | null;
   /** Active organization members, given only to people who may manage this project's team. */
@@ -42,9 +40,6 @@ export function ProjectOverview({
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
-  const tl = useTranslations('timeline');
-  const tpn = useTranslations('planning.nav');
-  const tca = useTranslations('clientAccess');
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const { exec } = useProjectActions();
@@ -57,6 +52,12 @@ export function ProjectOverview({
   };
   const canEdit = p.capabilities.update && !p.readOnly;
   const s = p.summary;
+  // One obvious next step (activate a draft, restore an archived project); every other change sits in the menu.
+  const direct =
+    p.transitions.length === 1 || p.status === 'draft'
+      ? p.transitions.find((x) => x !== 'archived')
+      : undefined;
+  const more = p.transitions.filter((x) => x !== direct);
   const blocked = p.deliveryBlockers.reduce((n, b) => n + b.count, 0);
 
   return (
@@ -78,47 +79,39 @@ export function ProjectOverview({
           </p>
         </div>
         <div className="row wrap" role="group" aria-label={to('actions')}>
-          <Link
-            href={`/projects/${encodeURIComponent(p.id)}/timeline`}
-            className="btn"
-            data-testid="open-timeline"
-          >
-            <Icon name="gantt" size={16} />
-            {tl('title')}
+          <Link className="btn" href={`/projects/${encodeURIComponent(p.id)}/report`}>
+            {to('fullReport')}
           </Link>
-          {(canViewBudget
-            ? (['sprints', 'backlog', 'risks', 'budget'] as const)
-            : (['sprints', 'backlog', 'risks'] as const)
-          ).map((tab) => (
-            <Link
-              key={tab}
-              href={`/projects/${encodeURIComponent(p.id)}/${tab}`}
-              className="btn"
-              data-testid={`open-${tab}`}
-            >
-              {tpn(tab)}
-            </Link>
-          ))}
-          {canManageClientAccess ? (
-            <Link
-              href={`/projects/${encodeURIComponent(p.id)}/client-access`}
-              className="btn"
-              data-testid="open-client-access"
-            >
-              {tca('title')}
-            </Link>
-          ) : null}
           {canEdit ? <ProjectEditButton project={p} departments={departments} /> : null}
-          {p.transitions.map((next) => (
+          {direct ? (
             <Button
-              key={next}
-              variant={next === 'archived' ? 'default' : 'dark'}
-              data-testid={`transition-${next}`}
-              onClick={() => void run(p, next)}
+              variant="dark"
+              data-testid={`transition-${direct}`}
+              onClick={() => void run(p, direct)}
             >
-              {t(`transition.${transitionKey(p.status, next)}`)}
+              {t(`transition.${transitionKey(p.status, direct)}`)}
             </Button>
-          ))}
+          ) : null}
+          {more.length ? (
+            <Menu
+              label={to('actions')}
+              trigger={
+                <Button icon="more" data-testid="project-actions">
+                  {to('menu')}
+                </Button>
+              }
+              items={more.map((next) => ({
+                id: next,
+                danger: next === 'archived',
+                label: (
+                  <span data-testid={`transition-${next}`}>
+                    {t(`transition.${transitionKey(p.status, next)}`)}
+                  </span>
+                ),
+                onSelect: () => void run(p, next),
+              }))}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -182,6 +175,8 @@ export function ProjectOverview({
         {p.objective ? <p className="mt">{p.objective}</p> : null}
       </Card>
 
+      {children}
+
       <div className="grid g3 mb">
         <Card className="kpi" data-testid="kpi-progress">
           <span className="label">{to('kpi.progress')}</span>
@@ -227,21 +222,6 @@ export function ProjectOverview({
       <div className="grid g2">
         <div className="col" style={{ gap: 16 }}>
           <Card>
-            <h2 className="h3">{to('phases.title')}</h2>
-            {p.phases.length === 0 ? (
-              <p className="muted">{to('phases.empty')}</p>
-            ) : (
-              <ol className="pj-phases" data-testid="phase-list">
-                {p.phases.map((ph) => (
-                  <li className="pj-phase" key={ph.id}>
-                    <b>{name(ph.name, ph.nameAr)}</b>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
-
-          <Card>
             <h2 className="h3">{to('milestones.title')}</h2>
             {p.milestones.length === 0 ? (
               <p className="muted">{to('milestones.empty')}</p>
@@ -279,13 +259,6 @@ export function ProjectOverview({
                 })}
               </ul>
             )}
-            {teamCandidates && p.capabilities.manageMembers && !p.readOnly ? (
-              <ProjectTeamManager
-                projectId={p.id}
-                members={p.members}
-                candidates={teamCandidates}
-              />
-            ) : null}
           </Card>
         </div>
 
@@ -350,6 +323,13 @@ export function ProjectOverview({
                 ))}
               </ul>
             )}
+            {teamCandidates && p.capabilities.manageMembers && !p.readOnly ? (
+              <ProjectTeamManager
+                projectId={p.id}
+                members={p.members}
+                candidates={teamCandidates}
+              />
+            ) : null}
           </Card>
         </div>
       </div>

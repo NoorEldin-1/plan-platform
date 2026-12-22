@@ -206,7 +206,7 @@ export function ViewToolbar({
             size="sm"
             icon="x"
             data-testid="filter-clear"
-            onClick={() => go({})}
+            onClick={() => go(filters.stage ? { stage: filters.stage } : {})}
           >
             {t('filters.clear', { count: n })}
           </Button>
@@ -226,7 +226,10 @@ export function ViewToolbar({
         {savedViews.length === 0 ? <span className="muted pj-sub">{t('saved.none')}</span> : null}
         {savedViews.map((v) => {
           const active = v.kind === kind && sameFilters(v.filters, filters);
-          const query = toQuery(v.filters, v.kind === 'list' ? { group: extra.group } : {});
+          const query = toQuery(
+            { ...v.filters, stage: filters.stage },
+            v.kind === 'list' ? { group: extra.group } : {},
+          );
           return (
             <span key={v.id} className="pj-vchip" data-testid="saved-view">
               <Link
@@ -306,6 +309,8 @@ function SaveViewDialog({
   const t = useTranslations('projectViews');
   const [name, setName] = useState('');
   const [shared, setShared] = useState(false);
+  // The stage is a place on the Work page, not a filter: a saved view works in every stage.
+  const { stage: _stage, ...saved } = filters;
   return (
     <FormModal
       title={t('saved.dialogTitle')}
@@ -316,7 +321,7 @@ function SaveViewDialog({
         const res = await createSavedViewAction(projectId, {
           name: name.trim(),
           kind,
-          filters,
+          filters: saved,
           shared: canShare && shared,
         });
         if (!res.ok) return errorText(res.error.code);

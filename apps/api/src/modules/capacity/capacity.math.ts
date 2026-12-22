@@ -188,6 +188,14 @@ export function taskWindow(start: string | null, due: string | null): TaskWindow
 }
 
 /**
+ * An open task whose due date has passed still has to be done: seen from a period that contains today its effort is
+ * carried to the next seven days, not left on days that are gone.
+ */
+export function carryOverdue(window: TaskWindow, today: string): TaskWindow {
+  return window.end < today ? { start: today, end: addDays(today, 6) } : window;
+}
+
+/**
  * Where a task's effort lands for one member: spread evenly over the scheduled working days of its window (holidays
  * and leave are not known to the planner, so they still receive a share: that share is reported as unavailable
  * effort). A window without any working day puts everything on its due day.

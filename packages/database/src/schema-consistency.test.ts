@@ -106,6 +106,7 @@ describe('schema/migration consistency', () => {
         'legal_holds',
         'competitor_snapshots',
         'objectives',
+        'objective_projects',
         'key_results',
         'key_result_check_ins',
         'knowledge_folders',

@@ -50,5 +50,10 @@
     "typescript": "catalog:",
     "typescript-eslint": "^8.75.0",
     "vitest": "catalog:"
+  },
+  "pnpm": {
+    "overrides": {
+      "mysql2@<3.25.0": "^3.25.0"
+    }
   }
 }

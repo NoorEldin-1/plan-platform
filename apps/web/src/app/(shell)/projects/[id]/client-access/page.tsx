@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { ClientAccessView } from '../../../../../components/portal/client-access-view';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectNotFound } from '../../../../../components/planning/project-not-found';
+import { ProjectSubnav } from '../../../../../components/planning/project-subnav';
 import '../../../../../components/planning/planning.css';
 import '../../../../../components/portal/portal.css';
 import '../../../../../components/projects/projects.css';
@@ -23,5 +24,14 @@ export default async function ClientAccessPage({ params }: { params: Promise<{ i
   if (result.kind === 'noAccess') return <NoAccess />;
   if (result.kind === 'notFound') return <ProjectNotFound />;
   if (result.kind !== 'ok') return <LoadFailed />;
-  return <ClientAccessView projectId={id} overview={result.data} />;
+  return (
+    <>
+      <ProjectSubnav
+        projectId={id}
+        current="settings"
+        showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
+      />
+      <ClientAccessView projectId={id} overview={result.data} />
+    </>
+  );
 }

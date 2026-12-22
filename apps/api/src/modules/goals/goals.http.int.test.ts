@@ -19,6 +19,7 @@ let dm1: ActingClient;
 let dm2: ActingClient;
 let emp: ActingClient;
 let nobody: ActingClient;
+let ownerMembership: string;
 let empMembership: string;
 let dm1Membership: string;
 let other: ActingClient;
@@ -31,6 +32,7 @@ beforeAll(async () => {
   d2 = (await h.factories.department(orgId, { name: 'D2' })).id;
   const api = (u: { user: UserHandle }): ActingClient => h.api.as(u.user, orgId);
   owner = h.api.as(t.owner.user, orgId);
+  ownerMembership = t.owner.membership.id;
   exec = api(await t.addMember('executive'));
   const dm1m = await t.addMember('department_manager', { scope: { type: 'department', id: d1 } });
   dm1 = api(dm1m);
@@ -178,6 +180,53 @@ describe('objectives', () => {
     );
     await expectCode(
       await owner.post('goals/objectives', { title: 'x', ...period, departmentId: uuid0 }),
+      422,
+      'REFERENCE_INVALID',
+    );
+  });
+
+  it('a goal without key results is measured from its linked projects, and can be activated', async () => {
+    const project = (code: string) =>
+      owner.post<{ id: string }>('projects', {
+        title: `Goal project ${code}`,
+        ownerMembershipId: ownerMembership,
+        code,
+        startDate: '2027-01-01',
+        targetDate: '2027-03-31',
+      });
+    const [a, b] = [await project('GOLA'), await project('GOLB')];
+    expect(a.status, a.text).toBe(201);
+    expect(b.status, b.text).toBe(201);
+    for (const title of ['One', 'Two']) {
+      const task = await owner.post(`projects/${a.body.id}/tasks`, { title });
+      expect(task.status, task.text).toBe(201);
+    }
+    await withSystem(
+      (tx) =>
+        tx.$executeRaw`UPDATE "tasks" SET "status" = 'completed'::task_status WHERE "project_id" = ${a.body.id}::uuid AND "title" = 'One'`,
+      { db: h.systemDb, context: { orgId } },
+    );
+
+    const o = await mkObjective({ projectIds: [a.body.id] });
+    expect(o.projects.map((p) => p.code)).toEqual(['GOLA']);
+    expect(o.progressSource).toBe('projects');
+    expect(Number(o.progress)).toBe(0.5);
+
+    const active = await owner.patch<ObjectiveDto>(`goals/objectives/${o.id}`, {
+      status: 'active',
+      expectedVersion: o.version,
+    });
+    expect(active.status, active.text).toBe(200);
+
+    // Replacing the list drops the old link; an unknown project is refused.
+    const moved = await owner.patch<ObjectiveDto>(`goals/objectives/${o.id}`, {
+      projectIds: [b.body.id],
+      expectedVersion: active.body.version,
+    });
+    expect(moved.status, moved.text).toBe(200);
+    expect(moved.body.projects.map((p) => p.code)).toEqual(['GOLB']);
+    await expectCode(
+      await owner.post('goals/objectives', { title: 'x', ...period, projectIds: [uuid0] }),
       422,
       'REFERENCE_INVALID',
     );

@@ -12,7 +12,7 @@ export function prefersReducedMotion(): boolean {
 export const EXIT_MS = 260;
 
 /**
- * Keeps an element mounted while its `.is-leaving` exit animation plays (reference `PLAN.animateOut`).
+ * Keeps an element mounted while its `.is-leaving` exit animation plays (reference `Plane.animateOut`).
  * `mounted` is what you render; `leaving` toggles the `is-leaving` class.
  */
 export function usePresence(open: boolean) {

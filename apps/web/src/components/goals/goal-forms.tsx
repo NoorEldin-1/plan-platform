@@ -3,23 +3,28 @@
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, useToast } from '@plan/ui';
+import { Badge, Button, Field, Input, Textarea, useToast } from '@plan/ui';
 import {
   addKeyResultAction,
   checkInAction,
   createObjectiveAction,
   listCheckInsAction,
   setObjectiveStatusAction,
+  updateKeyResultAction,
+  updateObjectiveAction,
 } from '../../app/(shell)/goals/actions';
 import {
   CONFIDENCES,
   type CheckIn,
   type Confidence,
+  type KeyResult,
+  type Objective,
   type ObjectiveStatus,
 } from '../../lib/api/goals';
 import { useFormat } from '../../lib/use-format';
 import './goals.css';
 import { DatePicker, Select } from '../controls';
+import { FormModal } from '../organization/form-modal';
 
 /** Known API error codes get a localized message; anything else falls back to the generic one. */
 function useErrorText() {
@@ -41,91 +46,215 @@ function useErrorText() {
 
 const num = (v: string): number => Number(v.trim());
 
-export function CreateObjectiveForm({
+export interface Option {
+  id: string;
+  label: string;
+}
+
+/** Create or edit a goal: what, when, for whom, which bigger goal it supports and the projects that deliver it. */
+function ObjectiveModal({
   departments,
+  projects,
+  parents,
+  objective,
+  onClose,
 }: {
-  departments: { id: string; name: string }[];
+  departments: Option[];
+  projects: Option[];
+  parents: Option[];
+  objective?: Objective;
+  onClose: () => void;
 }) {
   const t = useTranslations('goals');
-  const toast = useToast();
   const router = useRouter();
   const err = useErrorText();
-  const [busy, setBusy] = useState(false);
-  const [formKey, setFormKey] = useState(0);
+  const [title, setTitle] = useState(objective?.title ?? '');
+  const [description, setDescription] = useState(objective?.description ?? '');
+  const [start, setStart] = useState(objective?.periodStart ?? '');
+  const [end, setEnd] = useState(objective?.periodEnd ?? '');
+  const [department, setDepartment] = useState(objective?.department?.id ?? '');
+  const [parent, setParent] = useState(objective?.parentObjectiveId ?? '');
+  const [linked, setLinked] = useState<string[]>(objective?.projects.map((p) => p.id) ?? []);
+  const datesOk = !start || !end || start <= end;
+  const label = (id: string) =>
+    projects.find((p) => p.id === id)?.label ??
+    objective?.projects.find((p) => p.id === id)?.title ??
+    id;
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    setBusy(true);
-    const res = await createObjectiveAction({
-      title: String(fd.get('title') ?? '').trim(),
-      description: String(fd.get('description') ?? '').trim() || null,
-      departmentId: String(fd.get('departmentId') ?? '') || null,
-      periodStart: String(fd.get('periodStart') ?? ''),
-      periodEnd: String(fd.get('periodEnd') ?? ''),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      toast(err(res.error.code), { tone: 'amber', icon: 'alert' });
-      return;
-    }
-    setFormKey((k) => k + 1);
-    router.push(`/goals/${res.data.id}`);
+  async function submit(): Promise<string | null> {
+    const body = {
+      title: title.trim(),
+      description: description.trim() || null,
+      parentObjectiveId: parent || null,
+      periodStart: start,
+      periodEnd: end,
+      projectIds: linked,
+    };
+    const res = objective
+      ? await updateObjectiveAction(objective.id, { ...body, expectedVersion: objective.version })
+      : await createObjectiveAction({ ...body, departmentId: department || null });
+    if (!res.ok) return err(res.error.code);
+    if (objective) router.refresh();
+    else router.push(`/goals/${res.data.id}`);
+    return null;
   }
 
   return (
-    <form
-      key={formKey}
-      className="gl-form"
-      onSubmit={(e) => void onSubmit(e)}
-      data-testid="create-objective"
+    <FormModal
+      title={objective ? t('editObjective') : t('newObjective')}
+      submitLabel={objective ? t('save') : t('create')}
+      valid={title.trim().length > 0 && start !== '' && end !== '' && datesOk}
+      width="560px"
+      onClose={onClose}
+      onSubmit={submit}
     >
-      <h2 className="h3">{t('newObjective')}</h2>
-      <div>
-        <label className="label" htmlFor="gl-title">
-          {t('fields.title')}
-        </label>
-        <input id="gl-title" name="title" className="input" required maxLength={200} />
-      </div>
-      <div>
-        <label className="label" htmlFor="gl-desc">
-          {t('fields.description')}
-        </label>
-        <textarea id="gl-desc" name="description" className="input" rows={2} maxLength={4000} />
-      </div>
-      <div className="gl-grid2">
-        <div>
-          <label className="label" htmlFor="gl-start">
-            {t('fields.periodStart')}
-          </label>
-          <DatePicker id="gl-start" name="periodStart" required clearable={false} />
-        </div>
-        <div>
-          <label className="label" htmlFor="gl-end">
-            {t('fields.periodEnd')}
-          </label>
-          <DatePicker id="gl-end" name="periodEnd" required clearable={false} />
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="gl-dept">
-          {t('fields.department')}
-        </label>
-        <Select
-          id="gl-dept"
-          name="departmentId"
-          defaultValue=""
-          emptyOption={t('wholeOrganization')}
-          options={departments.map((d) => ({ value: d.id, label: d.name }))}
+      <Field label={t('fields.title')} required>
+        <Input
+          id="gl-title"
+          autoFocus
+          maxLength={200}
+          value={title}
+          placeholder={t('titleExample')}
+          onChange={(e) => setTitle(e.target.value)}
         />
+      </Field>
+      <Field label={t('fields.description')}>
+        <Textarea
+          rows={2}
+          maxLength={4000}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </Field>
+      <div className="gl-grid2">
+        <Field label={t('fields.periodStart')} required>
+          <DatePicker id="gl-start" value={start} clearable={false} onChange={setStart} />
+        </Field>
+        <Field
+          label={t('fields.periodEnd')}
+          required
+          {...(datesOk ? {} : { error: t('datesOrder') })}
+        >
+          <DatePicker id="gl-end" value={end} clearable={false} onChange={setEnd} />
+        </Field>
       </div>
-      <div>
-        <Button type="submit" variant="dark" loading={busy}>
-          {t('create')}
-        </Button>
-      </div>
-    </form>
+      {objective ? null : (
+        <Field label={t('fields.department')}>
+          <Select
+            value={department}
+            emptyOption={t('wholeOrganization')}
+            options={departments.map((d) => ({ value: d.id, label: d.label }))}
+            onChange={setDepartment}
+          />
+        </Field>
+      )}
+      {parents.length > 0 ? (
+        <Field label={t('fields.parent')}>
+          <Select
+            value={parent}
+            emptyOption={t('noParent')}
+            options={parents.map((p) => ({ value: p.id, label: p.label }))}
+            onChange={setParent}
+          />
+        </Field>
+      ) : null}
+      <Field label={t('fields.projects')} hint={t('projectsHint')}>
+        <Select
+          value=""
+          placeholder={t('addProject')}
+          testId="goal-projects"
+          options={projects
+            .filter((p) => !linked.includes(p.id))
+            .map((p) => ({ value: p.id, label: p.label }))}
+          onChange={(id) => (id ? setLinked((cur) => [...cur, id]) : undefined)}
+        />
+      </Field>
+      {linked.length > 0 ? (
+        <ul className="gl-chips">
+          {linked.map((id) => (
+            <li key={id}>
+              <span dir="auto">{label(id)}</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                iconOnly
+                icon="x"
+                aria-label={t('removeProject', { name: label(id) })}
+                onClick={() => setLinked((cur) => cur.filter((x) => x !== id))}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </FormModal>
+  );
+}
+
+export function ObjectiveButton(props: Omit<Parameters<typeof ObjectiveModal>[0], 'onClose'>) {
+  const t = useTranslations('goals');
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant={props.objective ? 'default' : 'dark'}
+        icon={props.objective ? 'edit' : 'plus'}
+        data-testid={props.objective ? 'edit-objective' : 'new-objective'}
+        onClick={() => setOpen(true)}
+      >
+        {props.objective ? t('edit') : t('newObjective')}
+      </Button>
+      {open ? <ObjectiveModal {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+/** Rename a key result or move its target. */
+export function EditKeyResult({ kr }: { kr: KeyResult }) {
+  const t = useTranslations('goals');
+  const router = useRouter();
+  const err = useErrorText();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(kr.title);
+  const [target, setTarget] = useState(String(Number(kr.targetValue)));
+
+  async function submit(): Promise<string | null> {
+    const res = await updateKeyResultAction(kr.id, {
+      expectedVersion: kr.version,
+      title: title.trim(),
+      targetValue: num(target),
+    });
+    if (!res.ok) return err(res.error.code);
+    router.refresh();
+    return null;
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        {t('edit')}
+      </Button>
+      {open ? (
+        <FormModal
+          title={t('editKeyResult')}
+          submitLabel={t('save')}
+          valid={title.trim() !== '' && target.trim() !== '' && Number.isFinite(num(target))}
+          onClose={() => setOpen(false)}
+          onSubmit={submit}
+        >
+          <Field label={t('fields.title')} required>
+            <Input maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label={t('fields.target')} required>
+            <Input
+              type="number"
+              step="any"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+          </Field>
+        </FormModal>
+      ) : null}
+    </>
   );
 }
 
@@ -133,12 +262,13 @@ export function ObjectiveActions({
   id,
   version,
   status,
-  keyResultCount,
+  measurable,
 }: {
   id: string;
   version: number;
   status: ObjectiveStatus;
-  keyResultCount: number;
+  /** It has a key result or a linked project. */
+  measurable: boolean;
 }) {
   const t = useTranslations('goals');
   const toast = useToast();
@@ -159,7 +289,7 @@ export function ObjectiveActions({
       {status === 'draft' ? (
         <Button
           variant="dark"
-          disabled={busy || keyResultCount === 0}
+          disabled={busy || !measurable}
           onClick={() => void move('active')}
           data-testid="activate"
         >

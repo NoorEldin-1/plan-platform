@@ -93,7 +93,7 @@ test.describe('Locale switch', () => {
     await ready(page);
     await page.locator('[data-act="lang"]').first().click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('تسجيل الدخول إلى PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('تسجيل الدخول إلى Plane');
   });
 
   test('server-rendered HTML already carries the locale (no flash)', async ({

@@ -8,6 +8,8 @@ import type {
   KeyResult,
   ObjectiveDetail,
   ObjectiveStatus,
+  UpdateKeyResultInput,
+  UpdateObjectiveInput,
 } from '../../../lib/api/goals';
 import { getGoalsApi } from '../../../lib/api/workspace.server';
 
@@ -28,6 +30,20 @@ export async function setObjectiveStatusAction(
   status: ObjectiveStatus,
 ): Promise<ActionResult<ObjectiveDetail>> {
   return run((api) => api.update(id, { expectedVersion, status }));
+}
+
+export async function updateObjectiveAction(
+  id: string,
+  input: UpdateObjectiveInput,
+): Promise<ActionResult<ObjectiveDetail>> {
+  return run((api) => api.update(id, input));
+}
+
+export async function updateKeyResultAction(
+  id: string,
+  input: UpdateKeyResultInput,
+): Promise<ActionResult<KeyResult>> {
+  return run((api) => api.updateKeyResult(id, input));
 }
 
 export async function addKeyResultAction(

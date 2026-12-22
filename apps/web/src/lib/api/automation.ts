@@ -134,7 +134,24 @@ export interface RunsQuery {
   limit?: number;
 }
 
+/** A draft built from a description, with what it will do in plain sentences. */
+export interface DescribedWorkflow {
+  workflow: Workflow;
+  steps: string[];
+  questions: string[];
+  valid: boolean;
+  issues: ValidationIssue[];
+}
+
+export interface DescribeWorkflowInput {
+  description: string;
+  locale: 'en' | 'ar';
+  timezone: string;
+}
+
 export interface AutomationApi {
+  describeWorkflow(input: DescribeWorkflowInput): Promise<DescribedWorkflow>;
+  archiveWorkflow(id: string, expectedVersion: number): Promise<void>;
   actions(): Promise<{ items: ActionInfo[] }>;
   listWorkflows(q?: { cursor?: string; limit?: number }): Promise<Page<Workflow>>;
   getWorkflow(id: string): Promise<WorkflowDetail>;
@@ -170,6 +187,10 @@ export function createHttpAutomationApi(transport: OrgTransport): AutomationApi 
     listWorkflows: (q = {}) =>
       call('GET', `/automation/workflows${qs({ cursor: q.cursor, limit: q.limit ?? 100 })}`),
     getWorkflow: (id) => call('GET', `/automation/workflows/${seg(id)}`),
+    describeWorkflow: (input) => call('POST', '/automation/workflows/describe', input),
+    archiveWorkflow: async (id, expectedVersion) => {
+      await call('DELETE', `/automation/workflows/${seg(id)}`, { expectedVersion });
+    },
     createWorkflow: (input) => call('POST', '/automation/workflows', input),
     updateWorkflow: (id, input) => call('PATCH', `/automation/workflows/${seg(id)}`, input),
     validate: (id) => call('POST', `/automation/workflows/${seg(id)}/validate`, {}),

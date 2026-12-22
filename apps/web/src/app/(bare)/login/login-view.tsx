@@ -23,7 +23,7 @@ const STATE_FOR_ERROR: Record<LoginErrorParam, LoginState> = {
 const REDIRECT_DELAY_MS = 900;
 
 /** Opens a blank message to whoever administers access (the identity theme's "Contact an owner" does the same). */
-const CONTACT_HREF = 'mailto:?subject=PLAN%20account%20access';
+const CONTACT_HREF = 'mailto:?subject=Plane%20account%20access';
 
 /**
  * Login (reference `/login`). Single sign-on is Keycloak: both the SSO button and the e-mail form hand over to
@@ -70,7 +70,7 @@ export function LoginView({
           <span className="logo">
             <Icon name="layers" size={17} />
           </span>
-          <span>PLAN</span>
+          <span>Plane</span>
         </div>
         <div className="hm-tagline">
           <p

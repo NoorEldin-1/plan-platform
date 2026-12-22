@@ -1,4 +1,4 @@
-/** Staggered entrance for page content (reference `PLAN.stagger`): cheap opacity/transform, capped at 24 items. */
+/** Staggered entrance for page content (reference `Plane.stagger`): cheap opacity/transform, capped at 24 items. */
 export function stagger(root: HTMLElement | null): void {
   if (!root || typeof window === 'undefined') return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;

@@ -134,10 +134,11 @@ test.describe('Goals', () => {
     await expect(page.getByTestId('objective-row').filter({ hasText: OBJECTIVE })).toBeVisible();
 
     const title = `Created in UI ${MARK}`;
+    await page.getByTestId('new-objective').click();
     await page.locator('#gl-title').fill(title);
     await pickDate(page.locator('#gl-start'), '2027-01-01');
     await pickDate(page.locator('#gl-end'), '2027-03-31');
-    await page.getByRole('button', { name: 'Create objective' }).click();
+    await page.getByRole('button', { name: 'Create goal' }).click();
     await expect(page).toHaveURL(/\/goals\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     // Cannot activate without a key result.

@@ -11,7 +11,7 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   flip?: boolean;
 }
 
-/** Lucide-style 24px stroke icon, identical output to the reference `PLAN.icon()`. */
+/** Lucide-style 24px stroke icon, identical output to the reference `Plane.icon()`. */
 export function Icon({ name, size = 18, flip, className, ...rest }: IconProps) {
   const classes = [flip ? 'flip' : '', className ?? ''].filter(Boolean).join(' ') || undefined;
   return (

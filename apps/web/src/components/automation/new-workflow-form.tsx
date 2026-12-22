@@ -9,7 +9,7 @@ import { createWorkflowAction } from '../../app/(shell)/automation/actions';
 import { useAutomationError } from './common';
 
 /** Step one of a new workflow: a name (and a description). The builder opens on the empty draft. */
-export function NewWorkflowForm() {
+export function NewWorkflowForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const t = useTranslations('automation.new');
   const router = useRouter();
   const message = useAutomationError();
@@ -46,7 +46,7 @@ export function NewWorkflowForm() {
           <Input
             value={name}
             maxLength={120}
-            autoFocus
+            autoFocus={autoFocus}
             onChange={(e) => setName(e.target.value)}
             data-testid="workflow-name"
           />

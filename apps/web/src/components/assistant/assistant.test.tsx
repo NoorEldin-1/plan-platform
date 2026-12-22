@@ -189,7 +189,7 @@ describe('Assistant', () => {
   it('is hidden without the flag or the permission', () => {
     session.featureFlags = ['ai'];
     wrap(<Assistant />);
-    expect(screen.queryByRole('button', { name: /Ask PLAN/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ask Plane/ })).toBeNull();
   });
 
   it('opens with Alt+J, streams an answer with tool chips, and confirms an action card', async () => {
@@ -251,7 +251,7 @@ describe('Assistant', () => {
       data: { action: action({ status: 'rejected' }), followUp: null },
     });
     wrap(<Assistant />);
-    await user.click(screen.getByRole('button', { name: /Ask PLAN/ }));
+    await user.click(screen.getByRole('button', { name: /Ask Plane/ }));
     await user.type(await screen.findByRole('textbox'), 'do it{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
@@ -264,7 +264,7 @@ describe('Assistant', () => {
   it('renders in Arabic', async () => {
     const user = userEvent.setup();
     wrap(<Assistant />, 'ar');
-    await user.click(screen.getByRole('button', { name: /اسأل PLAN/ }));
+    await user.click(screen.getByRole('button', { name: /اسأل Plane/ }));
     expect(await screen.findByText('ما مهامي المتأخرة؟')).toBeTruthy();
   });
 });

@@ -74,7 +74,7 @@ const fontClasses = [
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common');
-  return { title: { default: 'PLAN', template: '%s · PLAN' }, description: t('tagline') };
+  return { title: { default: 'Plane', template: '%s · Plane' }, description: t('tagline') };
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

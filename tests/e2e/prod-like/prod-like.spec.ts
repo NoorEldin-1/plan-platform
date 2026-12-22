@@ -70,7 +70,7 @@ test.describe('production stack behind nginx', () => {
     expect(headers['strict-transport-security']).toContain('max-age=31536000');
     expect(headers['x-powered-by']).toBeUndefined();
     await ready(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Plane');
   });
 
   test('production is invitation-only: no "Create an account" link, and the sign-up entries fall back to /login', async ({

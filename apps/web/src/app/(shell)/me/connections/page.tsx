@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-/** Connect Claude and other MCP clients to PLAN, and manage the caller's personal access tokens (flag `mcp.server`). */
+/** Connect Claude and other MCP clients to Plane, and manage the caller's personal access tokens (flag `mcp.server`). */
 export default async function ConnectionsPage() {
   await requireFeatureOr404('mcp.server');
   const [t, session] = await Promise.all([getTranslations('mcpServer'), getSession()]);

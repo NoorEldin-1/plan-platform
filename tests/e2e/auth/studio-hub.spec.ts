@@ -196,9 +196,8 @@ test('owner creates a brand and a campaign, then opens the dashboard', async ({ 
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('link', { name: CAMPAIGN })).toBeVisible();
 
-  // /studio forwards to the dashboard, which shows every section and the reference's sub-navigation
-  await page.goto('/studio');
-  await expect(page).toHaveURL(/\/studio\/dashboard$/);
+  // the publishing dashboard shows every section and the reference's sub-navigation
+  await page.goto('/studio/dashboard');
   await ready(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Studio' })).toBeVisible();
   for (const id of ['kpi-brands', 'kpi-campaigns', 'kpi-review', 'kpi-published'])
@@ -553,17 +552,31 @@ test('the dashboard lists the soonest scheduled job (scheduled through the API o
   await context.close();
 });
 
-// Every Studio page is reached by clicking: the sidebar opens the Studio, its sub-navigation every section, the
-// dashboard links into the publishing pages and the content list into the editor. No direct URL below /studio.
+// Every Studio page is reached by clicking: the sidebar opens the project library; from the publishing dashboard (the
+// one direct URL) the sub-navigation opens every section, the dashboard links into the publishing pages and the
+// content list into the editor.
 for (const locale of ['en', 'ar'] as const) {
   test(`every Studio page is reached by clicking from the sidebar (${locale})`, async ({
     browser,
   }) => {
+    // the library opens on a project
+    psql(`
+      INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status,
+        visibility, created_by_membership_id)
+      SELECT organization_id, ${q(`S${locale}${MARK.slice(-3)}`.toUpperCase())}, 'Studio files', id, '2026-12-01',
+        '2027-06-30', 'active', 'org', id
+        FROM memberships WHERE id = ${q(membershipOf(OWNER))}`);
     const { context, page } = await session(browser, OWNER, { locale });
     await page.goto('/dashboard');
     await ready(page);
+    // the sidebar opens the project media library; the publishing pages keep their own navigation
     await page.locator('[data-nav="studio"]').click();
-    await expect(page).toHaveURL(/\/studio\/dashboard$/);
+    await expect(page).toHaveURL(/\/studio$/);
+    await ready(page);
+    await expect(page.getByTestId('studio-project')).toBeVisible();
+    await expect(page.getByTestId('file-library')).toBeVisible();
+    await expect(page.getByTestId('studio-nav')).toHaveCount(0);
+    await page.goto('/studio/dashboard');
     await ready(page);
     const nav = page.getByTestId('studio-nav');
     await expect(nav.getByRole('link')).toHaveCount(STUDIO_SECTIONS.length);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  elapsedShare,
+  paceOf,
   keyResultProgress,
   objectiveProgress,
   ratioString,
@@ -42,5 +44,17 @@ describe('ratioString', () => {
   it('formats four decimals', () => {
     expect(ratioString(0.5)).toBe('0.5000');
     expect(ratioString(null)).toBeNull();
+  });
+});
+
+describe('pace of a goal', () => {
+  it('compares progress with the share of the period that has passed', () => {
+    expect(elapsedShare('2027-01-01', '2027-01-10', '2027-01-06')).toBe(0.5);
+    expect(elapsedShare('2027-01-01', '2027-01-10', '2026-12-01')).toBe(0);
+    expect(paceOf(0.4, '2027-01-01', '2027-01-10', '2027-01-06')).toBe('on_track');
+    expect(paceOf(0.3, '2027-01-01', '2027-01-10', '2027-01-06')).toBe('behind');
+    expect(paceOf(null, '2027-01-01', '2027-01-10', '2027-01-06')).toBe('behind');
+    expect(paceOf(0.9, '2027-01-01', '2027-01-10', '2027-01-11')).toBe('late');
+    expect(paceOf(1, '2027-01-01', '2027-01-10', '2027-01-11')).toBe('done');
   });
 });

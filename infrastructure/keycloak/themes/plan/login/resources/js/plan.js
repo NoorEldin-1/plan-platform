@@ -1,4 +1,4 @@
-/* PLAN login theme: theme toggle, password visibility and the six-cell one-time code. No dependencies. */
+/* Plane login theme: theme toggle, password visibility and the six-cell one-time code. No dependencies. */
 /* global document, window */
 (function () {
   'use strict';

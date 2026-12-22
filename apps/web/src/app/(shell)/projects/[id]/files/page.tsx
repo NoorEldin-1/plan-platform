@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
 import { AddDeliverable } from '../../../../../components/files/add-deliverable';
+import { FileLibrary } from '../../../../../components/files/file-library';
+import '../../../../../components/files/files.css';
+import { loadLibrary } from '../../../../../components/files/library.server';
 import { ProjectFiles } from '../../../../../components/files/project-files';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
 import { ProjectNotFound } from '../../../../../components/planning/project-not-found';
@@ -20,7 +23,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The project's Files tab: every deliverable with its immutable file versions and the upload area. */
 export default async function ProjectFilesPage({ params }: { params: Promise<{ id: string }> }) {
-  const [t, session, { id }] = await Promise.all([getTranslations('files'), getSession(), params]);
+  const [t, tl, session, { id }] = await Promise.all([
+    getTranslations('files'),
+    getTranslations('fileLibrary'),
+    getSession(),
+    params,
+  ]);
   // Same rule as the tab in the project sub-navigation; the API still decides which project the caller may open.
   if (!hasPermission(session.permissions, 'file.read')) return <NoAccess />;
 
@@ -29,6 +37,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
   if (result.kind === 'notFound') return <ProjectNotFound />;
   if (result.kind !== 'ok') return <LoadFailed />;
   const project = result.data;
+  const library = session.mock ? null : await loadLibrary('project', id).catch(() => null);
   return (
     <>
       <ProjectSubnav
@@ -36,6 +45,18 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         current="files"
         showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
       />
+      <h1 className="h2">{tl('projectTitle')}</h1>
+      {library ? (
+        <FileLibrary
+          resourceType="project"
+          resourceId={id}
+          files={library.files}
+          previews={library.previews}
+          canUpload={hasPermission(session.permissions, 'file.upload') && !project.readOnly}
+          emptyTitle={tl('emptyTitle')}
+          emptyText={tl('emptyText')}
+        />
+      ) : null}
       {hasPermission(session.permissions, 'project.update') && !project.readOnly ? (
         <AddDeliverable projectId={id} />
       ) : null}

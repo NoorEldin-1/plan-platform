@@ -32,7 +32,7 @@ export function PortalFrame({ children, csrfToken }: { children: ReactNode; csrf
           <span className="logo">
             <Icon name="layers" size={17} />
           </span>
-          <span>PLAN</span>
+          <span>Plane</span>
         </div>
         <nav className="pt-nav" aria-label={t('label')}>
           {links.map((l) => (
