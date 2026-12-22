@@ -29,6 +29,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'DELETE /members/{id}': x(401, 403, 403, 404),
   'DELETE /memberships/{id}/grants/{grantId}': x(401, 403, 403, 404),
   'DELETE /project-templates/{id}': x(401, 403, 403, 404),
+  'DELETE /projects/{id}': x(401, 403, 403, 404),
   'DELETE /projects/{id}/deliverables/{deliverableId}': x(401, 403, 403, 404),
   'DELETE /projects/{id}/members/{membershipId}': x(401, 403, 403, 404),
   'DELETE /projects/{id}/milestones/{milestoneId}': x(401, 403, 403, 404),
