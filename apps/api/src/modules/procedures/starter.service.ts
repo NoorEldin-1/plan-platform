@@ -29,7 +29,9 @@ export class StarterService {
   apply(actor: Actor, projectId: string, input: StarterPlanRequest): Promise<StarterResultDto> {
     const org = actor.organizationId;
     return this.projects.run(actor, async (tx) => {
-      const project = await this.projects.loadWritable(tx, actor, projectId, 'project.update');
+      const project = await this.projects.loadWritable(tx, actor, projectId, 'project.update', {
+        anyMember: true,
+      });
       authorize(actor.principal, 'task.create', projectResource(project));
       if (!project.procedureTemplateVersionId) throw notFound('Project procedure');
       // One run at a time per project: the second one sees what the first created.

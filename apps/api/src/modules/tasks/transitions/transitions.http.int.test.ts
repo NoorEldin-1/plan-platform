@@ -171,6 +171,7 @@ async function mkProject(
       { membershipId: crew.memberships.employee!.id, role: 'contributor' },
       { membershipId: crew.memberships.team_lead!.id, role: 'reviewer' },
       { membershipId: crew.memberships.department_manager!.id, role: 'reviewer' },
+      { membershipId: crew.memberships.executive!.id, role: 'viewer' },
     ],
     ...over,
   });

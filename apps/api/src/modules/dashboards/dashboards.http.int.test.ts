@@ -82,6 +82,11 @@ async function world(label: string): Promise<World> {
       currency: 'EGP',
       budget: '1000.00',
       departmentId: d1,
+      // readers see only the projects they are in; the department manager is on department 1's
+      members: [exec, ...((over.departmentId ?? d1) === d1 ? [dm] : [])].map((m) => ({
+        membershipId: m.membershipId,
+        role: 'viewer',
+      })),
       ...over,
     });
     expect(res.status, res.text).toBe(201);

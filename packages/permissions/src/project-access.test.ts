@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROLES } from './roles.js';
 import {
+  canLeadProject,
   canReadProject,
   placementResource,
   projectResource,
@@ -58,7 +59,7 @@ describe('withProjectLead', () => {
     const other = project({ id: OTHER });
     expect(canReadProject(lead, project(), true)).toBe(true);
     expect(can(lead, 'project.manage_budget', projectResource(project()))).toBe(true);
-    expect(can(lead, 'project.archive', projectResource(project()))).toBe(false);
+    expect(can(lead, 'project.archive', projectResource(project()))).toBe(true);
     expect(can(lead, 'role.grant', projectResource(project()))).toBe(false);
     expect(can(lead, 'project.read', projectResource(other))).toBe(false);
   });
@@ -96,17 +97,32 @@ describe('canReadProject', () => {
     { role: DEFAULT_ROLES.department_manager, scopeType: 'department', scopeId: D1 },
   ]);
 
-  it('org visibility: anyone who holds project.read', () => {
-    expect(canReadProject(employee, project({ visibility: 'org' }), false)).toBe(true);
+  it('only people in the project and organization owners; visibility opens nothing', () => {
+    for (const visibility of ['members', 'org'] as const) {
+      const p = project({ visibility });
+      expect(canReadProject(employee, p, false)).toBe(false);
+      expect(canReadProject(employee, p, true)).toBe(true);
+      expect(canReadProject(employee, { ...p, ownerMembershipId: ME }, false)).toBe(true);
+      expect(canReadProject(executive, p, false)).toBe(false);
+      expect(canReadProject(dm1, p, false)).toBe(false);
+      expect(canReadProject(dm1, p, true)).toBe(true);
+      expect(canReadProject(principal([orgGrant('owner')]), p, false)).toBe(true);
+    }
   });
 
-  it('members visibility: only owner, members and oversight roles', () => {
+  it('canLeadProject: a wide role is not enough, the project owner/manager and organization owner are', () => {
     const p = project();
-    expect(canReadProject(employee, p, false)).toBe(false);
-    expect(canReadProject(employee, p, true)).toBe(true);
-    expect(canReadProject(employee, project({ ownerMembershipId: ME }), false)).toBe(true);
-    expect(canReadProject(executive, p, false)).toBe(true); // report.read
-    expect(canReadProject(dm1, p, false)).toBe(true); // project.manage_members in its department
+    expect(canLeadProject(dm1, 'project.update', p)).toBe(false);
+    expect(canLeadProject(principal([orgGrant('project_manager')]), 'project.update', p)).toBe(
+      false,
+    );
+    for (const lead of [withProjectLead(employee, [PID]), principal([orgGrant('owner')])]) {
+      expect(canLeadProject(lead, 'project.update', p)).toBe(true);
+      expect(canLeadProject(lead, 'project.archive', p)).toBe(true);
+    }
+    expect(
+      canLeadProject(withProjectLead(employee, [PID]), 'project.update', project({ id: OTHER })),
+    ).toBe(false);
   });
 
   it('portal visibility behaves like members for staff', () => {

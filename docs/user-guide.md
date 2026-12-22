@@ -46,6 +46,7 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 - Tasks have checklists, assignees, subtasks and custom fields. A task can depend on another (finish to start); a loop of dependencies is refused.
 - If two people edit the same task, the second save is refused with a "changed by someone else" message. Reload and apply your change again.
 - Archived projects are read-only.
+- You see only the projects you are in; organization owners see all of them. The project's owner and managers, and organization owners, edit its details and delete it.
 
 ## Delivery procedure and project profile
 - When creating a project, turn on "Use delivery procedure": write the brief and click "Suggest templates" for the three best fits, pick one with a reason, confirm the role holders and optional merges.

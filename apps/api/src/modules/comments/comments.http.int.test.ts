@@ -99,6 +99,14 @@ async function project(over: Record<string, unknown> = {}): Promise<{ id: string
     ownerMembershipId: h.fx.orgA.memberships.project_manager.id,
     startDate: '2026-12-14',
     targetDate: '2027-03-31',
+    // a project everybody in the organization reads: everybody is on its team
+    ...(over.visibility === 'org'
+      ? {
+          members: Object.entries(h.fx.orgA.memberships)
+            .filter(([role]) => role !== 'client' && role !== 'project_manager')
+            .map(([, m]) => ({ membershipId: m.id, role: 'contributor' })),
+        }
+      : {}),
     ...over,
   });
   expect(res.status, res.text).toBe(201);
@@ -431,7 +439,7 @@ describe('access control', () => {
     ]) {
       await expectNotFound(res);
     }
-    expect((await as('executive').get(`comments/${c.id}`)).status).toBe(200);
+    await expectNotFound(await as('executive').get(`comments/${c.id}`)); // a wide role opens nothing
     expect((await as('project_manager').get(`comments/${c.id}`)).status).toBe(200);
   });
 
@@ -646,7 +654,9 @@ describe('edit, delete and history', () => {
 
 describe('mentions', () => {
   it('notifies only active members who can read the resource, never the author, never other organizations', async () => {
-    const hidden = await project({ visibility: 'members' });
+    const hidden = await project({
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const t0 = await h.freshOrg();
     const sus = await h.factories.user({ issuer: h.issuer.issuer, displayName: 'Sus' });
     const m = await h.factories.membership(A(), sus.id, { status: 'suspended' });
@@ -723,7 +733,9 @@ describe('mentions', () => {
   });
 
   it('mention candidates are readers of the resource only, filtered by q', async () => {
-    const hidden = await project({ visibility: 'members' });
+    const hidden = await project({
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const q = (query: Record<string, string>) =>
       as('owner').get<{ userId: string; displayName: string }[]>('comments/mention-candidates', {
         query: { resourceType: 'project', resourceId: hidden.id, ...query },

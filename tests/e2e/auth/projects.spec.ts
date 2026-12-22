@@ -51,12 +51,20 @@ const membershipOf = (email: string): string =>
   );
 
 function mkProject(c: string, title: string, status: 'active' | 'archived'): string {
-  return psql(`
+  const id = psql(`
     INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status, visibility, created_by_membership_id, archived_at)
     SELECT organization_id, ${q(c)}, ${q(title)}, id, '2026-12-01', '2027-06-30', ${q(status)}::project_status, 'org', id,
            ${status === 'archived' ? 'now()' : 'NULL'}
       FROM memberships WHERE id = ${q(membershipOf(OWNER))}
     RETURNING id`).split('\n')[0]!;
+  // Nobody sees a project they are not in: the employee is on the team. An archived project takes no new members.
+  if (status === 'active') {
+    psql(`
+      INSERT INTO project_members (organization_id, project_id, membership_id, role)
+      SELECT organization_id, ${q(id)}::uuid, id, 'contributor'::project_member_role
+        FROM memberships WHERE id = ${q(membershipOf(MEMBER))}`);
+  }
+  return id;
 }
 
 async function session(

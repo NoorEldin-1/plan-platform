@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-22
+
+### Changed
+- People see only the projects they are in; organization owners see all of them. A wide role (executive, department manager) no longer opens every project, and the Visibility choice is gone from the project screens.
+- Editing a project's details, plan, team and status, and deleting it, is for the project's owner and managers and for organization owners only.
+- Somebody who creates a project for another owner is added to it as a manager.
+
+### Fixed
+- Markdown files (`.md`, `.markdown`) upload from every browser.
+
 ## [1.4.2] - 2026-12-22
 
 ### Added

@@ -78,19 +78,8 @@ export class ProfileService {
   async get(actor: Actor, projectId: string): Promise<ProjectProfileDto> {
     return this.projects.run(actor, async (tx) => {
       const org = actor.organizationId;
-      let project: ProjectDetailRow | null = null;
-      try {
-        project = await this.projects.loadReadable(tx, actor, projectId);
-      } catch (e) {
-        // A marketing member who cannot read the project still sees its marketing section.
-        if (!this.isMarketing(actor)) throw e;
-        const exists = await tx.project.findFirst({
-          where: { organizationId: org, id: projectId },
-          select: { id: true },
-        });
-        if (!exists) throw e;
-      }
-      const full = project !== null && this.fullAccess(actor, project);
+      const project = await this.projects.loadReadable(tx, actor, projectId);
+      const full = this.fullAccess(actor, project);
       const sections = await this.sections(tx, org, projectId, full ? SECTIONS : ['marketing']);
       return {
         projectId,
@@ -98,11 +87,11 @@ export class ProfileService {
         environments: full ? await this.environments(tx, org, projectId) : [],
         sections,
         can: {
-          manage: full && this.may(actor, project!, 'project_profile.manage'),
+          manage: full && this.may(actor, project, 'project_profile.manage'),
           reveal:
             full &&
-            this.may(actor, project!, 'project_secret.reveal') &&
-            this.isMember(actor, project!),
+            this.may(actor, project, 'project_secret.reveal') &&
+            this.isMember(actor, project),
         },
       };
     });

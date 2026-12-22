@@ -9,6 +9,7 @@ import type { Grant, Principal, RoleDefinition } from './types.js';
 export const PROJECT_LEAD_PERMISSIONS: readonly Permission[] = [
   'project.read',
   'project.update',
+  'project.archive',
   'project.manage_members',
   'project.manage_budget',
   'project.deliver',

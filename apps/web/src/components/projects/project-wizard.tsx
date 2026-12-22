@@ -51,7 +51,6 @@ interface Draft {
   departmentId: string;
   startDate: string;
   targetDate: string;
-  visibility: 'members' | 'org';
   objective: string;
   clientReference: string;
   members: { membershipId: string; role: Role }[];
@@ -112,7 +111,6 @@ export function ProjectWizard({
     departmentId: '',
     startDate: '',
     targetDate: '',
-    visibility: 'members',
     objective: '',
     clientReference: '',
     members: [],
@@ -190,7 +188,6 @@ export function ProjectWizard({
       ownerMembershipId: d.ownerMembershipId,
       startDate: d.startDate,
       targetDate: d.targetDate,
-      visibility: d.visibility,
       ...(d.titleAr.trim() ? { titleAr: d.titleAr.trim() } : {}),
       ...(d.departmentId ? { departmentId: d.departmentId } : {}),
       ...(d.objective.trim() ? { objective: d.objective.trim() } : {}),
@@ -383,16 +380,6 @@ export function ProjectWizard({
                 ]}
                 value={d.departmentId}
                 onChange={(v) => set({ departmentId: v })}
-              />
-            </Field>
-            <Field label={t('details.visibility')}>
-              <Select
-                options={[
-                  { value: 'members', label: t('details.visibilityMembers') },
-                  { value: 'org', label: t('details.visibilityOrg') },
-                ]}
-                value={d.visibility}
-                onChange={(v) => set({ visibility: v === 'org' ? 'org' : 'members' })}
               />
             </Field>
             <Field label={t('details.start')} required error={showErr(errors.start)}>

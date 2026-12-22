@@ -99,6 +99,11 @@ function body(over: Record<string, unknown> = {}, org = h.fx.orgA): Record<strin
   };
 }
 
+/** Puts these people of organization A on the project (nobody sees a project they are not in). */
+const team = (...roles: (keyof typeof h.fx.orgA.memberships)[]) => ({
+  members: roles.map((r) => ({ membershipId: h.fx.orgA.memberships[r].id, role: 'contributor' })),
+});
+
 async function mk(
   over: Record<string, unknown> = {},
   api: ActingClient = ownerA(),
@@ -580,10 +585,10 @@ describe('GET /projects and GET /projects/:id', () => {
     );
   });
 
-  it('members-only projects are visible to the owner, members and oversight roles only', async () => {
+  it('a project is visible to its owner, its members and organization owners only', async () => {
     const f = h.fx.orgA;
     const hidden = await mk({ visibility: 'members' });
-    const shown = await mk({ visibility: 'org' });
+    const open = await mk({ visibility: 'org' }); // the stored visibility opens nothing
     const withMember = await mk({
       members: [{ membershipId: f.memberships.employee.id, role: 'viewer' }],
     });
@@ -591,15 +596,16 @@ describe('GET /projects and GET /projects/:id', () => {
     const list = (
       await emp.get<Page<Project>>('projects', { query: { limit: 100 } })
     ).body.items.map((i) => i.id);
-    expect(list).toContain(shown.id);
+    expect(list).not.toContain(open.id);
     expect(list).toContain(withMember.id);
     expect(list).not.toContain(hidden.id);
     await expectNotFound(await emp.get(`projects/${hidden.id}`));
-    expect((await emp.get(`projects/${shown.id}`)).status).toBe(200);
+    await expectNotFound(await emp.get(`projects/${open.id}`));
     expect((await emp.get(`projects/${withMember.id}`)).status).toBe(200);
-    // the owner of the project and oversight roles (executive: report.read) see it
     expect((await as('project_manager').get(`projects/${hidden.id}`)).status).toBe(200);
-    expect((await as('executive').get(`projects/${hidden.id}`)).status).toBe(200);
+    expect((await ownerA().get(`projects/${hidden.id}`)).status).toBe(200);
+    for (const role of ['executive', 'department_manager'])
+      await expectNotFound(await as(role).get(`projects/${hidden.id}`));
     // an invisible project looks exactly like a missing one
     const missing = await emp.get(`projects/${uuid0}`);
     expect(err(await emp.get(`projects/${hidden.id}`)).code).toBe(err(missing).code);
@@ -620,7 +626,7 @@ describe('GET /projects and GET /projects/:id', () => {
   });
 
   it('detail shows summary, progress (empty denominator), blockers and what the caller may do', async () => {
-    const p = await mk({ templateKey: 'campaign', visibility: 'org' });
+    const p = await mk({ templateKey: 'campaign', ...team('employee') });
     const owner = (await ownerA().get<Project>(`projects/${p.id}`)).body;
     expect(owner.capabilities).toEqual({
       update: true,
@@ -640,7 +646,7 @@ describe('GET /projects and GET /projects/:id', () => {
     });
     expect(emp.transitions).toEqual([]);
     const pm = (await as('project_manager').get<Project>(`projects/${p.id}`)).body;
-    expect(pm.transitions).toEqual(['active']); // may not archive
+    expect(pm.transitions).toEqual(['active', 'archived']); // the project is theirs
   });
 
   it('reports overdue milestones', async () => {
@@ -693,8 +699,10 @@ describe('GET /projects and GET /projects/:id', () => {
 
 describe('DELETE /projects/:id', () => {
   it('hides the project from everyone, keeps an audit row and works on an archived one', async () => {
-    const p = await mk({ visibility: 'org' });
+    const p = await mk(team('employee', 'department_manager'));
     expect((await as('employee').delete(`projects/${p.id}`)).status).toBe(403);
+    // a wide role is not enough, even for a member
+    expect((await as('department_manager').delete(`projects/${p.id}`)).status).toBe(403);
     expect((await ownerA().delete(`projects/${p.id}`)).status).toBe(204);
     expect((await ownerA().get(`projects/${p.id}`)).status).toBe(404);
     const all = await ownerA().get<{ items: { id: string }[] }>(`projects?status=all&q=${p.code}`);
@@ -748,9 +756,10 @@ describe('the owner and managers of a project', () => {
     expect(
       (await me.patch(`projects/${mine.id}`, { title: 'Mine', expectedVersion: 2 })).status,
     ).toBe(200);
-    expect((await me.delete(`projects/${mine.id}`)).status).toBe(403);
     expect((await me.get(`projects/${other.id}`)).status).toBe(404);
     expect((await me.get(`projects/${other.id}/budget`)).status).toBe(404);
+    expect((await me.delete(`projects/${other.id}`)).status).toBe(404);
+    expect((await me.delete(`projects/${mine.id}`)).status).toBeLessThan(300);
   });
 });
 
@@ -846,7 +855,7 @@ describe('PATCH /projects/:id', () => {
   });
 
   it('403 when the caller may read but not update; 404 when the project is invisible', async () => {
-    const p = await mk({ visibility: 'org' });
+    const p = await mk(team('employee', 'team_lead'));
     await expectForbidden(
       await as('employee').patch(`projects/${p.id}`, { title: 'x', expectedVersion: 1 }),
     );
@@ -888,13 +897,20 @@ describe('PATCH /projects/:id', () => {
     await expectNotFound(
       await dmApi.patch(`projects/${inD2.id}`, { title: 'x', expectedVersion: 1 }),
     );
-    expect(
-      (await dmApi.patch(`projects/${inD1.id}`, { title: 'ok', expectedVersion: 1 })).status,
-    ).toBe(200);
-    // moving it into a department the caller does not manage is refused
-    await expectForbidden(
-      await dmApi.patch(`projects/${inD1.id}`, { departmentId: d2.id, expectedVersion: 2 }),
+    // managing the department opens nothing in its projects; managing the project opens all of its details
+    await expectNotFound(
+      await dmApi.patch(`projects/${inD1.id}`, { title: 'x', expectedVersion: 1 }),
     );
+    await api.post(`projects/${inD1.id}/members`, {
+      membershipId: dm.membership.id,
+      role: 'manager',
+    });
+    const moved = await dmApi.patch(`projects/${inD1.id}`, {
+      title: 'ok',
+      departmentId: null,
+      expectedVersion: 1,
+    });
+    expect(moved.status, moved.text).toBe(200);
   });
 
   it('404 for unknown projects', async () => {
@@ -1006,17 +1022,35 @@ describe('POST /projects/:id/transitions', () => {
     expect(ok.body.status).toBe('delivered');
   });
 
-  it('permissions follow the move: project manager cannot archive, team lead cannot move anything', async () => {
-    const p = await mk({ visibility: 'org' });
+  it('status changes belong to the project owner, its managers and organization owners', async () => {
+    const p = await mk(team('employee', 'team_lead', 'department_manager'));
     expect((await go(p.id, 'active', {}, as('project_manager'))).status).toBe(200);
     expect((await go(p.id, 'on_hold', {}, as('project_manager'))).status).toBe(200);
-    await expectForbidden(await go(p.id, 'archived', {}, as('project_manager')));
-    await go(p.id, 'active');
-    await expectForbidden(await go(p.id, 'active', {}, as('team_lead')));
-    await expectForbidden(await go(p.id, 'archived', {}, as('employee')));
-    await go(p.id, 'archived');
-    await expectForbidden(await go(p.id, 'active', {}, as('project_manager'))); // restore needs project.archive
-    expect((await go(p.id, 'active', {}, as('department_manager'))).status).toBe(200);
+    for (const role of ['team_lead', 'employee', 'department_manager'])
+      await expectForbidden(await go(p.id, 'active', {}, as(role)));
+    expect((await go(p.id, 'archived', {}, as('project_manager'))).status).toBe(200);
+    await expectForbidden(await go(p.id, 'active', {}, as('department_manager')));
+    expect((await go(p.id, 'active', {}, as('project_manager'))).status).toBe(200);
+  });
+
+  it('people outside the project cannot add or change anything in it, whatever their role is', async () => {
+    const p = await mk({ visibility: 'org' });
+    const dm = as('department_manager');
+    const task = await ownerA().post<{ id: string; version: number }>(`projects/${p.id}/tasks`, {
+      title: 'Inside',
+    });
+    expect(task.status, task.text).toBe(201);
+    const risk = { title: 'R', probability: 'low', impact: 'low' };
+    for (const res of [
+      await dm.post(`projects/${p.id}/tasks`, { title: 'Outside' }),
+      await dm.patch(`tasks/${task.body.id}`, { title: 'x', expectedVersion: task.body.version }),
+      await dm.post(`projects/${p.id}/phases`, { name: 'x' }),
+      await dm.patch(`projects/${p.id}`, { title: 'x', expectedVersion: 1 }),
+      await dm.delete(`projects/${p.id}`),
+    ])
+      expect(res.status, res.text).toBe(404);
+    expect([403, 404]).toContain((await dm.delete(`tasks/${task.body.id}`)).status);
+    expect([404, 422]).toContain((await dm.post(`projects/${p.id}/risks`, risk)).status);
   });
 
   it('404 for a missing project and for one the caller may not see', async () => {
@@ -1044,14 +1078,14 @@ describe('POST /projects/:id/transitions', () => {
       await ed.patch(`projects/${hidden.id}`, { title: 'x', expectedVersion: 1 }),
     );
     await expectNotFound(await ed.post(`projects/${hidden.id}/phases`, { name: 'x' }));
-    // once the editor is a project member it is visible and the permission decides
+    // once the editor is a project member it is visible, but only its managers run it
     await owner.post(`projects/${hidden.id}/members`, {
       membershipId: editor.membership.id,
       role: 'contributor',
     });
+    await expectForbidden(await go(hidden.id, 'active', {}, ed));
+    await owner.patch(`projects/${hidden.id}/members/${editor.membership.id}`, { role: 'manager' });
     expect((await go(hidden.id, 'active', {}, ed)).status).toBe(200);
-    await expectForbidden(await go(hidden.id, 'archived', {}, ed)); // editor has no project.archive
-    await expectForbidden(await go(hidden.id, 'delivered', {}, ed)); // ... and no project.deliver
   });
 });
 
@@ -1273,9 +1307,9 @@ describe('members', () => {
   });
 
   it('403 without project.manage_members; project managers may manage members', async () => {
-    const p = await mk({ visibility: 'org' });
+    const p = await mk(team('team_lead'));
     const body3 = { membershipId: h.fx.orgA.memberships.employee.id, role: 'viewer' };
-    await expectForbidden(await as('employee').post(`projects/${p.id}/members`, body3));
+    await expectForbidden(await as('employee').post(`projects/${p.id}/members`, body3)); // guard
     await expectForbidden(await as('team_lead').post(`projects/${p.id}/members`, body3));
     expect((await as('project_manager').post(`projects/${p.id}/members`, body3)).status).toBe(201);
     await expectForbidden(

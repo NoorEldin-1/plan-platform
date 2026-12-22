@@ -381,8 +381,13 @@ describe('POST /projects/:id/tasks', () => {
     // a team lead (org-level grant, task.create) who is not a member of a members-only project cannot see it: 404
     const hidden = await mkProject({}, fa(), false);
     await expectNotFound(await as('team_lead').post(`projects/${hidden.id}/tasks`, { title: 'x' }));
-    // marketing manager sees an org-visible project, creates, and may assign (task.assign)
-    const open = await mkProject({ visibility: 'org' });
+    // a marketing manager on the team creates and may assign (task.assign)
+    const open = await mkProject({
+      members: [
+        { membershipId: f.memberships.employee.id, role: 'contributor' },
+        { membershipId: f.memberships.marketing_manager.id, role: 'contributor' },
+      ],
+    });
     const res = await as('marketing_manager').post(`projects/${open.id}/tasks`, {
       title: 'x',
       assigneeMembershipIds: [f.memberships.employee.id],
@@ -493,7 +498,7 @@ describe('GET tasks', () => {
     expect(all.body.items[0]!.subtasks).toEqual({ total: 1, completed: 0 });
   });
 
-  it('visibility: members only for a members project; org projects for every reader', async () => {
+  it('visibility: members of the project only', async () => {
     const p = await mkProject({}, fa(), false);
     const t = await mkTask(p.id);
     await expectNotFound(await as('employee').get(`tasks/${t.id}`));

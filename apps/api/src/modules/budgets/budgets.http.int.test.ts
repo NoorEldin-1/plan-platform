@@ -75,7 +75,13 @@ describe('401 / 400 / 403 / 404', () => {
   });
 
   it('only budget managers change the budget; report readers (executive) read it; others get 403', async () => {
-    const p = await mkProject();
+    const p = await mkProject({
+      members: [
+        { membershipId: h.fx.orgA.memberships.employee.id, role: 'contributor' },
+        { membershipId: h.fx.orgA.memberships.team_lead.id, role: 'reviewer' },
+        { membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' },
+      ],
+    });
     const created = await addLine(p.id, 'Design', '100.00');
     const lineId = created.lines[0]!.id;
     // read: manager and executive

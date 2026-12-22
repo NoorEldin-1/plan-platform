@@ -54,13 +54,11 @@ function ProjectEditModal({
   onClose: () => void;
 }) {
   const t = useTranslations('projects.edit');
-  const tv = useTranslations('projects.overview.visibility');
   const router = useRouter();
   const toast = useToast();
   const [title, setTitle] = useState(p.title);
   const [titleAr, setTitleAr] = useState(p.titleAr ?? '');
   const [ownerId, setOwnerId] = useState(p.owner.membershipId);
-  const [visibility, setVisibility] = useState(p.visibility);
   const [budget, setBudget] = useState(p.budget ?? '');
   const [currency, setCurrency] = useState(p.currency ?? '');
   const [scope, setScope] = useState(p.scope ?? '');
@@ -80,7 +78,6 @@ function ProjectEditModal({
     if (title.trim() !== p.title) input.title = title.trim();
     if ((titleAr.trim() || null) !== p.titleAr) input.titleAr = titleAr.trim() || null;
     if (ownerId !== p.owner.membershipId) input.ownerMembershipId = ownerId;
-    if (visibility !== p.visibility) input.visibility = visibility;
     if ((money || null) !== p.budget || (cur || null) !== p.currency) {
       input.budget = money || null;
       input.currency = cur || null;
@@ -169,16 +166,6 @@ function ProjectEditModal({
       </Field>
       <Field label={t('target')} required>
         <DatePicker value={targetDate} testId="project-edit-target" onChange={setTargetDate} />
-      </Field>
-      <Field label={t('visibility')}>
-        <Select
-          value={visibility}
-          onChange={(v) => setVisibility(v as ProjectDetail['visibility'])}
-          testId="project-edit-visibility"
-          options={(['members', 'org', 'portal'] as const)
-            .filter((v) => v !== 'portal' || p.visibility === 'portal')
-            .map((v) => ({ value: v, label: tv(v) }))}
-        />
       </Field>
       <Field label={t('budget')}>
         <Input

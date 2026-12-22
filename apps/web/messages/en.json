@@ -863,9 +863,6 @@
         "departmentNone": "No department",
         "start": "Start date",
         "target": "Target date",
-        "visibility": "Visibility",
-        "visibilityMembers": "Members only",
-        "visibilityOrg": "Whole organization",
         "objective": "Objective",
         "client": "Client name"
       },
@@ -933,17 +930,11 @@
         "owner": "Owner",
         "department": "Department",
         "dates": "Dates",
-        "visibility": "Visibility",
         "budget": "Budget",
         "client": "Client name",
         "template": "Created from",
         "none": "Not set",
         "health": "Health"
-      },
-      "visibility": {
-        "members": "Members only",
-        "org": "Whole organization",
-        "portal": "Client portal"
       },
       "kpi": {
         "progress": "Progress",
@@ -1038,7 +1029,6 @@
       "nameAr": "Arabic name",
       "owner": "Project owner",
       "ownerHint": "The new owner joins the team as a manager.",
-      "visibility": "Who can see it",
       "budget": "Budget",
       "currency": "Currency",
       "currencyHint": "Three letters, for example SAR or EGP. Needed with a budget.",

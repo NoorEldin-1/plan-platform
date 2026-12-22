@@ -62,7 +62,11 @@ const RULES: Readonly<Record<string, TypeRule>> = {
     },
   },
   'video/mp4': { extensions: ['mp4', 'm4v'], matches: (b) => startsWith(b, ascii('ftyp'), 4) },
-  'text/plain': { extensions: ['txt', 'md', 'log'], matches: isPlainText },
+  'text/plain': {
+    extensions: ['txt', 'md', 'markdown', 'log'],
+    aliases: ['text/markdown', 'text/x-markdown', 'text/x-log'],
+    matches: isPlainText,
+  },
   'text/csv': {
     extensions: ['csv'],
     aliases: ['application/vnd.ms-excel', 'application/csv', 'text/plain'],

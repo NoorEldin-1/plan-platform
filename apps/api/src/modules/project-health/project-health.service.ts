@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '@plan/database';
-import { can } from '@plan/permissions';
 import type {
   ProjectHealthValue,
   ResetProjectHealthOverrideQuery,
@@ -12,7 +11,7 @@ import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
 import { staleVersion } from '../organizations/errors.js';
-import { ProjectsService, projectResource } from '../projects/index.js';
+import { ProjectsService, canLeadProject, projectResource } from '../projects/index.js';
 import type { ProjectDetailRow } from '../projects/projects.service.js';
 import { RisksService } from '../risks/index.js';
 
@@ -189,8 +188,7 @@ export class ProjectHealthService {
           : null,
       effective: value ?? calculated.health,
       canOverride:
-        project.status !== 'archived' &&
-        can(actor.principal, 'project.update', projectResource(project)),
+        project.status !== 'archived' && canLeadProject(actor.principal, 'project.update', project),
       version: project.version,
       overdueMilestones,
       overdueTasks,

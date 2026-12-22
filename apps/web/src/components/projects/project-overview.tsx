@@ -169,10 +169,6 @@ export function ProjectOverview({
             </dd>
           </div>
           <div>
-            <dt>{to('facts.visibility')}</dt>
-            <dd>{to(`visibility.${p.visibility}`)}</dd>
-          </div>
-          <div>
             <dt>{to('facts.budget')}</dt>
             <dd>{p.budget && p.currency ? f.money(Number(p.budget), p.currency) : none}</dd>
           </div>

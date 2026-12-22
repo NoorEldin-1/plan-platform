@@ -1,4 +1,6 @@
+import type { Permission } from './catalog.js';
 import { can } from './evaluate.js';
+import { isActiveOwner } from './owners.js';
 import type { ScopeRef } from './scope.js';
 import type { Principal, ResourceContext } from './types.js';
 
@@ -35,13 +37,21 @@ export function placementResource(
   return { organizationId, scopes };
 }
 
+/** Only the grants that speak for THIS project: its owner/managers, a role given on it, and the organization owner's. */
+function leadGrants(principal: Principal, projectId: string): Principal {
+  if (isActiveOwner(principal)) return principal;
+  return {
+    ...principal,
+    grants: principal.grants.filter((g) => g.scopeType === 'project' && g.scopeId === projectId),
+  };
+}
+
 /**
  * May the principal see this project?
- *  - staff only (client portal access arrives with task 3.11);
+ *  - staff only (clients use the portal);
  *  - needs `project.read` on the project;
- *  - `org` visibility: everyone who may read;
- *  - `members` / `portal` visibility: the owner, project members, and oversight roles
- *    (`project.manage_members` or `report.read` on the project).
+ *  - must be IN the project (its owner, a member, or holding a role on it) or be an owner of the organization.
+ * A wide role (executive, department manager) and the stored `visibility` open nothing by themselves.
  */
 export function canReadProject(
   principal: Principal,
@@ -51,9 +61,18 @@ export function canReadProject(
   if (principal.membershipType !== 'internal' || project.deletedAt) return false;
   const resource = projectResource(project);
   if (!can(principal, 'project.read', resource)) return false;
-  if (project.visibility === 'org') return true;
   if (isMember || project.ownerMembershipId === principal.membershipId) return true;
-  return (
-    can(principal, 'project.manage_members', resource) || can(principal, 'report.read', resource)
-  );
+  return can(leadGrants(principal, project.id), 'project.read', resource);
+}
+
+/**
+ * May the principal change the project itself (details, plan, team, status, delete)? Only its owner, its managers
+ * (or somebody given a managing role on it) and the owners of the organization; a role held elsewhere is not enough.
+ */
+export function canLeadProject(
+  principal: Principal,
+  permission: Permission,
+  project: ProjectAccessRow,
+): boolean {
+  return can(leadGrants(principal, project.id), permission, projectResource(project));
 }
