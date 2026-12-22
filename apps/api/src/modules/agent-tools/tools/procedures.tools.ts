@@ -7,6 +7,7 @@ import {
   recommendBody,
   reopenStage,
   roleDefaultsBody,
+  starterPlanRequest,
   tailoringRequest,
 } from '@plan/validation';
 import { z } from 'zod';
@@ -14,6 +15,7 @@ import { ProfileService } from '../../procedures/profile.service.js';
 import { RecommendService } from '../../procedures/recommend.service.js';
 import { RolesService } from '../../procedures/roles.service.js';
 import { StagesService } from '../../procedures/stages.service.js';
+import { StarterService } from '../../procedures/starter.service.js';
 import { TailoringService } from '../../procedures/tailoring.service.js';
 import { TemplatesService } from '../../procedures/templates.service.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
@@ -186,6 +188,21 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], tailoringRequest);
       return svc(TailoringService).request(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'prepare_project_plan',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: false,
+    permission: 'project.update',
+    route: 'POST /projects/:id/procedure/starter-plan',
+    description:
+      'Add the suggested starting plan to a procedure project: tasks for stages that have none, and risks, sprints and milestones when the project has none. Existing records are never changed.',
+    input: routeInput({ id: projectId }, starterPlanRequest),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, ['id'], starterPlanRequest);
+      return svc(StarterService).apply(actor, args.id.toLowerCase(), rest);
     },
   }),
   tool({

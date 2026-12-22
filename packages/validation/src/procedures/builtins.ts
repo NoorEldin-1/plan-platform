@@ -197,6 +197,24 @@ const STAGES: StageSeed[] = [
     profileSections: ['environments'],
   },
   {
+    code: 'C1',
+    phaseKey: 'build',
+    name: 'Pre-launch checklist',
+    nameAr: 'قائمة ما قبل الإطلاق',
+    ownerRole: 'qa',
+    required: false,
+    output: [
+      'prelaunch_checklist',
+      'Pre-launch checklist: every item checked, with an owner for what is left',
+      'قائمة ما قبل الإطلاق: كل بند مفحوص ولكل متبقٍ مسؤول',
+    ],
+    criterion: [
+      'prelaunch_items_closed',
+      'Every blocking item on the checklist is closed',
+      'كل البنود المانعة في القائمة مغلقة',
+    ],
+  },
+  {
     code: 'S10',
     phaseKey: 'build',
     name: 'Customer POC',
@@ -210,6 +228,25 @@ const STAGES: StageSeed[] = [
       'عرض أو تجربة للعميل على بيئة الاختبار مع سجل الملاحظات',
     ],
     criterion: ['feedback_triaged', 'Feedback is logged and triaged', 'الملاحظات مسجلة ومصنفة'],
+  },
+  {
+    code: 'M1',
+    phaseKey: 'golive',
+    name: 'Go-to-market plan',
+    nameAr: 'خطة الطرح في السوق',
+    ownerRole: 'marketing',
+    required: false,
+    output: [
+      'gtm_plan',
+      'Go-to-market plan: audience, message, channels and launch dates',
+      'خطة الطرح: الجمهور والرسالة والقنوات ومواعيد الإطلاق',
+    ],
+    criterion: [
+      'launch_assets_ready',
+      'The launch images, designs and files are in the project Studio',
+      'صور الإطلاق وتصميماته وملفاته موجودة في استوديو المشروع',
+    ],
+    profileSections: ['marketing'],
   },
   {
     code: 'S11',
@@ -273,7 +310,7 @@ const GATES: ProcedureDefinition['gates'] = [
     nameAr: 'اعتماد الإطلاق',
     approverRole: 'management',
     mode: 'any',
-    blocks: { stagesUntilApproved: ['S11', 'S12'] },
+    blocks: { stagesUntilApproved: ['M1', 'S11', 'S12'] },
   },
 ];
 
@@ -281,6 +318,12 @@ const RULES: ProcedureDefinition['rules'] = [
   { kind: 'stageRequiresStage', stage: 'S10', requires: 'S8' },
   { kind: 'portalRequiresStage', requires: 'S8' },
 ];
+
+/**
+ * Version of the built-in definitions. Raise it whenever they change: organizations get a new template version and
+ * existing projects stay on the one they started with. Version 2 added C1 and M1, their weight taken from S7.
+ */
+export const BUILTIN_PROCEDURES_VERSION = 2;
 
 /** Weights per stage, PDF p.13: [MASTER, T1, T2, T3, T4]. */
 export const PROCEDURE_WEIGHTS: Record<string, readonly [number, number, number, number, number]> =
@@ -291,10 +334,12 @@ export const PROCEDURE_WEIGHTS: Record<string, readonly [number, number, number,
     S4: [7, 7, 5, 6, 10],
     S5: [5, 8, 4, 5, 7],
     S6: [5, 4, 4, 4, 4],
-    S7: [35, 30, 35, 34, 30],
+    S7: [31, 26, 31, 30, 26],
     S8: [10, 10, 12, 12, 10],
     S9: [5, 4, 4, 5, 5],
+    C1: [2, 2, 2, 2, 2],
     S10: [7, 10, 6, 6, 6],
+    M1: [2, 2, 2, 2, 2],
     S11: [5, 6, 5, 7, 5],
     S12: [3, 3, 3, 3, 3],
   };

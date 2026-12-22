@@ -2,8 +2,10 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } fro
 import {
   linkOutput,
   reopenStage,
+  starterPlanRequest,
   tailoringRequest,
   type LinkOutputInput,
+  type StarterPlanRequest,
   type TailoringRequestInput,
 } from '@plan/validation';
 import { z } from 'zod';
@@ -12,6 +14,7 @@ import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
 import { StagesService } from './stages.service.js';
+import { StarterService } from './starter.service.js';
 import { TailoringService } from './tailoring.service.js';
 
 const CODE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
@@ -29,6 +32,7 @@ export class ProjectProcedureController {
   constructor(
     private readonly stages: StagesService,
     private readonly tailoring: TailoringService,
+    private readonly starter: StarterService,
   ) {}
 
   /** Requests tailoring (merges) after creation: validated now, applied when its change request is approved. */
@@ -40,6 +44,18 @@ export class ProjectProcedureController {
     @Body(new ZodPipe(tailoringRequest)) body: TailoringRequestInput,
   ) {
     return this.tailoring.request(actor, id, body);
+  }
+
+  /** Adds the suggested tasks, risks, sprints and milestones the project does not have yet. Safe to repeat. */
+  @Post('starter-plan')
+  @HttpCode(200)
+  @RequireAnyScope('project.update')
+  starterPlan(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(starterPlanRequest)) body: StarterPlanRequest,
+  ) {
+    return this.starter.apply(actor, id, body);
   }
 
   @Get()

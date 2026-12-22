@@ -15,6 +15,7 @@ import { ProgressService } from './progress.service.js';
 import { RecommendService } from './recommend.service.js';
 import { RolesService } from './roles.service.js';
 import { StagesService } from './stages.service.js';
+import { StarterService } from './starter.service.js';
 import { TailoringService } from './tailoring.service.js';
 import { TemplatesService } from './templates.service.js';
 
@@ -32,6 +33,7 @@ import { TemplatesService } from './templates.service.js';
     RolesService,
     ProcedureInstantiator,
     StagesService,
+    StarterService,
     ProgressService,
     RecommendService,
     TailoringService,

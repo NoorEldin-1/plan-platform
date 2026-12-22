@@ -81,6 +81,7 @@ export default async function NewProjectPage() {
         members={result.data.members}
         departments={result.data.departments.map((d) => ({ id: d.id, name: d.name }))}
         currentUserId={session.user.id}
+        canUpload={!session.mock && hasPermission(session.permissions, 'file.upload')}
         {...(result.data.procedure ? { procedure: result.data.procedure } : {})}
       />
     </>

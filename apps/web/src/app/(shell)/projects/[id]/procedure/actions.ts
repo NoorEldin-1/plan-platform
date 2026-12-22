@@ -4,6 +4,7 @@ import { toActionResult, type ActionResult } from '../../../../../lib/api/org';
 import type {
   OutputLink,
   ProjectProcedure,
+  StarterPlanResult,
   TailoringMerge,
   TailoringRequestResult,
 } from '../../../../../lib/api/procedures';
@@ -58,6 +59,14 @@ export async function reopenStageAction(
   return toActionResult(async () =>
     (await getProceduresApi()).reopenStage(projectId, code, reason),
   );
+}
+
+/** Adds the suggested tasks, risks, sprints and milestones the project does not have yet. */
+export async function applyStarterPlanAction(
+  projectId: string,
+  locale: 'en' | 'ar',
+): Promise<ActionResult<StarterPlanResult>> {
+  return toActionResult(async () => (await getProceduresApi()).applyStarterPlan(projectId, locale));
 }
 
 /** Requests tailoring after creation: it becomes a change request, applied when approved. */

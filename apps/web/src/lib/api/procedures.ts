@@ -116,6 +116,14 @@ export interface Recommendation {
   hybrid?: [string, string];
 }
 
+/** What the starter plan added; zeros mean the project already had its own. */
+export interface StarterPlanResult {
+  tasks: number;
+  risks: number;
+  sprints: number;
+  milestones: number;
+}
+
 export interface ProceduresApi {
   listTemplates(): Promise<ProcedureTemplateSummary[]>;
   getTemplate(id: string): Promise<ProcedureTemplateDetail>;
@@ -126,6 +134,7 @@ export interface ProceduresApi {
   setRoleDefaults(roles: RoleAssignmentInput[]): Promise<RoleDefault[]>;
   recommend(brief: string, locale: 'en' | 'ar'): Promise<Recommendation>;
   getProjectProcedure(projectId: string): Promise<ProjectProcedure>;
+  applyStarterPlan(projectId: string, locale: 'en' | 'ar'): Promise<StarterPlanResult>;
   stageCommand(
     projectId: string,
     code: string,
@@ -267,6 +276,8 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
         .roles,
     recommend: (brief, locale) => call('POST', '/procedure-templates/recommend', { brief, locale }),
     getProjectProcedure: (projectId) => call('GET', `/projects/${enc(projectId)}/procedure`),
+    applyStarterPlan: (projectId, locale) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/starter-plan`, { locale }),
     stageCommand: (projectId, code, command) =>
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/${command}`, {}),
     setCriterion: (projectId, code, key, checked) =>

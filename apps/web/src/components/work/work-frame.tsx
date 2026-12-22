@@ -95,6 +95,11 @@ export async function WorkFrame({
           counts={countByStage(tasks)}
           total={tasks.length}
           canAssign={hasPermission(session.permissions, 'task.update') && !project.readOnly}
+          canPrepare={
+            hasPermission(session.permissions, 'task.create') &&
+            project.capabilities.update &&
+            !project.readOnly
+          }
         >
           {body}
         </WorkLayout>

@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, Button, Progress, useToast } from '@plan/ui';
-import { stageCommandAction } from '../../app/(shell)/projects/[id]/procedure/actions';
+import {
+  applyStarterPlanAction,
+  stageCommandAction,
+} from '../../app/(shell)/projects/[id]/procedure/actions';
 import { updateTaskAction } from '../../app/(shell)/tasks/actions';
 import type { ActionResult } from '../../lib/api/org';
 import type { ProcedureStage, ProjectProcedure } from '../../lib/api/procedures';
@@ -35,6 +38,7 @@ export function WorkLayout({
   counts,
   total,
   canAssign,
+  canPrepare,
   children,
 }: {
   projectId: string;
@@ -47,6 +51,8 @@ export function WorkLayout({
   total: number;
   /** The caller may edit tasks and the project is not archived. */
   canAssign: boolean;
+  /** The caller may add the suggested plan (tasks, risks, sprints, milestones). */
+  canPrepare: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('work');
@@ -85,6 +91,16 @@ export function WorkLayout({
     setP(res.data);
     router.refresh();
     return true;
+  };
+
+  const hasStageTasks = Object.keys(counts).some((k) => k !== NO_STAGE);
+  const prepare = async () => {
+    setBusy(true);
+    const res = await applyStarterPlanAction(projectId, locale);
+    setBusy(false);
+    if (res.ok) toast(t('starter.done', { ...res.data }), { tone: 'green', icon: 'check' });
+    else toast(t('starter.failed'), { tone: 'red', icon: 'alert' });
+    router.refresh();
   };
 
   const context = useMemo(
@@ -247,6 +263,22 @@ export function WorkLayout({
         </aside>
 
         <div className="wk-main">
+          {!hasStageTasks && canPrepare ? (
+            <section className="wk-bar" data-testid="starter-offer">
+              <div className="wk-bar-id">
+                <h2>{t('starter.title')}</h2>
+                <p className="muted">{t('starter.text')}</p>
+              </div>
+              <Button
+                variant="dark"
+                loading={busy}
+                onClick={() => void prepare()}
+                data-testid="starter-apply"
+              >
+                {t('starter.apply')}
+              </Button>
+            </section>
+          ) : null}
           {current ? (
             <StageBar
               stage={current}
@@ -255,6 +287,7 @@ export function WorkLayout({
                 (current.assigneeMembershipId && people[current.assigneeMembershipId]) ||
                 roleName(current.ownerRole)
               }
+              projectId={projectId}
               canWork={p.can.work}
               busy={busy}
               onOpen={() => setDrawer(true)}
@@ -321,6 +354,7 @@ function StageBar({
   stage: s,
   title,
   owner,
+  projectId,
   canWork,
   busy,
   onOpen,
@@ -330,6 +364,7 @@ function StageBar({
   stage: ProcedureStage;
   title: string;
   owner: string;
+  projectId: string;
   canWork: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -363,6 +398,15 @@ function StageBar({
             total: s.criteria.length + s.outputs.length,
           })}
         </Button>
+        {s.code === 'M1' || s.code === 'S12' ? (
+          <Link
+            className="btn btn-sm"
+            href={`/studio?project=${encodeURIComponent(projectId)}`}
+            data-testid="stage-studio"
+          >
+            {t('openStudio')}
+          </Link>
+        ) : null}
         {act && s.status === 'open' ? (
           <Button size="sm" disabled={busy} onClick={onStart} data-testid="bar-start">
             {tp('start')}

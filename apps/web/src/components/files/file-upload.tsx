@@ -3,9 +3,10 @@
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Badge, Icon, Progress } from '@plan/ui';
-import { sha256Hex, uploadErrorKind, type FileItem } from '../../lib/api/files';
+import type { FileItem } from '../../lib/api/files';
 import { useFormat } from '../../lib/use-format';
-import { completeUploadAction, createUploadAction, getFileAction } from './actions';
+import { getFileAction } from './actions';
+import { uploadFile } from './upload-file';
 
 type Phase = 'hashing' | 'uploading' | 'scanning' | 'clean' | 'error';
 interface Entry {
@@ -21,25 +22,6 @@ interface Entry {
 
 const POLL_MS = 1500;
 const POLL_MAX = 80;
-
-/** Sends the bytes to the presigned URL (XHR: `fetch` has no upload progress). Resolves with the HTTP status. */
-function putWithProgress(
-  upload: { url: string; headers: Record<string, string> },
-  body: Blob,
-  onProgress: (pct: number) => void,
-): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', upload.url);
-    for (const [k, v] of Object.entries(upload.headers)) xhr.setRequestHeader(k, v);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => resolve(xhr.status);
-    xhr.onerror = () => reject(new Error('network'));
-    xhr.send(body);
-  });
-}
 
 export interface FileUploadProps {
   resourceType: string;
@@ -92,29 +74,16 @@ export function FileUpload({
   const run = useCallback(
     async (key: number, file: File) => {
       try {
-        const sha256 = await sha256Hex(await file.arrayBuffer());
-        const created = await createUploadAction({
-          resourceType,
-          resourceId,
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          sizeBytes: file.size,
-          sha256,
+        const done = await uploadFile({ resourceType, resourceId }, file, {
+          ...(note ? { note } : {}),
+          onProgress: (pct) => patch(key, { phase: 'uploading', pct }),
         });
-        if (!created.ok)
-          return patch(key, { phase: 'error', error: uploadErrorKind(created.error.code) });
-        const { upload, file: pending } = created.data;
-        patch(key, { phase: 'uploading', pct: 0 });
-        const status = await putWithProgress(upload, file, (pct) => patch(key, { pct }));
-        if (status < 200 || status >= 300) return patch(key, { phase: 'error', error: 'network' });
-        const done = await completeUploadAction(pending.id, note);
-        if (!done.ok)
-          return patch(key, { phase: 'error', error: uploadErrorKind(done.error.code) });
-        patch(key, { phase: 'scanning', file: done.data });
-        onUploaded?.(done.data);
+        if (!done.ok) return patch(key, { phase: 'error', error: done.error });
+        patch(key, { phase: 'scanning', file: done.file });
+        onUploaded?.(done.file);
         for (let i = 0; i < POLL_MAX && mounted.current; i++) {
           await new Promise((r) => setTimeout(r, POLL_MS));
-          const cur = await getFileAction(pending.id);
+          const cur = await getFileAction(done.file.id);
           if (!cur.ok) continue;
           if (cur.data.status === 'clean') {
             patch(key, { phase: 'clean', file: cur.data });

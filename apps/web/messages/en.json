@@ -861,7 +861,7 @@
         "visibilityMembers": "Members only",
         "visibilityOrg": "Whole organization",
         "objective": "Objective",
-        "client": "Client reference"
+        "client": "Client name"
       },
       "team": {
         "title": "Project team",
@@ -908,6 +908,14 @@
         "start": "Enter a start date.",
         "target": "Enter a target date on or after the start date.",
         "milestoneRange": "Every milestone date must fall between the start and target dates."
+      },
+      "files": {
+        "title": "Project files",
+        "hint": "Up to {max} files: images, PDF, text and video. They upload when you create the project.",
+        "remove": "Remove {name}",
+        "uploading": "Uploading file {current} of {total}…",
+        "failed": "The project was created, but these files were not uploaded: {names}. Add them from the Files tab.",
+        "count": "{count, plural, one {# file} other {# files}}"
       }
     },
     "overview": {
@@ -921,7 +929,7 @@
         "dates": "Dates",
         "visibility": "Visibility",
         "budget": "Budget",
-        "client": "Client reference",
+        "client": "Client name",
         "template": "Created from",
         "none": "Not set",
         "health": "Health"
@@ -5825,6 +5833,12 @@
         "template": "Choose a procedure template.",
         "reason": "Say why you chose this template (at least 3 characters).",
         "mergeReason": "Give a reason for this change (at least 3 characters)."
+      },
+      "starter": {
+        "label": "Prepare a starting plan",
+        "hint": "Adds suggested tasks for every stage, plus risks, sprints and milestones spread over your dates. You can edit or delete all of it.",
+        "preparing": "Preparing the plan…",
+        "failed": "The project was created, but its starting plan was not. Add it from the Work tab."
       }
     },
     "tab": {
@@ -6124,6 +6138,14 @@
     "requirements": "Requirements {done}/{total}",
     "moved": "{code} moved to {stage}",
     "movedOut": "{code} is no longer in a stage",
-    "moveFailed": "The task was not moved. Refresh the page and try again."
+    "moveFailed": "The task was not moved. Refresh the page and try again.",
+    "starter": {
+      "title": "Start with a suggested plan",
+      "text": "Adds tasks for every stage, plus risks, sprints and milestones where the project has none. You can edit all of it.",
+      "apply": "Add the plan",
+      "done": "Added {tasks} tasks, {risks} risks, {sprints} sprints and {milestones} milestones",
+      "failed": "The plan was not added. Try again."
+    },
+    "openStudio": "Open Studio"
   }
 }
