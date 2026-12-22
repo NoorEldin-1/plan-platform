@@ -5444,6 +5444,7 @@
       "expired": "منتهي الصلاحية"
     },
     "proposal": {
+      "actions": { "tasks": "إنشاء مهام", "risks": "إضافة مخاطر", "content": "إنشاء مسودة محتوى" },
       "region": "إجراء مقترح",
       "proposed": "إجراء مقترح",
       "appliedByHuman": "طبّقه إنسان",

@@ -5444,6 +5444,11 @@
       "expired": "Expired"
     },
     "proposal": {
+      "actions": {
+        "tasks": "Create tasks",
+        "risks": "Add risks",
+        "content": "Create a content draft"
+      },
       "region": "Proposed action",
       "proposed": "Proposed action",
       "appliedByHuman": "Applied by a human",

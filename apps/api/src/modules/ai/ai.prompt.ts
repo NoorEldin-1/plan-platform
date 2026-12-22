@@ -101,7 +101,11 @@ export function buildMessages(
   request: string,
   context: readonly ContextItem[],
 ): ChatMessage[] {
-  const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(capability) }];
+  // The small models answer Arabic requests in English unless they are told the language by name.
+  const arabic = /[\u0600-\u06FF]/.test(request)
+    ? '\nThe user writes in Arabic: write every text of your answer in clear Arabic.'
+    : '';
+  const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(capability) + arabic }];
   if (context.length > 0) {
     messages.push({
       role: 'user',

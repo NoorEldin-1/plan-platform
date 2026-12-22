@@ -109,7 +109,7 @@ test('decomposition -> review -> approve creates the subtasks', async ({ browser
 
     const card = page.getByTestId('ai-proposal');
     await expect(card).toBeVisible();
-    await expect(card).toContainText('tasks.create');
+    await expect(card).toContainText('Create tasks');
     await expect(card).toContainText(msg('en', 'ai.status.pending'));
     // Every answer carries its audit line (correlation id, model, redacted fields).
     await expect(page.getByTestId('ai-audit').last()).toContainText(msg('en', 'ai.audit.label'));
@@ -124,7 +124,7 @@ test('decomposition -> review -> approve creates the subtasks', async ({ browser
     await ready(page);
     const again = page.getByTestId('ai-proposal').last();
     await expect(again).toBeVisible();
-    await expect(again).toContainText('tasks.create');
+    await expect(again).toContainText('Create tasks');
     expect(psql(`SELECT count(*) FROM tasks WHERE parent_id = ${q(taskId)}`)).toBe('0');
 
     await again.getByRole('button', { name: msg('en', 'ai.proposal.review') }).click();
