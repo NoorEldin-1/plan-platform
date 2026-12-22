@@ -514,7 +514,7 @@ describe('grants and delegation', () => {
     expect(await outbox(t.org.id, 'member.grant_revoked')).toHaveLength(1);
   });
 
-  it('denies delegation beyond the granter scope or permissions, and audits the denial', async () => {
+  it('only organization owners give or remove roles; every refusal is audited', async () => {
     const t = await h.freshOrg();
     const owner = await h.actor(t.org.id, t.owner.user);
     const d1 = await depts.create(owner, { name: 'D1' });
@@ -526,11 +526,15 @@ describe('grants and delegation', () => {
     const emp = await t.addMember('employee');
     const a = await h.actor(t.org.id, mgr.user);
 
-    await grants.create(a, emp.membership.id, {
-      roleId: t.roles.employee.id,
-      scopeType: 'department',
-      scopeId: d1.id,
-    });
+    await expectHttp(
+      grants.create(a, emp.membership.id, {
+        roleId: t.roles.employee.id,
+        scopeType: 'department',
+        scopeId: d1.id,
+      }),
+      403,
+      'DELEGATION_DENIED',
+    );
     await expectHttp(
       grants.create(a, emp.membership.id, {
         roleId: t.roles.employee.id,
@@ -582,6 +586,7 @@ describe('grants and delegation', () => {
 
     const denied = await deniedAudits(t.org.id, mgr.user.id);
     expect(denied.map((r) => r.operation).sort()).toEqual([
+      'grant.create',
       'grant.create',
       'grant.create',
       'grant.create',

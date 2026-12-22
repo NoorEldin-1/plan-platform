@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-22
+
+### Changed
+- Only organization owners give roles to members and take them away. Department and project managers no longer see "Manage roles", and the API and MCP refuse them. Sharing a project with its clients is unchanged.
+
+### Fixed
+- The members list named a role on one project "Department"; it now says "Project", and the same role on several projects is one line with a count.
+
 ## [1.4.3] - 2026-12-22
 
 ### Changed

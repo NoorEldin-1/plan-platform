@@ -375,15 +375,16 @@ describe('delegation only within the grantable scope', () => {
     target = await memberOf(orgA, d1, null);
   });
 
-  it('a department manager grants within their department', async () => {
-    const res = await manager.client.post(routes.grants(target.membershipId), {
-      roleId: t.orgA.roles.employee.id,
-      scopeType: 'department',
-      scopeId: d1,
-    });
-    const g = expectOk(res, 201);
+  it('only an owner gives and removes roles, a department manager not even in their department', async () => {
+    const owner = w.as(t.orgA.users.owner, t.orgA.id);
+    const body = { roleId: t.orgA.roles.employee.id, scopeType: 'department', scopeId: d1 };
+    const url = routes.grants(target.membershipId);
+    expectError(await manager.client.post(url, body), 403, 'DELEGATION_DENIED');
+    const g = expectOk(await owner.post(url, body), 201);
     expect(g.scopeId).toBe(d1);
-    expect((await manager.client.delete(routes.grant(target.membershipId, g.id))).status).toBe(204);
+    const one = routes.grant(target.membershipId, g.id);
+    expectError(await manager.client.delete(one), 403, 'DELEGATION_DENIED');
+    expect((await owner.delete(one)).status).toBe(204);
   });
 
   it('...but not in another department, not organization-wide, not above their own role, and not to themselves', async () => {

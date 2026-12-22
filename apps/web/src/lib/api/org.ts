@@ -53,7 +53,7 @@ export interface MemberRole {
   roleId: string;
   key: string;
   name: string;
-  scopeType: 'organization' | 'workspace' | 'department' | string;
+  scopeType: 'organization' | 'workspace' | 'department' | 'project';
   scopeId: string | null;
 }
 

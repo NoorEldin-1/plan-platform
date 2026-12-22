@@ -112,6 +112,28 @@ describe('MembersView', () => {
     expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
   });
 
+  it('offers Manage roles to owners only, not to whoever can grant inside a project', async () => {
+    const first = wrap(['member.read', 'role.grant'], <MembersView {...props} />);
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+    first.unmount();
+    wrap(['member.read', 'role.grant', 'org.transfer_ownership'], <MembersView {...props} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for Sara Ibrahim' }));
+    expect(await screen.findByRole('menuitem', { name: 'Manage roles' })).toBeInTheDocument();
+  });
+
+  it('names a role on projects as such, once with a count', () => {
+    const on = (n: number) => ({
+      grantId: `g${n}`,
+      roleId: 'pm',
+      key: 'project_manager',
+      name: 'Project Manager',
+      scopeType: 'project' as const,
+      scopeId: `p${n}`,
+    });
+    wrap(['member.read'], <MembersView {...props} members={[member({ roles: [on(1), on(2)] })]} />);
+    expect(screen.getByText('Project × 2')).toBeInTheDocument();
+  });
+
   it('disables ownership transfer for non-owners', () => {
     wrap(['member.read'], <MembersView {...props} />);
     expect(screen.getByRole('button', { name: 'Transfer ownership' })).toBeDisabled();

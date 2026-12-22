@@ -114,7 +114,7 @@ describe('403: insufficient permission', () => {
     ).toBe(403);
   });
 
-  it('denies delegation beyond scope and permissions (department manager)', async () => {
+  it('only an organization owner gives roles: a department manager cannot, not even in their own department', async () => {
     const t = await h.freshOrg();
     const owner = h.api.as(t.owner.user, t.org.id);
     const d1 = (await owner.post<{ id: string }>('departments', { name: 'D1' })).body;
@@ -126,13 +126,21 @@ describe('403: insufficient permission', () => {
     const emp = await t.addMember('employee');
     const api = h.api.as(mgr.user, t.org.id);
 
-    const ok = await api.post(`memberships/${emp.membership.id}/grants`, {
+    const inOwnDepartment = {
       roleId: t.roles.employee.id,
       scopeType: 'department',
       scopeId: d1.id,
-    });
-    expect(ok.status).toBe(201);
+    };
+    const given = await owner.post<{ id: string }>(
+      `memberships/${emp.membership.id}/grants`,
+      inOwnDepartment,
+    );
+    expect(given.status).toBe(201);
+    const taken = await api.delete(`memberships/${emp.membership.id}/grants/${given.body.id}`);
+    expect(taken.status).toBe(403);
+    expect(errorOf(taken).code).toBe('DELEGATION_DENIED');
     for (const body of [
+      inOwnDepartment,
       { roleId: t.roles.employee.id, scopeType: 'department', scopeId: d2.id },
       { roleId: t.roles.employee.id, scopeType: 'organization' },
       { roleId: t.roles.owner.id, scopeType: 'department', scopeId: d1.id },

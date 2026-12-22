@@ -26,7 +26,7 @@ Each link works once and expires (7 days by default). If it says the link expire
 ## Members and roles (if your role allows it)
 - Members (`/organization/members`): the people in your organization with their roles, department and status. Department managers see their own department.
 - Roles (`/organization/roles`): the roles and the permissions each one carries. System roles cannot be edited; custom roles can.
-- Granting a role gives someone a role at a scope: the whole organization, a workspace, or a department. You can only grant a role, at a scope, that you yourself hold. If a grant is refused as "outside your grantable scope", ask an owner.
+- Granting a role gives someone a role at a scope: the whole organization, a workspace, a department, or one project. Only organization owners can grant and revoke roles; ask an owner when somebody needs one.
 - Changes take effect on the person's next request, and every grant, revocation and role change is recorded in the audit log.
 
 ## Navigation

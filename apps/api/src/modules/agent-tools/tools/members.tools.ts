@@ -103,7 +103,7 @@ export const MEMBERS_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['client.manage_access'],
     route: 'POST /memberships/:id/grants',
     description:
-      'Give a member a role (roleId uuid from list_roles) at a scope: scopeType organization (no scopeId) or workspace, department or project with scopeId uuid.',
+      'Organization owners only. Give a member a role (roleId uuid from list_roles) at a scope: scopeType organization (no scopeId) or workspace, department or project with scopeId uuid.',
     input: routeInput({ id }, createGrant),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], createGrant);
@@ -119,7 +119,7 @@ export const MEMBERS_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['client.manage_access'],
     route: 'DELETE /memberships/:id/grants/:grantId',
     description:
-      'Take a role grant away from a member (the grant is revoked and kept in history). Find grantId with list_member_grants.',
+      'Organization owners only. Take a role grant away from a member (the grant is revoked and kept in history). Find grantId with list_member_grants.',
     input: routeInput({ id, grantId: idParam('Role grant id (uuid; use list_member_grants)') }),
     run: async (actor, args) => {
       const { params } = splitArgs(args, ['id', 'grantId']);
