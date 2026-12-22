@@ -1791,7 +1791,7 @@
       "error": "Failed"
     },
     "errors": {
-      "type": "This file type is not allowed",
+      "type": "This file type is not allowed. Programs and web pages cannot be uploaded.",
       "size": "The file is empty or too large",
       "extension": "The file extension does not match its type",
       "rejected": "The file was rejected: its content does not match",

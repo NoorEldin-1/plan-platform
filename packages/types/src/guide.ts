@@ -1815,8 +1815,8 @@ export const SECTIONS: Section[] = [
               ar: 'مش لاقي ملفي في نافذة التسليم.',
             },
             a: {
-              en: 'Every file is scanned for viruses first and shows “Scanning…”. It appears once it is clean. “Infected” means a threat was found; “Rejected” means its content does not match its file type.',
-              ar: 'كل ملف بيتفحص من الفيروسات الأول ويظهر عليه “جارٍ الفحص…”. بيظهر لما يطلع سليم. “مصاب” يعني فيه فيروس، و“مرفوض” يعني محتواه مش مطابق لنوع الملف.',
+              en: 'Every file is scanned for viruses first and shows “Scanning…”. It appears once it is clean. “Infected” means a threat was found; “Rejected” means its content does not match its file type. You can upload Word, Excel, PowerPoint, PDF, images, design files (PSD, AI), audio, video and archives (ZIP, RAR, 7Z), up to 25 MB each. Programs and web pages are refused for safety.',
+              ar: 'كل ملف بيتفحص من الفيروسات الأول ويظهر عليه “جارٍ الفحص…”. بيظهر لما يطلع سليم. “مصاب” يعني فيه فيروس، و“مرفوض” يعني محتواه مش مطابق لنوع الملف. تقدر ترفع Word وExcel وPowerPoint وPDF وصور وملفات تصميم (PSD وAI) وصوت وفيديو وملفات مضغوطة (ZIP وRAR و7Z)، لحد 25 ميجا للملف. البرامج وصفحات الويب مرفوضة للأمان.',
             },
           },
           {

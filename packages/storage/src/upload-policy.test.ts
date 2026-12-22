@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { bytesMatchMime, SUPPORTED_MIME_TYPES } from './content-types.js';
 import {
   checkIntent,
   verifyContent,
@@ -61,6 +62,35 @@ describe('checkIntent', () => {
     expect(code(() => checkIntent(policy, intent({ fileName: 'a.exe' })))).toBe(
       'EXTENSION_MISMATCH',
     );
+  });
+});
+
+describe('types from the extension', () => {
+  const all = { ...policy, allowedMimeTypes: SUPPORTED_MIME_TYPES };
+  const typeOf = (fileName: string, mimeType: string) =>
+    checkIntent(all, intent({ fileName, mimeType })).mimeType;
+
+  it('fills in a missing type and the other names browsers use', () => {
+    expect(typeOf('a.docx', 'application/octet-stream')).toBe(
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    expect(typeOf('a.doc', 'application/octet-stream')).toBe('application/msword');
+    expect(typeOf('a.zip', 'application/x-zip-compressed')).toBe('application/zip');
+    expect(typeOf('a.csv', 'application/vnd.ms-excel')).toBe('text/csv');
+    expect(typeOf('a.xls', 'application/vnd.ms-excel')).toBe('application/vnd.ms-excel');
+  });
+  it('still refuses programs, pages and a type that contradicts the extension', () => {
+    for (const name of ['a.exe', 'a.html', 'a.svg', 'a.js', 'noext'])
+      expect(code(() => typeOf(name, 'application/octet-stream'))).toBe('TYPE_NOT_ALLOWED');
+    expect(code(() => typeOf('a.docx', 'image/png'))).toBe('EXTENSION_MISMATCH');
+    expect(code(() => typeOf('a.docx', 'text/html'))).toBe('TYPE_NOT_ALLOWED');
+  });
+  it('checks the bytes of every new type: a renamed program is refused', () => {
+    const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(40, 0)]);
+    for (const mime of SUPPORTED_MIME_TYPES) expect(bytesMatchMime(exe, mime), mime).toBe(false);
+    expect(bytesMatchMime(Buffer.from('d0cf11e0a1b11ae1', 'hex'), 'application/msword')).toBe(true);
+    expect(bytesMatchMime(Buffer.from('{\\rtf1 x}'), 'application/rtf')).toBe(true);
+    expect(bytesMatchMime(Buffer.from('526172211a0700', 'hex'), 'application/vnd.rar')).toBe(true);
   });
 });
 

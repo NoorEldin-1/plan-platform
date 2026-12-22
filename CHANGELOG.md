@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-22
+
+### Added
+- Upload more kinds of files: old and new Word, Excel and PowerPoint, OpenDocument, RTF, Outlook messages, JSON, more image types (HEIC, TIFF, BMP, AVIF), PSD, AI and EPS, audio, MOV and WebM video, ZIP, RAR and 7Z. Each file's content is still checked and scanned; programs, HTML and SVG stay refused.
+
+### Fixed
+- Office, ZIP and CSV files upload from computers whose browser gives them no type or another name for it.
+
 ## [1.4.1] - 2026-12-22
 
 ### Changed

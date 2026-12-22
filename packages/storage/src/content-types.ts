@@ -9,6 +9,8 @@
 
 interface TypeRule {
   extensions: readonly string[];
+  /** Other names browsers and operating systems give this type. */
+  aliases?: readonly string[];
   matches(bytes: Uint8Array): boolean;
 }
 
@@ -30,6 +32,13 @@ function isPlainText(bytes: Uint8Array): boolean {
 
 const zip = (b: Uint8Array): boolean =>
   startsWith(b, [0x50, 0x4b, 0x03, 0x04]) || startsWith(b, [0x50, 0x4b, 0x05, 0x06]);
+
+/** Container of the old Office formats (doc, xls, ppt, msg). */
+const ole = (b: Uint8Array): boolean =>
+  startsWith(b, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+/** ISO media container with one of the given major brands. */
+const isoMedia = (b: Uint8Array, brands: readonly string[]): boolean =>
+  startsWith(b, ascii('ftyp'), 4) && brands.some((x) => startsWith(b, ascii(x), 8));
 
 const RULES: Readonly<Record<string, TypeRule>> = {
   'image/png': {
@@ -54,8 +63,97 @@ const RULES: Readonly<Record<string, TypeRule>> = {
   },
   'video/mp4': { extensions: ['mp4', 'm4v'], matches: (b) => startsWith(b, ascii('ftyp'), 4) },
   'text/plain': { extensions: ['txt', 'md', 'log'], matches: isPlainText },
-  'text/csv': { extensions: ['csv'], matches: isPlainText },
-  'application/zip': { extensions: ['zip'], matches: zip },
+  'text/csv': {
+    extensions: ['csv'],
+    aliases: ['application/vnd.ms-excel', 'application/csv', 'text/plain'],
+    matches: isPlainText,
+  },
+  'application/json': {
+    extensions: ['json'],
+    aliases: ['text/json', 'text/plain'],
+    matches: isPlainText,
+  },
+  'application/zip': {
+    extensions: ['zip'],
+    aliases: ['application/x-zip-compressed', 'application/x-zip'],
+    matches: zip,
+  },
+  'application/vnd.rar': {
+    extensions: ['rar'],
+    aliases: ['application/x-rar-compressed', 'application/x-rar', 'application/x-compressed'],
+    matches: (b) => startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]),
+  },
+  'application/x-7z-compressed': {
+    extensions: ['7z'],
+    aliases: ['application/x-compressed'],
+    matches: (b) => startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+  },
+  'application/msword': { extensions: ['doc'], matches: ole },
+  'application/vnd.ms-excel': { extensions: ['xls'], matches: ole },
+  'application/vnd.ms-powerpoint': { extensions: ['ppt'], matches: ole },
+  'application/vnd.ms-outlook': { extensions: ['msg'], matches: ole },
+  'application/rtf': {
+    extensions: ['rtf'],
+    aliases: ['text/rtf', 'application/msword'],
+    matches: (b) => startsWith(b, ascii('{\\rtf')),
+  },
+  'application/vnd.oasis.opendocument.text': { extensions: ['odt'], matches: zip },
+  'application/vnd.oasis.opendocument.spreadsheet': { extensions: ['ods'], matches: zip },
+  'application/vnd.oasis.opendocument.presentation': { extensions: ['odp'], matches: zip },
+  'image/bmp': {
+    extensions: ['bmp'],
+    aliases: ['image/x-ms-bmp'],
+    matches: (b) => startsWith(b, ascii('BM')),
+  },
+  'image/tiff': {
+    extensions: ['tif', 'tiff'],
+    matches: (b) =>
+      startsWith(b, [0x49, 0x49, 0x2a, 0x00]) || startsWith(b, [0x4d, 0x4d, 0x00, 0x2a]),
+  },
+  'image/heic': {
+    extensions: ['heic', 'heif'],
+    aliases: ['image/heif'],
+    matches: (b) => isoMedia(b, ['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1']),
+  },
+  'image/avif': { extensions: ['avif'], matches: (b) => isoMedia(b, ['avif', 'avis', 'mif1']) },
+  'image/vnd.adobe.photoshop': {
+    extensions: ['psd'],
+    aliases: ['application/x-photoshop', 'application/photoshop'],
+    matches: (b) => startsWith(b, ascii('8BPS')),
+  },
+  'application/postscript': {
+    extensions: ['ai', 'eps'],
+    aliases: ['application/illustrator', 'application/pdf'],
+    matches: (b) =>
+      startsWith(b, ascii('%!PS')) ||
+      startsWith(b, ascii('%PDF-')) ||
+      startsWith(b, [0xc5, 0xd0, 0xd3, 0xc6]),
+  },
+  'video/quicktime': {
+    extensions: ['mov'],
+    matches: (b) =>
+      ['ftyp', 'moov', 'mdat', 'wide', 'free'].some((x) => startsWith(b, ascii(x), 4)),
+  },
+  'video/webm': {
+    extensions: ['webm'],
+    matches: (b) => startsWith(b, [0x1a, 0x45, 0xdf, 0xa3]),
+  },
+  'audio/mpeg': {
+    extensions: ['mp3'],
+    aliases: ['audio/mp3'],
+    matches: (b) =>
+      startsWith(b, ascii('ID3')) || (b.length > 1 && b[0] === 0xff && (b[1]! & 0xe0) === 0xe0),
+  },
+  'audio/wav': {
+    extensions: ['wav'],
+    aliases: ['audio/x-wav', 'audio/wave'],
+    matches: (b) => startsWith(b, ascii('RIFF')) && startsWith(b, ascii('WAVE'), 8),
+  },
+  'audio/mp4': {
+    extensions: ['m4a'],
+    aliases: ['audio/x-m4a'],
+    matches: (b) => startsWith(b, ascii('ftyp'), 4),
+  },
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
     extensions: ['docx'],
     matches: zip,
@@ -89,6 +187,23 @@ export function extensionMatchesMime(fileName: string, mime: string): boolean {
   const ext = extensionOf(fileName);
   const rule = RULES[mime];
   return ext !== null && rule !== undefined && rule.extensions.includes(ext);
+}
+
+/**
+ * The type to store for a declared one. Browsers send nothing (`application/octet-stream`) or another name for the
+ * type when the computer has no program for the file, so the extension picks it; the bytes are still checked later.
+ * Any other declaration is returned as it is.
+ */
+export function resolveMime(fileName: string, declared: string): string {
+  const ext = extensionOf(fileName);
+  if (ext === null || RULES[declared]?.extensions.includes(ext)) return declared;
+  for (const [mime, rule] of Object.entries(RULES))
+    if (
+      rule.extensions.includes(ext) &&
+      (declared === 'application/octet-stream' || rule.aliases?.includes(declared))
+    )
+      return mime;
+  return declared;
 }
 
 /** Do the bytes look like `mime`? (false for any type this module cannot verify.) */
