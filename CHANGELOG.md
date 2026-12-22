@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+### Changed
+- Submitting a task for review needs a note or a file, not always a file. MCP `submit_task` accepts a note alone.
+- Dragging a card to Submitted on the board asks what was done and submits the task.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

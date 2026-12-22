@@ -256,7 +256,7 @@ export function WorkflowPanel({
         <FormModal
           title={t('submitForReview')}
           submitLabel={t('submitRevision', { n: workflow.revision + 1 })}
-          valid={allDone && picked.length > 0}
+          valid={allDone && (picked.length > 0 || note.trim().length > 0)}
           onClose={() => setSubmitOpen(false)}
           onSubmit={async () => {
             const res = await submitTaskAction(workflow.taskId, {
@@ -278,7 +278,9 @@ export function WorkflowPanel({
               onChange={(e) => setNote(e.target.value)}
               rows={3}
               data-testid="wf-note"
+              dir="auto"
             />
+            <span className="muted">{t('noteHint')}</span>
           </label>
           <div className="col" style={{ gap: 6 }}>
             <b>{t('criteria')}</b>

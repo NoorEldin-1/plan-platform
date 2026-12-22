@@ -1016,12 +1016,12 @@ export const SECTIONS: Section[] = [
             ar: 'لو اتعطلت، اضغط “نقل إلى” ثم “تعليق” واكتب السبب. ولما تتحل، اضغط “نقل إلى” ثم “رفع التعليق” واختار الحالة اللي ترجعلها.',
           },
           {
-            en: 'When you finish, press the dark “Submit for review” button.',
-            ar: 'لما تخلص، اضغط الزرار الغامق “تسليم للمراجعة”.',
+            en: 'When you finish, press the dark “Submit for review” button, or drag the card to “Submitted” on the board.',
+            ar: 'لما تخلص، اضغط الزرار الغامق “تسليم للمراجعة”، أو اسحب الكارت لعمود “تم التسليم” في اللوحة.',
           },
           {
-            en: 'In the dialog, upload your file with “Upload the deliverable”. It appears in the list only after the virus scan finds it clean; then tick it. The note is optional.',
-            ar: 'في النافذة ارفع ملفك من “ارفع الملف المُسلَّم”. مش هيظهر في القائمة غير لما الفحص يطلع إنه سليم، وبعدها علّم عليه. الملاحظة اختيارية.',
+            en: 'Write what you did in a few words. A file is optional: upload it with “Upload the deliverable” on the task page; it appears in the list after the virus scan finds it clean. You need a note or a file.',
+            ar: 'اكتب عملت إيه في كام كلمة. الملف اختياري: ارفعه من “ارفع الملف المُسلَّم” في صفحة التاسك، وهيظهر في القائمة بعد ما الفحص يطلع إنه سليم. لازم ملاحظة أو ملف.',
           },
           {
             en: 'Press “Submit revision N”. Each submission is frozen as a numbered revision, and your reviewer gets a notification.',
