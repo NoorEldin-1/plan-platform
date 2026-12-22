@@ -227,8 +227,11 @@ describe('access', () => {
     expect(res.body.items.map((i) => i.id).sort()).toEqual([
       'budget_variance',
       'campaigns_overview',
+      'overdue_tasks',
       'projects_overview',
+      'risks_overview',
       'task_throughput',
+      'team_performance',
       'time_by_period',
     ]);
   });

@@ -1,7 +1,10 @@
 import { ReportError, type ReportTypeDefinition } from './types.js';
 import { budgetVariance } from './types/budget.js';
 import { campaignsOverview } from './types/campaigns.js';
+import { overdueTasks } from './types/overdue.js';
 import { projectsOverview } from './types/projects.js';
+import { risksOverview } from './types/risks.js';
+import { teamPerformance } from './types/team.js';
 import { taskThroughput } from './types/throughput.js';
 import { timeByPeriod } from './types/time.js';
 
@@ -27,7 +30,10 @@ export const reportTypeRequires = (id: string): ReportTypeDefinition['requires']
 
 for (const def of [
   projectsOverview,
+  overdueTasks,
   taskThroughput,
+  teamPerformance,
+  risksOverview,
   budgetVariance,
   timeByPeriod,
   campaignsOverview,

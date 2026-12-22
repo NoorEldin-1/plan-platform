@@ -58,7 +58,7 @@ async function stagesOf(projectId: string) {
 }
 
 describe('create a project with a procedure', () => {
-  it('T1: four phases, 12 stages + 3 gates, phase 1 open, role holders assigned, version locked', async () => {
+  it('T1: four phases, 14 stages + 3 gates, phase 1 open, role holders assigned, version locked', async () => {
     const t1 = await template('T1');
     const res = await ownerA().post<{ id: string }>(
       'projects',
@@ -89,6 +89,7 @@ describe('create a project with a procedure', () => {
       'S7',
       'S8',
       'S9',
+      'C1',
       'S10',
       'G3',
       'S11',
@@ -124,7 +125,7 @@ describe('create a project with a procedure', () => {
     );
   });
 
-  it('merge S4 into S3 with a reason: S4 merged with weight 0, S7 gets 37, logged', async () => {
+  it('merge S4 into S3 with a reason: S4 merged with weight 0, S7 gets 33, logged', async () => {
     const t1 = await template('T1');
     const res = await ownerA().post<{ id: string }>(
       'projects',
@@ -141,7 +142,7 @@ describe('create a project with a procedure', () => {
     expect(by.S4!.status).toBe('merged');
     expect(by.S4!.weight).toBe(0);
     expect(by.S4!.mergedIntoCode).toBe('S3');
-    expect(by.S7!.weight).toBe(37);
+    expect(by.S7!.weight).toBe(33);
     const log = await sys((tx) => tx.tailoringLog.findMany({ where: { projectId: res.body.id } }));
     expect(log).toHaveLength(1);
     expect(log[0]!.action).toBe('merge');

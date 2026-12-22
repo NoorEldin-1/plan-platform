@@ -1001,7 +1001,8 @@
         "client_guest": "Client guest"
       },
       "actions": "Project actions",
-      "menu": "Actions"
+      "menu": "Actions",
+      "fullReport": "Full report"
     },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
@@ -3385,14 +3386,20 @@
       "task_throughput": "Task throughput",
       "budget_variance": "Budget variance",
       "time_by_period": "Time by period",
-      "campaigns_overview": "Campaigns overview"
+      "campaigns_overview": "Campaigns overview",
+      "overdue_tasks": "Overdue tasks",
+      "team_performance": "Team performance",
+      "risks_overview": "Open risks"
     },
     "typeHelp": {
       "projects_overview": "Open, overdue and completed tasks per project. Overdue means open with a due day before today in the organization time zone.",
       "task_throughput": "Tasks created and completed per period. A task counts as completed on the day of its latest completion event, if it is still completed.",
       "budget_variance": "Planned, actual and variance per project, grouped by currency. Amounts in different currencies are never added together.",
       "time_by_period": "Recorded time per period and project, never per person. Hours are minutes divided by 60, rounded half up to two decimals.",
-      "campaigns_overview": "Campaigns of the brands you can see whose dates overlap the period, with their budgets per currency. Budgets in different currencies are never added together."
+      "campaigns_overview": "Campaigns of the brands you can see whose dates overlap the period, with their budgets per currency. Budgets in different currencies are never added together.",
+      "overdue_tasks": "Every open task past its due day, the longest overdue first. This is the state right now, whatever the period.",
+      "team_performance": "Tasks per assignee. Completed tasks are the ones finished in the period; on time looks only at those that had a due day. A task with two assignees counts for both.",
+      "risks_overview": "Every risk that is not closed, the highest score first. This is the state right now, whatever the period."
     },
     "filters": {
       "label": "Report filters",
@@ -3450,7 +3457,21 @@
       "name": "Campaign",
       "startDate": "Start",
       "endDate": "End",
-      "budget": "Budget"
+      "budget": "Budget",
+      "taskCode": "Task",
+      "task": "Title",
+      "assignees": "Assigned to",
+      "dueDate": "Due",
+      "daysLate": "Days late",
+      "person": "Person",
+      "onTimeRate": "On time",
+      "riskCode": "Risk",
+      "risk": "Description",
+      "score": "Score",
+      "probability": "Probability",
+      "impact": "Impact",
+      "owner": "Owner",
+      "response": "Response"
     },
     "status": {
       "draft": "Draft",
@@ -3461,7 +3482,19 @@
       "planned": "Planned",
       "paused": "Paused",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "backlog": "Backlog",
+      "todo": "To do",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "in_review": "In review",
+      "pending_approval": "Awaiting approval",
+      "changes_requested": "Changes requested",
+      "blocked": "Blocked",
+      "open": "Open",
+      "mitigated": "Mitigated",
+      "accepted": "Accepted",
+      "closed": "Closed"
     },
     "exports": {
       "title": "Exports",
@@ -3535,6 +3568,27 @@
         "default": "The schedule could not be saved."
       },
       "brand": "Brand (optional)"
+    },
+    "typeShort": {
+      "projects_overview": "Where each project stands",
+      "overdue_tasks": "What is late, and with whom",
+      "task_throughput": "Work created and finished",
+      "team_performance": "What each person delivered",
+      "risks_overview": "What may go wrong",
+      "budget_variance": "Planned against spent",
+      "time_by_period": "Hours per project",
+      "campaigns_overview": "Campaigns and their budgets"
+    },
+    "totals": {
+      "task": "Overdue tasks",
+      "risk": "Open risks"
+    },
+    "project": {
+      "title": "Full project report",
+      "sub": "Every detail of one project: stages, tasks, risks, sprints, budget, team and files.",
+      "pick": "Project",
+      "open": "Open report",
+      "excel": "Download Excel"
     }
   },
   "workload": {
@@ -6280,5 +6334,120 @@
     "noProjectsTitle": "No projects yet",
     "noProjectsText": "The Studio keeps the marketing files of your projects. Create a project first.",
     "openProjects": "Open projects"
+  },
+  "projectReport": {
+    "title": "Project report",
+    "sub": "Full project report, {date}",
+    "back": "Back to project",
+    "excel": "Download Excel",
+    "pdf": "Save as PDF",
+    "summary": "Summary",
+    "none": "Nothing recorded.",
+    "missing": "Not in this report, because you cannot read it or it did not load: {parts}.",
+    "truncated": "Only the first {count} tasks are listed.",
+    "partialTasks": "The task list is not complete: the project has more tasks than a report holds.",
+    "of": "{done} of {total}",
+    "yes": "Yes",
+    "no": "No",
+    "done": "Done",
+    "open": "Open",
+    "late": "Late",
+    "achieved": "Achieved",
+    "total": "Total",
+    "sections": {
+      "stages": "Delivery stages",
+      "tasks": "Tasks",
+      "milestones": "Milestones",
+      "deliverables": "Deliverables",
+      "sprints": "Sprints",
+      "risks": "Risks",
+      "changes": "Change requests",
+      "budget": "Budget",
+      "team": "Team",
+      "files": "Files",
+      "studio": "Studio files"
+    },
+    "facts": {
+      "code": "Code",
+      "client": "Client",
+      "owner": "Owner",
+      "status": "Status",
+      "health": "Health",
+      "stage": "Current stage",
+      "start": "Start",
+      "target": "Target date",
+      "objective": "Objective",
+      "scope": "Scope"
+    },
+    "figures": {
+      "progress": "Progress",
+      "done": "Tasks done",
+      "overdue": "Overdue tasks",
+      "estimate": "Estimated hours",
+      "logged": "Logged hours",
+      "milestones": "Milestones reached",
+      "risks": "Open risks"
+    },
+    "health": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "contributor": "Contributor",
+      "reviewer": "Reviewer"
+    },
+    "cols": {
+      "code": "Code",
+      "stage": "Stage",
+      "status": "Status",
+      "weight": "Weight %",
+      "tasks": "Tasks",
+      "tasksDone": "Done",
+      "tasksLate": "Late",
+      "started": "Started",
+      "finished": "Finished",
+      "task": "Task",
+      "priority": "Priority",
+      "assignees": "Assigned to",
+      "start": "Start",
+      "end": "End",
+      "due": "Due",
+      "late": "Overdue",
+      "estimate": "Estimated hours",
+      "logged": "Logged hours",
+      "milestone": "Milestone",
+      "deliverable": "Deliverable",
+      "required": "Required",
+      "sprint": "Sprint",
+      "goal": "Goal",
+      "unfinished": "Unfinished",
+      "points": "Points",
+      "pointsDone": "Points done",
+      "risk": "Risk",
+      "description": "Description",
+      "score": "Score",
+      "probability": "Probability",
+      "impact": "Impact",
+      "owner": "Owner",
+      "response": "Response",
+      "change": "Change",
+      "days": "Days added",
+      "cost": "Cost added",
+      "currency": "Currency",
+      "requestedBy": "Requested by",
+      "note": "Decision note",
+      "line": "Budget line",
+      "planned": "Planned",
+      "spent": "Spent",
+      "remaining": "Remaining",
+      "person": "Person",
+      "role": "Role",
+      "file": "File",
+      "type": "Type",
+      "uploaded": "Uploaded"
+    }
   }
 }

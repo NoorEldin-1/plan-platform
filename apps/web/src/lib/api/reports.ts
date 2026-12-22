@@ -7,7 +7,10 @@ import { OrgApiError, type OrgTransport } from './org';
 
 export const REPORT_TYPES = [
   'projects_overview',
+  'overdue_tasks',
   'task_throughput',
+  'team_performance',
+  'risks_overview',
   'budget_variance',
   'time_by_period',
   'campaigns_overview',
@@ -38,7 +41,7 @@ export interface ReportFilters {
 
 /** Where a row drills down to (only records the caller may open). */
 export interface RowRef {
-  kind: 'project' | 'campaign';
+  kind: 'project' | 'campaign' | 'task';
   id: string;
 }
 

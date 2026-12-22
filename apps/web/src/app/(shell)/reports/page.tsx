@@ -3,6 +3,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Card } from '@plan/ui';
 import '../../../components/executive/executive.css';
 import { ExportsPanel } from '../../../components/reports/exports-panel';
+import { ProjectReportPicker } from '../../../components/reports/project-report-picker';
+import { ReportChart, ReportTotals } from '../../../components/reports/report-chart';
 import { ReportTable } from '../../../components/reports/report-table';
 import { ReportsFilterBar } from '../../../components/reports/reports-filter-bar';
 import { parseReportFilters } from '../../../components/reports/reports-logic';
@@ -84,20 +86,25 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+  const projectOptions =
+    projects.kind === 'ok'
+      ? projects.data.items.map((p) => ({
+          id: p.id,
+          label: `${p.code} · ${ar && p.titleAr ? p.titleAr : p.title}`,
+        }))
+      : [];
   return (
     <>
       {head}
+      {projectOptions.length ? (
+        <Card className="mb" title={t('project.title')} sub={t('project.sub')}>
+          <ProjectReportPicker projects={projectOptions} initial={filters.projectId} />
+        </Card>
+      ) : null}
       <ReportsFilterBar
         filters={filters}
         today={today}
-        projects={
-          projects.kind === 'ok'
-            ? projects.data.items.map((p) => ({
-                id: p.id,
-                label: `${p.code} · ${ar && p.titleAr ? p.titleAr : p.title}`,
-              }))
-            : []
-        }
+        projects={projectOptions}
         brands={brandOptions}
         generatedAt={result.data.generatedAt}
         timeZone={result.data.timeZone}
@@ -105,6 +112,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       />
       <div className="ex-page">
         <Card title={t(`types.${result.data.type}`)} sub={t(`typeHelp.${result.data.type}`)}>
+          <ReportTotals result={result.data} />
+          <ReportChart result={result.data} />
           <ReportTable result={result.data} locale={locale} />
         </Card>
         {canExport ? (

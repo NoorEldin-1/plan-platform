@@ -79,6 +79,9 @@ export function ProjectOverview({
           </p>
         </div>
         <div className="row wrap" role="group" aria-label={to('actions')}>
+          <Link className="btn" href={`/projects/${encodeURIComponent(p.id)}/report`}>
+            {to('fullReport')}
+          </Link>
           {canEdit ? <ProjectEditButton project={p} departments={departments} /> : null}
           {direct ? (
             <Button

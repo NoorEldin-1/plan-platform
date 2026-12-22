@@ -98,7 +98,7 @@ describe('procedure tables', () => {
 });
 
 describe('built-in templates', () => {
-  it('a new organization gets the five built-ins at version 1', async () => {
+  it('a new organization gets the five built-ins at their latest version', async () => {
     const res = await h.api
       .as(h.fx.orgA.users.owner, h.fx.orgA.id)
       .post<{ id: string }>('organizations', { name: `Procedure seed ${Date.now()}` });
@@ -116,7 +116,7 @@ describe('built-in templates', () => {
       { db: h.db },
     );
     expect(rows.map(({ descriptionAr: _, ...r }) => r)).toEqual(
-      ['MASTER', 'T1', 'T2', 'T3', 'T4'].map((code) => ({ code, latestVersion: 1, builtIn: true })),
+      ['MASTER', 'T1', 'T2', 'T3', 'T4'].map((code) => ({ code, latestVersion: 2, builtIn: true })),
     );
     // Every built-in template has an Arabic description (shown when the UI is Arabic).
     for (const r of rows) expect(r.descriptionAr).toMatch(/[\u0600-\u06FF]/);
