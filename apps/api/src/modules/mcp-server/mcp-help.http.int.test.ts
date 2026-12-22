@@ -74,6 +74,8 @@ describe('Plane explains itself over MCP', () => {
         'submit_for_approval',
         'log_my_week',
         'weekly_status_report',
+        'full_project_report',
+        'build_automation',
       ]),
     );
     const got = await client.getPrompt({ name: 'log_my_week', arguments: {} });

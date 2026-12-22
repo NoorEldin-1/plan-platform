@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [1.3.1] - 2026-12-22
 
 ### Added
+- MCP: recipes `full_project_report` and `build_automation`, explanations of the report and new automation pages, and a project recipe with client name, starting plan and extra stages.
 - Automation notifications can go to the people assigned to the task and to the project owner, whoever they are when it runs.
 
 ### Fixed
