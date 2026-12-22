@@ -42,6 +42,11 @@ teardown() {
     log "collecting logs"
     compose ps -a >"$OUT/compose-ps.txt" 2>&1 || true
     compose logs --no-color --timestamps >"$OUT/compose-logs.txt" 2>&1 || true
+    if docker inspect plan-ci-edge >/dev/null 2>&1; then
+      log "throw-away edge proxy: $(docker inspect -f '{{.State.Status}} (exit {{.State.ExitCode}})' plan-ci-edge)"
+      docker logs plan-ci-edge 2>&1 | tail -n 30 || true
+      sudo ss -ltnp 'sport = :443' || true
+    fi
   fi
   docker rm -f plan-ci-edge >/dev/null 2>&1 || true
   if [ "$KEEP" != --keep ]; then compose --profile monitoring down -v --remove-orphans >/dev/null 2>&1 || true; fi
