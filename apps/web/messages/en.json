@@ -6376,7 +6376,7 @@
       "after": "Comes after",
       "ownTasks": "Tasks",
       "onePerLine": "One task per line",
-      "contents": "{criteria, plural, one {# requirement} other {# requirements}}, {tasks, plural, one {# task} other {# tasks}}",
+      "contents": "Requirements: {criteria}, tasks: {tasks}",
       "criteria": "Requirements",
       "tasks": "Tasks",
       "byAi": "Suggested by AI from the project's details.",

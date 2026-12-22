@@ -2,6 +2,9 @@
 
 import { createContext, useContext } from 'react';
 
+/** Native drag-and-drop payload of a backlog row dropped on a stage. */
+export const TASK_DRAG_TYPE = 'application/x-plan-task';
+
 export interface WorkStageContext {
   /** The stage picked in the rail: new tasks join it. Null when every task is shown. */
   stage: string | null;

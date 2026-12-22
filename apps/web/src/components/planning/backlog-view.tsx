@@ -17,7 +17,7 @@ import { NewTaskButton } from '../tasks/new-task-modal';
 import { planMove } from './planning-logic';
 import { usePlanningRun } from './use-planning-run';
 import { Select } from '../controls';
-import { TASK_DRAG_TYPE } from '../work/work-layout';
+import { TASK_DRAG_TYPE } from '../work/work-context';
 import { BulkBar, type BulkMember } from '../tasks/bulk-bar';
 import { useSelection } from '../tasks/use-selection';
 

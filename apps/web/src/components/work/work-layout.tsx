@@ -18,12 +18,10 @@ import { procedureErrorMessage } from '../procedures/errors';
 import { StageDrawer, STAGE_TONE, TailoringDrawer, TailoringLog } from '../procedures/stage-drawer';
 import { toQuery } from '../project-views/view-logic';
 import { ExtraStagesDrawer } from './extra-stages';
-import { WorkStageProvider } from './work-context';
+import { TASK_DRAG_TYPE, WorkStageProvider } from './work-context';
 import { NO_STAGE, stageForNewTask, type StageCount } from './work-logic';
 
 export type WorkView = 'board' | 'list' | 'backlog' | 'calendar';
-/** Native drag-and-drop payload of a backlog row dropped on a stage. */
-export const TASK_DRAG_TYPE = 'application/x-plan-task';
 
 /**
  * The Work page: the delivery stages at the side and the project's tasks beside them. Picking a stage filters the

@@ -82,8 +82,9 @@ describe('navigation for the real default roles', () => {
 
   it('employee sees work items but no administration', () => {
     const e = nav('employee');
-    expect(e).toEqual(expect.arrayContaining(['home', 'projects', 'time']));
-    for (const hidden of ['admin', 'organization', 'automation', 'reports', 'studio'])
+    // The Studio holds the files of the projects they can open, so everyone who reads files has it.
+    expect(e).toEqual(expect.arrayContaining(['home', 'projects', 'time', 'studio']));
+    for (const hidden of ['admin', 'organization', 'automation', 'reports'])
       expect(e).not.toContain(hidden);
   });
 

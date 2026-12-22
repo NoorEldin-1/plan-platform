@@ -20,6 +20,13 @@ vi.mock('../../app/(shell)/projects/[id]/health-actions', () => ({
   setProjectHealthOverrideAction: vi.fn(),
   resetProjectHealthOverrideAction: vi.fn(),
 }));
+vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({
+  applyStarterPlanAction: vi.fn(),
+}));
+vi.mock('../files/actions', () => ({
+  createUploadAction: vi.fn(),
+  completeUploadAction: vi.fn(),
+}));
 vi.mock('../../app/(shell)/projects/actions', () => ({
   transitionProjectAction: vi.fn(async () => ({ ok: true, data: {} })),
   setMilestoneStatusAction: vi.fn(async () => ({ ok: true, data: {} })),
