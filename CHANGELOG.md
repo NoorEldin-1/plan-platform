@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - People with several tabs open are no longer signed out when their session renews.
 - On a phone, the projects, risks and report tables scroll inside their card instead of moving the whole page.
 - The dashboard says "My open tasks" for the number that counts only your own tasks.
+- Suggested stages come from details of the project itself, not general advice, and the selected stage stays readable under the pointer.
 - The project status line leaves out the next stage's date when there is none.
 
 ## [1.3.0] - 2026-12-22

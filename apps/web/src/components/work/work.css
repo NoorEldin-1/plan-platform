@@ -48,7 +48,7 @@
     font-size: var(--fs-sm);
     text-decoration: none;
   }
-  a.wk-item:hover {
+  a.wk-item:not([aria-current='true']):hover {
     background: var(--surface-3);
   }
   a.wk-item:focus-visible {
