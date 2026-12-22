@@ -728,6 +728,69 @@
     margin: 20px auto;
   }
   /* ---------- overview ---------- */
+  .pa-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .pa h2 {
+    margin: 0 0 2px;
+    font-size: var(--fs-lg);
+  }
+  .pa-head p,
+  .pa-lead p,
+  .pa-foot,
+  .pa-error {
+    margin: 0;
+  }
+  .pa-error {
+    margin-top: 12px;
+    color: var(--red);
+  }
+  .pa-body {
+    display: grid;
+    gap: 18px;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .pa-lead {
+    display: grid;
+    gap: 8px;
+    max-width: 75ch;
+  }
+  .pa-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--fs-lg);
+  }
+  .pa-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px;
+  }
+  .pa-cols h3 {
+    margin: 0 0 8px;
+    font-size: var(--fs-md);
+  }
+  .pa-cols ol,
+  .pa-cols ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  .pa-risks span {
+    display: block;
+  }
+  .pa-foot {
+    font-size: var(--fs-sm);
+  }
   .pj-facts {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

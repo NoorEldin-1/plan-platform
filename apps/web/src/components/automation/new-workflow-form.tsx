@@ -46,7 +46,6 @@ export function NewWorkflowForm() {
           <Input
             value={name}
             maxLength={120}
-            autoFocus
             onChange={(e) => setName(e.target.value)}
             data-testid="workflow-name"
           />

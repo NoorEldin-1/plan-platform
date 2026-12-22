@@ -1,4 +1,5 @@
 import {
+  addStagesBody,
   credentialBody,
   credentialPatch,
   environmentBody,
@@ -8,9 +9,11 @@ import {
   reopenStage,
   roleDefaultsBody,
   starterPlanRequest,
+  suggestStagesBody,
   tailoringRequest,
 } from '@plan/validation';
 import { z } from 'zod';
+import { ExtraStagesService } from '../../procedures/extra-stages.service.js';
 import { ProfileService } from '../../procedures/profile.service.js';
 import { RecommendService } from '../../procedures/recommend.service.js';
 import { RolesService } from '../../procedures/roles.service.js';
@@ -203,6 +206,36 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { rest } = splitArgs(args, ['id'], starterPlanRequest);
       return svc(StarterService).apply(actor, args.id.toLowerCase(), rest);
+    },
+  }),
+  tool({
+    name: 'suggest_procedure_stages',
+    module: 'procedures',
+    kind: 'read',
+    sensitive: false,
+    permission: 'procedure.read',
+    route: 'POST /projects/:id/procedure/stage-suggestions',
+    description:
+      'Suggest extra stages this project needs, from its details (AI, or rules when AI is off). Changes nothing: show them to the user, then add the ones they pick with add_procedure_stages. For whoever manages the project.',
+    input: routeInput({ id: projectId }, suggestStagesBody),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, ['id'], suggestStagesBody);
+      return svc(ExtraStagesService).suggest(actor, args.id.toLowerCase(), rest);
+    },
+  }),
+  tool({
+    name: 'add_procedure_stages',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: false,
+    permission: 'procedure.read',
+    route: 'POST /projects/:id/procedure/stages',
+    description:
+      "Add the project's own stages to its procedure, each after an existing stage (afterCode), with criteria, outputs and tasks. Stages get codes X1, X2... For whoever manages the project; only add stages the user agreed to.",
+    input: routeInput({ id: projectId }, addStagesBody),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, ['id'], addStagesBody);
+      return svc(ExtraStagesService).add(actor, args.id.toLowerCase(), rest);
     },
   }),
   tool({

@@ -362,9 +362,11 @@ export async function seedOrgA(w: World): Promise<Seeded> {
 
   // ---- goals, knowledge ----------------------------------------------------------------------------------
   await step('goals', async () => {
+    need('project');
     const o = ok(
       await owner.post(v1('goals/objectives'), {
         title: 'Sec objective',
+        projectIds: [ids.project],
         periodStart: '2026-01-01',
         periodEnd: '2026-12-31',
       }),

@@ -124,6 +124,28 @@ export interface StarterPlanResult {
   milestones: number;
 }
 
+export interface NewStage {
+  name: string;
+  nameAr: string;
+  /** The stage it comes right after. */
+  afterCode: string;
+  ownerRole: RoleKey;
+  criteria: { text: string; textAr: string }[];
+  outputs: { name: string; nameAr: string; required: boolean }[];
+  tasks: string[];
+}
+
+export interface StageSuggestion extends NewStage {
+  reason: string;
+}
+
+export interface StageSuggestions {
+  source: 'ai' | 'rules';
+  items: StageSuggestion[];
+  /** Stages a new one may follow. */
+  places: string[];
+}
+
 export interface ProceduresApi {
   listTemplates(): Promise<ProcedureTemplateSummary[]>;
   getTemplate(id: string): Promise<ProcedureTemplateDetail>;
@@ -135,6 +157,8 @@ export interface ProceduresApi {
   recommend(brief: string, locale: 'en' | 'ar'): Promise<Recommendation>;
   getProjectProcedure(projectId: string): Promise<ProjectProcedure>;
   applyStarterPlan(projectId: string, locale: 'en' | 'ar'): Promise<StarterPlanResult>;
+  suggestStages(projectId: string, locale: 'en' | 'ar', prompt?: string): Promise<StageSuggestions>;
+  addStages(projectId: string, stages: NewStage[]): Promise<ProjectProcedure>;
   stageCommand(
     projectId: string,
     code: string,
@@ -278,6 +302,13 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
     getProjectProcedure: (projectId) => call('GET', `/projects/${enc(projectId)}/procedure`),
     applyStarterPlan: (projectId, locale) =>
       call('POST', `/projects/${enc(projectId)}/procedure/starter-plan`, { locale }),
+    suggestStages: (projectId, locale, prompt) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/stage-suggestions`, {
+        locale,
+        ...(prompt ? { prompt } : {}),
+      }),
+    addStages: (projectId, stages) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/stages`, { stages }),
     stageCommand: (projectId, code, command) =>
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/${command}`, {}),
     setCriterion: (projectId, code, key, checked) =>

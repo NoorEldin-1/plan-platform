@@ -173,6 +173,9 @@ export function describeTailoring(
     const to = /^S\d+$/.test(o.to) ? o.to : o.to === 'internal_demo' ? t('logInternalDemo') : o.to;
     return t('logInto', { from: o.from, to });
   }
+  if (typeof o.code === 'string' && typeof o.after === 'string') {
+    return t('logAdded', { code: o.code, after: o.after });
+  }
   if (typeof o.fromCode === 'string') return `+${o.fromCode}`;
   return '';
 }

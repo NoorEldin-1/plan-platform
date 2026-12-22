@@ -4,6 +4,7 @@ import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
 import { ChangeRequestsModule } from '../change-requests/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { GATE_RESOURCE } from './engine.js';
+import { ExtraStagesService } from './extra-stages.service.js';
 import { describeProcedureGates, procedureGateHook } from './gates.hook.js';
 import { ProcedureInstantiator } from './instantiate.service.js';
 import { ProcedureRolesController, ProcedureTemplatesController } from './procedures.controller.js';
@@ -34,6 +35,7 @@ import { TemplatesService } from './templates.service.js';
     ProcedureInstantiator,
     StagesService,
     StarterService,
+    ExtraStagesService,
     ProgressService,
     RecommendService,
     TailoringService,

@@ -39,10 +39,47 @@ export async function projectDefinition(
     select: { definition: true },
   });
   if (!v) return null;
+  const definition = procedureDefinition.parse(v.definition);
+  const rows = await tx.projectStage.findMany({
+    where: { organizationId: org, projectId, kind: 'stage' },
+    orderBy: { position: 'asc' },
+  });
   return {
     versionId: project.procedureTemplateVersionId,
-    definition: procedureDefinition.parse(v.definition),
+    definition: withExtraStages(definition, rows),
   };
+}
+
+/**
+ * The definition plus the stages the project added itself (rows with no counterpart in the template version). An
+ * extra stage takes the phase it was placed in, so its phase's gate waits for it like for any other stage.
+ */
+export function withExtraStages(
+  def: ProcedureDefinition,
+  rows: Pick<StageRow, 'code' | 'phaseId' | 'name' | 'nameAr' | 'weight' | 'ownerRole'>[],
+): ProcedureDefinition {
+  const known = new Map(def.stages.map((s) => [s.code, s.phaseKey]));
+  const phaseOf = new Map(
+    rows.flatMap((r) => (known.has(r.code) ? [[r.phaseId, known.get(r.code)!] as const] : [])),
+  );
+  const extra = rows.flatMap((r) => {
+    const phaseKey = phaseOf.get(r.phaseId);
+    if (known.has(r.code) || !phaseKey) return [];
+    return [
+      {
+        code: r.code,
+        phaseKey,
+        name: r.name,
+        nameAr: r.nameAr,
+        weight: r.weight,
+        ownerRole: r.ownerRole as ProcedureDefinition['stages'][number]['ownerRole'],
+        required: false,
+        criteria: [],
+        outputs: [],
+      },
+    ];
+  });
+  return extra.length ? { ...def, stages: [...def.stages, ...extra] } : def;
 }
 
 export function statusMap(rows: StageRow[]): Record<string, string> {

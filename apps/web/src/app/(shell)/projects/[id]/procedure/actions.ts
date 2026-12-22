@@ -2,8 +2,10 @@
 
 import { toActionResult, type ActionResult } from '../../../../../lib/api/org';
 import type {
+  NewStage,
   OutputLink,
   ProjectProcedure,
+  StageSuggestions,
   StarterPlanResult,
   TailoringMerge,
   TailoringRequestResult,
@@ -67,6 +69,25 @@ export async function applyStarterPlanAction(
   locale: 'en' | 'ar',
 ): Promise<ActionResult<StarterPlanResult>> {
   return toActionResult(async () => (await getProceduresApi()).applyStarterPlan(projectId, locale));
+}
+
+/** Extra stages this project may need. Nothing is changed. */
+export async function suggestStagesAction(
+  projectId: string,
+  locale: 'en' | 'ar',
+  prompt: string,
+): Promise<ActionResult<StageSuggestions>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).suggestStages(projectId, locale, prompt),
+  );
+}
+
+/** Adds the stages the person picked, with their tasks. */
+export async function addStagesAction(
+  projectId: string,
+  stages: NewStage[],
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () => (await getProceduresApi()).addStages(projectId, stages));
 }
 
 /** Requests tailoring after creation: it becomes a change request, applied when approved. */

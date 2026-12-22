@@ -20,6 +20,8 @@ import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/index.js';
 import { AutomationService } from './automation.service.js';
+import { describeWorkflowBody, type DescribeWorkflowBody } from './describe-workflow.js';
+import { DescribeWorkflowService } from './describe-workflow.service.js';
 
 /**
  * Workflow automation (task 4.1). Feature flag `automation`: when off every route answers 404 FEATURE_DISABLED.
@@ -29,7 +31,10 @@ import { AutomationService } from './automation.service.js';
 @Controller('automation')
 @RequireFeature('automation')
 export class AutomationController {
-  constructor(private readonly automation: AutomationService) {}
+  constructor(
+    private readonly automation: AutomationService,
+    private readonly describer: DescribeWorkflowService,
+  ) {}
 
   @Get('actions')
   @RequireAnyScope('automation.read', 'automation.manage')
@@ -44,6 +49,16 @@ export class AutomationController {
     @Body(new ZodPipe(createWorkflowBody)) body: CreateWorkflowBody,
   ) {
     return this.automation.create(actor, body);
+  }
+
+  /** Builds a draft workflow from a person's words (needs the AI feature). It is not published or enabled. */
+  @Post('workflows/describe')
+  @RequireAnyScope('automation.manage')
+  describe(
+    @CurrentActor() actor: Actor,
+    @Body(new ZodPipe(describeWorkflowBody)) body: DescribeWorkflowBody,
+  ) {
+    return this.describer.build(actor, body);
   }
 
   @Get('workflows')

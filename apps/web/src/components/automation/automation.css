@@ -325,3 +325,56 @@
     height: 380px;
   }
 }
+
+/* describe an automation in words */
+.au-create {
+  display: grid;
+  gap: 28px;
+  max-width: 760px;
+}
+.au-create > section > h2,
+.au-described h2 {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+}
+.au-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.au-examples button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.au-examples button:hover {
+  background: var(--surface-3);
+}
+.au-examples button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.au-described {
+  overflow-wrap: anywhere;
+}
+.au-described h3 {
+  margin: 0 0 6px;
+  font-size: var(--fs-md);
+}
+.au-described ol,
+.au-described ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 18px;
+  padding-inline-start: 22px;
+}
+.au-described-warn {
+  margin: 0 0 14px;
+  color: var(--red);
+}

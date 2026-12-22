@@ -59,6 +59,20 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   'PATCH /projects/{id}/environments/{envId}/credentials/{credId}': () => ({
     label: 'Security probe',
   }),
+  'POST /projects/{id}/procedure/stages': () => ({
+    stages: [
+      {
+        name: 'Security probe',
+        nameAr: 'Security probe',
+        afterCode: 'S1',
+        criteria: [{ text: 'Security probe', textAr: 'Security probe' }],
+      },
+    ],
+  }),
+  'POST /automation/workflows/describe': () => ({
+    description: 'Security probe of the describe endpoint',
+    timezone: 'UTC',
+  }),
   'POST /projects/{id}/procedure/tailoring': () => ({
     actions: [{ kind: 'merge', from: 'S10', to: 'internal_demo' }],
     reason: 'Security probe',

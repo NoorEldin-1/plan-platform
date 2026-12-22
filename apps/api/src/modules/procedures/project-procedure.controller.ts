@@ -1,11 +1,15 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import {
+  addStagesBody,
   linkOutput,
   reopenStage,
   starterPlanRequest,
+  suggestStagesBody,
   tailoringRequest,
+  type AddStagesInput,
   type LinkOutputInput,
   type StarterPlanRequest,
+  type SuggestStagesInput,
   type TailoringRequestInput,
 } from '@plan/validation';
 import { z } from 'zod';
@@ -13,6 +17,7 @@ import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
+import { ExtraStagesService } from './extra-stages.service.js';
 import { StagesService } from './stages.service.js';
 import { StarterService } from './starter.service.js';
 import { TailoringService } from './tailoring.service.js';
@@ -33,6 +38,7 @@ export class ProjectProcedureController {
     private readonly stages: StagesService,
     private readonly tailoring: TailoringService,
     private readonly starter: StarterService,
+    private readonly extra: ExtraStagesService,
   ) {}
 
   /** Requests tailoring (merges) after creation: validated now, applied when its change request is approved. */
@@ -44,6 +50,30 @@ export class ProjectProcedureController {
     @Body(new ZodPipe(tailoringRequest)) body: TailoringRequestInput,
   ) {
     return this.tailoring.request(actor, id, body);
+  }
+
+  /** Extra stages this project may need (AI, or rules when AI is off). Nothing is changed. */
+  @Post('stage-suggestions')
+  @HttpCode(200)
+  @RequireAnyScope('procedure.read')
+  suggestStages(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(suggestStagesBody)) body: SuggestStagesInput,
+  ) {
+    return this.extra.suggest(actor, id, body);
+  }
+
+  /** Adds stages of the project's own, with their criteria, outputs and tasks. For whoever manages the procedure. */
+  @Post('stages')
+  @HttpCode(200)
+  @RequireAnyScope('procedure.read')
+  addStages(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(addStagesBody)) body: AddStagesInput,
+  ) {
+    return this.extra.add(actor, id, body);
   }
 
   /** Adds the suggested tasks, risks, sprints and milestones the project does not have yet. Safe to repeat. */

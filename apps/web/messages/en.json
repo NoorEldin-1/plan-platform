@@ -1056,6 +1056,28 @@
       "linkedOutputs": "Linked outputs",
       "moreFiles": "{count, plural, one {and # more file} other {and # more files}}",
       "noFiles": "No files yet."
+    },
+    "analysis": {
+      "title": "Project analysis",
+      "sub": "Where the project stands, its main risks and what to do next.",
+      "run": "Analyse the project",
+      "again": "Analyse again",
+      "failed": "The analysis did not finish. Try again.",
+      "risks": "Top risks",
+      "noRisks": "No open risks recorded.",
+      "delays": "Reasons for delay",
+      "noDelays": "Nothing is late.",
+      "nextSteps": "Next steps",
+      "noSteps": "Nothing to do now.",
+      "byAi": "Written by AI from the project's data. Check it before you act on it.",
+      "byRules": "Calculated from the project's data, without AI.",
+      "status": {
+        "not_started": "Not started",
+        "on_track": "On track",
+        "at_risk": "Needs attention",
+        "late": "Late",
+        "done": "Done"
+      }
     }
   },
   "notifications": {
@@ -5169,13 +5191,14 @@
       "secretWarning": "Copy the secret first: it cannot be shown again. When it is stored, choose “I have copied the secret”."
     },
     "new": {
-      "title": "New workflow",
-      "sub": "Name it, then build it on the canvas.",
+      "title": "New automation",
+      "sub": "Describe it in your words, or build it step by step.",
       "name": "Name",
       "nameRequired": "Enter a name.",
       "description": "Description",
       "create": "Create and open builder",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "manual": "Build it yourself"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -5189,7 +5212,11 @@
       "STALE_VERSION": "Someone else changed this workflow. Reload the page and try again.",
       "FORBIDDEN": "You do not have permission to do this.",
       "VALIDATION_FAILED": "Some values are not valid.",
-      "NOT_FOUND": "It no longer exists."
+      "NOT_FOUND": "It no longer exists.",
+      "AUTOMATION_NOT_UNDERSTOOD": "The description was not clear enough. Say when it starts and what it should do.",
+      "AI_UNAVAILABLE": "AI is not available right now. Try again later, or build the automation yourself below.",
+      "AI_BUDGET_EXCEEDED": "The AI budget is used up. You can build the automation yourself below.",
+      "AI_POLICY_DENIED": "AI is not allowed for this in your organization. Build the automation yourself below."
     },
     "events": {
       "project_created": "Project created",
@@ -5264,6 +5291,26 @@
       "VALIDATION_FAILED": "Some values were not valid.",
       "STALE_VERSION": "The record was changed by someone else.",
       "CONFLICT": "The change conflicts with the current state."
+    },
+    "describe": {
+      "label": "Describe what should happen",
+      "hint": "Say when it starts, what it should do and for whom.",
+      "examples": "Examples",
+      "example": {
+        "done": "When a task is completed, notify me",
+        "monday": "Every Monday at 9 am, remind me to review the late tasks",
+        "blocked": "When a task becomes blocked, send me a notification"
+      },
+      "tooShort": "Write a sentence that says when it starts and what it should do.",
+      "build": "Build the automation",
+      "building": "Building it now…",
+      "reviewSub": "Check what it will do. It does not run until you turn it on.",
+      "questions": "Please check",
+      "incomplete": "Some details are missing. Open the editor to complete them, then turn it on there.",
+      "turnOn": "Turn it on",
+      "turnedOn": "“{name}” is on",
+      "edit": "Open in the editor",
+      "discard": "Discard"
     }
   },
   "security": {
@@ -6048,7 +6095,8 @@
         "merge": "Merged",
         "demote_poc": "POC demoted",
         "add_hybrid_track": "Hybrid track",
-        "reweight": "Reweighted"
+        "reweight": "Reweighted",
+        "add_stage": "Stage added"
       },
       "kind": {
         "url": "Web address",
@@ -6081,7 +6129,8 @@
         "FORBIDDEN": "You do not have permission to do this."
       },
       "linkEmpty": "Enter the address, page or file id first.",
-      "linkHttps": "Use a full https:// address."
+      "linkHttps": "Use a full https:// address.",
+      "logAdded": "{code} after {after}"
     },
     "ranking": {
       "title": "Suggested templates",
@@ -6307,7 +6356,33 @@
       "done": "Added {tasks} tasks, {risks} risks, {sprints} sprints and {milestones} milestones",
       "failed": "The plan was not added. Try again."
     },
-    "openStudio": "Open Studio"
+    "openStudio": "Open Studio",
+    "extra": {
+      "open": "Suggest extra stages",
+      "title": "Extra stages for this project",
+      "help": "Pick the stages to add. You can rename them and choose where they go. Nothing is added until you confirm.",
+      "prompt": "What should they cover? (optional)",
+      "promptHint": "For example: we also need a security review",
+      "suggest": "Suggest again",
+      "own": "Write your own stage",
+      "thinking": "Reading the project and preparing suggestions…",
+      "suggestFailed": "The suggestions did not load. Try again.",
+      "none": "No extra stage is needed. You can still write your own.",
+      "closed": "Every phase is already approved, so no stage can be added.",
+      "unnamed": "New stage",
+      "name": "Name",
+      "after": "Comes after",
+      "ownTasks": "Tasks",
+      "onePerLine": "One task per line",
+      "contents": "{criteria, plural, one {# requirement} other {# requirements}}, {tasks, plural, one {# task} other {# tasks}}",
+      "criteria": "Requirements",
+      "tasks": "Tasks",
+      "byAi": "Suggested by AI from the project's details.",
+      "byRules": "Suggested from the words in the project's details, without AI.",
+      "add": "{count, plural, =0 {Add stages} one {Add # stage} other {Add # stages}}",
+      "added": "{count, plural, one {# stage added} other {# stages added}}",
+      "failed": "The stages were not added. Refresh the page and try again."
+    }
   },
   "fileLibrary": {
     "filter": "Filter by kind",

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { DescribeWorkflow } from '../../../../components/automation/describe-workflow';
 import { NewWorkflowForm } from '../../../../components/automation/new-workflow-form';
 import { NoAccess, PageHead } from '../../../../components/organization/page-state';
 import { hasPermission } from '../../../../lib/permissions';
@@ -16,7 +17,17 @@ export default async function NewWorkflowPage() {
   return (
     <>
       <PageHead title={t('title')} sub={t('sub')} />
-      {hasPermission(session.permissions, 'automation.manage') ? <NewWorkflowForm /> : <NoAccess />}
+      {hasPermission(session.permissions, 'automation.manage') ? (
+        <div className="au-create">
+          {hasPermission(session.permissions, 'ai.use') ? <DescribeWorkflow /> : null}
+          <section>
+            <h2>{t('manual')}</h2>
+            <NewWorkflowForm />
+          </section>
+        </div>
+      ) : (
+        <NoAccess />
+      )}
     </>
   );
 }

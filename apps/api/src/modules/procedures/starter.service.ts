@@ -6,6 +6,7 @@ import { authorize } from '../organizations/authz.js';
 import { notFound } from '../organizations/errors.js';
 import { ProjectsService, projectResource } from '../projects/index.js';
 import { lockStages } from './engine.js';
+import { createStageTasks } from './stage-tasks.js';
 
 export interface StarterResultDto {
   tasks: number;
@@ -66,43 +67,7 @@ export class StarterService {
         stages.filter((s) => s.status !== 'done' && !has.has(s.code)).map((s) => s.code),
       );
       const tasks = plan.tasks.filter((t) => open.has(t.stageCode));
-      if (tasks.length) {
-        const counter = await tx.$queryRaw<{ last_number: number }[]>`
-          INSERT INTO "project_task_counters" ("organization_id", "project_id", "last_number")
-          VALUES (${org}::uuid, ${projectId}::uuid, ${tasks.length})
-          ON CONFLICT ("organization_id", "project_id")
-          DO UPDATE SET "last_number" = "project_task_counters"."last_number" + ${tasks.length}
-          RETURNING "last_number"`;
-        const first = counter[0]!.last_number - tasks.length + 1;
-        for (const [i, t] of tasks.entries()) {
-          const code = `${project.code}-${first + i}`;
-          const row = await tx.task.create({
-            data: {
-              ...where,
-              number: first + i,
-              code,
-              title: t.title,
-              status: 'todo',
-              priority: t.priority,
-              phaseId: t.phaseId,
-              stageCode: t.stageCode,
-              startDate: date(t.startDate),
-              dueDate: date(t.dueDate),
-              createdByMembershipId: actor.membershipId,
-              updatedByMembershipId: actor.membershipId,
-            },
-            select: { id: true },
-          });
-          await recordChange(tx, actor, {
-            operation: 'task.create',
-            resourceType: 'task',
-            resourceId: row.id,
-            summary: { after: { code, projectId, title: t.title, stageCode: t.stageCode } },
-            eventType: 'task.created',
-            payload: { taskId: row.id, projectId, code },
-          });
-        }
-      }
+      await createStageTasks(tx, actor, project, tasks);
       const newRisks = risks ? [] : plan.risks;
       if (newRisks.length) {
         await tx.risk.createMany({

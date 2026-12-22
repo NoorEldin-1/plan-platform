@@ -8,6 +8,8 @@ import {
   versionedBody,
 } from '@plan/validation';
 import { AutomationService } from '../../automation/automation.service.js';
+import { describeWorkflowBody } from '../../automation/describe-workflow.js';
+import { DescribeWorkflowService } from '../../automation/describe-workflow.service.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
 import type { ToolDef } from '../tool.types.js';
 
@@ -44,6 +46,21 @@ export const AUTOMATION_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createWorkflowBody);
       return svc(AutomationService).create(actor, rest);
+    },
+  }),
+  tool({
+    name: 'describe_automation_workflow',
+    module: 'automation',
+    kind: 'write',
+    sensitive: false,
+    permission: 'automation.manage',
+    route: 'POST /automation/workflows/describe',
+    description:
+      'Build an automation from plain words: give a description of when it starts and what it should do. Saves a draft and returns its steps in plain sentences, open questions and any problems. Show them to the user; it runs only after publish_automation_workflow and enable_automation_workflow. Needs the AI feature.',
+    input: routeInput({}, describeWorkflowBody),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, [], describeWorkflowBody);
+      return svc(DescribeWorkflowService).build(actor, rest);
     },
   }),
   tool({

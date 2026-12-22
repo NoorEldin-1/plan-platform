@@ -92,6 +92,7 @@ describe('create a project with a procedure', () => {
       'C1',
       'S10',
       'G3',
+      'M1',
       'S11',
       'S12',
     ]);

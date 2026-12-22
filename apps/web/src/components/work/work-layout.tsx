@@ -17,6 +17,7 @@ import { Select } from '../controls';
 import { procedureErrorMessage } from '../procedures/errors';
 import { StageDrawer, STAGE_TONE, TailoringDrawer, TailoringLog } from '../procedures/stage-drawer';
 import { toQuery } from '../project-views/view-logic';
+import { ExtraStagesDrawer } from './extra-stages';
 import { WorkStageProvider } from './work-context';
 import { NO_STAGE, stageForNewTask, type StageCount } from './work-logic';
 
@@ -65,6 +66,7 @@ export function WorkLayout({
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [tailoring, setTailoring] = useState(false);
+  const [extra, setExtra] = useState(false);
   const [over, setOver] = useState<string | null>(null);
 
   const stage = filters.stage ?? null;
@@ -249,6 +251,11 @@ export function WorkLayout({
           {p.can.manage || p.tailoring.length ? (
             <div className="wk-foot">
               {p.can.manage ? (
+                <Button size="sm" onClick={() => setExtra(true)} data-testid="suggest-stages">
+                  {t('extra.open')}
+                </Button>
+              ) : null}
+              {p.can.manage ? (
                 <Button
                   size="sm"
                   onClick={() => setTailoring(true)}
@@ -310,6 +317,19 @@ export function WorkLayout({
           locale={locale}
           run={run}
           onClose={() => setDrawer(false)}
+        />
+      ) : null}
+      {extra ? (
+        <ExtraStagesDrawer
+          procedure={p}
+          locale={locale}
+          onClose={() => setExtra(false)}
+          onAdded={(next, count) => {
+            setExtra(false);
+            setP(next);
+            toast(t('extra.added', { count }), { tone: 'green', icon: 'check' });
+            router.refresh();
+          }}
         />
       ) : null}
       {tailoring ? (

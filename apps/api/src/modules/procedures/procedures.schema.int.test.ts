@@ -123,7 +123,7 @@ describe('built-in templates', () => {
     const versions = await withTenant(
       orgId,
       h.fx.orgA.users.owner.id,
-      (tx) => tx.procedureTemplateVersion.count({ where: { organizationId: orgId, version: 1 } }),
+      (tx) => tx.procedureTemplateVersion.count({ where: { organizationId: orgId, version: 2 } }),
       { db: h.db },
     );
     expect(versions).toBe(5);

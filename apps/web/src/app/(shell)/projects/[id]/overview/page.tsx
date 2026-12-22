@@ -9,6 +9,7 @@ import '../../../../../components/procedures/procedures.css';
 import { ProjectSubnav } from '../../../../../components/planning/project-subnav';
 import '../../../../../components/planning/planning.css';
 import { loadAllTasks } from '../../../../../components/project-views/view-page';
+import { ProjectAnalysisCard } from '../../../../../components/projects/project-analysis';
 import { ProjectBrief } from '../../../../../components/projects/project-brief';
 import { ProjectOverview } from '../../../../../components/projects/project-overview';
 import '../../../../../components/projects/projects.css';
@@ -108,6 +109,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         teamCandidates={result.data.teamCandidates}
         departments={result.data.departments}
       >
+        <ProjectAnalysisCard projectId={id} />
         <ProjectBrief
           project={result.data.detail}
           procedure={result.data.procedure}
