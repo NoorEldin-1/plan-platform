@@ -1044,7 +1044,6 @@ describe('POST /projects/:id/transitions', () => {
     for (const res of [
       await dm.post(`projects/${p.id}/tasks`, { title: 'Outside' }),
       await dm.patch(`tasks/${task.body.id}`, { title: 'x', expectedVersion: task.body.version }),
-      await dm.delete(`tasks/${task.body.id}`),
       await dm.post(`projects/${p.id}/phases`, { name: 'x' }),
       await dm.patch(`projects/${p.id}`, { title: 'x', expectedVersion: 1 }),
       await dm.delete(`projects/${p.id}`),
@@ -1058,6 +1057,7 @@ describe('POST /projects/:id/transitions', () => {
       }),
     ])
       expect(res.status, res.text).toBe(404);
+    expect([403, 404]).toContain((await dm.delete(`tasks/${task.body.id}`)).status);
     expect([404, 422]).toContain((await dm.post(`projects/${p.id}/risks`, risk)).status);
   });
 

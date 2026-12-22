@@ -227,20 +227,12 @@ describe('profile sections', () => {
     expect(sections.S12).toContain('marketing');
   });
 
-  it('a marketing member outside the project reads the marketing section only', async () => {
+  it('nobody outside the project reads its profile, marketing included', async () => {
     const p = await mkProject();
     await linkAll(p);
     await mkEnv(p);
-    const res = await as('marketing_manager').get<ProjectProfileDto>(`projects/${p}/profile`);
-    expect(res.status, res.text).toBe(200);
-    expect(res.body.access).toBe('marketing');
-    expect(res.body.environments).toEqual([]);
-    expect(res.body.sections.structure).toEqual([]);
-    expect(res.body.sections.logic).toEqual([]);
-    expect(res.body.sections.environments).toEqual([]);
-    expect(res.body.sections.marketing.length).toBeGreaterThan(0);
-    expect(res.body.can).toEqual({ manage: false, reveal: false });
-    const list = await as('marketing_manager').get(`projects/${p}/environments`);
-    expect(list.status, list.text).toBe(403);
+    const mm = as('marketing_manager');
+    expect((await mm.get(`projects/${p}/profile`)).status).toBe(404);
+    expect((await mm.get(`projects/${p}/environments`)).status).toBe(404);
   });
 });

@@ -115,7 +115,11 @@ describe('every role, both languages', () => {
 
   for (const role of AI_ROLES) {
     it(`${role}: asking to create a task ${CREATORS.has(role) ? 'prepares an action card' : 'is refused'}`, async () => {
-      const p = await mkProject();
+      const p = await mkProject({
+        members: (
+          ['employee', 'team_lead', 'department_manager', 'marketing_manager'] as const
+        ).map((r) => ({ membershipId: h.fx.orgA.memberships[r].id, role: 'contributor' })),
+      });
       const api = as(role);
       const id = await conversation(api);
       const title = `Role ${role} ${randomUUID().slice(0, 6)}`;
@@ -894,7 +898,9 @@ describe('a cut stream never loses the message (ASSIST-9)', () => {
 
 describe('video review follow-ups', () => {
   it('«ما حالة مشروع …؟» on the project page always reads the project and its health first (VIDEO-6 live)', async () => {
-    const p = await mkProject();
+    const p = await mkProject({
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const api = as('executive');
     const id = await conversation(api);
     // the model would only search; the routing does not depend on it
@@ -919,7 +925,10 @@ describe('video review follow-ups', () => {
 
   it('a status question names a project by title off its page (VIDEO-6)', async () => {
     const title = `Rayan ${randomUUID().slice(0, 6)}`;
-    const p = await mkProject({ title });
+    const p = await mkProject({
+      title,
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const api = as('executive');
     const id = await conversation(api);
     const model = new AgentProvider([say('ok')]);

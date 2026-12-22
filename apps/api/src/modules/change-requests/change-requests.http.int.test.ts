@@ -140,7 +140,13 @@ describe('401 / 400 / 403 / 404', () => {
   });
 
   it('project readers see requests; only budget managers write', async () => {
-    const p = await mkProject();
+    const p = await mkProject({
+      members: [
+        { membershipId: h.fx.orgA.memberships.employee.id, role: 'contributor' },
+        { membershipId: h.fx.orgA.memberships.team_lead.id, role: 'reviewer' },
+        { membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' },
+      ],
+    });
     const cr = await mkCr(p.id);
     for (const who of ['employee', 'team_lead', 'executive']) {
       const api = as(who);

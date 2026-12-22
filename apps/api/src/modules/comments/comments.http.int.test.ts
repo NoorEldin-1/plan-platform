@@ -439,7 +439,7 @@ describe('access control', () => {
     ]) {
       await expectNotFound(res);
     }
-    expect((await as('executive').get(`comments/${c.id}`)).status).toBe(200);
+    await expectNotFound(await as('executive').get(`comments/${c.id}`)); // a wide role opens nothing
     expect((await as('project_manager').get(`comments/${c.id}`)).status).toBe(200);
   });
 
@@ -654,7 +654,9 @@ describe('edit, delete and history', () => {
 
 describe('mentions', () => {
   it('notifies only active members who can read the resource, never the author, never other organizations', async () => {
-    const hidden = await project({ visibility: 'members' });
+    const hidden = await project({
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const t0 = await h.freshOrg();
     const sus = await h.factories.user({ issuer: h.issuer.issuer, displayName: 'Sus' });
     const m = await h.factories.membership(A(), sus.id, { status: 'suspended' });
@@ -731,7 +733,9 @@ describe('mentions', () => {
   });
 
   it('mention candidates are readers of the resource only, filtered by q', async () => {
-    const hidden = await project({ visibility: 'members' });
+    const hidden = await project({
+      members: [{ membershipId: h.fx.orgA.memberships.executive.id, role: 'viewer' }],
+    });
     const q = (query: Record<string, string>) =>
       as('owner').get<{ userId: string; displayName: string }[]>('comments/mention-candidates', {
         query: { resourceType: 'project', resourceId: hidden.id, ...query },
