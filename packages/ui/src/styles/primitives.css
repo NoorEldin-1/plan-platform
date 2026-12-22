@@ -822,6 +822,8 @@
 
   /* ---------- Tables ---------- */
   .table-wrap {
+    /* Contains the visually hidden labels of the cells, which would otherwise widen the page. */
+    position: relative;
     overflow: auto;
     border-radius: var(--r-lg);
   }
@@ -1487,7 +1489,7 @@
     }
     .g-main,
     .g3 {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 760px) {
