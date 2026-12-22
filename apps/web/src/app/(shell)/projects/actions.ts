@@ -70,6 +70,10 @@ export async function updateProjectAction(
   return run((api) => api.updateProject(id, input));
 }
 
+export async function deleteProjectAction(id: string): Promise<ActionResult<void>> {
+  return run((api) => api.deleteProject(id));
+}
+
 /** Delivery procedure (v1.2): ranks the procedure templates for the wizard's brief (AI or keyword rules). */
 export async function recommendProcedureAction(
   brief: string,

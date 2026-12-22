@@ -2,6 +2,7 @@ import {
   bytesMatchMime,
   extensionMatchesMime,
   normalizeMime,
+  resolveMime,
   sanitizeFileName,
 } from './content-types.js';
 import type { UploadPolicy } from './config.js';
@@ -44,7 +45,9 @@ export interface CheckedIntent {
 
 /** Step 1 (intent): everything that can be decided from the declaration alone. */
 export function checkIntent(policy: UploadPolicy, intent: UploadIntent): CheckedIntent {
-  const mime = normalizeMime(intent.mimeType);
+  const fileName = sanitizeFileName(intent.fileName);
+  const declared = normalizeMime(intent.mimeType);
+  const mime = declared && resolveMime(fileName, declared);
   if (!mime || !policy.allowedMimeTypes.includes(mime))
     throw new UploadRejectedError('TYPE_NOT_ALLOWED', 'This file type is not allowed');
   if (!Number.isSafeInteger(intent.sizeBytes) || intent.sizeBytes <= 0)
@@ -57,7 +60,6 @@ export function checkIntent(policy: UploadPolicy, intent: UploadIntent): Checked
   const sha256 = intent.sha256.toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(sha256))
     throw new UploadRejectedError('CHECKSUM_INVALID', 'sha256 must be 64 hex characters');
-  const fileName = sanitizeFileName(intent.fileName);
   if (!extensionMatchesMime(fileName, mime))
     throw new UploadRejectedError(
       'EXTENSION_MISMATCH',

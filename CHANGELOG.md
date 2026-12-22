@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-22
+
+### Added
+- Delete a project from its Actions menu or the projects list: type its code to confirm. It disappears for everyone; the audit trail keeps it. API `DELETE /projects/:id`, MCP `delete_project`.
+- Edit details covers every detail: owner, Arabic name, visibility, budget and currency, and scope, next to name, client, department, dates and objective.
+- The owner and the managers of a project see everything in it, budget included, and can run it, whatever their role in the organization is. They gain nothing outside the project.
+- Upload more kinds of files: old and new Word, Excel and PowerPoint, OpenDocument, RTF, Outlook messages, JSON, more image types (HEIC, TIFF, BMP, AVIF), PSD, AI and EPS, audio, MOV and WebM video, ZIP, RAR and 7Z. Each file's content is still checked and scanned; programs, HTML and SVG stay refused.
+
+### Fixed
+- Office, ZIP and CSV files upload from computers whose browser gives them no type or another name for it.
+
 ## [1.4.1] - 2026-12-22
 
 ### Changed

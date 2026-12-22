@@ -473,7 +473,18 @@ describe('proposals', () => {
   it('permissions are re-checked at execution: a requester who lost task.create gets 403 and nothing is created', async () => {
     const org = await h.freshOrg('AiRevoke');
     const lead = await org.addMember('project_manager');
-    const project = await projectIn(org, lead.membership.id);
+    // A plain team member: the owner of the project would keep running it whatever their role is.
+    const project = await projectIn(org, org.owner.membership.id);
+    await sys(org.org.id, (tx) =>
+      tx.projectMember.create({
+        data: {
+          organizationId: org.org.id,
+          projectId: project.id,
+          membershipId: lead.membership.id,
+          role: 'contributor',
+        },
+      }),
+    );
     const api = h.api.as(lead.user, org.org.id);
     const res = await assist(api, 'planning', { projectId: project.id, prompt: 'Plan the launch' });
     expect(res.status, res.text).toBe(200);

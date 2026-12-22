@@ -134,7 +134,7 @@ test.describe('Files with a real Keycloak session', () => {
       mimeType: 'application/x-msdownload',
       buffer: Buffer.from('MZ'),
     });
-    await expect(page.getByTestId('upload-status').first()).toHaveText(
+    await expect(page.getByTestId('upload-status').first()).toContainText(
       'This file type is not allowed',
     );
 

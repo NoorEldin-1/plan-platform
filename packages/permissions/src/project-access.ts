@@ -10,6 +10,8 @@ export interface ProjectAccessRow {
   departmentId: string | null;
   ownerMembershipId: string;
   visibility: 'members' | 'org' | 'portal';
+  /** Set on a deleted project: nobody can read it. */
+  deletedAt: Date | null;
 }
 
 /** The project and its ancestry: workspace > department > project. */
@@ -46,7 +48,7 @@ export function canReadProject(
   project: ProjectAccessRow,
   isMember: boolean,
 ): boolean {
-  if (principal.membershipType !== 'internal') return false;
+  if (principal.membershipType !== 'internal' || project.deletedAt) return false;
   const resource = projectResource(project);
   if (!can(principal, 'project.read', resource)) return false;
   if (project.visibility === 'org') return true;

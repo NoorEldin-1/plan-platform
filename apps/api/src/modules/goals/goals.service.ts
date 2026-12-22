@@ -260,6 +260,7 @@ export class GoalsService {
           departmentId: true,
           ownerMembershipId: true,
           visibility: true,
+          deletedAt: true,
           members: { where: { membershipId: actor.membershipId }, select: { id: true } },
         },
       }),
@@ -327,6 +328,7 @@ export class GoalsService {
         departmentId: true,
         ownerMembershipId: true,
         visibility: true,
+        deletedAt: true,
         members: { where: { membershipId: actor.membershipId }, select: { id: true } },
       },
     });

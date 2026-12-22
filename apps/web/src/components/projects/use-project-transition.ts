@@ -1,8 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useConfirm, type MenuEntry } from '@plan/ui';
-import { transitionProjectAction } from '../../app/(shell)/projects/actions';
+import { useConfirm, type IconName, type MenuEntry } from '@plan/ui';
+import { useRouter } from 'next/navigation';
+import { deleteProjectAction, transitionProjectAction } from '../../app/(shell)/projects/actions';
 import type { Project, ProjectStatus } from '../../lib/api/projects';
 import { transitionKey } from './labels';
 import { useProjectActions } from './use-project-actions';
@@ -13,6 +14,21 @@ export function useProjectTransition() {
   const ts = useTranslations('projects.status');
   const confirm = useConfirm();
   const { exec } = useProjectActions();
+  const router = useRouter();
+
+  /** Deleting hides the project from everyone: the person types its code first. */
+  async function remove(p: Pick<Project, 'id' | 'title' | 'code'>) {
+    const ok = await confirm({
+      title: t('delete.confirmTitle', { name: p.title }),
+      text: t('delete.confirmText'),
+      confirmLabel: t('delete.action'),
+      danger: true,
+      typedWord: p.code,
+    });
+    if (!ok) return;
+    const res = await exec(deleteProjectAction(p.id), t('delete.done', { code: p.code }));
+    if (res.ok) router.push('/projects');
+  }
 
   async function run(p: Pick<Project, 'id' | 'title' | 'status' | 'version'>, to: ProjectStatus) {
     const action = t(`transition.${transitionKey(p.status, to)}`);
@@ -36,15 +52,30 @@ export function useProjectTransition() {
   }
 
   const entries = (
-    p: Pick<Project, 'id' | 'title' | 'status' | 'version' | 'transitions'>,
-  ): MenuEntry[] =>
-    p.transitions.map((to) => ({
+    p: Pick<
+      Project,
+      'id' | 'title' | 'code' | 'status' | 'version' | 'transitions' | 'capabilities'
+    >,
+  ): MenuEntry[] => [
+    ...p.transitions.map((to) => ({
       id: to,
       label: t(`transition.${transitionKey(p.status, to)}`),
-      icon: to === 'archived' ? 'folder' : to === 'delivered' ? 'check' : 'refresh',
+      icon: (to === 'archived' ? 'folder' : to === 'delivered' ? 'check' : 'refresh') as IconName,
       danger: to === 'archived',
       onSelect: () => void run(p, to),
-    }));
+    })),
+    ...(p.capabilities.archive
+      ? [
+          {
+            id: 'delete',
+            label: t('delete.action'),
+            icon: 'trash' as IconName,
+            danger: true,
+            onSelect: () => void remove(p),
+          },
+        ]
+      : []),
+  ];
 
-  return { run, entries };
+  return { run, remove, entries };
 }

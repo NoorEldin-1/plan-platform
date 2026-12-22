@@ -805,6 +805,12 @@
     "notFoundTitle": "Project not found",
     "notFoundText": "It does not exist, or you cannot see it.",
     "backToList": "Back to projects",
+    "delete": {
+      "action": "Delete project",
+      "confirmTitle": "Delete {name}?",
+      "confirmText": "The project disappears for everyone, with its tasks and files. You cannot bring it back from Plane. To hide it and keep a way back, archive it instead. Type the project code to confirm.",
+      "done": "Project {code} was deleted."
+    },
     "transition": {
       "draft_active": "Activate",
       "on_hold_active": "Resume",
@@ -1029,6 +1035,14 @@
       "target": "Target date",
       "objective": "Objective",
       "saved": "Project details saved",
+      "nameAr": "Arabic name",
+      "owner": "Project owner",
+      "ownerHint": "The new owner joins the team as a manager.",
+      "visibility": "Who can see it",
+      "budget": "Budget",
+      "currency": "Currency",
+      "currencyHint": "Three letters, for example SAR or EGP. Needed with a budget.",
+      "scope": "Scope",
       "noPermission": "You may not edit this project.",
       "stale": "Someone else changed this project. Reload and try again.",
       "failed": "The project could not be saved. Try again.",
@@ -1791,7 +1805,7 @@
       "error": "Failed"
     },
     "errors": {
-      "type": "This file type is not allowed",
+      "type": "This file type is not allowed. Programs and web pages cannot be uploaded.",
       "size": "The file is empty or too large",
       "extension": "The file extension does not match its type",
       "rejected": "The file was rejected: its content does not match",

@@ -115,6 +115,7 @@ export class DashboardsService {
         departmentId: true,
         ownerMembershipId: true,
         visibility: true,
+        deletedAt: true,
         organizationId: true,
         members: { where: { membershipId: actor.membershipId }, select: { id: true } },
       },

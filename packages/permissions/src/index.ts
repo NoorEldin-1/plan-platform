@@ -17,5 +17,6 @@ export * from './owners.js';
 export * from './matrix.js';
 export * from './principal.js';
 export * from './project-access.js';
+export * from './project-lead.js';
 
 export const packageName = '@plan/permissions' as const;

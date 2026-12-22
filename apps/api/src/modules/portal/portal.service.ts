@@ -132,8 +132,16 @@ export class PortalService {
       },
       select: { projectId: true },
     });
-    return grants
-      .map((g) => g.projectId)
+    const live = await tx.project.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        id: { in: grants.map((g) => g.projectId) },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    return live
+      .map((p) => p.id)
       .filter((id) => portalAllowed(actor.principal, actor.organizationId, id));
   }
 

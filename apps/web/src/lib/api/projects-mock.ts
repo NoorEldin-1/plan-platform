@@ -458,6 +458,13 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       if (targetDate < startDate)
         err(422, 'VALIDATION_FAILED', 'The target date is before the start');
       if (input.title !== undefined) r.p.title = input.title;
+      if (input.titleAr !== undefined) r.p.titleAr = input.titleAr;
+      if (input.scope !== undefined) r.p.scope = input.scope;
+      if (input.visibility !== undefined) r.p.visibility = input.visibility;
+      if (input.budget !== undefined) r.p.budget = input.budget;
+      if (input.currency !== undefined) r.p.currency = input.currency;
+      if (input.clientReference !== undefined) r.p.clientReference = input.clientReference;
+      if (input.ownerMembershipId !== undefined) r.p.ownerMembershipId = input.ownerMembershipId;
       if (input.departmentId !== undefined) r.p.departmentId = input.departmentId;
       if (input.objective !== undefined) r.p.objective = input.objective;
       r.p.startDate = startDate;
@@ -465,6 +472,11 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       r.p.version += 1;
       r.p.updatedAt = now();
       return toDetail(r);
+    },
+    async deleteProject(pid) {
+      if (!can('project.archive')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      st.projects.splice(st.projects.indexOf(r), 1);
     },
     async addMember(pid, input) {
       if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');

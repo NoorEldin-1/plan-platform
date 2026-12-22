@@ -1181,8 +1181,8 @@ export const SECTIONS: Section[] = [
             ar: 'تحديد كمُسلَّم: المالك ومدير القسم ومدير المشروع. بيترفض لو في مخرجات مطلوبة لسه مفتوحة.',
           },
           {
-            en: 'Archive and restore: owner and department manager. A delivered project can only be archived.',
-            ar: 'الأرشفة والاستعادة: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف.',
+            en: 'Archive, restore and delete: owner and department manager. A delivered project can only be archived or deleted. Delete is in “Actions” and asks for the project code; the project then disappears for everyone and cannot be brought back from Plane.',
+            ar: 'الأرشفة والاستعادة والحذف: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف أو يتحذف. الحذف من قائمة “الإجراءات” وبيطلب كود المشروع، وبعدها المشروع بيختفي عند الكل ومبيرجعش من Plane.',
           },
         ],
       },
@@ -1258,8 +1258,8 @@ export const SECTIONS: Section[] = [
             ar: 'المخاطر: مخاطر المشروع والتعامل معاها.',
           },
           {
-            en: 'Budget: planned against actual per line. Seen by owner, executive, department and project managers, and marketing manager.',
-            ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها المالك والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
+            en: 'Budget: planned against actual per line. Seen by the owner and managers of the project, and by organization owners, executives, department and project managers, and marketing managers.',
+            ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها مالك المشروع والمديرين بتوعه، ومالك المؤسسة والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
           },
           {
             en: 'Files: everything uploaded to the project, including the files added while creating it.',
@@ -1815,8 +1815,8 @@ export const SECTIONS: Section[] = [
               ar: 'مش لاقي ملفي في نافذة التسليم.',
             },
             a: {
-              en: 'Every file is scanned for viruses first and shows “Scanning…”. It appears once it is clean. “Infected” means a threat was found; “Rejected” means its content does not match its file type.',
-              ar: 'كل ملف بيتفحص من الفيروسات الأول ويظهر عليه “جارٍ الفحص…”. بيظهر لما يطلع سليم. “مصاب” يعني فيه فيروس، و“مرفوض” يعني محتواه مش مطابق لنوع الملف.',
+              en: 'Every file is scanned for viruses first and shows “Scanning…”. It appears once it is clean. “Infected” means a threat was found; “Rejected” means its content does not match its file type. You can upload Word, Excel, PowerPoint, PDF, images, design files (PSD, AI), audio, video and archives (ZIP, RAR, 7Z), up to 25 MB each. Programs and web pages are refused for safety.',
+              ar: 'كل ملف بيتفحص من الفيروسات الأول ويظهر عليه “جارٍ الفحص…”. بيظهر لما يطلع سليم. “مصاب” يعني فيه فيروس، و“مرفوض” يعني محتواه مش مطابق لنوع الملف. تقدر ترفع Word وExcel وPowerPoint وPDF وصور وملفات تصميم (PSD وAI) وصوت وفيديو وملفات مضغوطة (ZIP وRAR و7Z)، لحد 25 ميجا للملف. البرامج وصفحات الويب مرفوضة للأمان.',
             },
           },
           {

@@ -43,7 +43,7 @@ export function ProjectOverview({
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const { exec } = useProjectActions();
-  const { run } = useProjectTransition();
+  const { run, remove } = useProjectTransition();
   const name = (en: string, nameAr: string | null) => (ar && nameAr ? nameAr : en);
   const none = to('facts.none');
   const phaseName = (id: string | null) => {
@@ -82,7 +82,9 @@ export function ProjectOverview({
           <Link className="btn" href={`/projects/${encodeURIComponent(p.id)}/report`}>
             {to('fullReport')}
           </Link>
-          {canEdit ? <ProjectEditButton project={p} departments={departments} /> : null}
+          {canEdit ? (
+            <ProjectEditButton project={p} departments={departments} people={teamCandidates} />
+          ) : null}
           {direct ? (
             <Button
               variant="dark"
@@ -92,7 +94,7 @@ export function ProjectOverview({
               {t(`transition.${transitionKey(p.status, direct)}`)}
             </Button>
           ) : null}
-          {more.length ? (
+          {more.length || p.capabilities.archive ? (
             <Menu
               label={to('actions')}
               trigger={
@@ -100,16 +102,28 @@ export function ProjectOverview({
                   {to('menu')}
                 </Button>
               }
-              items={more.map((next) => ({
-                id: next,
-                danger: next === 'archived',
-                label: (
-                  <span data-testid={`transition-${next}`}>
-                    {t(`transition.${transitionKey(p.status, next)}`)}
-                  </span>
-                ),
-                onSelect: () => void run(p, next),
-              }))}
+              items={[
+                ...more.map((next) => ({
+                  id: next,
+                  danger: next === 'archived',
+                  label: (
+                    <span data-testid={`transition-${next}`}>
+                      {t(`transition.${transitionKey(p.status, next)}`)}
+                    </span>
+                  ),
+                  onSelect: () => void run(p, next),
+                })),
+                ...(p.capabilities.archive
+                  ? [
+                      {
+                        id: 'delete',
+                        danger: true,
+                        label: <span data-testid="project-delete">{t('delete.action')}</span>,
+                        onSelect: () => void remove(p),
+                      },
+                    ]
+                  : []),
+              ]}
             />
           ) : null}
         </div>

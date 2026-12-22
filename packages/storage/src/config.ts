@@ -85,9 +85,8 @@ export function loadStorageConfig(env: Env = process.env): StorageConfig {
 }
 
 export function loadUploadPolicy(env: Env = process.env): UploadPolicy {
-  const raw =
-    env.UPLOAD_ALLOWED_MIME_TYPES?.trim() ||
-    'image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,video/mp4';
+  // Empty: every type whose content can be verified.
+  const raw = env.UPLOAD_ALLOWED_MIME_TYPES?.trim() || SUPPORTED_MIME_TYPES.join(',');
   const allowed = new Set<string>();
   for (const item of raw.split(',')) {
     if (item.trim() === '') continue;

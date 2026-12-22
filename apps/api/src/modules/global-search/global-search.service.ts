@@ -55,6 +55,7 @@ const PROJECT_ACCESS = {
   departmentId: true,
   ownerMembershipId: true,
   visibility: true,
+  deletedAt: true,
 } as const;
 
 /**

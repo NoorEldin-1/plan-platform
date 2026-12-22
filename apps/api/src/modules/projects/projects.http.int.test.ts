@@ -691,6 +691,69 @@ describe('GET /projects and GET /projects/:id', () => {
   });
 });
 
+describe('DELETE /projects/:id', () => {
+  it('hides the project from everyone, keeps an audit row and works on an archived one', async () => {
+    const p = await mk({ visibility: 'org' });
+    expect((await as('employee').delete(`projects/${p.id}`)).status).toBe(403);
+    expect((await ownerA().delete(`projects/${p.id}`)).status).toBe(204);
+    expect((await ownerA().get(`projects/${p.id}`)).status).toBe(404);
+    const all = await ownerA().get<{ items: { id: string }[] }>(`projects?status=all&q=${p.code}`);
+    expect(all.body.items.map((x) => x.id)).not.toContain(p.id);
+    expect((await ownerA().delete(`projects/${p.id}`)).status).toBe(404);
+    expect((await audit(A(), 'project.delete')).some((x) => x.resourceId === p.id)).toBe(true);
+
+    const q = await mk();
+    expect((await ownerA().post(`projects/${q.id}/transitions`, { to: 'archived' })).status).toBe(
+      200,
+    );
+    expect((await ownerA().delete(`projects/${q.id}`)).status).toBe(204);
+    expect((await ownerA().get(`projects/${q.id}`)).status).toBe(404);
+  });
+});
+
+describe('the owner and managers of a project', () => {
+  it('see and run their own project, budget included, and gain nothing outside it', async () => {
+    const t = await h.freshOrg();
+    const member = await t.addMember('employee');
+    const boss = h.api.as(t.owner.user, t.org.id);
+    const me = h.api.as(member.user, t.org.id);
+    const add = async (projectCode: string) =>
+      (
+        await boss.post<Project>('projects', {
+          title: projectCode,
+          code: projectCode,
+          ownerMembershipId: t.owner.membership.id,
+          startDate: '2026-12-14',
+          targetDate: '2026-12-31',
+        })
+      ).body;
+    const mine = await add('MINE');
+    const other = await add('OTHER');
+    expect((await me.get(`projects/${mine.id}/budget`)).status).toBe(403);
+
+    // The new owner must be a member of this organization.
+    await expectErr(
+      await boss.patch(`projects/${mine.id}`, { ownerMembershipId: uuid0, expectedVersion: 1 }),
+      422,
+      'REFERENCE_INVALID',
+    );
+    const moved = await boss.patch<Project>(`projects/${mine.id}`, {
+      ownerMembershipId: member.membership.id,
+      expectedVersion: 1,
+    });
+    expect(moved.status, moved.text).toBe(200);
+    expect(moved.body.owner.membershipId).toBe(member.membership.id);
+
+    expect((await me.get(`projects/${mine.id}/budget`)).status).toBe(200);
+    expect(
+      (await me.patch(`projects/${mine.id}`, { title: 'Mine', expectedVersion: 2 })).status,
+    ).toBe(200);
+    expect((await me.delete(`projects/${mine.id}`)).status).toBe(403);
+    expect((await me.get(`projects/${other.id}`)).status).toBe(404);
+    expect((await me.get(`projects/${other.id}/budget`)).status).toBe(404);
+  });
+});
+
 describe('PATCH /projects/:id', () => {
   it('updates fields, bumps the version and writes audit + event', async () => {
     const p = await mk({ budget: '10.00', currency: 'EGP' });
@@ -755,7 +818,6 @@ describe('PATCH /projects/:id', () => {
       ['no change', {}],
       ['code is immutable', { code: 'NEWC' }],
       ['status goes through transitions', { status: 'active' }],
-      ['owner is not editable here', { ownerMembershipId: uuid0 }],
       ['target before start', { targetDate: '2026-01-01' }],
       ['budget without currency left over', { currency: null }],
       ['bad money', { budget: 'abc' }],

@@ -407,6 +407,8 @@ export type CreateProjectInput = z.output<typeof createProject>;
 export const updateProject = z
   .object({
     title: text(200).optional(),
+    /** The new owner: an active member; joins the team as a manager. */
+    ownerMembershipId: uuid.optional(),
     titleAr: optionalText(200).nullable().optional(),
     workspaceId: uuid.nullable().optional(),
     departmentId: uuid.nullable().optional(),

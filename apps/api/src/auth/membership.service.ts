@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, withUser, type PrismaClient } from '@plan/database';
+import { withProjectLead } from '@plan/permissions';
 import { DB } from '../database/database.module.js';
 import { membershipSuspended, notAMember, organizationUnavailable } from './auth.errors.js';
 import type { ActiveOrganization, RoleSummary } from './auth.types.js';
@@ -40,6 +41,11 @@ export class MembershipService {
           where: { organizationId_userId: { organizationId, userId } },
           include: {
             organization: true,
+            ownedProjects: { where: { deletedAt: null }, select: { id: true } },
+            projectMemberships: {
+              where: { role: 'manager', project: { deletedAt: null } },
+              select: { projectId: true },
+            },
             grants: {
               where: { revokedAt: null },
               orderBy: { createdAt: 'asc' },
@@ -76,7 +82,10 @@ export class MembershipService {
       organizationSlug: row.organization.slug,
       membershipId: row.id,
       roles: uniqueRoles(row.grants.map((g) => ({ key: g.role.key, name: g.role.name }))),
-      principal: toPrincipal(record),
+      principal: withProjectLead(toPrincipal(record), [
+        ...row.ownedProjects.map((p) => p.id),
+        ...row.projectMemberships.map((m) => m.projectId),
+      ]),
     };
   }
 

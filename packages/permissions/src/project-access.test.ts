@@ -6,6 +6,8 @@ import {
   projectResource,
   type ProjectAccessRow,
 } from './project-access.js';
+import { can } from './evaluate.js';
+import { withProjectLead } from './project-lead.js';
 import type { Principal } from './types.js';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -19,6 +21,7 @@ const OTHER = '77777777-7777-4777-8777-777777777777';
 const project = (over: Partial<ProjectAccessRow> = {}): ProjectAccessRow => ({
   id: PID,
   organizationId: ORG,
+  deletedAt: null,
   workspaceId: WS,
   departmentId: D1,
   ownerMembershipId: OTHER,
@@ -39,6 +42,33 @@ const orgGrant = (role: keyof typeof DEFAULT_ROLES) => ({
   role: DEFAULT_ROLES[role],
   scopeType: 'org' as const,
   scopeId: ORG,
+});
+
+describe('withProjectLead', () => {
+  const base = {
+    userId: 'u1',
+    organizationId: ORG,
+    membershipId: ME,
+    status: 'active' as const,
+    membershipType: 'internal' as const,
+    grants: [],
+  };
+  it('opens the led project (budget too) and nothing else', () => {
+    const lead = withProjectLead(base, [PID]);
+    const other = project({ id: OTHER });
+    expect(canReadProject(lead, project(), true)).toBe(true);
+    expect(can(lead, 'project.manage_budget', projectResource(project()))).toBe(true);
+    expect(can(lead, 'project.archive', projectResource(project()))).toBe(false);
+    expect(can(lead, 'role.grant', projectResource(project()))).toBe(false);
+    expect(can(lead, 'project.read', projectResource(other))).toBe(false);
+  });
+  it('never applies to a client, and a deleted project stays hidden', () => {
+    const client = { ...base, membershipType: 'client' as const };
+    expect(withProjectLead(client, [PID]).grants).toEqual([]);
+    expect(
+      canReadProject(withProjectLead(base, [PID]), project({ deletedAt: new Date() }), true),
+    ).toBe(false);
+  });
 });
 
 describe('projectResource', () => {
