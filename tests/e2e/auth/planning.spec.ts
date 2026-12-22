@@ -628,7 +628,7 @@ test.describe('Permissions', () => {
 test.describe('Arabic, mobile and accessibility', () => {
   const headings: Record<string, string> = {
     sprints: 'السبرنتات',
-    backlog: 'المتأخرات',
+    backlog: 'العمل',
     risks: 'المخاطر',
     budget: 'الميزانية',
   };

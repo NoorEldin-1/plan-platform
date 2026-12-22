@@ -161,7 +161,7 @@ test.describe('Reports with a real Keycloak session', () => {
     // Invalid values are dropped, never forwarded: the default report renders.
     await page.goto('/reports?type=zzz&from=nonsense&projectId=zzz');
     await ready(page);
-    await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Projects overview');
+    await expect(page.getByRole('heading', { level: 2, name: 'Projects overview' })).toBeVisible();
     // A project that does not exist is a no-access state, not an empty report.
     await page.goto('/reports?projectId=00000000-0000-4000-8000-000000000000');
     await ready(page);

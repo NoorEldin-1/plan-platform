@@ -552,12 +552,20 @@ test('the dashboard lists the soonest scheduled job (scheduled through the API o
   await context.close();
 });
 
-// Every Studio page is reached by clicking: the sidebar opens the project library; from the publishing
-// dashboard the sub-navigation opens every section, the dashboard links into the publishing pages and the content list into the editor. The dashboard is the one direct URL.
+// Every Studio page is reached by clicking: the sidebar opens the project library; from the publishing dashboard (the
+// one direct URL) the sub-navigation opens every section, the dashboard links into the publishing pages and the
+// content list into the editor.
 for (const locale of ['en', 'ar'] as const) {
   test(`every Studio page is reached by clicking from the sidebar (${locale})`, async ({
     browser,
   }) => {
+    // the library opens on a project
+    psql(`
+      INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status,
+        visibility, created_by_membership_id)
+      SELECT organization_id, ${q(`S${locale}${MARK.slice(-3)}`.toUpperCase())}, 'Studio files', id, '2026-12-01',
+        '2027-06-30', 'active', 'org', id
+        FROM memberships WHERE id = ${q(membershipOf(OWNER))}`);
     const { context, page } = await session(browser, OWNER, { locale });
     await page.goto('/dashboard');
     await ready(page);

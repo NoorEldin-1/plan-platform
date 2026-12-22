@@ -34,6 +34,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   workspaceId: 'workspaces',
   // work
   projectId: 'projects',
+  projectIds: 'projects',
   taskId: 'tasks',
   predecessorId: 'tasks',
   afterTaskId: 'tasks',

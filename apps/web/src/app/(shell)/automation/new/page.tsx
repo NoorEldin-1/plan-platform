@@ -14,15 +14,16 @@ export async function generateMetadata(): Promise<Metadata> {
 /** New workflow (task 4.2): needs `automation.manage` (the API enforces it as well). */
 export default async function NewWorkflowPage() {
   const [t, session] = await Promise.all([getTranslations('automation.new'), getSession()]);
+  const describe = hasPermission(session.permissions, 'ai.use');
   return (
     <>
       <PageHead title={t('title')} sub={t('sub')} />
       {hasPermission(session.permissions, 'automation.manage') ? (
         <div className="au-create">
-          {hasPermission(session.permissions, 'ai.use') ? <DescribeWorkflow /> : null}
+          {describe ? <DescribeWorkflow /> : null}
           <section>
             <h2>{t('manual')}</h2>
-            <NewWorkflowForm />
+            <NewWorkflowForm autoFocus={!describe} />
           </section>
         </div>
       ) : (

@@ -73,6 +73,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'ai.use',
       'workload.read',
       'studio.read',
+      'file.read',
       'org.read',
     ],
   },
@@ -100,6 +101,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'member.invite',
       'approval.read',
       'studio.read',
+      'file.read',
       'org.read',
     ],
   },
@@ -119,6 +121,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'timesheet.submit',
       'content.create',
       'studio.read',
+      'file.read',
     ],
   },
   {
@@ -153,6 +156,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'approval.read',
       'approval.decide',
       'studio.read',
+      'file.read',
     ],
   },
   {
@@ -169,6 +173,7 @@ export const MOCK_ROLES: { id: RoleId; label: Pair; permissions: string[] }[] = 
       'timesheet.submit',
       'approval.read',
       'studio.read',
+      'file.read',
     ],
   },
   {

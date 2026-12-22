@@ -201,6 +201,10 @@ test.describe.serial('procedure lifecycle', () => {
            WHERE project_id = ${q(projectId)} AND code = 'S7'`);
     psql(`UPDATE project_stages SET status = 'open'
            WHERE project_id = ${q(projectId)} AND code IN ('S8','S9','S10')`);
+    // The suggested build tasks step aside for the four below.
+    psql(
+      `UPDATE tasks SET deleted_at = now() WHERE project_id = ${q(projectId)} AND stage_code = 'S7'`,
+    );
     const owner = membershipOf(OWNER);
     const tasks: [string, string][] = [
       ['web', 'completed'],

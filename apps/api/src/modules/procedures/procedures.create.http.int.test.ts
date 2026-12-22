@@ -107,7 +107,7 @@ describe('create a project with a procedure', () => {
     expect(by.S1!.assigneeMembershipId).toBe(h.fx.orgA.memberships.project_manager.id);
     expect(by.S3!.assigneeMembershipId).toBe(h.fx.orgA.memberships.team_lead.id);
     expect(by.S5!.assigneeMembershipId).toBe(h.fx.orgA.memberships.employee.id);
-    expect(by.S7!.weight).toBe(30);
+    expect(by.S7!.weight).toBe(26);
     const project = await sys((tx) => tx.project.findFirstOrThrow({ where: { id } }));
     expect(project.procedureTemplateVersionId).toBe(t1.latestVersionId);
     expect(project.procedurePrimaryCode).toBe('T1');

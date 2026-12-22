@@ -67,7 +67,7 @@ test('create a T2 project with the wizard and merge S4 into S3', async ({ browse
   ).toBe('merged:0');
   expect(
     psql(`SELECT weight FROM project_stages WHERE project_id = ${q(projectId)} AND code = 'S7'`),
-  ).toBe('40');
+  ).toBe('36'); // 31 for the build + 5 from the merged S4
   expect(
     psql(
       `SELECT reason FROM tailoring_logs WHERE project_id = ${q(projectId)} AND action = 'merge'`,

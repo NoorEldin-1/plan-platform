@@ -152,6 +152,7 @@ export function DescribeWorkflow() {
             value={text}
             rows={4}
             maxLength={2000}
+            autoFocus
             onChange={(e) => setText(e.target.value)}
             data-testid="describe-text"
           />
