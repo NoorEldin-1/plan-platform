@@ -9,7 +9,7 @@ const smtp = {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   SMTP_SECURE: 'false',
-  EMAIL_FROM: 'PLAN <no-reply@plan.local>',
+  EMAIL_FROM: 'Plane <no-reply@plan.local>',
 };
 
 describe('loadSmtpConfig', () => {
@@ -18,7 +18,7 @@ describe('loadSmtpConfig', () => {
       host: 'localhost',
       port: 1025,
       secure: false,
-      from: 'PLAN <no-reply@plan.local>',
+      from: 'Plane <no-reply@plan.local>',
     });
   });
 

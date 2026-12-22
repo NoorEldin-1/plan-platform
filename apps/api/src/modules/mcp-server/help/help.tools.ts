@@ -12,7 +12,7 @@ import { HELP_TOPICS, helpTopic, renderTopic, searchHelp } from './guide-help.js
 import { matchPage, pathOf } from './screens.js';
 
 /**
- * Help tools of the MCP server: they explain PLAN itself (the user guide, a pasted screen link, the caller's own
+ * Help tools of the MCP server: they explain Plane itself (the user guide, a pasted screen link, the caller's own
  * permissions). They mirror no controller route, so they live here and NOT in the shared `TOOL_REGISTRY` (whose
  * coverage test pairs every tool with exactly one route); the MCP controller lists and runs them next to the
  * registry tools. Read only, no permission needed beyond being a member.
@@ -45,7 +45,7 @@ const help = <I extends z.ZodTypeAny>(
     ...def,
   }) as unknown as ToolDef;
 
-/** Source label of every help result: the PLAN user guide (never organization data, see the `search` tool). */
+/** Source label of every help result: the Plane user guide (never organization data, see the `search` tool). */
 export const GUIDE_SOURCE = 'plan-guide';
 
 const arabic = (s: string): boolean => /\p{Script=Arabic}/u.test(s);
@@ -78,7 +78,7 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
     help({
       name: 'search_help',
       description:
-        'Search the PLAN user guide (English and Arabic) for how something works: pages, roles, task statuses, procedures, approvals, time, Studio. Returns ranked topic ids with a snippet, each labelled source "plan-guide" with its guide section and /guide link; read one with get_help_topic. Only these help results are the guide: quote the guide from them, never from search (organization data).',
+        'Search the Plane user guide (English and Arabic) for how something works: pages, roles, task statuses, procedures, approvals, time, Studio. Returns ranked topic ids with a snippet, each labelled source "plan-guide" with its guide section and /guide link; read one with get_help_topic. Only these help results are the guide: quote the guide from them, never from search (organization data).',
       input: z.object({
         query: z.string().min(1).max(200).describe('Words to look for, in English or Arabic.'),
         lang,
@@ -107,7 +107,7 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
     help({
       name: 'get_help_topic',
       description:
-        'The full text (markdown) of one user-guide topic from search_help: a section id like "tasks", a page like "page/projects", a role like "role/employee", or a block id like "tasks/2". Labelled source "plan-guide" (the PLAN user guide) with its section and /guide link; includes the PLAN link.',
+        'The full text (markdown) of one user-guide topic from search_help: a section id like "tasks", a page like "page/projects", a role like "role/employee", or a block id like "tasks/2". Labelled source "plan-guide" (the Plane user guide) with its section and /guide link; includes the Plane link.',
       input: z.object({
         id: z.string().min(1).max(80).describe('Topic id returned by search_help.'),
         lang,
@@ -137,9 +137,9 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
     help({
       name: 'explain_page',
       description:
-        'Explain a PLAN screen from a pasted link or path (e.g. https://<host>/projects/<id>/board or /tasks/<id>): what the screen is, what you can do there, and the tools that do the same.',
+        'Explain a Plane screen from a pasted link or path (e.g. https://<host>/projects/<id>/board or /tasks/<id>): what the screen is, what you can do there, and the tools that do the same.',
       input: z.object({
-        url: z.string().min(1).max(2000).describe('A PLAN URL or path.'),
+        url: z.string().min(1).max(2000).describe('A Plane URL or path.'),
         lang,
       }),
       run: async (actor, args: { url: string; lang?: 'en' | 'ar' }) => {
@@ -149,7 +149,7 @@ export function helpTools(deps: HelpDeps): ToolDef[] {
           return {
             path: pathOf(args.url),
             found: false,
-            hint: 'Not a known PLAN screen. Try search_help with what the user is looking at.',
+            hint: 'Not a known Plane screen. Try search_help with what the user is looking at.',
           };
         const usable = await deps.usable(actor);
         return {

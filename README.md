@@ -1,13 +1,13 @@
-# PLAN
+# Plane
 
-PLAN is a standalone, multi-tenant, self-hostable work management platform with English and Arabic (RTL) interfaces. Tagline: "Plan. Manage. Execute. Grow."
+Plane is a standalone, multi-tenant, self-hostable work management platform with English and Arabic (RTL) interfaces. Tagline: "Plan. Manage. Execute. Grow."
 
 Modules:
 
-- **PLAN Work** - organizations, departments, teams, projects, tasks, views, time, timesheets, capacity, client portal.
-- **PLAN Flow** - reusable approval workflows, notifications, audit, event-driven automation.
-- **PLAN Studio** - brands, campaigns, content, media, approvals, social accounts, scheduling, publishing, analytics.
-- **PLAN Intelligence** - executive dashboards, goals/OKRs, reporting, knowledge search, permission-aware AI.
+- **Plane Work** - organizations, departments, teams, projects, tasks, views, time, timesheets, capacity, client portal.
+- **Plane Flow** - reusable approval workflows, notifications, audit, event-driven automation.
+- **Plane Studio** - brands, campaigns, content, media, approvals, social accounts, scheduling, publishing, analytics.
+- **Plane Intelligence** - executive dashboards, goals/OKRs, reporting, knowledge search, permission-aware AI.
 
 Reference documents: `design/reference/plan-reference.html` (UI reference) and `docs/adr/` (architecture decisions).
 

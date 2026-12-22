@@ -19,7 +19,7 @@ describe('renderInvitationEmail (EN)', () => {
   const mail = renderInvitationEmail(input);
 
   it('names the inviter and organization in the subject', () => {
-    expect(mail.subject).toBe('Roger Hummer invited you to join Nile Digital Agency on PLAN');
+    expect(mail.subject).toBe('Roger Hummer invited you to join Nile Digital Agency on Plane');
   });
 
   it('contains the link, role and expiry in both HTML and text', () => {
@@ -35,7 +35,7 @@ describe('renderInvitationEmail (EN)', () => {
 
   it('falls back gracefully without an inviter', () => {
     const m = renderInvitationEmail({ ...input, inviterName: null });
-    expect(m.subject).toBe('You are invited to join Nile Digital Agency on PLAN');
+    expect(m.subject).toBe('You are invited to join Nile Digital Agency on Plane');
     expect(m.text).toContain('An administrator invited you');
   });
 });
@@ -50,7 +50,7 @@ describe('renderInvitationEmail (AR)', () => {
   });
 
   it('is Arabic and right-to-left', () => {
-    expect(mail.subject).toBe('دعاك روجر هامر للانضمام إلى وكالة النيل الرقمية على PLAN');
+    expect(mail.subject).toBe('دعاك روجر هامر للانضمام إلى وكالة النيل الرقمية على Plane');
     expect(mail.html).toContain('lang="ar"');
     expect(mail.html).toContain('dir="rtl"');
     expect(mail.dir).toBe('rtl');

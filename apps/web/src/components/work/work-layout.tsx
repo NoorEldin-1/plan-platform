@@ -295,6 +295,7 @@ export function WorkLayout({
                 roleName(current.ownerRole)
               }
               projectId={projectId}
+              tracks={current.code === 'S7' ? p.progress.tracks : []}
               canWork={p.can.work}
               busy={busy}
               onOpen={() => setDrawer(true)}
@@ -375,6 +376,7 @@ function StageBar({
   title,
   owner,
   projectId,
+  tracks,
   canWork,
   busy,
   onOpen,
@@ -385,6 +387,8 @@ function StageBar({
   title: string;
   owner: string;
   projectId: string;
+  /** Finished and total build tasks per track; the build stage only. */
+  tracks: ProjectProcedure['progress']['tracks'];
   canWork: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -410,6 +414,18 @@ function StageBar({
           {owner}
           {s.blockedBy ? ` · ${tp('blockedBy', { code: s.blockedBy })}` : ''}
         </p>
+        {tracks.length ? (
+          <ul className="wk-tracks" aria-label={tp('tracks')} data-testid="build-tracks">
+            {tracks.map((x) => (
+              <li key={x.track} data-track={x.track}>
+                {x.track}{' '}
+                <b>
+                  {x.closed}/{x.total}
+                </b>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       <div className="row wrap gap-sm">
         <Button size="sm" onClick={onOpen} data-testid="stage-details">

@@ -5,7 +5,7 @@ import { ready, seedPrefs } from './helpers';
 async function openSignOut(page: import('@playwright/test').Page) {
   await page.locator('#me-menu').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  return page.getByRole('dialog', { name: 'Sign out of PLAN?' });
+  return page.getByRole('dialog', { name: 'Sign out of Plane?' });
 }
 
 test.describe('Confirm dialog flow', () => {
@@ -39,7 +39,7 @@ test.describe('Confirm dialog flow', () => {
     const dialog = await openSignOut(page);
     await dialog.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Plane');
   });
 
   test('focus is trapped inside the dialog', async ({ page }) => {
@@ -62,7 +62,7 @@ test.describe('Confirm dialog flow', () => {
     await ready(page);
     await page.locator('#me-menu').click();
     await page.getByRole('menuitem', { name: 'تسجيل الخروج' }).click();
-    const dialog = page.getByRole('dialog', { name: 'تسجيل الخروج من PLAN؟' });
+    const dialog = page.getByRole('dialog', { name: 'تسجيل الخروج من Plane؟' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'إلغاء' })).toBeVisible();
     expect(await dialog.evaluate((d) => getComputedStyle(d).direction)).toBe('rtl');

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../components/organization/page-state';
 import '../../../../components/projects/projects.css';
 import { TaskDetailView } from '../../../../components/tasks/task-detail';
 import { TaskDiscussion } from '../../../../components/tasks/task-discussion';
 import '../../../../components/tasks/tasks.css';
+import { getProceduresApi } from '../../../../lib/api/procedures.server';
 import { getProjectsApi } from '../../../../lib/api/projects.server';
 import { WorkflowPanel } from '../../../../components/tasks/workflow/workflow-panel';
 import { getTaskWorkflowApi } from '../../../../lib/api/task-workflow.server';
@@ -21,7 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
-  const [t, session, { id }] = await Promise.all([getTranslations('tasks'), getSession(), params]);
+  const [t, session, { id }, locale] = await Promise.all([
+    getTranslations('tasks'),
+    getSession(),
+    params,
+    getLocale(),
+  ]);
   if (!hasPermission(session.permissions, 'task.read')) return <NoAccess />;
 
   const result = await load(async () => {
@@ -32,9 +38,27 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       (await getTaskWorkflowApi()).getWorkflow(id),
     ]);
     const project = await (await getProjectsApi()).getProject(task.projectId);
+    // The stages of the project's procedure, for the stage choice in the edit form.
+    const stages =
+      project.procedure && !session.mock && hasPermission(session.permissions, 'procedure.read')
+        ? await (
+            await getProceduresApi()
+          )
+            .getProjectProcedure(project.id)
+            .then((p) =>
+              p.stages
+                .filter((s) => s.kind === 'stage')
+                .map((s) => ({
+                  value: s.code,
+                  label: `${s.code} ${locale === 'ar' && s.nameAr ? s.nameAr : s.name}`,
+                })),
+            )
+            .catch(() => [])
+        : [];
     return {
       task,
       workflow,
+      stages,
       members: project.members.map((m) => ({
         membershipId: m.membershipId,
         displayName: m.displayName,
@@ -57,7 +81,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     );
   }
   if (result.kind !== 'ok') return <LoadFailed />;
-  const { task, members, workflow } = result.data;
+  const { task, members, stages, workflow } = result.data;
   // The key resets local drafts whenever the server data changed (new version, checklist or subtask edits).
   const key = [
     task.version,
@@ -72,6 +96,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         key={key}
         task={task}
         members={members}
+        stages={stages}
         workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
       />
       <TaskDiscussion taskId={task.id} readOnly={task.readOnly} />

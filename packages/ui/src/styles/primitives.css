@@ -1168,7 +1168,7 @@
     animation: vt-in 0.3s var(--ease-out) both;
   }
 
-  /* staggered entrance (set by PLAN.stagger) */
+  /* staggered entrance (set by Plane.stagger) */
   .enter {
     animation: rise 0.42s var(--ease-out) both;
     animation-delay: calc(min(var(--i, 0), 12) * 28ms);

@@ -255,15 +255,16 @@ test.describe('Project views with a real Keycloak session', () => {
   }) => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'board');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Board');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Work');
     await expect(page.getByTestId('board-column')).toHaveCount(10);
     await expect(column(page, 'todo').getByTestId('board-card')).toHaveCount(2);
     await expect(column(page, 'in_progress')).toContainText('Fix login');
     await expect(column(page, 'completed')).toContainText('Done thing');
     await expect(column(page, 'todo').getByTestId('column-count')).toHaveText('2');
     await expect(
-      page.getByTestId('project-subnav').getByRole('link', { name: 'Board' }),
+      page.getByTestId('project-subnav').getByRole('link', { name: 'Work' }),
     ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('view-board')).toHaveAttribute('aria-current', 'page');
     // the overdue date is flagged for assistive tech as well
     await expect(card(page, 3)).toContainText('overdue');
     await page.getByTestId('hide-empty').click();
@@ -461,11 +462,11 @@ test.describe('Project views with a real Keycloak session', () => {
     await expectChosen(page.getByTestId('filter-priority'), 'high');
     await expectRows(page, [code(2)]);
 
-    const nav = page.getByTestId('project-subnav');
+    const nav = page.getByTestId('work-views');
     await nav.getByRole('link', { name: 'Board' }).click();
     await expect(page).toHaveURL(/\/board\?.*status=todo/);
     await expect(page.getByTestId('board-card')).toHaveCount(1);
-    await page.getByTestId('project-subnav').getByRole('link', { name: 'Calendar' }).click();
+    await page.getByTestId('view-calendar').click();
     await expect(page).toHaveURL(/\/calendar\?.*priority=high/);
     await expectChosen(page.getByTestId('filter-priority'), 'high');
 
@@ -685,7 +686,7 @@ test.describe('Project views with a real Keycloak session', () => {
     const { context, page } = await session(browser, OWNER, 'ar');
     await open(page, 'board');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('اللوحة');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('العمل');
     // in RTL the next column lies to the left, so Shift+ArrowLeft moves the card forward
     await card(page, 2).focus();
     await page.keyboard.press('Shift+ArrowLeft');
@@ -695,9 +696,8 @@ test.describe('Project views with a real Keycloak session', () => {
     await noOverflow(page);
 
     await open(page, 'list');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('القائمة');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('العمل');
     await open(page, 'calendar', 'month=2026-12');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('التقويم');
     await expect(page.getByTestId('cal-month')).toContainText('ديسمبر');
 
     await page.setViewportSize({ width: 390, height: 800 });

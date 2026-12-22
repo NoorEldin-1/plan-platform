@@ -2,7 +2,7 @@ import type { L } from '@plan/types/guide';
 import { PAGE_ENTRIES } from './guide-help.js';
 
 /**
- * PLAN screens below the sidebar pages (which the guide's "Every page, explained" already describes): the record
+ * Plane screens below the sidebar pages (which the guide's "Every page, explained" already describes): the record
  * pages and project tabs a user pastes a link to. Paths are the web routes under `apps/web/src/app/(shell)`;
  * `:id` stands for a uuid (or any single segment). `tools` are the MCP tools that do what the screen does.
  */
@@ -28,8 +28,8 @@ export const SCREENS: readonly Screen[] = [
     '/projects/:id',
     { en: 'Project', ar: 'المشروع' },
     {
-      en: 'One project: overview, board, list, timeline, procedure, files, members, budget and risks in tabs.',
-      ar: 'مشروع واحد: نظرة عامة، اللوحة، القائمة، الجدول الزمني، الإجراء، الملفات، الأعضاء، الميزانية والمخاطر في تابات.',
+      en: 'One project in tabs: overview, work (stages and tasks), timeline, sprints, risks, budget, files and settings.',
+      ar: 'مشروع واحد في تابات: نظرة عامة، العمل (المراحل والتاسكات)، الجدول الزمني، السبرنتات، المخاطر، الميزانية، الملفات والإعدادات.',
     },
     [
       'get_project',
@@ -45,11 +45,12 @@ export const SCREENS: readonly Screen[] = [
     '/projects/:id/overview',
     { en: 'Project overview', ar: 'نظرة عامة على المشروع' },
     {
-      en: 'Status, owner, dates, phases, milestones and deliverables of the project.',
-      ar: 'حالة المشروع وصاحبه وتواريخه ومراحله ومعالمه ومخرجاته.',
+      en: 'A summary of every tab, the status, owner, dates, milestones and deliverables, the project analysis and the full report.',
+      ar: 'ملخص لكل التابات، وحالة المشروع وصاحبه وتواريخه ومعالمه ومخرجاته، وتحليل المشروع والتقرير الكامل.',
     },
     [
       'get_project',
+      'analyze_project',
       'update_project',
       'transition_project',
       'create_phase',
@@ -114,10 +115,10 @@ export const SCREENS: readonly Screen[] = [
   ),
   s(
     '/projects/:id/procedure',
-    { en: 'Project procedure', ar: 'إجراء المشروع' },
+    { en: 'Project work', ar: 'عمل المشروع' },
     {
-      en: 'The procedure stages (S1..S12) and gates (G1..G3) of the project: start a stage, tick its criteria, link outputs, complete or reopen it.',
-      ar: 'مراحل الإجراء (S1..S12) والبوابات (G1..G3) للمشروع: ابدأ المرحلة، علّم معاييرها، اربط مخرجاتها، اقفلها أو افتحها تاني.',
+      en: 'The procedure stages (S1..S12, C1, M1 and the project’s own X1, X2...) and gates (G1..G3) beside their tasks: start a stage, tick its criteria, link outputs, complete or reopen it, or add stages the project needs.',
+      ar: 'مراحل الإجراء (S1..S12 وC1 وM1 ومراحل المشروع الخاصة X1 وX2...) والبوابات (G1..G3) جنب تاسكاتها: ابدأ المرحلة، علّم معاييرها، اربط مخرجاتها، اقفلها أو افتحها تاني، أو ضيف مراحل المشروع محتاجها.',
     },
     [
       'get_project_procedure',
@@ -127,6 +128,9 @@ export const SCREENS: readonly Screen[] = [
       'link_stage_output',
       'complete_procedure_stage',
       'reopen_procedure_stage',
+      'prepare_project_plan',
+      'suggest_procedure_stages',
+      'add_procedure_stages',
     ],
     'procedures',
   ),
@@ -367,6 +371,16 @@ export const PAGE_TOOLS: Readonly<Record<string, string[]>> = {
   time: ['list_my_timesheets', 'get_my_timesheet_period', 'submit_timesheet', 'log_time'],
   knowledge: ['search'],
   files: ['list_files', 'get_file'],
+  studio: ['list_files', 'get_file', 'get_file_download_link'],
+  workload: ['get_workload', 'update_task'],
+  reports: ['list_report_types', 'run_report', 'export_report'],
+  goals: ['list_objectives', 'create_objective', 'update_objective', 'check_in_key_result'],
+  automation: [
+    'describe_automation_workflow',
+    'list_automation_workflows',
+    'publish_automation_workflow',
+    'enable_automation_workflow',
+  ],
   procedures: ['list_procedure_templates', 'get_procedure_template', 'copy_procedure_template'],
 };
 
@@ -380,7 +394,7 @@ export interface PageMatch {
   params: Record<string, string>;
 }
 
-/** The path part of a pasted PLAN URL or path (`https://plan.example.com/projects/x?tab=1` -> `/projects/x`). */
+/** The path part of a pasted Plane URL or path (`https://plan.example.com/projects/x?tab=1` -> `/projects/x`). */
 export function pathOf(urlOrPath: string): string {
   let p = urlOrPath.trim();
   try {
@@ -407,7 +421,7 @@ function matchPattern(pattern: string, path: string): Record<string, string> | u
 }
 
 /**
- * Which PLAN screen a URL or path is: an exact screen (static segments beat dynamic ones), else the guide page entry
+ * Which Plane screen a URL or path is: an exact screen (static segments beat dynamic ones), else the guide page entry
  * whose path is the longest prefix of it, else the page entry of the same area (`/studio/queue` -> Studio).
  */
 export function matchPage(urlOrPath: string): PageMatch | undefined {

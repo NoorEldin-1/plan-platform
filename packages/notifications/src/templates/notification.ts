@@ -14,16 +14,16 @@ const COPY: Record<
   { open: string; why: (org: string) => string; footer: string; prefs: string }
 > = {
   en: {
-    open: 'Open in PLAN',
-    why: (org) => `You received this because you are a member of ${org} on PLAN.`,
+    open: 'Open in Plane',
+    why: (org) => `You received this because you are a member of ${org} on Plane.`,
     prefs: 'You can change what you receive in Notifications > Preferences.',
-    footer: 'PLAN - work management',
+    footer: 'Plane - work management',
   },
   ar: {
-    open: 'فتح في PLAN',
-    why: (org) => `وصلتك هذه الرسالة لأنك عضو في ${org} على PLAN.`,
+    open: 'فتح في Plane',
+    why: (org) => `وصلتك هذه الرسالة لأنك عضو في ${org} على Plane.`,
     prefs: 'يمكنك تغيير ما يصلك من الإشعارات > التفضيلات.',
-    footer: 'PLAN - إدارة العمل',
+    footer: 'Plane - إدارة العمل',
   },
 };
 
@@ -31,7 +31,7 @@ const COPY: Record<
 export function renderNotificationEmail(input: NotificationEmailInput): RenderedEmail {
   const locale: EmailLocale = input.locale === 'ar' ? 'ar' : 'en';
   const c = COPY[locale];
-  const org = singleLine(input.organizationName) || 'PLAN';
+  const org = singleLine(input.organizationName) || 'Plane';
   const title = singleLine(input.title);
   const body = input.body?.trim();
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
@@ -55,7 +55,7 @@ export function renderNotificationEmail(input: NotificationEmailInput): Rendered
 <body style="margin:0;padding:24px;background:#f5f3ef;font-family:-apple-system,'Segoe UI',Roboto,Tahoma,Arial,sans-serif;color:#1a1a1a;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e7e3dc;">
 <tr><td style="padding:32px;text-align:start;" dir="${dir}">
-<p style="margin:0 0 20px;font-weight:700;letter-spacing:.04em;font-size:15px;">PLAN</p>
+<p style="margin:0 0 20px;font-weight:700;letter-spacing:.04em;font-size:15px;">Plane</p>
 <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;">${e(title)}</h1>
 ${body ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;white-space:pre-line;">${e(body)}</p>` : ''}
 ${input.url ? `<p style="margin:0 0 24px;"><a href="${e(input.url)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;">${e(c.open)}</a></p>` : ''}

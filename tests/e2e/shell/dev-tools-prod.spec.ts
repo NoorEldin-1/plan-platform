@@ -29,7 +29,7 @@ test.describe('production build without dev tools', () => {
   test('login renders without the state-preview switcher', async ({ page }) => {
     await page.goto('/login');
     await ready(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to PLAN');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Plane');
     await expect(page.getByLabel('Preview state')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Invalid session' })).toHaveCount(0);
   });

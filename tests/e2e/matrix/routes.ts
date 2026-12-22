@@ -193,10 +193,13 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
   route('/projects/[id]/files', shell(need('file.read')), inProject('/projects/[id]/files')),
   route('/projects/[id]/report', shell(need('project.read')), inProject('/projects/[id]/report')),
-  // The matrix project follows no delivery procedure: readers of procedures get the project-not-found state.
+  // The procedure lives on the Work page: the old address redirects there, whatever the project follows.
   route(
     '/projects/[id]/procedure',
-    shell(need('procedure.read'), 'not-found'),
+    (c, f) => {
+      const o = shell(need('task.read'))(c);
+      return c.client ? o : { ...o, at: `/projects/${f.projectId}/board` };
+    },
     inProject('/projects/[id]/procedure'),
   ),
   route(
@@ -263,10 +266,7 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
 
   // ---- studio ----
-  route('/studio', (c) => {
-    const o = shell(need('studio.read'))(c);
-    return c.client ? o : { ...o, at: '/studio/dashboard' };
-  }),
+  route('/studio', shell(need('file.read'))), // the project media library
   route('/studio/dashboard', shell(need('studio.read'))),
   route('/studio/accounts', shell(need('studio.read'))),
   route('/studio/accounts/callback', shell()),

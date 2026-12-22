@@ -1,5 +1,5 @@
 /**
- * Links from tool results to the PLAN page of the record (`url`), so Claude can say "open it here". Central and keyed
+ * Links from tool results to the Plane page of the record (`url`), so Claude can say "open it here". Central and keyed
  * by tool name (the shared registry stays untouched): a rule names the record kind a tool returns and how to build
  * its web path (routes under `apps/web/src/app/(shell)`). Applied to the result object itself, to a list result, and
  * to the items of a page (`{ items: [...] }`). Records without an id the rule needs are left alone.

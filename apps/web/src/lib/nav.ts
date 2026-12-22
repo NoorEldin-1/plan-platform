@@ -24,7 +24,7 @@ export interface NavItem {
   comingSoon?: boolean;
 }
 
-/** Sidebar model (reference `PLAN.navItem`), with `roles` replaced by required permissions. */
+/** Sidebar model (reference `Plane.navItem`), with `roles` replaced by required permissions. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', icon: 'home', labelKey: 'home', href: '/dashboard', group: 'main', order: 10 },
   {

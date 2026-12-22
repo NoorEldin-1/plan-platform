@@ -65,7 +65,7 @@ const GUIDE_URI = 'plan://guide/';
 
 /**
  * MCP endpoint of one organization (Streamable HTTP, stateless: every POST carries its own credentials).
- * Credentials: an OAuth access token from the PLAN identity provider (audience `plan-api`), or a personal access
+ * Credentials: an OAuth access token from the Plane identity provider (audience `plan-api`), or a personal access
  * token (`plan_pat_...`) of this organization. Authentication is done here instead of by the global `AuthGuard`
  * because MCP clients need the RFC 9728 `WWW-Authenticate` challenge, and the organization comes from the path.
  * The membership is re-read on every call (suspension and removal apply at once). Feature flag `mcp.server`.
@@ -271,7 +271,7 @@ export class McpController {
         uri: `${GUIDE_URI}${s.id}`,
         name: `guide-${s.id}`,
         title: s.title.en,
-        description: `PLAN user guide (source "plan-guide", /guide#${s.id}). ${s.intro.en} (Arabic: add ?lang=ar)`,
+        description: `Plane user guide (source "plan-guide", /guide#${s.id}). ${s.intro.en} (Arabic: add ?lang=ar)`,
         mimeType: 'text/markdown',
       })),
     }));

@@ -194,7 +194,7 @@ test.beforeAll(async () => {
   const token = await keycloakAdminToken();
   // The demo drives the API directly as the owner: the E2E stack enables the web client's password grant once.
 
-  // The invitee exists in Keycloak (verified e-mail, known password) but nowhere in PLAN until they accept.
+  // The invitee exists in Keycloak (verified e-mail, known password) but nowhere in Plane until they accept.
   const created = await kcAdmin('/users', {
     token,
     method: 'POST',

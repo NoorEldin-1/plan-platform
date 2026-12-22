@@ -164,7 +164,7 @@ export function createNotificationHandler(deps: NotificationHandlerDeps): EventH
     const body = req.body ? pickText(req.body, recipient.locale) : undefined;
     const rendered = renderNotificationEmail({
       locale: recipient.locale,
-      organizationName: req.organizationName ?? 'PLAN',
+      organizationName: req.organizationName ?? 'Plane',
       title,
       ...(body ? { body } : {}),
       ...(req.link ? { url: `${appUrl}${req.link}` } : {}),

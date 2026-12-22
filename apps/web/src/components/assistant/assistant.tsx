@@ -194,7 +194,7 @@ function ActionCard({
   );
 }
 
-/** "Ask PLAN": the top-bar button, `Alt+J`, and the side sheet with the conversation (full screen on phones). */
+/** "Ask Plane": the top-bar button, `Alt+J`, and the side sheet with the conversation (full screen on phones). */
 export function Assistant() {
   const session = useSession();
   if (!assistantEnabled(session.featureFlags, session.permissions) || session.mock) return null;

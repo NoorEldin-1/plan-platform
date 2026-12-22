@@ -13,7 +13,7 @@ import { ready } from '../shell/helpers';
 import { pickDate } from '../ui-controls';
 
 /**
- * Delivery procedures (v1.2, task 5) against the real stack: a T1 project goes through S1 and S2 in the Procedure tab
+ * Delivery procedures (v1.2, task 5) against the real stack: a T1 project goes through S1 and S2 on the Work page
  * (criteria ticked, outputs linked), G1 is approved on its approval request, the next stages open, build tasks drive
  * S7 progress per track, and S10 stays locked until S8 is done. The stage engine's every rule is covered by the API
  * integration tests; this journey checks that the UI drives it end to end.
@@ -32,15 +32,24 @@ test.describe.serial('procedure lifecycle', () => {
 
   async function openTab(page: Page): Promise<void> {
     await page.goto(`/projects/${projectId}/procedure`);
+    await expect(page).toHaveURL(/\/board/); // the old address opens the Work page
     await ready(page);
-    await expect(page.getByTestId('procedure-view')).toBeVisible();
+    await expect(page.getByTestId('work')).toBeVisible();
+  }
+
+  /** Picks a stage at the side (its tasks show beside it) and opens its requirements. */
+  async function openStage(page: Page, stage: string): Promise<void> {
+    await page.getByTestId(`stage-${stage}`).click();
+    await expect(page).toHaveURL(new RegExp(`stage=${stage}(&|$)`));
+    await expect(page.getByTestId('stage-bar')).toContainText(stage);
+    await page.getByTestId('stage-details').click();
+    await expect(page.getByTestId('stage-drawer')).toHaveAttribute('data-code', stage);
   }
 
   /** Ticks every criterion and links every output of the open drawer, then marks the stage done. */
   async function finishInDrawer(page: Page, stage: string): Promise<void> {
-    await page.getByTestId(`stage-${stage}`).click();
+    await openStage(page, stage);
     const drawer = page.getByTestId('stage-drawer');
-    await expect(drawer).toHaveAttribute('data-code', stage);
     const keys = psql(
       `SELECT c.key FROM stage_criteria c JOIN project_stages s ON s.id = c.stage_id
         WHERE s.project_id = ${q(projectId)} AND s.code = ${q(stage)} ORDER BY c.position`,
@@ -97,18 +106,18 @@ test.describe.serial('procedure lifecycle', () => {
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/overview$/);
     projectId = psql(`SELECT id FROM projects WHERE code = ${q(code)}`);
     // The overview shows the calculated progress and the status line.
-    await expect(page.getByTestId('procedure-card')).toBeVisible();
+    await expect(page.getByTestId('brief-work')).toBeVisible();
     await expect(page.getByTestId('status-line')).toContainText('Support agent is 0% complete.');
     await context.close();
   });
 
-  test('S1 and S2 in the Procedure tab; G1 goes to approval', async ({ browser }) => {
+  test('S1 and S2 on the Work page; G1 goes to approval', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'en', DESKTOP);
     const page = await context.newPage();
     await openTab(page);
     await expect(page.getByTestId('stage-S3')).toHaveAttribute('data-status', 'locked');
     // A link that cannot be saved says why instead of a silently disabled button.
-    await page.getByTestId('stage-S1').click();
+    await openStage(page, 'S1');
     const drawer = page.getByTestId('stage-drawer');
     await drawer.locator('[data-testid^="link-"]').first().click();
     await drawer.getByTestId('link-target').fill('http://docs.example.com/plain');
@@ -128,7 +137,7 @@ test.describe.serial('procedure lifecycle', () => {
   test('G1 approved on its request: S3 to S5 open', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'en', DESKTOP);
     const page = await context.newPage();
-    // The inbox names the gate by project and gate, in the UI language, with a link to the Procedure tab.
+    // The inbox names the gate by project and gate, in the UI language, with a link to the procedure.
     const requestId = psql(
       `SELECT approval_request_id FROM project_stages WHERE project_id = ${q(projectId)} AND code = 'G1'`,
     );
@@ -172,9 +181,7 @@ test.describe.serial('procedure lifecycle', () => {
     const context = await signInContext(browser, QA, 'ar', DESKTOP);
     const page = await context.newPage();
     await openTab(page);
-    await page.getByTestId('stage-S3').click();
-    const drawer = page.getByTestId('stage-drawer');
-    await expect(drawer).toHaveAttribute('data-code', 'S3');
+    await openStage(page, 'S3');
     await expect(page.getByTestId('stage-not-owner')).toHaveText(
       'هذه المرحلة يعمل عليها صاحبها (القائد التقني) أو من يدير المشروع.',
     );
@@ -227,21 +234,42 @@ test.describe.serial('procedure lifecycle', () => {
       'data-value',
       String(expected),
     );
+    await page.getByTestId('stage-S7').click();
     await expect(page.getByTestId('build-tracks').locator('[data-track="mobile"]')).toContainText(
       '1/2',
     );
     await expect(page.getByTestId('build-tracks').locator('[data-track="web"]')).toContainText(
       '2/2',
     );
-    await expect(page.getByTestId('status-line')).toContainText(`${expected}% complete`);
-
-    await page.getByTestId('stage-S10').click();
+    await openStage(page, 'S10');
     await expect(page.getByTestId('stage-blocked')).toContainText('S8');
     await expect(page.getByTestId('stage-start')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    // Picking a stage shows its tasks only.
+    await page.getByTestId('stage-S7').click();
+    await expect(page.getByTestId('board-card')).toHaveCount(tasks.length);
     await context.close();
   });
 
-  test('the Procedure tab fits a phone in Arabic', async ({ browser }) => {
+  test('an extra stage is added to the procedure from the Work page', async ({ browser }) => {
+    const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+    const page = await context.newPage();
+    await openTab(page);
+    await page.getByTestId('suggest-stages').click();
+    await expect(page.getByTestId('extra-stages')).toBeVisible();
+    await page.getByTestId('extra-suggest').click();
+    await expect(
+      page.getByTestId('extra-item').first().or(page.getByTestId('extra-none')),
+    ).toBeVisible();
+    expect(
+      psql(
+        `SELECT count(*) FROM project_stages WHERE project_id = ${q(projectId)} AND code LIKE 'X%'`,
+      ),
+    ).toBe('0'); // a suggestion changes nothing by itself
+    await context.close();
+  });
+
+  test('the Work page fits a phone in Arabic', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'ar', PHONE);
     const page = await context.newPage();
     await openTab(page);

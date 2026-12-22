@@ -1,6 +1,6 @@
 {
   "common": {
-    "tagline": "PLAN work management platform",
+    "tagline": "Plane work management platform",
     "skipToContent": "Skip to content",
     "confirm": "Confirm",
     "cancel": "Cancel",
@@ -74,7 +74,7 @@
     "myAccount": "My account",
     "myTimesheet": "My timesheet",
     "signOut": "Sign out",
-    "signOutTitle": "Sign out of PLAN?",
+    "signOutTitle": "Sign out of Plane?",
     "signOutText": "You will be signed out on this device. Unsaved changes will be lost and any running timer keeps running.",
     "notificationsUnread": "Notifications ({count} unread)",
     "guide": "User guide",
@@ -172,7 +172,7 @@
     "invalidText": "For your security we signed you out. Sign in again to continue.",
     "suspendedTitle": "Your membership is suspended",
     "suspendedText": "An owner of Nile Digital Agency suspended your access. Contact them to restore it.",
-    "heading": "Sign in to PLAN",
+    "heading": "Sign in to Plane",
     "sub": "Use your organization account. We never see your password.",
     "sso": "Continue with SSO (Keycloak)",
     "or": "or",
@@ -181,7 +181,7 @@
     "emailError": "Enter a valid email address.",
     "continueEmail": "Continue with email",
     "forgot": "Forgot password?",
-    "newTo": "New to PLAN?",
+    "newTo": "New to Plane?",
     "createAccount": "Create an account",
     "trouble": "Trouble signing in?",
     "troubleLink": "Contact your administrator",
@@ -1031,7 +1031,8 @@
       "saved": "Project details saved",
       "noPermission": "You may not edit this project.",
       "stale": "Someone else changed this project. Reload and try again.",
-      "failed": "The project could not be saved. Try again."
+      "failed": "The project could not be saved. Try again.",
+      "client": "Client name"
     },
     "brief": {
       "tasksDone": "Tasks done",
@@ -1657,8 +1658,9 @@
       "yes": "Yes",
       "no": "No",
       "stage": "Procedure stage",
-      "stageCode": "Procedure stage code (S7 = build)",
-      "buildTrack": "Build track"
+      "stageCode": "Stage",
+      "buildTrack": "Build track",
+      "noStage": "No stage"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -4759,10 +4761,10 @@
     },
     "mcp_server": {
       "label": "MCP server",
-      "description": "Connect Claude and other MCP clients to PLAN with your own permissions."
+      "description": "Connect Claude and other MCP clients to Plane with your own permissions."
     },
     "ai_agent": {
-      "label": "PLAN Assistant",
+      "label": "Plane Assistant",
       "description": "The chat assistant that answers questions and prepares actions you confirm."
     }
   },
@@ -6200,13 +6202,13 @@
     }
   },
   "assistant": {
-    "open": "Ask PLAN",
-    "title": "PLAN Assistant",
+    "open": "Ask Plane",
+    "title": "Plane Assistant",
     "close": "Close the assistant",
     "newChat": "New chat",
     "history": "History",
     "noHistory": "No conversations yet",
-    "placeholder": "Ask about your work, or ask PLAN to do something…",
+    "placeholder": "Ask about your work, or ask Plane to do something…",
     "send": "Send",
     "thinking": "The assistant is working",
     "emptyTitle": "Ask a question or describe what you want done. Try:",
@@ -6253,7 +6255,7 @@
   },
   "mcpServer": {
     "title": "Connections",
-    "sub": "Connect Claude and other AI apps to PLAN with the Model Context Protocol (MCP). They act as you, with your permissions.",
+    "sub": "Connect Claude and other AI apps to Plane with the Model Context Protocol (MCP). They act as you, with your permissions.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the text and copy it.",
@@ -6273,14 +6275,14 @@
       "command": "Command",
       "claudeAiSteps": {
         "s1": "In claude.ai open Settings, then Connectors, then “Add custom connector”.",
-        "s2": "Give it a name (for example PLAN) and paste the MCP server URL above.",
+        "s2": "Give it a name (for example Plane) and paste the MCP server URL above.",
         "s3": "Open “Advanced settings”, choose “Your own OAuth client” and enter the Client ID below. Leave the client secret empty.",
-        "s4": "Press Add, then Connect, and sign in with your PLAN account."
+        "s4": "Press Add, then Connect, and sign in with your Plane account."
       },
       "cimdNote": "“Claude's OAuth client (CIMD)” is not supported yet: choose “Your own OAuth client”.",
       "claudeCodeSteps": {
         "s1": "Run this command in a terminal.",
-        "s2": "Start Claude Code, run /mcp, choose plan and sign in with your PLAN account in the browser."
+        "s2": "Start Claude Code, run /mcp, choose plan and sign in with your Plane account in the browser."
       },
       "desktopSteps": {
         "s1": "Claude Desktop uses the same connectors as claude.ai: open Settings, then Connectors, and add the custom connector the same way.",
@@ -6322,7 +6324,7 @@
       "create": "Create token",
       "createFailed": "Could not create the token. Try again.",
       "secretTitle": "Copy your token now",
-      "secretText": "This is the only time the token is shown. Store it somewhere safe; PLAN keeps only a fingerprint of it.",
+      "secretText": "This is the only time the token is shown. Store it somewhere safe; Plane keeps only a fingerprint of it.",
       "secretLabel": "Personal token",
       "secretDone": "I copied it",
       "secretClose": "Close",

@@ -15,7 +15,7 @@ import { MCP_CONFIRMATIONS } from './mcp-server.tokens.js';
 import { McpTokensController } from './mcp-tokens.controller.js';
 import { McpTokensService } from './mcp-tokens.service.js';
 
-/** MCP server: PLAN as tools for external MCP clients (claude.ai, Claude Code, ...). Flag `mcp.server`. */
+/** MCP server: Plane as tools for external MCP clients (claude.ai, Claude Code, ...). Flag `mcp.server`. */
 @Module({
   imports: [AuthModule, AgentToolsModule, ReadinessModule],
   controllers: [McpController, McpMetadataController, McpTokensController, McpActivityController],

@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- Projects: one tab bar on every project page. The Overview sums up every other tab; the new **Work** tab joins the procedure stages with the board, list, backlog and calendar.
+- "Analyse the project" on the Overview: status, top 3 risks, reasons for delay and next steps. AI words it when AI is on; it is calculated otherwise. API `POST /projects/:id/analysis`, MCP `analyze_project`.
+- Procedure templates version 2: the C1 checklist before S10 and the M1 go-to-market plan before S11. Running projects keep their version.
+- Extra stages: suggestions from the project's details and stages of the project's own (X1, X2…). API `POST /projects/:id/procedure/stage-suggestions` and `/stages`, MCP `suggest_procedure_stages` and `add_procedure_stages`.
+- Suggested starting plan: tasks for every stage plus risks, sprints and milestones (MCP `prepare_project_plan`).
+- Automation from a description: write what should happen, AI builds a draft, you turn it on. API `POST /automation/workflows/describe`, MCP `describe_automation_workflow`.
+- Reports: overdue tasks, team performance and risks, charts, and a full report per project (Excel or PDF).
+- Goals: link a goal to projects, progress from those projects, and a late alert.
+- Create project: client name and project files in the details step.
+
+### Changed
+- The product name shown to people is **Plane**.
+- Studio is now a library of images, designs and files per project.
+- Workload is rebuilt: weekly capacity per person, overdue work counted, and tasks edited in place.
+
+## [1.2.21] - 2026-12-21
+
 ### Fixed
 - Project health now reports overdue tasks (`overdueTasks`, open tasks past their due date) next to overdue milestones, so the assistant no longer says there is no overdue work when tasks are late (VIDEO-12).
 

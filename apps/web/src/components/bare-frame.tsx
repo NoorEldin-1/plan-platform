@@ -44,7 +44,7 @@ export function BareFrame({ children, actions }: { children: ReactNode; actions?
           <span className="logo">
             <Icon name="layers" size={17} />
           </span>
-          <span>PLAN</span>
+          <span>Plane</span>
         </div>
         <div className="row">
           <PrefButtons />

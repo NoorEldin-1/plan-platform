@@ -26,7 +26,7 @@ const toAuthUser = (u: {
 });
 
 /**
- * Maps a verified OIDC identity to a PLAN `users` row.
+ * Maps a verified OIDC identity to a Plane `users` row.
  *
  * 1. Exact match on (issuer, subject): the normal path.
  * 2. First login of a pre-provisioned person (seed data, later invitations): link by

@@ -186,6 +186,20 @@
     margin: 0;
     font-size: var(--fs-sm);
   }
+  .wk-tracks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
+  .wk-tracks b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
   .wk-views {
     display: flex;
     gap: 4px;

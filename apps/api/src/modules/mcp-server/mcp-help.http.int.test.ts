@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 
-// M3b: PLAN explains itself over MCP: initialize instructions, prompts, guide resources and the help tools, through
+// M3b: Plane explains itself over MCP: initialize instructions, prompts, guide resources and the help tools, through
 // the official SDK client.
 
 let h: OrgAccessHarness;
@@ -54,7 +54,7 @@ async function call(client: Client, name: string, args: Record<string, unknown>)
   return JSON.parse(r.content[0]!.text);
 }
 
-describe('PLAN explains itself over MCP', () => {
+describe('Plane explains itself over MCP', () => {
   it('sends instructions and declares prompts and resources', async () => {
     const client = await connect(h.fx.orgA.users.owner);
     const instructions = client.getInstructions() ?? '';
@@ -111,7 +111,7 @@ describe('PLAN explains itself over MCP', () => {
     const topic = await call(client, 'get_help_topic', { id: 'page/approvals', lang: 'ar' });
     expect(topic.markdown).toContain('الموافقات');
     expect(topic.url).toMatch(/\/approvals\/inbox$/);
-    // MCP-1: help results are labelled as the PLAN guide, with the section and a /guide link.
+    // MCP-1: help results are labelled as the Plane guide, with the section and a /guide link.
     expect(en.source).toBe('plan-guide');
     expect(en.results[0]).toMatchObject({ source: 'plan-guide' });
     expect(en.results[0].guideUrl).toMatch(/\/guide#[a-z0-9-]+$/);

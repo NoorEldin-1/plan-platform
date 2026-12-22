@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Applies the PLAN login theme to a realm that already exists (Keycloak imports realm-*.json only when the realm is
+// Applies the Plane login theme to a realm that already exists (Keycloak imports realm-*.json only when the realm is
 // created, so the loginTheme in those files does not reach a running installation). Idempotent.
 //
 //   node infrastructure/keycloak/login-theme.mjs [--url http://localhost:8081] [--realm plan] [--registration on|off]

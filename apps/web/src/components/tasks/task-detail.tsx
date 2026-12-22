@@ -35,11 +35,13 @@ export function TaskDetailView(props: DetailProps) {
 interface DetailProps {
   task: TaskDetail;
   members: Member[];
+  /** The stages of the project's procedure; empty when it follows none. */
+  stages?: { value: string; label: string }[];
   /** The state machine panel (task 2.3): status control, submissions, history. */
   workflow?: ReactNode;
 }
 
-function TaskDetailInner({ task, members, workflow }: DetailProps) {
+function TaskDetailInner({ task, members, stages = [], workflow }: DetailProps) {
   const t = useTranslations('tasks');
   const toast = useToast();
   const f = useFormat();
@@ -536,6 +538,7 @@ function TaskDetailInner({ task, members, workflow }: DetailProps) {
             <PropsEditor
               task={task}
               members={members}
+              stages={stages}
               canEdit={canEdit}
               canAssign={canAssign}
               busy={busy}
@@ -601,6 +604,7 @@ function AddForm({
 function PropsEditor({
   task,
   members,
+  stages,
   canEdit,
   canAssign,
   busy,
@@ -609,6 +613,7 @@ function PropsEditor({
 }: {
   task: TaskDetail;
   members: Member[];
+  stages: { value: string; label: string }[];
   canEdit: boolean;
   canAssign: boolean;
   busy: boolean;
@@ -714,14 +719,28 @@ function PropsEditor({
             </label>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.stageCode')}</span>
-              <input
-                className="input"
-                value={stageCode}
-                maxLength={32}
-                placeholder="S7"
-                data-testid="edit-stage"
-                onChange={(e) => setStageCode(e.target.value)}
-              />
+              {stages.length ? (
+                <Select
+                  value={stageCode}
+                  testId="edit-stage"
+                  emptyOption={t('props.noStage')}
+                  options={
+                    stageCode && !stages.some((s) => s.value === stageCode)
+                      ? [...stages, { value: stageCode, label: stageCode }]
+                      : stages
+                  }
+                  onChange={setStageCode}
+                />
+              ) : (
+                <input
+                  className="input"
+                  value={stageCode}
+                  maxLength={32}
+                  placeholder="S7"
+                  data-testid="edit-stage"
+                  onChange={(e) => setStageCode(e.target.value)}
+                />
+              )}
             </label>
             <label className="col" style={{ gap: 4 }}>
               <span className="muted">{t('props.buildTrack')}</span>

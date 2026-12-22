@@ -31,7 +31,7 @@ export const providerUnavailable = (): ServiceUnavailableException =>
 export const identityIncomplete = (): ForbiddenException =>
   new ForbiddenException({
     code: AUTH_ERROR.IDENTITY_INCOMPLETE,
-    message: 'The identity token does not carry the claims PLAN needs (email)',
+    message: 'The identity token does not carry the claims Plane needs (email)',
   });
 
 export const orgRequired = (): BadRequestException =>

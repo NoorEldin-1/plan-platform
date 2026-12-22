@@ -23,7 +23,7 @@ export function mobileClient(redirect = DEFAULT_REDIRECT) {
     );
   return {
     clientId: 'plan-mobile',
-    name: 'PLAN Mobile',
+    name: 'Plane Mobile',
     enabled: true,
     protocol: 'openid-connect',
     publicClient: true,

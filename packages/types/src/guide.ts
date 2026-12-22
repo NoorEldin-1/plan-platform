@@ -1,5 +1,5 @@
 /**
- * The PLAN user guide (public page at /guide), in English and Arabic.
+ * The Plane user guide (public page at /guide), in English and Arabic.
  * Shared by the web app (`apps/web/src/app/guide`) and the API (MCP help tools and `plan://guide/...` resources).
  * Pure data: no imports.
  *
@@ -89,10 +89,10 @@ const DOERS: RoleKey[] = [
 ];
 
 export const UI: Record<string, L> = {
-  title: { en: 'PLAN user guide', ar: 'دليل استخدام PLAN' },
+  title: { en: 'Plane user guide', ar: 'دليل استخدام Plane' },
   lead: {
-    en: 'Everything the team needs to work in PLAN: who does what, every page, and every step of a task from start to finish. Pick your role to see only what applies to you.',
-    ar: 'كل ما يحتاجه الفريق للعمل على PLAN: مين بيعمل إيه، كل صفحة، وكل خطوة في التاسك من أولها لآخرها. اختر دورك عشان تشوف اللي يخصك بس.',
+    en: 'Everything the team needs to work in Plane: who does what, every page, and every step of a task from start to finish. Pick your role to see only what applies to you.',
+    ar: 'كل ما يحتاجه الفريق للعمل على Plane: مين بيعمل إيه، كل صفحة، وكل خطوة في التاسك من أولها لآخرها. اختر دورك عشان تشوف اللي يخصك بس.',
   },
   pickRole: { en: 'I am a…', ar: 'أنا…' },
   everyone: { en: 'Show everything', ar: 'اعرض الكل' },
@@ -102,7 +102,7 @@ export const UI: Record<string, L> = {
   },
   contents: { en: 'On this page', ar: 'في الصفحة دي' },
   updated: { en: 'Last updated', ar: 'آخر تحديث' },
-  openApp: { en: 'Open PLAN', ar: 'افتح PLAN' },
+  openApp: { en: 'Open Plane', ar: 'افتح Plane' },
   language: { en: 'العربية', ar: 'English' },
   theme: { en: 'Switch theme', ar: 'تغيير المظهر' },
   does: { en: 'What you do', ar: 'اللي بتعمله' },
@@ -115,8 +115,8 @@ export const UI: Record<string, L> = {
     ar: 'مفيش حاجة في القسم ده تخص الدور ده.',
   },
   roleHelp: {
-    en: 'Not sure which role you have? Look at the top of PLAN: your role is written under your name (on wide screens). You can also find it in My account.',
-    ar: 'مش متأكد دورك إيه؟ بص فوق في PLAN: دورك مكتوب تحت اسمك (على الشاشات العريضة). وتلاقيه كمان في “حسابي”.',
+    en: 'Not sure which role you have? Look at the top of Plane: your role is written under your name (on wide screens). You can also find it in My account.',
+    ar: 'مش متأكد دورك إيه؟ بص فوق في Plane: دورك مكتوب تحت اسمك (على الشاشات العريضة). وتلاقيه كمان في “حسابي”.',
   },
 };
 
@@ -306,8 +306,8 @@ export const ROLES: RoleInfo[] = [
     },
     does: [
       {
-        en: 'Manages brands, campaigns and connected social accounts in Studio.',
-        ar: 'بيدير البراندات والحملات والحسابات المربوطة في الاستوديو.',
+        en: 'Keeps the marketing images, designs and files of each project in Studio.',
+        ar: 'بيجمّع صور وتصميمات وملفات التسويق لكل مشروع في الاستوديو.',
       },
       {
         en: 'Approves, sends back or rejects content (the step after QA review).',
@@ -336,8 +336,8 @@ export const ROLES: RoleInfo[] = [
     short: { en: 'Makes the content and designs.', ar: 'بيعمل المحتوى والتصميمات.' },
     does: [
       {
-        en: 'Uploads designs to Studio → Media, writes posts, and presses “Submit for approval”.',
-        ar: 'بيرفع التصميمات على الاستوديو ثم الوسائط، وبيكتب البوستات، وبيضغط “إرسال للموافقة”.',
+        en: 'Uploads images and designs to Studio, under their project.',
+        ar: 'بيرفع الصور والتصميمات على الاستوديو تحت المشروع بتاعها.',
       },
       {
         en: 'Works on assigned tasks the same way an employee does.',
@@ -357,8 +357,8 @@ export const ROLES: RoleInfo[] = [
     },
     does: [
       {
-        en: 'Schedules approved content from Studio → Calendar and follows it in the Queue until it is published.',
-        ar: 'بيجدول المحتوى المعتمد من الاستوديو ثم التقويم، وبيتابعه في “قائمة الانتظار” لحد ما يتنشر.',
+        en: 'Takes the approved images and files of a project from Studio and publishes them.',
+        ar: 'بياخد صور وملفات المشروع المعتمدة من الاستوديو وبينشرها.',
       },
       { en: 'Reads analytics of published posts.', ar: 'بيقرا إحصائيات البوستات المنشورة.' },
     ],
@@ -574,8 +574,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Workload', ar: 'عبء العمل' },
             where: '/workload',
             what: {
-              en: 'How busy people are in the chosen period. Managers see the people they manage; everyone else sees only their own load.',
-              ar: 'كل شخص مشغول قد إيه في الفترة اللي تختارها. المدير بيشوف الناس اللي تحته، والباقي بيشوف حِمله هو بس.',
+              en: 'How busy people are, week by week: free hours, planned work and overdue work that still has to be done. Open a person to see their tasks and change the estimate, the dates or who does them. Managers see the people they manage; everyone else sees only their own load.',
+              ar: 'كل شخص مشغول قد إيه أسبوع بأسبوع: الساعات الفاضية، والشغل المخطط، والمتأخر اللي لسه مطلوب. افتح أي شخص تشوف تاسكاته وتغيّر التقدير أو المواعيد أو المسؤول. المدير بيشوف الناس اللي تحته، والباقي بيشوف حِمله هو بس.',
             },
             who: { en: 'All staff', ar: 'كل الموظفين' },
             roles: STAFF,
@@ -583,10 +583,10 @@ export const SECTIONS: Section[] = [
           {
             navId: 'studio',
             name: { en: 'Studio', ar: 'الاستوديو' },
-            where: '/studio/dashboard',
+            where: '/studio',
             what: {
-              en: 'The marketing area: brands, campaigns, content, calendar, publishing queue, inbox and analytics.',
-              ar: 'منطقة التسويق: البراندات، والحملات، والمحتوى، والتقويم، وقائمة النشر، والرسائل، والإحصائيات.',
+              en: 'Images, designs and files of each project, kept in one place to use in its marketing. Pick a project, then upload or download.',
+              ar: 'صور وتصميمات وملفات كل مشروع في مكان واحد عشان تستخدمها في تسويقه. اختار المشروع وبعدها ارفع أو نزّل.',
             },
             who: { en: 'Marketing team', ar: 'فريق التسويق' },
             roles: ['owner', 'executive', 'marketing_manager', 'creator_designer', 'publisher'],
@@ -613,8 +613,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Reports', ar: 'التقارير' },
             where: '/reports',
             what: {
-              en: 'Ready reports on projects, time, tasks and campaigns. Filter them and export.',
-              ar: 'تقارير جاهزة عن المشاريع والوقت والتاسكات والحملات. فلترها وصدّرها.',
+              en: 'Ready reports with charts: progress, overdue tasks, team performance, risks, time and more. Filter them, export them, or download the full report of one project (Excel or PDF).',
+              ar: 'تقارير جاهزة برسوم بيانية: التقدم، والتاسكات المتأخرة، وأداء الفريق، والمخاطر، والوقت وغيرهم. فلترها وصدّرها، أو نزّل التقرير الكامل لمشروع واحد (Excel أو PDF).',
             },
             who: { en: 'Anyone with report access', ar: 'أي حد معاه صلاحية التقارير' },
             roles: [
@@ -630,8 +630,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Goals', ar: 'الأهداف' },
             where: '/goals',
             what: {
-              en: 'Organization goals and how far each one has come.',
-              ar: 'أهداف المؤسسة ووصلت لفين.',
+              en: 'Organization goals and how far each one has come. Link a goal to projects and its progress follows them; a goal that falls behind its dates is marked late.',
+              ar: 'أهداف المؤسسة ووصلت لفين. اربط الهدف بمشاريع وتقدمه هيمشي معاها، والهدف اللي بيتأخر عن مواعيده بيظهر عليه إنه متأخر.',
             },
             who: {
               en: 'Owner, executives, department managers',
@@ -672,8 +672,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Automation', ar: 'الأتمتة' },
             where: '/automation',
             what: {
-              en: 'Rules that do work for you, for example “when a task is completed, notify the project manager”. On by default; the owner can turn it off for the organization.',
-              ar: 'قواعد بتعمل الشغل بدالك، زي “لما تاسك يتقفل، ابعت إشعار لمدير المشروع”. متفعّلة من الأول، والمالك يقدر يقفلها للمؤسسة.',
+              en: 'Rules that do work for you. Press “New workflow”, write what should happen in your own words (“When a task is completed, notify me”), and AI builds it. Read the steps it shows, then turn it on; nothing runs before that. You can also build it step by step. The owner can turn automation off for the organization.',
+              ar: 'قواعد بتعمل الشغل بدالك. اضغط “مسار عمل جديد” واكتب اللي عايزه يحصل بكلامك (“لما تاسك يخلص ابعتلي إشعار”) والذكاء الاصطناعي بيبنيه. اقرا الخطوات اللي هتظهر وبعدها شغّله؛ مفيش حاجة بتشتغل قبل كده. وتقدر كمان تبنيه خطوة بخطوة. والمالك يقدر يقفل الأتمتة للمؤسسة.',
             },
             who: { en: 'Owner and admins', ar: 'المالك والأدمن' },
             roles: ['owner'],
@@ -683,7 +683,7 @@ export const SECTIONS: Section[] = [
             name: { en: 'AI suggestions', ar: 'اقتراحات الذكاء الاصطناعي' },
             where: '/ai',
             what: {
-              en: 'Suggestions that summarize, draft and answer questions about your work (for a chat that can also act for you, see PLAN Assistant). On by default; the owner can turn it off for the organization.',
+              en: 'Suggestions that summarize, draft and answer questions about your work (for a chat that can also act for you, see Plane Assistant). On by default; the owner can turn it off for the organization.',
               ar: 'اقتراحات بتلخّص وبتكتب مسودات وبتجاوب على أسئلة عن شغلك. متفعّل من الأول، والمالك يقدر يقفله للمؤسسة.',
             },
             who: { en: 'All staff, when on', ar: 'كل الموظفين، لو متفعّل' },
@@ -719,8 +719,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Audit log', ar: 'سجل التدقيق' },
             where: '/admin/audit',
             what: {
-              en: 'Who did what and when, for every important action. Actions made through Claude or another MCP client show “via …”, actions made by the PLAN Assistant show “via Assistant”.',
-              ar: 'مين عمل إيه وامتى، لكل حركة مهمة. الحركات اللي اتعملت من Claude أو أي برنامج MCP تاني بيظهر جنبها “عبر …”، واللي عملها مساعد PLAN بيظهر جنبها “عبر المساعد”.',
+              en: 'Who did what and when, for every important action. Actions made through Claude or another MCP client show “via …”, actions made by the Plane Assistant show “via Assistant”.',
+              ar: 'مين عمل إيه وامتى، لكل حركة مهمة. الحركات اللي اتعملت من Claude أو أي برنامج MCP تاني بيظهر جنبها “عبر …”، واللي عملها مساعد Plane بيظهر جنبها “عبر المساعد”.',
             },
             who: { en: 'Owner', ar: 'المالك' },
             roles: ['owner'],
@@ -758,8 +758,8 @@ export const SECTIONS: Section[] = [
     id: 'procedures',
     title: { en: 'Delivery procedures', ar: 'إجراءات التسليم' },
     intro: {
-      en: 'IT projects can follow a delivery procedure: four phases, twelve stages (S1–S12) and three gates (G1–G3). Each stage has a weight; the weights of a procedure always add up to 100.',
-      ar: 'مشاريع الـIT ممكن تمشي على إجراء تسليم: أربع مراحل كبيرة، و12 مرحلة (S1 لحد S12)، و3 بوابات (G1 لحد G3). كل مرحلة ليها وزن، ومجموع الأوزان في أي إجراء لازم يبقى 100.',
+      en: 'IT projects can follow a delivery procedure: four phases, fourteen stages (S1–S12, plus the C1 checklist before S10 and the M1 go-to-market plan before S11) and three gates (G1–G3). A project can also add stages of its own (X1, X2…). Each stage has a weight; the weights always add up to 100.',
+      ar: 'مشاريع الـIT ممكن تمشي على إجراء تسليم: أربع مراحل كبيرة، و14 مرحلة (S1 لحد S12، ومعاهم قائمة المراجعة C1 قبل S10 وخطة التسويق M1 قبل S11)، و3 بوابات (G1 لحد G3). والمشروع يقدر يضيف مراحل خاصة بيه (X1 وX2…). كل مرحلة ليها وزن، ومجموع الأوزان دايمًا 100.',
     },
     roles: [...STAFF],
     blocks: [
@@ -823,8 +823,8 @@ export const SECTIONS: Section[] = [
             ar: 'التخصيص: الموقع الصغير يقدر يدمج S4 في S3، والمشروع الداخلي يقدر يخلي S10 عرض داخلي. كل تغيير محتاج سبب، والوزن المدموج بيروح لـS7 البناء.',
           },
           {
-            en: '“Create project”: phase 1 (S1, S2) opens, everything else waits behind the gates. The project keeps this template version even if the template changes later.',
-            ar: '“إنشاء المشروع”: المرحلة الأولى (S1 وS2) بتفتح، والباقي بيستنى ورا البوابات. المشروع بيفضل على إصدار القالب ده حتى لو القالب اتغير بعدين.',
+            en: '“Create project”: phase 1 (S1, S2) opens, everything else waits behind the gates. Keep “Prepare a starting plan” on to begin with tasks for every stage plus risks, sprints and milestones; you can edit all of them. The project keeps this template version even if the template changes later.',
+            ar: '“إنشاء المشروع”: المرحلة الأولى (S1 وS2) بتفتح، والباقي بيستنى ورا البوابات. سيب “تجهيز خطة بداية” متفعّلة عشان تبدأ بتاسكات لكل مرحلة ومعاها مخاطر وسبرنتات ومعالم، وكلها تقدر تعدلها. المشروع بيفضل على إصدار القالب ده حتى لو القالب اتغير بعدين.',
           },
         ],
       },
@@ -834,20 +834,24 @@ export const SECTIONS: Section[] = [
         roles: ['owner', 'department_manager', 'project_manager', 'team_lead', 'employee'],
         items: [
           {
-            en: 'Open the project and its “Procedure” tab. Each phase lists its stages (code, name, weight, owner, status) and the gate that closes it.',
-            ar: 'افتح المشروع وتبويب “الإجراء”. كل مرحلة كبيرة فيها المراحل بتاعتها (الرمز، الاسم، الوزن، المسؤول، الحالة) والبوابة اللي بتقفلها.',
+            en: 'Open the project and its “Work” tab. The stages are at the side, by phase, with the gate that closes each phase. Pick a stage to see only its tasks as a board, list, backlog or calendar; drag a task onto a stage to move it there.',
+            ar: 'افتح المشروع وتبويب “العمل”. المراحل على الجنب مقسومة ومعاها البوابة اللي بتقفل كل جزء. اختار مرحلة تشوف تاسكاتها بس كلوحة أو قائمة أو متأخرات أو تقويم، واسحب أي تاسك على مرحلة عشان تنقله ليها.',
           },
           {
-            en: 'Click a stage: tick its exit criteria and link its outputs (a https address, a knowledge page or a project file). “Mark done” stays disabled while something is missing, and the list says what.',
-            ar: 'دوس على مرحلة: علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة، أو ملف من المشروع). “تحديد كمكتمل” بيفضل مقفول طول ما فيه حاجة ناقصة، والقائمة بتقولك إيه هي.',
+            en: 'With a stage picked, press “Requirements”: tick its exit criteria and link its outputs (a https address, a knowledge page or a project file). “Mark done” appears once nothing is missing.',
+            ar: 'وانت مختار المرحلة اضغط “المتطلبات”: علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة، أو ملف من المشروع). “تحديد كمكتمل” بيظهر لما ميبقاش فيه حاجة ناقصة.',
+          },
+          {
+            en: 'Need more stages? Press “Suggest extra stages” under the list. Plane reads the project’s details and suggests stages with their requirements and tasks; pick the ones you want, rename or move them, or write your own, then confirm. For those who manage the project.',
+            ar: 'محتاج مراحل زيادة؟ اضغط “اقتراح مراحل إضافية” تحت القائمة. Plane بيقرا تفاصيل المشروع ويقترح مراحل بمتطلباتها وتاسكاتها؛ اختار اللي يناسبك، وغيّر اسمها أو مكانها، أو اكتب مرحلة بنفسك، وبعدها أكّد. ده للي بيدير المشروع.',
           },
           {
             en: 'Only the stage owner (or someone who may edit the project) can start it and mark it done. For anyone else “Start” and “Mark done” stay disabled and the drawer says who owns the stage. A locked stage says which gate or stage it waits for; S10 waits for S8.',
             ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يبدأها ويقفلها. لأي حد تاني “بدء” و“تحديد كمكتمل” بيفضلوا مقفولين، واللوحة بتقول مين صاحب المرحلة. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
           },
           {
-            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Procedure tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
-            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب الإجراء. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
+            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Work tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب العمل. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
           },
           {
             en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',
@@ -875,8 +879,8 @@ export const SECTIONS: Section[] = [
         kind: 'p',
         roles: ['owner', 'department_manager', 'project_manager'],
         text: {
-          en: 'To tailor a running project, use “Request tailoring” in the Procedure tab: pick the merge (S4 into S3 for a small site, S10 into an internal demo for an internal project) and give the reason. It becomes a change request decided in Approvals; the stages change only once it is approved, the merged stage’s weight moves to S7, and the tailoring log records it in words (“Merged S10 into an internal demo”) with a link to the change request. A required stage, or one already done, cannot be merged.',
-          ar: 'علشان تكيّف مشروع شغال، استخدم “طلب تكييف” في تبويب الإجراء: اختار الدمج (S4 في S3 لموقع صغير، أو S10 في عرض داخلي لمشروع داخلي) واكتب السبب. الطلب بيبقى طلب تغيير بيتقرر في الاعتمادات؛ المراحل مبتتغيرش غير بعد اعتماده، ووزن المرحلة المدموجة بيروح لـS7، وسجل التكييف بيكتبه بالكلام (“دمج S10 في عرض داخلي”) ويربط طلب التغيير. المرحلة الإلزامية أو اللي خلصت مينفعش تتدمج.',
+          en: 'To tailor a running project, use “Request tailoring” in the Work tab: pick the merge (S4 into S3 for a small site, S10 into an internal demo for an internal project) and give the reason. It becomes a change request decided in Approvals; the stages change only once it is approved, the merged stage’s weight moves to S7, and the tailoring log records it in words (“Merged S10 into an internal demo”) with a link to the change request. A required stage, or one already done, cannot be merged.',
+          ar: 'علشان تكيّف مشروع شغال، استخدم “طلب تكييف” في تبويب العمل: اختار الدمج (S4 في S3 لموقع صغير، أو S10 في عرض داخلي لمشروع داخلي) واكتب السبب. الطلب بيبقى طلب تغيير بيتقرر في الاعتمادات؛ المراحل مبتتغيرش غير بعد اعتماده، ووزن المرحلة المدموجة بيروح لـS7، وسجل التكييف بيكتبه بالكلام (“دمج S10 في عرض داخلي”) ويربط طلب التغيير. المرحلة الإلزامية أو اللي خلصت مينفعش تتدمج.',
         },
       },
       {
@@ -1197,8 +1201,8 @@ export const SECTIONS: Section[] = [
             ar: 'المعالج فيه خمس خطوات: البداية، والتفاصيل، والفريق، والخطة، والمراجعة.',
           },
           {
-            en: 'In Details fill in the Project name, Project code (2–6 characters, cannot change later), Owner, Department, Visibility, Start date, Target date and, if needed, Client reference and Objective.',
-            ar: 'في التفاصيل املا اسم المشروع، ورمز المشروع (من 2 لـ 6 حروف، ومش بيتغير بعد كده)، والمالك، والقسم، والظهور، وتاريخ البدء، والتاريخ المستهدف، ولو محتاج مرجع العميل والهدف.',
+            en: 'In Details fill in the Project name, Project code (2–6 characters, cannot change later), Owner, Department, Visibility, Start date, Target date and, if needed, Client name and Objective. Upload the project’s files there too; they are saved in its Files tab.',
+            ar: 'في التفاصيل املا اسم المشروع، ورمز المشروع (من 2 لـ 6 حروف، ومش بيتغير بعد كده)، والمالك، والقسم، والظهور، وتاريخ البدء، والتاريخ المستهدف، ولو محتاج اسم العميل والهدف. وارفع ملفات المشروع من نفس الخطوة، وهتلاقيها في تبويب “الملفات”.',
           },
           {
             en: 'In Team add the people; in Plan add the plan. Then press “Create project”. The project starts as Draft.',
@@ -1234,28 +1238,20 @@ export const SECTIONS: Section[] = [
         title: { en: 'Project tabs', ar: 'تبويبات المشروع' },
         items: [
           {
-            en: 'Overview: status buttons, key facts and the Team card.',
-            ar: 'نظرة عامة: أزرار الحالة، والمعلومات الأساسية، وكارت الفريق.',
+            en: 'Overview: a short summary of every other tab, the status buttons, key facts and the Team card. “Analyse the project” gives the status, the top risks, the reasons for delay and the next steps. “Full report” downloads everything about the project.',
+            ar: 'نظرة عامة: ملخص قصير لكل التبويبات التانية، وأزرار الحالة، والمعلومات الأساسية، وكارت الفريق. زرار “حلّل المشروع” بيديك الحالة وأهم المخاطر وأسباب التأخير والخطوات الجاية. و“التقرير الكامل” بينزّل كل تفاصيل المشروع.',
           },
           {
-            en: 'Board: tasks as cards in columns by status.',
-            ar: 'اللوحة: التاسكات كروت في أعمدة حسب الحالة.',
-          },
-          {
-            en: 'List: the same tasks as a table you can sort and filter.',
-            ar: 'القائمة: نفس التاسكات في جدول تقدر ترتبه وتفلتره.',
-          },
-          {
-            en: 'Calendar: tasks on a calendar by date.',
-            ar: 'التقويم: التاسكات على تقويم حسب التاريخ.',
+            en: 'Work: the delivery stages at the side and their tasks beside them, as a board, a list, a backlog or a calendar.',
+            ar: 'العمل: مراحل التسليم على الجنب وتاسكاتها قصادها، كلوحة أو قائمة أو متأخرات أو تقويم.',
           },
           {
             en: 'Timeline: a Gantt chart of tasks and milestones with their dependencies.',
             ar: 'الجدول الزمني: مخطط جانت للتاسكات والمعالم والاعتماديات بينها.',
           },
           {
-            en: 'Sprints and Backlog: plan work in sprints.',
-            ar: 'السبرنتات والمتأخرات: تخطيط الشغل على سبرنتات.',
+            en: 'Sprints: plan work in sprints, from the backlog.',
+            ar: 'السبرنتات: تخطيط الشغل على سبرنتات من المتأخرات.',
           },
           {
             en: 'Risks: the project’s risks and how they are handled.',
@@ -1266,8 +1262,8 @@ export const SECTIONS: Section[] = [
             ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها المالك والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
           },
           {
-            en: 'Files: everything uploaded to the project.',
-            ar: 'الملفات: كل اللي اترفع على المشروع.',
+            en: 'Files: everything uploaded to the project, including the files added while creating it.',
+            ar: 'الملفات: كل اللي اترفع على المشروع، ومعاهم الملفات اللي اتضافت وقت إنشائه.',
           },
           {
             en: 'Settings: project settings, for those who can edit the project or create tasks.',
@@ -1279,7 +1275,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'assistant',
-    title: { en: 'PLAN Assistant (Ask PLAN)', ar: 'مساعد PLAN (اسأل PLAN)' },
+    title: { en: 'Plane Assistant (Ask Plane)', ar: 'مساعد Plane (اسأل Plane)' },
     intro: {
       en: 'A chat panel on every page that answers questions about your work and prepares actions for you. It works with your own permissions and never changes anything until you confirm.',
       ar: 'لوحة محادثة في كل صفحة بتجاوب على أسئلتك عن شغلك وبتجهّز لك إجراءات. بتشتغل بصلاحياتك أنت، ومبتغيرش أي حاجة غير لما تأكد.',
@@ -1291,8 +1287,8 @@ export const SECTIONS: Section[] = [
         title: { en: 'Ask a question or get something done', ar: 'اسأل سؤال أو خلّص حاجة' },
         items: [
           {
-            en: 'Click “Ask PLAN” in the top bar, or press Alt+J. On a phone the assistant opens full screen.',
-            ar: 'اضغط “اسأل PLAN” في الشريط العلوي، أو اضغط Alt+J. على الموبايل المساعد بيفتح بملء الشاشة.',
+            en: 'Click “Ask Plane” in the top bar, or press Alt+J. On a phone the assistant opens full screen.',
+            ar: 'اضغط “اسأل Plane” في الشريط العلوي، أو اضغط Alt+J. على الموبايل المساعد بيفتح بملء الشاشة.',
           },
           {
             en: 'Type in English or Arabic and press Enter (Shift+Enter for a new line). The assistant answers in the language of the interface.',
@@ -1320,16 +1316,16 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'tip',
         text: {
-          en: 'The assistant can only do what you can do in PLAN. If you lack a permission it tells you so. Conversations are private to you and are deleted after the organization’s AI retention period.',
-          ar: 'المساعد يقدر يعمل بس اللي إنت تقدر تعمله في PLAN. لو ناقصك صلاحية هيقولك. المحادثات خاصة بيك وبتتمسح بعد مدة الاحتفاظ بالذكاء الاصطناعي اللي حددتها المؤسسة.',
+          en: 'The assistant can only do what you can do in Plane. If you lack a permission it tells you so. Conversations are private to you and are deleted after the organization’s AI retention period.',
+          ar: 'المساعد يقدر يعمل بس اللي إنت تقدر تعمله في Plane. لو ناقصك صلاحية هيقولك. المحادثات خاصة بيك وبتتمسح بعد مدة الاحتفاظ بالذكاء الاصطناعي اللي حددتها المؤسسة.',
         },
       },
       {
         kind: 'note',
         tone: 'warn',
         text: {
-          en: 'Administrators turn it on with the “PLAN Assistant” feature flag (Admin → Settings); it also needs “AI assistance” on. Each person can send up to 50 messages a day.',
-          ar: 'المسؤولين بيشغّلوه من علامة الميزة “مساعد PLAN” (الإدارة ← الإعدادات)، ولازم “مساعدة الذكاء الاصطناعي” تكون شغالة كمان. كل شخص يقدر يبعت لحد 50 رسالة في اليوم.',
+          en: 'Administrators turn it on with the “Plane Assistant” feature flag (Admin → Settings); it also needs “AI assistance” on. Each person can send up to 50 messages a day.',
+          ar: 'المسؤولين بيشغّلوه من علامة الميزة “مساعد Plane” (الإدارة ← الإعدادات)، ولازم “مساعدة الذكاء الاصطناعي” تكون شغالة كمان. كل شخص يقدر يبعت لحد 50 رسالة في اليوم.',
         },
         roles: ['owner'],
       },
@@ -1342,8 +1338,8 @@ export const SECTIONS: Section[] = [
       ar: 'ربط Claude وتطبيقات الذكاء الاصطناعي (MCP)',
     },
     intro: {
-      en: 'PLAN speaks the Model Context Protocol (MCP), so Claude and other AI apps can read and update your work for you. The app acts as you: it can only see and do what you can.',
-      ar: 'يدعم PLAN بروتوكول MCP، فيستطيع Claude وتطبيقات الذكاء الاصطناعي الأخرى قراءة عملك وتحديثه نيابةً عنك. يعمل التطبيق باسمك: فلا يرى ولا يفعل إلا ما تستطيعه أنت.',
+      en: 'Plane speaks the Model Context Protocol (MCP), so Claude and other AI apps can read and update your work for you. The app acts as you: it can only see and do what you can.',
+      ar: 'يدعم Plane بروتوكول MCP، فيستطيع Claude وتطبيقات الذكاء الاصطناعي الأخرى قراءة عملك وتحديثه نيابةً عنك. يعمل التطبيق باسمك: فلا يرى ولا يفعل إلا ما تستطيعه أنت.',
     },
     roles: STAFF,
     blocks: [
@@ -1368,8 +1364,8 @@ export const SECTIONS: Section[] = [
             ar: 'من “Advanced settings” اختر “Your own OAuth client” واكتب معرّف العميل plan-mcp واترك حقل secret فارغًا. (خيار “Claude’s OAuth client (CIMD)” غير مدعوم بعد.)',
           },
           {
-            en: 'Press Connect and sign in with your PLAN account. Claude Desktop shows the same connector.',
-            ar: 'اضغط Connect وسجّل الدخول بحسابك في PLAN. ويظهر الموصّل نفسه في Claude Desktop.',
+            en: 'Press Connect and sign in with your Plane account. Claude Desktop shows the same connector.',
+            ar: 'اضغط Connect وسجّل الدخول بحسابك في Plane. ويظهر الموصّل نفسه في Claude Desktop.',
           },
         ],
       },
@@ -1389,8 +1385,8 @@ export const SECTIONS: Section[] = [
             ar: 'للتطبيقات التي لا تستطيع تسجيل الدخول عبر OAuth: أنشئ رمزًا من صفحة “الاتصالات” (قراءة فقط، أو قراءة وكتابة؛ لمدة 30 أو 90 أو 365 يومًا) وأرسله بهذا الشكل: “Authorization: Bearer plan_pat_…”.',
           },
           {
-            en: 'The token is shown only once. Copy it right away; PLAN keeps only a fingerprint of it.',
-            ar: 'يظهر الرمز مرة واحدة فقط، فانسخه فورًا؛ لا يحتفظ PLAN إلا ببصمة منه.',
+            en: 'The token is shown only once. Copy it right away; Plane keeps only a fingerprint of it.',
+            ar: 'يظهر الرمز مرة واحدة فقط، فانسخه فورًا؛ لا يحتفظ Plane إلا ببصمة منه.',
           },
           {
             en: '“Revoke” stops a token at once. The list shows when each token was last used.',
@@ -1549,164 +1545,38 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'studio',
-    title: { en: 'Studio: content from idea to post', ar: 'الاستوديو: المحتوى من الفكرة للنشر' },
+    title: { en: 'Studio: marketing files of each project', ar: 'الاستوديو: ملفات تسويق كل مشروع' },
     intro: {
-      en: 'How marketing content is made, approved, scheduled and published.',
-      ar: 'إزاي محتوى التسويق بيتعمل ويتوافق عليه ويتجدول ويتنشر.',
+      en: 'One place for the images, designs and files of every project, ready to use in its marketing.',
+      ar: 'مكان واحد لصور وتصميمات وملفات كل مشروع، جاهزة تستخدمها في تسويقه.',
     },
-    roles: [
-      'owner',
-      'executive',
-      'marketing_manager',
-      'creator_designer',
-      'publisher',
-      'team_lead',
-    ],
+    roles: [...STAFF],
     blocks: [
       {
-        kind: 'flow',
-        title: { en: 'Content statuses', ar: 'حالات المحتوى' },
-        states: [
-          {
-            label: { en: 'Draft', ar: 'مسودة' },
-            tone: 'gray',
-            hint: { en: 'Being written', ar: 'بيتكتب' },
-          },
-          {
-            label: { en: 'In production', ar: 'قيد الإنتاج' },
-            tone: 'blue',
-            hint: { en: 'Design in progress', ar: 'التصميم شغال' },
-          },
-          {
-            label: { en: 'In review', ar: 'قيد المراجعة' },
-            tone: 'amber',
-            hint: {
-              en: 'QA, then marketing, then brand/client',
-              ar: 'الجودة ثم التسويق ثم البراند/العميل',
-            },
-          },
-          {
-            label: { en: 'Approved', ar: 'معتمد' },
-            tone: 'green',
-            hint: { en: 'Ready to schedule', ar: 'جاهز للجدولة' },
-          },
-          {
-            label: { en: 'Scheduled', ar: 'مجدول' },
-            tone: 'violet',
-            hint: { en: 'Has a time and accounts', ar: 'ليه ميعاد وحسابات' },
-          },
-          {
-            label: { en: 'Published', ar: 'منشور' },
-            tone: 'teal',
-            hint: { en: 'Live on the account', ar: 'نزل على الحساب' },
-          },
-        ],
-      },
-      {
-        kind: 'list',
-        title: { en: 'Other statuses', ar: 'حالات تانية' },
-        items: [
-          {
-            en: 'Changes requested: a reviewer sent it back with a reason.',
-            ar: 'مطلوب تعديلات: مراجع رجّعه ومعاه السبب.',
-          },
-          {
-            en: 'Publishing: being sent to the account now.',
-            ar: 'قيد النشر: بيتبعت للحساب دلوقتي.',
-          },
-          {
-            en: 'Failed: publishing did not work; the reason shows in the Queue.',
-            ar: 'فشل: النشر منجحش، والسبب بيظهر في “قائمة الانتظار”.',
-          },
-          { en: 'Cancelled: no longer going out.', ar: 'ملغى: مش هيتنشر.' },
-        ],
-      },
-      {
         kind: 'steps',
-        title: { en: 'Creator', ar: 'صانع المحتوى' },
-        roles: ['creator_designer', 'marketing_manager', 'owner'],
-        link: '/studio/content',
+        title: { en: 'Add and use files', ar: 'إضافة الملفات واستخدامها' },
+        link: '/studio',
         items: [
           {
-            en: 'Upload the design first: Studio → Media → “New asset”. It is scanned and can only be used once it is clean.',
-            ar: 'ارفع التصميم الأول: الاستوديو ثم الوسائط ثم “أصل جديد”. بيتفحص، ومينفعش يتستخدم غير لما يطلع سليم.',
+            en: 'Open Studio and pick the project.',
+            ar: 'افتح الاستوديو واختار المشروع.',
           },
           {
-            en: 'Open Studio → Content → “New post”. Pick the brand, type a title, pick the campaign if any, and press “Create”. The post page opens: write the caption, choose the channels, and press “Save”.',
-            ar: 'افتح الاستوديو ثم المحتوى ثم “منشور جديد”. اختار البراند، واكتب عنوان، واختار الحملة لو فيه، واضغط “إنشاء”. صفحة المنشور هتفتح: اكتب النص، واختار القنوات، واضغط “حفظ”.',
+            en: 'Upload images, videos, designs or documents. Each file is scanned for viruses first and can be used once it is clean.',
+            ar: 'ارفع صور أو فيديوهات أو تصميمات أو مستندات. كل ملف بيتفحص من الفيروسات الأول وبيتستخدم لما يطلع سليم.',
           },
           {
-            en: 'Press “Attach media” and pick the asset (from the same brand).',
-            ar: 'اضغط “إرفاق وسائط” واختار الأصل (من نفس البراند).',
-          },
-          {
-            en: 'Press “Check” (readiness check) and fix what it flags, then press “Submit for approval”.',
-            ar: 'اضغط “فحص” (فحص الجاهزية) وصلّح اللي يطلعه، وبعدها اضغط “إرسال للموافقة”.',
-          },
-          {
-            en: 'While in review the post is frozen. If it comes back, fix it and press “Resubmit for approval”.',
-            ar: 'وهو قيد المراجعة البوست بيتقفل. لو رجع، صلّحه واضغط “إعادة الإرسال للموافقة”.',
-          },
-        ],
-      },
-      {
-        kind: 'note',
-        tone: 'warn',
-        text: {
-          en: 'A post needs at least one channel, and a channel is a social account connected to the brand (Studio → Accounts). If Accounts says “Not available in this deployment” for every provider, no account can be connected yet, so posts cannot be sent for approval: ask the administrator to set up the social providers.',
-          ar: 'المنشور لازم يكون ليه قناة واحدة على الأقل، والقناة هي حساب سوشيال مربوط بالبراند (الاستوديو ثم الحسابات). لو صفحة الحسابات مكتوب فيها “غير متاح في هذا النشر” قدام كل المزودين، يبقى مفيش حساب ينفع يتربط لسه، وبالتالي المنشورات مش هتتبعت للموافقة: اطلب من المسؤول يجهّز مزودي السوشيال.',
-        },
-      },
-      {
-        kind: 'steps',
-        title: {
-          en: 'Reviewers (team lead, marketing manager, brand/client)',
-          ar: 'المراجعين (قائد الفريق، مدير التسويق، البراند/العميل)',
-        },
-        roles: ['team_lead', 'marketing_manager', 'owner', 'executive'],
-        link: '/approvals/inbox',
-        items: [
-          {
-            en: 'The default route is QA review by a team lead, then approval by the marketing manager, then brand or client approval if the brand requires it.',
-            ar: 'المسار الافتراضي: مراجعة الجودة من قائد الفريق، بعدها موافقة مدير التسويق، بعدها موافقة البراند أو العميل لو البراند طالب كده.',
-          },
-          {
-            en: 'Open the post from Approvals or the notification.',
-            ar: 'افتح البوست من “الموافقات” أو من الإشعار.',
-          },
-          {
-            en: 'Choose “Approve”, “Request changes” or “Reject”. A reason is required unless you approve.',
-            ar: 'اختار “موافقة” أو “طلب تعديلات” أو “رفض”. السبب لازم إلا لو بتوافق.',
-          },
-        ],
-      },
-      {
-        kind: 'steps',
-        title: { en: 'Publisher', ar: 'الناشر' },
-        roles: ['publisher', 'owner'],
-        link: '/studio/calendar',
-        items: [
-          {
-            en: 'Open Studio → Calendar → “Schedule a post”.',
-            ar: 'افتح الاستوديو ثم التقويم ثم “جدولة منشور”.',
-          },
-          {
-            en: 'Pick an approved post, the local time and time zone, and the accounts.',
-            ar: 'اختار بوست معتمد، والوقت المحلي والمنطقة الزمنية، والحسابات.',
-          },
-          {
-            en: 'Follow each send in Studio → “Queue”. A failed job shows its reason: fix it, then press “Retry”.',
-            ar: 'تابع كل إرسال من الاستوديو ثم “قائمة الانتظار”. لو مهمة فشلت هيظهر السبب: صلّحه واضغط “إعادة المحاولة”.',
+            en: 'Filter by kind, look at the pictures and download what you need.',
+            ar: 'فلتر حسب النوع، واتفرج على الصور، ونزّل اللي محتاجه.',
           },
         ],
       },
       {
         kind: 'note',
         tone: 'tip',
-        roles: ['marketing_manager'],
         text: {
-          en: 'Marketing managers approve content but cannot schedule or publish it: that is the publisher’s job.',
-          ar: 'مدير التسويق بيوافق على المحتوى لكن ميقدرش يجدوله أو ينشره: ده شغل الناشر.',
+          en: 'The go-to-market stage (M1) of a project opens its Studio directly from the Work tab.',
+          ar: 'مرحلة خطة التسويق (M1) في المشروع بتفتح الاستوديو بتاعه على طول من تبويب “العمل”.',
         },
       },
     ],
@@ -1756,8 +1626,8 @@ export const SECTIONS: Section[] = [
         kind: 'note',
         tone: 'warn',
         text: {
-          en: 'Studio roles (Marketing manager, Creator / designer, Publisher): give them for the “Whole organization”. The Studio does not work with a department-only role. Then open Studio → Brands → the brand → “Add member” for each creator and publisher: they only see the brands they are members of. A Marketing manager sees every brand.',
-          ar: 'أدوار الاستوديو (مدير التسويق، منشئ / مصمم، ناشر): ادّيها على “المؤسسة كاملة”. الاستوديو مش بيشتغل بدور على قسم بس. بعدها افتح الاستوديو ثم البراندات ثم البراند ثم “إضافة عضو” لكل منشئ وناشر: بيشوفوا البراندات اللي هما أعضاء فيها بس. مدير التسويق بيشوف كل البراندات.',
+          en: 'Marketing roles (Marketing manager, Creator / designer, Publisher): give them for the “Whole organization”, then add the person to the team of each project whose files they need.',
+          ar: 'أدوار التسويق (مدير التسويق، منشئ / مصمم، ناشر): ادّيها على “المؤسسة كاملة”، وبعدها ضيف الشخص لفريق كل مشروع محتاج ملفاته.',
         },
       },
       {
@@ -1977,8 +1847,8 @@ export const SECTIONS: Section[] = [
               ar: 'الصفحة شكلها مختلف عن الدليل.',
             },
             a: {
-              en: 'Tell your manager. The guide is updated with every change to PLAN, so a difference is a mistake we fix.',
-              ar: 'بلّغ مديرك. الدليل بيتحدث مع كل تغيير في PLAN، فأي اختلاف يبقى غلطة هنصلحها.',
+              en: 'Tell your manager. The guide is updated with every change to Plane, so a difference is a mistake we fix.',
+              ar: 'بلّغ مديرك. الدليل بيتحدث مع كل تغيير في Plane، فأي اختلاف يبقى غلطة هنصلحها.',
             },
           },
         ],

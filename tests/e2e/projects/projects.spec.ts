@@ -153,7 +153,7 @@ test.describe('New project', () => {
     await expect(page).toHaveURL(/\/projects\/[^/]+\/overview$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Brand refresh' })).toBeVisible();
     await expect(page.getByTestId('project-status')).toHaveText('Draft');
-    await expect(page.getByTestId('phase-list')).toContainText('Research');
+    await expect(page.getByTestId('brief-timeline')).toBeVisible();
 
     await page.getByTestId('transition-active').click();
     await confirmDialog(page, 'Activate').click();
@@ -171,7 +171,6 @@ test.describe('New project', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page).toHaveURL(/\/overview$/);
-    await expect(page.getByTestId('phase-list').getByRole('listitem')).toHaveCount(5);
     await expect(page.getByTestId('milestone-row')).toHaveCount(3);
     await expect(page.getByTestId('deliverable-row')).toHaveCount(3);
   });

@@ -19,7 +19,7 @@ export interface SentEmail {
   messageId: string;
 }
 
-/** The only seam between PLAN and an e-mail relay. */
+/** The only seam between Plane and an e-mail relay. */
 export interface EmailTransport {
   send(message: EmailMessage): Promise<SentEmail>;
   /** Releases pooled connections. */

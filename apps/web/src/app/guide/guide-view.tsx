@@ -49,11 +49,11 @@ export function GuideView() {
   return (
     <div className="guide">
       <header className="g-top">
-        <a className="brandmark g-brand" href="/dashboard" aria-label="PLAN">
+        <a className="brandmark g-brand" href="/dashboard" aria-label="Plane">
           <span className="logo">
             <Icon name="layers" size={17} />
           </span>
-          <span>PLAN</span>
+          <span>Plane</span>
         </a>
         <div className="g-top-actions">
           <button type="button" className="btn btn-ghost" onClick={toggleLocale}>

@@ -95,7 +95,7 @@ export async function createHarness(infra: WorkerTestInfra): Promise<Harness> {
       host: infra.smtpHost,
       port: infra.smtpPort,
       secure: false,
-      from: 'PLAN <no-reply@plan.test>',
+      from: 'Plane <no-reply@plan.test>',
     });
     transports.push(t);
     return t;

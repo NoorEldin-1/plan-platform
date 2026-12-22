@@ -1,7 +1,7 @@
-# PLAN MCP server
+# Plane MCP server
 
-PLAN is a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. Claude (claude.ai, Claude Desktop,
-Claude Code) and other MCP clients can read and change PLAN data for a signed-in person. The client always acts as that
+Plane is a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. Claude (claude.ai, Claude Desktop,
+Claude Code) and other MCP clients can read and change Plane data for a signed-in person. The client always acts as that
 person: every tool call goes through the same permission checks, services and audit log as the web app, so a client
 can never see or do more than the person can.
 
@@ -13,7 +13,7 @@ the flag is off the endpoint answers 404, the token API answers 404 and the "Con
 One endpoint per organization (Streamable HTTP, stateless; every request carries its own credentials):
 
 ```
-https://<your PLAN host>/api/v1/mcp/<organization id>
+https://<your Plane host>/api/v1/mcp/<organization id>
 ```
 
 Each person finds the exact address of the current organization under their menu → **Connections**
@@ -22,7 +22,7 @@ Each person finds the exact address of the current organization under their menu
 Discovery for OAuth clients:
 
 - `401` answers carry `WWW-Authenticate: Bearer resource_metadata="…/api/v1/mcp/.well-known/oauth-protected-resource/<organization id>"`.
-- The protected-resource metadata (RFC 9728) points to the PLAN identity provider (Keycloak), which publishes its
+- The protected-resource metadata (RFC 9728) points to the Plane identity provider (Keycloak), which publishes its
   OAuth/OIDC discovery documents.
 
 ## Connecting a client
@@ -30,10 +30,10 @@ Discovery for OAuth clients:
 ### claude.ai
 
 1. Settings → Connectors → **Add custom connector**.
-2. Name: `PLAN`; URL: the address above.
+2. Name: `Plane`; URL: the address above.
 3. **Advanced settings** → choose **"Your own OAuth client"**, Client ID **`plan-mcp`**, leave the client secret empty.
    "Claude's OAuth client (CIMD)" is not supported yet.
-4. Add → Connect → sign in with the PLAN account.
+4. Add → Connect → sign in with the Plane account.
 
 ### Claude Desktop
 
@@ -43,7 +43,7 @@ claude.ai appears in Claude Desktop for the same Claude account.
 ### Claude Code
 
 ```
-claude mcp add --transport http plan https://<your PLAN host>/api/v1/mcp/<organization id>
+claude mcp add --transport http plan https://<your Plane host>/api/v1/mcp/<organization id>
 ```
 
 Then run `/mcp` in Claude Code, choose `plan` and sign in in the browser.
@@ -54,7 +54,7 @@ Clients that cannot do OAuth use a personal access token (PAT):
 
 1. Connections → **Personal tokens** → name, access (**Read only** or **Read and write**), expiry (30, 90 or 365 days)
    → Create token.
-2. Copy the token from the dialog. It is shown **once**; PLAN stores only its SHA-256 hash.
+2. Copy the token from the dialog. It is shown **once**; Plane stores only its SHA-256 hash.
 3. Configure the client with the address above and the header:
 
 ```
@@ -78,7 +78,7 @@ Token API (used by the Connections page; flag `mcp.server`; any staff member, ow
 - PAT `read`: only read tools are listed and callable; a write tool answers `FORBIDDEN`.
 - PAT `read` + `write`: read and write tools.
 
-In every case each tool re-checks the person's PLAN permissions; a missing permission answers `FORBIDDEN`.
+In every case each tool re-checks the person's Plane permissions; a missing permission answers `FORBIDDEN`.
 
 ## Sensitive tools: confirmation
 
@@ -115,7 +115,7 @@ audited too.
 | `404` from the endpoint | The `mcp.server` flag is off for the organization, the organization id is wrong, or the person is not a member of it. |
 | `401` | No token, an expired or revoked PAT, a PAT of another organization, or an expired OAuth session: reconnect or create a new token. |
 | claude.ai cannot sign in | Use "Your own OAuth client" with Client ID `plan-mcp` and no secret; CIMD is not supported yet. |
-| A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the PLAN permission for that action. |
+| A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the Plane permission for that action. |
 | `confirmation_required` | Expected for sensitive tools: confirm with the person and call again with `confirmation`. |
 | `429` | More than 60 calls a minute: wait for `Retry-After`. |
 | No "via" badge in the audit log | The audit log records changes; reading data does not add a row. |

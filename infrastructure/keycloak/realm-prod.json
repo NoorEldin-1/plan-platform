@@ -1,7 +1,7 @@
 {
   "realm": "plan",
   "enabled": true,
-  "displayName": "PLAN",
+  "displayName": "Plane",
   "loginTheme": "plan",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "ar"],
@@ -80,7 +80,7 @@
   "clients": [
     {
       "clientId": "plan-web",
-      "name": "PLAN Web",
+      "name": "Plane Web",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -120,7 +120,7 @@
     },
     {
       "clientId": "plan-api",
-      "name": "PLAN API",
+      "name": "Plane API",
       "enabled": true,
       "protocol": "openid-connect",
       "bearerOnly": true,
@@ -132,7 +132,7 @@
     },
     {
       "clientId": "plan-mobile",
-      "name": "PLAN Mobile",
+      "name": "Plane Mobile",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -168,7 +168,7 @@
     },
     {
       "clientId": "plan-mcp",
-      "name": "PLAN MCP clients",
+      "name": "Plane MCP clients",
       "description": "Public OAuth client for MCP clients (claude.ai, Claude Code, ChatGPT). PKCE S256, no direct grants.",
       "enabled": true,
       "protocol": "openid-connect",

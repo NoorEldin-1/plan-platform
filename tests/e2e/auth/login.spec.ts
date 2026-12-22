@@ -123,7 +123,7 @@ test.describe('Keycloak sign-in (authorization code + PKCE)', () => {
     await page.locator('#me-menu').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await page
-      .getByRole('dialog', { name: 'Sign out of PLAN?' })
+      .getByRole('dialog', { name: 'Sign out of Plane?' })
       .getByRole('button', { name: 'Sign out' })
       .click();
     await expect(page).toHaveURL(/localhost:3000\/login/);

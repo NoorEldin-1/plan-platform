@@ -1,7 +1,7 @@
 import { intlLocaleOf, type Locale } from '../i18n/config';
 
 /**
- * Localized number/date helpers. Mirrors the reference `PLAN.fmt`:
+ * Localized number/date helpers. Mirrors the reference `Plane.fmt`:
  * English -> en-US, Arabic -> ar-EG (Arabic-Indic digits). Pure, so it is shared by server and client code.
  */
 export function createFormat(locale: Locale) {

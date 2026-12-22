@@ -75,9 +75,9 @@ const COPY: Record<EmailLocale, Copy> = {
   en: {
     subject: (org, inviter) =>
       inviter
-        ? `${inviter} invited you to join ${org} on PLAN`
-        : `You are invited to join ${org} on PLAN`,
-    heading: (org) => `Join ${org} on PLAN`,
+        ? `${inviter} invited you to join ${org} on Plane`
+        : `You are invited to join ${org} on Plane`,
+    heading: (org) => `Join ${org} on Plane`,
     intro: (org, inviter, role) =>
       `${inviter ?? 'An administrator'} invited you to join ${org} as ${role}. Accept the invitation to get access to the projects, tasks and approvals assigned to you.`,
     cta: 'Accept invitation',
@@ -86,15 +86,15 @@ const COPY: Record<EmailLocale, Copy> = {
     ignore: 'If you were not expecting this invitation you can safely ignore this e-mail.',
     singleUse:
       'The link works once and only for the e-mail address it was sent to. Sign in with that address to accept.',
-    footer: 'PLAN - work management',
+    footer: 'Plane - work management',
     utc: 'UTC',
   },
   ar: {
     subject: (org, inviter) =>
       inviter
-        ? `دعاك ${inviter} للانضمام إلى ${org} على PLAN`
-        : `تمت دعوتك للانضمام إلى ${org} على PLAN`,
-    heading: (org) => `انضم إلى ${org} على PLAN`,
+        ? `دعاك ${inviter} للانضمام إلى ${org} على Plane`
+        : `تمت دعوتك للانضمام إلى ${org} على Plane`,
+    heading: (org) => `انضم إلى ${org} على Plane`,
     intro: (org, inviter, role) =>
       `${inviter ?? 'أحد المسؤولين'} دعاك للانضمام إلى ${org} بدور ${role}. اقبل الدعوة للوصول إلى المشاريع والمهام والموافقات المسندة إليك.`,
     cta: 'قبول الدعوة',
@@ -103,7 +103,7 @@ const COPY: Record<EmailLocale, Copy> = {
     ignore: 'إذا لم تكن تتوقع هذه الدعوة فيمكنك تجاهل هذه الرسالة بأمان.',
     singleUse:
       'الرابط يعمل مرة واحدة وللبريد الإلكتروني الذي أُرسل إليه فقط. سجّل الدخول بهذا البريد لقبول الدعوة.',
-    footer: 'PLAN - إدارة العمل',
+    footer: 'Plane - إدارة العمل',
     utc: 'بتوقيت UTC',
   },
 };
@@ -112,7 +112,7 @@ const COPY: Record<EmailLocale, Copy> = {
 export function renderInvitationEmail(input: InvitationEmailInput): RenderedEmail {
   const locale: EmailLocale = isEmailLocale(input.locale) ? input.locale : 'en';
   const c = COPY[locale];
-  const org = singleLine(input.organizationName) || 'PLAN';
+  const org = singleLine(input.organizationName) || 'Plane';
   const inviter = input.inviterName ? singleLine(input.inviterName) || null : null;
   const role = singleLine(input.roleName);
   const when = `${formatExpiry(input.expiresAt, locale)} ${c.utc}`;
@@ -145,7 +145,7 @@ export function renderInvitationEmail(input: InvitationEmailInput): RenderedEmai
 <body style="margin:0;padding:24px;background:#f5f3ef;font-family:-apple-system,'Segoe UI',Roboto,Tahoma,Arial,sans-serif;color:#1a1a1a;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e7e3dc;">
 <tr><td style="padding:32px;text-align:start;" dir="${dir}">
-<p style="margin:0 0 20px;font-weight:700;letter-spacing:.04em;font-size:15px;">PLAN</p>
+<p style="margin:0 0 20px;font-weight:700;letter-spacing:.04em;font-size:15px;">Plane</p>
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">${e(c.heading(org))}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.6;">${e(intro)}</p>
 <p style="margin:0 0 24px;"><a href="${e(url)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;">${e(c.cta)}</a></p>

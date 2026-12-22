@@ -122,6 +122,11 @@ export async function ProjectBrief({
                   </Badge>
                 </p>
               ) : null}
+              {procedure ? (
+                <p className="muted" data-testid="status-line">
+                  {procedure.progress.statusLine[locale]}
+                </p>
+              ) : null}
               {live.length ? (
                 <>
                   <Progress value={done / live.length} label={t('tasksDone')} />

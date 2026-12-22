@@ -40,14 +40,18 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 
 ## Projects and tasks
 - Projects (`/projects`) have phases, milestones, deliverables, members, risks, change requests and a budget tab (shown only if your role allows it). Choose a built-in or organization template when creating one.
-- Views: list, board, calendar and timeline (Gantt); save a view with your filters to reuse it.
+- The Overview tab sums up every other tab. "Analyse the project" gives the status, the top risks, the reasons for delay and the next steps; "Full report" downloads everything about the project (Excel or PDF).
+- The Work tab shows the delivery stages at the side and their tasks as a board, list, backlog or calendar. The Timeline tab is a Gantt chart. Save a view with your filters to reuse it.
+- Files added while creating a project are in its Files tab.
 - Tasks have checklists, assignees, subtasks and custom fields. A task can depend on another (finish to start); a loop of dependencies is refused.
 - If two people edit the same task, the second save is refused with a "changed by someone else" message. Reload and apply your change again.
 - Archived projects are read-only.
 
 ## Delivery procedure and project profile
 - When creating a project, turn on "Use delivery procedure": write the brief and click "Suggest templates" for the three best fits, pick one with a reason, confirm the role holders and optional merges.
-- The project's "Procedure" tab shows phases, stages and gates. Open a stage to tick its exit criteria and link its outputs; "Mark done" stays disabled while something is missing. Gates go to Approvals automatically. "Request tailoring" sends a merge for approval as a change request.
+- The suggested plan adds tasks for every stage plus risks, sprints and milestones; edit any of them.
+- The project's "Work" tab shows phases, stages and gates. Pick a stage and press "Requirements" to tick its exit criteria and link its outputs; "Mark done" appears once nothing is missing.
+- "Suggest extra stages" proposes stages from the project's details, with their requirements and tasks. Nothing is added until you confirm. Gates go to Approvals automatically. "Request tailoring" sends a merge for approval as a change request.
 - Progress is calculated and the status line ("... is 42% complete. Current stage: ...") can be copied.
 - The "Profile" tab lists environments and test accounts (test accounts only, never production admin credentials). Members allowed to reveal secrets click "Reveal" (hidden again after 30 seconds); every reveal is audited.
 
@@ -65,24 +69,22 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 Log time on tasks and review the week in `/me/timesheets`. Submit the timesheet for approval when your organization requires it.
 
 ## Capacity and workload
-`/workload` shows allocations, leave and work schedules per person and team, so overloaded people are visible before work is assigned.
+`/workload` shows free hours, planned work and overdue work per person, week by week. Open a person to see their tasks and change the estimate, dates or assignee. Leave and work schedules are taken into account.
 
-## Studio (content and social)
-- Studio (`/studio/dashboard`) holds brands, campaigns, ideas, the media library, the post editor, the calendar, the publishing queue and analytics. The inbox appears only if your organization enabled it.
-- Content goes through approval before scheduling. Clients can approve content in the client portal, pinned to the exact revision they saw.
-- Social accounts are connected per brand. If a connection fails you are notified; reconnect it from the account page.
+## Studio
+Studio (`/studio`) keeps the images, designs and files of each project in one place for its marketing. Pick a project, then upload, filter or download.
 
 ## Goals and knowledge
-Goals and key results are tracked in `/goals`. The knowledge base (`/knowledge`) holds reviewed articles and search that only returns what you may read, whichever search engine your organization uses; results are always checked against your permissions.
+Goals and key results are tracked in `/goals`. Link a goal to projects and its progress follows them; a goal that falls behind its dates is marked late. The knowledge base (`/knowledge`) holds reviewed articles and search that only returns what you may read, whichever search engine your organization uses; results are always checked against your permissions.
 
 ## Reports and dashboards
-Reports (`/reports`) can be exported asynchronously and scheduled by e-mail. The executive dashboard (`/executive`) summarizes portfolio health for roles that may see it. Exports follow your permissions.
+Reports (`/reports`) cover progress, overdue tasks, team performance, risks, time and more, with charts. They can be exported and scheduled by e-mail, and each project has a full report. The executive dashboard (`/executive`) summarizes portfolio health for roles that may see it. Exports follow your permissions.
 
 ## Client portal
 Clients see only what has been shared with them explicitly, and approve work from there.
 
 ## Automation
-If your organization turned it on and your role allows it, `/automation` shows rules and their runs. Open a rule to edit it: pick a trigger (an event, a schedule, a date or an inbound webhook), add conditions and actions, then publish. Each run is listed under the rule with its steps; a failed run can be replayed.
+If your organization turned it on and your role allows it, `/automation` shows rules and their runs. Press "New workflow" and describe what should happen: AI builds the rule, you read its steps and turn it on. Open a rule to edit it: pick a trigger (an event, a schedule, a date or an inbound webhook), add conditions and actions, then publish. Each run is listed under the rule with its steps; a failed run can be replayed.
 
 ## AI assistant
 ## AI assistant

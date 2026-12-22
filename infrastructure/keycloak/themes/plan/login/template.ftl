@@ -1,6 +1,6 @@
 <#import "icons.ftl" as icons>
 <#--
-  PLAN layout of every Keycloak page: the split layout of the design reference (/login and the auth screens).
+  Plane layout of every Keycloak page: the split layout of the design reference (/login and the auth screens).
   Pages call it like the base theme does and may add: art (signin | signup | forgot | verify: which art panel),
   icon (icon of the card heading) and trouble (adds the "Trouble signing in?" line). Sections a page offers:
   header (title), subtitle (a <p class="au-sub">), form, info, socialProviders, show-username (unused: the signed-in user is shown by the layout).
@@ -59,7 +59,7 @@
 <body class="${properties.kcBodyClass!} ${bodyClass}">
 <div class="au-pg <#if isSignin>hm-login<#else>au-split</#if>">
     <aside class="<#if isSignin>hm-login-art<#else>au-art</#if>">
-        <div class="brandmark"><span class="logo"><@icons.icon "layers" 17/></span><span>PLAN</span></div>
+        <div class="brandmark"><span class="logo"><@icons.icon "layers" 17/></span><span>Plane</span></div>
         <div class="<#if isSignin>hm-tagline<#else>au-tag</#if>">
             <p class="plan-tag-h">
                 <#list 1..(isSignin?then(4, 3)) as n>

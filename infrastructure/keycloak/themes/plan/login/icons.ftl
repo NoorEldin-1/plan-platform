@@ -1,4 +1,4 @@
-<#-- Icon set of the PLAN design reference (24px grid, 1.8 stroke). Usage: <@icons.icon "key" 24/> -->
+<#-- Icon set of the Plane design reference (24px grid, 1.8 stroke). Usage: <@icons.icon "key" 24/> -->
 <#assign paths = {
   "layers": '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
   "key": '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',

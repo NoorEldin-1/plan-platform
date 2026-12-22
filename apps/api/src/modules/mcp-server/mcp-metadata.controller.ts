@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * OAuth 2.0 Protected Resource Metadata (RFC 9728) for the MCP endpoint: tells an MCP client which authorization
- * server (the PLAN Keycloak realm) issues tokens for it. Public and static: it reveals nothing about organizations.
+ * server (the Plane Keycloak realm) issues tokens for it. Public and static: it reveals nothing about organizations.
  */
 @Controller('mcp/.well-known')
 @Public()
@@ -34,7 +34,7 @@ export class McpMetadataController {
       authorization_servers: [this.config.issuer],
       bearer_methods_supported: ['header'],
       scopes_supported: ['openid', 'profile', 'email'],
-      resource_name: 'PLAN',
+      resource_name: 'Plane',
     };
   }
 }

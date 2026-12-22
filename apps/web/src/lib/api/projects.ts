@@ -168,6 +168,7 @@ export interface CreateProjectProcedureBody {
 /** Fields of an existing project that its editors may change; only the given ones change. */
 export interface UpdateProjectBody {
   title?: string;
+  clientReference?: string | null;
   departmentId?: string | null;
   objective?: string | null;
   startDate?: string;
