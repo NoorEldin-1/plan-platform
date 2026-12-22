@@ -563,7 +563,8 @@ export class TaskTransitionsService {
       }
     }
     if (invalid.length > 0) throw submissionItemInvalid(invalid);
-    if (items.size === 0) throw deliverableRequired();
+    // Work without a file (a call, a decision, a setting) is handed in with a written note.
+    if (items.size === 0 && !input.note?.trim()) throw deliverableRequired();
     return [...items.values()];
   }
 

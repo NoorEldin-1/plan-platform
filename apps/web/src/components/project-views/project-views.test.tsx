@@ -45,11 +45,14 @@ vi.mock('../../app/(shell)/projects/[id]/template-actions', () => ({
   createTaskFromTemplateAction: vi.fn(),
 }));
 
-vi.mock('../../app/(shell)/tasks/workflow-actions', () => ({ transitionTaskAction: vi.fn() }));
+vi.mock('../../app/(shell)/tasks/workflow-actions', () => ({
+  submitTaskAction: vi.fn(async () => ({ ok: true, data: { submission: {} } })),
+  transitionTaskAction: vi.fn(),
+}));
 
 import * as views from '../../app/(shell)/projects/[id]/views-actions';
 import { createTaskAction } from '../../app/(shell)/tasks/actions';
-import { transitionTaskAction } from '../../app/(shell)/tasks/workflow-actions';
+import { submitTaskAction, transitionTaskAction } from '../../app/(shell)/tasks/workflow-actions';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ListView } from './list-view';
@@ -164,7 +167,7 @@ describe('BoardView keyboard alternative', () => {
     );
   });
 
-  it('a submit-only move is refused with the pointer to the task page', async () => {
+  it('a submit move asks for a note and hands the work in without a file', async () => {
     vi.mocked(views.getTaskMovesAction).mockResolvedValue(
       moves([{ to: 'submitted', channel: 'submit' }]) as never,
     );
@@ -172,10 +175,19 @@ describe('BoardView keyboard alternative', () => {
     ui(<BoardView tasks={[task('a', { status: 'in_progress' })]} today="2026-12-12" {...base} />);
     screen.getByTestId('board-card').focus();
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await user.type(await screen.findByTestId('move-reason'), 'Scope agreed with the client');
+    await user.click(screen.getByRole('button', { name: 'Submit for review' }));
     await waitFor(() =>
-      expect(screen.getByTestId('board-live').textContent).toContain('Submit for review'),
+      expect(submitTaskAction).toHaveBeenCalledWith('a', {
+        expectedVersion: 3,
+        note: 'Scope agreed with the client',
+        fileIds: [],
+      }),
     );
     expect(transitionTaskAction).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId('board-live').textContent).toBe('WEB-a moved to Submitted'),
+    );
   });
 
   it('asks for a reason, rolls the card back and shows the API refusal (self review)', async () => {

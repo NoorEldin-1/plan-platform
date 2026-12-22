@@ -46,8 +46,8 @@ export const acceptanceIncomplete = (open: { id: string; text: string }[]): Erro
 export const deliverableRequired = (): Error =>
   unprocessable(
     TRANSITION_ERROR.DELIVERABLE_REQUIRED,
-    'Attach at least one deliverable (a clean file or a deliverable version) to submit the task',
-    { fields: { fileIds: ['at least one file or deliverable version is required'] } },
+    'Write a note about what was done, or attach a clean file or a deliverable version, to submit the task',
+    { fields: { note: ['a note, a file or a deliverable version is required'] } },
   );
 
 export const submissionItemInvalid = (

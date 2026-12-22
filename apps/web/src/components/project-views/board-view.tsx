@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { TASK_STATUSES } from '@plan/validation';
 import { Badge, Button, Field, Icon, Modal, Textarea, useToast } from '@plan/ui';
 import { getTaskMovesAction, type TaskMoves } from '../../app/(shell)/projects/[id]/views-actions';
-import { transitionTaskAction } from '../../app/(shell)/tasks/workflow-actions';
+import { submitTaskAction, transitionTaskAction } from '../../app/(shell)/tasks/workflow-actions';
 import type { TaskStatus, TaskSummary } from '../../lib/api/tasks';
 import { FormModal } from '../organization/form-modal';
 import { STATUS_TONE } from '../tasks/labels';
@@ -35,7 +35,8 @@ import { Assignees, DueLabel, PriorityBadge, taskHref } from './task-bits';
 type CreateStatus = 'backlog' | 'todo';
 const isCreateStatus = (s: TaskStatus): s is CreateStatus => s === 'backlog' || s === 'todo';
 
-type MoveVerdict = { ok: true; reasonRequired: boolean } | { ok: false; reason: string };
+type MoveVerdict =
+  { ok: true; reasonRequired: boolean; submit?: boolean } | { ok: false; reason: string };
 
 /** The stage of the side rail under the pointer at the end of a drag, if any. */
 function stageUnder(e: DragEndEvent): string | null {
@@ -91,7 +92,11 @@ export function BoardView({
   const [dragged, setDragged] = useState<TaskSummary | null>(null);
   const [verdicts, setVerdicts] = useState<Map<TaskStatus, MoveVerdict> | null>(null);
   const [menuFor, setMenuFor] = useState<TaskSummary | null>(null);
-  const [reasonFor, setReasonFor] = useState<{ task: TaskSummary; to: TaskStatus } | null>(null);
+  const [reasonFor, setReasonFor] = useState<{
+    task: TaskSummary;
+    to: TaskStatus;
+    submit?: boolean | undefined;
+  } | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [createIn, setCreateIn] = useState<CreateStatus | null>(null);
   const cache = useRef(new Map<string, Promise<TaskMoves | null>>());
@@ -142,7 +147,7 @@ export function BoardView({
       const m = moves.transitions.find((x) => x.to === to);
       if (!m)
         return { ok: false, reason: t('board.notAllowed', { from: ts(task.status), to: ts(to) }) };
-      if (m.channel === 'submit') return { ok: false, reason: t('board.useSubmit') };
+      if (m.channel === 'submit') return { ok: true, reasonRequired: true, submit: true };
       return { ok: true, reasonRequired: m.reasonRequired };
     },
     [t, ts],
@@ -158,11 +163,19 @@ export function BoardView({
     const version = moves?.version ?? task.version;
     const from = task.status;
     setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: to } : x)));
-    const res = await transitionTaskAction(task.id, {
-      to,
-      expectedVersion: version,
-      ...(reason?.trim() ? { reason: reason.trim() } : {}),
-    });
+    const submits = moves?.transitions.find((m) => m.to === to)?.channel === 'submit';
+    const text = reason?.trim();
+    const res = submits
+      ? await submitTaskAction(task.id, {
+          expectedVersion: version,
+          ...(text ? { note: text } : {}),
+          fileIds: [],
+        })
+      : await transitionTaskAction(task.id, {
+          to,
+          expectedVersion: version,
+          ...(text ? { reason: text } : {}),
+        });
     cache.current.delete(task.id);
     if (!res.ok) {
       setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: from } : x)));
@@ -171,7 +184,13 @@ export function BoardView({
     }
     setTasks((prev) =>
       prev.map((x) =>
-        x.id === task.id ? { ...x, status: to, version: res.data.entry.taskVersion } : x,
+        x.id === task.id
+          ? {
+              ...x,
+              status: to,
+              version: 'entry' in res.data ? res.data.entry.taskVersion : version + 1,
+            }
+          : x,
       ),
     );
     return null;
@@ -194,7 +213,7 @@ export function BoardView({
       return;
     }
     if (v.reasonRequired) {
-      setReasonFor({ task, to });
+      setReasonFor({ task, to, submit: v.submit });
       return;
     }
     const error = await perform(task, to);
@@ -381,6 +400,7 @@ export function BoardView({
         <ReasonDialog
           task={reasonFor.task}
           to={reasonFor.to}
+          submit={reasonFor.submit}
           onClose={() => {
             setFocusId(reasonFor.task.id);
             setReasonFor(null);
@@ -626,7 +646,9 @@ function MoveDialog({
                     </Badge>
                     {current ? <span className="muted">{t('board.current')}</span> : null}
                     {v.ok && v.reasonRequired ? (
-                      <span className="muted">{t('board.needsReason')}</span>
+                      <span className="muted">
+                        {t(v.submit ? 'board.needsNote' : 'board.needsReason')}
+                      </span>
                     ) : null}
                   </button>
                   {why ? (
@@ -647,11 +669,14 @@ function MoveDialog({
 function ReasonDialog({
   task,
   to,
+  submit,
   onClose,
   onSubmit,
 }: {
   task: TaskSummary;
   to: TaskStatus;
+  /** Handing the work in: the text is the note for the reviewer. */
+  submit?: boolean | undefined;
   onClose: () => void;
   onSubmit: (reason: string) => Promise<string | null>;
 }) {
@@ -661,12 +686,16 @@ function ReasonDialog({
   return (
     <FormModal
       title={t('board.reasonTitle', { code: task.code, status: ts(to) })}
-      submitLabel={t('board.confirmMove')}
+      submitLabel={t(submit ? 'board.confirmSubmit' : 'board.confirmMove')}
       valid={reason.trim().length > 0}
       onClose={onClose}
       onSubmit={() => onSubmit(reason)}
     >
-      <Field label={t('board.reasonLabel')} required>
+      <Field
+        label={t(submit ? 'board.noteLabel' : 'board.reasonLabel')}
+        hint={submit ? t('board.noteHint') : undefined}
+        required
+      >
         <Textarea
           rows={3}
           maxLength={2000}

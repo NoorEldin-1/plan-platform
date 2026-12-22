@@ -254,7 +254,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     gate: 'task',
     route: 'POST /tasks/:id/submit',
     description:
-      'Submit a finished task for review: the assignee hands it to its reviewer, who approves or returns it with transition_task.',
+      'Submit a finished task for review: the assignee hands it to its reviewer, who approves or returns it with transition_task. Pass a note that says what was done, or fileIds / deliverableVersionIds; a note alone is enough.',
     input: routeInput({ id: taskId }, submitTask),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], submitTask);

@@ -888,14 +888,31 @@ describe('submitting', () => {
     ]);
   });
 
-  it('422 TASK_DELIVERABLE_REQUIRED without any file or version', async () => {
+  it('a written note is enough: the submission is frozen without files and can be reviewed', async () => {
+    const crew = orgA();
+    const pr = await mkProject(crew);
+    const task = await mkTask(crew, pr.id);
+    await mustGo(crew, 'employee', task.id, 'in_progress');
+    const res = await submit(crew, 'employee', task, { note: 'Agreed the scope with the client' });
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.submission.items).toEqual([]);
+    expect(res.body.submission).toMatchObject({
+      revision: 1,
+      note: 'Agreed the scope with the client',
+    });
+    expect((await getTask(crew, task.id)).status).toBe('submitted');
+    await mustGo(crew, 'team_lead', task.id, 'in_review');
+    expect((await getTask(crew, task.id)).status).toBe('in_review');
+  });
+
+  it('422 TASK_DELIVERABLE_REQUIRED without a note, a file or a version', async () => {
     const crew = orgA();
     const pr = await mkProject(crew);
     const task = await mkTask(crew, pr.id);
     await mustGo(crew, 'employee', task.id, 'in_progress');
     await expectErr(await submit(crew, 'employee', task, {}), 422, 'TASK_DELIVERABLE_REQUIRED');
     await expectErr(
-      await submit(crew, 'employee', task, { fileIds: [] }),
+      await submit(crew, 'employee', task, { fileIds: [], note: '   ' }),
       422,
       'TASK_DELIVERABLE_REQUIRED',
     );
