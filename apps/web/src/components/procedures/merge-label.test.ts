@@ -7,7 +7,7 @@ import en from '../../../messages/en.json';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({}));
 
-const { mergeLabel } = await import('./procedure-view');
+const { mergeLabel } = await import('./stage-drawer');
 const stages = BUILTIN_PROCEDURES.T2.definition.stages;
 const byCode = (c: string) => stages.find((s) => s.code === c)!;
 const tr = (locale: 'en' | 'ar') => {

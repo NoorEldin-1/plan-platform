@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({}));
 
-const { linkProblem } = await import('./procedure-view');
+const { linkProblem } = await import('./stage-drawer');
 
 describe('linkProblem', () => {
   it('names the reason a link cannot be saved', () => {

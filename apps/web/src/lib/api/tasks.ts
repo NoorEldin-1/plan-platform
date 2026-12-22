@@ -103,6 +103,7 @@ export interface CreateTaskBody {
   assigneeMembershipIds?: string[];
   dueDate?: string | null;
   tags?: string[];
+  stageCode?: string | null;
 }
 
 export interface UpdateTaskBody {

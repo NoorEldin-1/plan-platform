@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../../components/organization/page-state';
+import { ProjectSubnav } from '../../../../../components/planning/project-subnav';
+import '../../../../../components/planning/planning.css';
 import '../../../../../components/projects/projects.css';
 import { TimelineView } from '../../../../../components/timeline/timeline-view';
 import '../../../../../components/timeline/timeline.css';
@@ -50,15 +52,22 @@ export default async function ProjectTimelinePage({ params }: { params: Promise<
   if (result.kind !== 'ok') return <LoadFailed />;
   const { project, timeline } = result.data;
   return (
-    <TimelineView
-      project={{
-        id: project.id,
-        code: project.code,
-        title: project.title,
-        titleAr: project.titleAr,
-      }}
-      timeline={timeline}
-      today={new Date().toISOString().slice(0, 10)}
-    />
+    <>
+      <ProjectSubnav
+        projectId={id}
+        current="timeline"
+        showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
+      />
+      <TimelineView
+        project={{
+          id: project.id,
+          code: project.code,
+          title: project.title,
+          titleAr: project.titleAr,
+        }}
+        timeline={timeline}
+        today={new Date().toISOString().slice(0, 10)}
+      />
+    </>
   );
 }

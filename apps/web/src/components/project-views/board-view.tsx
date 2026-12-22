@@ -27,6 +27,8 @@ import type { TaskStatus, TaskSummary } from '../../lib/api/tasks';
 import { FormModal } from '../organization/form-modal';
 import { STATUS_TONE } from '../tasks/labels';
 import { NewTaskModal } from '../tasks/new-task-modal';
+import { useWorkStage } from '../work/work-context';
+import { stageForNewTask } from '../work/work-logic';
 import { TasksEmpty } from './tasks-empty';
 import { Assignees, DueLabel, PriorityBadge, taskHref } from './task-bits';
 
@@ -34,6 +36,21 @@ type CreateStatus = 'backlog' | 'todo';
 const isCreateStatus = (s: TaskStatus): s is CreateStatus => s === 'backlog' || s === 'todo';
 
 type MoveVerdict = { ok: true; reasonRequired: boolean } | { ok: false; reason: string };
+
+/** The stage of the side rail under the pointer at the end of a drag, if any. */
+function stageUnder(e: DragEndEvent): string | null {
+  const a = e.activatorEvent as Partial<PointerEvent & TouchEvent>;
+  const start = a.touches?.[0] ?? a;
+  if (start.clientX === undefined || start.clientY === undefined) return null;
+  for (const el of document.elementsFromPoint(
+    start.clientX + e.delta.x,
+    start.clientY + e.delta.y,
+  )) {
+    const hit = el.closest<HTMLElement>('[data-stage-drop]');
+    if (hit) return hit.dataset.stageDrop ?? null;
+  }
+  return null;
+}
 
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -67,6 +84,7 @@ export function BoardView({
   const tw = useTranslations('taskWorkflow');
   const router = useRouter();
   const toast = useToast();
+  const { assign } = useWorkStage();
   const [tasks, setTasks] = useState(initial);
   const [hideEmpty, setHideEmpty] = useState(hideEmptyDefault);
   const [announcement, setAnnouncement] = useState('');
@@ -210,6 +228,12 @@ export function BoardView({
     const task = dragged;
     setDragged(null);
     setVerdicts(null);
+    const stage = task && assign ? stageUnder(e) : null;
+    if (task && assign && stage) {
+      const next = stageForNewTask(stage);
+      if (next !== (task.stageCode ?? null)) void assign(task, next);
+      return;
+    }
     const to = e.over?.id as TaskStatus | undefined;
     if (!task || !to) {
       if (task) setAnnouncement(t('board.dropCancelled', { code: task.code }));

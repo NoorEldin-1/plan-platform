@@ -8,11 +8,12 @@ import {
   createTaskFromTemplateAction,
   listTaskTemplatesAction,
 } from '../../app/(shell)/projects/[id]/template-actions';
-import { createTaskAction } from '../../app/(shell)/tasks/actions';
+import { createTaskAction, updateTaskAction } from '../../app/(shell)/tasks/actions';
 import type { TaskTemplate } from '../../lib/api/task-templates';
 import type { TaskPriority } from '../../lib/api/tasks';
 import { DatePicker, Select } from '../controls';
 import { FormModal } from '../organization/form-modal';
+import { useWorkStage } from '../work/work-context';
 
 type CreateStatus = 'backlog' | 'todo';
 const PRIORITIES: TaskPriority[] = ['low', 'normal', 'high', 'urgent'];
@@ -35,6 +36,7 @@ export function NewTaskModal({
   const tp = useTranslations('tasks.priority');
   const router = useRouter();
   const toast = useToast();
+  const { stage } = useWorkStage();
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<CreateStatus>(defaultStatus);
   const [priority, setPriority] = useState<TaskPriority>('normal');
@@ -75,12 +77,20 @@ export function NewTaskModal({
           title: title.trim(),
           status,
           priority,
+          ...(stage ? { stageCode: stage } : {}),
           ...(dueDate ? { dueDate } : {}),
         });
     if (!res.ok) {
       return res.error.code === 'FORBIDDEN' || res.error.status === 403
         ? t('noPermission')
         : t('failed');
+    }
+    if (template && stage) {
+      const placed = await updateTaskAction(res.data.id, {
+        expectedVersion: res.data.version,
+        stageCode: stage,
+      });
+      if (!placed.ok) toast(t('stageNotSet', { stage }), { tone: 'amber', icon: 'alert' });
     }
     toast(t('created', { code: res.data.code }), { tone: 'green', icon: 'check' });
     router.refresh();

@@ -1946,7 +1946,8 @@
       "files": "Files",
       "settings": "Settings",
       "procedure": "Procedure",
-      "profile": "Profile"
+      "profile": "Profile",
+      "work": "Work"
     },
     "notFoundTitle": "Project not found",
     "notFoundText": "It may have been deleted, or you may not have access to it.",
@@ -2765,7 +2766,8 @@
       "created": "{code} created",
       "titleRequired": "Enter a title for the task.",
       "failed": "Could not create the task. Try again.",
-      "noPermission": "You do not have permission to create tasks here."
+      "noPermission": "You do not have permission to create tasks here.",
+      "stageNotSet": "The task was created, but not placed in {stage}."
     }
   },
   "goals": {
@@ -6112,5 +6114,16 @@
       "unknownClient": "Unknown client",
       "failed": "Failed"
     }
+  },
+  "work": {
+    "title": "Work",
+    "stages": "Stages",
+    "views": "Task views",
+    "all": "All tasks",
+    "noStage": "No stage",
+    "requirements": "Requirements {done}/{total}",
+    "moved": "{code} moved to {stage}",
+    "movedOut": "{code} is no longer in a stage",
+    "moveFailed": "The task was not moved. Refresh the page and try again."
   }
 }

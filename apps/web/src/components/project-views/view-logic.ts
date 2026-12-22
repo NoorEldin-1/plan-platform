@@ -1,6 +1,7 @@
 import { TASK_PRIORITIES, TASK_STATUSES } from '@plan/validation';
 import type { TaskStatus, TaskSummary } from '../../lib/api/tasks';
 import type { ViewFilters, ViewKind } from '../../lib/api/saved-views';
+import { inStage, parseStage } from '../work/work-logic';
 
 /** The keys that live in the URL and in a saved view (the same names as the reference). */
 export const FILTER_KEYS = [
@@ -50,6 +51,8 @@ export function parseFilters(params: Params): ViewFilters {
   const q = params.get('q')?.trim();
   if (q) out.q = q.slice(0, 120);
   if (params.get('overdue') === '1') out.overdue = '1';
+  const stage = parseStage(params.get('stage'));
+  if (stage) out.stage = stage;
   return out;
 }
 
@@ -66,6 +69,7 @@ export function toQuery(
   extra: Record<string, string | undefined> = {},
 ): string {
   const p = new URLSearchParams();
+  if (filters.stage) p.set('stage', filters.stage);
   for (const k of FILTER_KEYS) if (filters[k]) p.set(k, String(filters[k]));
   for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
   return p.toString();
@@ -92,6 +96,7 @@ export function applyFilters(
 ): TaskSummary[] {
   const q = f.q?.toLowerCase();
   return tasks.filter((t) => {
+    if (!inStage(t, f.stage)) return false;
     if (f.assignee === 'none') {
       if (t.assignees.length > 0) return false;
     } else if (f.assignee) {

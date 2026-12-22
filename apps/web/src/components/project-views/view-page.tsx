@@ -1,8 +1,7 @@
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { LoadFailed, NoAccess } from '../organization/page-state';
 import { ProjectNotFound } from '../planning/project-not-found';
-import { ProjectSubnav } from '../planning/project-subnav';
-import '../planning/planning.css';
+import { WorkFrame } from '../work/work-frame';
 import '../projects/projects.css';
 import './project-views.css';
 import { Icon } from '@plan/ui';
@@ -26,7 +25,6 @@ import {
   parseFilters,
   parseGroup,
   parseMonth,
-  toQuery,
 } from './view-logic';
 import { ViewToolbar } from './view-toolbar';
 
@@ -38,7 +36,7 @@ import { ViewToolbar } from './view-toolbar';
 const PAGE = 500;
 const MAX_PAGES = 4;
 
-async function loadAllTasks(
+export async function loadAllTasks(
   projectId: string,
 ): Promise<{ tasks: TaskSummary[]; truncated: boolean }> {
   const api = await getTasksApi();
@@ -70,11 +68,10 @@ export async function ProjectViewPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Search>;
 }) {
-  const [session, { id }, raw, locale, t] = await Promise.all([
+  const [session, { id }, raw, t] = await Promise.all([
     getSession(),
     params,
     searchParams,
-    getLocale(),
     getTranslations('projectViews'),
   ]);
   if (!hasPermission(session.permissions, 'task.read')) return <NoAccess />;
@@ -110,7 +107,6 @@ export async function ProjectViewPage({
       displayName: project.owner.displayName,
     });
   }
-  const projectTitle = locale === 'ar' && project.titleAr ? project.titleAr : project.title;
   const extra = {
     ...(kind === 'list' && group !== 'status' ? { group } : {}),
     ...(kind === 'calendar' ? { month: monthKey(month) } : {}),
@@ -122,23 +118,14 @@ export async function ProjectViewPage({
   const canShare = project.capabilities.update && !project.readOnly;
 
   return (
-    <>
-      <ProjectSubnav
-        projectId={id}
-        current={kind}
-        showBudget={hasPermission(session.permissions, ['project.manage_budget', 'report.read'])}
-        query={toQuery(filters)}
-      />
+    <WorkFrame
+      project={project}
+      view={kind}
+      filters={filters}
+      tasks={all}
+      action={canCreate ? <NewTaskButton projectId={id} /> : null}
+    >
       <div data-testid={`project-${kind}`}>
-        <div className="page-head">
-          <div>
-            <h1>{t(`kinds.${kind}`)}</h1>
-            <p className="muted">
-              <span className="mono">{project.code}</span> · {projectTitle} · {t(`sub.${kind}`)}
-            </p>
-          </div>
-          {canCreate ? <NewTaskButton projectId={id} /> : null}
-        </div>
         {project.readOnly ? (
           <div className="pj-override pj-ro" role="status" data-testid="readonly-banner">
             <Icon name="lock" size={16} />
@@ -191,6 +178,6 @@ export async function ProjectViewPage({
           <CalendarView tasks={tasks} today={today} month={month} filters={filters} />
         ) : null}
       </div>
-    </>
+    </WorkFrame>
   );
 }
