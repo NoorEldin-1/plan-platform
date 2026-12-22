@@ -98,7 +98,7 @@ export const SCREENS: readonly Screen[] = [
   ),
   s(
     '/projects/:id/backlog',
-    { en: 'Backlog', ar: 'الباكلوج' },
+    { en: 'Backlog', ar: 'قائمة الانتظار' },
     {
       en: 'Tasks not yet in a sprint; order them and set story points.',
       ar: 'التاسكات اللي لسه مش في سبرنت؛ رتبها وحدد نقاطها.',
@@ -109,7 +109,10 @@ export const SCREENS: readonly Screen[] = [
   s(
     '/projects/:id/sprints',
     { en: 'Sprints', ar: 'السبرنتات' },
-    { en: 'Plan, start and close sprints.', ar: 'خطط وابدأ واقفل السبرنتات.' },
+    {
+      en: 'Short periods of work, usually two weeks: put tasks in a sprint from the backlog, start it, then close it and choose where unfinished tasks go.',
+      ar: 'فترات شغل قصيرة، غالبًا أسبوعين: حط التاسكات في السبرنت من قائمة الانتظار، ابدأه، وفي الآخر اقفله واختار اللي مخلصش يروح فين.',
+    },
     ['list_sprints', 'create_sprint', 'start_sprint', 'close_sprint'],
     'projects',
   ),

@@ -23,6 +23,13 @@
 
 const REFERENCES = { 'auth-username-password-form': 'pwd', 'auth-otp-form': 'otp' };
 
+/**
+ * How long after the step a token may still carry its reference. Keycloak's default is 0 seconds: a token issued in
+ * the clock second after the code was accepted loses `otp`, so a correct sign-in was at times refused with
+ * MFA_REQUIRED. One minute covers the redirect back and the token exchange, and no more.
+ */
+export const REFERENCE_MAX_AGE_SECONDS = 60;
+
 export async function adminToken(origin, env = process.env) {
   const res = await fetch(`${origin}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
@@ -49,7 +56,10 @@ export async function applyMfaPolicy({ origin, realm = 'plan', token, flow = 'br
   for (const execution of executions) {
     const reference = REFERENCES[execution.providerId];
     if (!reference) continue;
-    const config = { 'default.reference.value': reference };
+    const config = {
+      'default.reference.value': reference,
+      'default.reference.maxAge': String(REFERENCE_MAX_AGE_SECONDS),
+    };
     if (execution.authenticationConfig) {
       const current = await (
         await fetch(`${base}/authentication/config/${execution.authenticationConfig}`, { headers })

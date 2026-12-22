@@ -3,6 +3,8 @@ import {
   buildAliases,
   describeSystemPrompt,
   describeWorkflowBody,
+  fixRecipients,
+  lateNote,
   resolveAliases,
   unnamedRefs,
   utcOffset,
@@ -65,6 +67,34 @@ describe('describe a workflow', () => {
     expect(prompt('en', 'لما تاسك تخلص ابعتلي')).toContain('in Arabic');
     expect(prompt('en', 'When a task is done')).toContain('in English');
     expect(prompt('en', 'x')).toContain('task.completed');
+  });
+  it('sends to the owner and the assignees through their own fields', () => {
+    const send = (recipientMembershipIds: string[]) => ({
+      actions: [{ key: 'notification.send', input: { title: 'x', recipientMembershipIds } }],
+    });
+    expect(
+      fixRecipients(send(['{{ trigger.payload.projectId }}', '{{trigger.payload.taskId}}'])),
+    ).toEqual({
+      actions: [
+        {
+          key: 'notification.send',
+          input: {
+            title: 'x',
+            ownerOfProjectId: '{{trigger.payload.projectId}}',
+            assigneesOfTaskId: '{{trigger.payload.taskId}}',
+          },
+        },
+      ],
+    });
+    expect(fixRecipients(send(['id-m']))).toEqual(send(['id-m']));
+  });
+  it('says what it really does when asked about a task becoming late', () => {
+    const d = { trigger: { type: 'schedule' }, actions: [{ key: 'notification.send' }] };
+    expect(lateNote('When a task becomes overdue, tell its assignee', d, 'en')?.question).toContain(
+      'cannot start',
+    );
+    expect(lateNote('لما مهمة تتأخر ابعت للمسؤول', d, 'en')?.question).toMatch(/لا يمكن/);
+    expect(lateNote('Every Monday remind me to review overdue tasks', d, 'en')).toBeNull();
   });
   it('doubts a project or person the description does not name', () => {
     const { listing } = buildAliases(refs);

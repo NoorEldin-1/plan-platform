@@ -44,6 +44,7 @@ export function validateDefinition(raw: unknown, actions: ActionLookup): Validat
       })),
     };
   const issues: DefinitionIssue[] = [];
+  const timed = ['schedule', 'at'].includes(parsed.data.trigger.type);
   parsed.data.actions.forEach((step, i) => {
     const action = actions.get(step.key);
     if (!action) {
@@ -53,6 +54,11 @@ export function validateDefinition(raw: unknown, actions: ActionLookup): Validat
     for (const p of placeholderPaths(step.input))
       if (!isPlaceholderPath(p))
         issues.push({ path: `actions.${i}.input`, message: `unsupported reference: ${p}` });
+      else if (timed && p.startsWith('trigger.payload.'))
+        issues.push({
+          path: `actions.${i}.input`,
+          message: `a schedule starts without a task or project, so ${p} is always empty`,
+        });
     const r = action.inputSchema.safeParse(substituteSamples(step.input));
     if (!r.success)
       for (const issue of r.error.issues) {

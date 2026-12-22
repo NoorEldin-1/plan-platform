@@ -95,6 +95,26 @@ export class StarterService {
           })),
         });
       }
+      if (newSprints.length) {
+        // Each new task goes to the sprint its due date falls in, so a sprint opens with its work.
+        const created = await tx.sprint.findMany({
+          where,
+          select: { id: true, startDate: true, endDate: true },
+        });
+        for (const s of created) {
+          await tx.task.updateMany({
+            where: {
+              ...where,
+              deletedAt: null,
+              sprintId: null,
+              parentId: null,
+              stageCode: { in: [...open] },
+              dueDate: { gte: s.startDate, lte: s.endDate },
+            },
+            data: { sprintId: s.id },
+          });
+        }
+      }
       const newMilestones = milestones ? [] : plan.milestones;
       if (newMilestones.length) {
         await tx.milestone.createMany({

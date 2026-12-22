@@ -6,6 +6,8 @@ import type { ActionDescription } from './actions/describe.js';
 // "Describe the automation": pure parts of turning a person's words into a workflow draft with the AI gateway.
 // ---------------------------------------------------------------------------
 
+const ARABIC = /[\u0600-\u06FF]/;
+
 export const DESCRIBE_LIMITS = { projects: 40, members: 60, destinations: 10, templates: 15 };
 
 export const describeWorkflowBody = z.strictObject({
@@ -114,6 +116,68 @@ export function resolveAliases(value: unknown, ids: Map<string, string>, isId = 
   return value;
 }
 
+const PROJECT_REF = '{{trigger.payload.projectId}}';
+const TASK_REF = '{{trigger.payload.taskId}}';
+const tight = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, '') : v);
+
+/**
+ * Moves "the project owner" and "the people assigned" to the fields made for them. Models put the project's or the
+ * task's reference in the list of people, which is valid but reaches nobody.
+ */
+export function fixRecipients(definition: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(definition.actions)) return definition;
+  const actions = definition.actions.map((a: unknown) => {
+    const action = a as { key?: unknown; input?: Record<string, unknown> } | null;
+    const list = action?.input?.recipientMembershipIds;
+    if (action?.key !== 'notification.send' || !Array.isArray(list)) return a;
+    const owner = (v: unknown) => [PROJECT_REF, 'ownerOfProjectId'].includes(String(tight(v)));
+    const assigned = (v: unknown) =>
+      [TASK_REF, '{{trigger.resourceId}}', 'assigneesOfTaskId'].includes(String(tight(v)));
+    const { recipientMembershipIds: _, ...rest } = action.input!;
+    const people = list.filter((v) => !owner(v) && !assigned(v));
+    return {
+      ...action,
+      input: {
+        ...rest,
+        ...(people.length ? { recipientMembershipIds: people } : {}),
+        ...(list.some(owner) ? { ownerOfProjectId: PROJECT_REF } : {}),
+        ...(list.some(assigned) ? { assigneesOfTaskId: TASK_REF } : {}),
+      },
+    };
+  });
+  return { ...definition, actions };
+}
+
+/** "When a task becomes late…": no event exists for it, unlike "every Monday remind me of late tasks". */
+const WHEN_LATE =
+  /\b(when|whenever|once|if|as soon as)\b.{0,60}\b(overdue|late|past (its |the )?due)\b|(لما|عندما|اذا|إذا|لو|اول ما|أول ما|كل ما).{0,60}(متأخر|متاخر|تتأخر|تتاخر|يتأخر|يتاخر|اتأخر|اتاخر|تأخر|تاخر)/i;
+
+/** What really happens with a request about a task becoming late, instead of the model's own description of it. */
+export function lateNote(
+  description: string,
+  definition: Record<string, unknown>,
+  locale: 'en' | 'ar',
+): { steps: string[]; question: string } | null {
+  const type = (definition.trigger as { type?: unknown } | undefined)?.type;
+  const actions = Array.isArray(definition.actions) ? definition.actions : [];
+  const reminds = actions.every((a: { key?: unknown }) => a?.key === 'notification.send');
+  if (type !== 'schedule' || !reminds || !WHEN_LATE.test(description)) return null;
+  return locale === 'ar' || ARABIC.test(description)
+    ? {
+        steps: ['يبدأ في مواعيد ثابتة، لا لحظة تأخر المهمة.', 'يذكّرك بمراجعة المهام المتأخرة.'],
+        question:
+          'لا يمكن بدء أتمتة لحظة تأخر مهمة بعينها. هذا تذكير منتظم بدلا من ذلك، ويصل كل شخص عدد مهامه المتأخرة في ملخصه اليومي.',
+      }
+    : {
+        steps: [
+          'It starts at fixed times, not at the moment a task becomes late.',
+          'It reminds you to check the late tasks.',
+        ],
+        question:
+          'An automation cannot start when one task becomes late. This is a regular reminder instead, and everyone already sees how many of their tasks are late in their daily summary.',
+      };
+}
+
 /** Hours and minutes the zone is ahead of UTC at `now`, e.g. `+03:00`. */
 export function utcOffset(timezone: string, now: Date): string {
   const name =
@@ -128,8 +192,7 @@ export function describeSystemPrompt(
   body: DescribeWorkflowBody,
   now: Date,
 ): string {
-  const language =
-    body.locale === 'ar' || /[\u0600-\u06FF]/.test(body.description) ? 'Arabic' : 'English';
+  const language = body.locale === 'ar' || ARABIC.test(body.description) ? 'Arabic' : 'English';
   return [
     "You turn a manager's words into one workflow definition for a project platform.",
     'Shape: {"trigger":T,"conditions":[C],"actions":[{"key":"...","input":{...}}]}',

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-22
+
+### Changed
+- The starting plan puts its tasks in the sprint of their due date, and the Sprints page says what a sprint is.
+- The Arabic name of the backlog is now «قائمة الانتظار»; the old one read like "late tasks".
+
+### Fixed
+- Knowledge search shows an answer only when the sources really hold it; otherwise it says so and points to Ask Plane.
+- Described automations reach the project owner and the assignees, a scheduled automation can no longer refer to a task it does not have, and a request about a task becoming late says what is possible.
+- Where a second factor is enforced, a correct one-time code is no longer refused when the sign-in crosses a clock second.
+
 ## [1.3.1] - 2026-12-22
 
 ### Added

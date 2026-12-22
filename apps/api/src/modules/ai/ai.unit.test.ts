@@ -3,7 +3,7 @@ import { HttpException } from '@nestjs/common';
 import { mockArgsFor } from '@plan/ai-sdk';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson, proposalHash, type BoundAction } from './ai.hash.js';
-import { buildMessages, namedProject, quoteData, systemPrompt } from './ai.prompt.js';
+import { buildMessages, namedProject, quoteData, quotesFound, systemPrompt } from './ai.prompt.js';
 import { PAYLOADS } from './ai.proposals.service.js';
 import { chunkText, vectorLiteral } from './ai.retrieval.service.js';
 import { applyProposalBody, outputInvalid, summaryBody } from './ai.schemas.js';
@@ -236,4 +236,12 @@ describe('the project a question names', () => {
     expect(named('What is in the tasks project?')).toBe('TSK');
     expect(named('Compare Majlis SaaS with RYN')).toBeNull();
   });
+});
+
+it('a quoted passage counts only when a source holds it', () => {
+  const sources = ['RYN Rayan\nThe clinic opens at 9:00, every day.'];
+  expect(quotesFound(['the clinic opens at 9:00'], sources)).toBe(true);
+  expect(quotesFound(['Remote meetings are supported'], sources)).toBe(false);
+  expect(quotesFound(['day'], sources)).toBe(false);
+  expect(quotesFound([], sources)).toBe(false);
 });

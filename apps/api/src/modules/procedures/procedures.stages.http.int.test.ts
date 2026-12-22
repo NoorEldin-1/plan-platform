@@ -398,6 +398,21 @@ describe('stage engine', () => {
     expect(detail.body.progress.ratio).toBeCloseTo(expected.value / 100, 5);
   });
 
+  it('the starting plan opens its sprints with the tasks due in them', async () => {
+    const p = await mkProject('Sprint plan');
+    const res = await owner().post<{ tasks: number; sprints: number }>(
+      `projects/${p}/procedure/starter-plan`,
+      { locale: 'en' },
+    );
+    expect(res.status, res.text).toBeLessThan(300);
+    expect(res.body.sprints).toBeGreaterThan(0);
+    const list = await owner().get<{ items: { taskCount: number }[] }>(`projects/${p}/sprints`);
+    const planned = list.body.items.reduce((n, s) => n + s.taskCount, 0);
+    expect(planned).toBeGreaterThan(0);
+    expect(planned).toBeLessThanOrEqual(res.body.tasks);
+    expect(list.body.items.filter((s) => s.taskCount > 0).length).toBeGreaterThan(1);
+  });
+
   it('the status line in English and Arabic', async () => {
     const p = await mkProject('Partner portal');
     await finish(p, 'S1');

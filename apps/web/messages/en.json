@@ -2039,7 +2039,7 @@
     },
     "sprints": {
       "title": "Sprints",
-      "sub": "One active sprint at a time. Closing a sprint decides where unfinished work goes.",
+      "sub": "A sprint is a short period of work, usually two weeks. Put tasks in it from the backlog, start it, then close it and choose where unfinished work goes. One active sprint at a time.",
       "new": "New sprint",
       "create": "Create sprint",
       "created": "{name} created",

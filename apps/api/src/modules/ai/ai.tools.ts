@@ -64,6 +64,14 @@ export const TOOL_ARGS = {
   // The report type list is fixed at runtime (the report registry); see reportQueryArgs().
   report_query: z.strictObject({ type: line(64) }),
   knowledge: z.strictObject({
+    /** Passages copied from the sources; the server checks them, so an invented answer is not shown. */
+    quotes: z
+      .array(text(1000))
+      .max(10)
+      .describe(
+        'Exact passages copied word for word from the sources that hold the answer; [] when none does',
+      )
+      .optional(),
     answer: line(4000),
     citations: z.array(z.number().int().min(1).max(50)).max(10),
   }),
@@ -121,10 +129,12 @@ export function toolFor(
 ): ToolDefinition {
   const schema =
     capability === 'report_query' ? reportQueryArgs(reportTypes) : TOOL_ARGS[capability];
+  const parameters = jsonSchema(schema) as Record<string, unknown> & { properties?: object };
   return {
     name: TOOL_NAMES[capability],
     description: DESCRIPTIONS[capability],
-    parameters: jsonSchema(schema),
+    // Optional fields are asked for too: small models leave out what is not required.
+    parameters: { ...parameters, required: Object.keys(parameters.properties ?? {}) },
   };
 }
 
