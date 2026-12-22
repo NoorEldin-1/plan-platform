@@ -1855,6 +1855,20 @@ model Objective {
   @@map("objectives")
 }
 
+/// A project that delivers an objective.
+model ObjectiveProject {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  objectiveId    String   @map("objective_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, objectiveId, projectId])
+  @@index([organizationId, projectId])
+  @@map("objective_projects")
+}
+
 model KeyResult {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId    String   @map("organization_id") @db.Uuid

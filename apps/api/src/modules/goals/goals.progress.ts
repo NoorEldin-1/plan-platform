@@ -25,4 +25,24 @@ export function worstConfidence(values: readonly Confidence[]): Confidence | nul
   return worst;
 }
 
+export type Pace = 'done' | 'on_track' | 'behind' | 'late';
+
+/** How far behind the calendar a goal may be before it is called behind. */
+const PACE_TOLERANCE = 0.15;
+
+/** The share of the period that has passed on `today` (days as `yyyy-mm-dd`), 0..1. */
+export function elapsedShare(start: string, end: string, today: string): number {
+  const day = (s: string): number => Date.parse(`${s}T00:00:00Z`) / 86_400_000;
+  const total = day(end) - day(start) + 1;
+  return Math.min(1, Math.max(0, (day(today) - day(start)) / total));
+}
+
+/** Progress against the calendar: a goal nobody has measured yet counts as zero progress. */
+export function paceOf(progress: number | null, start: string, end: string, today: string): Pace {
+  const done = progress ?? 0;
+  if (done >= 1) return 'done';
+  if (today > end) return 'late';
+  return done + PACE_TOLERANCE < elapsedShare(start, end, today) ? 'behind' : 'on_track';
+}
+
 export const ratioString = (r: number | null): string | null => (r === null ? null : r.toFixed(4));

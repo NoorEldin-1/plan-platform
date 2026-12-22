@@ -30,6 +30,19 @@ export interface KeyResult {
   updatedAt: string;
 }
 
+export type Pace = 'done' | 'on_track' | 'behind' | 'late';
+
+export interface GoalProject {
+  id: string;
+  code: string;
+  title: string;
+  titleAr: string | null;
+  status: string;
+  targetDate: string;
+  progress: string | null;
+  overdueTasks: number;
+}
+
 export interface Objective {
   id: string;
   title: string;
@@ -41,6 +54,13 @@ export interface Objective {
   periodEnd: string;
   status: ObjectiveStatus;
   progress: string | null;
+  progressSource: 'key_results' | 'projects' | null;
+  /** Share of the period that has passed. */
+  expected: string;
+  /** Active goals only. */
+  pace: Pace | null;
+  lastCheckInAt: string | null;
+  projects: GoalProject[];
   confidence: Confidence | null;
   keyResultCount: number;
   canManage: boolean;
@@ -69,19 +89,30 @@ export interface CreateObjectiveInput {
   parentObjectiveId?: string | null;
   periodStart: string;
   periodEnd: string;
+  projectIds?: string[];
+}
+
+export interface UpdateObjectiveInput extends Partial<Omit<CreateObjectiveInput, 'departmentId'>> {
+  expectedVersion: number;
+  status?: ObjectiveStatus;
+}
+
+export interface UpdateKeyResultInput {
+  expectedVersion: number;
+  title?: string;
+  targetValue?: number;
 }
 
 export interface GoalsApi {
   list(filters?: {
     status?: ObjectiveStatus | 'all';
     q?: string;
+    departmentId?: string;
   }): Promise<{ items: Objective[]; canCreate: boolean }>;
   get(id: string): Promise<ObjectiveDetail>;
   create(input: CreateObjectiveInput): Promise<ObjectiveDetail>;
-  update(
-    id: string,
-    input: { expectedVersion: number; title?: string; status?: ObjectiveStatus },
-  ): Promise<ObjectiveDetail>;
+  update(id: string, input: UpdateObjectiveInput): Promise<ObjectiveDetail>;
+  updateKeyResult(id: string, input: UpdateKeyResultInput): Promise<KeyResult>;
   addKeyResult(
     objectiveId: string,
     input: { title: string; unit?: string; startValue?: number; targetValue: number },
@@ -97,11 +128,16 @@ export function createHttpGoalsApi(transport: OrgTransport): GoalsApi {
   const call = makeCall(transport);
   const id = (v: string) => encodeURIComponent(v);
   return {
-    list: (f = {}) => call('GET', `/goals/objectives${qs({ status: f.status, q: f.q })}`),
+    list: (f = {}) =>
+      call(
+        'GET',
+        `/goals/objectives${qs({ status: f.status, q: f.q, departmentId: f.departmentId })}`,
+      ),
     get: (oid) => call('GET', `/goals/objectives/${id(oid)}`),
     create: (input) => call('POST', '/goals/objectives', input),
     update: (oid, input) => call('PATCH', `/goals/objectives/${id(oid)}`, input),
     addKeyResult: (oid, input) => call('POST', `/goals/objectives/${id(oid)}/key-results`, input),
+    updateKeyResult: (kid, input) => call('PATCH', `/goals/key-results/${id(kid)}`, input),
     checkIn: (kid, input) => call('POST', `/goals/key-results/${id(kid)}/check-ins`, input),
     listCheckIns: (kid) => call('GET', `/goals/key-results/${id(kid)}/check-ins`),
   };

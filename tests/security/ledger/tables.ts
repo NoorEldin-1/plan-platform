@@ -107,6 +107,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   notification_deliveries: tenant(),
   notification_preferences: tenant('owner_only: organization AND user'),
   notifications: tenant('recipient_only: organization AND recipient user'),
+  objective_projects: tenant(),
   objectives: tenant(),
   outbox_events: tenant(),
   project_budget_settings: tenant(),

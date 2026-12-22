@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const id = z.guid().transform((s) => s.toLowerCase());
 const date = z.iso.date();
+/** The projects that deliver the goal; on update the list replaces the one before. */
+const projectIds = z.array(id).max(20);
 const money = z.number().finite().min(-1e12).max(1e12);
 
 export const OBJECTIVE_STATUSES = ['draft', 'active', 'closed'] as const;
@@ -17,6 +19,7 @@ export const createObjectiveBody = z
     parentObjectiveId: id.nullish(),
     periodStart: date,
     periodEnd: date,
+    projectIds: projectIds.optional(),
   })
   .refine((b) => b.periodEnd >= b.periodStart, {
     path: ['periodEnd'],
@@ -33,6 +36,7 @@ export const updateObjectiveBody = z.strictObject({
   periodStart: date.optional(),
   periodEnd: date.optional(),
   status: z.enum(OBJECTIVE_STATUSES).optional(),
+  projectIds: projectIds.optional(),
 });
 export type UpdateObjectiveBody = z.output<typeof updateObjectiveBody>;
 
