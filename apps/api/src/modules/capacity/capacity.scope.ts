@@ -35,6 +35,7 @@ export async function workloadScope(tx: Tx, actor: Actor): Promise<WorkloadScope
         departmentId: true,
         ownerMembershipId: true,
         visibility: true,
+        deletedAt: true,
         members: { select: { membershipId: true } },
       },
     });

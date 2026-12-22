@@ -34,6 +34,7 @@ export async function resolveScope(
       departmentId: true,
       ownerMembershipId: true,
       visibility: true,
+      deletedAt: true,
       members: {
         where: { membershipId: principal.membershipId ?? '' },
         select: { membershipId: true },

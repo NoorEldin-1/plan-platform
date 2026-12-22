@@ -73,7 +73,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     permission: 'project.update',
     route: 'PATCH /projects/:id',
     description:
-      'Edit a project (title, dates YYYY-MM-DD, department, client reference...). Pass expectedVersion from get_project.',
+      'Edit a project (title, owner, dates YYYY-MM-DD, department, client reference, scope, visibility, budget with currency...). Pass expectedVersion from get_project.',
     input: routeInput({ id }, updateProject),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], updateProject);
@@ -94,6 +94,21 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], transitionProject);
       return svc(ProjectsService).transition(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'delete_project',
+    module: 'projects',
+    kind: 'write',
+    sensitive: true,
+    permission: 'project.archive',
+    route: 'DELETE /projects/:id',
+    description:
+      'Delete a project: it disappears for everyone with its tasks and files, and cannot be brought back from Plane. To hide it and keep a way back, archive it with transition_project.',
+    input: routeInput({ id }),
+    run: async (actor, args) => {
+      await svc(ProjectsService).remove(actor, args.id.toLowerCase());
+      return { deleted: true };
     },
   }),
   tool({

@@ -67,6 +67,7 @@ export function toProjectDto(row: ProjectListRow, principal: Principal): Project
     departmentId: row.departmentId,
     ownerMembershipId: row.ownerMembershipId,
     visibility: row.visibility,
+    deletedAt: row.deletedAt,
   };
   const resource = projectResource(access);
   return {

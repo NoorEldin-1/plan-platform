@@ -327,6 +327,7 @@ export class WorkloadService {
           departmentId: true,
           ownerMembershipId: true,
           visibility: true,
+          deletedAt: true,
           members: { select: { membershipId: true } },
         },
       });
@@ -369,6 +370,7 @@ export class WorkloadService {
         departmentId: true,
         ownerMembershipId: true,
         visibility: true,
+        deletedAt: true,
         members: { where: { membershipId: actor.membershipId }, select: { id: true } },
       },
     });

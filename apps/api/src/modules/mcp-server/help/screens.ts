@@ -53,6 +53,7 @@ export const SCREENS: readonly Screen[] = [
       'analyze_project',
       'update_project',
       'transition_project',
+      'delete_project',
       'create_phase',
       'create_milestone',
       'create_deliverable',

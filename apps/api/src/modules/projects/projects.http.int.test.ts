@@ -691,6 +691,51 @@ describe('GET /projects and GET /projects/:id', () => {
   });
 });
 
+describe('DELETE /projects/:id', () => {
+  it('hides the project from everyone, keeps an audit row and works on an archived one', async () => {
+    const p = await mk({ visibility: 'org' });
+    expect((await as('employee').delete(`projects/${p.id}`)).status).toBe(403);
+    expect((await ownerA().delete(`projects/${p.id}`)).status).toBe(204);
+    expect((await ownerA().get(`projects/${p.id}`)).status).toBe(404);
+    const all = await ownerA().get<{ items: { id: string }[] }>(`projects?status=all&q=${p.code}`);
+    expect(all.body.items.map((x) => x.id)).not.toContain(p.id);
+    expect((await ownerA().delete(`projects/${p.id}`)).status).toBe(404);
+    expect((await audit(A(), 'project.delete')).some((x) => x.resourceId === p.id)).toBe(true);
+
+    const q = await mk();
+    expect((await ownerA().post(`projects/${q.id}/transitions`, { to: 'archived' })).status).toBe(
+      200,
+    );
+    expect((await ownerA().delete(`projects/${q.id}`)).status).toBe(204);
+    expect((await ownerA().get(`projects/${q.id}`)).status).toBe(404);
+  });
+});
+
+describe('the owner and managers of a project', () => {
+  it('see and run their own project, budget included, and gain nothing outside it', async () => {
+    const mine = await mk({ budget: '10.00', currency: 'EGP' });
+    const other = await mk();
+    const employee = h.fx.orgA.memberships.employee!.id;
+    const me = as('employee');
+    expect((await me.get(`projects/${mine.id}`)).status).toBe(404);
+
+    const moved = await ownerA().patch<Project>(`projects/${mine.id}`, {
+      ownerMembershipId: employee,
+      expectedVersion: 1,
+    });
+    expect(moved.status, moved.text).toBe(200);
+    expect(moved.body.owner.membershipId).toBe(employee);
+
+    expect((await me.get(`projects/${mine.id}/budget`)).status).toBe(200);
+    expect(
+      (await me.patch(`projects/${mine.id}`, { title: 'Mine', expectedVersion: 2 })).status,
+    ).toBe(200);
+    expect((await me.delete(`projects/${mine.id}`)).status).toBe(403);
+    expect((await me.get(`projects/${other.id}`)).status).toBe(404);
+    expect((await me.get(`projects/${other.id}/budget`)).status).toBe(404);
+  });
+});
+
 describe('PATCH /projects/:id', () => {
   it('updates fields, bumps the version and writes audit + event', async () => {
     const p = await mk({ budget: '10.00', currency: 'EGP' });

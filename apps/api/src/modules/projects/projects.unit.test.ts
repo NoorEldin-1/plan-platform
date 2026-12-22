@@ -33,6 +33,7 @@ const OTHER = '77777777-7777-4777-8777-777777777777';
 const project = (over: Partial<ProjectAccessRow> = {}): ProjectAccessRow => ({
   id: PID,
   organizationId: ORG,
+  deletedAt: null,
   workspaceId: WS,
   departmentId: D1,
   ownerMembershipId: OTHER,

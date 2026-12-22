@@ -248,6 +248,7 @@ export class DailyReportsService {
               departmentId: true,
               ownerMembershipId: true,
               visibility: true,
+              deletedAt: true,
             },
           })
         : [];

@@ -74,6 +74,14 @@ export class ProjectsController {
     return this.projects.update(actor, id, body);
   }
 
+  /** Hides the project and everything in it from everyone (the audit trail keeps it). */
+  @Delete(':id')
+  @HttpCode(204)
+  @RequireAnyScope('project.archive')
+  remove(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string): Promise<void> {
+    return this.projects.remove(actor, id);
+  }
+
   /** Lifecycle: the permission depends on the move (archive/restore, deliver, other), checked by the service. */
   @Post(':id/transitions')
   @HttpCode(200)

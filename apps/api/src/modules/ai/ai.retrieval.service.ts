@@ -281,6 +281,7 @@ export class AiRetrievalService {
           departmentId: true,
           ownerMembershipId: true,
           visibility: true,
+          deletedAt: true,
           members: { where: { membershipId: actor.membershipId }, select: { id: true } },
         },
       });

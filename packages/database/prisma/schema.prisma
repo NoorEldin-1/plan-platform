@@ -483,6 +483,8 @@ model Project {
   // Optimistic concurrency token: +1 on every change.
   version                      Int               @default(1)
   archivedAt                   DateTime?         @map("archived_at") @db.Timestamptz(3)
+  // Deleted projects stay archived and are hidden from everyone.
+  deletedAt                    DateTime?         @map("deleted_at") @db.Timestamptz(3)
   // Manual health override (all four set together, CHECK in the raw migration): on_track | at_risk | off_track.
   healthOverride               String?           @map("health_override")
   healthOverrideReason         String?           @map("health_override_reason")

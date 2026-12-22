@@ -178,6 +178,7 @@ export class BlockersService {
             departmentId: true,
             ownerMembershipId: true,
             visibility: true,
+            deletedAt: true,
             code: true,
             title: true,
             titleAr: true,

@@ -168,6 +168,12 @@ export interface CreateProjectProcedureBody {
 /** Fields of an existing project that its editors may change; only the given ones change. */
 export interface UpdateProjectBody {
   title?: string;
+  titleAr?: string | null;
+  ownerMembershipId?: string;
+  scope?: string | null;
+  visibility?: Project['visibility'];
+  budget?: string | null;
+  currency?: string | null;
   clientReference?: string | null;
   departmentId?: string | null;
   objective?: string | null;
@@ -199,6 +205,7 @@ export interface ProjectsApi {
     input: { name: string; nameAr?: string; required: boolean },
   ): Promise<ProjectDeliverable>;
   updateProject(id: string, input: UpdateProjectBody): Promise<ProjectDetail>;
+  deleteProject(id: string): Promise<void>;
   addMember(
     projectId: string,
     input: { membershipId: string; role: ProjectMemberRole },
@@ -249,6 +256,9 @@ export function createHttpProjectsApi(transport: OrgTransport): ProjectsApi {
       call('PATCH', `/projects/${id(pid)}/deliverables/${id(did)}`, input),
     createDeliverable: (pid, input) => call('POST', `/projects/${id(pid)}/deliverables`, input),
     updateProject: (pid, input) => call('PATCH', `/projects/${id(pid)}`, input),
+    deleteProject: async (pid) => {
+      await call('DELETE', `/projects/${id(pid)}`);
+    },
     addMember: (pid, input) => call('POST', `/projects/${id(pid)}/members`, input),
     removeMember: async (pid, mid) => {
       await call('DELETE', `/projects/${id(pid)}/members/${id(mid)}`);

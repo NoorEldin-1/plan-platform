@@ -140,6 +140,7 @@ export class ProjectsService {
         after: { createdAt: Date; id: string } | undefined,
       ): Prisma.ProjectWhereInput => ({
         organizationId: actor.organizationId,
+        deletedAt: null,
         ...(query.status === 'all'
           ? {}
           : query.status
@@ -436,6 +437,15 @@ export class ProjectsService {
           ),
         );
       }
+      const newOwner =
+        input.ownerMembershipId !== undefined &&
+        input.ownerMembershipId !== before.ownerMembershipId
+          ? input.ownerMembershipId
+          : undefined;
+      if (newOwner) {
+        authorize(actor.principal, 'project.manage_members', projectResource(before));
+        await this.assertActiveMembers(tx, actor, [newOwner], newOwner);
+      }
       if (before.version !== input.expectedVersion) throw staleVersion('Project');
 
       const startDate = input.startDate ?? day(before.startDate);
@@ -460,6 +470,7 @@ export class ProjectsService {
       const data: Prisma.ProjectUncheckedUpdateManyInput = {
         ...(changes.title !== undefined ? { title: changes.title } : {}),
         ...(changes.titleAr !== undefined ? { titleAr: changes.titleAr } : {}),
+        ...(newOwner ? { ownerMembershipId: newOwner } : {}),
         ...(changes.workspaceId !== undefined ? { workspaceId: changes.workspaceId } : {}),
         ...(changes.departmentId !== undefined ? { departmentId: changes.departmentId } : {}),
         ...(changes.clientReference !== undefined
@@ -483,6 +494,25 @@ export class ProjectsService {
         data: { ...data, version: { increment: 1 }, updatedAt: new Date() },
       });
       if (result.count === 0) throw staleVersion('Project');
+      // The owner is always on the team as a manager; the previous owner stays on it.
+      if (newOwner) {
+        await tx.projectMember.upsert({
+          where: {
+            organizationId_projectId_membershipId: {
+              organizationId: actor.organizationId,
+              projectId: id,
+              membershipId: newOwner,
+            },
+          },
+          create: {
+            organizationId: actor.organizationId,
+            projectId: id,
+            membershipId: newOwner,
+            role: 'manager',
+          },
+          update: { role: 'manager' },
+        });
+      }
 
       const changed = Object.keys(changes).filter(
         (k) => (changes as Record<string, unknown>)[k] !== undefined,
@@ -567,6 +597,37 @@ export class ProjectsService {
         payload: { from, to, ...(input.reason ? { reason: input.reason } : {}) },
       });
       return this.detail(tx, actor, id);
+    });
+  }
+
+  /**
+   * Deletes a project: it is archived and hidden from everyone, with its tasks and files. The records stay in the
+   * database for the audit trail; its code is not reused.
+   */
+  async remove(actor: Actor, id: string): Promise<void> {
+    await this.run(actor, async (tx) => {
+      const before = await this.loadWritable(tx, actor, id, 'project.archive', {
+        allowArchived: true,
+      });
+      const now = new Date();
+      const result = await tx.project.updateMany({
+        where: { id, organizationId: actor.organizationId, version: before.version },
+        data: {
+          status: 'archived',
+          archivedAt: before.archivedAt ?? now,
+          deletedAt: now,
+          version: { increment: 1 },
+          updatedAt: now,
+        },
+      });
+      if (result.count === 0) throw staleVersion('Project');
+      await recordChange(tx, actor, {
+        operation: 'project.delete',
+        resourceType: 'project',
+        resourceId: id,
+        summary: { before: { code: before.code, title: before.title, status: before.status } },
+        eventType: 'project.deleted',
+      });
     });
   }
 

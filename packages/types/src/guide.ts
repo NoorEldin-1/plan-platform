@@ -1181,8 +1181,8 @@ export const SECTIONS: Section[] = [
             ar: 'تحديد كمُسلَّم: المالك ومدير القسم ومدير المشروع. بيترفض لو في مخرجات مطلوبة لسه مفتوحة.',
           },
           {
-            en: 'Archive and restore: owner and department manager. A delivered project can only be archived.',
-            ar: 'الأرشفة والاستعادة: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف.',
+            en: 'Archive, restore and delete: owner and department manager. A delivered project can only be archived or deleted. Delete is in “Actions” and asks for the project code; the project then disappears for everyone and cannot be brought back from Plane.',
+            ar: 'الأرشفة والاستعادة والحذف: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف أو يتحذف. الحذف من قائمة “الإجراءات” وبيطلب كود المشروع، وبعدها المشروع بيختفي عند الكل ومبيرجعش من Plane.',
           },
         ],
       },
@@ -1258,8 +1258,8 @@ export const SECTIONS: Section[] = [
             ar: 'المخاطر: مخاطر المشروع والتعامل معاها.',
           },
           {
-            en: 'Budget: planned against actual per line. Seen by owner, executive, department and project managers, and marketing manager.',
-            ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها المالك والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
+            en: 'Budget: planned against actual per line. Seen by the owner and managers of the project, and by organization owners, executives, department and project managers, and marketing managers.',
+            ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها مالك المشروع والمديرين بتوعه، ومالك المؤسسة والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
           },
           {
             en: 'Files: everything uploaded to the project, including the files added while creating it.',
