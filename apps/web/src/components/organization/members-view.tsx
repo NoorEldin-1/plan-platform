@@ -32,6 +32,8 @@ import { OwnershipCard } from './ownership-card';
 import { useOrgActions } from './use-org-actions';
 import { Select } from '../controls';
 
+const SCOPE_KEY = { workspace: 'Workspace', department: 'Department', project: 'Project' } as const;
+
 export interface MembersViewProps {
   members: Member[];
   nextCursor: string | null;
@@ -72,7 +74,8 @@ export function MembersView({
   const [search, setSearch] = useState(filters.q);
 
   const canSuspend = can('member.suspend');
-  const canGrant = can('role.grant');
+  // Roles are given and taken away by organization owners only (the API enforces it).
+  const canGrant = can('org.transfer_ownership');
   const filtered = Boolean(filters.q || filters.status || filters.departmentId);
 
   function navigate(next: Partial<typeof filters>) {
@@ -168,7 +171,23 @@ export function MembersView({
     g.scopeType === 'organization'
       ? tc('wholeOrg')
       : (departments.find((d) => d.id === g.scopeId)?.name ??
-        t(`grants.scope${g.scopeType === 'workspace' ? 'Workspace' : 'Department'}`));
+        t(`grants.scope${SCOPE_KEY[g.scopeType]}`));
+
+  /** The same role on several projects is one line with a count, not one line per project. */
+  const roleLines = (m: Member) => {
+    const lines = new Map<
+      string,
+      { grant: Member['roles'][number]; scope: string; count: number }
+    >();
+    for (const g of m.roles) {
+      const scope = scopeText(g);
+      const key = `${g.roleId}|${scope}`;
+      const line = lines.get(key);
+      if (line) line.count += 1;
+      else lines.set(key, { grant: g, scope, count: 1 });
+    }
+    return [...lines.values()];
+  };
 
   return (
     <>
@@ -263,7 +282,7 @@ export function MembersView({
                           <span className="muted">{t('noGrants')}</span>
                         ) : (
                           <div className="og-grants">
-                            {m.roles.map((g) => (
+                            {roleLines(m).map(({ grant: g, scope, count }) => (
                               <span className="og-grant" key={g.grantId}>
                                 <Badge tone={g.key === 'owner' ? 'violet' : 'blue'}>
                                   {roleLabel(tr, {
@@ -272,7 +291,9 @@ export function MembersView({
                                     isSystem: !g.key.startsWith('custom_'),
                                   })}
                                 </Badge>
-                                <span className="og-scope">{scopeText(g)}</span>
+                                <span className="og-scope">
+                                  {count > 1 ? `${scope} × ${count}` : scope}
+                                </span>
                               </span>
                             ))}
                           </div>

@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
-import { explainGrantDelegation, type GrantTarget, type RoleDefinition } from '@plan/permissions';
+import {
+  explainGrantDelegation,
+  isActiveOwner,
+  type Decision,
+  type GrantOptions,
+  type GrantTarget,
+  type RoleDefinition,
+} from '@plan/permissions';
 import type { CreateGrantInput } from '@plan/validation';
 import { DB } from '../../database/database.module.js';
 import { toRoleDefinition } from '../../auth/principal.js';
@@ -57,6 +64,26 @@ const toDto = (g: GrantRow): GrantDto => ({
 
 type DbRole = Parameters<typeof toRoleDefinition>[0];
 
+/**
+ * Who may give a role to a member or take it away: organization owners only, whatever permissions another role
+ * carries. The one exception is client access to a project, which the project's own people share (`client.manage_access`).
+ */
+function explainGrant(
+  actor: Actor,
+  role: RoleDefinition,
+  scope: GrantTarget,
+  options?: GrantOptions,
+): Decision {
+  const decision = explainGrantDelegation(actor.principal, role, scope, options);
+  if (!decision.allowed || role.isClientRole === true || isActiveOwner(actor.principal))
+    return decision;
+  return {
+    allowed: false,
+    reason: 'owner_required',
+    message: 'Only an organization owner can give or remove roles.',
+  };
+}
+
 @Injectable()
 export class GrantsService {
   constructor(@Inject(DB) private readonly db: PrismaClient) {}
@@ -97,12 +124,9 @@ export class GrantsService {
 
       const scope = await this.resolveScope(tx, actor, input);
       const granteeType = toSnapshot(target).membershipType;
-      const decision = explainGrantDelegation(
-        actor.principal,
-        toRoleDefinition(role as DbRole),
-        scope,
-        { granteeType },
-      );
+      const decision = explainGrant(actor, toRoleDefinition(role as DbRole), scope, {
+        granteeType,
+      });
       if (!decision.allowed) return { denied: decision, role } as const;
 
       let created;
@@ -190,11 +214,7 @@ export class GrantsService {
                 scopeId: grant.scopeId as string,
               };
       // You can only revoke what you could grant.
-      const decision = explainGrantDelegation(
-        actor.principal,
-        toRoleDefinition(grant.role as DbRole),
-        scope,
-      );
+      const decision = explainGrant(actor, toRoleDefinition(grant.role as DbRole), scope);
       if (!decision.allowed) return { denied: decision, role: grant.role } as const;
 
       const holder = await tx.membership.findFirstOrThrow({
