@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { withSystem, withTenant, type Tx } from '@plan/database';
+import { BUILTIN_PROCEDURES_VERSION } from '@plan/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { seedBuiltinProcedures } from './templates.seed.js';
@@ -116,14 +117,21 @@ describe('built-in templates', () => {
       { db: h.db },
     );
     expect(rows.map(({ descriptionAr: _, ...r }) => r)).toEqual(
-      ['MASTER', 'T1', 'T2', 'T3', 'T4'].map((code) => ({ code, latestVersion: 2, builtIn: true })),
+      ['MASTER', 'T1', 'T2', 'T3', 'T4'].map((code) => ({
+        code,
+        latestVersion: BUILTIN_PROCEDURES_VERSION,
+        builtIn: true,
+      })),
     );
     // Every built-in template has an Arabic description (shown when the UI is Arabic).
     for (const r of rows) expect(r.descriptionAr).toMatch(/[\u0600-\u06FF]/);
     const versions = await withTenant(
       orgId,
       h.fx.orgA.users.owner.id,
-      (tx) => tx.procedureTemplateVersion.count({ where: { organizationId: orgId, version: 2 } }),
+      (tx) =>
+        tx.procedureTemplateVersion.count({
+          where: { organizationId: orgId, version: BUILTIN_PROCEDURES_VERSION },
+        }),
       { db: h.db },
     );
     expect(versions).toBe(5);
