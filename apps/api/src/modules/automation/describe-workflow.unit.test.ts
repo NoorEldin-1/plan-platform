@@ -87,6 +87,41 @@ describe('describe a workflow', () => {
       ],
     });
     expect(fixRecipients(send(['id-m']))).toEqual(send(['id-m']));
+    // A field the event does not have: the assignees when it says so, otherwise nobody.
+    expect(
+      fixRecipients(send(['id-m', '{{trigger.payload.assigneeMembershipIds}}', '{{trigger.x}}'])),
+    ).toEqual({
+      actions: [
+        {
+          key: 'notification.send',
+          input: {
+            title: 'x',
+            recipientMembershipIds: ['id-m'],
+            assigneesOfTaskId: '{{trigger.payload.taskId}}',
+          },
+        },
+      ],
+    });
+  });
+  it('names a task by its code and keeps a scheduled reminder free of a task', () => {
+    const action = (input: Record<string, unknown>) => [{ key: 'notification.send', input }];
+    expect(
+      fixRecipients({
+        trigger: { type: 'event', event: 'task.completed' },
+        actions: action({ title: 'Done: {{ trigger.payload.taskId }}', ownerOfProjectId: 'p' }),
+      }).actions,
+    ).toEqual(action({ title: 'Done: {{trigger.payload.code}}', ownerOfProjectId: 'p' }));
+    expect(
+      fixRecipients({
+        trigger: { type: 'schedule', cron: '0 7 * * 1-5' },
+        actions: action({
+          title: 'Late',
+          link: '/tasks/{{trigger.payload.taskId}}',
+          assigneesOfTaskId: '{{trigger.payload.taskId}}',
+          recipientMembershipIds: ['id-me'],
+        }),
+      }).actions,
+    ).toEqual(action({ title: 'Late', link: '/me/tasks', recipientMembershipIds: ['id-me'] }));
   });
   it('says what it really does when asked about a task becoming late', () => {
     const d = { trigger: { type: 'schedule' }, actions: [{ key: 'notification.send' }] };

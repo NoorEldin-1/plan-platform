@@ -118,32 +118,50 @@ export function resolveAliases(value: unknown, ids: Map<string, string>, isId = 
 
 const PROJECT_REF = '{{trigger.payload.projectId}}';
 const TASK_REF = '{{trigger.payload.taskId}}';
+const CODE_REF = '{{trigger.payload.code}}';
+const TASK_ID_IN_TEXT = /\{\{\s*trigger\.payload\.taskId\s*\}\}/g;
 const tight = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, '') : v);
 
 /**
  * Moves "the project owner" and "the people assigned" to the fields made for them. Models put the project's or the
- * task's reference in the list of people, which is valid but reaches nobody.
+ * task's reference in the list of people, or a field the event does not have (`payload.assigneeMembershipIds`): both
+ * reach nobody. Texts name a task by its code, and a scheduled reminder, which has no task, opens the person's list.
  */
 export function fixRecipients(definition: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(definition.actions)) return definition;
+  const scheduled = ['schedule', 'at'].includes(
+    String((definition.trigger as { type?: unknown } | undefined)?.type),
+  );
   const actions = definition.actions.map((a: unknown) => {
     const action = a as { key?: unknown; input?: Record<string, unknown> } | null;
-    const list = action?.input?.recipientMembershipIds;
-    if (action?.key !== 'notification.send' || !Array.isArray(list)) return a;
-    const owner = (v: unknown) => [PROJECT_REF, 'ownerOfProjectId'].includes(String(tight(v)));
+    if (!action?.input || typeof action.input !== 'object') return a;
+    const input = { ...action.input };
+    for (const k of ['title', 'titleAr', 'body', 'description']) {
+      const text = input[k];
+      if (typeof text === 'string') input[k] = text.replace(TASK_ID_IN_TEXT, CODE_REF);
+    }
+    if (action.key !== 'notification.send') return { ...action, input };
+    if (scheduled) {
+      delete input.assigneesOfTaskId;
+      delete input.ownerOfProjectId;
+      if (typeof input.link === 'string' && input.link.includes('{{')) input.link = '/me/tasks';
+    }
+    const list = input.recipientMembershipIds;
+    if (!Array.isArray(list)) return { ...action, input };
+    const placeholder = (v: unknown) => String(tight(v)).includes('{{');
+    const owner = (v: unknown) =>
+      [PROJECT_REF, 'ownerOfProjectId'].includes(String(tight(v))) ||
+      (placeholder(v) && /owner|manager/i.test(String(v)));
     const assigned = (v: unknown) =>
-      [TASK_REF, '{{trigger.resourceId}}', 'assigneesOfTaskId'].includes(String(tight(v)));
-    const { recipientMembershipIds: _, ...rest } = action.input!;
-    const people = list.filter((v) => !owner(v) && !assigned(v));
-    return {
-      ...action,
-      input: {
-        ...rest,
-        ...(people.length ? { recipientMembershipIds: people } : {}),
-        ...(list.some(owner) ? { ownerOfProjectId: PROJECT_REF } : {}),
-        ...(list.some(assigned) ? { assigneesOfTaskId: TASK_REF } : {}),
-      },
-    };
+      [TASK_REF, '{{trigger.resourceId}}', 'assigneesOfTaskId'].includes(String(tight(v))) ||
+      (placeholder(v) && /assign/i.test(String(v)));
+    // No event names a person: any other placeholder would be empty in the run and fail it.
+    const people = list.filter((v) => !owner(v) && !assigned(v) && !placeholder(v));
+    delete input.recipientMembershipIds;
+    if (people.length) input.recipientMembershipIds = people;
+    if (!scheduled && list.some(owner)) input.ownerOfProjectId = PROJECT_REF;
+    if (!scheduled && list.some(assigned)) input.assigneesOfTaskId = TASK_REF;
+    return { ...action, input };
   });
   return { ...definition, actions };
 }
@@ -208,7 +226,7 @@ export function describeSystemPrompt(
     )}`,
     'A condition limits the workflow. Add one only for a limit the description states. "any project" or no project named means NO condition on the project. When it asks for one status, compare payload.to with that status.',
     'Work created or people told about the event belong to the project and task of the event: use {{trigger.payload.projectId}} and {{trigger.payload.taskId}}, never a project or person you chose.',
-    'notification.send needs at least one recipient: recipientMembershipIds for people named in the description or ME for "me"; assigneesOfTaskId = {{trigger.payload.taskId}} for the people assigned to the task; ownerOfProjectId = {{trigger.payload.projectId}} for the project owner or manager. When it does not say who, use ME. A link to a task is /tasks/{{trigger.payload.taskId}}.',
+    'notification.send needs at least one recipient: recipientMembershipIds for people named in the description or ME for "me"; assigneesOfTaskId = {{trigger.payload.taskId}} for the people assigned to the task; ownerOfProjectId = {{trigger.payload.projectId}} for the project owner or manager. The payload names no people. When it does not say who, use ME. In titles and texts name a task by {{trigger.payload.code}}, never by its id. A link to a task is /tasks/{{trigger.payload.taskId}}.',
     'There is no event for a task becoming late or a date approaching, and an action cannot look tasks up. For such a request build a schedule (every working day at 09:00 in the manager\'s zone unless it says otherwise) that sends ME a reminder to check late tasks, and say in "questions" that it cannot react to a single late task.',
     'For ids use only the short names listed by the user message (P1, M1, D1, ME = the manager). Never invent an id.',
     'If something needed is missing or not possible, choose the closest safe version and say so in "questions". Otherwise "questions" is empty: never ask what the description already says.',

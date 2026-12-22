@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Badge, Button, Card, EmptyState, Field, Icon, Input, Modal, Textarea } from '@plan/ui';
@@ -68,6 +69,7 @@ export function SprintsView({
 }) {
   const { busy, run, t } = usePlanningRun();
   const f = useFormat();
+  const ts = useTranslations('tasks.status');
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState<SprintDetail | null>(null);
   const [name, setName] = useState('');
@@ -233,7 +235,7 @@ export function SprintsView({
                           {x.storyPoints === null ? '—' : f.num(x.storyPoints)}
                         </span>
                         <Badge tone={STATUS_TONE[x.status as TaskStatus] ?? 'gray'}>
-                          {x.status.replace('_', ' ')}
+                          {ts(x.status as TaskStatus)}
                         </Badge>
                       </Link>
                     ))}
