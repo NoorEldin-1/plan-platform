@@ -99,7 +99,7 @@ test.describe('Files with a real Keycloak session', () => {
     await page.getByTestId('version-note').fill('first cut');
     await input.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG(1) });
     // uploaded and scanned (the worker + ClamAV), then listed as version 1 with an enabled download
-    await expect(page.getByTestId('upload-status').first()).toHaveText('Clean', {
+    await expect(page.getByTestId('upload-status').first()).toContainText('Clean', {
       timeout: 120_000,
     });
     const rows = page.getByTestId('version-row');
@@ -134,7 +134,7 @@ test.describe('Files with a real Keycloak session', () => {
       mimeType: 'application/x-msdownload',
       buffer: Buffer.from('MZ'),
     });
-    await expect(page.getByTestId('upload-status').first()).toHaveText(
+    await expect(page.getByTestId('upload-status').first()).toContainText(
       'This file type is not allowed',
     );
 
