@@ -37,7 +37,7 @@ const memberOf = (role: Role): string =>
   );
 
 let fixtures: Fixtures | undefined;
-/** Idempotent per worker: one organization-wide project and the seeded approval template of the matrix org. */
+/** Idempotent per worker: one project with all the staff on it and the seeded approval template of the matrix org. */
 export function matrixFixtures(): Fixtures {
   if (fixtures) return fixtures;
   const org = matrixOrgId();
@@ -51,6 +51,13 @@ export function matrixFixtures(): Fixtures {
       INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status, visibility, created_by_membership_id)
       VALUES (${q(org)}, ${q(code)}, 'Matrix project', ${q(owner)}, '2026-12-01', '2027-06-30', 'active'::project_status, 'org', ${q(owner)})
       RETURNING id`).split('\n')[0]!;
+  // Nobody sees a project they are not in: every member of staff is on its team.
+  psql(`
+    INSERT INTO project_members (organization_id, project_id, membership_id, role)
+    SELECT m.organization_id, ${q(projectId)}::uuid, m.id, 'contributor'::project_member_role
+      FROM memberships m JOIN users u ON u.id = m.user_id
+     WHERE m.organization_id = ${q(org)} AND lower(u.email) <> ${q(emailOf('client'))}
+    ON CONFLICT DO NOTHING`);
   const templateId = psql(
     `SELECT id FROM approval_templates WHERE organization_id = ${q(org)} AND key = 'change-request'`,
   );
