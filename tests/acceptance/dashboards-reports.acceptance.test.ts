@@ -135,15 +135,21 @@ beforeAll(async () => {
     departmentId: t.orgA.department.id,
     scope: { type: 'department', id: t.orgA.department.id },
   });
-  const mk = (over: Record<string, unknown>) =>
-    createProject(owner.client, pm.membershipId, [employee.membershipId], {
-      departmentId: t.orgA.department.id,
-      ...over,
-    });
+  // Readers see only the projects they are in: the executive is on all of them, the department manager on department 1's.
+  const mk = (over: Record<string, unknown>, readers: Person[] = [exec, deptManager]) =>
+    createProject(
+      owner.client,
+      pm.membershipId,
+      [employee, ...readers].map((x) => x.membershipId),
+      {
+        departmentId: t.orgA.department.id,
+        ...over,
+      },
+    );
   pf = {
     pa: await mk({ currency: 'EGP' }),
     pb: await mk({ currency: 'USD' }),
-    pc: await mk({ currency: 'EGP', departmentId: d2 }),
+    pc: await mk({ currency: 'EGP', departmentId: d2 }, [exec]),
     pd: await mk({ currency: 'USD' }),
     pe: await mk({ currency: 'USD' }),
   };
@@ -355,7 +361,7 @@ describe('DR-3 permitted drill-downs', () => {
     expect(limited.items).toHaveLength(1);
   });
 
-  it('DR-3b a department-scoped reader sees only the records of their department, and cannot reach others by filter', async () => {
+  it('DR-3b a department-scoped reader sees only the projects they are in, and cannot reach others by filter', async () => {
     const dash = await dashboard(deptManager.client);
     expect(dash.visibleProjects).toBe(4);
     expect(dash.projects.map((p: any) => p.id).sort()).toEqual(
@@ -436,7 +442,7 @@ describe('DR-4 available time from capacity feeds the dashboard', () => {
       exec: seeded(w, own.orgA, 'executive'),
     };
     await setOrgTimeZone(fx.owner.client, own.orgA.id, clock.zone);
-    const proj = await createProject(fx.owner.client, fx.pm.membershipId, []);
+    const proj = await createProject(fx.owner.client, fx.pm.membershipId, [fx.exec.membershipId]);
     await createTask(fx.pm.client, proj.id, {
       title: 'Late',
       dueDate: day(-1),
@@ -507,7 +513,7 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     const manager = seeded(w, zones.orgA, 'project_manager');
     const reader = seeded(w, zones.orgA, 'executive');
     await setZone(zones.orgA.id, 'America/New_York');
-    const p = await createProject(o.client, manager.membershipId, []);
+    const p = await createProject(o.client, manager.membershipId, [reader.membershipId]);
     for (const at of [
       '2026-03-08T04:59:59Z',
       '2026-03-08T05:00:00Z',
@@ -556,7 +562,7 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     const manager = seeded(w, own.orgA, 'project_manager');
     const reader = seeded(w, own.orgA, 'executive');
     await setOrgTimeZone(o.client, own.orgA.id, 'America/New_York');
-    const p = await createProject(o.client, manager.membershipId, []);
+    const p = await createProject(o.client, manager.membershipId, [reader.membershipId]);
     for (const at of [
       '2026-11-01T03:59:59Z', // 23:59:59 on 31 October (EDT)
       '2026-11-01T04:00:00Z', // 00:00 on 1 November (EDT)
@@ -594,6 +600,7 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     const p = await createProject(o.client, manager.membershipId, [
       emp.membershipId,
       lead.membershipId,
+      reader.membershipId,
     ]);
     // 04:30Z is 23:30 on 7 March in New York; 05:30Z is 00:30 on 8 March
     const first = await emp.client.post(v1('time/entries'), {
@@ -645,7 +652,7 @@ describe('DR-5 dates and reporting time zone boundaries', () => {
     const o = seeded(w, kiritimati.orgA, 'owner');
     const manager = seeded(w, kiritimati.orgA, 'project_manager');
     const reader = seeded(w, kiritimati.orgA, 'executive');
-    const p = await createProject(o.client, manager.membershipId, []);
+    const p = await createProject(o.client, manager.membershipId, [reader.membershipId]);
     const local = clock.localDay();
     await createTask(manager.client, p.id, { title: 'Due today locally', dueDate: local });
     const yesterday = clock.localDay(-1);
