@@ -102,6 +102,11 @@ test.beforeAll(() => {
     SELECT organization_id, ${q(CODE)}, 'Time E2E ${MARK}', id, '2026-12-01', '2027-06-30', 'active', 'org', id
       FROM memberships WHERE id = ${q(owner)}
     RETURNING id`).split('\n')[0]!;
+  // Nobody sees a project they are not in: the person who tracks time is on the team.
+  psql(`
+    INSERT INTO project_members (organization_id, project_id, membership_id, role)
+    SELECT organization_id, ${q(projectId)}::uuid, id, 'contributor'::project_member_role
+      FROM memberships WHERE id = ${q(membershipOf(MEMBER))}`);
   taskId = psql(`
     WITH c AS (
       INSERT INTO project_task_counters (organization_id, project_id, last_number)
