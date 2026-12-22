@@ -95,7 +95,7 @@ export function ProcedureRanking({
         </div>
       ) : null}
       {result ? (
-        <ol className="pj-rank" aria-label={t('title')}>
+        <ol className="pj-ranking" aria-label={t('title')}>
           {result.ranking.map((r) => (
             <li
               key={r.code}

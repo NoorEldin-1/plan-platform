@@ -993,7 +993,7 @@
 
 /* Delivery procedure ranking in the new-project wizard (v1.2). */
 @layer components {
-  .pj-rank {
+  .pj-ranking {
     list-style: none;
     margin: 0;
     padding: 0;
