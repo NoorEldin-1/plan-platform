@@ -318,7 +318,8 @@ http {
   map $http_x_ci_client $visitor { "" $remote_addr; default $http_x_ci_client; }
   map $http_x_forwarded_for $xff_prefix { "" ""; default "$http_x_forwarded_for, "; }
   server {
-    listen 443 ssl;
+    # Loopback only: some GitHub runners hold 127.0.0.2:443 (outbound-proxy), which blocks 0.0.0.0:443.
+    listen 127.0.0.1:443 ssl;
     server_name _;
     ssl_certificate /tls/fullchain.pem;
     ssl_certificate_key /tls/privkey.pem;
