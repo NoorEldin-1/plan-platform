@@ -5034,6 +5034,8 @@
       "to": "To",
       "reason": "Reason",
       "recipientMembershipIds": "Recipient member IDs",
+      "assigneesOfTaskId": "People assigned to this task (task id)",
+      "ownerOfProjectId": "Owner of this project (project id)",
       "body": "Message",
       "link": "Link (app path)",
       "templateKey": "Approval template",

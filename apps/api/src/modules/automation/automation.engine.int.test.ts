@@ -243,6 +243,29 @@ describe('event triggers and execution', () => {
     expect(await runsOf(w, wf.id)).toHaveLength(1);
   });
 
+  it('a reminder can go to whoever is assigned to the task and to the project owner', async () => {
+    const w = await world('Dynamic');
+    const wf = await live(w.owner, {
+      trigger: { type: 'event', event: 'task.created' },
+      actions: [
+        {
+          key: 'notification.send',
+          input: { assigneesOfTaskId: '{{trigger.payload.taskId}}', title: 'Yours' },
+        },
+        {
+          key: 'notification.send',
+          input: { ownerOfProjectId: '{{trigger.payload.projectId}}', title: 'Project' },
+        },
+      ],
+    });
+    await createTask(w, 'Nobody yet');
+    await runner.drain(later());
+    const [run] = await runsOf(w, wf.id);
+    expect(run!.status).toBe('succeeded');
+    // The task has no assignee; the project has its owner.
+    expect(run!.steps.map((s) => s.output)).toEqual([{ recipients: 0 }, { recipients: 1 }]);
+  });
+
   it('conditions that do not hold skip the run without executing anything', async () => {
     const w = await world('Skip');
     const wf = await live(w.owner, {

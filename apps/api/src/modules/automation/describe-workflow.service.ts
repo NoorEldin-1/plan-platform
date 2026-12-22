@@ -18,6 +18,7 @@ import {
   describeSystemPrompt,
   draftAnswer,
   resolveAliases,
+  unnamedRefs,
   type DescribeWorkflowBody,
   type DraftAnswer,
 } from './describe-workflow.js';
@@ -100,15 +101,20 @@ export class DescribeWorkflowService {
     });
     let answer = await this.ask(actor, system, request);
     let check = answer && this.check(answer, ids);
-    if (!check || check.issues.length) {
-      const problems = check ? check.issues : [{ path: '_', message: 'not the requested JSON' }];
+    const guesses = (a: DraftAnswer) => unnamedRefs(a.definition, listing, body.description);
+    const doubts = answer ? guesses(answer) : [];
+    if (!check || check.issues.length || doubts.length) {
+      const problems = check
+        ? [...check.issues, ...doubts]
+        : [{ path: '_', message: 'not the requested JSON' }];
       const again = await this.ask(
         actor,
         system,
         `${request}\nYour previous answer: ${JSON.stringify(answer ?? null)}\nFix these problems and return the whole JSON again: ${JSON.stringify(problems.slice(0, 10))}`,
       );
       const second = again && this.check(again, ids);
-      if (second && (!check || second.issues.length < check.issues.length)) {
+      // A doubt is settled by asking once, so the second answer wins unless it is less valid.
+      if (again && second && (!check || second.issues.length <= check.issues.length)) {
         answer = again;
         check = second;
       }

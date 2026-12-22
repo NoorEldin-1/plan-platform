@@ -46,7 +46,7 @@ export function buildStatusLine(locale: 'en' | 'ar', s: StatusLineInput): string
   const current = s.current
     ? `${name(s.current)}${s.current.track ? `${t.sep}${track(s.current.track)}` : ''}`
     : t.none;
-  const next = s.next ? `${name(s.next)} ${t.by} ${s.next.due || t.notSet}` : t.none;
+  const next = s.next ? `${name(s.next)}${s.next.due ? ` ${t.by} ${s.next.due}` : ''}` : t.none;
   const blockers = s.blockers.length ? s.blockers.join(t.sep) : t.none;
   return [
     t.head(s.project, s.progress),

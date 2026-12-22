@@ -79,8 +79,15 @@ describe('project analysis', () => {
   });
   it('reads a fenced model answer and refuses anything else', () => {
     const risks = Array.from({ length: 5 }, (_, i) => ({ title: `R${i}`, why: 'w', action: 'a' }));
-    const text = `\`\`\`json\n${JSON.stringify({ headline: 'h', summary: 's', risks })}\n\`\`\``;
+    const answer = { headline: 'h', summary: 's', risks, nextSteps: ['n'] };
+    const text = `\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``;
     expect(parseAnalysis(text)?.risks).toHaveLength(3);
+    // Seen from the live model: steps as objects, one unusable item, a stray brace at the end.
+    const loose = { ...answer, delays: [null], nextSteps: [{ action: 'Close P-1' }, 7] };
+    expect(parseAnalysis(`${JSON.stringify(loose)}}`)).toMatchObject({
+      delays: [],
+      nextSteps: ['Close P-1'],
+    });
     expect(parseAnalysis('sorry')).toBeNull();
     expect(parseAnalysis('{"headline":""}')).toBeNull();
   });

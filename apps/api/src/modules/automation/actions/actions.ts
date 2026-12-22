@@ -107,8 +107,12 @@ function transitionAction(d: ActionDeps): AutomationAction<z.output<typeof trans
 
 // ---- notification.send (reminder delivery) ------------------------------------------------------------------
 
-const reminderInput = z.strictObject({
-  recipientMembershipIds: z.array(id).min(1).max(50),
+const reminderFields = z.strictObject({
+  recipientMembershipIds: z.array(id).max(50).optional(),
+  /** Also everyone assigned to this task when the run happens, e.g. `{{trigger.payload.taskId}}`. */
+  assigneesOfTaskId: id.optional(),
+  /** Also the owner of this project when the run happens, e.g. `{{trigger.payload.projectId}}`. */
+  ownerOfProjectId: id.optional(),
   title: text(200),
   titleAr: text(200).optional(),
   body: z.string().trim().max(2000).optional(),
@@ -118,6 +122,10 @@ const reminderInput = z.strictObject({
     .regex(/^\/(?!\/)[^\s]*$/, 'an app-relative path')
     .optional(),
 });
+const reminderInput = reminderFields.refine(
+  (i) => i.recipientMembershipIds?.length || i.assigneesOfTaskId || i.ownerOfProjectId,
+  { path: ['recipientMembershipIds'], message: 'add at least one recipient' },
+);
 
 function reminderAction(d: ActionDeps): AutomationAction<z.output<typeof reminderInput>> {
   return {
@@ -126,11 +134,29 @@ function reminderAction(d: ActionDeps): AutomationAction<z.output<typeof reminde
     requiredPermission: 'automation.manage',
     async execute({ actor, input, idempotencyKey, seal }) {
       return inOrg(d.db, actor.organizationId, async (tx) => {
+        const organizationId = actor.organizationId;
+        const assignees = input.assigneesOfTaskId
+          ? await tx.taskAssignee.findMany({
+              where: { organizationId, taskId: input.assigneesOfTaskId },
+              select: { membershipId: true },
+            })
+          : [];
+        const project = input.ownerOfProjectId
+          ? await tx.project.findFirst({
+              where: { organizationId, id: input.ownerOfProjectId },
+              select: { ownerMembershipId: true },
+            })
+          : null;
+        const recipients = new Set([
+          ...(input.recipientMembershipIds ?? []),
+          ...assignees.map((a) => a.membershipId),
+          ...(project ? [project.ownerMembershipId] : []),
+        ]);
         // Recipients must be ACTIVE members of this organization (another tenant's ids simply match nothing).
         const members = await tx.membership.findMany({
           where: {
-            organizationId: actor.organizationId,
-            id: { in: input.recipientMembershipIds },
+            organizationId,
+            id: { in: [...recipients] },
             status: 'active',
           },
           select: { userId: true },

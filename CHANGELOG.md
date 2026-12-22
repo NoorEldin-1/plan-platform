@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-22
+
+### Added
+- Automation notifications can go to the people assigned to the task and to the project owner, whoever they are when it runs.
+
+### Fixed
+- "Analyse the project" uses the AI answer when the model wraps its next steps differently, and its advice names the project's own tasks and risks.
+- Automation from a description no longer limits itself to a project or person you did not name, answers in the language you wrote in, and explains requests it can only partly do.
+- The project status line leaves out the next stage's date when there is none.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added
