@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-22
+
+### Fixed
+- Automations from a description always reach the people assigned to the task, name the task by its code, and a regular reminder about late tasks can be turned on as it is.
+- The Sprints page shows the task status in Arabic.
+- Suggested templates in a new project keep their full width after you visited the backlog.
+
 ## [1.3.2] - 2026-12-22
 
 ### Changed
