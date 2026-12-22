@@ -19,6 +19,7 @@ let dm1: ActingClient;
 let dm2: ActingClient;
 let emp: ActingClient;
 let nobody: ActingClient;
+let ownerMembership: string;
 let empMembership: string;
 let dm1Membership: string;
 let other: ActingClient;
@@ -31,6 +32,7 @@ beforeAll(async () => {
   d2 = (await h.factories.department(orgId, { name: 'D2' })).id;
   const api = (u: { user: UserHandle }): ActingClient => h.api.as(u.user, orgId);
   owner = h.api.as(t.owner.user, orgId);
+  ownerMembership = t.owner.membership.id;
   exec = api(await t.addMember('executive'));
   const dm1m = await t.addMember('department_manager', { scope: { type: 'department', id: d1 } });
   dm1 = api(dm1m);
@@ -187,6 +189,7 @@ describe('objectives', () => {
     const project = (code: string) =>
       owner.post<{ id: string }>('projects', {
         title: `Goal project ${code}`,
+        ownerMembershipId: ownerMembership,
         code,
         startDate: '2027-01-01',
         targetDate: '2027-03-31',

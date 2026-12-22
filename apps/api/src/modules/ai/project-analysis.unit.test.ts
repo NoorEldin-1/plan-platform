@@ -37,9 +37,9 @@ describe('project analysis', () => {
     expect(analysisStatus(facts({ today: '2026-07-02' }))).toBe('late');
     expect(analysisStatus(facts({ progress: 100, today: '2026-07-02' }))).toBe('done');
     const idle = { ...facts().tasks, done: 0 };
-    expect(analysisStatus(facts({ progress: 0, today: '2026-06-01', tasks: idle }))).toBe(
-      'not_started',
-    );
+    expect(
+      analysisStatus(facts({ progress: 0, elapsed: 0, today: '2026-06-01', tasks: idle })),
+    ).toBe('not_started');
   });
   it('lists the longest delays first and at most three risks, blocking ones on top', () => {
     const risk = (title: string, score: number, blocking = false) => ({
