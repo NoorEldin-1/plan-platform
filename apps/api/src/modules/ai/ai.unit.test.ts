@@ -3,7 +3,7 @@ import { HttpException } from '@nestjs/common';
 import { mockArgsFor } from '@plan/ai-sdk';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson, proposalHash, type BoundAction } from './ai.hash.js';
-import { buildMessages, quoteData, systemPrompt } from './ai.prompt.js';
+import { buildMessages, namedProject, quoteData, systemPrompt } from './ai.prompt.js';
 import { PAYLOADS } from './ai.proposals.service.js';
 import { chunkText, vectorLiteral } from './ai.retrieval.service.js';
 import { applyProposalBody, outputInvalid, summaryBody } from './ai.schemas.js';
@@ -215,5 +215,24 @@ describe('request schemas', () => {
     expect(summaryBody.safeParse({ notes: 'Met with the client' }).success).toBe(true);
     expect(summaryBody.safeParse({ projectId: uuid }).success).toBe(true);
     expect(summaryBody.safeParse({ audioUrl: 'x', notes: 'a' }).success).toBe(false);
+  });
+});
+
+describe('the project a question names', () => {
+  const projects = [
+    { code: 'MAJILS', title: 'Majlis SaaS' },
+    { code: 'TSK', title: 'tasks' },
+    { code: 'RYN', title: 'Rayan', titleAr: 'عيادات الريان' },
+  ];
+  const named = (q: string) => namedProject(q, projects)?.code ?? null;
+  it('by code, title or Arabic title', () => {
+    expect(named('What is late in Majlis SaaS?')).toBe('MAJILS');
+    expect(named('risks of RYN')).toBe('RYN');
+    expect(named('إيه وضع مشروع عيادات الريان؟')).toBe('RYN');
+  });
+  it('a one-word title counts only next to the word project; several matches count as none', () => {
+    expect(named('Which tasks are late?')).toBeNull();
+    expect(named('What is in the tasks project?')).toBe('TSK');
+    expect(named('Compare Majlis SaaS with RYN')).toBeNull();
   });
 });
