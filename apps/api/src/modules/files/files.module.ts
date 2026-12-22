@@ -35,6 +35,7 @@ export class FilesModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.registry.register(projectFileAuthorizer(this.projects));
+    this.registry.register(projectFileAuthorizer(this.projects, 'project_studio'));
     this.registry.register(deliverableFileAuthorizer(this.projects));
   }
 }

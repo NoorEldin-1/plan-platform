@@ -6172,5 +6172,31 @@
       "failed": "The plan was not added. Try again."
     },
     "openStudio": "Open Studio"
+  },
+  "fileLibrary": {
+    "filter": "Filter by kind",
+    "all": "All",
+    "kind": {
+      "image": "Images",
+      "video": "Videos",
+      "document": "Documents",
+      "other": "Other"
+    },
+    "download": "Download {name}",
+    "downloadFailed": "The download did not start. Try again.",
+    "projectTitle": "Project files",
+    "emptyTitle": "No project files yet",
+    "emptyText": "Upload the files the team needs for this project."
+  },
+  "studioLibrary": {
+    "title": "Studio",
+    "sub": "Images, designs and files of each project, ready for its marketing.",
+    "project": "Project",
+    "openProject": "Open project",
+    "emptyTitle": "This project has no images or designs yet",
+    "emptyText": "Upload screenshots, designs and files you want to use in marketing.",
+    "noProjectsTitle": "No projects yet",
+    "noProjectsText": "The Studio keeps the marketing files of your projects. Create a project first.",
+    "openProjects": "Open projects"
   }
 }

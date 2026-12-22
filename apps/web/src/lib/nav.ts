@@ -67,10 +67,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'studio',
     icon: 'megaphone',
     labelKey: 'studio',
-    href: '/studio/dashboard',
+    href: '/studio',
     group: 'studio',
     order: 50,
-    permission: 'studio.read',
+    permission: 'file.read',
   },
   {
     id: 'executive',
