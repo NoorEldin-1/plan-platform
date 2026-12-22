@@ -672,8 +672,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Automation', ar: 'الأتمتة' },
             where: '/automation',
             what: {
-              en: 'Rules that do work for you. Press “New workflow”, write what should happen in your own words (“When a task is completed, notify me”), and AI builds it. Read the steps it shows, then turn it on; nothing runs before that. You can also build it step by step. The owner can turn automation off for the organization.',
-              ar: 'قواعد بتعمل الشغل بدالك. اضغط “مسار عمل جديد” واكتب اللي عايزه يحصل بكلامك (“لما تاسك يخلص ابعتلي إشعار”) والذكاء الاصطناعي بيبنيه. اقرا الخطوات اللي هتظهر وبعدها شغّله؛ مفيش حاجة بتشتغل قبل كده. وتقدر كمان تبنيه خطوة بخطوة. والمالك يقدر يقفل الأتمتة للمؤسسة.',
+              en: 'Rules that do work for you. Press “New workflow”, write what should happen in your own words (“When a task is completed, notify me”), and AI builds it. Read the steps it shows, then turn it on; nothing runs before that. A notification can go to people you name, to whoever is assigned to the task, or to the project owner. You can also build it step by step. The owner can turn automation off for the organization.',
+              ar: 'قواعد بتعمل الشغل بدالك. اضغط “مسار عمل جديد” واكتب اللي عايزه يحصل بكلامك (“لما تاسك يخلص ابعتلي إشعار”) والذكاء الاصطناعي بيبنيه. اقرا الخطوات اللي هتظهر وبعدها شغّله؛ مفيش حاجة بتشتغل قبل كده. وتقدر كمان تبنيه خطوة بخطوة. ويمكن أن يصل الإشعار إلى أشخاص تسميهم، أو إلى المكلّفين بالمهمة، أو إلى مالك المشروع. والمالك يقدر يقفل الأتمتة للمؤسسة.',
             },
             who: { en: 'Owner and admins', ar: 'المالك والأدمن' },
             roles: ['owner'],
