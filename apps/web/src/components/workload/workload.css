@@ -28,10 +28,116 @@
   .wl-table-wrap {
     overflow-x: auto;
   }
+  .wl-table {
+    border-collapse: collapse;
+  }
   .wl-table th,
   .wl-table td {
     vertical-align: top;
     text-align: start;
+  }
+  .wl-table tbody th {
+    min-width: 170px;
+    font-weight: 400;
+  }
+  .wl-name {
+    font-weight: 600;
+  }
+  .wl-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+  }
+  .wl-filters {
+    margin-inline-start: auto;
+  }
+  .wl-nav .chip[aria-current='true'] {
+    background: var(--surface-inv);
+    color: var(--on-inv);
+  }
+  .wl-util {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .wl-line {
+    display: block;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+  .wl-cell {
+    min-width: 132px;
+    font-size: var(--fs-sm);
+  }
+  .wl-cell > span {
+    display: block;
+  }
+  .wl-bar {
+    block-size: 6px;
+    margin-block: 6px;
+    border-radius: 3px;
+    background: var(--surface-3);
+    overflow: hidden;
+  }
+  .wl-bar i {
+    display: block;
+    block-size: 100%;
+    background: var(--ink-2);
+  }
+  .wl-cell[data-state='over'] b,
+  .wl-bad {
+    color: var(--red);
+  }
+  .wl-cell[data-state='over'] .wl-bar i {
+    background: var(--red);
+  }
+  .wl-more > td {
+    padding-block-start: 0;
+  }
+  .wl-gaps {
+    padding: 12px 14px;
+    border-radius: var(--r);
+    background: var(--amber-bg);
+    font-size: var(--fs-sm);
+  }
+  .wl-gaps ul {
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+  }
+  .wl-tasks {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  .wl-tasks li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px 150px auto;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 8px 0;
+    border-block-start: 1px solid var(--line);
+    font-size: var(--fs-sm);
+  }
+  .wl-task-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 720px) {
+    .wl-filters {
+      margin-inline-start: 0;
+    }
+    .wl-tasks {
+      max-inline-size: calc(100vw - 64px);
+      position: sticky;
+      inset-inline-start: 0;
+    }
+    .wl-tasks li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
   }
   .wl-flags {
     margin: 0;

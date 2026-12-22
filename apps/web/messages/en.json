@@ -3496,25 +3496,30 @@
   },
   "workload": {
     "title": "Workload",
-    "sub": "Available time, planned effort and utilization for the people you manage.",
-    "formula": "Available time = scheduled working time minus holidays and approved leave. Utilization = planned effort divided by available time. When nothing is available it is shown as unavailable, never as a percentage.",
+    "sub": "Who has room, who is overloaded, and which tasks cause it.",
+    "formula": "Available time = working hours minus holidays and approved leave. Utilization = planned effort divided by available time. A task's estimate is shared equally by its assignees and spread over the working days between its start and due dates. An overdue task still has to be done, so its effort counts in the next seven days.",
     "percent": "{value}%",
     "nav": {
       "label": "Period",
-      "previous": "Previous period",
-      "next": "Next period"
+      "previous": "Previous",
+      "next": "Next",
+      "today": "Today",
+      "length": "Length of the period",
+      "weeks": "{count, plural, one {# week} other {# weeks}}"
     },
     "summary": {
       "title": "Summary",
-      "sub": "All people shown, for the selected period."
+      "sub": "All people shown, for the selected period.",
+      "over": "People over capacity",
+      "overdue": "Overdue tasks"
     },
     "col": {
       "person": "Person",
       "available": "Available",
       "assigned": "Planned effort",
       "utilization": "Utilization",
-      "actual": "Actual time",
-      "notes": "Notes"
+      "actual": "Logged time",
+      "total": "Whole period"
     },
     "state": {
       "unavailable": "Unavailable",
@@ -3529,16 +3534,19 @@
     "flags": {
       "scheduledWhileUnavailable": "Work is scheduled while this person is unavailable",
       "conflict": "Booked beyond capacity in {count, plural, one {# week} other {# weeks}}",
-      "unestimated": "{count, plural, one {# task has} other {# tasks have}} no estimate",
-      "unavailableEffort": "{count} min fall on days with no available time"
+      "unavailableEffort": "{time} of work falls on days off",
+      "overdue": "{count, plural, one {# overdue task} other {# overdue tasks}}"
     },
     "detail": {
-      "summary": "Weeks and tasks",
-      "caption": "Weekly breakdown for {name}",
-      "week": "Week",
-      "tasks": "Contributing tasks",
-      "hidden": "Work in projects you cannot see",
-      "unscheduled": "{count, plural, one {# open task has} other {# open tasks have}} no dates ({minutes} not placed in any week)."
+      "summary": "{count, plural, =0 {No open tasks} one {# open task} other {# open tasks}}",
+      "caption": "Open tasks of {name}",
+      "noEstimate": "No estimate",
+      "noDates": "No dates",
+      "overdue": "Overdue since {date}",
+      "due": "Due {date}",
+      "starts": "Starts {date}",
+      "hidden": "{count, plural, one {# more task is} other {# more tasks are}} not listed: in projects you cannot open, or beyond the first 50.",
+      "none": "Nothing is assigned in this period."
     },
     "table": {
       "label": "Workload by person"
@@ -3548,7 +3556,38 @@
       "text": "No people are in your scope for this period."
     },
     "truncated": "Only the first 100 people are shown. Narrow the scope to see the rest.",
-    "timeZone": "Weeks run Monday to Sunday. Organization time zone: {zone}."
+    "timeZone": "Weeks run Monday to Sunday. Organization time zone: {zone}.",
+    "how": "How this is calculated",
+    "cell": "{planned} of {available}",
+    "logged": "Logged {time}",
+    "gaps": {
+      "title": "The real load is higher than shown",
+      "noEstimate": "{count, plural, one {# task has} other {# tasks have}} no estimate, so its effort is not counted.",
+      "noDates": "{count, plural, one {# task has} other {# tasks have}} no dates, so it is not in any week.",
+      "noSchedule": "{count, plural, one {# person has} other {# people have}} no working hours. Set them in Organization, Work schedules."
+    },
+    "filters": {
+      "department": "Department",
+      "project": "Project",
+      "allDepartments": "All departments",
+      "allProjects": "All projects"
+    },
+    "plan": {
+      "button": "Plan",
+      "open": "Plan {code}",
+      "estimate": "Estimate in hours",
+      "estimateHint": "For the whole task. Assignees share it equally.",
+      "start": "Start date",
+      "due": "Due date",
+      "datesOrder": "The due date is before the start date.",
+      "who": "Assigned to",
+      "whoHint": "People with the most room come first.",
+      "save": "Save",
+      "saved": "{code} updated",
+      "noPermission": "You cannot edit this task.",
+      "changed": "Someone else changed this task. Refresh the page and try again.",
+      "failed": "The task was not saved. Try again."
+    }
   },
   "schedules": {
     "title": "Work schedules",
