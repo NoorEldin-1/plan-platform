@@ -1047,14 +1047,6 @@ describe('POST /projects/:id/transitions', () => {
       await dm.post(`projects/${p.id}/phases`, { name: 'x' }),
       await dm.patch(`projects/${p.id}`, { title: 'x', expectedVersion: 1 }),
       await dm.delete(`projects/${p.id}`),
-      await dm.post('files/uploads', {
-        resourceType: 'project',
-        resourceId: p.id,
-        fileName: 'a.txt',
-        mimeType: 'text/plain',
-        sizeBytes: 3,
-        sha256: 'a'.repeat(64),
-      }),
     ])
       expect(res.status, res.text).toBe(404);
     expect([403, 404]).toContain((await dm.delete(`tasks/${task.body.id}`)).status);

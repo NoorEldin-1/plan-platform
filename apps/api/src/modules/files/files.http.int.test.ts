@@ -677,6 +677,18 @@ describe('access control', () => {
     expect((await publisher.get(`files/${f.id}/download`)).status).toBe(200);
   });
 
+  it('people outside the project cannot upload to it or see its files, whatever their role is', async () => {
+    const t: Target = {
+      resourceType: 'project',
+      resourceId: await mkProject({ visibility: 'org' }),
+    };
+    const f = await uploadClean(pmA(), t);
+    const outsider = h.api.as(h.fx.orgA.users.department_manager, h.fx.orgA.id);
+    expect((await outsider.post('files/uploads', intent(t, PNG()))).status).toBe(404);
+    expect((await outsider.get('files', { query: t })).status).toBe(404);
+    expect((await outsider.get(`files/${f.id}/download`)).status).toBe(404);
+  });
+
   it("another member's unfinished upload is invisible and cannot be completed", async () => {
     const t: Target = {
       resourceType: 'project',
