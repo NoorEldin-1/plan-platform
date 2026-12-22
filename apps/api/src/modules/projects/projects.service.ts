@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
-import type { Permission } from '@plan/permissions';
+import { isActiveOwner, type Permission } from '@plan/permissions';
 import {
   BUILTIN_TEMPLATES,
   availableTransitions,
@@ -22,7 +22,7 @@ import { ProjectCreateHooks } from './project-create.hooks.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
-import { notFound, staleVersion } from '../organizations/errors.js';
+import { forbidden, notFound, staleVersion } from '../organizations/errors.js';
 import {
   afterCursor,
   decodeCursor,
@@ -32,6 +32,7 @@ import {
   type Page,
 } from '../organizations/pagination.js';
 import {
+  canLeadProject,
   canReadProject,
   placementResource,
   projectResource,
@@ -65,6 +66,14 @@ const DETAIL_INCLUDE = {
 } as const;
 
 export type ProjectDetailRow = Prisma.ProjectGetPayload<{ include: typeof DETAIL_INCLUDE }>;
+
+/** Changing the project itself is for its owner, its managers and the organization owners only. */
+const LEAD_ONLY: readonly Permission[] = [
+  'project.update',
+  'project.archive',
+  'project.deliver',
+  'project.manage_members',
+];
 
 const SCAN_BATCH = 100;
 const SCAN_MAX_BATCHES = 20;
@@ -117,18 +126,29 @@ export class ProjectsService {
     return row;
   }
 
-  /** Readable (404), then `permission` on the project (403), then not archived (409 unless allowed). */
+  /**
+   * Readable (404), then `permission` on the project (403), then not archived (409 unless allowed). `anyMember`: work
+   * inside the project (risks, starting plan), open to everyone in it whose role has the permission.
+   */
   async loadWritable(
     tx: Tx,
     actor: Actor,
     id: string,
     permission: Permission,
-    options: { allowArchived?: boolean } = {},
+    options: { allowArchived?: boolean; anyMember?: boolean } = {},
   ): Promise<ProjectDetailRow> {
     const row = await this.loadReadable(tx, actor, id);
-    authorize(actor.principal, permission, projectResource(row));
+    if (options.anyMember) authorize(actor.principal, permission, projectResource(row));
+    else this.authorizeOn(actor, permission, row);
     if (row.status === 'archived' && !options.allowArchived) throw projectArchived();
     return row;
+  }
+
+  /** 403 unless the caller holds `permission` on the project (as one of its leads, for the lead-only ones). */
+  private authorizeOn(actor: Actor, permission: Permission, row: ProjectAccessRow): void {
+    if (LEAD_ONLY.includes(permission)) {
+      if (!canLeadProject(actor.principal, permission, row)) throw forbidden();
+    } else authorize(actor.principal, permission, projectResource(row));
   }
 
   // ---- reads -------------------------------------------------------------------------------------
@@ -251,6 +271,13 @@ export class ProjectsService {
         const others = (input.members ?? []).filter(
           (m) => m.membershipId !== input.ownerMembershipId,
         );
+        // Whoever creates a project for somebody else stays on it (only organization owners see projects from outside).
+        if (
+          actor.membershipId !== input.ownerMembershipId &&
+          !isActiveOwner(actor.principal) &&
+          !others.some((m) => m.membershipId === actor.membershipId)
+        )
+          others.push({ membershipId: actor.membershipId, role: 'manager' });
         await tx.projectMember.createMany({
           data: [
             {
@@ -415,35 +442,13 @@ export class ProjectsService {
   async update(actor: Actor, id: string, input: UpdateProjectInput): Promise<ProjectDetailDto> {
     return this.run(actor, async (tx) => {
       const before = await this.loadWritable(tx, actor, id, 'project.update');
-      if (input.departmentId !== undefined && input.departmentId !== before.departmentId) {
-        authorize(
-          actor.principal,
-          'project.update',
-          placementResource(
-            actor.organizationId,
-            input.workspaceId ?? before.workspaceId,
-            input.departmentId,
-          ),
-        );
-      }
-      if (input.workspaceId !== undefined && input.workspaceId !== before.workspaceId) {
-        authorize(
-          actor.principal,
-          'project.update',
-          placementResource(
-            actor.organizationId,
-            input.workspaceId,
-            input.departmentId ?? before.departmentId,
-          ),
-        );
-      }
       const newOwner =
         input.ownerMembershipId !== undefined &&
         input.ownerMembershipId !== before.ownerMembershipId
           ? input.ownerMembershipId
           : undefined;
       if (newOwner) {
-        authorize(actor.principal, 'project.manage_members', projectResource(before));
+        this.authorizeOn(actor, 'project.manage_members', before);
         await this.assertActiveMembers(tx, actor, [newOwner], newOwner);
       }
       if (before.version !== input.expectedVersion) throw staleVersion('Project');
@@ -547,7 +552,7 @@ export class ProjectsService {
       const before = await this.loadReadable(tx, actor, id);
       const from = before.status;
       const to = input.to;
-      authorize(actor.principal, permissionForTransition(from, to), projectResource(before));
+      this.authorizeOn(actor, permissionForTransition(from, to), before);
       if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) {
         throw staleVersion('Project');
       }

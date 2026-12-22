@@ -132,6 +132,13 @@ test.beforeAll(() => {
     SELECT organization_id, ${q(CODE)}, 'Capacity E2E ${MARK}', id, '2026-12-01', '2027-06-30', 'active', 'org', id
       FROM memberships WHERE id = ${q(owner)}
     RETURNING id`).split('\n')[0]!;
+  // Nobody sees a project they are not in: put the whole organization on its team.
+  psql(`
+    INSERT INTO project_members (organization_id, project_id, membership_id, role)
+    SELECT p.organization_id, p.id, m.id, 'contributor'
+      FROM projects p JOIN memberships m ON m.organization_id = p.organization_id
+     WHERE p.id = '${projectId}'
+    ON CONFLICT DO NOTHING`);
   // Leave requests use the default `leave_request` template every organization is provisioned with.
   psql(task(`Plan ${MARK}`, '2027-01-04', '2027-01-08', 1050));
   psql(task(`Away ${MARK}`, '2027-01-12', '2027-01-12', 120));

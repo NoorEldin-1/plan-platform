@@ -863,9 +863,6 @@
         "departmentNone": "بلا قسم",
         "start": "تاريخ البدء",
         "target": "التاريخ المستهدف",
-        "visibility": "الظهور",
-        "visibilityMembers": "الأعضاء فقط",
-        "visibilityOrg": "المؤسسة كلها",
         "objective": "الهدف",
         "client": "اسم العميل"
       },
@@ -933,17 +930,11 @@
         "owner": "المالك",
         "department": "القسم",
         "dates": "التواريخ",
-        "visibility": "الظهور",
         "budget": "الميزانية",
         "client": "اسم العميل",
         "template": "أُنشئ من",
         "none": "غير محدد",
         "health": "الصحة"
-      },
-      "visibility": {
-        "members": "الأعضاء فقط",
-        "org": "المؤسسة كلها",
-        "portal": "بوابة العميل"
       },
       "kpi": {
         "progress": "التقدم",
@@ -1038,7 +1029,6 @@
       "nameAr": "الاسم بالعربية",
       "owner": "مالك المشروع",
       "ownerHint": "ينضم المالك الجديد إلى الفريق بصفة مدير.",
-      "visibility": "من يمكنه رؤيته",
       "budget": "الميزانية",
       "currency": "العملة",
       "currencyHint": "ثلاثة أحرف مثل SAR أو EGP، ومطلوبة مع الميزانية.",

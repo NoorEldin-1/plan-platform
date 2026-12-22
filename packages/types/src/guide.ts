@@ -1173,16 +1173,16 @@ export const SECTIONS: Section[] = [
             ar: 'أزرار الحالة فوق في “نظرة عامة” بتاعة المشروع.',
           },
           {
-            en: 'Activate, put on hold and resume: owner, department manager, project manager.',
-            ar: 'التفعيل والتعليق والاستئناف: المالك ومدير القسم ومدير المشروع.',
+            en: 'You see only the projects you are in. The organization owner sees all of them. Activate, put on hold and resume: the project’s owner and managers, and the organization owner.',
+            ar: 'بتشوف المشاريع اللي أنت فيها بس، ومالك المؤسسة بيشوفها كلها. التفعيل والتعليق والاستئناف: مالك المشروع والمديرين بتوعه، ومالك المؤسسة.',
           },
           {
-            en: 'Mark delivered: owner, department manager, project manager. It is refused while required deliverables are still open.',
-            ar: 'تحديد كمُسلَّم: المالك ومدير القسم ومدير المشروع. بيترفض لو في مخرجات مطلوبة لسه مفتوحة.',
+            en: 'Mark delivered: the same people. It is refused while required deliverables are still open.',
+            ar: 'تحديد كمُسلَّم: نفس الناس. بيترفض لو في مخرجات مطلوبة لسه مفتوحة.',
           },
           {
-            en: 'Archive, restore and delete: owner and department manager. A delivered project can only be archived or deleted. Delete is in “Actions” and asks for the project code; the project then disappears for everyone and cannot be brought back from Plane.',
-            ar: 'الأرشفة والاستعادة والحذف: المالك ومدير القسم. المشروع اللي اتسلّم مينفعش غير يتأرشف أو يتحذف. الحذف من قائمة “الإجراءات” وبيطلب كود المشروع، وبعدها المشروع بيختفي عند الكل ومبيرجعش من Plane.',
+            en: 'Edit details, archive, restore and delete: the project’s owner and managers, and the organization owner. Nobody else. A delivered project can only be archived or deleted. Delete is in “Actions” and asks for the project code; the project then disappears for everyone and cannot be brought back from Plane.',
+            ar: 'تعديل التفاصيل والأرشفة والاستعادة والحذف: مالك المشروع والمديرين بتوعه، ومالك المؤسسة. ومفيش حد تاني. المشروع اللي اتسلّم مينفعش غير يتأرشف أو يتحذف. الحذف من قائمة “الإجراءات” وبيطلب كود المشروع، وبعدها المشروع بيختفي عند الكل ومبيرجعش من Plane.',
           },
         ],
       },
@@ -1201,8 +1201,8 @@ export const SECTIONS: Section[] = [
             ar: 'المعالج فيه خمس خطوات: البداية، والتفاصيل، والفريق، والخطة، والمراجعة.',
           },
           {
-            en: 'In Details fill in the Project name, Project code (2–6 characters, cannot change later), Owner, Department, Visibility, Start date, Target date and, if needed, Client name and Objective. Upload the project’s files there too; they are saved in its Files tab.',
-            ar: 'في التفاصيل املا اسم المشروع، ورمز المشروع (من 2 لـ 6 حروف، ومش بيتغير بعد كده)، والمالك، والقسم، والظهور، وتاريخ البدء، والتاريخ المستهدف، ولو محتاج اسم العميل والهدف. وارفع ملفات المشروع من نفس الخطوة، وهتلاقيها في تبويب “الملفات”.',
+            en: 'In Details fill in the Project name, Project code (2–6 characters, cannot change later), Owner, Department, Start date, Target date and, if needed, Client name and Objective. Upload the project’s files there too; they are saved in its Files tab.',
+            ar: 'في التفاصيل املا اسم المشروع، ورمز المشروع (من 2 لـ 6 حروف، ومش بيتغير بعد كده)، والمالك، والقسم، وتاريخ البدء، والتاريخ المستهدف، ولو محتاج اسم العميل والهدف. وارفع ملفات المشروع من نفس الخطوة، وهتلاقيها في تبويب “الملفات”.',
           },
           {
             en: 'In Team add the people; in Plan add the plan. Then press “Create project”. The project starts as Draft.',

@@ -667,7 +667,9 @@ describe('access control', () => {
   });
 
   it('a role without file.upload cannot start an upload (403), but may download what it can see', async () => {
-    const projectId = await mkProject({ visibility: 'org' });
+    const projectId = await mkProject({
+      members: [{ membershipId: h.fx.orgA.memberships.publisher.id, role: 'viewer' }],
+    });
     const t: Target = { resourceType: 'project', resourceId: projectId };
     const f = await uploadClean(pmA(), t);
     const publisher = h.api.as(h.fx.orgA.users.publisher, h.fx.orgA.id);

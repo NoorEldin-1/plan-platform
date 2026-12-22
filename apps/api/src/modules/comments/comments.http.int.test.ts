@@ -99,6 +99,14 @@ async function project(over: Record<string, unknown> = {}): Promise<{ id: string
     ownerMembershipId: h.fx.orgA.memberships.project_manager.id,
     startDate: '2026-12-14',
     targetDate: '2027-03-31',
+    // a project everybody in the organization reads: everybody is on its team
+    ...(over.visibility === 'org'
+      ? {
+          members: Object.entries(h.fx.orgA.memberships)
+            .filter(([role]) => role !== 'client' && role !== 'project_manager')
+            .map(([, m]) => ({ membershipId: m.id, role: 'contributor' })),
+        }
+      : {}),
     ...over,
   });
   expect(res.status, res.text).toBe(201);

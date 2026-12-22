@@ -1,8 +1,13 @@
-import { can, type Permission, type Principal } from '@plan/permissions';
-import { projectResource, type ProjectAccessRow } from '@plan/permissions';
+import {
+  canLeadProject,
+  type Permission,
+  type Principal,
+  type ProjectAccessRow,
+} from '@plan/permissions';
 
 // The pure access rules live in @plan/permissions (the worker evaluates the same rules for scheduled reports).
 export {
+  canLeadProject,
   canReadProject,
   placementResource,
   projectResource,
@@ -21,8 +26,7 @@ export function capabilitiesFor(
   principal: Principal,
   project: ProjectAccessRow,
 ): ProjectCapabilities {
-  const resource = projectResource(project);
-  const has = (p: Permission): boolean => can(principal, p, resource);
+  const has = (p: Permission): boolean => canLeadProject(principal, p, project);
   return {
     update: has('project.update'),
     archive: has('project.archive'),

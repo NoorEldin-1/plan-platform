@@ -6,8 +6,8 @@ import {
   type DeliveryBlocker,
   type ProjectStatus,
 } from '@plan/validation';
-import { can, type Principal } from '@plan/permissions';
-import { capabilitiesFor, projectResource, type ProjectCapabilities } from './projects.access.js';
+import type { Principal } from '@plan/permissions';
+import { canLeadProject, capabilitiesFor, type ProjectCapabilities } from './projects.access.js';
 
 export const day = (d: Date): string => d.toISOString().slice(0, 10);
 const iso = (d: Date): string => d.toISOString();
@@ -69,7 +69,6 @@ export function toProjectDto(row: ProjectListRow, principal: Principal): Project
     visibility: row.visibility,
     deletedAt: row.deletedAt,
   };
-  const resource = projectResource(access);
   return {
     id: row.id,
     code: row.code,
@@ -98,7 +97,7 @@ export function toProjectDto(row: ProjectListRow, principal: Principal): Project
     memberCount: row._count.members,
     capabilities: capabilitiesFor(principal, access),
     transitions: availableTransitions(row.status).filter((to) =>
-      can(principal, permissionForTransition(row.status, to), resource),
+      canLeadProject(principal, permissionForTransition(row.status, to), access),
     ),
     archivedAt: row.archivedAt ? iso(row.archivedAt) : null,
     createdAt: iso(row.createdAt),

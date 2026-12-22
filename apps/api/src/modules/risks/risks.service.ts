@@ -157,7 +157,9 @@ export class RisksService {
 
   async create(actor: Actor, projectId: string, body: CreateRiskBody): Promise<RiskDto> {
     return this.projects.run(actor, async (tx) => {
-      const project = await this.projects.loadWritable(tx, actor, projectId, 'project.update');
+      const project = await this.projects.loadWritable(tx, actor, projectId, 'project.update', {
+        anyMember: true,
+      });
       await this.assertOwner(tx, actor, body.ownerMembershipId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:risks:${projectId}`}, 0))`;
       const last = await tx.risk.aggregate({
@@ -205,7 +207,9 @@ export class RisksService {
     return this.projects.run(actor, async (tx) => {
       const row = await tx.risk.findFirst({ where: { id, organizationId: actor.organizationId } });
       if (!row) throw notFound('Risk');
-      const project = await this.projects.loadWritable(tx, actor, row.projectId, 'project.update');
+      const project = await this.projects.loadWritable(tx, actor, row.projectId, 'project.update', {
+        anyMember: true,
+      });
       if (body.ownerMembershipId !== undefined)
         await this.assertOwner(tx, actor, body.ownerMembershipId);
       const closedAt =

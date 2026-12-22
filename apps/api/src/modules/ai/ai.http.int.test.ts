@@ -746,8 +746,7 @@ describe('answers', () => {
   it('project context never carries task titles to a caller without task.read', async () => {
     const org = await h.freshOrg('AiNoTaskRead');
     const owner = h.api.as(org.owner.user, org.org.id);
-    // Visible to everyone with project.read, so the reader needs no project membership.
-    const project = await projectIn(org, org.owner.membership.id, [], { visibility: 'org' });
+    const project = await projectIn(org, org.owner.membership.id);
     const task = await owner.post(`projects/${project.id}/tasks`, { title: 'Hidden roadmap item' });
     expect(task.status, task.text).toBe(201);
     const role = await owner.post<{ id: string }>('roles', {
@@ -761,6 +760,11 @@ describe('answers', () => {
     });
     const membership = await h.factories.membership(org.org.id, user.id);
     await h.factories.grantRole(org.org.id, membership.id, role.body.id);
+    const joined = await owner.post(`projects/${project.id}/members`, {
+      membershipId: membership.id,
+      role: 'viewer',
+    });
+    expect(joined.status, joined.text).toBe(201);
     const reader = h.api.as(user, org.org.id);
     const model = new ScriptedProvider([call('write_summary', { summary: 'ok', actionItems: [] })]);
     const res = await withProviders([model], () =>

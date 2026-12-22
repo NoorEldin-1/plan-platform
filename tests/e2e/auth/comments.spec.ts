@@ -39,7 +39,7 @@ function psql(statement: string): string {
 }
 
 let seq = 0;
-/** A project owned by ownerA in organization A. `org` visibility is readable by every employee, `members` is not. */
+/** A project owned by ownerA in organization A. With `org` everybody is on its team, with `members` only the owner. */
 function createProject(visibility: 'org' | 'members', title: string): string {
   seq += 1;
   const code = `E${MARK.slice(-3).toUpperCase()}${seq}`.slice(0, 6);
@@ -49,7 +49,16 @@ function createProject(visibility: 'org' | 'members', title: string): string {
     FROM memberships m JOIN users u ON u.id = m.user_id
     WHERE lower(u.email) = 'ownera@orga.test'
     RETURNING id`);
-  return out.split('\n')[0]!;
+  const id = out.split('\n')[0]!;
+  if (visibility === 'members') return id;
+  // Nobody sees a project they are not in: put the whole organization on its team.
+  psql(`
+    INSERT INTO project_members (organization_id, project_id, membership_id, role)
+    SELECT p.organization_id, p.id, m.id, 'contributor'
+      FROM projects p JOIN memberships m ON m.organization_id = p.organization_id
+     WHERE p.id = '${id}'
+    ON CONFLICT DO NOTHING`);
+  return id;
 }
 
 async function signIn(page: Page, email: string): Promise<void> {

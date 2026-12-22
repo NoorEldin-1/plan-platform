@@ -48,6 +48,13 @@ function createProjectWithDeliverable(title: string): { projectId: string; deliv
     SELECT m.organization_id, '${code}', '${title}', m.id, '2026-12-14', '2027-03-31', 'active', 'org'
     FROM memberships m JOIN users u ON u.id = m.user_id WHERE lower(u.email) = 'ownera@orga.test'
     RETURNING id`).split('\n')[0]!;
+  // Nobody sees a project they are not in: put the whole organization on its team.
+  psql(`
+    INSERT INTO project_members (organization_id, project_id, membership_id, role)
+    SELECT p.organization_id, p.id, m.id, 'contributor'
+      FROM projects p JOIN memberships m ON m.organization_id = p.organization_id
+     WHERE p.id = '${projectId}'
+    ON CONFLICT DO NOTHING`);
   const deliverableId = psql(`
     INSERT INTO deliverables (organization_id, project_id, name)
     SELECT organization_id, id, 'Brand guide' FROM projects WHERE id = '${projectId}' RETURNING id`).split(
