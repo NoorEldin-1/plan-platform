@@ -52,11 +52,14 @@ export const answerLine = (max: number) =>
 
 /** A list of a model answer: items that do not fit are dropped instead of losing the whole answer. */
 export const answerList = <T>(item: z.ZodType<T>, max: number) =>
-  z.unknown().transform((v): T[] =>
-    (Array.isArray(v) ? v : [])
-      .flatMap((x) => {
-        const r = item.safeParse(x);
-        return r.success ? [r.data] : [];
-      })
-      .slice(0, max),
-  );
+  z
+    .unknown()
+    .optional()
+    .transform((v): T[] =>
+      (Array.isArray(v) ? v : [])
+        .flatMap((x) => {
+          const r = item.safeParse(x);
+          return r.success ? [r.data] : [];
+        })
+        .slice(0, max),
+    );
