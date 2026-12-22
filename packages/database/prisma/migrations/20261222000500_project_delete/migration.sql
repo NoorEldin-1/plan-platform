@@ -17,3 +17,6 @@ BEGIN
   RETURN NEW;
 END
 $$;
+
+-- The worker reads projects column by column (scheduled reports check access with the same rule as the API).
+GRANT SELECT ("deleted_at") ON "projects" TO plan_worker;

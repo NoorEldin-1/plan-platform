@@ -713,18 +713,36 @@ describe('DELETE /projects/:id', () => {
 
 describe('the owner and managers of a project', () => {
   it('see and run their own project, budget included, and gain nothing outside it', async () => {
-    const mine = await mk({ budget: '10.00', currency: 'EGP' });
-    const other = await mk();
-    const employee = h.fx.orgA.memberships.employee!.id;
-    const me = as('employee');
-    expect((await me.get(`projects/${mine.id}`)).status).toBe(404);
+    const t = await h.freshOrg();
+    const member = await t.addMember('employee');
+    const boss = h.api.as(t.owner.user, t.org.id);
+    const me = h.api.as(member.user, t.org.id);
+    const add = async (projectCode: string) =>
+      (
+        await boss.post<Project>('projects', {
+          title: projectCode,
+          code: projectCode,
+          ownerMembershipId: t.owner.membership.id,
+          startDate: '2026-12-14',
+          targetDate: '2026-12-31',
+        })
+      ).body;
+    const mine = await add('MINE');
+    const other = await add('OTHER');
+    expect((await me.get(`projects/${mine.id}/budget`)).status).toBe(403);
 
-    const moved = await ownerA().patch<Project>(`projects/${mine.id}`, {
-      ownerMembershipId: employee,
+    // The new owner must be a member of this organization.
+    await expectErr(
+      await boss.patch(`projects/${mine.id}`, { ownerMembershipId: uuid0, expectedVersion: 1 }),
+      422,
+      'REFERENCE_INVALID',
+    );
+    const moved = await boss.patch<Project>(`projects/${mine.id}`, {
+      ownerMembershipId: member.membership.id,
       expectedVersion: 1,
     });
     expect(moved.status, moved.text).toBe(200);
-    expect(moved.body.owner.membershipId).toBe(employee);
+    expect(moved.body.owner.membershipId).toBe(member.membership.id);
 
     expect((await me.get(`projects/${mine.id}/budget`)).status).toBe(200);
     expect(
@@ -800,7 +818,6 @@ describe('PATCH /projects/:id', () => {
       ['no change', {}],
       ['code is immutable', { code: 'NEWC' }],
       ['status goes through transitions', { status: 'active' }],
-      ['owner is not editable here', { ownerMembershipId: uuid0 }],
       ['target before start', { targetDate: '2026-01-01' }],
       ['budget without currency left over', { currency: null }],
       ['bad money', { budget: 'abc' }],
