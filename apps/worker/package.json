@@ -17,8 +17,8 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
-    "testcontainers": "^12.2.2",
-    "tsx": "^4.23.15",
+    "testcontainers": "^12.2.3",
+    "tsx": "^4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
@@ -34,7 +34,7 @@
     "@plan/types": "workspace:^",
     "@plan/validation": "workspace:^",
     "@plan/workflow-engine": "workspace:^",
-    "bullmq": "^6.7.13",
-    "ioredis": "^6.1.1"
+    "bullmq": "^6.9.0",
+    "ioredis": "^6.2.0"
   }
 }
