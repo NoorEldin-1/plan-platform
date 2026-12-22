@@ -24,6 +24,9 @@ describe('starter plan', () => {
       expect(t.startDate <= t.dueDate).toBe(true);
     }
     expect(plan.milestones).toHaveLength(def.phases.length);
+    expect(plan.tasks.filter((t) => t.stageCode === 'S1').map((t) => t.title)).toContainEqual(
+      expect.stringContaining('statement of issue'),
+    );
   });
   it('picks risks from the brief, without matching "ai" inside other words', () => {
     const titles = (brief: string) =>

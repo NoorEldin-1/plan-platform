@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { roleKey } from './definition.js';
+import { ROLE_KEYS, roleKey } from './definition.js';
 
 const uuid = z.uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -27,7 +27,7 @@ export const createProjectProcedure = z.object({
   templateId: uuid,
   recommendationId: uuid.optional(),
   chosenReason: reason,
-  roles: z.array(procedureRoleAssignment).max(5).default([]),
+  roles: z.array(procedureRoleAssignment).max(ROLE_KEYS.length).default([]),
   tailoring: z
     .array(z.object({ action: tailoringAction, reason }))
     .max(10)
@@ -95,5 +95,7 @@ export const credentialBody = z.object({
 export type CredentialBody = z.infer<typeof credentialBody>;
 export const credentialPatch = credentialBody.partial();
 
-export const roleDefaultsBody = z.object({ roles: z.array(procedureRoleAssignment).max(5) });
+export const roleDefaultsBody = z.object({
+  roles: z.array(procedureRoleAssignment).max(ROLE_KEYS.length),
+});
 export type RoleDefaultsBody = z.infer<typeof roleDefaultsBody>;

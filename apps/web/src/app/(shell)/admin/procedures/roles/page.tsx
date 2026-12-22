@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-/** Default person or team for each of the five procedure roles. */
+/** Default person or team for each procedure role. */
 export default async function ProcedureRolesPage() {
   const [t, session] = await Promise.all([getTranslations('procedures.roles'), getSession()]);
   const head = <PageHead title={t('title')} sub={t('sub')} />;

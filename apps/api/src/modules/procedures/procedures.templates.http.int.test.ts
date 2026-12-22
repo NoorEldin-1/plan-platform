@@ -194,7 +194,7 @@ interface Roles {
 }
 
 describe('procedure role defaults', () => {
-  it('stores a member or a team per role and returns all five roles', async () => {
+  it('stores a member or a team per role and returns every role', async () => {
     const res = await ownerA().put<Roles>('organization/procedure-roles', {
       roles: [
         { role: 'tech_lead', membershipId: h.fx.orgA.memberships.team_lead.id },
@@ -209,6 +209,7 @@ describe('procedure role defaults', () => {
       'qa',
       'marketing',
       'management',
+      'checklist',
     ]);
     expect(got.body.roles.find((r) => r.role === 'tech_lead')!.membershipId).toBe(
       h.fx.orgA.memberships.team_lead.id,

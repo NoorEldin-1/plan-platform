@@ -201,7 +201,7 @@ const STAGES: StageSeed[] = [
     phaseKey: 'build',
     name: 'Pre-launch checklist',
     nameAr: 'قائمة ما قبل الإطلاق',
-    ownerRole: 'qa',
+    ownerRole: 'checklist',
     required: false,
     output: [
       'prelaunch_checklist',
@@ -321,9 +321,10 @@ const RULES: ProcedureDefinition['rules'] = [
 
 /**
  * Version of the built-in definitions. Raise it whenever they change: organizations get a new template version and
- * existing projects stay on the one they started with. Version 2 added C1 and M1, their weight taken from S7.
+ * existing projects stay on the one they started with. Version 2 added C1 and M1, their weight taken from S7. Version 3
+ * gave C1 its own role, `checklist`.
  */
-export const BUILTIN_PROCEDURES_VERSION = 2;
+export const BUILTIN_PROCEDURES_VERSION = 3;
 
 /** Weights per stage, PDF p.13: [MASTER, T1, T2, T3, T4]. */
 export const PROCEDURE_WEIGHTS: Record<string, readonly [number, number, number, number, number]> =

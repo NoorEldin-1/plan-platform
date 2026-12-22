@@ -10,6 +10,8 @@ export interface StageTask {
   /** `YYYY-MM-DD` */
   startDate: string;
   dueDate: string;
+  /** A project member who starts with the task. */
+  assigneeMembershipId?: string | null;
 }
 
 const date = (d: string): Date => new Date(`${d}T00:00:00Z`);
@@ -50,6 +52,17 @@ export async function createStageTasks(
       },
       select: { id: true },
     });
+    if (t.assigneeMembershipId) {
+      await tx.taskAssignee.create({
+        data: {
+          organizationId: org,
+          projectId: project.id,
+          taskId: row.id,
+          membershipId: t.assigneeMembershipId,
+          assignedByMembershipId: actor.membershipId,
+        },
+      });
+    }
     await recordChange(tx, actor, {
       operation: 'task.create',
       resourceType: 'task',
