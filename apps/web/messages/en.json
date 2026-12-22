@@ -2427,7 +2427,7 @@
     "mgr": {
       "kpi": {
         "projects": "Total projects",
-        "open": "Active tasks",
+        "open": "My open tasks",
         "overdue": "Overdue tasks",
         "approvals": "Waiting for you"
       },

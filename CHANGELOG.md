@@ -14,7 +14,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - "Analyse the project" uses the AI answer when the model wraps its next steps differently, and its advice names the project's own tasks and risks.
 - Automation from a description no longer limits itself to a project or person you did not name, answers in the language you wrote in, and explains requests it can only partly do.
 - People with several tabs open are no longer signed out when their session renews.
-- On a phone, the projects and risks tables scroll inside their card instead of moving the whole page.
+- On a phone, the projects, risks and report tables scroll inside their card instead of moving the whole page.
+- The dashboard says "My open tasks" for the number that counts only your own tasks.
 - The project status line leaves out the next stage's date when there is none.
 
 ## [1.3.0] - 2026-12-22
