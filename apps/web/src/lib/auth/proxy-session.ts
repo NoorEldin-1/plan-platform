@@ -24,12 +24,18 @@ export class RecordingJar implements CookieJar {
   }
 }
 
-const inflight = new Map<string, Promise<RefreshOutcome>>();
+/**
+ * How long a finished renewal is remembered. Pages, tabs and background calls started before the new cookie arrived
+ * still carry the old refresh token; the IdP accepts each token once and ends the whole session on a second use.
+ */
+export const RENEWAL_GRACE_MS = 60_000;
+
+const renewals = new Map<string, Promise<RefreshOutcome>>();
 
 /**
  * Renews the session's tokens when they are about to expire (called by the proxy, the only place that can
- * both read and write cookies before a page renders). Concurrent requests carrying the same refresh token
- * share one IdP call. Writes land in `jar`; the return value tells what happened.
+ * both read and write cookies before a page renders). Requests carrying the same refresh token, at the same
+ * time or shortly after, share one IdP call. Writes land in `jar`; the return value tells what happened.
  */
 export async function renewSession(
   jar: RecordingJar,
@@ -39,10 +45,15 @@ export async function renewSession(
   const session = await store.readSession(jar);
   if (!session) return 'none';
   const key = `${session.sid}:${session.rt ?? ''}`;
-  let pending = inflight.get(key);
+  let pending = renewals.get(key);
   if (!pending) {
-    pending = refreshIfNeeded(session, oidc, store).finally(() => inflight.delete(key));
-    inflight.set(key, pending);
+    pending = refreshIfNeeded(session, oidc, store);
+    renewals.set(key, pending);
+    const forget = () => renewals.delete(key);
+    pending.then((o) => {
+      if (o.kind === 'refreshed') setTimeout(forget, RENEWAL_GRACE_MS).unref?.();
+      else forget();
+    }, forget);
   }
   const outcome = await pending;
   if (outcome.kind === 'refreshed') await store.writeSession(jar, outcome.session);
