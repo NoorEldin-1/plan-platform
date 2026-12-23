@@ -172,6 +172,7 @@ export function RichEditor({
               const m = mentionRef.current;
               if (!m) return false;
               if (event.key === 'Escape') {
+                event.stopPropagation(); // it closes the list only, not the panel around the editor
                 setMention(null);
                 return true;
               }
