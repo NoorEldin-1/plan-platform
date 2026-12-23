@@ -684,8 +684,8 @@ describe('every error path of a move', () => {
     await expectForbidden(await go(crew, 'project_manager', task.id, 'in_review')); // the PM manages but does not review
     await expectForbidden(await go(crew, 'executive', task.id, 'cancelled', { reason: 'x' })); // may read, may not move
     await expectForbidden(await submit(crew, 'executive', task, { fileIds: [uuid0] }));
-    // no task.read at all: the coarse guard, or the project is invisible
-    expect((await go(crew, 'publisher', task.id, 'cancelled', { reason: 'x' })).status).toBe(403); // coarse guard
+    // not on the project: it is invisible; a client is stopped by the coarse guard
+    expect((await go(crew, 'publisher', task.id, 'cancelled', { reason: 'x' })).status).toBe(404);
     expect((await submit(crew, 'creator_designer', task, { fileIds: [uuid0] })).status).toBe(404); // not on the project
     expect((await go(crew, 'client', task.id, 'cancelled', { reason: 'x' })).status).toBe(403);
     expect((await getTask(crew, task.id)).status).toBe('submitted');
