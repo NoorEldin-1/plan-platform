@@ -26,7 +26,8 @@ type CreatedListener = (item: NotificationItem) => void;
 export interface LiveFeature {
   /** Subscribed on every (re)connection. */
   room: { type: string; id: string };
-  handlers: Record<string, (data: unknown) => void>;
+  /** `rejoin` subscribes again (the set of rooms behind `room` changed) and ends when the server confirmed. */
+  handlers: Record<string, (data: unknown, rejoin: () => Promise<void>) => void>;
   /** True once the room is joined, false when the connection ends. */
   onStatus(live: boolean): void;
 }
@@ -96,12 +97,17 @@ export function NotificationsProvider({
   const features = useRef(new Set<LiveFeature>());
   const socket = useRef<RealtimeSocket | null>(null);
 
-  const join = useCallback((feature: LiveFeature, on: RealtimeSocket) => {
-    on.emit?.('subscribe', feature.room, (ack: { ok?: boolean } | undefined) => {
-      if (socket.current === on && features.current.has(feature))
-        feature.onStatus(ack?.ok === true);
-    });
-  }, []);
+  const join = useCallback(
+    (feature: LiveFeature, on: RealtimeSocket) =>
+      new Promise<void>((resolve) => {
+        on.emit?.('subscribe', feature.room, (ack: { ok?: boolean } | undefined) => {
+          if (socket.current === on && features.current.has(feature))
+            feature.onStatus(ack?.ok === true);
+          resolve();
+        });
+      }),
+    [],
+  );
 
   // A navigation re-renders the layout with a fresh server count.
   useEffect(() => setUnread(initialUnread), [initialUnread]);
@@ -117,7 +123,7 @@ export function NotificationsProvider({
         createSocket,
         onConnect: (s) => {
           socket.current = s;
-          features.current.forEach((f) => join(f, s));
+          features.current.forEach((f) => void join(f, s));
         },
         onStatus: (connected) => {
           setLive(connected);
@@ -129,7 +135,12 @@ export function NotificationsProvider({
           ...Object.fromEntries(
             FEATURE_EVENTS.map((event) => [
               event,
-              (data: unknown) => features.current.forEach((f) => f.handlers[event]?.(data)),
+              (data: unknown) =>
+                features.current.forEach((f) =>
+                  f.handlers[event]?.(data, async () => {
+                    if (socket.current) await join(f, socket.current);
+                  }),
+                ),
             ]),
           ),
           'notification.created': (data) => {
@@ -170,7 +181,7 @@ export function NotificationsProvider({
   const attach = useCallback(
     (feature: LiveFeature) => {
       features.current.add(feature);
-      if (socket.current) join(feature, socket.current);
+      if (socket.current) void join(feature, socket.current);
       return () => void features.current.delete(feature);
     },
     [join],

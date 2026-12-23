@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Fragment } from 'react';
@@ -10,13 +11,16 @@ import { usePrefs } from '../../lib/prefs-context';
 import { usePermissions, useSession } from '../../lib/session-context';
 import { TransitionLink } from '../../lib/view-transitions';
 
+/** Own chunk, after the page: pages without chat pay nothing for it. */
+const ChatBadge = dynamic(() => import('../chat/chat-badge'), { ssr: false });
+
 /** Expandable sidebar with groups (reference `sidebar()`); becomes the bottom bar on mobile via CSS. */
 export function Sidebar() {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const { sidebar, toggleSidebar } = usePrefs();
   const { permissions } = usePermissions();
-  const { organization, featureFlags } = useSession();
+  const { organization, featureFlags, mock } = useSession();
   const f = useFormat();
   const expanded = sidebar === 'expanded';
 
@@ -41,10 +45,12 @@ export function Sidebar() {
                 href={n.href}
                 aria-label={label}
                 aria-current={active === n.id ? 'page' : undefined}
+                aria-describedby={n.id === 'chat' ? 'nav-chat-unread' : undefined}
                 data-nav={n.id}
               >
                 <Icon name={n.icon} size={20} />
                 <span className="side-label">{label}</span>
+                {n.id === 'chat' && !mock ? <ChatBadge id="nav-chat-unread" /> : null}
                 {expanded ? null : (
                   <span className="tip" aria-hidden="true">
                     {label}

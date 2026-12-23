@@ -1,0 +1,28 @@
+@layer components {
+  /* ---- navigation badge ---- */
+  .side-count,
+  .side-dot {
+    position: absolute;
+    top: 3px;
+    inset-inline-end: 3px;
+    border-radius: 99px;
+    background: var(--brand-solid, var(--brand));
+    box-shadow: 0 0 0 2px var(--shell);
+  }
+  .side-dot {
+    top: 8px;
+    inset-inline-end: 8px;
+    width: 8px;
+    height: 8px;
+  }
+  .side-count {
+    min-width: 17px;
+    height: 17px;
+    padding-inline: 4px;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+  }
+}

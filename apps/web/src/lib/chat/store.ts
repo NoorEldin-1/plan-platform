@@ -78,6 +78,8 @@ export class ChatStore {
   private readonly seenReplies = new Set<string>();
   private readonly order: string[] = [];
   private readonly drafts = new Map<string, RichDoc>();
+  /** Conversations on screen that are not in the list: open channels this person has not joined. */
+  private readonly previews = new Map<string, ChatChannelDto>();
   private channelList: readonly ChatChannelDto[] | null = null;
   private listLoad: Promise<void> | null = null;
   private listAgain = false;
@@ -114,17 +116,57 @@ export class ChatStore {
     return this.listError;
   }
   channel(id: string): ChatChannelDto | undefined {
-    return this.channelList?.find((c) => c.id === id);
+    return this.channelList?.find((c) => c.id === id) ?? this.previews.get(id);
+  }
+  get active(): string | null {
+    return this.activeId;
+  }
+
+  /**
+   * What the server rendered, used while rendering for the first time: nobody is notified in the middle of a render,
+   * and data this tab already has is newer and stays.
+   */
+  hydrate(initial: {
+    channels?: readonly ChatChannelDto[] | undefined;
+    preview?: ChatChannelDto | undefined;
+    page?: { id: string; page: ChatMessagePageDto; lastChange: number } | undefined;
+  }): void {
+    const changed: string[] = [];
+    if (initial.channels && !this.channelList) {
+      this.channelList = initial.channels;
+      changed.push('list');
+    }
+    if (initial.preview && !this.channel(initial.preview.id)) {
+      this.previews.set(initial.preview.id, initial.preview);
+      changed.push('list');
+    }
+    if (initial.page && this.conversation(initial.page.id).status === 'idle') {
+      const { id, page, lastChange } = initial.page;
+      this.conversations.set(id, {
+        ...EMPTY,
+        status: 'ready',
+        items: page.items,
+        hasOlder: page.hasMore,
+        lastChange,
+      });
+      changed.push(id);
+    }
+    if (changed.length) queueMicrotask(() => changed.forEach((k) => this.emit(k)));
   }
 
   setChannels(channels: readonly ChatChannelDto[]): void {
     this.listError = false;
+    const active = this.activeId;
+    const wasListed = active !== null && !!this.channelList?.some((c) => c.id === active);
     // A push may already have moved a conversation further than this answer knows.
     this.channelList = channels.map((c) => {
       const read = this.readTo.get(c.id) ?? 0;
       return read >= c.lastSeq && c.unread ? { ...c, unread: 0, mentions: 0 } : c;
     });
+    channels.forEach((c) => this.previews.delete(c.id));
     this.emit('list');
+    // Left or removed while it is on screen: ask whether it may still be read.
+    if (active && wasListed && !channels.some((c) => c.id === active)) void this.recheck(active);
   }
 
   /** One request at a time; a change that arrives meanwhile causes exactly one more. */
@@ -160,11 +202,13 @@ export class ChatStore {
     this.emit('list');
   }
 
-  dropChannel(id: string): void {
-    this.channelList = (this.channelList ?? []).filter((c) => c.id !== id);
-    this.conversations.delete(id);
-    this.emit('list');
-    this.emit(id);
+  private async recheck(id: string): Promise<void> {
+    try {
+      this.previews.set(id, await this.api.channel(id));
+      this.emit('list');
+    } catch (e) {
+      this.failed(id, e);
+    }
   }
 
   private patchChannel(id: string, patch: (c: ChatChannelDto) => ChatChannelDto): void {
@@ -213,17 +257,6 @@ export class ChatStore {
     this.conversations.set(id, { ...c, items: c.items.slice(-KEEP_ITEMS), hasOlder: true });
   }
 
-  /** What the server rendered: the first paint needs no request. */
-  seed(id: string, page: ChatMessagePageDto, lastChange: number): void {
-    if (this.conversation(id).status === 'ready') return;
-    this.set(id, {
-      status: 'ready',
-      items: page.items,
-      hasOlder: page.hasMore,
-      lastChange,
-    });
-  }
-
   /** Shows what is in memory at once and brings it up to date; loads the newest page the first time. */
   open(id: string): Promise<void> {
     return this.once(`open:${id}`, async () => {
@@ -239,7 +272,12 @@ export class ChatStore {
   private async loadNewest(id: string): Promise<void> {
     try {
       // The position is read before the page: what happens in between is replayed, never lost.
-      const { lastChange } = await this.api.channel(id);
+      const dto = await this.api.channel(id);
+      const { lastChange } = dto;
+      if (!this.channelList?.some((c) => c.id === id)) {
+        this.previews.set(id, dto);
+        this.emit('list');
+      }
       const page = await this.api.page(id);
       const current = this.conversation(id);
       // Pushes received while loading are newer than the page and stay.
@@ -258,6 +296,7 @@ export class ChatStore {
 
   private failed(id: string, e: unknown): void {
     if (e instanceof ChatError && (e.status === 404 || e.status === 403)) {
+      this.previews.delete(id);
       this.set(id, { status: 'gone', items: [], pending: [] });
       return;
     }
@@ -353,7 +392,11 @@ export class ChatStore {
     if (this.connected === connected) return;
     this.connected = connected;
     this.emit('live');
-    if (!connected) return;
+    if (connected) this.resume();
+  }
+
+  /** Back online: brings the list and the open conversation up to date and sends what is still waiting. */
+  resume(): void {
     void this.loadChannels();
     if (this.activeId) {
       void this.open(this.activeId);
@@ -379,6 +422,9 @@ export class ChatStore {
       void this.loadChannels();
       return;
     }
+    const preview = this.previews.get(m.channelId);
+    if (preview && m.seq > preview.lastSeq)
+      this.previews.set(m.channelId, { ...preview, lastSeq: m.seq, lastReadSeq: m.seq });
     const mine = m.author.userId === this.me.userId;
     this.patchChannel(m.channelId, (ch) => {
       if (m.seq <= ch.lastSeq) return ch;
@@ -513,6 +559,17 @@ export class ChatStore {
   setDraft(id: string, doc: RichDoc | null): void {
     if (doc) this.drafts.set(id, doc);
     else this.drafts.delete(id);
+  }
+
+  /** Unread for the navigation: mentions and direct messages are counted, the rest is only a dot. */
+  get unreadTotal(): { count: number; any: boolean } {
+    let count = 0;
+    let any = false;
+    for (const c of this.channelList ?? []) {
+      count += c.kind === 'dm' || c.kind === 'group' ? c.unread : c.mentions;
+      any ||= c.unread > 0;
+    }
+    return { count, any };
   }
 
   dispose(): void {

@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
-- Chat (server side, behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions and unread counters. Available over the API and MCP.
+- Chat (behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions, unread counters and drafts. A Chat page in the sidebar with a live badge, for desktop and phone, in English and Arabic. Also available over the API and MCP.
 
 ## [1.4.5] - 2026-12-23
 

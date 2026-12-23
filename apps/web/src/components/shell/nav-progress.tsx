@@ -35,6 +35,8 @@ export function isInternalNavigation(e: MouseEvent, current: URL): boolean {
   const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
   if (!(a instanceof HTMLAnchorElement)) return false;
   if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return false;
+  // The page switches by itself, without a request (chat conversations).
+  if (a.hasAttribute('data-instant')) return false;
   return isPageUrl(new URL(a.getAttribute('href') ?? '', current), current);
 }
 

@@ -16,7 +16,11 @@ const ids = (role: string) => visibleNav(NAV_ITEMS, perms(role)).map((i) => i.id
 describe('visibleNav', () => {
   it('owner (wildcard) sees everything, in order', () => {
     const owner = ids('owner');
-    expect(owner).toHaveLength(NAV_ITEMS.length);
+    // All but the pages whose feature is off by default.
+    expect(owner).toHaveLength(
+      NAV_ITEMS.filter((n) => !n.feature || DEFAULT_ENABLED_FEATURE_FLAGS.includes(n.feature))
+        .length,
+    );
     expect(owner[0]).toBe('home');
     expect(owner.at(-1)).toBe('components');
   });
@@ -103,6 +107,11 @@ describe('feature flagged nav (task 4.6a)', () => {
     const none = withFlags([]);
     expect(none).not.toContain('automation');
     expect(none).not.toContain('ai');
+  });
+
+  it('shows chat only when its flag is on, right after the personal work', () => {
+    expect(withFlags([])).not.toContain('chat');
+    expect(withFlags(['chat']).slice(0, 3)).toEqual(['home', 'mywork', 'chat']);
   });
 
   it('never hides unflagged entries', () => {
