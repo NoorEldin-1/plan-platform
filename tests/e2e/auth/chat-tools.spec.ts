@@ -318,6 +318,47 @@ test.describe('Chat tools with real sessions', () => {
     await member.context.close();
   });
 
+  for (const locale of ['en', 'ar'] as const)
+    test(`thread, panels and phone are accessible (${locale})`, async ({ browser }, info) => {
+      const shot = async (page: Page, name: string) =>
+        info.attach(`${name}-${locale}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      const org = psql(
+        `SELECT id FROM chat_channels WHERE kind = 'org' AND organization_id = ${ORG}`,
+      );
+      const root = psql(
+        `SELECT parent_id FROM chat_messages WHERE channel_id = '${org}' AND parent_id IS NOT NULL LIMIT 1`,
+      );
+      const desk = await signedIn(browser, OWNER, { locale });
+      for (const side of [root, 'pins', 'files', 'search', 'summary']) {
+        await openChat(desk.page, `/chat/${org}?side=${side}`);
+        await expect(desk.page.locator('.ch-side header')).toBeVisible();
+        await settleAnimations(desk.page);
+        await expectNoSeriousA11yViolations(desk.page);
+        await shot(desk.page, side === root ? 'thread' : side);
+      }
+      await desk.context.close();
+
+      const phone = await signedIn(browser, OWNER, { locale, mobile: true });
+      await openChat(phone.page, `/chat/${org}?side=${root}`);
+      await expect(phone.page.getByTestId('chat-thread')).toBeVisible();
+      await expect(phone.page.getByTestId('chat-conversation')).toBeHidden();
+      await expect(phone.page.getByTestId('chat-reply')).toBeInViewport();
+      const wide = await phone.page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wide, 'sideways scrolling').toBeLessThanOrEqual(0);
+      await settleAnimations(phone.page);
+      await expectNoSeriousA11yViolations(phone.page);
+      await shot(phone.page, 'phone-thread');
+      await openChat(phone.page, `/chat/${org}`);
+      await expect(phone.page.getByTestId('chat-conversation')).toBeVisible();
+      await shot(phone.page, 'phone');
+      await phone.context.close();
+    });
+
   test('notifications of the browser: on for this device, still on later, off after signing out', async ({
     browser,
   }) => {
@@ -325,6 +366,9 @@ test.describe('Chat tools with real sessions', () => {
     await context.grantPermissions(['notifications']);
     // The push service of a browser vendor is not part of this test; the service worker and the rest are real.
     await context.addInitScript(() => {
+      // Chromium without a window answers "denied" whatever was granted.
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+      Notification.requestPermission = () => Promise.resolve('granted');
       const KEY = 'e2e.push';
       const fake = (endpoint: string) => ({
         endpoint,
@@ -387,45 +431,4 @@ test.describe('Chat tools with real sessions', () => {
     );
     await context.close();
   });
-
-  for (const locale of ['en', 'ar'] as const)
-    test(`thread, panels and phone are accessible (${locale})`, async ({ browser }, info) => {
-      const shot = async (page: Page, name: string) =>
-        info.attach(`${name}-${locale}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        });
-      const org = psql(
-        `SELECT id FROM chat_channels WHERE kind = 'org' AND organization_id = ${ORG}`,
-      );
-      const root = psql(
-        `SELECT parent_id FROM chat_messages WHERE channel_id = '${org}' AND parent_id IS NOT NULL LIMIT 1`,
-      );
-      const desk = await signedIn(browser, OWNER, { locale });
-      for (const side of [root, 'pins', 'files', 'search', 'summary']) {
-        await openChat(desk.page, `/chat/${org}?side=${side}`);
-        await expect(desk.page.locator('.ch-side header')).toBeVisible();
-        await settleAnimations(desk.page);
-        await expectNoSeriousA11yViolations(desk.page);
-        await shot(desk.page, side === root ? 'thread' : side);
-      }
-      await desk.context.close();
-
-      const phone = await signedIn(browser, OWNER, { locale, mobile: true });
-      await openChat(phone.page, `/chat/${org}?side=${root}`);
-      await expect(phone.page.getByTestId('chat-thread')).toBeVisible();
-      await expect(phone.page.getByTestId('chat-conversation')).toBeHidden();
-      await expect(phone.page.getByTestId('chat-reply')).toBeInViewport();
-      const wide = await phone.page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(wide, 'sideways scrolling').toBeLessThanOrEqual(0);
-      await settleAnimations(phone.page);
-      await expectNoSeriousA11yViolations(phone.page);
-      await shot(phone.page, 'phone-thread');
-      await openChat(phone.page, `/chat/${org}`);
-      await expect(phone.page.getByTestId('chat-conversation')).toBeVisible();
-      await shot(phone.page, 'phone');
-      await phone.context.close();
-    });
 });
