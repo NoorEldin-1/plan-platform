@@ -24,7 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Lists show their bullets and numbers, and code its background, in messages and comments.
 - Addresses written in messages and comments are links (with or without https://, and e-mail addresses), shown short; pages of Plane open in the same tab, and a link whose words name another site shows where it really goes.
 - Chat: pictures open large in the page with the arrow keys to go through them, videos and sound play in place, files show their type, and chosen pictures have a thumbnail before sending. "Copy link" on every message.
-- Chat: a text that is too long stays in the field with the reason, very long messages are folded, cells pasted from a spreadsheet stay apart, and quick presses on a reaction always end as the last one.
+- Chat: a text that is too long stays in the field with the reason, very long messages are folded, cells and rows pasted from a spreadsheet stay apart, and quick presses on a reaction always end as the last one.
 - Chat: the screen no longer starts again from its loading shape when the session is renewed or the language changes after another conversation was opened. Voice notes (`.ogg`, `.opus`) can be uploaded.
 - Chat: Escape closes the windows for finding a person or a conversation. A message sent while its files are still uploading goes by itself when they are ready, an upload that was cut off can be tried again, a file stopped by the virus check says so before sending, and a refused message says why.
 - The top bar fits phones and tablets: notifications and the account were outside the screen. On a phone the guide, the language and the theme are in the account menu, and the search field takes the whole bar while you type.
