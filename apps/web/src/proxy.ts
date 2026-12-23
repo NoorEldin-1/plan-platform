@@ -5,6 +5,7 @@ import { visitorAddress } from './lib/auth/forward';
 import { RecordingJar, renewSession } from './lib/auth/proxy-session';
 import { getAuthRuntime } from './lib/auth/server';
 import { createAuthRateLimiter, type AuthRateLimiter } from './lib/security/auth-rate-limit';
+import { REQUEST_URL_HEADER } from './lib/request-url';
 import { rateLimitAddress } from './lib/security/client-address';
 import { buildCsp, createNonce, staticSecurityHeaders } from './lib/security/csp';
 
@@ -52,7 +53,8 @@ function refusal(
  *     `Sec-Fetch-Site` when sent). Logout additionally checks its per-session token.
  *  2. Sign-in endpoints are rate limited per visitor address.
  *  3. A fresh CSP nonce per response (Next.js applies it to its own scripts).
- *  4. Keeps the access token usable: server components cannot write cookies, so renewal happens here, before
+ *  4. Tells the render the address, for layouts (`requestUrl`).
+ *  5. Keeps the access token usable: server components cannot write cookies, so renewal happens here, before
  *     rendering (the new cookies go to the render and to the browser). It never decides access.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
@@ -80,6 +82,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const finish = (cookieChanges?: RecordingJar): NextResponse => {
     const headers = new Headers(request.headers);
     headers.set('x-nonce', nonce);
+    headers.set(REQUEST_URL_HEADER, request.nextUrl.pathname + request.nextUrl.search);
     headers.set('Content-Security-Policy', csp);
     const response = NextResponse.next({ request: { headers } });
     response.headers.set('Content-Security-Policy', csp);

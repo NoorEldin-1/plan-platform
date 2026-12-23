@@ -237,6 +237,12 @@ test.describe('Chat with real sessions', () => {
     await expect(composer(page)).toHaveText('');
     await page.goBack();
     await expect(composer(page)).toHaveText('not finished');
+    // a refresh of the page (another language, a renewed session) keeps the screen: it does not start again
+    await page.getByTestId('chat').evaluate((el) => el.setAttribute('data-same', ''));
+    await page.locator('#lang-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('[data-testid="chat"][data-same]')).toBeVisible();
+    await expect(composer(page)).toHaveText('not finished');
     await context.close();
   });
 
