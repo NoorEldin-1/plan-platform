@@ -1382,8 +1382,8 @@ export const SECTIONS: Section[] = [
             ar: 'التفاعل: ضغطة واحدة على 👍 أو ✅، أو اختار رمز تاني. ولو ضغطت على نفس التفاعل تاني بيتشال.',
           },
           {
-            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done. A press on a picture shows it large; videos and sound play in the conversation; other files are downloaded.',
-            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص. الضغط على الصورة بيكبّرها، والفيديو والصوت بيشتغلوا جوه المحادثة، وباقي الملفات بتنزل على جهازك.',
+            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message; for a very large file, such as a long video, share a link. Everybody can open a file once its virus check is done. A press on a picture shows it large; videos and sound play in the conversation; other files are downloaded.',
+            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة، ولو الملف كبير جدا (زي فيديو طويل) ابعت لينك ليه. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص. الضغط على الصورة بيكبّرها، والفيديو والصوت بيشتغلوا جوه المحادثة، وباقي الملفات بتنزل على جهازك.',
           },
           {
             en: 'Pin a message that people come back to. “Pinned messages” and “Files” are in the menu at the top of the conversation.',

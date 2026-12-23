@@ -31,7 +31,9 @@ export async function uploadFile(
   file: File,
   options: { note?: string; onProgress?: (pct: number) => void } = {},
 ): Promise<UploadResult> {
-  if (file.size === 0) return { ok: false, error: 'size' };
+  if (file.size === 0) return { ok: false, error: 'empty' };
+  // Reading it would only fill the memory: no server is set up to take more (UPLOAD_MAX_BYTES has the same ceiling).
+  if (file.size > 100 * 1024 * 1024) return { ok: false, error: 'size' };
   try {
     const sha256 = await sha256Hex(await file.arrayBuffer());
     const created = await createUploadAction({
