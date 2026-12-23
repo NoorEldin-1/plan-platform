@@ -838,7 +838,7 @@
   }
   .x-mention {
     background: var(--brand-100);
-    color: var(--brand);
+    color: var(--blue);
     border-radius: 6px;
     padding: 1px 5px;
     font-weight: 500;
