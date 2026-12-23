@@ -135,6 +135,9 @@ describe('who sees what', () => {
     const project = await owner.post<{ id: string }>('projects', {
       title: 'Chat project',
       code: 'CHATP',
+      ownerMembershipId: org.owner.membership.id,
+      startDate: '2026-12-14',
+      targetDate: '2027-03-31',
     });
     expect(project.status, project.text).toBe(201);
     const mine = (await owner.get<ChatChannelDto[]>('chat/channels')).body.find(
