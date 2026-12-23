@@ -22,14 +22,17 @@ function pages(dir: string): string[] {
   return out;
 }
 
-/** `(shell)/projects/[id]/board/page.tsx` -> `/projects/[id]/board`; the catch-all is not a route of its own. */
+/**
+ * `(shell)/projects/[id]/board/page.tsx` -> `/projects/[id]/board`; the catch-all is not a route of its own, and an
+ * optional catch-all (`chat/[[...channel]]`) is the page of its parent (`/chat`).
+ */
 function appRoutes(): string[] {
   return pages(APP)
     .map((p) =>
       relative(APP, p)
         .split(sep)
         .slice(0, -1)
-        .filter((s) => !/^\(.*\)$/.test(s)),
+        .filter((s) => !/^\(.*\)$/.test(s) && !s.startsWith('[[...')),
     )
     .filter((segs) => !segs.some((s) => s.startsWith('[...')))
     .map((segs) => '/' + segs.join('/'))

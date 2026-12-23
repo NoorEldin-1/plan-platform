@@ -115,6 +115,7 @@ export const ROUTES: readonly RouteSpec[] = [
   // ---- home and personal ----
   route('/dashboard', shell()),
   route('/notifications', shell()),
+  route('/chat', shell()), // `matrixFixtures` turns the `chat` flag on for the matrix organization
   route('/me', (c) => (c.client ? R('renders', '/portal') : R('renders', '/me/tasks'))),
   route('/me/tasks', shell(need('task.read'))),
   route('/me/projects', shell(need('project.read'))),

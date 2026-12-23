@@ -58,6 +58,10 @@ export function matrixFixtures(): Fixtures {
       FROM memberships m JOIN users u ON u.id = m.user_id
      WHERE m.organization_id = ${q(org)} AND lower(u.email) <> ${q(emailOf('client'))}
     ON CONFLICT DO NOTHING`);
+  // Off by default; on here, so the page itself is opened by every role and checked in every combination.
+  psql(`
+    INSERT INTO tenant_feature_flags (organization_id, key, enabled) VALUES (${q(org)}, 'chat', true)
+    ON CONFLICT (organization_id, key) DO UPDATE SET enabled = true`);
   const templateId = psql(
     `SELECT id FROM approval_templates WHERE organization_id = ${q(org)} AND key = 'change-request'`,
   );
