@@ -905,6 +905,7 @@ describe('POST /invites/:token/accept', () => {
       );
     const first = await find();
     const inChannel = await sys(orgId('A'), async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${user.id}, true)`; // only its people see it
       const channel = await tx.chatChannel.create({
         data: {
           organizationId: orgId('A'),
