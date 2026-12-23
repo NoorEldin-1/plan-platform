@@ -10,6 +10,8 @@ export interface TenantSettings {
   supportEmail: string | null;
   notificationDigestHour: number;
   allowGuestInvites: boolean;
+  /** Chat messages older than this many days are deleted; null keeps them. */
+  chatRetentionDays: number | null;
   version: number;
   updatedAt: string | null;
 }
@@ -19,6 +21,7 @@ export interface TenantSettingsInput {
   supportEmail?: string | null;
   notificationDigestHour?: number;
   allowGuestInvites?: boolean;
+  chatRetentionDays?: number | null;
 }
 
 export interface FeatureFlagInfo {

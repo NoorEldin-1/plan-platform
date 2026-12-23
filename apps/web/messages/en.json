@@ -4835,7 +4835,12 @@
       "saved": "Settings saved",
       "digestHourHint": "Everyone with work due gets their daily summary at this hour on the organization's clock.",
       "allowGuestsHint": "When off, nobody can invite a guest or client; invitations already sent still work.",
-      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet."
+      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet.",
+      "chatKeep": "Keep chat messages (days)",
+      "chatKeepHint": "Older messages and their files are deleted for good. Leave empty to keep everything. Legal holds override this.",
+      "chatKeepInvalid": "Enter 30 to 3650 days, or leave empty.",
+      "chatKeepTitle": "{count, plural, other {Delete chat messages older than # days?}}",
+      "chatKeepText": "They are deleted for everybody, with their files, and cannot be brought back. A thread stays until its last answer is that old."
     },
     "flags": {
       "title": "Feature flags",

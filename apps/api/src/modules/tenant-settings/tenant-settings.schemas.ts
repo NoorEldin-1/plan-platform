@@ -8,12 +8,15 @@ export const updateTenantSettingsBody = z
     supportEmail: z.union([z.email().max(254), z.null()]).optional(),
     notificationDigestHour: z.number().int().min(0).max(23).optional(),
     allowGuestInvites: z.boolean().optional(),
+    /** Chat messages older than this many days are deleted; null keeps them. */
+    chatRetentionDays: z.number().int().min(30).max(3650).nullable().optional(),
   })
   .refine(
     (v) =>
       v.supportEmail !== undefined ||
       v.notificationDigestHour !== undefined ||
-      v.allowGuestInvites !== undefined,
+      v.allowGuestInvites !== undefined ||
+      v.chatRetentionDays !== undefined,
     'at least one setting must change',
   );
 export type UpdateTenantSettingsBody = z.output<typeof updateTenantSettingsBody>;

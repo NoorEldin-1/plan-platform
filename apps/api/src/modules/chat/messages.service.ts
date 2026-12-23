@@ -343,18 +343,21 @@ export class ChatMessagesService {
     const { unread, position } = await this.run(actor, async (tx) => {
       const { row } = await this.access.load(tx, actor, channelId);
       const upTo = Math.min(seq, row.lastSeq);
-      const at = upTo
-        ? await tx.chatMessage.findFirst({
-            where: { organizationId: actor.organizationId, channelId, seq: { lte: upTo } },
-            orderBy: { seq: 'desc' },
-            select: { rootNo: true },
-          })
-        : null;
+      // Read to the end: also what the retention removed since.
+      const all = upTo === row.lastSeq;
+      const at =
+        upTo && !all
+          ? await tx.chatMessage.findFirst({
+              where: { organizationId: actor.organizationId, channelId, seq: { lte: upTo } },
+              orderBy: { seq: 'desc' },
+              select: { rootNo: true },
+            })
+          : null;
       const [me] = await tx.$queryRaw<{ last_read_seq: number; read_root_no: number }[]>`
         INSERT INTO "chat_channel_members" ("organization_id", "channel_id", "user_id", "joined",
                                             "last_read_seq", "read_root_no")
         VALUES (${actor.organizationId}::uuid, ${channelId}::uuid, ${actor.userId}::uuid, false, ${upTo},
-                ${at?.rootNo ?? 0})
+                ${all ? row.rootCount : (at?.rootNo ?? 0)})
         ON CONFLICT ("organization_id", "channel_id", "user_id") DO UPDATE
           SET "last_read_seq" = GREATEST("chat_channel_members"."last_read_seq", EXCLUDED."last_read_seq"),
               "read_root_no" = GREATEST("chat_channel_members"."read_root_no", EXCLUDED."read_root_no")

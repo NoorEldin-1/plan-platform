@@ -31,22 +31,36 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
   const t = useTranslations('adminSettings.org');
   const { exec } = useOrgActions();
+  const confirm = useConfirm();
   const [email, setEmail] = useState(settings.supportEmail ?? '');
   const [hour, setHour] = useState(String(settings.notificationDigestHour));
   const [guests, setGuests] = useState(settings.allowGuestInvites);
+  const [keep, setKeep] = useState(settings.chatRetentionDays?.toString() ?? '');
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; hour?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string; hour?: string; keep?: string }>({});
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const next: { email?: string; hour?: string } = {};
+    const next: { email?: string; hour?: string; keep?: string } = {};
     const trimmed = email.trim();
     if (trimmed !== '' && (trimmed.length > 254 || !EMAIL.test(trimmed)))
       next.email = t('emailInvalid');
     const h = Number(hour);
     if (!/^\d{1,2}$/.test(hour.trim()) || h > 23) next.hour = t('hourInvalid');
+    const days = keep.trim() === '' ? null : Number(keep);
+    if (days !== null && (!/^\d{2,4}$/.test(keep.trim()) || days < 30 || days > 3650))
+      next.keep = t('chatKeepInvalid');
     setErrors(next);
-    if (next.email || next.hour) return;
+    if (next.email || next.hour || next.keep) return;
+    if (days !== null && days < (settings.chatRetentionDays ?? Infinity)) {
+      const ok = await confirm({
+        title: t('chatKeepTitle', { count: days }),
+        text: t('chatKeepText'),
+        confirmLabel: t('save'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     await exec(
       updateSettingsAction({
@@ -54,6 +68,7 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
         supportEmail: trimmed === '' ? null : trimmed,
         notificationDigestHour: h,
         allowGuestInvites: guests,
+        chatRetentionDays: days,
       }),
       t('saved'),
     );
@@ -77,6 +92,14 @@ export function OrgSettingsCard({ settings }: { settings: TenantSettings }) {
             value={hour}
             maxLength={2}
             onChange={(e) => setHour(e.target.value)}
+          />
+        </Field>
+        <Field label={t('chatKeep')} hint={t('chatKeepHint')} error={errors.keep}>
+          <Input
+            inputMode="numeric"
+            value={keep}
+            maxLength={4}
+            onChange={(e) => setKeep(e.target.value)}
           />
         </Field>
         <Switch

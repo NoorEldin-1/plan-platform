@@ -99,6 +99,7 @@ describe('tenant settings', () => {
       supportEmail: null,
       notificationDigestHour: 8,
       allowGuestInvites: true,
+      chatRetentionDays: null,
       version: 0,
       updatedAt: null,
     });
@@ -163,6 +164,7 @@ describe('tenant settings', () => {
     ['negative digest hour', { notificationDigestHour: -1 }],
     ['fractional digest hour', { notificationDigestHour: 1.5 }],
     ['wrong type', { allowGuestInvites: 'yes' }],
+    ['too short a chat retention', { chatRetentionDays: 7 }],
     ['unknown key', { allowGuestInvites: true, organizationId: 'x' }],
   ])('rejects %s with 422', async (_name, body) => {
     const before = (await audit(A(), 'tenant_settings.update')).length;

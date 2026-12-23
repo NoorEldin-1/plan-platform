@@ -22,6 +22,8 @@ export interface TenantSettingsDto {
   /** Hour of day (organization time zone) at which the worker sends the daily summary. */
   notificationDigestHour: number;
   allowGuestInvites: boolean;
+  /** Chat messages older than this many days are deleted; null keeps them. */
+  chatRetentionDays: number | null;
   /** 0 until the first change is saved (the values above are then the platform defaults). */
   version: number;
   updatedAt: string | null;
@@ -47,6 +49,7 @@ const SETTINGS_DEFAULTS = {
   supportEmail: null,
   notificationDigestHour: 8,
   allowGuestInvites: true,
+  chatRetentionDays: null,
 } as const;
 
 @Injectable()
@@ -69,6 +72,7 @@ export class TenantSettingsService {
               supportEmail: row.supportEmail,
               notificationDigestHour: row.notificationDigestHour,
               allowGuestInvites: row.allowGuestInvites,
+              chatRetentionDays: row.chatRetentionDays,
               version: row.version,
               updatedAt: row.updatedAt.toISOString(),
             }
@@ -100,6 +104,9 @@ export class TenantSettingsService {
           ...(body.allowGuestInvites !== undefined
             ? { allowGuestInvites: body.allowGuestInvites }
             : {}),
+          ...(body.chatRetentionDays !== undefined
+            ? { chatRetentionDays: body.chatRetentionDays }
+            : {}),
           updatedByUserId: actor.userId,
         };
         if (current) {
@@ -130,6 +137,7 @@ export class TenantSettingsService {
                   supportEmail: current.supportEmail,
                   notificationDigestHour: current.notificationDigestHour,
                   allowGuestInvites: current.allowGuestInvites,
+                  chatRetentionDays: current.chatRetentionDays,
                 }
               : { ...SETTINGS_DEFAULTS },
             after: {
@@ -139,6 +147,9 @@ export class TenantSettingsService {
                 : {}),
               ...(body.allowGuestInvites !== undefined
                 ? { allowGuestInvites: body.allowGuestInvites }
+                : {}),
+              ...(body.chatRetentionDays !== undefined
+                ? { chatRetentionDays: body.chatRetentionDays }
                 : {}),
             },
           },

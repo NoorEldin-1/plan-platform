@@ -2819,6 +2819,8 @@ model TenantSettings {
   supportEmail           String?  @map("support_email")
   notificationDigestHour Int      @default(8) @map("notification_digest_hour") @db.SmallInt
   allowGuestInvites      Boolean  @default(true) @map("allow_guest_invites")
+  /// Chat messages older than this are deleted; null keeps them
+  chatRetentionDays      Int?     @map("chat_retention_days")
   updatedByUserId        String?  @map("updated_by_user_id") @db.Uuid
   version                Int      @default(1)
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

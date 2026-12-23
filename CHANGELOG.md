@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search, muting, who is writing and who is online, and links to a single message.
 - Chat: a task from a message, a live card for tasks made or linked there, the way back from the task to the message, and project updates (completed tasks, milestones, status) in the project's channel, which its managers can switch off.
 - Chat: a summary of what you missed in a conversation: who wrote, where you are mentioned and, with AI on, the main points, each leading to its message.
+- Chat: organizations can choose how many days messages are kept (Admin, Settings). Older messages and their files are deleted for good, unless a legal hold covers them. Off by default.
 - Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 

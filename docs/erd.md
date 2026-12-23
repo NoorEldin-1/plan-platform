@@ -1630,6 +1630,7 @@ erDiagram
     text support_email "nullable"
     int notification_digest_hour
     boolean allow_guest_invites
+    int chat_retention_days "nullable"
     uuid updated_by_user_id "nullable"
     int version
     timestamptz created_at

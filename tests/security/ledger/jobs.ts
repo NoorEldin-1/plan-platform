@@ -164,6 +164,8 @@ export const WORKER_JOBS: Readonly<Record<string, string>> = {
   approvalTimers: 'discovers due approval timers, fires each inside its own tenant',
   reportSchedules: 'discovers due report schedules, renders each inside its own tenant',
   aiRetention: 'discovers organizations with expired AI content, purges inside each tenant',
+  chatRetention:
+    'discovers organizations with chat messages past their limit, deletes inside each tenant (plan_chat_retention_purge)',
   automationTimers: 'discovers due automation schedules, records runs inside each tenant',
   publishing:
     'runs due publishing jobs; runJob/reconcileJob/recoverStuck(org, jobId) replayed cross-tenant',

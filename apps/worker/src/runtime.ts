@@ -32,6 +32,7 @@ import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { DailySummaryJob } from './jobs/daily-summary.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
+import { ChatRetentionJob } from './chat-retention/chat-retention.js';
 import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
 import { RecurringTasksJob } from './recurring-tasks/index.js';
@@ -74,6 +75,8 @@ export interface WorkerRuntime {
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
   readonly aiRetention: AiRetentionJob;
+  /** Deletes chat messages past the organization's limit. */
+  readonly chatRetention: ChatRetentionJob;
   readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
@@ -271,6 +274,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       pendingSeconds: config.aiRetentionPendingSeconds,
     },
   });
+  const chatRetention = new ChatRetentionJob({
+    db,
+    logger,
+    store: deps.files?.store,
+    options: {
+      intervalMs: config.chatRetentionIntervalMs,
+      batchSize: config.chatRetentionBatchSize,
+      threads: config.chatRetentionThreads,
+    },
+  });
   const supportAccessExpiry = new SupportAccessExpiryJob({
     db,
     logger,
@@ -348,6 +361,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dailySummary.start();
     reportSchedules.start();
     aiRetention.start();
+    chatRetention.start();
     supportAccessExpiry.start();
     automationTimers.start();
     recurringTasks.start();
@@ -398,6 +412,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dailySummary,
     reportSchedules,
     aiRetention,
+    chatRetention,
     supportAccessExpiry,
     automationTimers,
     recurringTasks,
@@ -430,6 +445,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('daily-summary', () => dailySummary.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
+        await step('chat-retention', () => chatRetention.stop());
         await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
         await step('recurring-tasks', () => recurringTasks.stop());
