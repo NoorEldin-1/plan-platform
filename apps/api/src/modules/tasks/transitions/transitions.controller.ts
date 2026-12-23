@@ -23,7 +23,8 @@ export class TaskTransitionsController {
   /** One move between states; `expectedVersion` guards against concurrent changes (409 STALE_VERSION). */
   @Post('tasks/:id/transitions')
   @HttpCode(200)
-  @RequireTaskScope('task.transition', 'task.review')
+  // `task.read`: whoever is named as a task's reviewer may review it, which only the service can tell.
+  @RequireTaskScope('task.transition', 'task.review', 'task.read')
   transition(
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,

@@ -28242,7 +28242,8 @@
         "x-access": "permission",
         "x-required-permissions-any-of": [
           "task.transition",
-          "task.review"
+          "task.review",
+          "task.read"
         ],
         "parameters": [
           {

@@ -14,7 +14,7 @@ import { useFormat } from '../../lib/use-format';
 import { transitionKey } from './labels';
 import { HealthOverrideNote, ProjectHealthFact } from './project-health';
 import { ProjectEditButton } from './project-edit';
-import { ProjectTeamManager } from './project-team-manager';
+import { ProjectTeam } from './project-team';
 import { StatusBadge } from './status-badge';
 import { useProjectActions } from './use-project-actions';
 import { useProjectTransition } from './use-project-transition';
@@ -317,29 +317,12 @@ export function ProjectOverview({
 
           <Card>
             <h2 className="h3">{to('team.title')}</h2>
-            {p.members.length === 0 ? (
-              <p className="muted">{to('team.empty')}</p>
-            ) : (
-              <ul className="pj-memrows" data-testid="member-list">
-                {p.members.map((m) => (
-                  <li className="pj-memrow" key={m.membershipId}>
-                    <Avatar name={m.displayName} size="sm" decorative />
-                    <span className="pj-memname">
-                      <b>{m.displayName}</b>
-                      <span className="muted">{m.email}</span>
-                    </span>
-                    <Badge>{to(`role.${m.isOwner ? 'owner' : m.role}`)}</Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {teamCandidates && p.capabilities.manageMembers && !p.readOnly ? (
-              <ProjectTeamManager
-                projectId={p.id}
-                members={p.members}
-                candidates={teamCandidates}
-              />
-            ) : null}
+            <ProjectTeam
+              projectId={p.id}
+              members={p.members}
+              canManage={p.capabilities.manageMembers && !p.readOnly}
+              candidates={teamCandidates}
+            />
           </Card>
         </div>
       </div>

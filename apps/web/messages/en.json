@@ -987,7 +987,12 @@
         "nobodyToAdd": "Everyone in the organization is already on this team.",
         "assignHint": "Only people on the team can be assigned this project's tasks.",
         "noPermission": "You may not change this project's team.",
-        "failed": "The team could not be changed. Try again."
+        "failed": "The team could not be changed. Try again.",
+        "roleOf": "Project role of {name}",
+        "removeOf": "Remove {name} from the team",
+        "roleChanged": "{name} is now {role}",
+        "removeTitle": "Remove {name} from the team?",
+        "removeText": "They can no longer be assigned tasks in this project. You can add them again later."
       },
       "role": {
         "owner": "Owner",
