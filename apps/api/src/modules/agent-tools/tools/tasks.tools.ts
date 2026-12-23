@@ -201,7 +201,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     gate: 'task',
     route: 'POST /projects/:projectId/tasks/bulk',
     description:
-      'Change several tasks of one project at once (status, priority, assignee, dates); each task is checked on its own.',
+      'Change several tasks of one project at once (status, priority, assignee, dates); each task is checked on its own. Status submitted hands the tasks in for review and needs reason: the note about what was done.',
     input: routeInput({ projectId }, bulkUpdateTasks),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['projectId'], bulkUpdateTasks);

@@ -5838,7 +5838,19 @@
     "updated": "Updated {count} tasks",
     "updatedSome": "Updated {ok} tasks and skipped {skipped}: {why}",
     "failed": "The tasks could not be updated. Try again.",
+    "submit": {
+      "title": "Submit for review ({count})",
+      "note": "What did you do?",
+      "hint": "One note for all the selected tasks. A few words are enough. To add a file, open the task.",
+      "confirm": "Submit for review"
+    },
     "why": {
+      "ownWork": "somebody else has to review your own work",
+      "criteria": "their acceptance criteria are not all ticked",
+      "approval": "they need an approval: open the task",
+      "reason": "that move needs a reason: open the task",
+      "startFirst": "move them to In Progress first",
+      "submitFirst": "submit them first, then complete them",
       "forbidden": "you may not change some of them",
       "stale": "changed by someone else meanwhile",
       "archived": "the project is archived",

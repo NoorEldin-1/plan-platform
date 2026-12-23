@@ -19,7 +19,8 @@ const tagList = z
 
 export const bulkTaskChanges = z
   .object({
-    /** Moves every task through the state machine (a reason is needed for the moves that require one). */
+    /** Moves every task through the state machine (a reason is needed for the moves that require one;
+     * for `submitted` it is the note about what was done). */
     status: z.enum(TASK_STATUSES).optional(),
     reason: z.string().trim().min(1).max(BULK_LIMITS.reason).optional(),
     priority: z.enum(TASK_PRIORITIES).optional(),

@@ -156,6 +156,49 @@ describe('bulk edit from the list', () => {
     ).toBeInTheDocument();
   });
 
+  it('asks for one note before handing work in, and says what to do about a skipped task', async () => {
+    vi.mocked(bulkUpdateTasksAction).mockResolvedValue({
+      ok: true,
+      data: {
+        succeeded: 1,
+        failed: 1,
+        results: [
+          { id: 'a', ok: true, applied: ['status'] },
+          {
+            id: 'b',
+            ok: false,
+            applied: [],
+            error: { code: 'TASK_TRANSITION_ILLEGAL', status: 409, message: 'no' },
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    list();
+    const rows = screen.getAllByTestId('select-row');
+    await user.click(rows[0]!);
+    await user.click(rows[1]!);
+    await user.click(screen.getByTestId('bulk-status'));
+    await user.click(await screen.findByRole('menuitem', { name: en.tasks.status.submitted }));
+    const send = await screen.findByRole('button', { name: en.taskBulk.submit.confirm });
+    expect(send).toBeDisabled();
+    expect(bulkUpdateTasksAction).not.toHaveBeenCalled();
+    await user.type(screen.getByTestId('bulk-note'), ' All done ');
+    await user.click(send);
+    await waitFor(() =>
+      expect(bulkUpdateTasksAction).toHaveBeenCalledWith('p1', {
+        items: [
+          { id: 'a', expectedVersion: 3 },
+          { id: 'b', expectedVersion: 5 },
+        ],
+        changes: { status: 'submitted', reason: 'All done' },
+      }),
+    );
+    expect(
+      await screen.findByText(/skipped 1: move them to In Progress first/),
+    ).toBeInTheDocument();
+  });
+
   it('edits assignees, dates and labels from the dialog', async () => {
     vi.mocked(bulkUpdateTasksAction).mockResolvedValue({
       ok: true,

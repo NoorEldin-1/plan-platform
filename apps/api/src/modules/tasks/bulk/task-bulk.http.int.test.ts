@@ -180,6 +180,68 @@ describe('changes', () => {
     expect((await getTask(done.id)).status).toBe('completed');
   });
 
+  it('hands work in with one note, and completes it in one move with its review on the way', async () => {
+    const p = await mkProject();
+    const mine = h.fx.orgA.memberships.project_manager.id;
+    const a = await mkTask(p.id, { status: 'todo', assigneeMembershipIds: [mine] });
+    const b = await mkTask(p.id, { status: 'todo', assigneeMembershipIds: [mine] });
+    const waiting = await mkTask(p.id, { status: 'todo' });
+    const bulk = async (changes: Record<string, unknown>, ...ids: string[]) => {
+      const res = await pm().post<BulkResultDto>(`projects/${p.id}/tasks/bulk`, {
+        items: items(...(await Promise.all(ids.map(getTask)))),
+        changes,
+      });
+      expect(res.status, res.text).toBe(200);
+      return res.body;
+    };
+    await bulk({ status: 'in_progress' }, a.id, b.id);
+
+    // Without a word about the work it is not handed in, and nothing moves.
+    const silent = await bulk({ status: 'submitted' }, a.id);
+    expect(silent.results[0]).toMatchObject({
+      ok: false,
+      applied: [],
+      error: { status: 422, code: 'TASK_DELIVERABLE_REQUIRED' },
+    });
+
+    const sent = await bulk({ status: 'submitted', reason: 'All done' }, a.id, b.id, waiting.id);
+    expect(sent).toMatchObject({ succeeded: 2, failed: 1 });
+    expect(sent.results[2]?.error?.code).toBe('TASK_TRANSITION_ILLEGAL');
+    const handedIn = await getTask(a.id);
+    expect(handedIn.status).toBe('submitted');
+    expect(sent.results[0]?.version).toBe(handedIn.version);
+    const flow = await as('owner').get<{ submissions: { note: string | null }[] }>(
+      `tasks/${a.id}/workflow`,
+    );
+    expect(flow.body.submissions.map((s) => s.note)).toEqual(['All done']);
+
+    const finished = await bulk({ status: 'completed' }, a.id, b.id, waiting.id);
+    expect(finished).toMatchObject({ succeeded: 2, failed: 1 });
+    const complete = await getTask(b.id);
+    expect(complete.status).toBe('completed');
+    expect(finished.results[1]?.version).toBe(complete.version);
+    expect((await getTask(waiting.id)).status).toBe('todo');
+  });
+
+  it('does not complete the own work of an employee, nor start its review', async () => {
+    const p = await mkProject();
+    const emId = h.fx.orgA.memberships.employee.id;
+    const t = await mkTask(p.id, { status: 'todo', assigneeMembershipIds: [emId] });
+    for (const changes of [{ status: 'in_progress' }, { status: 'submitted', reason: 'Done' }]) {
+      const res = await emp().post<BulkResultDto>(`projects/${p.id}/tasks/bulk`, {
+        items: items(await getTask(t.id)),
+        changes,
+      });
+      expect(res.body, res.text).toMatchObject({ succeeded: 1, failed: 0 });
+    }
+    const res = await emp().post<BulkResultDto>(`projects/${p.id}/tasks/bulk`, {
+      items: items(await getTask(t.id)),
+      changes: { status: 'completed' },
+    });
+    expect(res.body.results[0]).toMatchObject({ ok: false, error: { status: 403 } });
+    expect((await getTask(t.id)).status).toBe('submitted');
+  });
+
   it('a stale version fails only that task', async () => {
     const p = await mkProject();
     const t1 = await mkTask(p.id);

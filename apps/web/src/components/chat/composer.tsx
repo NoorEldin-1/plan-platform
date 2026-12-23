@@ -8,7 +8,7 @@ import { draftKey } from '../../lib/chat/store';
 import { usePermissions } from '../../lib/session-context';
 import { uploadFile } from '../files/upload-file';
 import { DraftFiles } from './attachments';
-import { ChatEditor, type ChatEditorHandle } from './chat-editor';
+import { ChatEditor, type ChatEditorHandle, isTouch } from './chat-editor';
 import { useDraftFiles, useStore, useTyping } from './use-chat';
 
 /** Attaches files to the message being written; null when this person may not upload. */
@@ -127,6 +127,8 @@ export function Composer({
           onChange={(e) => {
             attach([...(e.currentTarget.files ?? [])]);
             e.currentTarget.value = '';
+            // Enter sends the files instead of opening the file picker again.
+            if (!isTouch()) handle.current?.focus();
           }}
         />
       ) : null}

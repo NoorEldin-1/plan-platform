@@ -88,7 +88,10 @@ export const live = (page: Page) =>
   page.waitForResponse((r) => r.url().includes('/rt/ticket') && r.ok(), { timeout: 30_000 });
 
 /** Both chat specs use the same organization at the same time, so nobody turns the feature off for the other. */
-export const chatOn = () =>
+/** The API keeps flags for up to 5 seconds, and a change made in the database does not tell it: wait that long. */
+export const chatOn = async () => {
   psql(
     `INSERT INTO tenant_feature_flags (organization_id, key, enabled) VALUES (${ORG}, 'chat', true) ON CONFLICT (organization_id, key) DO UPDATE SET enabled = true`,
   );
+  await new Promise((done) => setTimeout(done, 5500));
+};

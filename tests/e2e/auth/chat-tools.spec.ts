@@ -53,7 +53,7 @@ async function both(browser: Parameters<typeof signedIn>[0]) {
   return { owner, member };
 }
 
-test.beforeAll(() => void chatOn());
+test.beforeAll(() => chatOn());
 test.afterAll(() => {
   psql(`DELETE FROM tenant_feature_flags WHERE organization_id = ${ORG} AND key = 'chat'`);
 });
@@ -136,6 +136,8 @@ test.describe('Chat tools with real sessions', () => {
       { name: `shot-${MARK}.png`, mimeType: 'image/png', buffer: PNG },
       { name: `notes-${MARK}.txt`, mimeType: 'text/plain', buffer: Buffer.from('notes') },
     ]);
+    // Back in the text, so that Enter sends them.
+    await expect(owner.page.locator('.ch-composer [contenteditable=true]').first()).toBeFocused();
     const drafts = owner.page.getByTestId('chat-draft-files');
     await expect(drafts.getByRole('listitem')).toHaveCount(2);
     await composer(owner.page).click();

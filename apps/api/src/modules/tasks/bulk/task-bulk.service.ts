@@ -1,14 +1,17 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { normalizeTags, TASK_LIMITS } from '@plan/validation';
-import type { BulkUpdateTasksInput, UpdateTaskInput } from '@plan/validation';
+import type { BulkUpdateTasksInput, TaskStatus, UpdateTaskInput } from '@plan/validation';
 import type { Actor } from '../../organizations/actor.js';
 import { recordChange } from '../../organizations/audit.js';
 import { authorize } from '../../organizations/authz.js';
 import { notFound, staleVersion } from '../../organizations/errors.js';
 import { ProjectsService, projectResource } from '../../projects/index.js';
 import { invalidFields } from '../tasks.errors.js';
+import type { TaskRow } from '../tasks.dto.js';
 import { TasksService } from '../tasks.service.js';
 import { TaskTransitionsService } from '../transitions/task-transitions.service.js';
+import { TRANSITION_DENIAL } from '../transitions/transition-table.js';
+import { transitionDenied } from '../transitions/transitions.errors.js';
 
 export interface BulkItemError {
   code: string;
@@ -34,7 +37,7 @@ export interface BulkResultDto {
 
 /**
  * Bulk edit (list and backlog). Each task is handled on its own, through the same services as a single edit
- * (`TasksService.update` for fields, `TaskTransitionsService.transition` for the status): the same permission checks
+ * (`TasksService.update` for fields, `TaskTransitionsService` for the status): the same permission checks
  * (including participant-only grants), the same archived-project and optimistic-concurrency rules, the same
  * audit rows and notifications. One task failing never blocks the others, and the answer says which failed and why.
  * The request is limited to one project, so a task of another project (or another organization) is just "not found".
@@ -76,6 +79,51 @@ export class TaskBulkService {
       }),
     );
     return { succeeded: results.length - failed.length, failed: failed.length, results };
+  }
+
+  /**
+   * One status change, the way the board does it: handing work in goes through the submission (the reason is its
+   * note), and handed-in work is completed in one move, its review starting on the way.
+   */
+  private async move(
+    actor: Actor,
+    task: Pick<TaskRow, 'id' | 'status' | 'approverMembershipId'>,
+    expectedVersion: number,
+    to: TaskStatus,
+    reason: string | undefined,
+  ): Promise<number> {
+    if (to === 'submitted') {
+      const handedIn = await this.transitions.submit(actor, task.id, {
+        expectedVersion,
+        ...(reason ? { note: reason } : {}),
+        fileIds: [],
+        deliverableVersionIds: [],
+      });
+      return handedIn.task.version;
+    }
+    let version = expectedVersion;
+    if (task.status === 'submitted' && to === 'completed') {
+      const policy = await this.tasks.run(actor, (tx) =>
+        this.transitions.approvalPolicy(tx, actor.organizationId, task),
+      );
+      if (policy.required)
+        throw transitionDenied(
+          TRANSITION_DENIAL.APPROVAL_REQUIRED,
+          'An approval policy applies: review the task and request its approval instead',
+          { from: task.status, to },
+        );
+      const claimed = await this.transitions.transition(actor, task.id, {
+        to: 'in_review',
+        expectedVersion: version,
+      });
+      version = claimed.task.version;
+    }
+    const moved = await this.transitions.transition(actor, task.id, {
+      to,
+      expectedVersion: version,
+      ...(reason ? { reason } : {}),
+    });
+    return moved.task.version;
   }
 
   private async one(
@@ -135,12 +183,7 @@ export class TaskBulkService {
       }
 
       if (changes.status !== undefined && changes.status !== task.status) {
-        const moved = await this.transitions.transition(actor, item.id, {
-          to: changes.status,
-          expectedVersion: version,
-          ...(changes.reason ? { reason: changes.reason } : {}),
-        });
-        version = moved.task.version;
+        version = await this.move(actor, task, version, changes.status, changes.reason);
         applied.push('status');
       }
       return { id: item.id, ok: true, version, applied };
