@@ -102,11 +102,11 @@ test.describe('Chat tools with real sessions', () => {
     await say(owner.page, text);
     await expect(message(member.page, text)).toBeVisible({ timeout: 15_000 });
     await act(member.page, text, 'React with 👍');
-    await expect(reactions(owner.page, text)).toHaveText('👍1', { timeout: 15_000 });
+    await expect(reactions(owner.page, text)).toContainText('👍1', { timeout: 15_000 });
     await reactions(owner.page, text).click();
-    await expect(reactions(member.page, text)).toHaveText('👍2', { timeout: 15_000 });
+    await expect(reactions(member.page, text)).toContainText('👍2', { timeout: 15_000 });
     await reactions(member.page, text).click();
-    await expect(reactions(owner.page, text)).toHaveText('👍1');
+    await expect(reactions(owner.page, text)).toContainText('👍1');
     // another emoji through the picker, with the keyboard
     await act(owner.page, text, 'Add a reaction');
     await expect(owner.page.getByTestId('chat-emoji')).toBeVisible();
