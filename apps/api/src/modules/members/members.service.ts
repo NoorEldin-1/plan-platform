@@ -117,6 +117,7 @@ export class MembersService {
       const rows = await tx.membership.findMany({
         where: {
           organizationId: actor.organizationId,
+          removedAt: null,
           AND: [
             visibility === 'all' ? {} : { departmentId: { in: visibility.departmentIds } },
             query.status ? { status: query.status } : {},
@@ -255,9 +256,9 @@ export class MembersService {
   }
 
   /**
-   * Removal deletes the membership (and its grants) so the user loses every trace of access
-   * in this organization; the audit row keeps who/what was removed. References that point at
-   * the membership (granted-by, invited-by, manager, reports-to) are cleared first.
+   * Removal ends every access of the person in this organization: role grants, client access, project teams, project
+   * roles and open work. The membership row itself stays, marked removed, because finished work and history refer to
+   * it. References that give the person a duty (granted-by, invited-by, manager, reports-to) are cleared.
    */
   async remove(actor: Actor, id: string, input: MemberActionInput): Promise<void> {
     await this.tx(actor, async (tx) => {
@@ -276,6 +277,18 @@ export class MembersService {
       await assertNoLegalHold(tx, actor.organizationId, { userIds: [row.userId] });
 
       const org = actor.organizationId;
+      const owned = await tx.project.count({
+        where: {
+          organizationId: org,
+          ownerMembershipId: id,
+          deletedAt: null,
+          status: { not: 'archived' },
+        },
+      });
+      if (owned > 0)
+        throw conflict(ORG_ERROR.OWNS_PROJECTS, 'Give their projects another owner first', {
+          projects: owned,
+        });
       await tx.membershipRoleGrant.updateMany({
         where: { organizationId: org, grantedByMembershipId: id },
         data: { grantedByMembershipId: null },
@@ -292,8 +305,27 @@ export class MembersService {
         where: { organizationId: org, reportsToMembershipId: id },
         data: { reportsToMembershipId: null },
       });
+      const now = new Date();
+      await this.endAssignments(tx, org, id);
+      await tx.clientAccessGrant.updateMany({
+        where: { organizationId: org, membershipId: id, revokedAt: null },
+        data: { revokedAt: now, revokedByMembershipId: actor.membershipId },
+      });
+      await tx.clientAccessGrant.updateMany({
+        where: { organizationId: org, membershipId: id },
+        data: { roleGrantId: null },
+      });
       await tx.membershipRoleGrant.deleteMany({ where: { organizationId: org, membershipId: id } });
-      await tx.membership.delete({ where: { id } });
+      await tx.membership.update({
+        where: { id },
+        data: {
+          status: 'suspended',
+          removedAt: now,
+          departmentId: null,
+          reportsToMembershipId: null,
+        },
+      });
+      if (row.status === 'active') await this.lifecycle.runSuspended(tx, actor, id);
       await recordChange(tx, actor, {
         operation: 'member.remove',
         resourceType: 'membership',
@@ -314,9 +346,43 @@ export class MembersService {
     });
   }
 
+  /** Takes the person off teams, roles and unfinished work. Archived projects are read-only and stay as they are. */
+  private async endAssignments(tx: Tx, org: string, id: string): Promise<void> {
+    const projects = await tx.project.findMany({
+      where: { organizationId: org, status: { not: 'archived' } },
+      select: { id: true },
+    });
+    const projectId = { in: projects.map((p) => p.id) };
+    await tx.taskAssignee.deleteMany({
+      where: {
+        organizationId: org,
+        membershipId: id,
+        projectId,
+        task: {
+          status: { in: ['backlog', 'todo', 'in_progress', 'changes_requested', 'blocked'] },
+        },
+      },
+    });
+    await tx.projectMember.deleteMany({
+      where: { organizationId: org, membershipId: id, projectId },
+    });
+    await tx.projectRole.updateMany({
+      where: { organizationId: org, membershipId: id, projectId },
+      data: { membershipId: null },
+    });
+    await tx.projectStage.updateMany({
+      where: { organizationId: org, assigneeMembershipId: id, completedAt: null, projectId },
+      data: { assigneeMembershipId: null },
+    });
+    await tx.orgRoleDefault.updateMany({
+      where: { organizationId: org, membershipId: id },
+      data: { membershipId: null },
+    });
+  }
+
   private async load(tx: Tx, actor: Actor, id: string): Promise<Row> {
     const row = await tx.membership.findFirst({
-      where: { id, organizationId: actor.organizationId },
+      where: { id, organizationId: actor.organizationId, removedAt: null },
       include,
     });
     if (!row) throw notFound('Member');

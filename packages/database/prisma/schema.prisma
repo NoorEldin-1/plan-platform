@@ -210,6 +210,8 @@ model Membership {
   status                MembershipStatus @default(active)
   departmentId          String?          @map("department_id") @db.Uuid
   reportsToMembershipId String?          @map("reports_to_membership_id") @db.Uuid
+  /// Removed from the organization: no access, in no list; kept for the history that refers to it.
+  removedAt             DateTime?        @map("removed_at") @db.Timestamptz(3)
   createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
