@@ -114,7 +114,7 @@ describe('subscribable resource types (live registry)', () => {
     expect(w.api.app.get(ResourceAuthorizers).types()).toEqual(Object.keys(REALTIME_TYPES).sort());
   });
 
-  describe.each(Object.entries(REALTIME_TYPES))('%s', (type, { table }) => {
+  describe.each(Object.entries(REALTIME_TYPES))('%s', (type, { table, staff }) => {
     it("Org B's owner cannot subscribe to Org A's resource", async () => {
       const id = fixtures.get(table);
       expect(id, `no Org A ${table} row`).toBeDefined();
@@ -122,10 +122,12 @@ describe('subscribable resource types (live registry)', () => {
       expect(await subscribe(b.socket!, type, id!)).toEqual({ ok: false, code: 'FORBIDDEN' });
     });
 
-    it('an Org A member without any permission cannot subscribe either', async () => {
+    it('an Org A member without any permission cannot subscribe either (staff groups: may)', async () => {
       const id = fixtures.get(table)!;
       const bare = await as(w.bare.user, w.fx.orgA.id);
-      expect(await subscribe(bare.socket!, type, id)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(await subscribe(bare.socket!, type, id)).toEqual(
+        staff ? { ok: true } : { ok: false, code: 'FORBIDDEN' },
+      );
     });
   });
 

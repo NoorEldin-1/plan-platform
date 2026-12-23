@@ -1,0 +1,116 @@
+import type {
+  ChatChangesDto,
+  ChatChannelDto,
+  ChatMemberDto,
+  ChatMessageDto,
+  ChatMessagePageDto,
+  ChatPersonDto,
+  RichDoc,
+} from '@plan/validation';
+
+export class ChatError extends Error {
+  constructor(
+    /** 0 = the request never got an answer (offline, timeout). */
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+export interface ChatApi {
+  channels(): Promise<ChatChannelDto[]>;
+  channel(id: string): Promise<ChatChannelDto>;
+  browse(q: string): Promise<ChatChannelDto[]>;
+  people(q: string, channelId?: string): Promise<ChatPersonDto[]>;
+  members(id: string): Promise<ChatMemberDto[]>;
+  page(id: string, q?: { before?: number; after?: number }): Promise<ChatMessagePageDto>;
+  changes(id: string, since: number): Promise<ChatChangesDto>;
+  send(id: string, body: RichDoc, clientId: string): Promise<ChatMessageDto>;
+  edit(messageId: string, body: RichDoc, expectedVersion: number): Promise<ChatMessageDto>;
+  remove(messageId: string): Promise<void>;
+  read(id: string, seq: number): Promise<{ unread: number }>;
+  create(input: {
+    name: string;
+    topic?: string;
+    visibility: 'public' | 'private';
+    userIds: string[];
+  }): Promise<ChatChannelDto>;
+  update(
+    id: string,
+    input: {
+      name?: string;
+      topic?: string | null;
+      archived?: boolean;
+      expectedVersion: number;
+    },
+  ): Promise<ChatChannelDto>;
+  open(userIds: string[]): Promise<ChatChannelDto>;
+  join(id: string): Promise<ChatChannelDto>;
+  leave(id: string): Promise<void>;
+  addMembers(id: string, userIds: string[]): Promise<unknown>;
+  removeMember(id: string, userId: string): Promise<void>;
+}
+
+const query = (q: Record<string, string | number | undefined>): string => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
+const TIMEOUT_MS = 12_000;
+
+/** The chat API from the browser, through `/rt/chat` (same origin, session cookie). */
+export function createChatApi(organizationId: string, fetcher: typeof fetch = fetch): ChatApi {
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    let res: Response;
+    let text: string;
+    try {
+      res = await fetcher(`/rt/chat/${path}`, {
+        method,
+        headers: {
+          'x-org-id': organizationId,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      text = await res.text();
+    } catch {
+      throw new ChatError(0, 'OFFLINE');
+    }
+    let parsed: unknown;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = undefined;
+    }
+    if (res.ok) return parsed as T;
+    const code = (parsed as { error?: { code?: string } } | undefined)?.error?.code;
+    throw new ChatError(res.status, code ?? 'UNKNOWN');
+  }
+  return {
+    channels: () => call('GET', 'channels'),
+    channel: (id) => call('GET', `channels/${id}`),
+    browse: (q) => call('GET', `channels/browse${query({ q })}`),
+    people: (q, channelId) => call('GET', `people${query({ q, channelId })}`),
+    members: (id) => call('GET', `channels/${id}/members`),
+    page: (id, q = {}) =>
+      call('GET', `channels/${id}/messages${query({ before: q.before, after: q.after })}`),
+    changes: (id, since) => call('GET', `channels/${id}/changes${query({ since })}`),
+    send: (id, body, clientId) => call('POST', `channels/${id}/messages`, { body, clientId }),
+    edit: (id, body, expectedVersion) => call('PATCH', `messages/${id}`, { body, expectedVersion }),
+    remove: (id) => call('DELETE', `messages/${id}`),
+    read: (id, seq) => call('POST', `channels/${id}/read`, { seq }),
+    create: (input) => call('POST', 'channels', input),
+    update: (id, input) => call('PATCH', `channels/${id}`, input),
+    open: (userIds) => call('POST', 'conversations', { userIds }),
+    join: (id) => call('POST', `channels/${id}/join`, {}),
+    leave: (id) => call('POST', `channels/${id}/leave`, {}),
+    addMembers: (id, userIds) => call('POST', `channels/${id}/members`, { userIds }),
+    removeMember: (id, userId) => call('DELETE', `channels/${id}/members/${userId}`),
+  };
+}

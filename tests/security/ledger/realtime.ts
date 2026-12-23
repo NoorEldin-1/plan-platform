@@ -5,7 +5,17 @@
  */
 
 /** Resource types clients may subscribe to (the runtime ResourceAuthorizers registry) -> the table of its ids. */
-export const REALTIME_TYPES: Readonly<Record<string, { table: string; note: string }>> = {
+export const REALTIME_TYPES: Readonly<
+  Record<
+    string,
+    {
+      table: string;
+      note: string;
+      /** Open to every member of the staff: it only ever joins what the caller may already read. */
+      staff?: true;
+    }
+  >
+> = {
   task: { table: 'tasks', note: 'task authorizer: same rule as GET /tasks/:id' },
   deliverable: {
     table: 'deliverables',
@@ -18,6 +28,7 @@ export const REALTIME_TYPES: Readonly<Record<string, { table: string; note: stri
   chat: {
     table: 'organizations',
     note: "group: joins the caller's own conversations; the id must be the socket's organization",
+    staff: true,
   },
   project: { table: 'projects', note: 'project authorizer: same rule as GET /projects/:id' },
   portal_project: {

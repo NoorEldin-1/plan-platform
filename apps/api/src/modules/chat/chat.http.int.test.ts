@@ -315,7 +315,12 @@ describe('managing a channel', () => {
 
 describe('live', () => {
   const live = async (who: { user: (typeof people)['ann']['user'] }) => {
-    const token = await h.issuer.tokenFor(who.user);
+    const token = await h.issuer.mint({
+      sub: who.user.sub,
+      email: who.user.email,
+      name: who.user.displayName,
+      email_verified: true,
+    });
     const url = (await h.app.getUrl()).replace('[::1]', '127.0.0.1');
     const s = connect(url, {
       path: '/realtime',

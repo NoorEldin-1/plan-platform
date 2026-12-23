@@ -115,9 +115,7 @@ CREATE TABLE "chat_messages" (
   CONSTRAINT "chat_messages_numbers" CHECK ("seq" >= 1 AND "root_no" >= 0 AND "version" >= 1),
   CONSTRAINT "chat_messages_not_own_parent" CHECK ("parent_id" IS NULL OR "parent_id" <> "id")
 );
--- a page of the conversation: top-level messages only, newest first
-CREATE INDEX "chat_messages_roots_idx" ON "chat_messages" ("organization_id", "channel_id", "seq" DESC)
-  WHERE "parent_id" IS NULL;
+-- a page of the conversation needs no index of its own: the unique (organization, channel, seq) one serves it
 CREATE INDEX "chat_messages_thread_idx" ON "chat_messages" ("organization_id", "parent_id", "seq")
   WHERE "parent_id" IS NOT NULL;
 CREATE INDEX "chat_messages_changed_idx" ON "chat_messages" ("organization_id", "channel_id", "change_no");

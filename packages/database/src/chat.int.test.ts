@@ -228,7 +228,7 @@ describe('speed', () => {
     };
     expect(
       await plan(`channel_id = '${id}' AND parent_id IS NULL AND seq < 15000 ORDER BY seq DESC`),
-    ).toContain('chat_messages_roots_idx');
+    ).toContain('chat_messages_seq_key');
     expect(await plan(`parent_id = '${id}' ORDER BY seq`)).toContain('chat_messages_thread_idx');
     expect(await plan(`channel_id = '${id}' AND change_no > 19990 ORDER BY change_no`)).toContain(
       'chat_messages_changed_idx',
