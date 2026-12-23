@@ -20,8 +20,9 @@ export function SidePanel({
   useEffect(() => {
     // On the document: right after a menu closes, the focus may be outside the panel.
     const onKeyDown = (e: KeyboardEvent) => {
-      // Escape first belongs to what is open: the people list, a message being edited, a menu, a dialog.
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Escape first belongs to what is open: a message being edited, a menu, a dialog (the people list stops it
+      // itself). `defaultPrevented` says nothing here: the editor sets it on every Escape.
+      if (e.key !== 'Escape' || e.isComposing) return;
       const at = e.target instanceof Element ? e.target : null;
       if (at?.closest('.ch-m .ch-editor, [role="menu"], [role="dialog"], [role="alertdialog"]'))
         return;
