@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 const GROUPS = {
-  hands: '👍 👎 👏 🙌 🙏 🤝 👌 ✌️ 🤞 💪 👋 ☝️ 👀 🫡 🫶 ✍️',
+  hands: '👍 👎 👏 🙌 🙏 🤝 👌 ✌️ 🤞 💪 👋 ☝️ 👀 🤙 👐 ✍️',
   faces: '😀 😄 😂 🙂 😉 😊 😍 😎 🤔 😮 😢 😭 😅 😬 😴 🤯 🥳 😇 🤗 😡 🙄 😞 🤩 🤷',
   work: '✅ ❌ ❗ ❓ ⚠️ 🚀 🎯 🔥 ⭐ 💡 📌 📎 📅 ⏰ ⏳ 📈 📉 💰 📦 🔒 🔧 🐛 📝 ✉️',
   more: '❤️ 💙 💚 🎉 🎊 🏆 🎁 ☕ 🍕 🌹 🌙 ☀️ 🌈 💯 ➕ 🔁',

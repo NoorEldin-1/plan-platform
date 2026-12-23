@@ -6727,7 +6727,7 @@
     "noReplies": "No replies yet",
     "earlierReplies": "Earlier replies",
     "replies": "{count, plural, one {# reply} other {# replies}}",
-    "lastReply": "last {when}",
+    "lastReply": "last reply: {when}",
     "pinnedBy": "Pinned by {name}",
     "pinned": "Message pinned",
     "unpinned": "Message unpinned",

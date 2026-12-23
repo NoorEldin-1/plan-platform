@@ -15,6 +15,11 @@ export {
   createChatProjectUpdatesHandler,
   type ChatProjectUpdatesDeps,
 } from './chat-project-updates.js';
+export {
+  CHAT_PROJECT_LIST_EVENTS,
+  createChatProjectListHandler,
+  type ChatProjectListDeps,
+} from './chat-project-list.js';
 export { createChatPushHandler, type ChatPushDeps } from './chat-push.js';
 export { FILE_SCAN_EVENT, createFileScanHandler, type FileScanHandlerDeps } from './file-scan.js';
 export {

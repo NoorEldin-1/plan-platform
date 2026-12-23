@@ -20,6 +20,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- Chat: the list of conversations follows the project at once when somebody joins it or it is renamed, archived or restored, and a channel brought back from the archive can be written in again without loading the page.
+- Lists show their bullets and numbers, and code its background, in messages and comments.
+- A web address written in a message or a comment can be opened with a press.
 - The top bar fits phones and tablets: notifications and the account were outside the screen. On a phone the guide, the language and the theme are in the account menu, and the search field takes the whole bar while you type.
 - Times such as "5 minutes ago" no longer make a page render twice when the clock of the computer is not exact.
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.

@@ -6727,7 +6727,7 @@
     "noReplies": "لا توجد ردود بعد",
     "earlierReplies": "ردود أقدم",
     "replies": "{count, plural, zero {لا ردود} one {رد واحد} two {ردان} few {# ردود} many {# ردًا} other {# رد}}",
-    "lastReply": "آخرها {when}",
+    "lastReply": "آخر رد: {when}",
     "pinnedBy": "ثبّتها {name}",
     "pinned": "تم تثبيت الرسالة",
     "unpinned": "تم إلغاء التثبيت",

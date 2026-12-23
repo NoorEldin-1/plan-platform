@@ -11,6 +11,8 @@ for (const locale of ['en', 'ar'] as const)
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/dashboard');
       await ready(page);
+      // the role preview exists in development only
+      await page.addStyleTag({ content: '#role-switch { display: none }' });
       await settleAnimations(page);
       const covered = await page.locator('.topbar').evaluate((bar) =>
         [...bar.querySelectorAll('a, button, input')]

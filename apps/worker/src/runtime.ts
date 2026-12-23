@@ -26,6 +26,7 @@ import {
   createInvitationEmailHandler,
   createNotificationHandler,
   createApprovalRetractionHandler,
+  createChatProjectListHandler,
   createChatProjectUpdatesHandler,
   createChatPushHandler,
   HandlerRegistry,
@@ -204,6 +205,14 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }))
     .register(
       createChatProjectUpdatesHandler({
+        db,
+        flags: createWorkerFeatureFlags(db),
+        realtime,
+        logger,
+      }),
+    )
+    .register(
+      createChatProjectListHandler({
         db,
         flags: createWorkerFeatureFlags(db),
         realtime,

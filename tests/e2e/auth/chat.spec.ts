@@ -58,6 +58,19 @@ test.describe('Chat with real sessions', () => {
     await owner.page.keyboard.press('Enter');
     await expect(message(member.page, `hello ${MARK} changed`)).toContainText('(edited)');
 
+    // a written address opens, a list has its bullets
+    await say(owner.page, `see https://example.com/${MARK}. thanks`);
+    const link = message(member.page, `example.com/${MARK}`).getByRole('link');
+    await expect(link).toHaveAttribute('href', `https://example.com/${MARK}`);
+    await composer(owner.page).click();
+    await owner.page.keyboard.type(`- first ${MARK}`);
+    await owner.page.keyboard.press('Enter');
+    await owner.page.keyboard.type('second');
+    await owner.page.getByRole('button', { name: 'Send', exact: true }).click();
+    const list = message(member.page, `first ${MARK}`).locator('ul');
+    await expect(list.locator('li')).toHaveCount(2);
+    await expect(list).toHaveCSS('list-style-type', 'disc');
+
     // delete through the message actions
     await message(owner.page, `hello ${MARK} changed`).hover();
     await owner.page.getByRole('button', { name: 'Delete message' }).click();
@@ -118,6 +131,20 @@ test.describe('Chat with real sessions', () => {
     await expect(message(owner.page, `hidden ${MARK}`)).toBeVisible();
     await say(member.page, `welcome ${MARK}`);
     await expect(message(owner.page, `welcome ${MARK}`)).toBeVisible({ timeout: 15_000 });
+
+    // archived: it can be read, not written in; brought back: everybody has it again without loading the page
+    const menu = async (item: string) => {
+      await member.page.getByRole('button', { name: 'More', exact: true }).click();
+      await member.page.getByRole('menuitem', { name: item }).click();
+    };
+    await menu('Archive channel');
+    await member.page.getByRole('dialog').getByRole('button', { name: 'Archive channel' }).click();
+    await expect(owner.page.getByText('This channel is archived.')).toBeVisible();
+    await expect(composer(owner.page)).toHaveCount(0);
+    await expect(channel(owner.page, name)).toHaveCount(0);
+    await menu('Bring back from archive');
+    await expect(composer(owner.page)).toBeVisible();
+    await expect(channel(owner.page, name)).toBeVisible();
     await owner.context.close();
     await member.context.close();
   });

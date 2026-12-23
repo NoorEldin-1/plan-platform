@@ -10,6 +10,7 @@ import { isLatestAnswer, isNameLike, stillFitting } from './mention-query';
 import { Icon } from '@plan/ui';
 import { safeHref, type RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
+import './comments.css';
 
 /** The structural slice of Tiptap's suggestion props this component uses. */
 interface SuggestionLike {
