@@ -10,6 +10,7 @@ export interface RealtimeTicket {
 
 export interface RealtimeSocket {
   on(event: string, listener: (...args: unknown[]) => void): unknown;
+  emit?(event: string, ...args: unknown[]): unknown;
   disconnect(): unknown;
 }
 
@@ -30,6 +31,8 @@ export interface ConnectOptions {
   /** Server events by name (`notification.created`, ...). */
   handlers: Record<string, (data: unknown) => void>;
   onStatus?(connected: boolean): void;
+  /** Every new connection, before anything arrives: the place to subscribe to rooms. */
+  onConnect?(socket: RealtimeSocket): void;
   /** Reconnect backoff bounds (ms). */
   backoff?: { minMs: number; maxMs: number };
 }
@@ -79,6 +82,7 @@ export function connectRealtime(options: ConnectOptions): { close(): void } {
     };
     current.on('connect', () => {
       delay = minMs;
+      options.onConnect?.(current);
       options.onStatus?.(true);
     });
     current.on('disconnect', end);

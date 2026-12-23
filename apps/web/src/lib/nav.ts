@@ -37,6 +37,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: ['task.update', 'task.read', 'task.review'],
   },
   {
+    id: 'chat',
+    icon: 'message',
+    labelKey: 'chat',
+    href: '/chat',
+    group: 'main',
+    order: 14,
+    feature: 'chat',
+  },
+  {
     id: 'projects',
     icon: 'folder',
     labelKey: 'projects',

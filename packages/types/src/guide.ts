@@ -534,6 +534,17 @@ export const SECTIONS: Section[] = [
             roles: STAFF,
           },
           {
+            navId: 'chat',
+            name: { en: 'Chat', ar: 'الشات' },
+            where: '/chat',
+            what: {
+              en: 'Talk to your team inside Plane: a channel for every project you are in, a channel for everyone, channels you create, and direct messages. Shown when the organization has turned Chat on.',
+              ar: 'كلّم فريقك من جوه Plane: قناة لكل مشروع انت فيه، وقناة للكل، وقنوات بتعملها انت، ورسايل خاصة. بتظهر لما المؤسسة تشغّل الشات.',
+            },
+            who: { en: 'Everyone except clients', ar: 'الكل ماعدا العملاء' },
+            roles: STAFF,
+          },
+          {
             navId: 'projects',
             name: { en: 'Projects', ar: 'المشاريع' },
             where: '/projects',
@@ -1278,6 +1289,98 @@ export const SECTIONS: Section[] = [
             ar: 'الإعدادات: إعدادات المشروع، للي يقدر يعدّل المشروع أو يعمل تاسكات.',
           },
         ],
+      },
+    ],
+  },
+  {
+    id: 'chat',
+    title: { en: 'Chat', ar: 'الشات' },
+    intro: {
+      en: 'Conversations with your team, live, next to the work they are about.',
+      ar: 'محادثات مع فريقك لحظة بلحظة، جنب الشغل اللي بتتكلموا عنه.',
+    },
+    roles: STAFF,
+    blocks: [
+      {
+        kind: 'list',
+        title: { en: 'Kinds of conversations', ar: 'أنواع المحادثات' },
+        link: '/chat',
+        items: [
+          {
+            en: 'Projects: every project has its own channel. Whoever is on the project is in the channel, and leaves it with the project.',
+            ar: 'المشاريع: كل مشروع ليه قناة. اللي في المشروع بيبقى في القناة، ولما يخرج من المشروع بيخرج منها.',
+          },
+          {
+            en: 'Everyone: one channel for the whole organization.',
+            ar: 'كل الفريق: قناة واحدة للمؤسسة كلها.',
+          },
+          {
+            en: 'Channels: anyone can create one. Everybody in the organization can find and join an open channel. A private channel is seen only by the people who were added, not even by the owner.',
+            ar: 'القنوات: أي حد يقدر يعمل قناة. القناة المفتوحة أي حد في المؤسسة يلاقيها وينضم لها. القناة الخاصة مبيشوفهاش غير اللي اتضافوا، ولا حتى المالك.',
+          },
+          {
+            en: 'Direct messages: with one person, or a group of up to nine people including you.',
+            ar: 'الرسائل الخاصة: مع شخص واحد، أو مجموعة لحد تسع أشخاص وانت معاهم.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Start a conversation', ar: 'ابدأ محادثة' },
+        link: '/chat',
+        items: [
+          {
+            en: 'Press the pencil above the list, then “New message”, “New channel” or “Browse channels”.',
+            ar: 'اضغط القلم اللي فوق القائمة، وبعدها “رسالة جديدة” أو “قناة جديدة” أو “تصفح القنوات”.',
+          },
+          {
+            en: 'To jump between conversations press Ctrl+J (⌘J on Mac) and type a few letters of the name.',
+            ar: 'عشان تتنقل بين المحادثات بسرعة اضغط Ctrl+J (أو ⌘J على الماك) واكتب كام حرف من الاسم.',
+          },
+          {
+            en: '“Members” at the top of a conversation shows who is in it. In a channel you can add people there; the person who created it can also remove people, edit it and archive it.',
+            ar: '“الأعضاء” فوق المحادثة بتوريك مين فيها. وفي القناة تقدر تضيف ناس من هناك، واللي عملها يقدر كمان يشيل ناس ويعدّلها ويأرشفها.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: { en: 'Write, edit and delete', ar: 'اكتب وعدّل واحذف' },
+        items: [
+          {
+            en: 'Press Enter to send and Shift+Enter for a new line. In a list Enter starts the next item. On a phone use the send button.',
+            ar: 'اضغط Enter للإرسال وShift+Enter لسطر جديد. وجوه القايمة Enter بيبدأ العنصر اللي بعده. على الموبايل استخدم زرار الإرسال.',
+          },
+          {
+            en: 'Type @ to mention someone who can read the conversation. “Aa” shows the formatting buttons.',
+            ar: 'اكتب @ عشان تشير لحد يقدر يقرا المحادثة. زرار “Aa” بيظهر أزرار التنسيق.',
+          },
+          {
+            en: 'Point at a message (or press and hold it on a phone) to copy, edit or delete it. You can only edit your own. The up arrow in an empty field edits your last message.',
+            ar: 'قف على الرسالة (أو اضغط عليها مطوّلًا على الموبايل) عشان تنسخها أو تعدّلها أو تحذفها. تقدر تعدّل رسايلك انت بس. وسهم لفوق في خانة فاضية بيعدّل آخر رسالة ليك.',
+          },
+          {
+            en: 'Without a connection your message stays on the screen and is sent when you are back. If it says “Not sent”, press “Send again”; it never arrives twice.',
+            ar: 'لو النت قطع رسالتك بتفضل على الشاشة وتتبعت لما ترجع. لو مكتوب “لم تُرسل” اضغط “أعد الإرسال”، ومش هتوصل مرتين.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'Bold names have something new. A blue number is for you: a mention or a direct message. The Chat button in the sidebar shows the same number on every page.',
+          ar: 'الاسم الغامق فيه جديد. والرقم الأزرق ليك انت: إشارة أو رسالة خاصة. وزرار الشات في القائمة الجانبية بيظهر نفس الرقم في كل صفحة.',
+        },
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Turn it on with the “Chat” feature flag (Admin → Settings). It is off until you do.',
+          ar: 'شغّله من علامة الميزة “الشات” (الإدارة ← الإعدادات). بيفضل مقفول لحد ما تشغّله.',
+        },
+        roles: ['owner'],
       },
     ],
   },

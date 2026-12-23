@@ -25,7 +25,9 @@ beforeAll(async () => {
   fixtures = await fixtureIds(
     w,
     w.fx.orgA.id,
-    Object.values(REALTIME_TYPES).map((t) => t.table),
+    Object.values(REALTIME_TYPES)
+      .map((t) => t.table)
+      .filter((t) => t !== 'organizations'),
   );
   // Every envelope that reaches this API instance's sockets (both the Valkey and the in-process path end here).
   const svc = w.api.app.get(RealtimeService);
@@ -78,6 +80,10 @@ const as = async (u: UserHandle, orgId: string): Promise<Opened> =>
 const subscribe = (s: Socket, type: string, id: string): Promise<any> =>
   new Promise((resolve) => s.emit('subscribe', { type, id }, resolve));
 
+/** Org A's row of a table; the organization group is addressed by the organization itself. */
+const idOf = (table: string): string | undefined =>
+  table === 'organizations' ? w.fx.orgA.id : fixtures.get(table);
+
 const settle = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
 describe('handshake', () => {
@@ -114,18 +120,20 @@ describe('subscribable resource types (live registry)', () => {
     expect(w.api.app.get(ResourceAuthorizers).types()).toEqual(Object.keys(REALTIME_TYPES).sort());
   });
 
-  describe.each(Object.entries(REALTIME_TYPES))('%s', (type, { table }) => {
+  describe.each(Object.entries(REALTIME_TYPES))('%s', (type, { table, staff }) => {
     it("Org B's owner cannot subscribe to Org A's resource", async () => {
-      const id = fixtures.get(table);
+      const id = idOf(table);
       expect(id, `no Org A ${table} row`).toBeDefined();
       const b = await as(w.fx.orgB.users.owner, w.fx.orgB.id);
       expect(await subscribe(b.socket!, type, id!)).toEqual({ ok: false, code: 'FORBIDDEN' });
     });
 
-    it('an Org A member without any permission cannot subscribe either', async () => {
-      const id = fixtures.get(table)!;
+    it('an Org A member without any permission cannot subscribe either (staff groups: may)', async () => {
+      const id = idOf(table)!;
       const bare = await as(w.bare.user, w.fx.orgA.id);
-      expect(await subscribe(bare.socket!, type, id)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(await subscribe(bare.socket!, type, id)).toEqual(
+        staff ? { ok: true } : { ok: false, code: 'FORBIDDEN' },
+      );
     });
   });
 

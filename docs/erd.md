@@ -1902,6 +1902,77 @@ erDiagram
   }
 ```
 
+## Built-in chat
+
+```mermaid
+erDiagram
+  chat_channels {
+    uuid id PK
+    uuid organization_id
+    text kind
+    text visibility
+    text name "nullable"
+    text topic "nullable"
+    uuid project_id "nullable"
+    text dm_key "nullable"
+    int last_seq
+    int root_count
+    int last_change
+    timestamptz last_message_at "nullable"
+    uuid created_by_user_id
+    timestamptz archived_at "nullable"
+    int version
+    timestamptz created_at
+  }
+  chat_channel_members {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid user_id
+    text role
+    boolean joined
+    int last_read_seq
+    int read_root_no
+    timestamptz created_at
+  }
+  chat_messages {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    int seq
+    int root_no
+    uuid parent_id "nullable"
+    uuid author_user_id
+    uuid client_id
+    jsonb body
+    text body_text
+    int version
+    int change_no
+    timestamptz edited_at "nullable"
+    timestamptz deleted_at "nullable"
+    uuid deleted_by_user_id "nullable"
+    timestamptz created_at
+  }
+  chat_message_revisions {
+    uuid id PK
+    uuid organization_id
+    uuid message_id
+    int revision
+    jsonb body
+    uuid edited_by_user_id
+    timestamptz created_at
+  }
+  chat_mentions {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid mentioned_user_id
+    int seq
+    timestamptz created_at
+  }
+```
+
 ## Plan Assistant (agent)
 
 ```mermaid

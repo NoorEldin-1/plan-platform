@@ -19,6 +19,7 @@ describe('feature flags', () => {
       'procedures',
       'mcp.server',
       'ai.agent',
+      'chat',
     ]);
     expect(BUILTIN_FEATURE_FLAG_DEFAULTS).toMatchObject({
       automation: true,
@@ -28,6 +29,7 @@ describe('feature flags', () => {
       procedures: true,
       'mcp.server': false,
       'ai.agent': false,
+      chat: false,
     });
   });
 

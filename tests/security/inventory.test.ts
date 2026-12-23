@@ -30,6 +30,9 @@ const schema = tables();
 const tableNames = new Set(schema.map((t) => t.table));
 const tenantTables = new Set(schema.filter((t) => t.tenant).map((t) => t.table));
 
+/** No tenant column, yet idFor() answers with Org A's own organization and Org A's owner. */
+const GLOBAL_ID_TABLES = ['organizations', 'users'];
+
 describe('HTTP inventory (docs/api/openapi.json)', () => {
   it('has a ledger line for every operation', () => {
     const missing = ops.filter((o) => !HTTP_LEDGER[o.key]).map((o) => o.key);
@@ -59,7 +62,7 @@ describe('HTTP inventory (docs/api/openapi.json)', () => {
       for (const p of op.pathParams) {
         const s = paramSource(op.path, p);
         if (!s) problems.push(`${op.key} {${p}}: no rule in ledger/params.ts`);
-        else if ('table' in s && !tenantTables.has(s.table) && s.table !== 'organizations')
+        else if ('table' in s && !tenantTables.has(s.table) && !GLOBAL_ID_TABLES.includes(s.table))
           problems.push(`${op.key} {${p}}: ${s.table} is not a tenant table`);
       }
     expect(problems).toEqual([]);
@@ -133,7 +136,7 @@ describe('realtime inventory', () => {
 
   it('subscribable types point at tenant tables', () => {
     const bad = Object.entries(REALTIME_TYPES)
-      .filter(([, v]) => !tenantTables.has(v.table))
+      .filter(([, v]) => !tenantTables.has(v.table) && !(v.staff && v.table === 'organizations'))
       .map(([k]) => k);
     expect(bad).toEqual([]);
   });

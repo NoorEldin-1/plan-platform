@@ -600,6 +600,22 @@ export class InvitationsService {
       if (isUniqueViolation(error)) throw alreadyMember();
       throw error;
     }
+    // Coming back is a new start: the channels they were in before are joined, or offered to them, again.
+    if (existing) {
+      const mine = await tx.chatChannel.findMany({
+        where: { organizationId: orgId, kind: 'channel' },
+        select: { id: true },
+      });
+      await tx.chatChannelMember.updateMany({
+        where: {
+          organizationId: orgId,
+          userId: invitee.userId,
+          joined: true,
+          channelId: { in: mine.map((c) => c.id) },
+        },
+        data: { joined: false },
+      });
+    }
     const grant = await tx.membershipRoleGrant.create({
       data: {
         organizationId: orgId,

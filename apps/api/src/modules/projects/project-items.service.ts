@@ -1,6 +1,8 @@
 import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '@plan/database';
+import { realtimeRooms } from '@plan/notifications';
+import { CHAT_EVENTS } from '@plan/validation';
 import type {
   AddProjectMemberInput,
   CreateDeliverableInput,
@@ -31,6 +33,7 @@ import {
   referenceInvalid,
 } from './projects.errors.js';
 import { ProjectsService } from './projects.service.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 
 const MEMBER_INCLUDE = { membership: { include: { user: true } } } as const;
 
@@ -40,7 +43,10 @@ const MEMBER_INCLUDE = { membership: { include: { user: true } } } as const;
  */
 @Injectable()
 export class ProjectItemsService {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(
+    private readonly projects: ProjectsService,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   // ---- members -----------------------------------------------------------------------------------
 
@@ -117,7 +123,7 @@ export class ProjectItemsService {
   }
 
   async removeMember(actor: Actor, projectId: string, membershipId: string): Promise<void> {
-    await this.projects.run(actor, async (tx) => {
+    const chat = await this.projects.run(actor, async (tx) => {
       const p = await this.projects.loadWritable(tx, actor, projectId, 'project.manage_members');
       const current = p.members.find((m) => m.membershipId === membershipId);
       if (!current) throw notFound('Project member');
@@ -131,7 +137,24 @@ export class ProjectItemsService {
         summary: { before: { membershipId, role: current.role } },
         eventType: 'project.member_removed',
       });
+      const channel = await tx.chatChannel.findFirst({
+        where: { organizationId: actor.organizationId, projectId },
+        select: { id: true },
+      });
+      return channel ? { channelId: channel.id, userId: current.membership.userId } : null;
     });
+    if (!chat) return;
+    // The project's conversation stops reaching their open tabs now, not at the next periodic check.
+    this.realtime.evictFromResource(
+      actor.organizationId,
+      chat.userId,
+      'chat_channel',
+      chat.channelId,
+    );
+    // Their list is loaded again; somebody who still reads the project another way joins the room again.
+    await this.realtime
+      .publish(realtimeRooms.user(actor.organizationId, chat.userId), CHAT_EVENTS.channels, {})
+      .catch(() => undefined);
   }
 
   // ---- phases ------------------------------------------------------------------------------------

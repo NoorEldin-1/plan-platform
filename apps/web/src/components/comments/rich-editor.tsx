@@ -5,7 +5,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { isLatestAnswer } from './mention-query';
 import { Icon } from '@plan/ui';
 import { safeHref, type RichDoc } from '@plan/validation';
@@ -23,13 +23,15 @@ interface SuggestionLike {
 interface MentionState {
   items: MentionCandidate[];
   index: number;
-  rect: { left: number; right: number; bottom: number } | null;
+  rect: { left: number; right: number; top: number; bottom: number } | null;
   command: SuggestionLike['command'];
 }
 
 export interface RichEditorHandle {
   clear(): void;
   focus(): void;
+  /** Types text at the cursor (`@` opens the people picker). */
+  insert(text: string): void;
 }
 
 export interface RichEditorProps {
@@ -45,6 +47,19 @@ export interface RichEditorProps {
   onCancel?(): void;
   autoFocus?: boolean;
   disabled?: boolean;
+  /** Chat: Enter submits and Shift+Enter breaks the line (lists and code keep their own Enter). */
+  enterSubmits?: boolean;
+  /** Arrow up in an empty editor. */
+  onArrowUpEmpty?(): void;
+  /** The formatting buttons; on by default. */
+  toolbar?: boolean;
+  /** Opens the people list upwards, for an editor at the bottom of the screen. */
+  mentionAbove?: boolean;
+  /** The editor is only ever mounted in the browser, so it can be there from its first frame. */
+  immediate?: boolean;
+  testId?: string;
+  /** Inside the frame, under the text. */
+  footer?: ReactNode;
   /** Receives imperative helpers once the editor exists. */
   handleRef?: { current: RichEditorHandle | null };
 }
@@ -70,6 +85,13 @@ export function RichEditor({
   autoFocus,
   disabled,
   handleRef,
+  enterSubmits = false,
+  onArrowUpEmpty,
+  toolbar = true,
+  mentionAbove = false,
+  immediate = false,
+  testId = 'comment-editor',
+  footer,
 }: RichEditorProps) {
   const t = useTranslations('comments.editor');
   const uid = useId();
@@ -79,15 +101,29 @@ export function RichEditor({
   // The people search is async and its answers can arrive out of order (typing "@Autoa" fires one search per key).
   // Only the answer to the latest query may be shown, or a stale, unfiltered list replaces the right one.
   const latestQuery = useRef('');
-  const callbacks = useRef({ onChange, onSubmit, onCancel, searchPeople });
-  callbacks.current = { onChange, onSubmit, onCancel, searchPeople };
+  const callbacks = useRef({
+    onChange,
+    onSubmit,
+    onCancel,
+    searchPeople,
+    onArrowUpEmpty,
+    enterSubmits,
+  });
+  callbacks.current = {
+    onChange,
+    onSubmit,
+    onCancel,
+    searchPeople,
+    onArrowUpEmpty,
+    enterSubmits,
+  };
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState('');
   const [linkError, setLinkError] = useState(false);
   const linkInput = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
-    immediatelyRender: false,
+    immediatelyRender: immediate,
     shouldRerenderOnTransaction: true,
     editable: !disabled,
     autofocus: autoFocus ? 'end' : false,
@@ -163,11 +199,36 @@ export function RichEditor({
         'aria-multiline': 'true',
         'aria-label': label,
         class: 'x-editor cm-editor',
-        'data-testid': 'comment-editor',
+        'data-testid': testId,
+        dir: 'auto',
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
+        // The Enter that ends an Arabic/IME composition or picks a person is not a submit.
+        if (event.isComposing || event.keyCode === 229) return false;
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
           callbacks.current.onSubmit?.();
+          return true;
+        }
+        if (
+          event.key === 'Enter' &&
+          callbacks.current.enterSubmits &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !mentionRef.current?.items.length
+        ) {
+          const { $from } = view.state.selection;
+          for (let d = $from.depth; d > 0; d--)
+            if (['listItem', 'codeBlock'].includes($from.node(d).type.name)) return false;
+          callbacks.current.onSubmit?.();
+          return true;
+        }
+        if (
+          event.key === 'ArrowUp' &&
+          callbacks.current.onArrowUpEmpty &&
+          view.state.doc.childCount === 1 &&
+          view.state.doc.content.size <= 2
+        ) {
+          callbacks.current.onArrowUpEmpty();
           return true;
         }
         if (event.key === 'Escape' && !mentionRef.current) {
@@ -192,7 +253,8 @@ export function RichEditor({
         editor.commands.clearContent(true);
         callbacks.current.onChange?.({ doc: plainDoc(editor), empty: true });
       },
-      focus: () => editor.commands.focus('end'),
+      focus: () => void editor.commands.focus('end'),
+      insert: (text) => void editor.chain().focus().insertContent(text).run(),
     };
     return () => {
       handleRef.current = null;
@@ -242,74 +304,76 @@ export function RichEditor({
 
   return (
     <div className="x-richbox cm-box">
-      <div className="x-rbar" role="toolbar" aria-label={t('toolbar')} aria-controls={uid}>
-        {btn(
-          'bold',
-          t('bold'),
-          editor.isActive('bold'),
-          () => chain().toggleBold().run(),
-          <b>B</b>,
-        )}
-        {btn(
-          'italic',
-          t('italic'),
-          editor.isActive('italic'),
-          () => chain().toggleItalic().run(),
-          <i>I</i>,
-        )}
-        {btn(
-          'strike',
-          t('strike'),
-          editor.isActive('strike'),
-          () => chain().toggleStrike().run(),
-          <s>S</s>,
-        )}
-        {btn(
-          'code',
-          t('code'),
-          editor.isActive('code'),
-          () => chain().toggleCode().run(),
-          <span aria-hidden="true">{'</>'}</span>,
-        )}
-        {btn(
-          'bullet',
-          t('bulletList'),
-          editor.isActive('bulletList'),
-          () => chain().toggleBulletList().run(),
-          <Icon name="list" size={16} />,
-        )}
-        {btn(
-          'ordered',
-          t('orderedList'),
-          editor.isActive('orderedList'),
-          () => chain().toggleOrderedList().run(),
-          <span aria-hidden="true">1.</span>,
-        )}
-        {btn(
-          'quote',
-          t('quote'),
-          editor.isActive('blockquote'),
-          () => chain().toggleBlockquote().run(),
-          <span aria-hidden="true">&ldquo;</span>,
-        )}
-        {btn(
-          'link',
-          t('link'),
-          editor.isActive('link') || linkOpen,
-          () => {
-            if (editor.isActive('link')) chain().unsetLink().run();
-            else setLinkOpen((v) => !v);
-          },
-          <Icon name="link" size={16} />,
-        )}
-        {btn(
-          'mention',
-          t('mention'),
-          false,
-          () => chain().insertContent('@').run(),
-          <span aria-hidden="true">@</span>,
-        )}
-      </div>
+      {toolbar ? (
+        <div className="x-rbar" role="toolbar" aria-label={t('toolbar')} aria-controls={uid}>
+          {btn(
+            'bold',
+            t('bold'),
+            editor.isActive('bold'),
+            () => chain().toggleBold().run(),
+            <b>B</b>,
+          )}
+          {btn(
+            'italic',
+            t('italic'),
+            editor.isActive('italic'),
+            () => chain().toggleItalic().run(),
+            <i>I</i>,
+          )}
+          {btn(
+            'strike',
+            t('strike'),
+            editor.isActive('strike'),
+            () => chain().toggleStrike().run(),
+            <s>S</s>,
+          )}
+          {btn(
+            'code',
+            t('code'),
+            editor.isActive('code'),
+            () => chain().toggleCode().run(),
+            <span aria-hidden="true">{'</>'}</span>,
+          )}
+          {btn(
+            'bullet',
+            t('bulletList'),
+            editor.isActive('bulletList'),
+            () => chain().toggleBulletList().run(),
+            <Icon name="list" size={16} />,
+          )}
+          {btn(
+            'ordered',
+            t('orderedList'),
+            editor.isActive('orderedList'),
+            () => chain().toggleOrderedList().run(),
+            <span aria-hidden="true">1.</span>,
+          )}
+          {btn(
+            'quote',
+            t('quote'),
+            editor.isActive('blockquote'),
+            () => chain().toggleBlockquote().run(),
+            <span aria-hidden="true">&ldquo;</span>,
+          )}
+          {btn(
+            'link',
+            t('link'),
+            editor.isActive('link') || linkOpen,
+            () => {
+              if (editor.isActive('link')) chain().unsetLink().run();
+              else setLinkOpen((v) => !v);
+            },
+            <Icon name="link" size={16} />,
+          )}
+          {btn(
+            'mention',
+            t('mention'),
+            false,
+            () => chain().insertContent('@').run(),
+            <span aria-hidden="true">@</span>,
+          )}
+        </div>
+      ) : null}
       {linkOpen ? (
         <form
           className="x-linkform cm-linkform"
@@ -354,6 +418,7 @@ export function RichEditor({
       <div id={uid}>
         <EditorContent editor={editor} />
       </div>
+      {footer}
       <div className="sr-only" role="status" aria-live="polite">
         {mention ? t('mentionCount', { count: mention.items.length }) : ''}
       </div>
@@ -367,8 +432,11 @@ export function RichEditor({
             mention.rect
               ? {
                   position: 'fixed',
-                  insetInlineStart: mention.rect.left,
-                  top: mention.rect.bottom + 4,
+                  // The rectangle is physical, so `left` is right in both directions; kept inside the window.
+                  left: Math.max(8, Math.min(mention.rect.left, window.innerWidth - 216)),
+                  ...(mentionAbove
+                    ? { bottom: window.innerHeight - mention.rect.top + 6 }
+                    : { top: mention.rect.bottom + 4 }),
                 }
               : undefined
           }

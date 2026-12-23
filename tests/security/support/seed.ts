@@ -357,7 +357,39 @@ export async function seedOrgA(w: World): Promise<Seeded> {
   });
   await step('tenant settings + flags', async () => {
     ok(await owner.patch(v1('settings'), { notificationDigestHour: 7 }), 'settings');
-    ok(await owner.patch(v1('settings/feature-flags'), { flags: { automation: true } }), 'flags');
+    ok(
+      await owner.patch(v1('settings/feature-flags'), { flags: { automation: true, chat: true } }),
+      'flags',
+    );
+  });
+  await step('chat', async () => {
+    const channel = ok(
+      await owner.post(v1('chat/channels'), { name: 'sec-private', visibility: 'private' }),
+      'channel',
+    );
+    const me = w.fx.orgA.users.owner.id;
+    const say = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sec chat message' }] }],
+    };
+    const msg = ok(
+      await owner.post(v1(`chat/channels/${channel.id}/messages`), {
+        body: say,
+        clientId: '0b8f8f52-52a8-4f0c-8f0e-1d2c3b4a5968',
+      }),
+      'message',
+    );
+    ok(
+      await owner.patch(v1(`chat/messages/${msg.id}`), { body: say, expectedVersion: 1 }),
+      'message edit',
+    );
+    // Nobody is notified of their own mention, so the row is written directly.
+    await suQuery(
+      w,
+      `INSERT INTO chat_mentions (organization_id, channel_id, message_id, mentioned_user_id, seq)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 1)`,
+      [w.fx.orgA.id, channel.id, msg.id, me],
+    );
   });
 
   // ---- goals, knowledge ----------------------------------------------------------------------------------

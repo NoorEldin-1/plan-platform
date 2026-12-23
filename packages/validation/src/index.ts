@@ -11,3 +11,4 @@ export * from './tasks/bulk.js';
 export * from './tasks/recurrence.js';
 export * from './tasks/templates.js';
 export * from './procedures/index.js';
+export * from './chat/index.js';

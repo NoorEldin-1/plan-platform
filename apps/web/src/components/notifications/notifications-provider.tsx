@@ -16,11 +16,25 @@ import type { NotificationItem } from '../../lib/notifications/model';
 import { textOf } from '../../lib/notifications/model';
 import {
   connectRealtime,
+  type RealtimeSocket,
   type RealtimeTicket,
   type SocketFactory,
 } from '../../lib/notifications/realtime';
 
 type CreatedListener = (item: NotificationItem) => void;
+/** A feature that shares this tab's single socket instead of opening its own (chat). */
+export interface LiveFeature {
+  /** Subscribed on every (re)connection. */
+  room: { type: string; id: string };
+  /** `rejoin` subscribes again (the set of rooms behind `room` changed) and ends when the server confirmed. */
+  handlers: Record<string, (data: unknown, rejoin: () => Promise<void>) => void>;
+  /** True once the room is joined, false when the connection ends. */
+  onStatus(live: boolean): void;
+}
+
+/** Events passed on to the feature that listens for them. */
+const FEATURE_EVENTS = ['chat.message', 'chat.message_changed', 'chat.read', 'chat.channels'];
+
 type ReadListener = (change: { id?: string; all?: boolean; readAt?: string | null }) => void;
 
 interface NotificationsContextValue {
@@ -29,6 +43,8 @@ interface NotificationsContextValue {
   live: boolean;
   onCreated(listener: CreatedListener): () => void;
   onRead(listener: ReadListener): () => void;
+  /** Uses the tab's socket for one more feature; returns how to stop. */
+  attach(feature: LiveFeature): () => void;
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
@@ -39,6 +55,7 @@ const FALLBACK: NotificationsContextValue = {
   live: false,
   onCreated: () => () => undefined,
   onRead: () => () => undefined,
+  attach: () => () => undefined,
 };
 
 export const useNotifications = (): NotificationsContextValue =>
@@ -77,6 +94,20 @@ export function NotificationsProvider({
   const [live, setLive] = useState(false);
   const created = useRef(new Set<CreatedListener>());
   const read = useRef(new Set<ReadListener>());
+  const features = useRef(new Set<LiveFeature>());
+  const socket = useRef<RealtimeSocket | null>(null);
+
+  const join = useCallback(
+    (feature: LiveFeature, on: RealtimeSocket) =>
+      new Promise<void>((resolve) => {
+        on.emit?.('subscribe', feature.room, (ack: { ok?: boolean } | undefined) => {
+          if (socket.current === on && features.current.has(feature))
+            feature.onStatus(ack?.ok === true);
+          resolve();
+        });
+      }),
+    [],
+  );
 
   // A navigation re-renders the layout with a fresh server count.
   useEffect(() => setUnread(initialUnread), [initialUnread]);
@@ -90,8 +121,28 @@ export function NotificationsProvider({
       connection = connectRealtime({
         fetchTicket: defaultFetchTicket,
         createSocket,
-        onStatus: setLive,
+        onConnect: (s) => {
+          socket.current = s;
+          features.current.forEach((f) => void join(f, s));
+        },
+        onStatus: (connected) => {
+          setLive(connected);
+          if (connected) return;
+          socket.current = null;
+          features.current.forEach((f) => f.onStatus(false));
+        },
         handlers: {
+          ...Object.fromEntries(
+            FEATURE_EVENTS.map((event) => [
+              event,
+              (data: unknown) =>
+                features.current.forEach((f) =>
+                  f.handlers[event]?.(data, async () => {
+                    if (socket.current) await join(f, socket.current);
+                  }),
+                ),
+            ]),
+          ),
           'notification.created': (data) => {
             const d = data as { notification?: NotificationItem; unreadCount?: number };
             if (!d.notification) return;
@@ -116,7 +167,7 @@ export function NotificationsProvider({
       cancelled = true;
       connection?.close();
     };
-  }, [realtime, locale, toast]);
+  }, [realtime, locale, toast, join]);
 
   const onCreated = useCallback((l: CreatedListener) => {
     created.current.add(l);
@@ -127,9 +178,18 @@ export function NotificationsProvider({
     return () => void read.current.delete(l);
   }, []);
 
+  const attach = useCallback(
+    (feature: LiveFeature) => {
+      features.current.add(feature);
+      if (socket.current) void join(feature, socket.current);
+      return () => void features.current.delete(feature);
+    },
+    [join],
+  );
+
   const value = useMemo(
-    () => ({ unread, setUnread, live, onCreated, onRead }),
-    [unread, live, onCreated, onRead],
+    () => ({ unread, setUnread, live, onCreated, onRead, attach }),
+    [unread, live, onCreated, onRead, attach],
   );
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

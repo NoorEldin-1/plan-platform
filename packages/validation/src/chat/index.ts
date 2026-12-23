@@ -1,0 +1,174 @@
+import { z } from 'zod';
+import type { RichDoc } from '../comments/rich-text.js';
+import { uuid } from '../org/index.js';
+
+// ---------------------------------------------------------------------------
+// Built-in chat
+// ---------------------------------------------------------------------------
+
+export const CHAT_GROUP_MAX = 9;
+
+const name = z.string().trim().min(1).max(80);
+const topic = z.string().trim().max(250);
+const userIds = z.array(uuid);
+/** Validated structurally here and rebuilt by `sanitizeRichText` in the service. */
+const body = z.looseObject({ type: z.literal('doc'), content: z.array(z.unknown()).max(2000) });
+const position = z.coerce.number().int().min(0).max(2_147_483_647);
+
+export const createChatChannel = z.object({
+  name,
+  topic: topic.optional(),
+  visibility: z.enum(['public', 'private']).default('public'),
+  userIds: userIds.max(200).default([]),
+});
+export type CreateChatChannelInput = z.infer<typeof createChatChannel>;
+
+export const updateChatChannel = z.object({
+  name: name.optional(),
+  topic: topic.nullable().optional(),
+  archived: z.boolean().optional(),
+  expectedVersion: z.number().int().min(1),
+});
+export type UpdateChatChannelInput = z.infer<typeof updateChatChannel>;
+
+/** The other people of a direct message (one) or a group (two or more). */
+export const openChatConversation = z.object({
+  userIds: userIds.min(1).max(CHAT_GROUP_MAX - 1),
+});
+export type OpenChatConversationInput = z.infer<typeof openChatConversation>;
+
+export const addChatMembers = z.object({ userIds: userIds.min(1).max(200) });
+export type AddChatMembersInput = z.infer<typeof addChatMembers>;
+
+export const browseChatChannelsQuery = z.object({
+  q: z.string().trim().max(80).default(''),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type BrowseChatChannelsQuery = z.infer<typeof browseChatChannelsQuery>;
+
+export const chatPeopleQuery = z.object({
+  q: z.string().trim().max(80).default(''),
+  /** Only people who can read this channel (the @ picker). */
+  channelId: uuid.optional(),
+});
+export type ChatPeopleQuery = z.infer<typeof chatPeopleQuery>;
+
+export const chatMessagesQuery = z
+  .object({
+    /** Messages older than this seq (scrolling up). */
+    before: position.optional(),
+    /** Messages newer than this seq (scrolling down from an old message). */
+    after: position.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((q) => q.before === undefined || q.after === undefined, 'Use before or after, not both');
+export type ChatMessagesQuery = z.infer<typeof chatMessagesQuery>;
+
+export const chatChangesQuery = z.object({ since: position });
+export type ChatChangesQuery = z.infer<typeof chatChangesQuery>;
+
+export const chatRepliesQuery = z.object({
+  after: position.default(0),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+});
+export type ChatRepliesQuery = z.infer<typeof chatRepliesQuery>;
+
+export const sendChatMessage = z.object({
+  body,
+  /** Made by the sender: sending again with the same value returns the first message. */
+  clientId: uuid,
+  parentId: uuid.optional(),
+});
+export type SendChatMessageInput = z.infer<typeof sendChatMessage>;
+
+export const updateChatMessage = z.object({
+  body,
+  expectedVersion: z.number().int().min(1).optional(),
+});
+export type UpdateChatMessageInput = z.infer<typeof updateChatMessage>;
+
+export const markChatRead = z.object({ seq: z.number().int().min(0).max(2_147_483_647) });
+export type MarkChatReadInput = z.infer<typeof markChatRead>;
+
+export type ChatChannelKind = 'org' | 'project' | 'channel' | 'dm' | 'group';
+
+export interface ChatPersonDto {
+  userId: string;
+  displayName: string;
+}
+
+export interface ChatChannelDto {
+  id: string;
+  kind: ChatChannelKind;
+  visibility: 'public' | 'private';
+  /** The channel's own name, the project title, or null (general channel, direct message, group). */
+  name: string | null;
+  topic: string | null;
+  projectId: string | null;
+  /** The other people of a direct message or group; empty for the rest. */
+  people: ChatPersonDto[];
+  joined: boolean;
+  archived: boolean;
+  lastSeq: number;
+  lastChange: number;
+  lastReadSeq: number;
+  /** Top-level messages not read yet. */
+  unread: number;
+  /** Unread messages that mention the caller. */
+  mentions: number;
+  lastMessageAt: string | null;
+  version: number;
+  capabilities: { post: boolean; manage: boolean; leave: boolean };
+}
+
+export interface ChatMemberDto extends ChatPersonDto {
+  role: 'admin' | 'member';
+}
+
+/** The same object is stored, returned by REST and pushed over the socket: nothing in it depends on the viewer. */
+export interface ChatMessageDto {
+  id: string;
+  channelId: string;
+  seq: number;
+  changeNo: number;
+  parentId: string | null;
+  clientId: string;
+  author: ChatPersonDto;
+  /** Sanitized document; null once deleted. */
+  body: RichDoc | null;
+  text: string | null;
+  version: number;
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  /** Replies of a top-level message. */
+  replyCount: number;
+  lastReplyAt: string | null;
+}
+
+export interface ChatMessagePageDto {
+  /** Oldest first. */
+  items: ChatMessageDto[];
+  hasMore: boolean;
+}
+
+export interface ChatChangesDto {
+  items: ChatMessageDto[];
+  lastChange: number;
+  /** Too much changed: load the newest page again. */
+  reset: boolean;
+}
+
+export interface ChatRevisionDto {
+  revision: number;
+  body: RichDoc;
+  editedAt: string;
+}
+
+export const CHAT_EVENTS = {
+  message: 'chat.message',
+  messageChanged: 'chat.message_changed',
+  read: 'chat.read',
+  /** The caller's channel list changed (added, removed, renamed): load it again. */
+  channels: 'chat.channels',
+} as const;

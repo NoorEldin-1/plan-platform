@@ -16,6 +16,12 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   'PATCH /automation/workflows/{id}': () => ({ name: 'Security probe' }),
   'POST /mcp-tokens': () => ({ name: 'Security probe', scopes: ['read'], expiresInDays: 30 }),
   'PATCH /comments/{id}': () => ({ body: DOC }),
+  'PATCH /chat/messages/{id}': () => ({ body: DOC }),
+  'POST /chat/channels/{id}/messages': () => ({
+    body: DOC,
+    clientId: '7d0f3c1e-6a53-4c7e-9a86-0f4f1a2b3c4d',
+    parentId: undefined,
+  }),
   'PATCH /organizations/{id}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{id}/phases/{phaseId}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{projectId}/custom-fields/{fieldId}': () => ({ label: 'Security probe' }),

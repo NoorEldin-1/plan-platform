@@ -115,7 +115,13 @@ describe.each(ops)('$key', (op) => {
     expect(expectation, `no ledger line for ${op.key}`).toBeDefined();
     const missing = op.pathParams
       .map((p) => paramSource(op.path, p))
-      .filter((s) => s && 'table' in s && s.table !== 'organizations' && !fixtures.has(s.table))
+      .filter(
+        (s) =>
+          s &&
+          'table' in s &&
+          !['organizations', 'users'].includes(s.table) &&
+          !fixtures.has(s.table),
+      )
       .map((s) => (s as { table: string }).table);
     expect(missing, 'Org A has no row to aim at: extend support/seed.ts').toEqual([]);
 

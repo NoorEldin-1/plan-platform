@@ -40,6 +40,7 @@
     "items": {
       "home": "Home",
       "mywork": "My work",
+      "chat": "Chat",
       "projects": "Projects",
       "approvals": "Approvals",
       "time": "Time & workload",
@@ -1110,6 +1111,7 @@
       "earlier": "Earlier"
     },
     "category": {
+      "chat": "Chat",
       "approval": "Approval",
       "mention": "Mention",
       "task": "Task",
@@ -1140,6 +1142,7 @@
     "prefRequired": "Required by organization policy",
     "preferenceSaved": "Preference saved",
     "prefLabel": {
+      "chat": "Chat mentions and direct messages",
       "approval": "Approval requests & decisions",
       "mention": "Mentions & comments",
       "task": "Task assignments & status changes",
@@ -4772,6 +4775,10 @@
     }
   },
   "featureFlags": {
+    "chat": {
+      "label": "Chat",
+      "description": "Channels, direct messages and project conversations inside Plane."
+    },
     "automation": {
       "label": "Automation",
       "description": "Workflows, triggers, webhooks and the run log."
@@ -6570,6 +6577,138 @@
       "file": "File",
       "type": "Type",
       "uploaded": "Uploaded"
+    }
+  },
+  "chat": {
+    "title": "Chat",
+    "listLabel": "Conversations",
+    "new": "New",
+    "newMessage": "New message",
+    "newChannel": "New channel",
+    "browse": "Browse channels",
+    "browseHint": "Channel name",
+    "jump": "Go to a conversation",
+    "jumpHint": "Name of a person, project or channel",
+    "everyone": "Everyone",
+    "unnamed": "Conversation",
+    "groups": {
+      "projects": "Projects",
+      "channels": "Channels",
+      "direct": "Direct messages"
+    },
+    "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+    "mentionsYou": "You are mentioned.",
+    "badgeCount": "{count, plural, one {# message for you} other {# messages for you}}",
+    "badgeUnread": "Unread messages",
+    "listFailed": "The conversations could not be loaded.",
+    "loadFailed": "The messages could not be loaded.",
+    "retry": "Try again",
+    "searchFailed": "The search did not work.",
+    "noneTitle": "No conversations yet",
+    "noneText": "Start a message or create a channel.",
+    "goneTitle": "You can't read this conversation",
+    "goneText": "It was removed, or you are not a member any more.",
+    "backToChat": "Back to chat",
+    "back": "Back to conversations",
+    "members": "Members",
+    "membersCount": "{count, plural, one {# member} other {# members}}",
+    "more": "More",
+    "openProject": "Open the project",
+    "editChannel": "Edit channel",
+    "leave": {
+      "action": "Leave channel",
+      "title": "Leave {name}?",
+      "text": "This channel is private. You can only come back when somebody adds you."
+    },
+    "archive": {
+      "action": "Archive channel",
+      "undo": "Bring back from archive",
+      "title": "Archive {name}?",
+      "text": "Everybody can still read and search it, but nobody can write in it. You can bring it back."
+    },
+    "offline": "You are offline. Messages are sent when the connection is back.",
+    "archivedNotice": "This channel is archived. You can read it, not write in it.",
+    "joinNotice": "You are reading {name}. Join to write and to get its messages.",
+    "join": "Join channel",
+    "readOnlyNotice": "You can read this conversation, not write in it.",
+    "composerLabel": "Message {name}",
+    "send": "Send",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "formatting": "Formatting",
+    "mentionSomeone": "Mention someone",
+    "messagesIn": "Messages in {name}",
+    "messageLabel": "{name}, {time}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "newMessages": "New messages",
+    "newCount": "{count, plural, one {# new message} other {# new messages}}",
+    "toNewest": "Newest messages",
+    "introTitle": "This is the start of {name}",
+    "writeFirst": "Write the first message",
+    "intro": {
+      "org": "Everybody in the organization reads this channel. Use it for news that concerns all of you.",
+      "project": "Everybody on the project reads this channel. People join and leave it with the project.",
+      "direct": "Only the people in this conversation can read it.",
+      "private": "Only members can find and read this channel.",
+      "public": "Everybody in the organization can find, read and join this channel."
+    },
+    "edited": "(edited)",
+    "deleted": "This message was deleted.",
+    "notSent": "Not sent.",
+    "sendAgain": "Send again",
+    "discard": "Remove",
+    "actions": {
+      "label": "Message actions",
+      "copy": "Copy text",
+      "edit": "Edit message",
+      "delete": "Delete message"
+    },
+    "copied": "Text copied",
+    "copyFailed": "The text could not be copied.",
+    "delete": {
+      "title": "Delete this message?",
+      "text": "It disappears for everybody in the conversation.",
+      "confirm": "Delete message"
+    },
+    "noMatch": "No conversation with this name.",
+    "findPeople": "Find people",
+    "chosen": "Chosen people",
+    "removePerson": "Remove {name}",
+    "noPeople": "Nobody with this name.",
+    "groupFull": "{count, plural, one {You can choose one person.} other {You can choose up to # people.}}",
+    "startChat": "Start conversation",
+    "channelName": "Name",
+    "nameRequired": "Give the channel a name.",
+    "topic": "Topic",
+    "topicHint": "What is it for? Shown at the top of the channel.",
+    "whoCanRead": "Who can read it",
+    "publicLabel": "Everybody in the organization",
+    "privateLabel": "Only the people you add",
+    "createChannel": "Create channel",
+    "channelSaved": "Channel saved",
+    "joined": "Joined",
+    "archived": "Archived",
+    "noChannels": "No channel with this name.",
+    "projectMembersNote": "These are the people of the project. Add or remove them on the project page.",
+    "manager": "Manager",
+    "remove": "Remove",
+    "addPeople": "Add people",
+    "add": "Add",
+    "peopleAdded": "{count, plural, one {# person added} other {# people added}}",
+    "errors": {
+      "generic": "That did not work. Try again.",
+      "OFFLINE": "No connection. Try again when you are online.",
+      "CHAT_READ_ONLY": "This conversation is archived and read-only.",
+      "CHAT_NAME_TAKEN": "There is already a channel with this name.",
+      "CHAT_MESSAGE_DELETED": "This message was deleted.",
+      "CHAT_INVALID_BODY": "The message is empty or too long.",
+      "CHAT_INVALID_PEOPLE": "Choose active members of the organization.",
+      "CHAT_LAST_ADMIN": "You are the only manager of this private channel. Archive it instead of leaving.",
+      "STALE_VERSION": "Somebody changed it a moment ago. Look at the new version and try again.",
+      "FORBIDDEN": "You are not allowed to do that.",
+      "NOT_FOUND": "This is no longer available."
     }
   }
 }

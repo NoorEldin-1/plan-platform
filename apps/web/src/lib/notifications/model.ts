@@ -62,6 +62,7 @@ export type Tone = 'blue' | 'violet' | 'teal' | 'amber' | 'red' | 'green' | 'gra
 export const CATEGORY_META: Record<string, { icon: IconName; tone: Tone }> = {
   approval: { icon: 'approve', tone: 'violet' },
   mention: { icon: 'message', tone: 'blue' },
+  chat: { icon: 'message', tone: 'teal' },
   task: { icon: 'checkSquare', tone: 'amber' },
   deadline: { icon: 'clock', tone: 'amber' },
   publish: { icon: 'send', tone: 'teal' },

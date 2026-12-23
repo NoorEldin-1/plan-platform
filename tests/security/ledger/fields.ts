@@ -25,6 +25,9 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   onBehalfOf: 'memberships',
   assignee: 'memberships',
   actorUserId: 'users',
+  userIds: 'users',
+  channelId: 'chat_channels',
+  clientId: 'chat_messages',
   roleId: 'roles',
   demoteToRoleId: 'roles',
   scopeId: 'departments',
@@ -74,6 +77,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   'POST /projects/{projectId}/tasks#parentId': 'tasks',
   'GET /projects/{projectId}/tasks#parentId': 'tasks',
   'POST /comments#parentId': 'comments',
+  'POST /chat/channels/{id}/messages#parentId': 'chat_messages',
   'POST /projects/{projectId}/tasks/bulk#id': 'tasks',
   'POST /tasks/{id}/blockers#unblockerMembershipId': 'memberships',
   // the organization a support engineer asks to enter: Org A from Org B must not open a grant on Org A
