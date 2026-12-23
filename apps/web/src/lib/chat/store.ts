@@ -765,6 +765,11 @@ export class ChatStore {
 
   onTyping(d: TypingPush): void {
     if (d.type !== 'chat_channel' || d.user.userId === this.me.userId) return;
+    // Only somebody with a live connection can say this.
+    if (!this.onlineIds.has(d.user.userId)) {
+      this.onlineIds = new Set(this.onlineIds).add(d.user.userId);
+      this.emit('online');
+    }
     const key = draftKey(d.id, d.thread);
     const now = this.typing(key);
     if (!now.some((p) => p.userId === d.user.userId)) {
