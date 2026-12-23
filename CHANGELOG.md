@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 - Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
+- Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
+
+### Changed
+- The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.

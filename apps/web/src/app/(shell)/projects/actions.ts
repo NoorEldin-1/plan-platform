@@ -56,6 +56,14 @@ export async function addProjectMemberAction(
   return run((api) => api.addMember(projectId, input));
 }
 
+export async function updateProjectMemberAction(
+  projectId: string,
+  membershipId: string,
+  role: ProjectMemberRole,
+): Promise<ActionResult<ProjectMember>> {
+  return run((api) => api.updateMember(projectId, membershipId, { role }));
+}
+
 export async function removeProjectMemberAction(
   projectId: string,
   membershipId: string,

@@ -65,7 +65,7 @@ export interface RoleInfo {
   cannot: L[];
 }
 
-export const GUIDE_UPDATED = '2026-12-21';
+export const GUIDE_UPDATED = '2026-12-23';
 
 const STAFF: RoleKey[] = [
   'owner',
@@ -1230,6 +1230,14 @@ export const SECTIONS: Section[] = [
           {
             en: 'Only people on the team can be assigned to the project’s tasks.',
             ar: 'بس الناس اللي في الفريق هما اللي ينفع يتوزع عليهم تاسكات المشروع.',
+          },
+          {
+            en: 'To change someone’s role, pick the new one from the list beside their name in the same card. It is saved at once and their tasks stay as they are. The bin removes them from the team.',
+            ar: 'عشان تغير دور حد، اختار الدور الجديد من القائمة اللي جنب اسمه في نفس الكارت. بيتحفظ على طول وتاسكاته بتفضل زي ما هي. وعلامة السلة بتشيله من الفريق.',
+          },
+          {
+            en: 'The project’s owner and managers and the organization’s owners can do this. The project owner’s own line is fixed: change the owner from “Edit details”.',
+            ar: 'اللي يقدر يعمل كده: صاحب المشروع ومديرينه وowner المنظمة. سطر صاحب المشروع نفسه ثابت: غيّره من “تعديل التفاصيل”.',
           },
         ],
       },

@@ -210,6 +210,11 @@ export interface ProjectsApi {
     projectId: string,
     input: { membershipId: string; role: ProjectMemberRole },
   ): Promise<ProjectMember>;
+  updateMember(
+    projectId: string,
+    membershipId: string,
+    input: { role: ProjectMemberRole },
+  ): Promise<ProjectMember>;
   removeMember(projectId: string, membershipId: string): Promise<void>;
   listTemplates(): Promise<ProjectTemplate[]>;
 }
@@ -260,6 +265,8 @@ export function createHttpProjectsApi(transport: OrgTransport): ProjectsApi {
       await call('DELETE', `/projects/${id(pid)}`);
     },
     addMember: (pid, input) => call('POST', `/projects/${id(pid)}/members`, input),
+    updateMember: (pid, mid, input) =>
+      call('PATCH', `/projects/${id(pid)}/members/${id(mid)}`, input),
     removeMember: async (pid, mid) => {
       await call('DELETE', `/projects/${id(pid)}/members/${id(mid)}`);
     },

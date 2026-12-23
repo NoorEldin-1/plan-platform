@@ -218,6 +218,27 @@ test.describe('Project overview', () => {
     await expect(page.getByTestId('project-overview')).toBeVisible();
   }
 
+  test('a team member gets another role in place, on a phone too', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    await openWeb(page, context, baseURL!);
+    const list = page.getByTestId('member-list');
+    const role = list.getByTestId(/^member-role-/).first();
+    await role.click();
+    await page.getByRole('option', { name: 'Approver', exact: true }).click();
+    await expect(page.getByText(/ is now Approver$/)).toBeVisible();
+    await expect(role).toContainText('Approver');
+    await page.reload();
+    await expect(role).toContainText('Approver');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('delivery is gated by required deliverables; delivering then archiving makes it read-only', async ({
     page,
     context,

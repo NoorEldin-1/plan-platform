@@ -488,6 +488,18 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       const added = (await toDetail(r)).members.find((m) => m.membershipId === input.membershipId);
       return added ?? err(404, 'NOT_FOUND', 'Member not found');
     },
+    async updateMember(pid, mid, input) {
+      if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
+      const r = find(pid);
+      writable(r);
+      if (mid === r.p.ownerMembershipId)
+        err(409, 'PROJECT_OWNER_LOCKED', 'The owner stays on the team');
+      const row = r.members.find((m) => m.membershipId === mid);
+      if (!row) return err(404, 'NOT_FOUND', 'Project member not found');
+      row.role = input.role;
+      const changed = (await toDetail(r)).members.find((m) => m.membershipId === mid);
+      return changed ?? err(404, 'NOT_FOUND', 'Project member not found');
+    },
     async removeMember(pid, mid) {
       if (!can('project.manage_members')) err(403, 'FORBIDDEN', 'Forbidden');
       const r = find(pid);
