@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl';
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -241,7 +240,8 @@ function Switcher({ onClose, go }: { onClose(): void; go(id: string): void }) {
   const nameOf = useChannelName();
   const [q, setQ] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const query = useDeferredValue(q.trim().toLocaleLowerCase());
+  // Not deferred: Enter right after typing must pick from the list of what was typed.
+  const query = q.trim().toLocaleLowerCase();
   const options = useMemo(() => {
     const found = (channels ?? [])
       .map((c) => ({ c, label: nameOf(c) }))
