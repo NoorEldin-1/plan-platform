@@ -106,7 +106,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         phases={phases}
         workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
       />
-      {session.mock || !isFeatureOn('chat', session.featureFlags) ? null : (
+      {session.mock || !isFeatureOn(session.featureFlags, 'chat') ? null : (
         <TaskChatSources taskId={task.id} />
       )}
       <TaskDiscussion taskId={task.id} readOnly={task.readOnly} />

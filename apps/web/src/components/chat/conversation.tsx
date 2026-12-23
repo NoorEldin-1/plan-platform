@@ -2,7 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Button, EmptyState, ErrorState, Icon, Menu, useConfirm, useToast, type MenuEntry } from '@plan/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Menu,
+  useConfirm,
+  useToast,
+  type MenuEntry,
+} from '@plan/ui';
 import type { ChatChannelDto } from '@plan/validation';
 import { openChannel, type Side } from '../../lib/chat/navigate';
 import type { ChatEditorHandle } from './chat-editor';

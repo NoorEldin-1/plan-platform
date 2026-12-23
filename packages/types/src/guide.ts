@@ -1396,6 +1396,29 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'list',
+        title: { en: 'Chat and your tasks', ar: 'الشات وتاسكاتك' },
+        link: '/chat',
+        items: [
+          {
+            en: 'Make a task from a message: point at the message and press “Create a task”. The title comes from the message, and the person it mentions is suggested. The task stays as a card under the message, with its status now.',
+            ar: 'اعمل تاسك من رسالة: قف على الرسالة واضغط “إنشاء مهمة”. العنوان بييجي من الرسالة، والشخص اللي متشاورله فيها بيتقترح. والتاسك بتفضل كارت تحت الرسالة وعليها حالتها دلوقتي.',
+          },
+          {
+            en: 'Paste the link of a task and its card appears. Everybody sees only the tasks they have access to.',
+            ar: 'الصق لينك تاسك وهيظهر الكارت بتاعها. وكل واحد بيشوف بس التاسكات اللي ليه صلاحية عليها.',
+          },
+          {
+            en: 'The task’s page has “Came from chat”, which goes back to the message.',
+            ar: 'صفحة التاسك فيها “جاءت من الشات”، وبترجعك للرسالة.',
+          },
+          {
+            en: 'The channel of a project says when a task is completed, a milestone is reached or the project’s status changes. These lines never count as unread. Whoever runs the project can switch them off from the channel’s menu: “Stop project updates”.',
+            ar: 'قناة المشروع بتقول لما تاسك تخلص أو مرحلة رئيسية تتحقق أو حالة المشروع تتغير. السطور دي مش بتتحسب كرسايل جديدة. واللي بيدير المشروع يقدر يوقفها من قائمة القناة: “إيقاف تحديثات المشروع”.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {

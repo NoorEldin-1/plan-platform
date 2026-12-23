@@ -295,7 +295,8 @@ export function MessageList({
     if (!m || status !== 'ready') return;
     const before = announced.current;
     announced.current = m.seq;
-    if (before === null || m.seq <= before || m.author.userId === me.userId || !m.body || m.update) return;
+    if (before === null || m.seq <= before || m.author.userId === me.userId || !m.body || m.update)
+      return;
     setSpoken(`${m.author.displayName}: ${docToText(m.body).slice(0, 200)}`);
   }, [items, status, me.userId]);
 

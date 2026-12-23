@@ -192,7 +192,12 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     .register(createApprovalRetractionHandler({ db, logger }))
     .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }))
     .register(
-      createChatProjectUpdatesHandler({ db, flags: createWorkerFeatureFlags(db), realtime, logger }),
+      createChatProjectUpdatesHandler({
+        db,
+        flags: createWorkerFeatureFlags(db),
+        realtime,
+        logger,
+      }),
     );
   if (deps.search)
     registry.register(

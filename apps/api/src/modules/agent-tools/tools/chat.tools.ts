@@ -458,7 +458,8 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     sensitive: false,
     permission: null,
     route: 'GET /chat/tasks/:id/messages',
-    description: 'The chat messages a task was created from, where the signed-in user can read them.',
+    description:
+      'The chat messages a task was created from, where the signed-in user can read them.',
     input: routeInput({ id: idParam('Task id (use list_tasks to find it)') }),
     run: (actor, args) => svc(ChatWorkService).sources(actor, splitArgs(args, ['id']).params.id!),
   }),

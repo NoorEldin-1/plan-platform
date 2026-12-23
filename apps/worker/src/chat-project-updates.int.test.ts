@@ -30,9 +30,7 @@ const flag = (enabled: boolean) =>
       ON CONFLICT (organization_id, key) DO UPDATE SET enabled = EXCLUDED.enabled`,
   );
 const messages = () =>
-  as((tx) =>
-    tx.chatMessage.findMany({ where: { channelId: channel }, orderBy: { seq: 'asc' } }),
-  );
+  as((tx) => tx.chatMessage.findMany({ where: { channelId: channel }, orderBy: { seq: 'asc' } }));
 const event = (eventType: string, payload: object, resourceId = project): OutboxRecord =>
   ({
     id: randomUUID(),

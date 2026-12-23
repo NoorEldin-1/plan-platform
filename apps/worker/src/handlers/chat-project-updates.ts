@@ -55,7 +55,11 @@ async function describe(tx: Tx, event: OutboxRecord): Promise<Update | null> {
   if (event.eventType === 'project.milestone_achieved') {
     const name = text(p.name);
     return name
-      ? { projectId, info: { type: 'milestone_achieved', name, nameAr: text(p.nameAr) }, text: name }
+      ? {
+          projectId,
+          info: { type: 'milestone_achieved', name, nameAr: text(p.nameAr) },
+          text: name,
+        }
       : null;
   }
   // An archived project's conversation is read-only, so its archiving is not written there.
@@ -110,7 +114,9 @@ export function createChatProjectUpdatesHandler(deps: ChatProjectUpdatesDeps): E
         const id = randomUUID();
         const body = {
           type: 'doc' as const,
-          content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: update.text }] }],
+          content: [
+            { type: 'paragraph' as const, content: [{ type: 'text' as const, text: update.text }] },
+          ],
         };
         const [row] = await tx.$queryRaw<{ created_at: Date }[]>`
           INSERT INTO "chat_messages" ("id", "organization_id", "channel_id", "seq", "root_no", "change_no",

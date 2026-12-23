@@ -246,6 +246,60 @@ test.describe('Chat tools with real sessions', () => {
     await member.context.close();
   });
 
+  test('a message becomes a task, and the project tells its channel what happens', async ({
+    browser,
+  }) => {
+    const title = `Chat work ${MARK}`;
+    const project = psql(`
+      INSERT INTO projects (organization_id, code, title, owner_membership_id, start_date, target_date, status, visibility)
+      SELECT m.organization_id, 'CW${MARK.slice(-4).toUpperCase()}', '${title}', m.id, '2026-12-14', '2027-03-31', 'draft', 'members'
+        FROM memberships m JOIN users u ON u.id = m.user_id WHERE lower(u.email) = lower('${OWNER}') LIMIT 1
+      RETURNING id`).split('\n')[0]!;
+    psql(`
+      INSERT INTO project_members (organization_id, project_id, membership_id, role)
+      SELECT p.organization_id, p.id, m.id, 'contributor' FROM projects p
+        JOIN memberships m ON m.organization_id = p.organization_id JOIN users u ON u.id = m.user_id
+       WHERE p.id = '${project}' AND lower(u.email) IN (lower('${OWNER}'), lower('${MEMBER}'))
+      ON CONFLICT DO NOTHING`);
+    const { owner, member } = await both(browser);
+    for (const { page } of [owner, member]) await channel(page, title).click();
+    const text = `Fix the header ${MARK}`;
+    await say(member.page, text);
+    await expect(message(owner.page, text)).toBeVisible({ timeout: 15_000 });
+
+    await act(owner.page, text, 'Create a task');
+    await expect(owner.page.getByTestId('chat-task-title')).toHaveValue(text);
+    await expect(owner.page.getByTestId('chat-task-project')).toContainText(title);
+    await expectNoSeriousA11yViolations(owner.page);
+    await owner.page.getByRole('dialog').getByRole('button', { name: 'Create task' }).click();
+    for (const { page } of [owner, member])
+      await expect(message(page, text).getByTestId('chat-task-card')).toContainText(/to do/i, {
+        timeout: 15_000,
+      });
+    // from the card to the task, and back to the message
+    await message(member.page, text).getByTestId('chat-task-card').click();
+    await expect(member.page.getByTestId('task-chat-sources')).toContainText(text);
+    await member.page.getByTestId('task-chat-sources').getByRole('link').click();
+    await expect(message(member.page, text)).toBeVisible();
+
+    await owner.page.goto(`/projects/${project}`);
+    const activate = owner.page.getByTestId('transition-active');
+    const label = (await activate.innerText()).trim();
+    await activate.click();
+    await owner.page.getByRole('dialog').getByRole('button', { name: label, exact: true }).click();
+    await expect(owner.page.getByTestId('project-status')).toHaveText('Active');
+    await expect(
+      member.page.getByTestId('chat-scroll').getByText('changed the project status to Active'),
+    ).toBeVisible({ timeout: 30_000 });
+
+    await openChat(owner.page);
+    await channel(owner.page, title).click();
+    await more(owner.page, 'Stop project updates');
+    await expect(owner.page.getByText('no longer shows project updates')).toBeVisible();
+    await owner.context.close();
+    await member.context.close();
+  });
+
   for (const locale of ['en', 'ar'] as const)
     test(`thread, panels and phone are accessible (${locale})`, async ({ browser }, info) => {
       const shot = async (page: Page, name: string) =>

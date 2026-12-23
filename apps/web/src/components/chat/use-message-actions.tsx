@@ -212,7 +212,9 @@ export function useMessageActions({
           </>
         ) : null}
         {act('copy', 'copy', t('actions.copy'))}
-        {canWrite && sheet.author.userId === me && !sheet.update ? act('edit', 'edit', t('actions.edit')) : null}
+        {canWrite && sheet.author.userId === me && !sheet.update
+          ? act('edit', 'edit', t('actions.edit'))
+          : null}
         {canWrite && (sheet.author.userId === me || canManage)
           ? act('delete', 'trash', t('actions.delete'))
           : null}

@@ -85,7 +85,9 @@ function Card({ card: c }: { card: ChatTaskCardDto }) {
           ))}
         </span>
       ) : null}
-      <Badge tone={STATUS_TONE[c.status as TaskStatus] ?? 'gray'}>{ts(c.status as TaskStatus)}</Badge>
+      <Badge tone={STATUS_TONE[c.status as TaskStatus] ?? 'gray'}>
+        {ts(c.status as TaskStatus)}
+      </Badge>
     </Link>
   );
 }
@@ -125,9 +127,14 @@ export function UpdateLine({
           : u.type === 'milestone_achieved'
             ? t.rich('milestone', {
                 name,
-                milestone: () => <bdi className="ch-update-who">{ar && u.nameAr ? u.nameAr : u.name}</bdi>,
+                milestone: () => (
+                  <bdi className="ch-update-who">{ar && u.nameAr ? u.nameAr : u.name}</bdi>
+                ),
               })
-            : t.rich('status', { name, status: tp.has(u.status as never) ? tp(u.status as never) : u.status })}
+            : t.rich('status', {
+                name,
+                status: tp.has(u.status as never) ? tp(u.status as never) : u.status,
+              })}
       </span>
       <time dateTime={m.createdAt} title={time.full(m.createdAt) || undefined}>
         {time.time(m.createdAt)}

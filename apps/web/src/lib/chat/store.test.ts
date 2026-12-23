@@ -1,5 +1,5 @@
-import type { ChatChannelDto, ChatMessageDto, RichDoc } from '@plan/validation';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatChannelDto, ChatMessageDto, ChatTaskCardDto, RichDoc } from '@plan/validation';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatError, type ChatApi } from './api';
 import { isChatCall } from './paths';
 import { readSeq, readSide, threadOf } from './navigate';
@@ -33,6 +33,8 @@ const msg = (seq: number, over: Partial<ChatMessageDto> = {}): ChatMessageDto =>
   reactions: [],
   attachments: [],
   pinned: null,
+  taskIds: [],
+  update: null,
   ...over,
 });
 
@@ -54,7 +56,8 @@ const channel = (over: Partial<ChatChannelDto> = {}): ChatChannelDto => ({
   mentions: 0,
   lastMessageAt: null,
   version: 1,
-  capabilities: { post: true, manage: false, leave: true },
+  projectUpdates: false,
+  capabilities: { post: true, manage: false, leave: true, projectUpdates: false },
   ...over,
 });
 
@@ -69,7 +72,7 @@ let n: number;
 beforeEach(async () => {
   n = 0;
   const names =
-    'channels channel browse people members page changes send edit remove read create update open join leave addMembers removeMember message replies react pin pins files search mute presence';
+    'channels channel browse people members page changes send edit remove read create update open join leave addMembers removeMember message replies react pin pins files search mute presence projectUpdates taskCards createTask';
   api = Object.fromEntries(names.split(' ').map((k) => [k, vi.fn()])) as typeof api;
   api.channels.mockResolvedValue([channel()]);
   api.channel.mockResolvedValue(channel());
@@ -434,6 +437,53 @@ describe('typing', () => {
   });
 });
 
+describe('tasks and project updates', () => {
+  const card = (id: string, over: Partial<ChatTaskCardDto> = {}): ChatTaskCardDto => ({
+    id,
+    code: 'WEB-1',
+    title: 'Fix the header',
+    status: 'todo',
+    priority: 'medium',
+    dueDate: null,
+    overdue: false,
+    projectId: 'p1',
+    assignees: [],
+    ...over,
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('many cards are one request, and a task that is not theirs is known as such', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    api.taskCards.mockResolvedValue([card('a')]);
+    const stop = [store.watchTask('a'), store.watchTask('b'), store.watchTask('a')];
+    expect(store.taskCard('a')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(api.taskCards).toHaveBeenCalledTimes(1);
+    expect(api.taskCards).toHaveBeenCalledWith(['a', 'b']);
+    expect(store.taskCard('a')?.code).toBe('WEB-1');
+    expect(store.taskCard('b')).toBeNull();
+
+    api.taskCards.mockResolvedValue([card('a', { status: 'completed' })]);
+    await vi.advanceTimersByTimeAsync(30_100);
+    expect(store.taskCard('a')?.status).toBe('completed');
+    stop.forEach((s) => s());
+    api.taskCards.mockClear();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(api.taskCards, 'nothing is asked when no card is on screen').not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('what happens in the project is never unread', async () => {
+    await store.loadChannels();
+    const before = store.channels!.find((c) => c.id === C)!.unread;
+    store.onMessage(msg(9, { update: { type: 'project_status', status: 'active' } }), true);
+    const after = store.channels!.find((c) => c.id === C)!;
+    expect(after.unread).toBe(before);
+    expect(after.lastSeq).toBe(9);
+  });
+});
+
 describe('the address', () => {
   it('knows panels, threads and messages, and nothing else', () => {
     const id = '0b8f8f52-52a8-4f0c-8f0e-1d2c3b4a5968';
@@ -449,6 +499,9 @@ describe('isChatCall', () => {
   it('lets only chat routes through', () => {
     expect(isChatCall('GET', 'channels')).toBe(true);
     expect(isChatCall('POST', `channels/${id}/messages`)).toBe(true);
+    expect(isChatCall('POST', `messages/${id}/tasks`)).toBe(true);
+    expect(isChatCall('GET', 'tasks')).toBe(true);
+    expect(isChatCall('POST', 'tasks')).toBe(false);
     for (const [m, p] of [
       ['GET', '../users'],
       ['GET', `channels/${id}/../../users`],

@@ -7,7 +7,10 @@ const ALLOWED: readonly [method: string, path: RegExp][] = [
   ['POST', /^(channels|conversations)$/],
   ['GET', new RegExp(`^channels/${ID}(/(messages|members|changes|pins|files))?$`, 'i')],
   ['PATCH', new RegExp(`^channels/${ID}$`, 'i')],
-  ['POST', new RegExp(`^channels/${ID}/(messages|members|read|join|leave|mute|project-updates)$`, 'i')],
+  [
+    'POST',
+    new RegExp(`^channels/${ID}/(messages|members|read|join|leave|mute|project-updates)$`, 'i'),
+  ],
   ['DELETE', new RegExp(`^channels/${ID}/members/${ID}$`, 'i')],
   ['GET', new RegExp(`^messages/${ID}(/(replies|history))?$`, 'i')],
   ['POST', new RegExp(`^messages/${ID}/(reactions|pin|tasks)$`, 'i')],
