@@ -371,12 +371,21 @@ test.describe('Project views with a real Keycloak session', () => {
     await context.close();
   });
 
-  test('the owner completes work they did themselves', async ({ browser }) => {
+  test('the owner hands in work they did themselves and completes it in one move', async ({
+    browser,
+  }) => {
+    psql(`UPDATE tasks SET status = 'in_progress' WHERE id = ${q(ids[4]!)}`);
     const { context, page } = await session(browser, OWNER);
     await open(page, 'board');
     await card(page, 4).focus();
     await page.keyboard.press('m');
     const dialog = page.getByTestId('move-dialog');
+    await dialog.getByTestId('move-to-submitted').click();
+    await page.getByTestId('move-reason').fill('Done');
+    await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
+    await expect(live(page)).toHaveText(`${code(4)} moved to Submitted`);
+    await expect(card(page, 4)).toBeFocused();
+    await page.keyboard.press('m');
     await dialog.getByTestId('move-to-completed').click();
     await expect(live(page)).toHaveText(`${code(4)} moved to Completed`);
     expect(statusOf(4)).toBe('completed');
