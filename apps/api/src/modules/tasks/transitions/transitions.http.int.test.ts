@@ -684,8 +684,8 @@ describe('every error path of a move', () => {
     await expectForbidden(await go(crew, 'project_manager', task.id, 'in_review')); // the PM manages but does not review
     await expectForbidden(await go(crew, 'executive', task.id, 'cancelled', { reason: 'x' })); // may read, may not move
     await expectForbidden(await submit(crew, 'executive', task, { fileIds: [uuid0] }));
-    // no task.read at all: the coarse guard, or the project is invisible
-    expect((await go(crew, 'publisher', task.id, 'cancelled', { reason: 'x' })).status).toBe(403); // coarse guard
+    // not on the project: it is invisible; a client is stopped by the coarse guard
+    expect((await go(crew, 'publisher', task.id, 'cancelled', { reason: 'x' })).status).toBe(404);
     expect((await submit(crew, 'creator_designer', task, { fileIds: [uuid0] })).status).toBe(404); // not on the project
     expect((await go(crew, 'client', task.id, 'cancelled', { reason: 'x' })).status).toBe(403);
     expect((await getTask(crew, task.id)).status).toBe('submitted');
@@ -790,6 +790,63 @@ describe('every error path of a move', () => {
     const open = await mkTask(crew, pr.id, { reviewerMembershipId: null });
     await startAndSubmit(crew, open);
     expect((await go(crew, 'team_lead', open.id, 'in_review')).status).toBe(200);
+  });
+
+  it('a project reviewer, or whoever a task names as its reviewer, reviews with any role in the organization', async () => {
+    const crew = await freshCrew('ProjectReviewer');
+    const pr = await mkProject(crew, {
+      members: [
+        { membershipId: crew.memberships.employee!.id, role: 'reviewer' },
+        { membershipId: crew.memberships.team_lead!.id, role: 'contributor' },
+        { membershipId: crew.memberships.executive!.id, role: 'viewer' },
+      ],
+    });
+    /** Done by the team lead, so that the employee is free to review it. */
+    const handedIn = async (reviewer: string | null) => {
+      const task = await mkTask(crew, pr.id, {
+        assigneeMembershipIds: [crew.memberships.team_lead!.id],
+        reviewerMembershipId: reviewer && crew.memberships[reviewer]!.id,
+      });
+      await mustGo(crew, 'team_lead', task.id, 'in_progress');
+      const res = await submit(crew, 'team_lead', task, { note: 'Ready' });
+      expect(res.status, res.text).toBe(200);
+      return task;
+    };
+
+    // The project role: an employee starts the review, sends the task back, and completes the next one.
+    const first = await handedIn(null);
+    expect((await flow(crew, first.id, 'employee')).transitions.map((t) => t.action)).toContain(
+      'claim_review',
+    );
+    await mustGo(crew, 'employee', first.id, 'in_review');
+    await mustGo(crew, 'employee', first.id, 'changes_requested', { reason: 'One more thing' });
+    const second = await handedIn(null);
+    await mustGo(crew, 'employee', second.id, 'in_review');
+    await mustGo(crew, 'employee', second.id, 'completed');
+
+    // Named on the task: also somebody who otherwise only reads, and a project manager; on that task alone.
+    for (const role of ['executive', 'project_manager']) {
+      const named = await handedIn(role);
+      await mustGo(crew, role, named.id, 'in_review');
+      await mustGo(crew, role, named.id, 'completed');
+      const other = await handedIn('employee');
+      await expectForbidden(await go(crew, role, other.id, 'in_review'));
+    }
+
+    // Never their own work.
+    const own = await mkTask(crew, pr.id, { reviewerMembershipId: crew.memberships.employee!.id });
+    await mustGo(crew, 'employee', own.id, 'in_progress');
+    expect((await submit(crew, 'employee', own, { note: 'Mine' })).status).toBe(200);
+    await expectErr(await go(crew, 'employee', own.id, 'in_review'), 403, 'TASK_SELF_REVIEW');
+
+    // The right ends with the role.
+    const third = await handedIn(null);
+    const patched = await as(crew, 'owner').patch(
+      `projects/${pr.id}/members/${crew.memberships.employee!.id}`,
+      { role: 'contributor' },
+    );
+    expect(patched.status, patched.text).toBe(200);
+    await expectForbidden(await go(crew, 'employee', third.id, 'in_review'));
   });
 
   it('409 PROJECT_ARCHIVED for every move once the project is archived; nothing changes', async () => {

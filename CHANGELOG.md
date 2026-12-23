@@ -10,9 +10,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search, muting, who is writing and who is online, and links to a single message.
 - Chat: a task from a message, a live card for tasks made or linked there, the way back from the task to the message, and project updates (completed tasks, milestones, status) in the project's channel, which its managers can switch off.
 - Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
+- Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
+
+### Changed
+- People whose project role is "Reviewer" review the tasks of that project (start the review, complete, request changes), and whoever a task names as its reviewer reviews that task, whatever their role in the organization is. Nobody reviews their own work.
+- The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
+- Removing a member works for people who already have tasks, time or other work; it failed with "Something went wrong". They lose every access and leave their projects, their unfinished tasks have nobody assigned, and finished work keeps their name. They can be invited again. Somebody who owns projects is removed after those projects have another owner.
 
 ## [1.4.5] - 2026-12-23
 

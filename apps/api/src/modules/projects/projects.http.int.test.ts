@@ -1317,6 +1317,36 @@ describe('members', () => {
     );
   });
 
+  it('the owner, a manager of the project and an organization owner change a role; others may not', async () => {
+    const f = h.fx.orgA;
+    const p = await mk({
+      members: [
+        { membershipId: f.memberships.employee.id, role: 'contributor' },
+        { membershipId: f.memberships.team_lead.id, role: 'contributor' },
+      ],
+    });
+    const lead = `projects/${p.id}/members/${f.memberships.team_lead.id}`;
+    const roleOf = async () =>
+      (
+        await ownerA().get<{ membershipId: string; role: string }[]>(`projects/${p.id}/members`)
+      ).body.find((m) => m.membershipId === f.memberships.team_lead.id)?.role;
+
+    await expectForbidden(await as('employee').patch(lead, { role: 'viewer' }));
+    expect(await roleOf()).toBe('contributor');
+    expect((await as('project_manager').patch(lead, { role: 'reviewer' })).status).toBe(200);
+    expect((await ownerA().patch(lead, { role: 'approver' })).status).toBe(200);
+
+    // An employee who manages this project leads it, whatever their role in the organization is.
+    const emp = `projects/${p.id}/members/${f.memberships.employee.id}`;
+    expect((await ownerA().patch(emp, { role: 'manager' })).status).toBe(200);
+    expect((await as('employee').patch(lead, { role: 'viewer' })).status).toBe(200);
+    expect(await roleOf()).toBe('viewer');
+    // And stops leading it once the role is taken back.
+    expect((await ownerA().patch(emp, { role: 'contributor' })).status).toBe(200);
+    await expectForbidden(await as('employee').patch(lead, { role: 'manager' }));
+    expect(await roleOf()).toBe('viewer');
+  });
+
   it('a hidden project does not reveal its roster (404)', async () => {
     const p = await mk({ visibility: 'members' });
     await expectNotFound(await as('employee').get(`projects/${p.id}/members`));

@@ -8,7 +8,7 @@ import {
   type ProjectAccessRow,
 } from './project-access.js';
 import { can } from './evaluate.js';
-import { withProjectLead } from './project-lead.js';
+import { withProjectLead, withProjectReviewer } from './project-lead.js';
 import type { Principal } from './types.js';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -69,6 +69,15 @@ describe('withProjectLead', () => {
     expect(
       canReadProject(withProjectLead(base, [PID]), project({ deletedAt: new Date() }), true),
     ).toBe(false);
+  });
+  it('a project reviewer reviews in that project only, and does not run it', () => {
+    const reviewer = withProjectReviewer(base, [PID]);
+    expect(can(reviewer, 'task.review', projectResource(project()))).toBe(true);
+    expect(can(reviewer, 'task.review', projectResource(project({ id: OTHER })))).toBe(false);
+    expect(can(reviewer, 'task.assign', projectResource(project()))).toBe(false);
+    expect(can(reviewer, 'project.manage_members', projectResource(project()))).toBe(false);
+    const client = { ...base, membershipType: 'client' as const };
+    expect(withProjectReviewer(client, [PID]).grants).toEqual([]);
   });
 });
 

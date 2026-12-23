@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { setTenantContext, withSystem } from '@plan/database';
 import { createInMemoryLedger, sendInvitationEmail } from '@plan/notifications';
 import { createMemoryTransport } from '@plan/notifications/testing';
@@ -889,6 +890,48 @@ describe('POST /invites/:token/accept', () => {
         tx.membershipRoleGrant.count({ where: { organizationId: orgId('A') } }),
       ),
     ).toBe(before);
+  });
+
+  it('brings a removed member back on the same membership with only the invited role', async () => {
+    const email = freshEmail();
+    const user = await newcomer(email);
+    expect((await acceptAs(user, (await createInvite(email)).token)).status).toBe(200);
+    const find = () =>
+      sys(orgId('A'), (tx) =>
+        tx.membership.findFirstOrThrow({
+          where: { organizationId: orgId('A'), userId: user.id },
+          include: { grants: true },
+        }),
+      );
+    const first = await find();
+    const inChannel = await sys(orgId('A'), async (tx) => {
+      const channel = await tx.chatChannel.create({
+        data: {
+          organizationId: orgId('A'),
+          kind: 'channel',
+          visibility: 'private',
+          name: `back ${randomUUID().slice(0, 8)}`,
+          createdByUserId: user.id,
+        },
+      });
+      return tx.chatChannelMember.create({
+        data: { organizationId: orgId('A'), channelId: channel.id, userId: user.id },
+      });
+    });
+    const removed = await asOwnerA().delete(`/api/v1/members/${first.id}`);
+    expect(removed.status, removed.text).toBeLessThan(300);
+    expect((await find()).removedAt).not.toBeNull();
+
+    const again = await createInvite(email);
+    expect((await acceptAs(user, again.token)).status).toBe(200);
+    const back = await find();
+    expect(back).toMatchObject({ id: first.id, status: 'active', removedAt: null });
+    expect(back.grants).toHaveLength(1);
+    // The private channel they were in is not theirs any more.
+    const row = await sys(orgId('A'), (tx) =>
+      tx.chatChannelMember.findUniqueOrThrow({ where: { id: inChannel.id } }),
+    );
+    expect(row.joined).toBe(false);
   });
 
   it('never reactivates a suspended member through an invitation', async () => {

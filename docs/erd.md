@@ -92,6 +92,7 @@ erDiagram
     MembershipStatus status
     uuid department_id FK "nullable"
     uuid reports_to_membership_id FK "nullable"
+    timestamptz removed_at "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
