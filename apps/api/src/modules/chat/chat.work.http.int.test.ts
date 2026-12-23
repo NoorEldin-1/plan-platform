@@ -163,10 +163,10 @@ describe('task cards', () => {
   });
 
   it('checks the list of ids', async () => {
-    expect((await ann.get('chat/tasks?ids=x')).status).toBe(400);
-    expect((await ann.get('chat/tasks')).status).toBe(400);
+    expect((await ann.get('chat/tasks?ids=x')).status).toBe(422);
+    expect((await ann.get('chat/tasks')).status).toBe(422);
     const many = Array.from({ length: 51 }, () => randomUUID());
-    expect((await cards(ann, ...many)).status).toBe(400);
+    expect((await cards(ann, ...many)).status).toBe(422);
   });
 });
 
