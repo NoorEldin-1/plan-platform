@@ -66,9 +66,12 @@ export function Summary({
               {data.people.length ? (
                 <bdi>
                   {list.format(
-                    data.people
-                      .slice(0, 6)
-                      .map((p) => t('summary.person', { name: p.displayName, count: p.messages })),
+                    data.people.slice(0, 6).map((p) =>
+                      t('summary.person', {
+                        name: `\u2068${p.displayName}\u2069`,
+                        count: p.messages,
+                      }),
+                    ),
                   )}
                 </bdi>
               ) : null}

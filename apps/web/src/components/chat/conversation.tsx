@@ -351,6 +351,7 @@ function Header({
         icon="users"
         className="ch-members-btn"
         aria-label={t('members')}
+        title={t('members')}
         onClick={() => onDialog('members')}
       >
         {t('members')}
