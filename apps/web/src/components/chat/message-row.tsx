@@ -11,9 +11,10 @@ import { RichView } from '../comments/rich-view';
 import { Attachments } from './attachments';
 import { ChatEditor } from './chat-editor';
 import { EmojiPicker } from './emoji-picker';
+import { TaskCards, UpdateLine } from './task-card';
 import { useChatError, useStore, type useChatTime } from './use-chat';
 
-export type MessageAction = 'react' | 'reply' | 'pin' | 'copy' | 'edit' | 'delete';
+export type MessageAction = 'react' | 'reply' | 'pin' | 'task' | 'copy' | 'edit' | 'delete';
 type Time = ReturnType<typeof useChatTime>;
 
 export interface MessageRowProps {
@@ -66,6 +67,7 @@ export const MessageRow = memo(function MessageRow({
         active && 'is-active',
         m.pinned && !deleted && 'is-pinned',
         found && 'is-found',
+        m.update && !deleted && 'is-update',
       )}
       data-key={m.clientId}
       data-seq={m.seq}
@@ -73,7 +75,11 @@ export const MessageRow = memo(function MessageRow({
       tabIndex={tabbable ? 0 : -1}
       aria-label={t('messageLabel', { name: m.author.displayName, time: time.time(m.createdAt) })}
     >
-      <Gutter author={m.author} at={m.createdAt} continued={continued} time={time} />
+      {m.update && !deleted ? (
+        <span />
+      ) : (
+        <Gutter author={m.author} at={m.createdAt} continued={continued} time={time} />
+      )}
       <div className="ch-m-main">
         {m.pinned && !deleted ? (
           <p className="ch-pinned">
@@ -81,11 +87,15 @@ export const MessageRow = memo(function MessageRow({
             {t('pinnedBy', { name: m.pinned.by.displayName })}
           </p>
         ) : null}
-        {continued ? null : <Who author={m.author} at={m.createdAt} time={time} />}
+        {continued || (m.update && !deleted) ? null : (
+          <Who author={m.author} at={m.createdAt} time={time} />
+        )}
         {editing && m.body ? (
           <EditBox message={m} onEnd={onEditEnd} />
         ) : deleted ? (
           <p className="ch-deleted">{t('deleted')}</p>
+        ) : m.update ? (
+          <UpdateLine message={m} time={time} />
         ) : m.text || m.editedAt ? (
           <div className="ch-text" dir="auto">
             <RichView doc={m.body as unknown as RichNode} />
@@ -97,6 +107,7 @@ export const MessageRow = memo(function MessageRow({
           </div>
         ) : null}
         {deleted ? null : <Attachments files={m.attachments} message={m} />}
+        {deleted ? null : <TaskCards message={m} />}
         {deleted || !m.reactions.length ? null : (
           <Reactions
             message={m}
@@ -139,12 +150,19 @@ export const MessageRow = memo(function MessageRow({
                 pressed={m.pinned !== null}
                 onClick={() => onAction('pin', m)}
               />
+              {m.update ? null : (
+                <Act
+                  icon="checkSquare"
+                  label={t('actions.task')}
+                  onClick={() => onAction('task', m)}
+                />
+              )}
             </>
           ) : null}
           {m.text ? (
             <Act icon="copy" label={t('actions.copy')} onClick={() => onAction('copy', m)} />
           ) : null}
-          {mine && canWrite ? (
+          {mine && canWrite && !m.update ? (
             <Act icon="edit" label={t('actions.edit')} onClick={() => onAction('edit', m)} />
           ) : null}
           {canDelete ? (

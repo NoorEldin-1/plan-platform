@@ -1707,7 +1707,9 @@
       "confirmText": "“{title}” disappears for everyone. You cannot bring it back from Plane.",
       "confirmSubtasks": "Its subtasks ({count}) go with it.",
       "done": "Task {code} was deleted."
-    }
+    },
+    "fromChat": "Came from chat",
+    "fromChatFile": "A message with files"
   },
   "comments": {
     "title": "Comments",
@@ -6662,7 +6664,8 @@
       "reactWith": "React with {emoji}",
       "reply": "Reply in a thread",
       "pin": "Pin message",
-      "unpin": "Unpin message"
+      "unpin": "Unpin message",
+      "task": "Create a task"
     },
     "copied": "Text copied",
     "copyFailed": "The text could not be copied.",
@@ -6771,7 +6774,32 @@
       "NOT_FOUND": "This is no longer available.",
       "CHAT_INVALID_FILES": "These files can't be sent any more. Attach them again.",
       "CHAT_TOO_MANY_REACTIONS": "This message has as many different reactions as it can hold.",
-      "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first."
-    }
+      "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first.",
+      "CHAT_TOO_MANY_TASKS": "Ten tasks were already made from this message."
+    },
+    "task": {
+      "title": "Task from a message",
+      "submit": "Create task",
+      "name": "Title",
+      "project": "Project",
+      "assignee": "Assigned to",
+      "nobody": "Nobody yet",
+      "dueDate": "Due date",
+      "noProjects": "You are not on any running project.",
+      "created": "Task {code} created",
+      "forbidden": "You are not allowed to create this task in that project.",
+      "hidden": "A task you do not have access to",
+      "due": "Due {date}",
+      "late": "Late, was due {date}"
+    },
+    "update": {
+      "task": "<name></name> completed <task></task>",
+      "milestone": "<name></name> reached the milestone <milestone></milestone>",
+      "status": "<name></name> changed the project status to {status}"
+    },
+    "updatesOff": "Stop project updates",
+    "updatesOn": "Show project updates",
+    "updatesAreOff": "The channel no longer shows project updates",
+    "updatesAreOn": "The channel shows project updates"
   }
 }

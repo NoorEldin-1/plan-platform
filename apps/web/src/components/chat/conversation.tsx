@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Button, EmptyState, ErrorState, Icon, Menu, useConfirm, type MenuEntry } from '@plan/ui';
+import { Button, EmptyState, ErrorState, Icon, Menu, useConfirm, useToast, type MenuEntry } from '@plan/ui';
 import type { ChatChannelDto } from '@plan/validation';
 import { openChannel, type Side } from '../../lib/chat/navigate';
 import type { ChatEditorHandle } from './chat-editor';
@@ -174,6 +174,7 @@ function Header({
   const store = useStore();
   const confirm = useConfirm();
   const errors = useChatError();
+  const toast = useToast();
   const online = useOnline(store, c?.kind === 'dm' ? c.people[0]?.userId : undefined);
   const show = (s: Side) => c && openChannel(c.id, { side: side === s ? null : s });
 
@@ -240,6 +241,20 @@ function Header({
           label: c.muted ? t('unmute') : t('mute'),
           onSelect: () => void store.mute(c.id, !c.muted).catch((e: unknown) => errors.toast(e)),
         },
+        ...(c.capabilities.projectUpdates
+          ? [
+              {
+                id: 'updates',
+                icon: 'flag' as const,
+                label: c.projectUpdates ? t('updatesOff') : t('updatesOn'),
+                onSelect: () =>
+                  void store
+                    .setProjectUpdates(c.id, !c.projectUpdates)
+                    .then(() => toast(c.projectUpdates ? t('updatesAreOff') : t('updatesAreOn')))
+                    .catch((e: unknown) => errors.toast(e)),
+              },
+            ]
+          : []),
         { type: 'separator' as const, id: 'sep' },
         ...(c.projectId
           ? [

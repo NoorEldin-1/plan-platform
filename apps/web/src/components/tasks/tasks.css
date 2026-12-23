@@ -110,3 +110,30 @@
     }
   }
 }
+
+.tk-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tk-sources a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.tk-sources a:hover {
+  text-decoration: underline;
+}
+.tk-sources a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-source-who {
+  font-weight: 600;
+  margin-inline-end: 8px;
+}

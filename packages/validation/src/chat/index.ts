@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { RichDoc } from '../comments/rich-text.js';
 import { uuid } from '../org/index.js';
+import { createTask } from '../tasks/index.js';
 
 // ---------------------------------------------------------------------------
 // Built-in chat
@@ -13,6 +14,8 @@ export const CHAT_FILES_MAX = 10;
 export const CHAT_REACTIONS_MAX = 20;
 /** Pinned messages in one conversation. */
 export const CHAT_PINS_MAX = 100;
+/** Tasks made from one message. */
+export const CHAT_TASKS_MAX = 10;
 
 const name = z.string().trim().min(1).max(80);
 const topic = z.string().trim().max(250);
@@ -120,6 +123,23 @@ export type PinChatMessageInput = z.infer<typeof pinChatMessage>;
 export const muteChatChannel = z.object({ muted: z.boolean() });
 export type MuteChatChannelInput = z.infer<typeof muteChatChannel>;
 
+/** The normal fields of a new task, plus the project it goes to. */
+export const createTaskFromChat = createTask.safeExtend({ projectId: uuid });
+export type CreateTaskFromChatInput = z.output<typeof createTaskFromChat>;
+
+export const chatTaskCardsQuery = z.object({
+  /** Task ids, separated by commas. */
+  ids: z
+    .string()
+    .max(2000)
+    .transform((s) => [...new Set(s.split(',').filter(Boolean))])
+    .pipe(z.array(uuid).min(1).max(50)),
+});
+export type ChatTaskCardsQuery = z.output<typeof chatTaskCardsQuery>;
+
+export const setChatProjectUpdates = z.object({ on: z.boolean() });
+export type SetChatProjectUpdatesInput = z.infer<typeof setChatProjectUpdates>;
+
 export const chatSearchQuery = z.object({
   q: z.string().trim().min(1).max(200),
   /** Only this conversation. */
@@ -169,10 +189,19 @@ export interface ChatChannelDto {
   mentions: number;
   lastMessageAt: string | null;
   version: number;
-  capabilities: { post: boolean; manage: boolean; leave: boolean };
+  /** Project channels: what happens in the project is posted here. */
+  projectUpdates: boolean;
+  capabilities: {
+    post: boolean;
+    manage: boolean;
+    leave: boolean;
+    /** Turn the project's updates on and off. */
+    projectUpdates: boolean;
+  };
 }
 
 export interface ChatMemberDto extends ChatPersonDto {
+  membershipId: string;
   role: 'admin' | 'member';
 }
 
@@ -195,6 +224,35 @@ export interface ChatAttachmentDto {
 export interface ChatFileDto extends ChatAttachmentDto {
   messageId: string;
   seq: number;
+  author: ChatPersonDto;
+  createdAt: string;
+}
+
+/** What happened, when the message was written by the system. Its author is the person who did it. */
+export type ChatUpdateDto =
+  | { type: 'task_completed'; taskId: string; code: string; title: string }
+  | { type: 'project_status'; status: string }
+  | { type: 'milestone_achieved'; name: string; nameAr: string | null };
+
+/** A task as it is now, for somebody who may read it. */
+export interface ChatTaskCardDto {
+  id: string;
+  projectId: string;
+  code: string;
+  title: string;
+  status: string;
+  priority: string;
+  dueDate: string | null;
+  overdue: boolean;
+  assignees: ChatPersonDto[];
+}
+
+/** A message a task was made from. */
+export interface ChatTaskSourceDto {
+  messageId: string;
+  channelId: string;
+  seq: number;
+  text: string | null;
   author: ChatPersonDto;
   createdAt: string;
 }
@@ -223,6 +281,10 @@ export interface ChatMessageDto {
   reactions: ChatReactionDto[];
   attachments: ChatAttachmentDto[];
   pinned: { at: string; by: ChatPersonDto } | null;
+  /** Tasks made from the message: ids only, each reader asks for the ones they may see. */
+  taskIds: string[];
+  /** Null for a message somebody wrote. */
+  update: ChatUpdateDto | null;
 }
 
 export interface ChatMessagePageDto {

@@ -51,6 +51,7 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/chat/channels/{id}/members/{userId}', { table: 'users' }],
   ['/chat/channels/{id}', { table: 'chat_channels' }],
   ['/chat/messages/{id}', { table: 'chat_messages' }],
+  ['/chat/tasks/{id}', { table: 'tasks' }],
   ['/dashboards/executive/drilldown/{metric}', { value: 'overdue-tasks' }],
   ['/departments/{id}', { table: 'departments' }],
   ['/files/deliverables/{deliverableId}', { table: 'deliverables' }],

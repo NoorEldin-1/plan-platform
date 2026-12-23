@@ -7,6 +7,7 @@ import type {
   ChatMessagePageDto,
   ChatPersonDto,
   ChatSearchDto,
+  ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
 
@@ -18,6 +19,15 @@ export class ChatError extends Error {
   ) {
     super(code);
   }
+}
+
+export interface NewChatTask {
+  projectId: string;
+  title: string;
+  status: 'todo';
+  description?: string;
+  assigneeMembershipIds?: string[];
+  dueDate?: string;
 }
 
 export interface ChatApi {
@@ -47,6 +57,12 @@ export interface ChatApi {
   files(id: string, before?: number): Promise<{ items: ChatFileDto[]; hasMore: boolean }>;
   search(q: { q: string; channelId?: string; before?: string }): Promise<ChatSearchDto>;
   mute(id: string, muted: boolean): Promise<ChatChannelDto>;
+  projectUpdates(id: string, on: boolean): Promise<ChatChannelDto>;
+  taskCards(ids: readonly string[]): Promise<ChatTaskCardDto[]>;
+  createTask(
+    messageId: string,
+    task: NewChatTask,
+  ): Promise<{ task: ChatTaskCardDto; message: ChatMessageDto }>;
   presence(): Promise<{ userIds: string[] }>;
   read(id: string, seq: number): Promise<{ unread: number }>;
   create(input: {
@@ -134,6 +150,9 @@ export function createChatApi(organizationId: string, fetcher: typeof fetch = fe
     search: (q) =>
       call('GET', `search${query({ q: q.q, channelId: q.channelId, before: q.before })}`),
     mute: (id, muted) => call('POST', `channels/${id}/mute`, { muted }),
+    projectUpdates: (id, on) => call('POST', `channels/${id}/project-updates`, { on }),
+    taskCards: (ids) => call('GET', `tasks${query({ ids: ids.join(',') })}`),
+    createTask: (id, task) => call('POST', `messages/${id}/tasks`, task),
     presence: () => call('GET', 'presence'),
     edit: (id, body, expectedVersion) => call('PATCH', `messages/${id}`, { body, expectedVersion }),
     remove: (id) => call('DELETE', `messages/${id}`),

@@ -4,6 +4,7 @@ import type {
   ChatMessageDto,
   ChatPersonDto,
   ChatReactionDto,
+  ChatUpdateDto,
   RichDoc,
 } from '@plan/validation';
 
@@ -58,6 +59,7 @@ export async function toMessageDtos(
   const shown = rows.filter((r) => !r.deletedAt).map((r) => r.id);
   const reactions = new Map<string, ChatReactionDto[]>();
   const attachments = new Map<string, ChatAttachmentDto[]>();
+  const tasks = new Map<string, string[]>();
   if (shown.length) {
     const reacted = await tx.$queryRaw<
       { message_id: string; emoji: string; user_id: string; display_name: string }[]
@@ -91,6 +93,12 @@ export async function toMessageDtos(
         status: attachmentStatus(f.status),
       });
     }
+    const links = await tx.chatTaskLink.findMany({
+      where: { organizationId, messageId: { in: shown } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { messageId: true, taskId: true },
+    });
+    for (const l of links) tasks.set(l.messageId, [...(tasks.get(l.messageId) ?? []), l.taskId]);
   }
 
   return rows.map((r) => ({
@@ -116,5 +124,7 @@ export async function toMessageDtos(
       r.pinnedAt && r.pinnedByUserId
         ? { at: r.pinnedAt.toISOString(), by: person(r.pinnedByUserId) }
         : null,
+    taskIds: tasks.get(r.id) ?? [],
+    update: r.deletedAt ? null : (r.updateInfo as unknown as ChatUpdateDto | null),
   }));
 }

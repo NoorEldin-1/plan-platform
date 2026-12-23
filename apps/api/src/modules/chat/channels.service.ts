@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, withTenant, type PrismaClient, type Tx } from '@plan/database';
-import { canReadProject } from '@plan/permissions';
+import { canLeadProject, canReadProject } from '@plan/permissions';
 import type {
   AddChatMembersInput,
   BrowseChatChannelsQuery,
@@ -261,6 +261,22 @@ export class ChatChannelsService {
     await this.live.channelsChanged(actor.organizationId, [actor.userId]);
   }
 
+  /** Whether what happens in the project is posted in its channel. For whoever runs the project. */
+  async setProjectUpdates(actor: Actor, id: string, on: boolean): Promise<ChatChannelDto> {
+    const dto = await this.run(actor, async (tx) => {
+      const { row, project } = await this.access.loadWritable(tx, actor, id);
+      if (!project) throw fixedChannel();
+      if (!canLeadProject(actor.principal, 'project.update', project)) throw forbidden();
+      if (row.projectUpdates !== on) {
+        await tx.chatChannel.update({ where: { id }, data: { projectUpdates: on } });
+        await this.audit(tx, actor, 'chat.channel.update', id, { projectUpdates: on });
+      }
+      return this.one(tx, actor, id);
+    });
+    await this.live.channelChanged(actor.organizationId, id);
+    return dto;
+  }
+
   /** Only for the caller, in every kind of conversation. Their other tabs and devices follow. */
   async mute(actor: Actor, id: string, muted: boolean): Promise<ChatChannelDto> {
     await this.run(actor, async (tx) => {
@@ -283,8 +299,9 @@ export class ChatChannelsService {
       if (ch.kind === 'org' || ch.kind === 'project')
         return (await this.readers(tx, actor, ch, '', 500)).map((p) => ({ ...p, role: 'member' }));
       return tx.$queryRaw<ChatMemberDto[]>`
-        SELECT m."user_id" AS "userId", u."display_name" AS "displayName", m."role"
+        SELECT m."user_id" AS "userId", ms."id" AS "membershipId", u."display_name" AS "displayName", m."role"
           FROM "chat_channel_members" m JOIN "users" u ON u."id" = m."user_id"
+          JOIN "memberships" ms ON ms."organization_id" = m."organization_id" AND ms."user_id" = m."user_id"
          WHERE m."organization_id" = ${actor.organizationId}::uuid AND m."channel_id" = ${id}::uuid AND m."joined"
          ORDER BY u."display_name" LIMIT 500`;
     });
@@ -372,7 +389,7 @@ export class ChatChannelsService {
     ch: LoadedChannel | null,
     q: string,
     limit: number,
-  ): Promise<ChatPersonDto[]> {
+  ): Promise<Omit<ChatMemberDto, 'role'>[]> {
     const org = actor.organizationId;
     const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
     const scope = !ch
@@ -386,8 +403,8 @@ export class ChatChannelsService {
               WHERE cm."organization_id" = m."organization_id" AND cm."channel_id" = ${ch.row.id}::uuid
                 AND cm."user_id" = m."user_id" AND cm."joined")`
           : Prisma.empty;
-    const rows = await tx.$queryRaw<ChatPersonDto[]>(Prisma.sql`
-      SELECT m."user_id" AS "userId", u."display_name" AS "displayName"
+    const rows = await tx.$queryRaw<Omit<ChatMemberDto, 'role'>[]>(Prisma.sql`
+      SELECT m."user_id" AS "userId", m."id" AS "membershipId", u."display_name" AS "displayName"
         FROM "memberships" m JOIN "users" u ON u."id" = m."user_id"
        WHERE m."organization_id" = ${org}::uuid AND m."status" = 'active'
          AND (${q} = '' OR u."display_name" ILIKE ${like}) ${scope}

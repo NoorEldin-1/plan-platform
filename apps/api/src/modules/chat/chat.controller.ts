@@ -9,13 +9,16 @@ import {
   chatPeopleQuery,
   chatRepliesQuery,
   chatSearchQuery,
+  chatTaskCardsQuery,
   createChatChannel,
+  createTaskFromChat,
   markChatRead,
   muteChatChannel,
   openChatConversation,
   pinChatMessage,
   reactToChatMessage,
   sendChatMessage,
+  setChatProjectUpdates,
   updateChatChannel,
   updateChatMessage,
   type AddChatMembersInput,
@@ -26,13 +29,16 @@ import {
   type ChatPeopleQuery,
   type ChatRepliesQuery,
   type ChatSearchQuery,
+  type ChatTaskCardsQuery,
   type CreateChatChannelInput,
+  type CreateTaskFromChatInput,
   type MarkChatReadInput,
   type MuteChatChannelInput,
   type OpenChatConversationInput,
   type PinChatMessageInput,
   type ReactToChatMessageInput,
   type SendChatMessageInput,
+  type SetChatProjectUpdatesInput,
   type UpdateChatChannelInput,
   type UpdateChatMessageInput,
 } from '@plan/validation';
@@ -43,6 +49,7 @@ import { ChatChannelsService } from './channels.service.js';
 import { ChatPresence } from './chat.presence.js';
 import { ChatMessageToolsService } from './message-tools.service.js';
 import { ChatMessagesService } from './messages.service.js';
+import { ChatWorkService } from './work.service.js';
 
 /**
  * `/chat`. No role permission: every active member of the staff may chat. Which conversations somebody sees is decided
@@ -56,6 +63,7 @@ export class ChatController {
     private readonly messages: ChatMessagesService,
     private readonly tools: ChatMessageToolsService,
     private readonly presence: ChatPresence,
+    private readonly work: ChatWorkService,
   ) {}
 
   @Get('channels')
@@ -89,6 +97,21 @@ export class ChatController {
   @SkipPermissionCheck()
   search(@CurrentActor() actor: Actor, @Query(new ZodPipe(chatSearchQuery)) q: ChatSearchQuery) {
     return this.tools.search(actor, q);
+  }
+
+  @Get('tasks')
+  @SkipPermissionCheck()
+  taskCards(
+    @CurrentActor() actor: Actor,
+    @Query(new ZodPipe(chatTaskCardsQuery)) q: ChatTaskCardsQuery,
+  ) {
+    return this.work.cards(actor, q.ids);
+  }
+
+  @Get('tasks/:id/messages')
+  @SkipPermissionCheck()
+  taskSources(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
+    return this.work.sources(actor, id);
   }
 
   @Post('channels')
@@ -220,6 +243,17 @@ export class ChatController {
     return this.channels.mute(actor, id, body.muted);
   }
 
+  @Post('channels/:id/project-updates')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  projectUpdates(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(setChatProjectUpdates)) body: SetChatProjectUpdatesInput,
+  ) {
+    return this.channels.setProjectUpdates(actor, id, body.on);
+  }
+
   @Get('channels/:id/pins')
   @SkipPermissionCheck()
   pins(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
@@ -262,6 +296,16 @@ export class ChatController {
     @Body(new ZodPipe(pinChatMessage)) body: PinChatMessageInput,
   ) {
     return this.tools.pin(actor, id, body.pinned);
+  }
+
+  @Post('messages/:id/tasks')
+  @SkipPermissionCheck()
+  createTask(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(createTaskFromChat)) body: CreateTaskFromChatInput,
+  ) {
+    return this.work.createTask(actor, id, body);
   }
 
   @Get('messages/:id/replies')

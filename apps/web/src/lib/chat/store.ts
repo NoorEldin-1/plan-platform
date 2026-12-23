@@ -4,9 +4,14 @@ import type {
   ChatMessageDto,
   ChatMessagePageDto,
   ChatPersonDto,
+  ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
-import { ChatError, type ChatApi } from './api';
+import { ChatError, type ChatApi, type NewChatTask } from './api';
+
+/** How often a task that is on screen is looked at again. */
+const CARD_REFRESH_MS = 30_000;
+const CARDS_PER_CALL = 50;
 
 /** A message typed here that the server has not confirmed yet. */
 export interface PendingMessage {
@@ -167,7 +172,7 @@ export class ChatStore {
 
   // ---- subscriptions ---------------------------------------------------------------------------
 
-  /** Keys: `list`, `live`, `online`, a conversation id, `thread:<id>`, `files:<draft>` or `typing:<draft>`. */
+  /** Keys: `list`, `live`, `online`, a conversation id, `thread:<id>`, `task:<id>`, `files:<draft>` or `typing:<draft>`. */
   subscribe(key: string, listener: Listener): () => void {
     let set = this.listeners.get(key);
     if (!set) this.listeners.set(key, (set = new Set()));
@@ -672,7 +677,8 @@ export class ChatStore {
   }
 
   onMessage(m: ChatMessageDto, isNew: boolean): void {
-    if (isNew) this.stopTyping(m.channelId, m.parentId, m.author.userId);
+    if (m.update?.type === 'task_completed') this.askTask(m.update.taskId);
+    if (isNew && !m.update) this.stopTyping(m.channelId, m.parentId, m.author.userId);
     const c = this.conversations.get(m.channelId);
     if (c && (c.status === 'ready' || c.status === 'loading')) {
       this.apply(m.channelId, [m]);
@@ -696,6 +702,9 @@ export class ChatStore {
     const mine = m.author.userId === this.me.userId;
     this.patchChannel(m.channelId, (ch) => {
       if (m.seq <= ch.lastSeq) return ch;
+      // What happens in the project is never unread, and doing it is not reading the conversation.
+      if (m.update)
+        return { ...ch, lastSeq: m.seq, lastChange: Math.max(ch.lastChange, m.changeNo) };
       const root = m.parentId === null;
       const mentioned = !mine && mentions(m.body, this.me.userId);
       return {
@@ -1044,7 +1053,78 @@ export class ChatStore {
     return { count, any };
   }
 
+  // ---- tasks -----------------------------------------------------------------------------------
+
+  private readonly cards = new Map<string, ChatTaskCardDto | null>();
+  private readonly watched = new Map<string, number>();
+  private readonly wanted = new Set<string>();
+  private cardTimer: ReturnType<typeof setTimeout> | undefined;
+  private cardRefresh: ReturnType<typeof setInterval> | undefined;
+
+  /** A task as this person may see it: null = not theirs to see, undefined = not known yet. */
+  taskCard(id: string): ChatTaskCardDto | null | undefined {
+    return this.cards.get(id);
+  }
+
+  /** Keeps the card of a task on screen up to date. Many cards are one request. */
+  watchTask(id: string): () => void {
+    this.watched.set(id, (this.watched.get(id) ?? 0) + 1);
+    this.askTask(id);
+    this.cardRefresh ??= setInterval(() => {
+      if (document.visibilityState === 'visible') this.watched.forEach((_, w) => this.askTask(w));
+    }, CARD_REFRESH_MS);
+    return () => {
+      const left = (this.watched.get(id) ?? 1) - 1;
+      if (left > 0) this.watched.set(id, left);
+      else this.watched.delete(id);
+      if (this.watched.size > 0) return;
+      clearInterval(this.cardRefresh);
+      this.cardRefresh = undefined;
+    };
+  }
+
+  private askTask(id: string): void {
+    if (!this.watched.has(id)) return;
+    this.wanted.add(id);
+    this.cardTimer ??= setTimeout(() => {
+      this.cardTimer = undefined;
+      const ids = [...this.wanted];
+      this.wanted.clear();
+      for (let i = 0; i < ids.length; i += CARDS_PER_CALL)
+        void this.loadCards(ids.slice(i, i + CARDS_PER_CALL));
+    }, 30);
+  }
+
+  private async loadCards(ids: readonly string[]): Promise<void> {
+    try {
+      const found = new Map((await this.api.taskCards(ids)).map((c) => [c.id, c]));
+      ids.forEach((id) => this.putCard(id, found.get(id) ?? null));
+    } catch {
+      // What is shown stays; the next refresh asks again.
+    }
+  }
+
+  private putCard(id: string, card: ChatTaskCardDto | null): void {
+    const before = this.cards.get(id);
+    if (before !== undefined && JSON.stringify(before) === JSON.stringify(card)) return;
+    this.cards.set(id, card);
+    this.emit(`task:${id}`);
+  }
+
+  async makeTask(m: ChatMessageDto, task: NewChatTask): Promise<ChatTaskCardDto> {
+    const made = await this.api.createTask(m.id, task);
+    this.putCard(made.task.id, made.task);
+    this.onMessage(made.message, false);
+    return made.task;
+  }
+
+  async setProjectUpdates(id: string, on: boolean): Promise<void> {
+    this.putChannel(await this.api.projectUpdates(id, on));
+  }
+
   dispose(): void {
+    clearTimeout(this.cardTimer);
+    clearInterval(this.cardRefresh);
     this.readTimers.forEach((t) => clearTimeout(t));
     this.readTimers.clear();
     this.typingTimers.forEach((t) => clearTimeout(t));

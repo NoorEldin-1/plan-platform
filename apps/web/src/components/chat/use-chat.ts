@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
-import type { ChatChannelDto, ChatPersonDto } from '@plan/validation';
+import type { ChatChannelDto, ChatPersonDto, ChatTaskCardDto } from '@plan/validation';
 import { useToast } from '@plan/ui';
 import { intlLocaleOf, type Locale } from '../../i18n/config';
 import { ChatError } from '../../lib/chat/api';
@@ -33,6 +33,8 @@ export const useConversation = (store: ChatStore, id: string): Conversation =>
   useChat(store, id, () => store.conversation(id));
 export const useThread = (store: ChatStore, root: string): Thread =>
   useChat(store, `thread:${root}`, () => store.thread(root));
+export const useTaskCard = (store: ChatStore, id: string): ChatTaskCardDto | null | undefined =>
+  useChat(store, `task:${id}`, () => store.taskCard(id));
 export const useDraftFiles = (store: ChatStore, draft: string): readonly DraftFile[] =>
   useChat(store, `files:${draft}`, () => store.files(draft));
 export const useTyping = (store: ChatStore, draft: string): readonly ChatPersonDto[] =>
@@ -119,6 +121,7 @@ const KNOWN = [
   'CHAT_INVALID_FILES',
   'CHAT_TOO_MANY_REACTIONS',
   'CHAT_TOO_MANY_PINS',
+  'CHAT_TOO_MANY_TASKS',
   'STALE_VERSION',
   'FORBIDDEN',
   'NOT_FOUND',

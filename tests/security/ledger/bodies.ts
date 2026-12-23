@@ -24,6 +24,7 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
     fileIds: undefined,
   }),
   'POST /chat/messages/{id}/reactions': () => ({ emoji: '👍' }),
+  'POST /chat/channels/{id}/project-updates': () => ({ on: true }),
   'PATCH /organizations/{id}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{id}/phases/{phaseId}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{projectId}/custom-fields/{fieldId}': () => ({ label: 'Security probe' }),

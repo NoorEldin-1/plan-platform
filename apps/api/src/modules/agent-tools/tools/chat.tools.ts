@@ -7,19 +7,23 @@ import {
   chatPeopleQuery,
   chatRepliesQuery,
   chatSearchQuery,
+  chatTaskCardsQuery,
   createChatChannel,
+  createTaskFromChat,
   markChatRead,
   muteChatChannel,
   openChatConversation,
   pinChatMessage,
   reactToChatMessage,
   sendChatMessage,
+  setChatProjectUpdates,
   updateChatChannel,
   updateChatMessage,
 } from '@plan/validation';
 import { ChatChannelsService } from '../../chat/channels.service.js';
 import { ChatMessageToolsService } from '../../chat/message-tools.service.js';
 import { ChatMessagesService } from '../../chat/messages.service.js';
+import { ChatWorkService } from '../../chat/work.service.js';
 import { ChatPresence } from '../../chat/chat.presence.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
 import type { ToolDef } from '../tool.types.js';
@@ -415,6 +419,62 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], muteChatChannel);
       return svc(ChatChannelsService).mute(actor, params.id!, rest.muted);
+    },
+  }),
+  tool({
+    name: 'create_task_from_chat_message',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/messages/:id/tasks',
+    description:
+      'Create a task in a project from a chat message. The message then shows the task, and the task shows the message.',
+    input: routeInput({ id: messageId }, createTaskFromChat),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], createTaskFromChat);
+      return svc(ChatWorkService).createTask(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'get_chat_task_cards',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/tasks',
+    description:
+      'Status, due date and assignees of up to 50 tasks named in chat (ids separated by commas); tasks the user may not read are left out.',
+    input: routeInput({}, chatTaskCardsQuery),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, [], chatTaskCardsQuery);
+      return svc(ChatWorkService).cards(actor, rest.ids);
+    },
+  }),
+  tool({
+    name: 'list_task_chat_messages',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/tasks/:id/messages',
+    description: 'The chat messages a task was created from, where the signed-in user can read them.',
+    input: routeInput({ id: idParam('Task id (use list_tasks to find it)') }),
+    run: (actor, args) => svc(ChatWorkService).sources(actor, splitArgs(args, ['id']).params.id!),
+  }),
+  tool({
+    name: 'set_chat_project_updates',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/channels/:id/project-updates',
+    description:
+      'Turn the automatic updates in the channel of a project (finished tasks, reached milestones, status) on or off. For whoever runs the project.',
+    input: routeInput({ id }, setChatProjectUpdates),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], setChatProjectUpdates);
+      return svc(ChatChannelsService).setProjectUpdates(actor, params.id!, rest.on);
     },
   }),
   tool({

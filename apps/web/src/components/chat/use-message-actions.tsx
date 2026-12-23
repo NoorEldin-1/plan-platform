@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useRef,
@@ -20,6 +22,7 @@ import type { MessageAction } from './message-row';
 import { EmojiPicker } from './emoji-picker';
 import { useChatError, useStore } from './use-chat';
 
+const TaskDialog = lazy(() => import('./task-dialog'));
 const LONG_PRESS_MS = 450;
 export const QUICK = ['👍', '✅', '❤️', '😂', '👀', '🎉'];
 
@@ -52,6 +55,7 @@ export function useMessageActions({
   const [tabKey, setTabKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [sheet, setSheet] = useState<ChatMessageDto | null>(null);
+  const [asking, setAsking] = useState<ChatMessageDto | null>(null);
   const scrolledAt = useRef(0);
 
   const me = store.me.userId;
@@ -81,6 +85,9 @@ export function useMessageActions({
           return;
         case 'edit':
           setEditing(m.clientId);
+          return;
+        case 'task':
+          setAsking(m);
           return;
         case 'copy':
           navigator.clipboard.writeText(docToText(m.body)).then(
@@ -201,10 +208,11 @@ export function useMessageActions({
             </details>
             {thread === null ? act('reply', 'message', t('actions.reply')) : null}
             {act('pin', 'pin', sheet.pinned ? t('actions.unpin') : t('actions.pin'))}
+            {sheet.update ? null : act('task', 'checkSquare', t('actions.task'))}
           </>
         ) : null}
         {act('copy', 'copy', t('actions.copy'))}
-        {canWrite && sheet.author.userId === me ? act('edit', 'edit', t('actions.edit')) : null}
+        {canWrite && sheet.author.userId === me && !sheet.update ? act('edit', 'edit', t('actions.edit')) : null}
         {canWrite && (sheet.author.userId === me || canManage)
           ? act('delete', 'trash', t('actions.delete'))
           : null}
@@ -215,7 +223,16 @@ export function useMessageActions({
   return {
     handlers,
     rowProps,
-    sheet: element,
+    sheet: (
+      <>
+        {element}
+        {asking ? (
+          <Suspense fallback={null}>
+            <TaskDialog message={asking} onClose={() => setAsking(null)} />
+          </Suspense>
+        ) : null}
+      </>
+    ),
     setEditing,
     scrolled: () => (scrolledAt.current = performance.now()),
   };

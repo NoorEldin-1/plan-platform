@@ -280,6 +280,7 @@ export class ChatMessagesService {
       const clean = this.sanitize(input.body, files > 0);
       if (row.authorUserId !== actor.userId) throw forbidden('Only the author can edit a message');
       if (row.deletedAt) throw messageDeleted();
+      if (row.updateInfo) throw forbidden('A project update cannot be edited');
       if (ch.readOnly) throw readOnlyChannel();
       if (input.expectedVersion !== undefined && input.expectedVersion !== row.version)
         throw staleVersion('Message');

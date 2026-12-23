@@ -295,7 +295,7 @@ export function MessageList({
     if (!m || status !== 'ready') return;
     const before = announced.current;
     announced.current = m.seq;
-    if (before === null || m.seq <= before || m.author.userId === me.userId || !m.body) return;
+    if (before === null || m.seq <= before || m.author.userId === me.userId || !m.body || m.update) return;
     setSpoken(`${m.author.displayName}: ${docToText(m.body).slice(0, 200)}`);
   }, [items, status, me.userId]);
 
@@ -314,7 +314,7 @@ export function MessageList({
       editLast: () => {
         const mine = [...now.current.items]
           .reverse()
-          .find((m) => m.author.userId === me.userId && !m.deletedAt);
+          .find((m) => m.author.userId === me.userId && !m.deletedAt && !m.update);
         if (!mine) return;
         // Only a message that is in the page can be edited in place.
         const [s] = now.current.range;
@@ -384,7 +384,7 @@ export function MessageList({
           {atEnd
             ? pending.map((p, i) => {
                 const last = i === 0 ? lastRow?.message : undefined;
-                const same = i > 0 || last?.author.userId === me.userId;
+                const same = i > 0 || (last?.author.userId === me.userId && !last.update);
                 const before = i > 0 ? pending[i - 1]!.createdAt : last?.createdAt;
                 const newDay = !before || dayOf(before, time.utc) !== dayOf(p.createdAt, time.utc);
                 return (

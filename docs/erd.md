@@ -1918,6 +1918,7 @@ erDiagram
     int root_count
     int last_change
     timestamptz last_message_at "nullable"
+    boolean project_updates
     uuid created_by_user_id
     timestamptz archived_at "nullable"
     int version
@@ -1953,6 +1954,7 @@ erDiagram
     uuid deleted_by_user_id "nullable"
     timestamptz pinned_at "nullable"
     uuid pinned_by_user_id "nullable"
+    jsonb update_info "nullable"
     timestamptz created_at
   }
   chat_message_revisions {
@@ -1989,6 +1991,15 @@ erDiagram
     uuid message_id
     uuid file_id
     int position
+    timestamptz created_at
+  }
+  chat_task_links {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid task_id
+    uuid created_by_user_id
     timestamptz created_at
   }
 ```

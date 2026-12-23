@@ -23,6 +23,7 @@ import {
   createInvitationEmailHandler,
   createNotificationHandler,
   createApprovalRetractionHandler,
+  createChatProjectUpdatesHandler,
   HandlerRegistry,
   type FileScanHandlerDeps,
 } from './handlers/index.js';
@@ -189,7 +190,10 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       }),
     )
     .register(createApprovalRetractionHandler({ db, logger }))
-    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }));
+    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }))
+    .register(
+      createChatProjectUpdatesHandler({ db, flags: createWorkerFeatureFlags(db), realtime, logger }),
+    );
   if (deps.search)
     registry.register(
       createSearchIndexHandler({

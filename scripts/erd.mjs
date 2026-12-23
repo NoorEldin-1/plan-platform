@@ -170,6 +170,7 @@ const SECTIONS = [
       'ChatMention',
       'ChatReaction',
       'ChatAttachment',
+      'ChatTaskLink',
     ],
   ],
   ['Plan Assistant (agent)', ['AiConversation', 'AiConversationMessage', 'AiPendingAction']],

@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import type { ChatChannelDto, ChatMessagePageDto } from '@plan/validation';
+import type { ChatChannelDto, ChatMessagePageDto, ChatTaskSourceDto } from '@plan/validation';
 import { internalForwardHeaders } from '../auth/forward.server';
 import { getAuthRuntime, readOnlyJar } from '../auth/server';
 import { getSession } from '../session';
@@ -14,6 +14,7 @@ export interface ChatServerApi {
   channel(id: string): Promise<ChatChannelDto>;
   /** The newest messages, or those around `seq`. */
   page(id: string, seq?: number | null): Promise<ChatMessagePageDto>;
+  taskSources(taskId: string): Promise<ChatTaskSourceDto[]>;
 }
 
 export async function getChatApi(): Promise<ChatServerApi> {
@@ -28,5 +29,6 @@ export async function getChatApi(): Promise<ChatServerApi> {
     channels: () => call('GET', '/chat/channels'),
     channel: (id) => call('GET', `/chat/channels/${id}`),
     page: (id, seq) => call('GET', `/chat/channels/${id}/messages${seq ? `?around=${seq}` : ''}`),
+    taskSources: (id) => call('GET', `/chat/tasks/${id}/messages`),
   };
 }

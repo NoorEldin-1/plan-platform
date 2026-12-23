@@ -399,6 +399,14 @@ export async function seedOrgA(w: World): Promise<Seeded> {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 0)`,
       [w.fx.orgA.id, channel.id, msg.id, ids.file_project],
     );
+    need('project');
+    ok(
+      await owner.post(v1(`chat/messages/${msg.id}/tasks`), {
+        projectId: ids.project,
+        title: 'Sec task from chat',
+      }),
+      'task from a message',
+    );
   });
 
   // ---- goals, knowledge ----------------------------------------------------------------------------------

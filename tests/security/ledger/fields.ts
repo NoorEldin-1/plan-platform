@@ -79,6 +79,8 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   'GET /projects/{projectId}/tasks#parentId': 'tasks',
   'POST /comments#parentId': 'comments',
   'POST /chat/channels/{id}/messages#parentId': 'chat_messages',
+  'POST /chat/messages/{id}/tasks#parentId': 'tasks',
+  'POST /chat/messages/{id}/tasks#id': 'tasks',
   'POST /projects/{projectId}/tasks/bulk#id': 'tasks',
   'POST /tasks/{id}/blockers#unblockerMembershipId': 'memberships',
   // the organization a support engineer asks to enter: Org A from Org B must not open a grant on Org A
