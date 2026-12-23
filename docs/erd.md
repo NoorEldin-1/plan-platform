@@ -2004,6 +2004,15 @@ erDiagram
     uuid created_by_user_id
     timestamptz created_at
   }
+  push_subscriptions {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text endpoint
+    text p256dh
+    text auth
+    timestamptz created_at
+  }
 ```
 
 ## Plan Assistant (agent)
