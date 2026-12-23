@@ -22,6 +22,12 @@ export function canDeleteTasks(principal: Principal, project: ProjectAccessRow):
   return canLeadProject(principal, 'project.update', project);
 }
 
+/**
+ * The same people answer for the work of the project, so they review every task in it, their own too: a project whose
+ * only reviewer is away does not stop. Everybody else needs somebody else's eyes. The history names who completed it.
+ */
+export const reviewsWholeProject = canDeleteTasks;
+
 export interface TaskCapabilities {
   update: boolean;
   assign: boolean;

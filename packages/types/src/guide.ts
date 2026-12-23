@@ -1097,8 +1097,8 @@ export const SECTIONS: Section[] = [
           'creator_designer',
         ],
         text: {
-          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. Nobody reviews their own work.',
-          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. ومحدش بيراجع شغله.',
+          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. The owner of the organization and the project’s owner and managers can complete their own tasks too; everybody else needs somebody else to review their work. On the board, drag a submitted task to “Completed”.',
+          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. مالك المؤسسة وصاحب المشروع ومديرينه يقدروا يكملوا مهامهم هما كمان، وأي حد تاني لازم حد غيره يراجع شغله. وعلى البورد اسحب المهمة المُسلّمة على “مكتملة”.',
         },
       },
       {

@@ -12,7 +12,7 @@ import { authorize } from '../../organizations/authz.js';
 import { conflict, ORG_ERROR, unprocessable } from '../../organizations/errors.js';
 import { projectResource } from '../../projects/index.js';
 import { projectArchived } from '../../projects/projects.errors.js';
-import { taskResource } from '../tasks.access.js';
+import { taskResource, reviewsWholeProject } from '../tasks.access.js';
 import { loadPeople, type PersonDto, type TaskRow } from '../tasks.dto.js';
 import { TasksService, type LoadedTask } from '../tasks.service.js';
 import type {
@@ -155,12 +155,16 @@ export class TaskTransitionsService {
     );
   }
 
-  /** The person named as a task's reviewer may review that task, whatever their role in the organization is. */
+  /**
+   * The person named as a task's reviewer, and whoever runs the project, may review the task, whatever their role in
+   * the organization is.
+   */
   private holds(actor: Actor, permissions: readonly Permission[], loaded: LoadedTask): boolean {
     const resource = taskResource(loaded.project, loaded.participants);
     const named =
       actor.principal.membershipType === 'internal' &&
-      loaded.task.reviewerMembershipId === actor.membershipId;
+      (loaded.task.reviewerMembershipId === actor.membershipId ||
+        reviewsWholeProject(actor.principal, loaded.project));
     return permissions.every(
       (p) => (named && p === 'task.review') || can(actor.principal, p, resource),
     );
@@ -233,10 +237,12 @@ export class TaskTransitionsService {
 
   /**
    * Separation of duties (spec p.5, p.17): whoever does the work or submitted the revision cannot claim, pass,
-   * complete or send back the review of it, whatever their role.
+   * complete or send back the review of it. The people who run the project are the exception. A formal approval still
+   * needs somebody else: the approval engine decides that.
    */
   private async assertNotOwnWork(tx: Tx, actor: Actor, loaded: LoadedTask): Promise<void> {
     const { task } = loaded;
+    if (reviewsWholeProject(actor.principal, loaded.project)) return;
     if (task.assignees.some((a) => a.membershipId === actor.membershipId)) throw selfReview();
     const last = await tx.taskSubmission.findFirst({
       where: { organizationId: actor.organizationId, taskId: task.id },
@@ -249,6 +255,7 @@ export class TaskTransitionsService {
   /** The designated reviewer claims the review; a project manager who can review may take it over. */
   private assertMayClaim(actor: Actor, loaded: LoadedTask): void {
     const { task, project } = loaded;
+    if (reviewsWholeProject(actor.principal, project)) return;
     if (!task.reviewerMembershipId || task.reviewerMembershipId === actor.membershipId) return;
     if (!can(actor.principal, 'project.manage_members', projectResource(project)))
       throw notDesignatedReviewer();
