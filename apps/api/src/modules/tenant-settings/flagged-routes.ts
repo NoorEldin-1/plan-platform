@@ -27,6 +27,7 @@ export const FLAGGED_ROUTE_PREFIXES: readonly FlaggedPrefix[] = [
   { prefix: 'projects/:id/procedure', feature: 'procedures' },
   { prefix: 'projects/:id/profile', feature: 'procedures' },
   { prefix: 'projects/:id/environments', feature: 'procedures' },
+  { prefix: 'chat', feature: 'chat' },
   { prefix: 'mcp', feature: 'mcp.server' },
   { prefix: 'mcp-tokens', feature: 'mcp.server' },
 ];

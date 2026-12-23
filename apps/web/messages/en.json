@@ -1104,6 +1104,7 @@
       "earlier": "Earlier"
     },
     "category": {
+      "chat": "Chat",
       "approval": "Approval",
       "mention": "Mention",
       "task": "Task",
@@ -1134,6 +1135,7 @@
     "prefRequired": "Required by organization policy",
     "preferenceSaved": "Preference saved",
     "prefLabel": {
+      "chat": "Chat mentions and direct messages",
       "approval": "Approval requests & decisions",
       "mention": "Mentions & comments",
       "task": "Task assignments & status changes",
@@ -4766,6 +4768,10 @@
     }
   },
   "featureFlags": {
+    "chat": {
+      "label": "Chat",
+      "description": "Channels, direct messages and project conversations inside Plane."
+    },
     "automation": {
       "label": "Automation",
       "description": "Workflows, triggers, webhooks and the run log."

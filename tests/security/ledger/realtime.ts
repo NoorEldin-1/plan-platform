@@ -11,6 +11,14 @@ export const REALTIME_TYPES: Readonly<Record<string, { table: string; note: stri
     table: 'deliverables',
     note: 'deliverable authorizer: project visibility of its project',
   },
+  chat_channel: {
+    table: 'chat_channels',
+    note: 'ChatAccess: same rule as GET /chat/channels/:id (private: members only)',
+  },
+  chat: {
+    table: 'organizations',
+    note: "group: joins the caller's own conversations; the id must be the socket's organization",
+  },
   project: { table: 'projects', note: 'project authorizer: same rule as GET /projects/:id' },
   portal_project: {
     table: 'projects',
@@ -20,6 +28,12 @@ export const REALTIME_TYPES: Readonly<Record<string, { table: string; note: stri
 
 /** Production call sites that address a room (`realtimeRooms.<builder>(...)`), see inventory/sources.ts. */
 export const REALTIME_PRODUCERS: Readonly<Record<string, string>> = {
+  'apps/api/src/modules/chat/chat.realtime.ts resource(CHAT_CHANNEL_TYPE)':
+    'chat messages to the conversation room (access rule re-checked periodically)',
+  'apps/api/src/modules/chat/chat.realtime.ts user':
+    'reading position and list changes to one person',
+  'apps/api/src/modules/projects/project-items.service.ts user':
+    'tells a removed project member that their list of conversations changed',
   'apps/api/src/modules/comments/comments.service.ts resource(row.resourceType)':
     "comment.* to the commented resource's room, the actor's own organization",
   'apps/api/src/modules/notifications/notifications.service.ts user':
@@ -44,6 +58,10 @@ export const REALTIME_EVENTS: Readonly<Record<string, string>> = {
   'comment.updated': 'resource room',
   'comment.deleted': 'resource room',
   'notification.created': 'user room',
+  'chat.message': 'conversation room',
+  'chat.message_changed': 'conversation room',
+  'chat.read': "the reader's own user room",
+  'chat.channels': 'user room, or the conversation room',
   'notification.read': 'user room',
   'task.status_changed': 'resource room',
   'portal.changed': 'portal project room',

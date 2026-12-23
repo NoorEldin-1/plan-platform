@@ -11,6 +11,7 @@ export const FEATURE_FLAG_KEYS = [
   'procedures',
   'mcp.server',
   'ai.agent',
+  'chat',
 ] as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
@@ -27,6 +28,7 @@ export const BUILTIN_FEATURE_FLAG_DEFAULTS: Readonly<FeatureFlagMap> = Object.fr
   procedures: true,
   'mcp.server': false,
   'ai.agent': false,
+  chat: false,
 });
 
 export function isFeatureFlagKey(value: unknown): value is FeatureFlagKey {

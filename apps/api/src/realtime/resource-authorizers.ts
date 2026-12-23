@@ -21,6 +21,14 @@ export interface ResourceSubscriptionContext {
 export type ResourceAuthorizer = (ctx: ResourceSubscriptionContext) => Promise<boolean>;
 
 /**
+ * Resolves one subscription to EVERY resource room it stands for (for example all conversations of a person), with one
+ * query instead of one per room. `null` refuses. The gateway asks again periodically and leaves rooms that are gone.
+ */
+export type GroupAuthorizer = (
+  ctx: ResourceSubscriptionContext,
+) => Promise<readonly { type: string; id: string }[] | null>;
+
+/**
  * Registry of resource types a client can subscribe to. Deny by default: an unregistered type is refused.
  * Feature tasks register their type once at module init:
  *
@@ -31,13 +39,26 @@ export type ResourceAuthorizer = (ctx: ResourceSubscriptionContext) => Promise<b
 @Injectable()
 export class ResourceAuthorizers {
   private readonly byType = new Map<string, ResourceAuthorizer>();
+  private readonly groups = new Map<string, GroupAuthorizer>();
 
   register(type: string, authorizer: ResourceAuthorizer): void {
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(type))
       throw new Error('resource type must be lower_snake_case');
-    if (this.byType.has(type))
+    if (this.byType.has(type) || this.groups.has(type))
       throw new Error(`A realtime authorizer for "${type}" is already registered`);
     this.byType.set(type, authorizer);
+  }
+
+  registerGroup(type: string, authorizer: GroupAuthorizer): void {
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(type))
+      throw new Error('resource type must be lower_snake_case');
+    if (this.byType.has(type) || this.groups.has(type))
+      throw new Error(`A realtime authorizer for "${type}" is already registered`);
+    this.groups.set(type, authorizer);
+  }
+
+  getGroup(type: string): GroupAuthorizer | undefined {
+    return this.groups.get(type);
   }
 
   get(type: string): ResourceAuthorizer | undefined {
@@ -45,7 +66,7 @@ export class ResourceAuthorizers {
   }
 
   types(): string[] {
-    return [...this.byType.keys()].sort();
+    return [...this.byType.keys(), ...this.groups.keys()].sort();
   }
 }
 

@@ -27,6 +27,13 @@ interface SocketIdentity {
   principal: ActiveOrganization['principal'];
 }
 
+/** One subscription of a socket; `rooms` lists what a group subscription joined. */
+interface Subscription {
+  type: string;
+  id: string;
+  rooms?: string[];
+}
+
 export type SubscribeAck =
   | { ok: true }
   | {
@@ -155,7 +162,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
             realtimeRooms.user(who.organizationId, who.userId),
           ],
     );
-    socket.data.subscriptions = new Map<string, { type: string; id: string }>();
+    socket.data.subscriptions = new Map<string, Subscription>();
     await this.enforceSocketLimit(who, socket);
 
     // End the socket when its token expires; the client reconnects with a fresh token.
@@ -169,7 +176,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       setInterval(() => {
         this.memberships
           .loadActiveOrganization(who.userId, who.organizationId)
-          .then((org) => (client ? this.revalidateSubscriptions(socket, who, org) : undefined))
+          .then((org) => this.revalidateSubscriptions(socket, who, org))
           .catch((error: unknown) => {
             if (error instanceof HttpException && error.getStatus() === 403)
               socket.disconnect(true);
@@ -224,14 +231,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     }
     // ALWAYS the socket's own organization: there is no way to ask for another one.
     const room = realtimeRooms.resource(who.organizationId, r.type, r.id);
-    const subscriptions = socket.data.subscriptions as Map<string, { type: string; id: string }>;
+    const subscriptions = socket.data.subscriptions as Map<string, Subscription>;
+    const group = this.authorizers.getGroup(r.type);
     if (!join) {
+      for (const member of subscriptions.get(room)?.rooms ?? []) await socket.leave(member);
       await socket.leave(room);
       subscriptions.delete(room);
       return { ok: true };
     }
     const authorizer = this.authorizers.get(r.type);
-    if (!authorizer) return { ok: false, code: 'UNKNOWN_RESOURCE_TYPE' };
+    if (!authorizer && !group) return { ok: false, code: 'UNKNOWN_RESOURCE_TYPE' };
     let org: ActiveOrganization;
     try {
       org = await this.memberships.loadActiveOrganization(who.userId, who.organizationId);
@@ -240,15 +249,22 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       return { ok: false, code: 'UNAUTHENTICATED' };
     }
     let allowed = false;
+    const ctx = {
+      userId: who.userId,
+      organizationId: who.organizationId,
+      membershipId: org.membershipId,
+      principal: org.principal,
+      type: r.type,
+      resourceId: r.id.toLowerCase(),
+    };
     try {
-      allowed = await authorizer({
-        userId: who.userId,
-        organizationId: who.organizationId,
-        membershipId: org.membershipId,
-        principal: org.principal,
-        type: r.type,
-        resourceId: r.id.toLowerCase(),
-      });
+      if (group) {
+        const members = await group(ctx);
+        if (!members) return { ok: false, code: 'FORBIDDEN' };
+        await this.applyGroup(socket, who, room, { type: r.type, id: ctx.resourceId }, members);
+        return { ok: true };
+      }
+      allowed = await authorizer!(ctx);
     } catch (error) {
       this.logger.warn(`authorizer for ${r.type} failed: ${(error as Error).message}`);
     }
@@ -258,17 +274,47 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     return { ok: true };
   }
 
+  /** Joins the rooms a group subscription stands for now and leaves those it no longer does. */
+  private async applyGroup(
+    socket: Socket,
+    who: SocketIdentity,
+    key: string,
+    sub: { type: string; id: string },
+    members: readonly { type: string; id: string }[],
+  ): Promise<void> {
+    const subscriptions = socket.data.subscriptions as Map<string, Subscription>;
+    const rooms = members.map((m) => realtimeRooms.resource(who.organizationId, m.type, m.id));
+    const keep = new Set(rooms);
+    for (const old of subscriptions.get(key)?.rooms ?? [])
+      if (!keep.has(old) && !subscriptions.has(old)) await socket.leave(old);
+    if (rooms.length) await socket.join(rooms);
+    subscriptions.set(key, { ...sub, rooms });
+  }
+
   /**
-   * A client's subscriptions are re-authorized on every membership check: revoking a portal access (done on
-   * another API instance, or by an administrator editing grants directly) ends the live feed within one interval.
+   * Subscriptions are re-authorized on every membership check: a revoked portal access, a removed project member or a
+   * changed role (done on another API instance, or directly on the grants) ends the live feed within one interval.
    */
   private async revalidateSubscriptions(
     socket: Socket,
     who: SocketIdentity,
     org: ActiveOrganization,
   ): Promise<void> {
-    const subscriptions = socket.data.subscriptions as Map<string, { type: string; id: string }>;
+    const subscriptions = socket.data.subscriptions as Map<string, Subscription>;
     for (const [room, sub] of [...subscriptions]) {
+      const group = this.authorizers.getGroup(sub.type);
+      if (group) {
+        const members = await group({
+          userId: who.userId,
+          organizationId: who.organizationId,
+          membershipId: org.membershipId,
+          principal: org.principal,
+          type: sub.type,
+          resourceId: sub.id,
+        }).catch(() => null);
+        await this.applyGroup(socket, who, room, sub, members ?? []);
+        continue;
+      }
       const authorizer = this.authorizers.get(sub.type);
       let allowed: boolean;
       try {

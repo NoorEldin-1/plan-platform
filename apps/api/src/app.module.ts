@@ -51,6 +51,7 @@ import { AgentToolsModule } from './modules/agent-tools/index.js';
 import { McpServerModule } from './modules/mcp-server/index.js';
 import { AutomationModule } from './modules/automation/index.js';
 import { WebhooksModule } from './modules/webhooks/index.js';
+import { ChatModule } from './modules/chat/index.js';
 import { LegalHoldsModule } from './modules/legal-holds/index.js';
 import { ProceduresModule } from './modules/procedures/index.js';
 import { SupportAccessModule } from './modules/support-access/index.js';
@@ -80,6 +81,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     TaskTransitionsModule,
     DependenciesModule,
     CommentsModule,
+    ChatModule,
     ActivityModule,
     SprintsModule,
     RisksModule,

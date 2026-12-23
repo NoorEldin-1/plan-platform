@@ -17,6 +17,7 @@ export const NOTIFICATION_CATEGORIES = {
   approval: { defaults: { in_app: true, email: true }, required: false },
   mention: { defaults: { in_app: true, email: true }, required: false },
   task: { defaults: { in_app: true, email: false }, required: false },
+  chat: { defaults: { in_app: true, email: false }, required: false },
   deadline: { defaults: { in_app: true, email: true }, required: false },
   publish: { defaults: { in_app: true, email: true }, required: false },
   critical: { defaults: { in_app: true, email: true }, required: true },

@@ -3311,3 +3311,105 @@ model McpToken {
   @@index([organizationId, userId])
   @@map("mcp_tokens")
 }
+
+/// Built-in chat. A channel is the organization's general one, a project's, a named one, a direct message or a group.
+/// Private kinds are readable by their members only (RLS on organization AND user).
+model ChatChannel {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  /// org | project | channel | dm | group
+  kind            String
+  /// public | private
+  visibility      String
+  name            String?
+  topic           String?
+  projectId       String?   @map("project_id") @db.Uuid
+  dmKey           String?   @map("dm_key")
+  lastSeq         Int       @default(0) @map("last_seq")
+  rootCount       Int       @default(0) @map("root_count")
+  lastChange      Int       @default(0) @map("last_change")
+  lastMessageAt   DateTime? @map("last_message_at") @db.Timestamptz(3)
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId], map: "chat_channels_project_key")
+  @@unique([organizationId, dmKey], map: "chat_channels_dm_key")
+  @@map("chat_channels")
+}
+
+/// Who is in a channel and how far they have read (`joined` false: only the reading position is kept).
+model ChatChannelMember {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  channelId      String   @map("channel_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  /// admin | member
+  role           String   @default("member")
+  joined         Boolean  @default(true)
+  lastReadSeq    Int      @default(0) @map("last_read_seq")
+  readRootNo     Int      @default(0) @map("read_root_no")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, channelId, userId], map: "chat_channel_members_unique")
+  @@index([organizationId, userId, channelId], map: "chat_channel_members_user_idx")
+  @@map("chat_channel_members")
+}
+
+/// `seq` orders a channel; `rootNo` counts its top-level messages up to this one (unread without counting rows).
+model ChatMessage {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  channelId       String    @map("channel_id") @db.Uuid
+  seq             Int
+  rootNo          Int       @map("root_no")
+  parentId        String?   @map("parent_id") @db.Uuid
+  authorUserId    String    @map("author_user_id") @db.Uuid
+  clientId        String    @map("client_id") @db.Uuid
+  body            Json      @db.JsonB
+  bodyText        String    @map("body_text")
+  version         Int       @default(1)
+  changeNo        Int       @map("change_no")
+  editedAt        DateTime? @map("edited_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedByUserId String?   @map("deleted_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, channelId, seq], map: "chat_messages_seq_key")
+  @@unique([organizationId, channelId, authorUserId, clientId], map: "chat_messages_client_key")
+  @@index([organizationId, channelId, changeNo], map: "chat_messages_changed_idx")
+  @@map("chat_messages")
+}
+
+model ChatMessageRevision {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  messageId      String   @map("message_id") @db.Uuid
+  revision       Int
+  body           Json     @db.JsonB
+  editedByUserId String   @map("edited_by_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, messageId, revision], map: "chat_message_revisions_unique")
+  @@map("chat_message_revisions")
+}
+
+model ChatMention {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  channelId       String   @map("channel_id") @db.Uuid
+  messageId       String   @map("message_id") @db.Uuid
+  mentionedUserId String   @map("mentioned_user_id") @db.Uuid
+  seq             Int
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, messageId, mentionedUserId], map: "chat_mentions_unique")
+  @@index([organizationId, mentionedUserId, channelId, seq], map: "chat_mentions_unread_idx")
+  @@map("chat_mentions")
+}

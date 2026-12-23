@@ -199,6 +199,7 @@ describe('feature flags', () => {
       { key: 'procedures', enabled: true, defaultEnabled: true, overridden: false },
       { key: 'mcp.server', enabled: false, defaultEnabled: false, overridden: false },
       { key: 'ai.agent', enabled: false, defaultEnabled: false, overridden: false },
+      { key: 'chat', enabled: false, defaultEnabled: false, overridden: false },
     ]);
   });
 
