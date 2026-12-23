@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { setTenantContext, withSystem } from '@plan/database';
 import { createInMemoryLedger, sendInvitationEmail } from '@plan/notifications';
 import { createMemoryTransport } from '@plan/notifications/testing';
