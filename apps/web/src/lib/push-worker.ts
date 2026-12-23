@@ -26,7 +26,7 @@ self.addEventListener('push', (event) => {
         renotify: true,
         lang: data.lang,
         dir: data.lang === 'ar' ? 'rtl' : 'ltr',
-        icon: '/icon.svg',
+        icon: '/apple-icon.png',
         data: { url: String(data.url) },
       });
     })(),
