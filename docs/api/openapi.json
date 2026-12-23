@@ -8085,6 +8085,77 @@
         }
       }
     },
+    "/chat/channels/{id}/summary": {
+      "post": {
+        "operationId": "post_chat_channels_id_summary",
+        "summary": "summary",
+        "tags": [
+          "chat"
+        ],
+        "x-source": "apps/api/src/modules/chat/chat.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "locale": {
+                    "default": "en",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                }
+              },
+              "x-zod-schema": "summarizeChat"
+            }
+          }
+        }
+      }
+    },
     "/chat/channels/{id}": {
       "get": {
         "operationId": "get_chat_channels_id",
@@ -16257,6 +16328,161 @@
               },
               "x-zod-schema": "setPreferenceBody"
             }
+          }
+        }
+      }
+    },
+    "/notifications/push/subscriptions/remove": {
+      "post": {
+        "operationId": "post_notifications_push_subscriptions_remove",
+        "summary": "removePush",
+        "tags": [
+          "notifications"
+        ],
+        "x-source": "apps/api/src/modules/notifications/notifications.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "x-zod-schema": "removePushSubscriptionBody"
+            }
+          }
+        }
+      }
+    },
+    "/notifications/push/subscriptions": {
+      "post": {
+        "operationId": "post_notifications_push_subscriptions",
+        "summary": "savePush",
+        "tags": [
+          "notifications"
+        ],
+        "x-source": "apps/api/src/modules/notifications/notifications.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "p256dh": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "auth": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "p256dh",
+                  "auth"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "savePushSubscriptionBody"
+            }
+          }
+        }
+      }
+    },
+    "/notifications/push": {
+      "get": {
+        "operationId": "get_notifications_push",
+        "summary": "pushSetup",
+        "tags": [
+          "notifications"
+        ],
+        "x-source": "apps/api/src/modules/notifications/notifications.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -27361,6 +27587,18 @@
                   },
                   "allowGuestInvites": {
                     "type": "boolean"
+                  },
+                  "chatRetentionDays": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 3650
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
