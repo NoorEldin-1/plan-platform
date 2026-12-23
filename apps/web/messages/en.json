@@ -6752,6 +6752,9 @@
       "next": "Next picture",
       "position": "{at, number} of {count, number}",
       "remove": "Remove {name}",
+      "again": "Upload {name} again",
+      "waiting": "Sends when the files are uploaded",
+      "failedFirst": "A file was not uploaded. Try it again or remove it, then send.",
       "tooMany": "{count, plural, one {A message carries up to # file.} other {A message carries up to # files.}}"
     },
     "pins": {
@@ -6822,6 +6825,7 @@
       "STALE_VERSION": "Somebody changed it a moment ago. Look at the new version and try again.",
       "FORBIDDEN": "You are not allowed to do that.",
       "NOT_FOUND": "This is no longer available.",
+      "UNAUTHENTICATED": "You are signed out. Sign in in another tab, then try again here.",
       "CHAT_INVALID_FILES": "These files can't be sent any more. Attach them again.",
       "CHAT_TOO_MANY_REACTIONS": "This message has as many different reactions as it can hold.",
       "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first.",

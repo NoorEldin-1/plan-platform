@@ -23,6 +23,8 @@ export interface PendingMessage {
   files: readonly ChatAttachmentDto[];
   createdAt: string;
   failed: boolean;
+  /** Why the server refused it; null when it only did not arrive. */
+  refusal: ChatError | null;
 }
 
 /** The answers to one message, oldest first and complete. */
@@ -147,6 +149,10 @@ export class ChatStore {
   private readonly order: string[] = [];
   private readonly drafts = new Map<string, RichDoc>();
   private readonly draftFiles = new Map<string, readonly DraftFile[]>();
+  /** What to upload again when the connection was lost, by the key of the draft file. */
+  private readonly uploads = new Map<string, { file: File; upload: Uploader }>();
+  /** Files the malware scan stopped; the word can come before the upload has answered. */
+  private readonly stopped = new Set<string>();
   private readonly threads = new Map<string, Thread>();
   /** Newest message that was not put into a conversation because an older part of it is loaded. */
   private readonly skipped = new Map<string, number>();
@@ -772,6 +778,12 @@ export class ChatStore {
       ...m,
       attachments: m.attachments.map((a) => (a.id === d.fileId ? { ...a, status: d.status } : a)),
     });
+    if (d.status === 'blocked') {
+      this.stopped.add(d.fileId);
+      for (const [draft, files] of this.draftFiles)
+        for (const f of files)
+          if (f.id === d.fileId) this.patchFile(draft, f.key, { id: null, error: 'quarantined' });
+    }
     this.conversations
       .get(d.channelId)
       ?.items.filter(has)
@@ -886,6 +898,7 @@ export class ChatStore {
       files: extra.files ?? [],
       createdAt: new Date().toISOString(),
       failed: false,
+      refusal: null,
     };
     // The next message says "is writing" at once again.
     this.toldTyping.delete(draftKey(id, p.parentId));
@@ -908,10 +921,11 @@ export class ChatStore {
     this.set(id, { pending: this.conversation(id).pending.filter((p) => p.clientId !== clientId) });
   }
 
-  private mark(id: string, clientId: string, failed: boolean): void {
+  private mark(id: string, clientId: string, failed: boolean, e?: unknown): void {
+    const refusal = e instanceof ChatError && e.status >= 400 && e.status < 500 ? e : null;
     this.set(id, {
       pending: this.conversation(id).pending.map((p) =>
-        p.clientId === clientId ? { ...p, failed } : p,
+        p.clientId === clientId ? { ...p, failed, refusal } : p,
       ),
     });
   }
@@ -929,8 +943,8 @@ export class ChatStore {
         this.onMessage(m, true);
         if (this.conversation(id).pending.some((x) => x.clientId === p.clientId))
           this.discard(id, p.clientId);
-      } catch {
-        this.mark(id, p.clientId, true);
+      } catch (e) {
+        this.mark(id, p.clientId, true, e);
       }
     });
     this.queues.set(id, next);
@@ -1018,7 +1032,10 @@ export class ChatStore {
 
   private setFiles(draft: string, files: readonly DraftFile[]): void {
     for (const old of this.files(draft))
-      if (old.preview && !files.some((f) => f.key === old.key)) URL.revokeObjectURL(old.preview);
+      if (!files.some((f) => f.key === old.key)) {
+        this.uploads.delete(old.key);
+        if (old.preview) URL.revokeObjectURL(old.preview);
+      }
     if (files.length) this.draftFiles.set(draft, files);
     else this.draftFiles.delete(draft);
     this.emit(`files:${draft}`);
@@ -1043,18 +1060,44 @@ export class ChatStore {
       } satisfies DraftFile,
     }));
     this.setFiles(draft, [...this.files(draft), ...added.map((a) => a.draft)]);
-    const patch = (key: string, p: Partial<DraftFile>) => {
-      // Removed meanwhile: nothing to show.
-      if (this.files(draft).some((f) => f.key === key))
-        this.setFiles(
-          draft,
-          this.files(draft).map((f) => (f.key === key ? { ...f, ...p } : f)),
-        );
-    };
-    for (const a of added)
-      void upload(a.file, (pct) => patch(a.draft.key, { pct })).then(
-        (r) => patch(a.draft.key, r.ok ? { id: r.file.id, pct: 100 } : { error: r.error }),
-        () => patch(a.draft.key, { error: 'network' }),
+    for (const a of added) {
+      this.uploads.set(a.draft.key, { file: a.file, upload });
+      this.upload(draft, a.draft.key);
+    }
+  }
+
+  /** A file whose upload was cut off goes again from this device; nobody has to choose it a second time. */
+  attachAgain(draft: string, key: string): void {
+    if (!this.files(draft).some((f) => f.key === key && f.error === 'network')) return;
+    this.patchFile(draft, key, { error: null, pct: 0 });
+    this.upload(draft, key);
+  }
+
+  private upload(draft: string, key: string): void {
+    const u = this.uploads.get(key);
+    if (!u) return;
+    const patch = (p: Partial<DraftFile>) => this.patchFile(draft, key, p);
+    void u
+      .upload(u.file, (pct) => patch({ pct }))
+      .then(
+        (r) =>
+          patch(
+            !r.ok
+              ? { error: r.error }
+              : this.stopped.has(r.file.id)
+                ? { error: 'quarantined' }
+                : { id: r.file.id, pct: 100 },
+          ),
+        () => patch({ error: 'network' }),
+      );
+  }
+
+  private patchFile(draft: string, key: string, p: Partial<DraftFile>): void {
+    // Removed meanwhile: nothing to show.
+    if (this.files(draft).some((f) => f.key === key))
+      this.setFiles(
+        draft,
+        this.files(draft).map((f) => (f.key === key ? { ...f, ...p } : f)),
       );
   }
 

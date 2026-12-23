@@ -1279,6 +1279,11 @@
   }
   .ch-tools-gap {
     flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: end;
   }
   .ch-send {
     width: 36px;

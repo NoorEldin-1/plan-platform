@@ -423,6 +423,7 @@ export const PendingRow = memo(function PendingRow({
   onDiscard(clientId: string): void;
 }) {
   const t = useTranslations('chat');
+  const errors = useChatError();
   return (
     <div
       role="article"
@@ -442,7 +443,10 @@ export const PendingRow = memo(function PendingRow({
         <Attachments files={p.files} />
         {p.failed ? (
           <div className="ch-fail" role="alert">
-            <span>{t('notSent')}</span>
+            <span>
+              {t('notSent')}
+              {p.refusal ? ` ${errors.text(p.refusal)}` : null}
+            </span>
             <button type="button" onClick={() => onRetry(p.clientId)}>
               {t('sendAgain')}
             </button>

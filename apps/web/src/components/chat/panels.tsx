@@ -322,9 +322,9 @@ function Search({ channelId, go, onClose }: PanelProps) {
         ...(scope ? { channelId: scope } : {}),
         before: state.items.at(-1)!.createdAt,
       });
-      // Typed on meanwhile: these belong to the old words.
+      // Other words or another place meanwhile: these belong to the old list.
       setState((s) =>
-        s?.q === state.q ? { ...s, items: [...s.items, ...r.items], hasMore: r.hasMore } : s,
+        s === state ? { ...s, items: [...s.items, ...r.items], hasMore: r.hasMore } : s,
       );
     } catch {
       // The button stays.

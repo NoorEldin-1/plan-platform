@@ -430,6 +430,43 @@ describe('reactions, files and mute', () => {
     expect(store.files(key)).toHaveLength(0);
   });
 
+  it('an upload that was cut off goes again, and a file the scan stops never leaves', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('cut'))
+      .mockResolvedValue({ ok: true, file: { id: 'f1' } });
+    const key = draftKey(C, null);
+    const file = new File(['a'], 'a.txt');
+    store.attach(key, [file], upload);
+    await flush();
+    const draft = store.files(key)[0]!;
+    expect(draft.error).toBe('network');
+    store.attachAgain(key, draft.key);
+    await flush();
+    expect(upload.mock.calls[1]![0]).toBe(file);
+    expect(store.files(key)[0]).toMatchObject({ id: 'f1', error: null });
+    store.onFile({ channelId: C, fileId: 'f1', status: 'blocked' });
+    expect(store.files(key)[0]).toMatchObject({ id: null, error: 'quarantined' });
+    // the verdict can be faster than the answer to the upload
+    store.attach(key, [file], upload);
+    await flush();
+    expect(store.files(key)[1]).toMatchObject({ id: null, error: 'quarantined' });
+    expect(store.takeFiles(key)).toEqual([]);
+  });
+
+  it('a refused message says why, one that did not arrive has no reason', async () => {
+    api.send.mockRejectedValueOnce(new ChatError(422, 'CHAT_INVALID_FILES'));
+    api.send.mockRejectedValueOnce(new ChatError(0, 'OFFLINE'));
+    store.send(C, doc('a'));
+    store.send(C, doc('b'));
+    await flush();
+    await flush();
+    expect(store.conversation(C).pending.map((p) => p.refusal?.code)).toEqual([
+      'CHAT_INVALID_FILES',
+      undefined,
+    ]);
+  });
+
   it('a muted conversation is not in the badge, a mention in it is', async () => {
     api.channels.mockResolvedValue([channel({ kind: 'dm', muted: true, unread: 3, mentions: 1 })]);
     await store.loadChannels();

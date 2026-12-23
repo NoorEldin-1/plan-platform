@@ -231,9 +231,11 @@ function FileBadge({
 export function DraftFiles({
   files,
   onRemove,
+  onAgain,
 }: {
   files: readonly DraftFile[];
   onRemove(key: string): void;
+  onAgain(key: string): void;
 }) {
   const t = useTranslations('chat.file');
   const te = useTranslations('files.errors');
@@ -258,6 +260,16 @@ export function DraftFiles({
                   : t('uploading', { percent: f.pct / 100 })}
             </small>
           </span>
+          {f.error === 'network' ? (
+            <button
+              type="button"
+              aria-label={t('again', { name: f.name })}
+              title={t('again', { name: f.name })}
+              onClick={() => onAgain(f.key)}
+            >
+              <Icon name="refresh" size={15} />
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label={t('remove', { name: f.name })}
