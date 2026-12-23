@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState, useToast } from '@plan/ui';
 import type { ChatChannelDto, ChatMessagePageDto, ChatPersonDto } from '@plan/validation';
@@ -14,6 +13,7 @@ import type { DialogName } from './dialogs';
 import type { Target } from './message-list';
 import type { PanelKind } from './panels';
 import { ThreadPanel } from './thread-panel';
+import { useAddress } from './use-address';
 import { ChatStoreProvider, useChannels } from './use-chat';
 import './chat.css';
 
@@ -48,8 +48,8 @@ export function ChatScreen({
   // The last conversation of this tab; only known after a visit, so the first paint equals the server's.
   const [remembered] = useState(() => store.active);
   const channels = useChannels(store);
-  const asked = usePathname().split('/')[2] ?? null;
-  const params = useSearchParams();
+  const { path, params } = useAddress();
+  const asked = path.split('/')[2] ?? null;
   const side = asked ? readSide(params.get('side')) : null;
   const seq = asked ? readSeq(params.get('m')) : null;
   const thread = threadOf(side);

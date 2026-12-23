@@ -190,7 +190,10 @@ export async function visit(page: Page, url: string, locale: Locale = 'en'): Pro
   const res = await page.goto(url);
   await page.waitForLoadState('domcontentloaded');
   // Loaded once the main heading or a full-page state heading (not found / no access use h3) is in the page.
-  await expect(page.locator('main h1, main h2, main h3, h1').first()).toBeAttached();
+  // A visible one: streamed content waits in a hidden element, and its words are not read below.
+  await expect(
+    page.locator('main h1, main h2, main h3, h1').filter({ visible: true }).first(),
+  ).toBeAttached();
   const status = res?.status() ?? 0;
   const at = new URL(page.url()).pathname;
   const text = await page.locator('body').innerText();
