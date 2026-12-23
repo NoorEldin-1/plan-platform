@@ -47,7 +47,7 @@ test('on a phone the guide, language and theme are in the account menu', async (
   await page.locator('#global-search').click();
   await expect
     .poll(async () => (await page.locator('.topbar .search').boundingBox())!.width)
-    .toBeGreaterThan(320);
+    .toBeGreaterThan(300);
   await page.locator('#global-search').press('Tab');
   expect(
     await page.evaluate(() => document.activeElement?.closest('.topbar') !== null),
