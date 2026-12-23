@@ -46,6 +46,25 @@ OpenLiteSpeed setup (done by the operator; nothing here touches a server):
 
 CI proves edge mode on every change: the prod-like drill puts a throw-away TLS edge in front of the loopback port. It checks HSTS once, OIDC discovery, admin 404, per-visitor sign-in limits (visitor A limited, visitor B not, visitor C claiming to be A in its own `X-Forwarded-For` not), and that nginx logs the visitor addresses.
 
+## Separate services on Dokploy
+Every part runs as its own Dokploy service, built from the `main` branch of the GitLab copy of this repository. Work and tests happen on GitHub; pushing a tested commit to GitLab `main` is the deploy.
+
+| Service | Source | Notes |
+|---|---|---|
+| `edge` | `infrastructure/nginx/Dockerfile` | the only service with domains and on the shared proxy network; Traefik terminates TLS |
+| `web`, `api`, `worker` | `infrastructure/prod/Dockerfile`, stages of the same name | `SCHEMA_WAIT=true` on api and worker |
+| `release` | same Dockerfile, stage `migrate`, command `node release.mjs` | backup, migrations, permission sync |
+| `backup` | `infrastructure/backup/Dockerfile`, command `serve.sh` | daily, and on request of `release` |
+| `keycloak` | `infrastructure/keycloak/Dockerfile` | realm and theme inside |
+| `postgres`, `valkey`, `seaweedfs`, `clamav` | pinned images of `docker-compose.prod.yml` | updates stop the old one first |
+
+- **Network:** the services share a private overlay network, under the names the compose file uses. Only `edge` also joins the proxy's network, so other projects on the host cannot reach the databases or the object store.
+- **Order:** nothing orders the builds. `release` asks `backup` for a backup when migrations are pending (shared folder `BACKUP_REQUEST_DIR`), then migrates. A new api or worker starts only once the newest migration of its own build is applied; until then it is not healthy and the previous one serves. When a migration fails or the backup does not succeed, the previous release simply keeps running.
+- **Rollback:** a service that never becomes healthy is rolled back by the platform. To go back by hand, push the previous commit to GitLab `main` as a revert.
+- **Contract migrations:** set `PLAN_ALLOW_CONTRACT_MIGRATION=true` on `release` for that one deploy.
+- **Database roles:** `infrastructure/prod/postgres/bootstrap.sql` runs once by hand, on a new installation or to rotate a password.
+- **Identity administration:** nginx's listener 8081 is not published. Tunnel to the edge container's address on the host.
+
 ## Database migration step
 Every deploy runs the `migrate` image as `plan_migrator`, before the new API and worker start: `check-migrations.mjs` (refuses a database that has migrations the image does not ship, a failed migration, or a pending contract migration without opt-in), `prisma migrate deploy`, then the permission catalog sync (insert-only, idempotent).
 

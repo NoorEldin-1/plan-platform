@@ -836,7 +836,7 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   // RFC 9728 path-suffixed MCP metadata discovery goes to the API's metadata route, not to the web app.
   assert.ok(
     web.includes(
-      'set $up_api http://api:4000;\n    rewrite "^/\\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;',
+      'set $up_api http://${API_HOST}:4000;\n    rewrite "^/\\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;',
     ),
     'MCP metadata rewrite proxies to the API',
   );
@@ -853,7 +853,7 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   assert.match(conf, /real_ip_recursive off;/);
   assert.match(
     conf,
-    /map \$server_port \$plan_hsts \{\n\s+443 "max-age=31536000; includeSubDomains";\n\s+default "";/,
+    /map \$server_port \$plan_hsts \{\n\s+443 "max-age=31536000; includeSubDomains";\n\s+8080 "\$\{EDGE_HSTS\}";\n\s+default "";/,
   );
   assert.match(headers, /add_header Strict-Transport-Security \$plan_hsts always;/);
   for (const s of named) assert.match(s, /listen 8080;/, 'edge listener');
@@ -877,12 +877,78 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   );
   const compose = read('infrastructure/docker-compose.prod.yml');
   const filter = /NGINX_ENVSUBST_FILTER: \^\(([^)]+)\)/.exec(compose)[1].split('|');
-  const templated = new Set([...conf.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1]));
+  const templated = new Set([...conf.matchAll(/\$\{([A-Z0-9_]+)\}/g)].map((m) => m[1]));
   assert.deepEqual(
     [...templated].sort(),
     [...filter].sort(),
     'every template variable is substituted',
   );
+  assert.match(compose, /EDGE_HSTS: ''/, 'compose: the edge proxy sends HSTS');
+  const image = read('infrastructure/nginx/Dockerfile');
+  assert.deepEqual(
+    /NGINX_ENVSUBST_FILTER="\^\(([^)]+)\)/.exec(image)[1].split('|').sort(),
+    [...templated].sort(),
+    'the nginx image substitutes the same variables',
+  );
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Separate services (docs/deployment.md "Separate services on Dokploy").
+
+test('separate services: the proxy and identity images use the digests of the compose file', () => {
+  const svc = services();
+  for (const name of ['nginx', 'keycloak']) {
+    const from = /^FROM (\S+)/m.exec(read(`infrastructure/${name}/Dockerfile`))[1];
+    assert.ok(svc.get(name).includes(`image: ${from}\n`), `${name}: ${from}`);
+  }
+});
+
+test('start.mjs: waits until the migration is applied, through errors, and logs each state once', async () => {
+  const { waitForSchema } = await import('../start/start.mjs');
+  const answers = [new Error('ECONNREFUSED'), new Error('ECONNREFUSED'), false, false, true];
+  const logs = [];
+  let calls = 0;
+  await waitForSchema({
+    head: '20260101_a',
+    isApplied: async () => {
+      const a = answers[calls++];
+      if (a instanceof Error) throw a;
+      return a;
+    },
+    log: (m) => logs.push(m),
+    sleep: async () => {},
+  });
+  assert.equal(calls, 5);
+  assert.equal(logs.length, 2);
+  assert.match(logs[1], /waiting for migration 20260101_a/);
+});
+
+test('release.mjs: a backup must answer ok; failed and silent ones stop the release', async () => {
+  const { requestBackup } = await import('../migrate/release.mjs');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const ask = async (answer) => {
+    const dir = mkdtempSync(join(tmpdir(), 'plan-release-'));
+    let t = 0;
+    try {
+      await requestBackup(dir, {
+        timeoutMs: 10,
+        now: () => t++,
+        sleep: async () => {
+          const id = readdirSync(dir)
+            .find((f) => f.startsWith('request-'))
+            ?.slice(8);
+          if (id && answer) writeFileSync(join(dir, `result-${id}`), `${answer}\n`);
+        },
+      });
+      return readdirSync(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  await ask('ok');
+  await assert.rejects(ask('failed'), /backup failed; nothing was changed/);
+  await assert.rejects(ask(null), /no answer from the backup service/);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

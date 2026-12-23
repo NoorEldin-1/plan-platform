@@ -14,6 +14,8 @@
 #      verified by image labels; a release whose health wait fails is rolled back automatically, tags untouched
 #   9. edge mode: nginx on a loopback port behind a dummy edge proxy (TLS + X-Forwarded-For, like OpenLiteSpeed):
 #      smoke over the loopback port, HSTS once, per-visitor sign-in rate limits, spoofed X-Forwarded-For ignored
+#  10. separate services (Dokploy): a new API waits for its migration; the release service asks the backup service for
+#      a backup, migrates, and only then does the API serve; the nginx and Keycloak images carry their configuration
 #
 # Usage: infrastructure/prod/ci/prod-like.sh [--keep]
 set -euo pipefail
@@ -40,6 +42,9 @@ teardown() {
   local code=$?
   if [ "$code" != 0 ]; then
     log "collecting logs"
+    for c in split-api split-release split-backup split-nginx; do
+      if docker inspect "$c" >/dev/null 2>&1; then docker logs "$c" >"$OUT/$c.txt" 2>&1 && tail -n 30 "$OUT/$c.txt"; fi
+    done
     compose ps -a >"$OUT/compose-ps.txt" 2>&1 || true
     compose logs --no-color --timestamps >"$OUT/compose-logs.txt" 2>&1 || true
     if docker inspect plan-ci-edge >/dev/null 2>&1; then
@@ -48,7 +53,7 @@ teardown() {
       sudo ss -ltnp 'sport = :443' || true
     fi
   fi
-  docker rm -f plan-ci-edge >/dev/null 2>&1 || true
+  docker rm -f plan-ci-edge split-api split-release split-backup split-nginx >/dev/null 2>&1 || true
   if [ "$KEEP" != --keep ]; then compose --profile monitoring down -v --remove-orphans >/dev/null 2>&1 || true; fi
   exit "$code"
 }
@@ -368,8 +373,58 @@ done
   die "edge: a visitor-supplied X-Forwarded-For was trusted"
 logs=$(compose logs --no-color nginx)
 for ip in 198.51.100.10 198.51.100.20 198.51.100.30; do
-  printf '%s' "$logs" | grep -q "$ip - " ||
+  grep -q "$ip - " <<<"$logs" ||
     die "edge: nginx did not see visitor $ip as the client address"
 done
 log "edge mode: TLS + HSTS at the edge only, per-visitor sign-in limits ($limited x 429 for A, none for B/C)"
-log "prod-like drill passed (fresh install, smoke, E2E subset, upgrade + backup, rollback, failed-deploy rollback, edge mode)"
+# --- 10. Separate services --------------------------------------------------------------------------------------------
+log "separate services: rollout order (backup, migration, API)"
+probe=99990101000000_ci_probe
+printf 'FROM %s\nUSER root\nRUN mkdir prisma/migrations/%s && echo "SELECT 1;" >prisma/migrations/%s/migration.sql\nUSER node\n' \
+  "$REG/migrate:ci-a" "$probe" "$probe" | docker build -q -t "$REG/migrate:ci-split" - >/dev/null
+printf 'FROM %s\nUSER root\nRUN echo %s >schema-head\nUSER node\n' "$REG/api:ci-a" "$probe" |
+  docker build -q -t "$REG/api:ci-split" - >/dev/null
+# Reads the whole log: `docker logs | grep -q` stops at the first match and pipefail then reports the closed pipe.
+logged() { docker logs "$1" 2>&1 | grep -E "$2" >/dev/null; }
+health() { docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$1"; }
+PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-api -e SCHEMA_WAIT=true api >/dev/null
+sleep 15
+[ "$(health split-api)" != running/healthy ] || die "the new API served before its migration"
+logged split-api 'waiting for (migration|the database: 42501)' || die "the new API is not waiting for the schema"
+compose --profile backup run -d --no-deps --name split-backup -v plan-ci-requests:/requests \
+  -e BACKUP_REQUEST_DIR=/requests -e BACKUP_DAILY_AT=2359 --entrypoint /opt/plan-backup/serve.sh backup >/dev/null
+PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-release -v plan-ci-requests:/requests \
+  -e BACKUP_REQUEST_DIR=/requests migrate node release.mjs >/dev/null
+for _ in $(seq 1 90); do
+  [ "$(health split-api)" = running/healthy ] && break
+  sleep 2
+done
+[ "$(health split-api)" = running/healthy ] || die "the new API did not start after the migration"
+logged split-release 'backup done' || die "the release did not wait for a backup"
+docker exec split-release node -e "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" ||
+  die "the release service is not healthy"
+[ "$(docker run --rm --entrypoint cat "$REG/api:ci-a" release-version)" = "$(sed -n 's/^## \[\([0-9][^]]*\)\].*/v\1/p' CHANGELOG.md | head -n 1)" ] ||
+  die "wrong release name in the api image"
+
+docker build -q -t "$REG/nginx:ci" infrastructure/nginx >/dev/null
+docker build -q -t "$REG/keycloak:ci" infrastructure/keycloak >/dev/null
+docker run --rm --entrypoint sh "$REG/keycloak:ci" -c \
+  'test -r /opt/keycloak/data/import/realm-prod.json && test -r /opt/keycloak/themes/plan/login/theme.properties' ||
+  die "keycloak image: realm or theme missing"
+docker run -d --name split-nginx --network "${COMPOSE_PROJECT_NAME}_plan" -p 127.0.0.1:8097:8080 \
+  -e PLAN_DOMAIN=$DOMAIN -e AUTH_DOMAIN=$AUTH_DOMAIN -e FILES_DOMAIN=$FILES_DOMAIN \
+  -e INTERNAL_PROXY_SECRET="$(env_get INTERNAL_PROXY_SECRET)" -e EDGE_TRUSTED_PROXY=10.0.1.0/24 "$REG/nginx:ci" >/dev/null
+for _ in $(seq 1 30); do
+  [ "$(health split-nginx)" = running/healthy ] && break
+  sleep 1
+done
+split_status() { curl -sS -o /dev/null -w '%{http_code}' -H "Host: $1" "http://127.0.0.1:8097$2"; }
+[ "$(split_status $DOMAIN /login)" = 200 ] || die "nginx image: /login is not 200"
+[ "$(split_status $AUTH_DOMAIN /admin/)" = 404 ] || die "nginx image: admin is public"
+[ "$(split_status $DOMAIN /metrics)" = 404 ] || die "nginx image: metrics are public"
+curl -sS -D - -o /dev/null -H "Host: $DOMAIN" http://127.0.0.1:8097/login | tr -d '\r' |
+  grep -ci '^strict-transport-security: max-age=31536000' | grep -qx 1 || die "nginx image: HSTS is not sent once"
+docker rm -f split-api split-release split-backup split-nginx >/dev/null
+docker volume rm plan-ci-requests >/dev/null
+log "separate services: ordered rollout, backup before migration, images self-contained"
+log "prod-like drill passed (fresh install, smoke, E2E subset, upgrade + backup, rollback, failed-deploy rollback, edge mode, separate services)"

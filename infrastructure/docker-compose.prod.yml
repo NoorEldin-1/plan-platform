@@ -75,7 +75,13 @@ services:
       UPLOAD_PROXY_MAX_BODY: ${UPLOAD_PROXY_MAX_BODY:-30m}
       # Standalone: trust nothing outside the container. Edge mode (compose.edge.yml): the compose network gateway.
       EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-127.0.0.1}
-      NGINX_ENVSUBST_FILTER: ^(PLAN_DOMAIN|AUTH_DOMAIN|FILES_DOMAIN|INTERNAL_PROXY_SECRET|UPLOAD_PROXY_MAX_BODY|EDGE_TRUSTED_PROXY)$$
+      # Edge mode: the edge sends HSTS itself.
+      EDGE_HSTS: ''
+      WEB_HOST: web
+      API_HOST: api
+      KEYCLOAK_HOST: keycloak
+      S3_HOST: seaweedfs
+      NGINX_ENVSUBST_FILTER: ^(PLAN_DOMAIN|AUTH_DOMAIN|FILES_DOMAIN|INTERNAL_PROXY_SECRET|UPLOAD_PROXY_MAX_BODY|EDGE_TRUSTED_PROXY|EDGE_HSTS|WEB_HOST|API_HOST|KEYCLOAK_HOST|S3_HOST)$$
     # Docker-published ports bypass host firewalls (ufw): bind to a specific address when the host has other tenants.
     ports:
       - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'

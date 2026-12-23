@@ -119,6 +119,17 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.subscriber?.quit(), this.publisher?.quit()]);
+    await Promise.all([this.subscriber, this.publisher].map((client) => client && end(client)));
   }
+}
+
+/** QUIT sends what is still queued, but waits for ever on a connection that is down: the process must exit. */
+export async function end(client: Pick<Redis, 'quit' | 'disconnect'>, ms = 1000): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  await Promise.race([client.quit().catch(() => undefined), late]);
+  clearTimeout(timer);
+  client.disconnect();
 }
