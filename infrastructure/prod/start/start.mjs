@@ -3,6 +3,7 @@
 // stays unhealthy meanwhile, so the previous one keeps serving. The database is asked directly: no other service has
 // to be up for a restart.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -26,8 +27,11 @@ export async function waitForSchema({ head, isApplied, log, sleep }) {
   }
 }
 
+/** The driver belongs to @plan/database, not to the app itself: it is resolved from there. */
+export const loadPg = () => createRequire(import.meta.resolve('@plan/database'))('pg');
+
 async function isAppliedIn(url, head) {
-  const { default: pg } = await import('pg');
+  const pg = loadPg();
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000 });
   client.on('error', () => {});
   try {

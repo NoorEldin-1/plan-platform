@@ -46,7 +46,8 @@ RUN for d in /out/api /out/worker; do \
       cp infrastructure/prod/start/start.mjs "$d/start.mjs" \
       && ls packages/database/prisma/migrations | grep -E '^[0-9]' | sort | tail -n 1 > "$d/schema-head" \
       && sed -n 's/^## \[\([0-9][^]]*\)\].*/v\1/p' CHANGELOG.md | head -n 1 > "$d/release-version" \
-      && test -s "$d/schema-head" && test -s "$d/release-version" || exit 1; \
+      && test -s "$d/schema-head" && test -s "$d/release-version" \
+      && node -e "import('$d/start.mjs').then((m) => m.loadPg().Client)" || exit 1; \
     done
 # Standalone web: server + traced node_modules, plus the static assets Next.js leaves out of the standalone folder.
 RUN mkdir -p /out/web \

@@ -388,7 +388,7 @@ health() { docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Hea
 PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-api -e SCHEMA_WAIT=true api >/dev/null
 sleep 15
 [ "$(health split-api)" != running/healthy ] || die "the new API served before its migration"
-docker logs split-api 2>&1 | grep -q 'waiting for' || die "the new API is not waiting for the schema"
+docker logs split-api 2>&1 | grep -qE 'waiting for (migration|the database: 42501)' || die "the new API is not waiting for the schema"
 compose --profile backup run -d --no-deps --name split-backup -v plan-ci-requests:/requests \
   -e BACKUP_REQUEST_DIR=/requests -e BACKUP_DAILY_AT=2359 --entrypoint /opt/plan-backup/serve.sh backup >/dev/null
 PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-release -v plan-ci-requests:/requests \
