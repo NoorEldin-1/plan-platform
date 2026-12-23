@@ -3483,7 +3483,7 @@ model PushSubscription {
   auth           String
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([organizationId, id], map: "push_subscriptions_org_id_key")
+  @@unique([organizationId, id])
   @@unique([organizationId, endpoint], map: "push_subscriptions_endpoint_key")
   @@index([organizationId, userId], map: "push_subscriptions_user_idx")
   @@map("push_subscriptions")

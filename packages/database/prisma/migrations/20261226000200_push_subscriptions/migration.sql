@@ -11,7 +11,7 @@ CREATE TABLE "push_subscriptions" (
   "auth"            TEXT           NOT NULL,
   "created_at"      TIMESTAMPTZ(3) NOT NULL DEFAULT now(),
   CONSTRAINT "push_subscriptions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "push_subscriptions_org_id_key" UNIQUE ("organization_id", "id"),
+  CONSTRAINT "push_subscriptions_organization_id_id_key" UNIQUE ("organization_id", "id"),
   -- one browser belongs to one person at a time
   CONSTRAINT "push_subscriptions_endpoint_key" UNIQUE ("organization_id", "endpoint"),
   CONSTRAINT "push_subscriptions_user_fkey" FOREIGN KEY ("organization_id", "user_id")
