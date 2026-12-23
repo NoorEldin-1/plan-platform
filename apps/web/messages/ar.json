@@ -6787,7 +6787,7 @@
       "none": "لا يوجد ما يُلخص",
       "noneHint": "لا توجد رسائل هنا بعد.",
       "count": "{count, plural, zero {لا رسائل.} one {رسالة واحدة.} two {رسالتان.} few {# رسائل.} many {# رسالة.} other {# رسالة.}}",
-      "person": "{name} ({count, number})",
+      "person": "{name}: {count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}",
       "more": "كانت هناك رسائل أكثر: هذا الملخص لأحدثها.",
       "points": "أهم النقاط",
       "mentions": "تمت الإشارة إليك",

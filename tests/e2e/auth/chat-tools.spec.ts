@@ -257,7 +257,7 @@ test.describe('Chat tools with real sessions', () => {
       .click();
     const panel = member.page.getByTestId('chat-summary');
     await expect(panel.getByRole('heading', { name: 'What you missed' })).toBeVisible();
-    await expect(panel).toContainText('Owner A (', { timeout: 15_000 });
+    await expect(panel).toContainText('Owner A: ', { timeout: 15_000 });
     await member.page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await owner.context.close();
