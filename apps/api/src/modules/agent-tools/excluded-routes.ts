@@ -132,6 +132,12 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     reason: 'auth/session',
     note: 'OAuth step 2: the browser callback page posts the provider state and code; connect_social_account starts it',
   },
+  // notifications
+  {
+    route: 'POST /notifications/push/subscriptions',
+    reason: 'auth/session',
+    note: 'Registers the browser that calls it, with keys only that browser has; get_push_notifications tells where',
+  },
   // ai-agent: the Plan Assistant's own conversation routes (an assistant/MCP client must not drive another assistant)
   { route: 'GET /ai/agent/conversations', reason: 'ai-self' },
   { route: 'POST /ai/agent/conversations', reason: 'ai-self' },

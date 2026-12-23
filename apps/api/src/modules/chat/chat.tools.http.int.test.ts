@@ -5,6 +5,7 @@ import type {
   ChatFileDto,
   ChatMessageDto,
   ChatMessagePageDto,
+  ChatPushRequest,
   ChatSearchDto,
   ChatSummaryDto,
 } from '@plan/validation';
@@ -303,6 +304,107 @@ it('a thread reply reaches its author and those who answered, except who muted; 
   const at = { type: 'mention', attrs: { id: id('ann'), label: 'x' } };
   await send(cat, ch.id, '', { body: say('hey ', at), parentId: root.id });
   expect(await told(ch.id, 'chat.mention')).toEqual([id('ann')]);
+});
+
+describe('notifications of the browser', () => {
+  const KEYS = {
+    p256dh:
+      'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+    auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+  };
+  const PATH = 'notifications/push/subscriptions';
+  const device = () => `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+  const turnOn = async (as: ActingClient, endpoint = device()) => {
+    const r = await as.post<{ devices: number }>(PATH, { endpoint, ...KEYS });
+    expect(r.status, r.text).toBe(200);
+    return { endpoint, devices: r.body.devices };
+  };
+  const stop = async (as: ActingClient, endpoint?: string) =>
+    (await as.post<{ devices: number }>(`${PATH}/remove`, endpoint ? { endpoint } : {})).body
+      .devices;
+  /** What the worker was asked to send for a conversation, without the ids of the people. */
+  const asked = async (channelId: string) => {
+    const rows = await h.systemDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.org_id', ${org.org.id}, true)`;
+      return tx.outboxEvent.findMany({
+        where: {
+          organizationId: org.org.id,
+          resourceId: channelId,
+          eventType: 'chat.push_requested',
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+    });
+    return rows.map((r) => r.payload as unknown as ChatPushRequest);
+  };
+  afterEach(async () => {
+    for (const who of [ann, bob, cat]) await stop(who);
+  });
+
+  it('a browser is turned on once, moves to whoever turned it on last, and only its owner removes it', async () => {
+    const { endpoint } = await turnOn(ann);
+    expect((await turnOn(ann, endpoint)).devices).toBe(1);
+    expect((await turnOn(ann)).devices).toBe(2);
+    expect(await stop(bob, endpoint)).toBe(0);
+    expect((await ann.get('notifications/push')).body).toMatchObject({ devices: 2 });
+    expect((await turnOn(bob, endpoint)).devices).toBe(1);
+    expect((await ann.get('notifications/push')).body).toMatchObject({ devices: 1 });
+    expect(await stop(ann)).toBe(0);
+  });
+
+  it('takes only addresses of push services, with real keys', async () => {
+    for (const bad of [
+      { endpoint: 'https://169.254.169.254/latest', ...KEYS },
+      { endpoint: 'http://fcm.googleapis.com/x', ...KEYS },
+      { endpoint: device(), ...KEYS, auth: 'short' },
+      { endpoint: device(), ...KEYS, p256dh: KEYS.auth },
+    ])
+      expect((await ann.post(PATH, bad)).status, bad.endpoint).toBe(422);
+  });
+
+  it('asks only for those the message is for, who turned it on, and never with the text', async () => {
+    const ch = await create(ann, [id('bob'), id('cat')]);
+    const at = { type: 'mention', attrs: { id: id('bob'), label: 'x' } };
+    // nobody turned it on
+    await send(ann, ch.id, '', { body: say('secret words ', at) });
+    expect(await asked(ch.id)).toEqual([]);
+
+    for (const who of [ann, bob, cat]) await turnOn(who);
+    // nobody is meant
+    const root = await send(ann, ch.id, 'secret words');
+    expect(await asked(ch.id)).toEqual([]);
+    const m = await send(ann, ch.id, '', { body: say('secret words ', at) });
+    await send(cat, ch.id, 'secret words', { parentId: root.id });
+    const events = await asked(ch.id);
+    expect(events).toEqual([
+      {
+        channelId: ch.id,
+        seq: m.seq,
+        author: 'ann',
+        where: ch.name,
+        recipients: [{ userId: id('bob'), locale: 'en', kind: 'mention' }],
+      },
+      expect.objectContaining({
+        author: 'cat',
+        recipients: [{ userId: id('ann'), locale: 'en', kind: 'thread' }],
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toContain('secret');
+  });
+
+  it('a direct message asks for the other person unless they muted it', async () => {
+    const dm = (await ann.post<ChatChannelDto>('chat/conversations', { userIds: [id('bob')] }))
+      .body;
+    await turnOn(ann);
+    await turnOn(bob);
+    await send(ann, dm.id, 'hi');
+    expect(await asked(dm.id)).toMatchObject([
+      { author: 'ann', where: null, recipients: [{ userId: id('bob'), kind: 'direct' }] },
+    ]);
+    await bob.post(`chat/channels/${dm.id}/mute`, { muted: true });
+    await send(ann, dm.id, 'again');
+    expect(await asked(dm.id)).toHaveLength(1);
+  });
 });
 
 describe('what was missed', () => {

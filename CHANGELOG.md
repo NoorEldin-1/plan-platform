@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Chat: a task from a message, a live card for tasks made or linked there, the way back from the task to the message, and project updates (completed tasks, milestones, status) in the project's channel, which its managers can switch off.
 - Chat: a summary of what you missed in a conversation: who wrote, where you are mentioned and, with AI on, the main points, each leading to its message.
 - Chat: organizations can choose how many days messages are kept (Admin, Settings). Older messages and their files are deleted for good, unless a legal hold covers them. Off by default.
+- Chat: notifications of the browser while Plane is closed, for direct messages, mentions and answers in your threads. Each person turns them on per device; they show who wrote, never the text. Needs `VAPID_*` keys in the environment.
 - Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 

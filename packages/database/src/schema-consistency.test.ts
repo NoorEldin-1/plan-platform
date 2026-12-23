@@ -156,6 +156,7 @@ describe('schema/migration consistency', () => {
         'chat_reactions',
         'chat_attachments',
         'chat_task_links',
+        'push_subscriptions',
         'ai_conversations',
         'ai_conversation_messages',
         'ai_pending_actions',

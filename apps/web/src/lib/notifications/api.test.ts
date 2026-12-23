@@ -25,6 +25,9 @@ describe('createHttpNotificationsApi', () => {
     await api.preferences();
     await api.setPreference({ category: 'task', channel: 'email', enabled: true });
     await api.deliveries({ status: 'failed', limit: 5 });
+    await api.pushSetup();
+    await api.savePush({ endpoint: 'e', p256dh: 'p', auth: 'a' });
+    await api.removePush('e');
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
       'GET /notifications?status=unread&limit=10&cursor=abc',
       'GET /notifications',
@@ -35,6 +38,9 @@ describe('createHttpNotificationsApi', () => {
       'GET /notifications/preferences',
       'PUT /notifications/preferences',
       'GET /notifications/deliveries?status=failed&limit=5',
+      'GET /notifications/push',
+      'POST /notifications/push/subscriptions',
+      'POST /notifications/push/subscriptions/remove',
     ]);
     expect(calls[7]?.body).toEqual({ category: 'task', channel: 'email', enabled: true });
   });

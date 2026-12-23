@@ -3472,3 +3472,19 @@ model ChatTaskLink {
   @@index([organizationId, taskId], map: "chat_task_links_task_idx")
   @@map("chat_task_links")
 }
+
+// A browser that shows notifications while the app is closed (web push).
+model PushSubscription {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  endpoint       String
+  p256dh         String
+  auth           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id], map: "push_subscriptions_org_id_key")
+  @@unique([organizationId, endpoint], map: "push_subscriptions_endpoint_key")
+  @@index([organizationId, userId], map: "push_subscriptions_user_idx")
+  @@map("push_subscriptions")
+}

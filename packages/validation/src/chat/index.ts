@@ -349,3 +349,25 @@ export const CHAT_EVENTS = {
   /** The malware scan of an attached file finished. */
   file: 'chat.file',
 } as const;
+
+/** Outbox event: tell these people's devices about a message (web push). Holds names, never the text. */
+export const CHAT_PUSH_REQUESTED = 'chat.push_requested';
+export const chatPushRequest = z.object({
+  channelId: uuid,
+  seq: z.number().int().min(1),
+  author: z.string().min(1).max(80),
+  /** Name of the channel or project; null in a direct message. */
+  where: z.string().min(1).max(80).nullable(),
+  recipients: z
+    .array(
+      z.object({
+        userId: uuid,
+        locale: z.enum(['en', 'ar']),
+        kind: z.enum(['mention', 'thread', 'direct']),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type ChatPushRequest = z.output<typeof chatPushRequest>;
+export type ChatPushKind = ChatPushRequest['recipients'][number]['kind'];

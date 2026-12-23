@@ -34,6 +34,14 @@ export interface PreferenceItem {
   channels: Record<Channel, { enabled: boolean; default: boolean }>;
 }
 
+export interface PushDevices {
+  devices: number;
+}
+export interface PushSetup extends PushDevices {
+  /** null: this installation has no web push. */
+  publicKey: string | null;
+}
+
 export interface DeliveryItem {
   id: string;
   recipientUserId: string;

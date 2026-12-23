@@ -194,6 +194,15 @@ export function createMockNotificationsApi(
       store.prefs.set(`${category}.${channel}`, enabled);
       return prefList();
     },
+    async pushSetup() {
+      return { publicKey: null, devices: 0 };
+    },
+    async savePush() {
+      return { devices: 0 };
+    },
+    async removePush() {
+      return { devices: 0 };
+    },
     async deliveries() {
       if (!permissions.includes('*') && !permissions.includes('org.manage'))
         throw new OrgApiError(403, 'FORBIDDEN', 'Access denied');

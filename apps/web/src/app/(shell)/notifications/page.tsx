@@ -33,6 +33,7 @@ export default async function NotificationsPage() {
         initialCursor={page.nextCursor}
         initialPreferences={preferences}
         deliveries={deliveries?.items ?? null}
+        pushOwner={{ userId: session.user.id, organizationId: session.organization.id }}
       />
     );
   } catch {

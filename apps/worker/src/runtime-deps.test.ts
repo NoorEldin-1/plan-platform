@@ -37,6 +37,14 @@ describe('loadProductionDeps: the file-scan dependency', () => {
   });
 });
 
+describe('loadProductionDeps: notifications of the browser', () => {
+  const base = { ...mail, NODE_ENV: 'development' };
+  it('are off without keys, and half a setup fails at startup', () => {
+    expect(loadProductionDeps(base).push).toBeUndefined();
+    expect(() => loadProductionDeps({ ...base, VAPID_PRIVATE_KEY: 'x' })).toThrow(/VAPID/);
+  });
+});
+
 describe('loadProductionDeps: the publishing dependency', () => {
   it('production without token keys fails at startup', () => {
     expect(() => loadProductionDeps({ ...mail, ...files, NODE_ENV: 'production' })).toThrow(

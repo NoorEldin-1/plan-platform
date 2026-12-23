@@ -63,6 +63,23 @@
     margin-inline-start: auto;
     font: 11px var(--mono);
   }
+  .ch-push {
+    flex: none;
+    margin: 8px 12px 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  .ch-push p {
+    margin: 0 0 10px;
+    color: var(--ink-2);
+  }
+  .ch-push > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
   .ch-list-scroll {
     flex: 1;
     min-height: 0;

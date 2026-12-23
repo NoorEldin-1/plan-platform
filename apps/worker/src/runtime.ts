@@ -3,9 +3,12 @@ import {
   createRealtimePublisher,
   createSmtpTransport,
   loadInvitationDeliveryConfig,
+  createWebPushSender,
   loadSmtpConfig,
+  loadWebPushConfig,
   type EmailTransport,
   type InvitationDeliveryConfig,
+  type WebPushSender,
 } from '@plan/notifications';
 import {
   createClamavScanner,
@@ -24,6 +27,7 @@ import {
   createNotificationHandler,
   createApprovalRetractionHandler,
   createChatProjectUpdatesHandler,
+  createChatPushHandler,
   HandlerRegistry,
   type FileScanHandlerDeps,
 } from './handlers/index.js';
@@ -107,6 +111,8 @@ export interface RuntimeDeps {
   files?: Omit<FileScanHandlerDeps, 'db' | 'logger' | 'realtime'>;
   /** Social publishing (token keys + provider adapters). Absent: scheduled posts are not sent by this worker. */
   publishing?: PublishingConfig;
+  /** Notifications of the browser itself (VAPID keys). Absent: nobody is told while Plane is closed. */
+  push?: WebPushSender;
   /** Optional Meilisearch index writer (MEILISEARCH_URL). Absent: search events have no consumer. */
   search?: SearchAdapter;
   /** Injected for tests; otherwise created from the config. */
@@ -134,11 +140,13 @@ export function loadProductionDeps(
         }
       : undefined;
   const publishing = loadPublishingConfig(env);
+  const push = loadWebPushConfig(env);
   const meili = loadMeilisearchConfig(env);
   return {
     ...(meili ? { search: new MeilisearchAdapter({ url: meili.url, apiKey: meili.apiKey }) } : {}),
     transport,
     invitationConfig,
+    ...(push ? { push: createWebPushSender(push) } : {}),
     ...(files ? { files } : {}),
     ...(publishing ? { publishing } : {}),
   };
@@ -201,7 +209,8 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         realtime,
         logger,
       }),
-    );
+    )
+    .register(createChatPushHandler({ db, sender: deps.push, logger }));
   if (deps.search)
     registry.register(
       createSearchIndexHandler({

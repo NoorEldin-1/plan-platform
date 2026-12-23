@@ -26,7 +26,9 @@ import {
   type NotificationTab,
   type PreferenceItem,
 } from '../../lib/notifications/model';
+import type { PushOwner } from '../../lib/push';
 import { useNotifications } from './notifications-provider';
+import { usePush } from './use-push';
 import './notifications.css';
 
 const TABS: NotificationTab[] = ['all', 'unread', 'read'];
@@ -36,12 +38,14 @@ export function NotificationsView({
   initialCursor,
   initialPreferences,
   deliveries,
+  pushOwner,
 }: {
   initialItems: NotificationItem[];
   initialCursor: string | null;
   initialPreferences: PreferenceItem[];
   /** Failed e-mail deliveries; only passed to organization administrators. */
   deliveries: DeliveryItem[] | null;
+  pushOwner?: PushOwner;
 }) {
   const t = useTranslations('notifications');
   const locale = useLocale();
@@ -266,6 +270,7 @@ export function NotificationsView({
             <div className="sub">{t('prefsSub')}</div>
           </div>
         </div>
+        {pushOwner ? <PushDevice owner={pushOwner} /> : null}
         <div className="banner" style={{ marginBottom: 12 }}>
           <Icon name="lock" size={16} />
           <div>{t('prefsRequiredNote')}</div>
@@ -362,6 +367,36 @@ export function NotificationsView({
           )}
         </section>
       ) : null}
+    </div>
+  );
+}
+
+/** Notifications of this browser, while the app is closed. Nothing is shown where that is not possible. */
+function PushDevice({ owner }: { owner: PushOwner }) {
+  const t = useTranslations('notifications');
+  const toast = useToast();
+  const { state, busy, toggle } = usePush(owner);
+  if (state === null || state === 'unavailable') return null;
+  const change = async (on: boolean) => {
+    if (busy) return;
+    const result = await toggle(on);
+    if (result === 'failed') toast(t('actionFailed'), { tone: 'red', icon: 'alert' });
+    else if (result === 'on') toast(t('push.turnedOn'), { tone: 'green' });
+    else if (!on) toast(t('push.turnedOff'));
+  };
+  return (
+    <div className="hm-push" data-testid="push-device" data-state={state}>
+      <Switch
+        label={<b>{t('push.title')}</b>}
+        aria-describedby="hm-push-text"
+        checked={state === 'on'}
+        disabled={state === 'blocked'}
+        onChange={(e) => void change(e.target.checked)}
+        data-testid="push-switch"
+      />
+      <p className="hint" id="hm-push-text">
+        {state === 'blocked' ? t('push.blocked') : t('push.text')}
+      </p>
     </div>
   );
 }

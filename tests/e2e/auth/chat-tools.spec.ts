@@ -318,6 +318,76 @@ test.describe('Chat tools with real sessions', () => {
     await member.context.close();
   });
 
+  test('notifications of the browser: on for this device, still on later, off after signing out', async ({
+    browser,
+  }) => {
+    const { context, page } = await signedIn(browser, MEMBER);
+    await context.grantPermissions(['notifications']);
+    // The push service of a browser vendor is not part of this test; the service worker and the rest are real.
+    await context.addInitScript(() => {
+      const KEY = 'e2e.push';
+      const fake = (endpoint: string) => ({
+        endpoint,
+        toJSON: () => ({
+          endpoint,
+          keys: {
+            p256dh:
+              'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+            auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+          },
+        }),
+        unsubscribe: () => Promise.resolve(void localStorage.removeItem(KEY)),
+      });
+      const now = () => {
+        const endpoint = localStorage.getItem(KEY);
+        return endpoint ? fake(endpoint) : null;
+      };
+      Object.assign(PushManager.prototype, {
+        getSubscription: () => Promise.resolve(now()),
+        subscribe: () => {
+          localStorage.setItem(KEY, `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`);
+          return Promise.resolve(now());
+        },
+      });
+    });
+    const devices = () =>
+      psql(
+        `SELECT count(*) FROM push_subscriptions s JOIN users u ON u.id = s.user_id WHERE lower(u.email) = lower('${MEMBER}')`,
+      );
+    const toggle = page.getByRole('switch', { name: 'Notifications on this device' });
+    await page.goto('/notifications');
+    await expect(toggle).not.toBeChecked();
+    await toggle.click({ force: true });
+    await expect(page.getByText('Notifications are on for this device')).toBeVisible();
+    await expect(toggle).toBeChecked();
+    expect(devices()).toBe('1');
+    expect(
+      await page.evaluate(
+        async () => (await navigator.serviceWorker.getRegistration('/'))?.active?.scriptURL,
+      ),
+    ).toMatch(/\/sw\.js$/);
+    await page.reload();
+    await expect(toggle).toBeChecked();
+    await toggle.click({ force: true });
+    await expect(toggle).not.toBeChecked();
+    await expect.poll(devices).toBe('0');
+
+    await toggle.click({ force: true });
+    await expect(toggle).toBeChecked();
+    await page.locator('#me-menu').click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page
+      .getByRole('dialog', { name: 'Sign out of Plane?' })
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/login/);
+    expect(await page.evaluate(() => localStorage.getItem('e2e.push'))).toBeNull();
+    psql(
+      `DELETE FROM push_subscriptions USING users u WHERE u.id = user_id AND lower(u.email) = lower('${MEMBER}')`,
+    );
+    await context.close();
+  });
+
   for (const locale of ['en', 'ar'] as const)
     test(`thread, panels and phone are accessible (${locale})`, async ({ browser }, info) => {
       const shot = async (page: Page, name: string) =>

@@ -139,7 +139,11 @@ export function ChatScreen({
         data-side={side ? '' : undefined}
         data-testid="chat"
       >
-        <ChannelList activeId={id} onDialog={setDialog} />
+        <ChannelList
+          activeId={id}
+          owner={{ userId: me.userId, organizationId }}
+          onDialog={setDialog}
+        />
         {id ? (
           <Conversation
             key={id}

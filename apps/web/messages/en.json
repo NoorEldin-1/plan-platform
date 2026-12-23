@@ -1133,6 +1133,13 @@
     "emptyUnreadText": "New notifications will show up here.",
     "loadMore": "Load more",
     "actionFailed": "Something went wrong. Please try again.",
+    "push": {
+      "title": "Notifications on this device",
+      "text": "Chat messages meant for you show up on this device while Plane is closed. They say who wrote, not what.",
+      "blocked": "This browser blocks notifications from Plane. Allow them in its site settings, then open this page again.",
+      "turnedOn": "Notifications are on for this device",
+      "turnedOff": "Notifications are off for this device"
+    },
     "prefsTitle": "Notification preferences",
     "prefsSub": "Choose how you hear about each type of event.",
     "prefsRequiredNote": "Security alerts and critical approvals are required by your organization policy and cannot be turned off.",
@@ -6762,6 +6769,14 @@
       "none": "No message found",
       "noneHint": "Try fewer or other words, or search in all your conversations.",
       "count": "{count, plural, =0 {No messages found} one {# message found} other {# messages found}}"
+    },
+    "push": {
+      "label": "Notifications on this device",
+      "text": "Get told about messages for you while Plane is closed.",
+      "turnOn": "Turn on",
+      "notNow": "Not now",
+      "on": "Notifications are on for this device",
+      "failed": "Notifications could not be turned on."
     },
     "summary": {
       "title": "Summary",

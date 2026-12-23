@@ -121,6 +121,9 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   objectives: tenant(),
   outbox_events: tenant(),
   project_budget_settings: tenant(),
+  push_subscriptions: tenant(
+    'readable in the organization to know whom to tell; the API returns only a count',
+  ),
   project_members: tenant(),
   project_phases: tenant(),
   project_task_counters: tenant(),
@@ -198,6 +201,30 @@ export const EMPTY_AFTER_SEED: Readonly<Record<string, string>> = {
  * probes prove plan_app and plan_worker setting the same flag see nothing.
  */
 export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
+  'tenant_settings.chat_retention_scan':
+    'TO plan_migrator, opened by plan_chat_retention_due() and _purge()',
+  'legal_holds.chat_retention_scan':
+    'TO plan_migrator, opened by plan_chat_retention_due() and _purge()',
+  'chat_channels.chat_retention_scan':
+    'TO plan_migrator, opened by plan_chat_retention_due() and _purge()',
+  'chat_messages.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'chat_message_revisions.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'chat_mentions.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'chat_reactions.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'chat_task_links.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'chat_attachments.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'files.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'notifications.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'outbox_events.chat_retention':
+    'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
   'social_accounts.inbox_scan': 'TO plan_migrator, opened by plan_inbox_due()',
   'social_inbox_pulls.inbox_scan': 'TO plan_migrator, opened by plan_inbox_due()',
   'organizations.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',

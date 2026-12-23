@@ -8,6 +8,8 @@ import type {
   NotificationPage,
   NotificationTab,
   PreferenceItem,
+  PushDevices,
+  PushSetup,
 } from '../../../lib/notifications/model';
 
 /**
@@ -34,6 +36,19 @@ export async function listNotificationsAction(input: {
   cursor?: string;
 }): Promise<ActionResult<NotificationPage>> {
   return run((api) => api.list({ ...input, limit: 30 }));
+}
+export async function pushSetupAction(): Promise<ActionResult<PushSetup>> {
+  return run((api) => api.pushSetup());
+}
+export async function savePushAction(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<ActionResult<PushDevices>> {
+  return run((api) => api.savePush(input));
+}
+export async function removePushAction(endpoint: string): Promise<ActionResult<PushDevices>> {
+  return run((api) => api.removePush(endpoint));
 }
 export async function setPreferenceAction(input: {
   category: string;

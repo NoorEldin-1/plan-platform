@@ -7,7 +7,9 @@ import type { ChatChannelDto, ChatPersonDto } from '@plan/validation';
 import { colorFor } from '../../lib/auth/session-mapper';
 import { openChannel } from '../../lib/chat/navigate';
 import { useFormat } from '../../lib/use-format';
+import type { PushOwner } from '../../lib/push';
 import type { DialogName } from './dialogs';
+import { PushPrompt } from './push-prompt';
 import { useChannelName, useChannels, useChannelsFailed, useOnline, useStore } from './use-chat';
 
 type Group = 'projects' | 'channels' | 'direct';
@@ -17,9 +19,11 @@ const groupOf = (c: ChatChannelDto): Group =>
 
 export function ChannelList({
   activeId,
+  owner,
   onDialog,
 }: {
   activeId: string | null;
+  owner: PushOwner;
   onDialog(name: DialogName): void;
 }) {
   const t = useTranslations('chat');
@@ -109,6 +113,7 @@ export function ChannelList({
           )
         )}
       </div>
+      <PushPrompt owner={owner} />
     </nav>
   );
 }

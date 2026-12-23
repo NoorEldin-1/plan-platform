@@ -3,12 +3,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
 import {
   CHAT_EVENTS,
+  CHAT_PUSH_REQUESTED,
   RichTextError,
   sanitizeRichText,
   type ChatChangesDto,
   type ChatMessageDto,
   type ChatMessagePageDto,
   type ChatMessagesQuery,
+  type ChatPushRequest,
   type ChatRepliesQuery,
   type ChatRevisionDto,
   type RichDoc,
@@ -251,7 +253,10 @@ export class ChatMessagesService {
           });
         const dto = (await toMessageDtos(tx, [row]))[0]!;
         if (mentioned.length) await this.mention(tx, actor, ch, row, dto, mentioned);
-        if (input.parentId) await this.notifyThread(tx, actor, ch, row, dto, mentioned);
+        const answered = input.parentId
+          ? await this.notifyThread(tx, actor, ch, row, dto, mentioned)
+          : [];
+        await this.push(tx, actor, ch, row, dto, mentioned, answered);
         return { dto, fresh: true };
       });
       if (fresh) await this.live.message(org, CHAT_EVENTS.message, dto);
@@ -446,7 +451,7 @@ export class ChatMessagesService {
     row: MessageRow,
     dto: ChatMessageDto,
     alreadyTold: readonly string[],
-  ): Promise<void> {
+  ): Promise<string[]> {
     const people = await tx.$queryRaw<{ user_id: string }[]>`
       SELECT DISTINCT m."author_user_id" AS "user_id" FROM "chat_messages" m
        WHERE m."organization_id" = ${actor.organizationId}::uuid
@@ -457,15 +462,68 @@ export class ChatMessagesService {
                             AND cm."user_id" = m."author_user_id" AND cm."muted")
        LIMIT 200`;
     const others = people.map((p) => p.user_id).filter((u) => !alreadyTold.includes(u));
-    if (others.length === 0) return;
+    if (others.length === 0) return [];
     const recipients = await this.channels.eligible(tx, actor.organizationId, ch, others);
-    if (recipients.length === 0) return;
+    if (recipients.length === 0) return [];
     const author = dto.author.displayName.slice(0, 80);
     await this.tell(tx, actor, ch, row, dto, {
       eventType: 'chat.thread_reply',
       recipients,
       title: { en: `${author} replied in a thread`, ar: `${author} رد في محادثة فرعية` },
       dedupKey: `chat:${row.id}:reply`,
+    });
+    return recipients;
+  }
+
+  /**
+   * Asks the worker to show the message on the devices of the people it is for: those mentioned, those in the thread,
+   * and everybody else in a direct conversation who did not mute it. Written only when one of them turned that on.
+   */
+  private async push(
+    tx: Tx,
+    actor: Actor,
+    ch: LoadedChannel,
+    row: MessageRow,
+    dto: ChatMessageDto,
+    mentioned: readonly string[],
+    answered: readonly string[],
+  ): Promise<void> {
+    const direct = ch.kind === 'dm' || ch.kind === 'group';
+    const told = [...mentioned, ...answered];
+    if (!direct && told.length === 0) return;
+    const people = await tx.$queryRaw<{ user_id: string; locale: string }[]>`
+      SELECT DISTINCT s."user_id", u."locale" FROM "push_subscriptions" s JOIN "users" u ON u."id" = s."user_id"
+       WHERE s."organization_id" = ${actor.organizationId}::uuid AND s."user_id" <> ${actor.userId}::uuid
+         AND (s."user_id" = ANY(${told}::uuid[])
+              OR (${direct} AND EXISTS (
+                    SELECT 1 FROM "chat_channel_members" cm
+                     WHERE cm."organization_id" = s."organization_id" AND cm."channel_id" = ${row.channelId}::uuid
+                       AND cm."user_id" = s."user_id" AND cm."joined" AND NOT cm."muted")))
+       LIMIT 500`;
+    if (people.length === 0) return;
+    const payload: ChatPushRequest = {
+      channelId: row.channelId,
+      seq: row.seq,
+      author: dto.author.displayName.slice(0, 80),
+      where: (ch.project?.title ?? ch.row.name)?.slice(0, 80) || null,
+      recipients: people.map((p) => ({
+        userId: p.user_id,
+        locale: p.locale === 'ar' ? 'ar' : 'en',
+        kind: mentioned.includes(p.user_id)
+          ? 'mention'
+          : answered.includes(p.user_id)
+            ? 'thread'
+            : 'direct',
+      })),
+    };
+    await tx.outboxEvent.create({
+      data: {
+        organizationId: actor.organizationId,
+        eventType: CHAT_PUSH_REQUESTED,
+        resourceId: row.channelId,
+        payload,
+        correlationId: actor.correlationId ?? null,
+      },
     });
   }
 

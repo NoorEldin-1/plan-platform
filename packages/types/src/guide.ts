@@ -1405,6 +1405,10 @@ export const SECTIONS: Section[] = [
             en: 'A green dot means the person has Plane open now, and the line under the field shows who is writing.',
             ar: 'النقطة الخضرا معناها إن الشخص فاتح Plane دلوقتي، والسطر اللي تحت خانة الكتابة بيوريك مين بيكتب.',
           },
+          {
+            en: 'Get told while Plane is closed: press “Turn on” under the list of conversations, or switch on “Notifications on this device” in Notifications → Preferences, and allow it in the browser. You hear about direct messages, mentions and answers in your threads. The notification says who wrote, never the text. Do it once on each device. Signing out stops it on that device. No switch there means that browser cannot do it.',
+            ar: 'اعرف بالجديد وPlane مقفول: اضغط “تفعيل” تحت قائمة المحادثات، أو شغّل “الإشعارات على هذا الجهاز” من الإشعارات ← التفضيلات، ووافق في المتصفح. هيوصلك إشعار بالرسايل الخاصة والإشارات والردود في محادثاتك الفرعية. الإشعار بيقول مين كتب، ومش بيعرض النص. اعملها مرة على كل جهاز، وتسجيل الخروج بيوقفها على الجهاز ده. ولو المفتاح مش ظاهر يبقى المتصفح ده مش بيدعمها.',
+          },
         ],
       },
       {
@@ -1444,6 +1448,15 @@ export const SECTIONS: Section[] = [
         text: {
           en: 'Turn it on with the “Chat” feature flag (Admin → Settings). It is off until you do.',
           ar: 'شغّله من علامة الميزة “الشات” (الإدارة ← الإعدادات). بيفضل مقفول لحد ما تشغّله.',
+        },
+        roles: ['owner'],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Messages are kept for ever unless you choose a number of days in Admin → Settings: “Keep chat messages (days)”, from 30 days to 10 years. Older messages and their files are then deleted for everybody and cannot come back. A thread goes as a whole, once its last answer is old enough, and nothing under a legal hold is deleted.',
+          ar: 'الرسايل بتفضل محفوظة دايمًا، إلا لو اخترت عدد أيام من الإدارة ← الإعدادات: “مدة الاحتفاظ برسائل الشات (بالأيام)”، من 30 يوم لحد 10 سنين. ساعتها الرسايل الأقدم وملفاتها بتتمسح عند الكل ومش بترجع. المحادثة الفرعية بتتمسح كلها مع بعض لما آخر رد فيها يبقى قديم، وأي حاجة عليها حجز قانوني مش بتتمسح.',
         },
         roles: ['owner'],
       },

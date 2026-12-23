@@ -18,6 +18,7 @@ export const OUTBOX_HANDLER_FACTORIES = [
   'createAiIndexHandler',
   'createApprovalRetractionHandler',
   'createChatProjectUpdatesHandler',
+  'createChatPushHandler',
   'createExportJobHandler',
   'createFileScanHandler',
   'createInvitationEmailHandler',
@@ -158,6 +159,17 @@ for (const t of ['project.status_changed', 'project.milestone_achieved'])
     }),
     resourceTable: 'projects',
   };
+
+(OUTBOX_EVENTS as Record<string, unknown>)['chat.push_requested'] = {
+  note: 'chat: web push to devices registered in the event org by its active members; names only, no message text',
+  foreignPayload: (a: ForeignIds) => ({
+    channelId: a.id('chat_channels'),
+    seq: 1,
+    author: 'Probe',
+    where: null,
+    recipients: [{ userId: a.userA.id, locale: 'en', kind: 'direct' }],
+  }),
+};
 
 export const WORKER_JOBS: Readonly<Record<string, string>> = {
   dispatcher: 'claims due outbox events across tenants (plan_outbox_claim) and enqueues ids only',

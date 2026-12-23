@@ -25,6 +25,12 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   }),
   'POST /chat/messages/{id}/reactions': () => ({ emoji: '👍' }),
   'POST /chat/channels/{id}/project-updates': () => ({ on: true }),
+  'POST /notifications/push/subscriptions': () => ({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/security-probe',
+    p256dh:
+      'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+    auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+  }),
   'PATCH /organizations/{id}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{id}/phases/{phaseId}': () => ({ name: 'Security probe' }),
   'PATCH /projects/{projectId}/custom-fields/{fieldId}': () => ({ label: 'Security probe' }),
