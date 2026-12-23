@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Button, Icon, Menu, useToast, type MenuEntry } from '@plan/ui';
+import { Button, Field, Icon, Menu, Textarea, useToast, type MenuEntry } from '@plan/ui';
 import { bulkUpdateTasksAction } from '../../app/(shell)/tasks/actions';
 import type {
   BulkTaskBody,
@@ -12,6 +12,7 @@ import type {
   TaskStatus,
 } from '../../lib/api/tasks';
 import { useFormat } from '../../lib/use-format';
+import { FormModal } from '../organization/form-modal';
 import { BulkEditModal } from './bulk-edit-modal';
 import './bulk.css';
 
@@ -27,6 +28,28 @@ export interface BulkMember {
 /** The moves the bar offers (reference): the state machine decides for each task whether it may go there. */
 const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'submitted', 'completed'];
 const PRIORITIES: TaskPriority[] = ['urgent', 'high', 'normal', 'low'];
+
+/** Why a task was skipped, in words that say what to do about it. */
+function whySkipped(error: { code: string; status: number }, to: TaskStatus | undefined): string {
+  switch (error.code) {
+    case 'STALE_VERSION':
+      return 'stale';
+    case 'PROJECT_ARCHIVED':
+      return 'archived';
+    case 'TASK_SELF_REVIEW':
+      return 'ownWork';
+    case 'TASK_ACCEPTANCE_INCOMPLETE':
+      return 'criteria';
+    case 'TASK_APPROVAL_REQUIRED':
+      return 'approval';
+    case 'TASK_REASON_REQUIRED':
+      return 'reason';
+    case 'TASK_TRANSITION_ILLEGAL':
+      return to === 'submitted' ? 'startFirst' : to === 'completed' ? 'submitFirst' : 'rule';
+  }
+  if (error.status === 403) return 'forbidden';
+  return error.status === 404 ? 'missing' : 'rule';
+}
 
 /**
  * The bar above the list and the backlog while tasks are selected (reference `.hm-bulk`): status, priority and
@@ -52,6 +75,8 @@ export function BulkBar({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const [handIn, setHandIn] = useState(false);
+  const [note, setNote] = useState('');
 
   /** Applies the changes; returns an error text for the dialog, or null when the request itself went through. */
   async function apply(changes: BulkTaskBody['changes']): Promise<string | null> {
@@ -66,13 +91,13 @@ export function BulkBar({
       toast(text, { tone: 'red', icon: 'alert' });
       return text;
     }
-    report(res.data);
+    report(res.data, changes.status);
     onClear();
     router.refresh();
     return null;
   }
 
-  function report(data: BulkTasksResponse) {
+  function report(data: BulkTasksResponse, to: TaskStatus | undefined) {
     if (data.failed === 0) {
       toast(t('updated', { count: f.num(data.succeeded) }), { tone: 'green', icon: 'check' });
       return;
@@ -80,16 +105,7 @@ export function BulkBar({
     const why = new Map<string, number>();
     for (const r of data.results) {
       if (r.ok || !r.error) continue;
-      const key =
-        r.error.status === 403
-          ? 'forbidden'
-          : r.error.code === 'STALE_VERSION'
-            ? 'stale'
-            : r.error.code === 'PROJECT_ARCHIVED'
-              ? 'archived'
-              : r.error.status === 404
-                ? 'missing'
-                : 'rule';
+      const key = whySkipped(r.error, to);
       why.set(key, (why.get(key) ?? 0) + 1);
     }
     const top = [...why.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'rule';
@@ -106,7 +122,8 @@ export function BulkBar({
   const statusItems: MenuEntry[] = STATUSES.map((s) => ({
     id: s,
     label: ts(s),
-    onSelect: () => void apply({ status: s }),
+    // Handing work in needs a word about what was done, one note for all of them.
+    onSelect: () => (s === 'submitted' ? setHandIn(true) : void apply({ status: s })),
   }));
   const priorityItems: MenuEntry[] = PRIORITIES.map((p) => ({
     id: p,
@@ -153,6 +170,25 @@ export function BulkBar({
           {t('clear')}
         </Button>
       </div>
+      {handIn ? (
+        <FormModal
+          title={t('submit.title', { count: f.num(targets.length) })}
+          submitLabel={t('submit.confirm')}
+          valid={note.trim().length > 0}
+          onClose={() => setHandIn(false)}
+          onSubmit={() => apply({ status: 'submitted', reason: note.trim() })}
+        >
+          <Field label={t('submit.note')} hint={t('submit.hint')} required>
+            <Textarea
+              rows={3}
+              maxLength={2000}
+              value={note}
+              data-testid="bulk-note"
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+        </FormModal>
+      ) : null}
       {more ? (
         <BulkEditModal
           count={targets.length}

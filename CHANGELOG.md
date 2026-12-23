@@ -22,6 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 - Chat: the list of conversations follows the project at once when somebody joins it or it is renamed, archived or restored, and a channel brought back from the archive can be written in again without loading the page.
+- "Change status" for several tasks in the list and backlog hands work in (it asks for one note) and completes submitted tasks in one move, like the board. A task that is skipped says what to do about it.
 - Lists show their bullets and numbers, and code its background, in messages and comments.
 - Addresses written in messages and comments are links (with or without https://, and e-mail addresses), shown short; pages of Plane open in the same tab, and a link whose words name another site shows where it really goes.
 - Chat: pictures open large in the page with the arrow keys to go through them, videos and sound play in place, files show their type, and chosen pictures have a thumbnail before sending. "Copy link" on every message.
