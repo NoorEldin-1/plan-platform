@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Button, Icon } from '@plan/ui';
 
 /** The third column: a thread, or a way to find something in the conversation. */
@@ -17,15 +17,21 @@ export function SidePanel({
   children: ReactNode;
 }) {
   const t = useTranslations('chat');
-  const onKeyDown = (e: KeyboardEvent) => {
-    // Escape first belongs to what is open inside: the people list, a message being edited.
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if ((e.target as Element).closest('.ch-m .ch-editor')) return;
-    e.stopPropagation();
-    onClose();
-  };
+  useEffect(() => {
+    // On the document: right after a menu closes, the focus may be outside the panel.
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Escape first belongs to what is open: the people list, a message being edited, a menu, a dialog.
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = e.target instanceof Element ? e.target : null;
+      if (at?.closest('.ch-m .ch-editor, [role="menu"], [role="dialog"], [role="alertdialog"]'))
+        return;
+      onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
   return (
-    <aside className="ch-side" aria-label={title} data-testid={testId} onKeyDown={onKeyDown}>
+    <aside className="ch-side" aria-label={title} data-testid={testId}>
       <header className="ch-head">
         <Button
           variant="ghost"
