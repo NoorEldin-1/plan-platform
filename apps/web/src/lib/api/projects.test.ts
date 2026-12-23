@@ -33,6 +33,10 @@ describe('createHttpProjectsApi', () => {
       role: 'contributor',
     });
     const del = transport(204, undefined);
+    await createHttpProjectsApi(del.t).updateMember('p/1', 'm/1', { role: 'manager' });
+    expect(del.request).toHaveBeenCalledWith('PATCH', '/projects/p%2F1/members/m%2F1', {
+      role: 'manager',
+    });
     await createHttpProjectsApi(del.t).removeMember('p/1', 'm/1');
     expect(del.request).toHaveBeenCalledWith('DELETE', '/projects/p%2F1/members/m%2F1', undefined);
   });
@@ -99,6 +103,13 @@ describe('mock projects api', () => {
     await expect(a.removeMember(p.id, base.ownerMembershipId)).rejects.toMatchObject({
       code: 'PROJECT_OWNER_LOCKED',
     });
+    expect((await a.updateMember(p.id, other, { role: 'manager' })).role).toBe('manager');
+    expect((await a.getProject(p.id)).members.find((m) => m.membershipId === other)?.role).toBe(
+      'manager',
+    );
+    await expect(
+      a.updateMember(p.id, base.ownerMembershipId, { role: 'viewer' }),
+    ).rejects.toMatchObject({ code: 'PROJECT_OWNER_LOCKED' });
     await a.removeMember(p.id, other);
     expect((await a.getProject(p.id)).members.map((m) => m.membershipId)).not.toContain(other);
     await expect(

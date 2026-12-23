@@ -891,6 +891,29 @@ describe('POST /invites/:token/accept', () => {
     ).toBe(before);
   });
 
+  it('brings a removed member back on the same membership with only the invited role', async () => {
+    const email = freshEmail();
+    const user = await newcomer(email);
+    expect((await acceptAs(user, (await createInvite(email)).token)).status).toBe(200);
+    const find = () =>
+      sys(orgId('A'), (tx) =>
+        tx.membership.findFirstOrThrow({
+          where: { organizationId: orgId('A'), userId: user.id },
+          include: { grants: true },
+        }),
+      );
+    const first = await find();
+    const removed = await asOwnerA().delete(`/api/v1/members/${first.id}`);
+    expect(removed.status, removed.text).toBeLessThan(300);
+    expect((await find()).removedAt).not.toBeNull();
+
+    const again = await createInvite(email);
+    expect((await acceptAs(user, again.token)).status).toBe(200);
+    const back = await find();
+    expect(back).toMatchObject({ id: first.id, status: 'active', removedAt: null });
+    expect(back.grants).toHaveLength(1);
+  });
+
   it('never reactivates a suspended member through an invitation', async () => {
     const user = await factories.user({ issuer: issuer.issuer });
     const membership = await factories.membership(orgId('A'), user.id, { status: 'suspended' });
