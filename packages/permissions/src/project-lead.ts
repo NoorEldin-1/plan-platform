@@ -35,14 +35,33 @@ const PROJECT_LEAD: RoleDefinition = Object.freeze({
   permissions: PROJECT_LEAD_PERMISSIONS,
 });
 
-/** The principal with project-scoped access to the projects it owns or manages. Client principals never get it. */
-export function withProjectLead(principal: Principal, projectIds: readonly string[]): Principal {
+/** What the project role "Reviewer" adds in that project: starting a review, completing the task or sending it back. */
+const PROJECT_REVIEWER: RoleDefinition = Object.freeze({
+  key: 'project_reviewer',
+  permissions: ['task.read', 'task.review'] as const,
+});
+
+function withProjectRole(
+  principal: Principal,
+  role: RoleDefinition,
+  projectIds: readonly string[],
+): Principal {
   if (principal.membershipType !== 'internal' || projectIds.length === 0) return principal;
-  const lead: Grant[] = [...new Set(projectIds)].map((id) => ({
-    id: `project_lead:${id}`,
-    role: PROJECT_LEAD,
+  const grants: Grant[] = [...new Set(projectIds)].map((id) => ({
+    id: `${role.key}:${id}`,
+    role,
     scopeType: 'project',
     scopeId: id,
   }));
-  return { ...principal, grants: [...principal.grants, ...lead] };
+  return { ...principal, grants: [...principal.grants, ...grants] };
 }
+
+/** The principal with project-scoped access to the projects it owns or manages. Client principals never get it. */
+export const withProjectLead = (principal: Principal, projectIds: readonly string[]): Principal =>
+  withProjectRole(principal, PROJECT_LEAD, projectIds);
+
+/** The principal with the right to review the tasks of the projects it is a reviewer on. Never for clients. */
+export const withProjectReviewer = (
+  principal: Principal,
+  projectIds: readonly string[],
+): Principal => withProjectRole(principal, PROJECT_REVIEWER, projectIds);

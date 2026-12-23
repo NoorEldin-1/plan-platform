@@ -239,8 +239,8 @@ export const ROLES: RoleInfo[] = [
       },
       { en: 'Manage departments.', ar: 'يدير الأقسام.' },
       {
-        en: 'Review tasks (Start review, Complete task, Request changes): a team lead or department manager does.',
-        ar: 'يراجع التاسكات (بدء المراجعة، إكمال المهمة، طلب تعديلات): ده شغل قائد الفريق أو مدير القسم.',
+        en: 'Review tasks they are not the reviewer of (Start review, Complete task, Request changes): the task’s reviewer, a team lead or a department manager does.',
+        ar: 'يراجع تاسكات هو مش مراجعها (بدء المراجعة، إكمال المهمة، طلب تعديلات): ده شغل مراجع التاسك أو قائد الفريق أو مدير القسم.',
       },
     ],
   },
@@ -1045,7 +1045,7 @@ export const SECTIONS: Section[] = [
       {
         kind: 'steps',
         title: { en: 'If you review the work', ar: 'لو انت اللي بتراجع' },
-        roles: ['owner', 'department_manager', 'team_lead'],
+        roles: STAFF,
         link: '/notifications',
         items: [
           {
@@ -1086,8 +1086,8 @@ export const SECTIONS: Section[] = [
           'creator_designer',
         ],
         text: {
-          en: 'There is no “Approve” button on a task, and project managers cannot review tasks. Reviewing is done by team leads, department managers and the owner, from the “Move to” menu.',
-          ar: 'مفيش زرار “موافقة” على التاسك، ومدير المشروع ميقدرش يراجع التاسكات. المراجعة بيعملها قائد الفريق ومدير القسم والمالك، من قائمة “نقل إلى”.',
+          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. Nobody reviews their own work.',
+          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. ومحدش بيراجع شغله.',
         },
       },
       {

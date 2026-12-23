@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, withUser, type PrismaClient } from '@plan/database';
-import { withProjectLead } from '@plan/permissions';
+import { withProjectLead, withProjectReviewer } from '@plan/permissions';
 import { DB } from '../database/database.module.js';
 import { membershipSuspended, notAMember, organizationUnavailable } from './auth.errors.js';
 import type { ActiveOrganization, RoleSummary } from './auth.types.js';
@@ -43,8 +43,8 @@ export class MembershipService {
             organization: true,
             ownedProjects: { where: { deletedAt: null }, select: { id: true } },
             projectMemberships: {
-              where: { role: 'manager', project: { deletedAt: null } },
-              select: { projectId: true },
+              where: { role: { in: ['manager', 'reviewer'] }, project: { deletedAt: null } },
+              select: { projectId: true, role: true },
             },
             grants: {
               where: { revokedAt: null },
@@ -76,16 +76,21 @@ export class MembershipService {
         },
       })),
     };
+    const projectsAs = (role: string) =>
+      row.projectMemberships.filter((m) => m.role === role).map((m) => m.projectId);
     return {
       organizationId: row.organizationId,
       organizationName: row.organization.name,
       organizationSlug: row.organization.slug,
       membershipId: row.id,
       roles: uniqueRoles(row.grants.map((g) => ({ key: g.role.key, name: g.role.name }))),
-      principal: withProjectLead(toPrincipal(record), [
-        ...row.ownedProjects.map((p) => p.id),
-        ...row.projectMemberships.map((m) => m.projectId),
-      ]),
+      principal: withProjectReviewer(
+        withProjectLead(toPrincipal(record), [
+          ...row.ownedProjects.map((p) => p.id),
+          ...projectsAs('manager'),
+        ]),
+        projectsAs('reviewer'),
+      ),
     };
   }
 
