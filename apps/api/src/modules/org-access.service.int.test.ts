@@ -381,6 +381,70 @@ describe('members', () => {
     expect((await depts.get(owner, d.id)).managerMembershipId).toBeNull();
   });
 
+  it('removes a member who has project work: open work is released, finished work keeps the name', async () => {
+    const t = await h.freshOrg();
+    const m = await t.addMember('employee');
+    const ownerApi = h.api.as(t.owner.user, t.org.id);
+    const project = await ownerApi.post<{ id: string }>('projects', {
+      title: 'Handover',
+      code: 'HND1',
+      ownerMembershipId: t.owner.membership.id,
+      startDate: '2026-12-14',
+      targetDate: '2027-03-31',
+      members: [{ membershipId: m.membership.id, role: 'contributor' }],
+    });
+    expect(project.status, project.text).toBe(201);
+    const task = async (title: string): Promise<string> => {
+      const res = await ownerApi.post<{ id: string }>(`projects/${project.body.id}/tasks`, {
+        title,
+        assigneeMembershipIds: [m.membership.id],
+      });
+      expect(res.status, res.text).toBe(201);
+      return res.body.id;
+    };
+    const open = await task('Open');
+    const finished = await task('Finished');
+    const inOrg = <T>(fn: Parameters<typeof withSystem<T>>[0]): Promise<T> =>
+      withSystem(fn, { db: h.systemDb, context: { orgId: t.org.id } });
+    await inOrg((tx) => tx.task.update({ where: { id: finished }, data: { status: 'completed' } }));
+
+    const a = await h.actor(t.org.id, t.owner.user);
+    await members.remove(a, m.membership.id, {});
+
+    await expectHttp(members.get(a, m.membership.id), 404, 'NOT_FOUND');
+    await expectHttp(members.remove(a, m.membership.id, {}), 404, 'NOT_FOUND');
+    await expectHttp(members.reactivate(a, m.membership.id, {}), 404, 'NOT_FOUND');
+    expect((await h.api.as(m.user, t.org.id).get('projects')).status).toBe(403);
+    const left = await inOrg(async (tx) => ({
+      row: await tx.membership.findUniqueOrThrow({ where: { id: m.membership.id } }),
+      grants: await tx.membershipRoleGrant.count({ where: { membershipId: m.membership.id } }),
+      projects: await tx.projectMember.count({ where: { membershipId: m.membership.id } }),
+      tasks: await tx.taskAssignee.findMany({ where: { membershipId: m.membership.id } }),
+    }));
+    expect(left.row.status).toBe('suspended');
+    expect(left.row.removedAt).not.toBeNull();
+    expect(left.grants).toBe(0);
+    expect(left.projects).toBe(0);
+    expect(left.tasks.map((x) => x.taskId)).toEqual([finished]);
+    expect((await ownerApi.get(`tasks/${open}`)).status).toBe(200);
+  });
+
+  it('refuses to remove the owner of a project until it has another owner', async () => {
+    const t = await h.freshOrg();
+    const m = await t.addMember('project_manager');
+    const res = await h.api.as(t.owner.user, t.org.id).post<{ id: string }>('projects', {
+      title: 'Owned',
+      code: 'OWN1',
+      ownerMembershipId: m.membership.id,
+      startDate: '2026-12-14',
+      targetDate: '2027-03-31',
+    });
+    expect(res.status, res.text).toBe(201);
+    const a = await h.actor(t.org.id, t.owner.user);
+    await expectHttp(members.remove(a, m.membership.id, {}), 409, 'OWNS_PROJECTS');
+    expect((await members.get(a, m.membership.id)).status).toBe('active');
+  });
+
   it('forbids self-targeting and non-owners touching owners', async () => {
     const t = await h.freshOrg();
     const admin = await t.addMember('executive');
