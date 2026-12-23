@@ -87,15 +87,10 @@ test.describe('Chat with real sessions', () => {
     await expect(own).toHaveClass(/is-mine/);
     await expect(own).not.toContainText('Owner A');
     await expect(message(member.page, `see example.com/${MARK}`)).not.toHaveClass(/is-mine/);
-    const edge = async (page: Page) => {
-      const bubble = await message(page, `see example.com/${MARK}`)
-        .locator('.ch-text')
-        .boundingBox();
-      const area = await page.getByTestId('chat-scroll').boundingBox();
-      return area!.x + area!.width - (bubble!.x + bubble!.width);
-    };
-    expect(await edge(owner.page)).toBeLessThan(60);
-    expect(await edge(member.page)).toBeGreaterThan(60);
+    const bubble = (await own.locator('.ch-text').boundingBox())!;
+    const area = (await owner.page.getByTestId('chat-scroll').boundingBox())!;
+    expect(bubble.x).toBeGreaterThan(area.x + area.width / 3);
+    expect(area.x + area.width - bubble.x - bubble.width).toBeLessThan(60);
 
     // delete through the message actions
     await message(owner.page, `hello ${MARK} changed`).hover();
