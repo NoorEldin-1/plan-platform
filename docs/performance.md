@@ -182,3 +182,15 @@ The early run (before the W2 merges, no global search yet) gave reads 93 ms / wr
   of the key; the organization's latest audit row is the version, so any audited write invalidates the entry.
 - Completion pass: wave 2 scenario added and three full runs recorded (above). Open: global search through the search
   index for large organizations (reads target missed in two of three runs).
+
+## Chat
+
+`node scripts/perf/run.mjs --chat` (in `perf.yml`: start it by hand with "chat", or label a pull request) measures the chat
+alone: 200 sockets of 60 people on two API instances, 200 channels holding 200,000 messages (100,000 of them in one), and
+20 messages a second into 20 channels that everybody reads.
+
+- **Steady, 2 minutes.** Every socket must get every message exactly once. Targets: delivery (press of "send" to arrival)
+  p95 under 250 ms and p99 under 600 ms, sending p95 under 120 ms, a page of messages and the channel list p95 under 80 ms.
+- **Failures, 2.5 minutes.** The same stream while access tokens live 45 seconds, each API instance is killed and started
+  again, and Valkey restarts. The clients behave like the app. In the end no message may be lost, stored twice or out of
+  order, and every client must show exactly what is stored.

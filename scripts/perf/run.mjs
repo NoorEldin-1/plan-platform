@@ -2,6 +2,7 @@
 // Performance run (task 4.9): representative dataset + load + queue age + query plans, end to end.
 //
 //   PERF_SEED_ALLOW=1 node scripts/perf/run.mjs [--scale=full|smoke] [--duration=5m] [--baseline] [--keep]
+//   PERF_SEED_ALLOW=1 node scripts/perf/run.mjs --chat     chat only: load, then failures (chat.mjs)
 //
 // GitHub-hosted runners only (perf.yml); never point it at an owner server. Steps:
 //   1. dev compose stack (own project `plan-perf`, fresh volumes) + scripts/perf/compose.perf.yml (pg_stat_statements,
@@ -31,6 +32,7 @@ import {
   vuApproverEmail,
   vuOwnerEmail,
 } from './lib.mjs';
+import { runChatLoad } from './chat.mjs';
 import { explainAll } from './queries.mjs';
 import { parseArgs, seedPerfDataset } from './seed.mjs';
 import { perfIndexNames } from './indexes.mjs';
@@ -38,7 +40,8 @@ import { perfIndexNames } from './indexes.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
-const { scale, anchor } = parseArgs(argv);
+const CHAT = flag('chat');
+const { scale, anchor } = parseArgs(CHAT ? ['--scale=smoke', ...argv] : argv);
 const DURATION =
   argv.find((a) => a.startsWith('--duration='))?.slice(11) ?? (scale === 'smoke' ? '1m' : '5m');
 const BASELINE = flag('baseline');
@@ -127,12 +130,12 @@ function run(cmd, args, { env = appEnv, label = cmd, capture = false } = {}) {
   return r.stdout;
 }
 
-function startServer(name, cwd) {
+function startServer(name, cwd, extraEnv = {}) {
   const file = join(OUT, `${name}.log`);
-  const fd = openSync(file, 'w');
+  const fd = openSync(file, 'a');
   const child = spawn(process.execPath, ['dist/main.js'], {
     cwd: join(root, cwd),
-    env: { ...appEnv, NODE_ENV: 'development', LOG_LEVEL: 'warn' },
+    env: { ...appEnv, NODE_ENV: 'development', LOG_LEVEL: 'warn', ...extraEnv },
     stdio: ['ignore', fd, fd],
     detached: !isWin,
   });
@@ -161,8 +164,14 @@ async function waitFor(name, url, { timeoutMs = 120_000, server, status = (s) =>
   throw new Error(`${name} not ready at ${url} within ${timeoutMs / 1000}s (${last})`);
 }
 
-/** Direct access grants on the web client (E2E stack only, never in shipped config) + the load-test accounts. */
-async function prepareKeycloak() {
+/** Kills the process the hard way (no graceful stop), like a crash or an out-of-memory kill. */
+async function crash(server) {
+  if (isWin) spawnSync('taskkill', ['/PID', String(server.child.pid), '/T', '/F']);
+  else process.kill(-server.child.pid, 'SIGKILL');
+  while (!server.exited) await sleep(50);
+}
+
+async function keycloakAdmin() {
   const origin = new URL(ISSUER).origin;
   const login = await fetch(`${origin}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
@@ -175,11 +184,83 @@ async function prepareKeycloak() {
     }),
   });
   if (!login.ok) throw new Error(`keycloak admin login failed (HTTP ${login.status})`);
-  const headers = {
-    authorization: `Bearer ${(await login.json()).access_token}`,
-    'content-type': 'application/json',
+  return {
+    base: `${origin}/admin/realms/plan`,
+    headers: {
+      authorization: `Bearer ${(await login.json()).access_token}`,
+      'content-type': 'application/json',
+    },
   };
-  const base = `${origin}/admin/realms/plan`;
+}
+
+/** Chat: two API instances under load, then one after the other crashes and Valkey restarts. */
+async function chatRun(su, api) {
+  const second = { API_PORT: '4001' };
+  const servers = { first: api, second: startServer('api-2', 'apps/api', second) };
+  await waitFor('second api', 'http://localhost:4001/health', { server: servers.second });
+  const { ok, markdown, result } = await runChatLoad({
+    root,
+    org: DEV_ORG_A,
+    su,
+    apis: [API, 'http://localhost:4001'],
+    oidc: {
+      issuer: ISSUER,
+      clientId: appEnv.OIDC_CLIENT_ID,
+      clientSecret: appEnv.OIDC_CLIENT_SECRET,
+    },
+    steadySeconds: 120,
+    chaosSeconds: 150,
+    failures: [
+      {
+        atSecond: 20,
+        name: 'the first API instance crashes',
+        run: async () => {
+          await crash(servers.first);
+          await sleep(5000);
+          servers.first = startServer('api', 'apps/api');
+        },
+      },
+      {
+        atSecond: 60,
+        name: 'Valkey restarts',
+        run: () => run('docker', [...compose, 'restart', 'valkey']),
+      },
+      {
+        atSecond: 95,
+        name: 'the second API instance crashes',
+        run: async () => {
+          await crash(servers.second);
+          await sleep(5000);
+          servers.second = startServer('api-2', 'apps/api', second);
+        },
+      },
+    ],
+    shortTokens: async () => {
+      const { base, headers } = await keycloakAdmin();
+      const realm = await (await fetch(base, { headers })).json();
+      const put = await fetch(base, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ ...realm, accessTokenLifespan: 45 }),
+      });
+      if (put.status !== 204) throw new Error(`token lifetime: HTTP ${put.status}`);
+    },
+    log,
+  });
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify(result, null, 2));
+  writeFileSync(join(OUT, 'summary.md'), `${markdown}\n`);
+  const statements = await topStatements(su);
+  writeFileSync(
+    join(OUT, 'pg-stat-statements.md'),
+    statements.map((s) => `${s.calls} calls, mean ${s.mean_ms} ms: ${s.query}`).join('\n'),
+  );
+  console.log(markdown);
+  if (!ok) process.exitCode = 1;
+}
+
+/** Direct access grants on the web client (E2E stack only, never in shipped config) + the load-test accounts. */
+async function prepareKeycloak() {
+  const { base, headers } = await keycloakAdmin();
   const [client] = await (await fetch(`${base}/clients?clientId=plan-web`, { headers })).json();
   const full = await (await fetch(`${base}/clients/${client.id}`, { headers })).json();
   const put = await fetch(`${base}/clients/${client.id}`, {
@@ -457,6 +538,12 @@ async function main() {
       timeoutMs: 90_000,
       status: (s) => s === 200,
     });
+
+    if (CHAT) {
+      await preflight();
+      await su.query('SELECT pg_stat_statements_reset()');
+      return await chatRun(su, api);
+    }
 
     const L = SCALES[scale].large;
     const ctx = {
