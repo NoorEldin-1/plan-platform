@@ -58,8 +58,11 @@ test.describe('Chat with real sessions', () => {
     await owner.page.keyboard.press('Enter');
     await expect(message(member.page, `hello ${MARK} changed`)).toContainText('(edited)');
 
-    // a written address opens, a list has its bullets
-    await say(owner.page, `see https://example.com/${MARK}. thanks`);
+    // a written address opens and is shown without its https://, a list has its bullets
+    await composer(owner.page).click();
+    await owner.page.keyboard.type(`see https://example.com/${MARK}. thanks`);
+    await owner.page.keyboard.press('Enter');
+    await expect(message(owner.page, `see example.com/${MARK}. thanks`)).toHaveCount(1);
     const link = message(member.page, `example.com/${MARK}`).getByRole('link');
     await expect(link).toHaveAttribute('href', `https://example.com/${MARK}`);
     await composer(owner.page).click();
