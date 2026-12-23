@@ -17,6 +17,7 @@ export interface ForeignIds {
 export const OUTBOX_HANDLER_FACTORIES = [
   'createAiIndexHandler',
   'createApprovalRetractionHandler',
+  'createChatProjectUpdatesHandler',
   'createExportJobHandler',
   'createFileScanHandler',
   'createInvitationEmailHandler',
@@ -136,6 +137,26 @@ for (const t of SEARCH_ACCESS)
       t === 'tenant.feature_flags.updated'
         ? { changes: { 'search.meilisearch': { from: false, to: true } } }
         : {},
+  };
+
+// Chat: one line about the project in the channel of that project
+(OUTBOX_EVENTS as Record<string, unknown>)['task.completed'] = {
+  note: 'chat: posts in the project channel of the event org; task, project and person are read inside it',
+  foreignPayload: (a: ForeignIds) => ({
+    taskId: a.id('tasks'),
+    projectId: a.id('projects'),
+    actorMembershipId: a.id('memberships'),
+  }),
+};
+for (const t of ['project.status_changed', 'project.milestone_achieved'])
+  (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
+    note: 'chat: posts in the project channel of the event org by resource id',
+    foreignPayload: (a: ForeignIds) => ({
+      to: 'active',
+      name: 'Probe',
+      actorMembershipId: a.id('memberships'),
+    }),
+    resourceTable: 'projects',
   };
 
 export const WORKER_JOBS: Readonly<Record<string, string>> = {
