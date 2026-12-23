@@ -49,5 +49,9 @@ test('on a phone the guide, language and theme are in the account menu', async (
     .poll(async () => (await page.locator('.topbar .search').boundingBox())!.width)
     .toBeGreaterThan(320);
   await page.locator('#global-search').press('Tab');
+  expect(
+    await page.evaluate(() => document.activeElement?.closest('.topbar') !== null),
+    'Tab stays in the bar',
+  ).toBe(true);
   await expect(page.locator('#me-menu')).toBeVisible();
 });

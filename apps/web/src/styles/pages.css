@@ -1293,8 +1293,11 @@
     .topbar .search input {
       font-size: 16px;
     }
+    /* out of sight and out of the way, not gone: Tab goes on to them */
     .topbar:has(.search input:focus) > :not(.search) {
-      display: none;
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
     }
   }
 }
