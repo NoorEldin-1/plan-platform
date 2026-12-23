@@ -150,6 +150,7 @@ describe('feature flagged nav (task 4.6a)', () => {
   it('flagged entries use known feature keys', () => {
     const flagged = NAV_ITEMS.filter((i) => i.feature).map((i) => [i.id, i.feature]);
     expect(flagged).toEqual([
+      ['chat', 'chat'],
       ['automation', 'automation'],
       ['ai', 'ai'],
       ['procedures', 'procedures'],
