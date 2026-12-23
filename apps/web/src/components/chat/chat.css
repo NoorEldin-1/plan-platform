@@ -547,6 +547,64 @@
   .ch-act[aria-pressed='true'] {
     color: var(--brand);
   }
+  /* ---- own messages: the other side, in a bubble ---- */
+  .ch-m.is-mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ch-m.is-mine .ch-m-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    /* room on the side of the others, also for the longest message */
+    padding-inline-start: clamp(28px, 12%, 120px);
+  }
+  .ch-m.is-mine .ch-m-main > * {
+    max-width: 100%;
+  }
+  .ch-m.is-mine .ch-who {
+    margin-bottom: 3px;
+  }
+  .ch-m.is-mine .ch-text {
+    max-width: min(76ch, 100%);
+    padding: 7px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--brand) 14%, var(--surface));
+  }
+  /* readable on the colour of the bubble */
+  .ch-m.is-mine .ch-text :is(a, .cm-mention) {
+    color: color-mix(in srgb, var(--brand) 72%, var(--ink));
+  }
+  .ch-m.is-mine .ch-text .cm-mention {
+    background: color-mix(in srgb, var(--brand) 14%, transparent);
+  }
+  .ch-m.is-mine .ch-edited {
+    color: var(--ink-2);
+  }
+  .ch-m.is-mine:not(.is-continued) .ch-text {
+    border-start-end-radius: 5px;
+  }
+  .ch-m.is-mine .ch-text .cm-rich > :last-child {
+    margin-bottom: 0;
+  }
+  .ch-m.is-mine .ch-m-main > .ch-editor {
+    align-self: stretch;
+  }
+  .ch-m.is-mine .ch-files,
+  .ch-m.is-mine .ch-reactions,
+  .ch-m.is-mine .ch-fail {
+    justify-content: flex-end;
+  }
+  .ch-m.is-mine .ch-files,
+  .ch-m.is-mine .ch-tasks {
+    width: 100%;
+  }
+  .ch-m.is-mine .ch-files li > * {
+    margin-inline-start: auto;
+  }
+  /* over the empty side, not over the words */
+  .ch-m.is-mine .ch-acts {
+    inset-inline: 18px auto;
+  }
   .ch-reactions {
     display: flex;
     flex-wrap: wrap;
