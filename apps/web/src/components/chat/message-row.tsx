@@ -237,13 +237,13 @@ function Reactions({
             className="ch-reaction"
             data-testid="chat-reaction"
             aria-pressed={r.users.some((u) => u.userId === me)}
-            aria-label={t('reactedWith', { names, emoji: r.emoji })}
             title={names}
             disabled={disabled}
             onClick={() => onToggle(r.emoji)}
           >
-            <span aria-hidden="true">{r.emoji}</span>
-            <span aria-hidden="true">{f.num(r.users.length)}</span>
+            <span>{r.emoji}</span>
+            <span>{f.num(r.users.length)}</span>
+            <span className="sr-only">{t('reacted', { names })}</span>
           </button>
         );
       })}
