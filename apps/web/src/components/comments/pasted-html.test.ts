@@ -14,13 +14,21 @@ describe('cleanPastedHtml', () => {
   it('puts every row of a table on its own line', () => {
     expect(
       cleanPastedHtml(
-        '<thead><tr><th>a</th></tr></thead><tbody>\n<tr><td>b</td></tr><tr><td>c</td></tr></tbody>',
+        '<thead><tr><th>a</th></tr></thead><tbody>\n<tr><td class="x">b</td></tr><tr><td>c</td></tr></tbody>',
       ),
     ).toBe(
-      '<thead><tr><th>a<br></th></tr></thead><tbody>\n<tr><td>b<br></td></tr><tr><td>c</td></tr></tbody>',
+      '<thead><tr><th>a</th></tr></thead><tbody>\n<tr><td class="x"><br>b</td></tr><tr><td><br>c</td></tr></tbody>',
     );
-    expect(cleanPastedHtml('<tr><td><p>a</p></td></tr><tr><td><p>b</p></td></tr>')).toBe(
-      '<tr><td><p>a</p></td></tr><tr><td><p>b</p></td></tr>',
+  });
+
+  it('takes the words out of cells that hold one paragraph, and leaves longer cells alone', () => {
+    expect(
+      cleanPastedHtml(
+        '<tr><td><p class="m">a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td></tr>',
+      ),
+    ).toBe('<tr><td>a | </td><td>b</td></tr><tr><td><br>c</td></tr>');
+    expect(cleanPastedHtml('<tr><td>a</td></tr><tr><td><p>b</p><p>c</p></td></tr>')).toBe(
+      '<tr><td>a</td></tr><tr><td><p>b</p><p>c</p></td></tr>',
     );
   });
 });
