@@ -12,8 +12,8 @@ RUN apk upgrade --no-cache \
 RUN rm -f /usr/local/bin/gosu /usr/local/bin/docker-entrypoint.sh /docker-entrypoint.sh \
   && command -v setpriv >/dev/null
 
-COPY lib.sh backup.sh restore.sh /opt/plan-backup/
-RUN chmod 755 /opt/plan-backup/backup.sh /opt/plan-backup/restore.sh
+COPY lib.sh backup.sh restore.sh serve.sh /opt/plan-backup/
+RUN chmod 755 /opt/plan-backup/backup.sh /opt/plan-backup/restore.sh /opt/plan-backup/serve.sh
 
 ENV BACKUP_TEXTFILE_DIR=/textfile
 WORKDIR /opt/plan-backup

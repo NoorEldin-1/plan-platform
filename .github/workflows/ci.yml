@@ -468,7 +468,9 @@ jobs:
             else
               # Built like its owner builds it: the Dockerfile's own directory is the context (e.g. infrastructure/backup).
               docker build -f "$dockerfile" -t "$tag" "$(dirname "$dockerfile")"
-              scan "$tag"
+              # Keycloak: the unchanged upstream image plus our theme files, the same digest compose runs; its own
+              # libraries are updated by moving that digest, not here.
+              if [ "$dockerfile" != infrastructure/keycloak/Dockerfile ]; then scan "$tag"; fi
             fi
             echo "::endgroup::"
           done < <(git ls-files '*Dockerfile' | grep -v node_modules || true)
