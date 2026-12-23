@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ### Added
 - Chat (behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions, unread counters and drafts. A Chat page in the sidebar with a live badge, for desktop and phone, in English and Arabic. Also available over the API and MCP.
 - Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search, muting, who is writing and who is online, and links to a single message.
+- Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
+
+### Fixed
+- The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
 
 ## [1.4.5] - 2026-12-23
 

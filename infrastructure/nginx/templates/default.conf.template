@@ -1,6 +1,7 @@
 # PLAN reverse proxy (task 4.10); named default.conf so it replaces the stock server of the nginx image. Rendered by the nginx image's envsubst step (/etc/nginx/templates -> conf.d).
 # NGINX_ENVSUBST_FILTER (docker-compose.prod.yml) limits substitution to PLAN_DOMAIN, AUTH_DOMAIN, FILES_DOMAIN,
-# INTERNAL_PROXY_SECRET, UPLOAD_PROXY_MAX_BODY and EDGE_TRUSTED_PROXY; every other $name is an nginx variable.
+# INTERNAL_PROXY_SECRET, UPLOAD_PROXY_MAX_BODY, EDGE_TRUSTED_PROXY, EDGE_HSTS and the four upstream names (*_HOST); every
+# other $name is an nginx variable.
 #
 # Listeners (container ports):
 #   80    redirect to https (+ the loopback healthcheck); published in standalone mode only
@@ -38,9 +39,10 @@ real_ip_header X-Forwarded-For;
 real_ip_recursive off;
 
 # HSTS is sent by whichever layer terminates the public TLS: nginx on 443 (standalone), the edge proxy in edge mode
-# (never both). An empty value suppresses the header.
+# (never both). An empty value suppresses the header. EDGE_HSTS is for an edge that adds no headers (Traefik on Dokploy).
 map $server_port $plan_hsts {
   443 "max-age=31536000; includeSubDomains";
+  8080 "${EDGE_HSTS}";
   default "";
 }
 
@@ -91,7 +93,7 @@ server {
   client_max_body_size 10m;
   location = /metrics { return 404; }
   location / {
-    set $up_keycloak_admin http://keycloak:8080;
+    set $up_keycloak_admin http://${KEYCLOAK_HOST}:8080;
     proxy_pass $up_keycloak_admin;
     proxy_http_version 1.1;
     proxy_set_header Connection "";
@@ -128,7 +130,7 @@ server {
   # Coarse rate limits: sign-in flow of the web app, inbound webhooks.
   location /auth/ {
     limit_req zone=plan_signin burst=20 nodelay;
-    set $up_web http://web:3000;
+    set $up_web http://${WEB_HOST}:3000;
     proxy_pass $up_web;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -138,7 +140,7 @@ server {
 
   location /api/v1/webhooks/ {
     limit_req zone=plan_webhooks burst=40 nodelay;
-    set $up_api http://api:4000;
+    set $up_api http://${API_HOST}:4000;
     proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -152,7 +154,7 @@ server {
   location ~ "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" {
     limit_req zone=plan_api burst=40 nodelay;
     # `set` must come before `rewrite ... break`: break stops every later rewrite-module directive, `set` included.
-    set $up_api http://api:4000;
+    set $up_api http://${API_HOST}:4000;
     rewrite "^/\.well-known/oauth-protected-resource/api/v1/mcp(/[0-9a-fA-F-]{36})?/?$" /api/v1/mcp/.well-known/oauth-protected-resource$1 break;
     proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
@@ -163,7 +165,7 @@ server {
 
   location /api/ {
     limit_req zone=plan_api burst=40 nodelay;
-    set $up_api http://api:4000;
+    set $up_api http://${API_HOST}:4000;
     proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -177,7 +179,7 @@ server {
   # The client now uses /rt/ticket (outside the edge's WebSocket proxy prefix). This path still works through nginx,
   # but NOT behind an OpenLiteSpeed WebSocket Proxy entry on /realtime/, which answers 404 for it.
   location = /realtime/ticket {
-    set $up_web http://web:3000;
+    set $up_web http://${WEB_HOST}:3000;
     proxy_pass $up_web;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -186,7 +188,7 @@ server {
   }
 
   location /realtime/ {
-    set $up_api http://api:4000;
+    set $up_api http://${API_HOST}:4000;
     proxy_pass $up_api;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Upgrade $http_upgrade;
@@ -198,7 +200,7 @@ server {
   }
 
   location / {
-    set $up_web http://web:3000;
+    set $up_web http://${WEB_HOST}:3000;
     proxy_pass $up_web;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -227,7 +229,7 @@ server {
   location ^~ /realms/master { return 404; }
   location / {
     limit_req zone=plan_auth burst=30 nodelay;
-    set $up_keycloak http://keycloak:8080;
+    set $up_keycloak http://${KEYCLOAK_HOST}:8080;
     proxy_pass $up_keycloak;
     include /etc/nginx/snippets/proxy.conf;
     proxy_set_header Connection "";
@@ -251,7 +253,7 @@ server {
 
   location = /metrics { return 404; }
   location / {
-    set $up_s3 http://seaweedfs:8333;
+    set $up_s3 http://${S3_HOST}:8333;
     proxy_pass $up_s3;
     # SigV4 signs the Host header: forward it unchanged.
     proxy_set_header Host $host;

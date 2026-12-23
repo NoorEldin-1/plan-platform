@@ -247,7 +247,12 @@ test.describe('Chat tools with real sessions', () => {
   });
 
   for (const locale of ['en', 'ar'] as const)
-    test(`thread, panels and phone are accessible (${locale})`, async ({ browser }) => {
+    test(`thread, panels and phone are accessible (${locale})`, async ({ browser }, info) => {
+      const shot = async (page: Page, name: string) =>
+        info.attach(`${name}-${locale}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       const org = psql(
         `SELECT id FROM chat_channels WHERE kind = 'org' AND organization_id = ${ORG}`,
       );
@@ -260,6 +265,7 @@ test.describe('Chat tools with real sessions', () => {
         await expect(desk.page.locator('.ch-side header')).toBeVisible();
         await settleAnimations(desk.page);
         await expectNoSeriousA11yViolations(desk.page);
+        await shot(desk.page, side === root ? 'thread' : side);
       }
       await desk.context.close();
 
@@ -274,6 +280,10 @@ test.describe('Chat tools with real sessions', () => {
       expect(wide, 'sideways scrolling').toBeLessThanOrEqual(0);
       await settleAnimations(phone.page);
       await expectNoSeriousA11yViolations(phone.page);
+      await shot(phone.page, 'phone-thread');
+      await openChat(phone.page, `/chat/${org}`);
+      await expect(phone.page.getByTestId('chat-conversation')).toBeVisible();
+      await shot(phone.page, 'phone');
       await phone.context.close();
     });
 });
