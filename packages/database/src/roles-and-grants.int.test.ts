@@ -170,6 +170,8 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'task_recurrence_scan',
           'task_recurrence_scan_projects',
           'daily_summary_scan',
+          'chat_retention_scan',
+          'chat_retention',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -186,6 +188,31 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(`${dispatcher[0].qual} ${dispatcher[0].with_check}`).toMatch(
       /current_setting\('app\.outbox_dispatch'::text, true\) = 'on'::text/,
     );
+    // Deleting old chat messages: only the owner of its functions, only behind its own flag, and in shared tables only
+    // the rows of the chat.
+    const retention = rows.filter((r) => r.policyname.startsWith('chat_retention'));
+    expect(retention.map((r) => `${r.tablename} ${r.cmd}`).sort()).toEqual([
+      'chat_attachments ALL',
+      'chat_channels SELECT',
+      'chat_mentions ALL',
+      'chat_message_revisions ALL',
+      'chat_messages ALL',
+      'chat_reactions ALL',
+      'chat_task_links ALL',
+      'files ALL',
+      'legal_holds SELECT',
+      'notifications ALL',
+      'outbox_events ALL',
+      'tenant_settings SELECT',
+    ]);
+    for (const p of retention) {
+      expect(String(p.roles), p.tablename).toBe('{plan_migrator}');
+      expect(p.qual, p.tablename).toContain(
+        "current_setting('app.chat_retention'::text, true) = 'on'::text",
+      );
+      if (['files', 'notifications', 'outbox_events'].includes(p.tablename))
+        expect(p.qual, p.tablename).toMatch(/ AND .*(resource_type|event_type)/);
+    }
   });
 
   it('approval_timers_scan: SELECT-only, plan_migrator-only, open only while the timer discovery function runs', async () => {
@@ -722,6 +749,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       chat_messages: 'SI--',
       chat_message_revisions: 'SI--',
       chat_mentions: 'SI--',
+      chat_reactions: 'SI-D',
+      chat_attachments: 'SI--',
+      chat_task_links: 'SI--',
+      push_subscriptions: 'SI-D',
       ai_conversations: 'SI--',
       ai_conversation_messages: 'SI--',
       ai_pending_actions: 'SI--',
@@ -887,6 +918,10 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       chat_messages: '----',
       chat_message_revisions: '----',
       chat_mentions: '----',
+      chat_reactions: '----',
+      chat_attachments: '----',
+      chat_task_links: '----',
+      push_subscriptions: 'S--D',
       ai_conversations: '---D',
       ai_conversation_messages: '---D',
       ai_pending_actions: '---D',
@@ -1022,6 +1057,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_automation_runs_due', app: true, worker: false, public_: false },
       { proname: 'plan_automation_timers_due', app: false, worker: true, public_: false },
       { proname: 'plan_bump_version', app: false, worker: false, public_: false },
+      { proname: 'plan_chat_retention_due', app: false, worker: true, public_: false },
+      { proname: 'plan_chat_retention_purge', app: false, worker: true, public_: false },
       { proname: 'plan_check_grant_scope', app: false, worker: false, public_: false },
       { proname: 'plan_competitors_due', app: false, worker: true, public_: false },
       { proname: 'plan_content_immutable', app: false, worker: false, public_: false },

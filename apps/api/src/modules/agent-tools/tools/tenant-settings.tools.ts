@@ -33,7 +33,7 @@ export const TENANT_SETTINGS_TOOLS: readonly ToolDef[] = [
     gate: 'org',
     route: 'PATCH /settings',
     description:
-      'Change organization settings: supportEmail (or null), notificationDigestHour (0-23), allowGuestInvites. Pass expectedVersion from get_organization_settings.',
+      'Change organization settings: supportEmail (or null), notificationDigestHour (0-23), allowGuestInvites, chatRetentionDays (30-3650: older chat messages are deleted for good; null keeps them). Pass expectedVersion from get_organization_settings.',
     input: routeInput({}, updateTenantSettingsBody),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], updateTenantSettingsBody);

@@ -21,6 +21,7 @@
 // Host ports honour the same variables as the compose file: POSTGRES_PORT, VALKEY_PORT (use 6380 when a local Redis
 // owns 6379), KEYCLOAK_PORT, S3_PORT, SMTP_PORT, MAILPIT_UI_PORT. The repository `.env` is deliberately not read.
 import { spawn, spawnSync } from 'node:child_process';
+import { createECDH } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import {
@@ -81,6 +82,9 @@ const WEB_NO_DEV_TOOLS = `http://localhost:${PORTS.webNoDevTools}`;
 const API = `http://localhost:${PORTS.api}`;
 const WORKER = `http://localhost:${PORTS.worker}`;
 
+const pushKeys = createECDH('prime256v1');
+pushKeys.generateKeys();
+
 /** Configuration shared by the API and the web app (what an operator would put in the environment). */
 const appEnv = {
   ...process.env,
@@ -125,6 +129,10 @@ const appEnv = {
   // Task 3.7b: social publishing against the compose `mock-social` test double (TEST MODE). A fixed throw-away key
   // (never a real secret) seals the mock accounts' tokens; the worker scans for due jobs twice a second.
   SOCIAL_TOKEN_ENCRYPTION_KEYS: 't1:ZTJlLXNvY2lhbC10b2tlbi1rZXktMDEyMzQ1Njc4OSE=',
+  // Web push: a pair for this run only.
+  VAPID_PUBLIC_KEY: pushKeys.getPublicKey('base64url'),
+  VAPID_PRIVATE_KEY: pushKeys.getPrivateKey('base64url'),
+  VAPID_SUBJECT: 'mailto:ops@plan.test',
   // v1.2 project profile: a fixed throw-away key (never a real secret) seals the test-account secrets.
   PROFILE_SECRET_KEYS: 'p1:ZTJlLXByb2ZpbGUtc2VjcmV0LWtleS0wMTIzNDU2Nzg=',
   SOCIAL_MOCK_PROVIDER_URL: `http://localhost:${port('MOCK_SOCIAL_PORT', 4900)}`,

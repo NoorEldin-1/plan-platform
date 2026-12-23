@@ -15,6 +15,7 @@ import { JWT_VERIFIER } from '../auth/auth.guard.js';
 import type { ActiveOrganization } from '../auth/auth.types.js';
 import { IdentityService } from '../auth/identity.service.js';
 import { MembershipService } from '../auth/membership.service.js';
+import { PresenceService } from './presence.service.js';
 import { REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
 import { RealtimeService } from './realtime.service.js';
 import { CLIENT_SUBSCRIBABLE_TYPES, ResourceAuthorizers } from './resource-authorizers.js';
@@ -22,6 +23,7 @@ import { CLIENT_SUBSCRIBABLE_TYPES, ResourceAuthorizers } from './resource-autho
 /** Per-socket facts, all derived on the server from the verified token and the membership. */
 interface SocketIdentity {
   userId: string;
+  displayName: string;
   organizationId: string;
   membershipId: string;
   principal: ActiveOrganization['principal'];
@@ -43,6 +45,11 @@ export type SubscribeAck =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** Resources whose readers may tell each other that they are writing. */
+const TYPING_TYPES: ReadonlySet<string> = new Set(['chat_channel']);
+/** One "is writing" per socket in this time; the rest is dropped. */
+const TYPING_EVERY_MS = 1500;
 
 /** Handshake rejection: `connect_error` on the client with `message` = code and `data.code` = code. */
 function handshakeError(
@@ -74,6 +81,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     private readonly adapterHost: HttpAdapterHost,
     private readonly realtime: RealtimeService,
     private readonly authorizers: ResourceAuthorizers,
+    private readonly presence: PresenceService,
     private readonly identities: IdentityService,
     private readonly memberships: MembershipService,
     @Inject(JWT_VERIFIER) private readonly verifier: JwtVerifier,
@@ -140,6 +148,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     }
     const who: SocketIdentity = {
       userId: user.id,
+      displayName: user.displayName,
       organizationId: org.organizationId,
       membershipId: org.membershipId,
       principal: org.principal,
@@ -183,7 +192,13 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
           });
       }, this.config.revalidateSeconds * 1000).unref(),
     );
-    socket.on('disconnect', () => timers.forEach((t) => clearTimeout(t)));
+    // Gone while the rooms were being joined: its `disconnect` event has already passed.
+    const here = !client && socket.connected;
+    if (here) this.presence.connected(who.organizationId, who.userId);
+    socket.on('disconnect', () => {
+      timers.forEach((t) => clearTimeout(t));
+      if (here) this.presence.disconnected(who.organizationId, who.userId);
+    });
 
     socket.on('subscribe', (request: unknown, ack?: (r: SubscribeAck) => void) => {
       void this.subscribe(socket, who, request, true).then((r) => ack?.(r));
@@ -191,6 +206,29 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     socket.on('unsubscribe', (request: unknown, ack?: (r: SubscribeAck) => void) => {
       void this.subscribe(socket, who, request, false).then((r) => ack?.(r));
     });
+    socket.on('typing', (request: unknown) => this.typing(socket, who, request));
+  }
+
+  /** Passes "is writing" on to a room this socket is already in: being in it is the authorization. Never stored. */
+  private typing(socket: Socket, who: SocketIdentity, request: unknown): void {
+    const r = request as { type?: unknown; id?: unknown; thread?: unknown } | null;
+    if (typeof r !== 'object' || r === null) return;
+    if (typeof r.type !== 'string' || !TYPING_TYPES.has(r.type)) return;
+    if (typeof r.id !== 'string' || !UUID.test(r.id)) return;
+    const thread = typeof r.thread === 'string' && UUID.test(r.thread) ? r.thread : null;
+    const room = realtimeRooms.resource(who.organizationId, r.type, r.id);
+    if (!socket.rooms.has(room)) return;
+    const now = Date.now();
+    if (now - ((socket.data.typedAt as number | undefined) ?? 0) < TYPING_EVERY_MS) return;
+    socket.data.typedAt = now;
+    this.realtime
+      .publish(room, 'resource.typing', {
+        type: r.type,
+        id: r.id.toLowerCase(),
+        thread,
+        user: { userId: who.userId, displayName: who.displayName },
+      })
+      .catch((e: Error) => this.logger.warn(`typing push failed: ${e.message}`));
   }
 
   private async enforceSocketLimit(who: SocketIdentity, current: Socket): Promise<void> {

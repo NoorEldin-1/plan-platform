@@ -99,6 +99,7 @@ describe('organization settings card', () => {
           supportEmail: null,
           notificationDigestHour: 8,
           allowGuestInvites: true,
+          chatRetentionDays: null,
           version: 0,
           updatedAt: null,
         }}
@@ -107,7 +108,9 @@ describe('organization settings card', () => {
     await user.type(screen.getByLabelText('Support email'), 'nope');
     await user.clear(screen.getByLabelText(/Daily summary hour/));
     await user.type(screen.getByLabelText(/Daily summary hour/), '30');
+    await user.type(screen.getByLabelText(/Keep chat messages/), '7');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(screen.getByText('Enter 30 to 3650 days, or leave empty.')).toBeTruthy();
     expect(await screen.findByText('Enter a valid email address.')).toBeTruthy();
     expect(screen.getByText('Enter a whole number from 0 to 23.')).toBeTruthy();
     expect(updateSettingsAction).not.toHaveBeenCalled();

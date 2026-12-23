@@ -291,6 +291,7 @@ describe('periodic jobs with both tenants present', () => {
     await runtime.approvalTimers.tick();
     await runtime.reportSchedules.tick();
     await runtime.aiRetention.tick();
+    await runtime.chatRetention.tick();
     await runtime.automationTimers.tick();
     await runtime.publishing?.tick();
     await runtime.metrics?.tick();

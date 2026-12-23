@@ -1630,6 +1630,7 @@ erDiagram
     text support_email "nullable"
     int notification_digest_hour
     boolean allow_guest_invites
+    int chat_retention_days "nullable"
     uuid updated_by_user_id "nullable"
     int version
     timestamptz created_at
@@ -1919,6 +1920,7 @@ erDiagram
     int root_count
     int last_change
     timestamptz last_message_at "nullable"
+    boolean project_updates
     uuid created_by_user_id
     timestamptz archived_at "nullable"
     int version
@@ -1933,6 +1935,7 @@ erDiagram
     boolean joined
     int last_read_seq
     int read_root_no
+    boolean muted
     timestamptz created_at
   }
   chat_messages {
@@ -1951,6 +1954,9 @@ erDiagram
     timestamptz edited_at "nullable"
     timestamptz deleted_at "nullable"
     uuid deleted_by_user_id "nullable"
+    timestamptz pinned_at "nullable"
+    uuid pinned_by_user_id "nullable"
+    jsonb update_info "nullable"
     timestamptz created_at
   }
   chat_message_revisions {
@@ -1969,6 +1975,42 @@ erDiagram
     uuid message_id
     uuid mentioned_user_id
     int seq
+    timestamptz created_at
+  }
+  chat_reactions {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid user_id
+    text emoji
+    timestamptz created_at
+  }
+  chat_attachments {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid file_id
+    int position
+    timestamptz created_at
+  }
+  chat_task_links {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid task_id
+    uuid created_by_user_id
+    timestamptz created_at
+  }
+  push_subscriptions {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text endpoint
+    text p256dh
+    text auth
     timestamptz created_at
   }
 ```

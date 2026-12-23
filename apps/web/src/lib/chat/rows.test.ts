@@ -7,7 +7,10 @@ import {
   STEP,
   buildRows,
   docToText,
+  foundIn,
+  mentionedIn,
   moveWindow,
+  taskIdsIn,
   textToDoc,
   visibleRange,
 } from './rows';
@@ -29,6 +32,12 @@ const msg = (seq: number, over: Partial<ChatMessageDto> = {}): ChatMessageDto =>
   deletedAt: null,
   replyCount: 0,
   lastReplyAt: null,
+  replyUsers: [],
+  reactions: [],
+  attachments: [],
+  pinned: null,
+  taskIds: [],
+  update: null,
   ...over,
 });
 const many = (n: number) => Array.from({ length: n }, (_, i) => msg((i + 1) * 2));
@@ -147,5 +156,56 @@ describe('text', () => {
     } as unknown as RichDoc;
     expect(docToText(doc)).toBe('Hello @Mona\none\ntwo');
     expect(docToText(null)).toBe('');
+  });
+});
+
+describe('tasks in a message', () => {
+  const id = '0b8f8f52-52a8-4f0c-8f0e-1d2c3b4a5968';
+  it('finds links to tasks of this site only, each once', () => {
+    const body = textToDoc(
+      `see https://plan.test/tasks/${id} and https://plan.test/tasks/${id}?x=1 not https://evil.test/tasks/${id.replace('0b', '1b')}`,
+    );
+    expect(taskIdsIn({ body, update: null }, 'plan.test')).toEqual([id]);
+    expect(taskIdsIn({ body: null, update: null }, 'plan.test')).toEqual([]);
+  });
+  it('knows whom a message mentions', () => {
+    const body = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'u1', label: 'Sara' } }] },
+      ],
+    } as unknown as RichDoc;
+    expect(mentionedIn(body)).toEqual(['u1']);
+    expect(mentionedIn(null)).toEqual([]);
+  });
+  it('an update stands alone and does not mark the conversation as new', () => {
+    const update = { type: 'project_status', status: 'active' } as const;
+    const rows = draw([msg(1), msg(2, { update }), msg(3)], { newAfter: 1 });
+    expect(rows.map((r) => r.continued)).toEqual([false, false, false]);
+    expect(draw([msg(1), msg(2, { update })], { newAfter: 1 }).some((r) => r.firstNew)).toBe(false);
+  });
+});
+
+describe('foundIn', () => {
+  const hits = (text: string, q: string) =>
+    foundIn(text, q)
+      .filter((p) => p.hit)
+      .map((p) => p.text);
+  it('marks beginnings of words, in both languages, without changing the text', () => {
+    expect(hits('Budget and budgets, not debudget', 'bud')).toEqual(['Bud', 'bud']);
+    expect(hits('ميزانية المشروع', 'ميزان')).toEqual(['ميزان']);
+    expect(
+      foundIn('a.b (c)', 'b c')
+        .map((p) => p.text)
+        .join(''),
+    ).toBe('a.b (c)');
+  });
+  it('shows the place of the hit in a long message', () => {
+    const parts = foundIn(`${'word '.repeat(200)}needle`, 'needle');
+    expect(parts[0]!.text).toBe('…');
+    expect(parts.at(-1)).toEqual({ text: 'needle', hit: true });
+  });
+  it('is safe with signs that mean something in a pattern', () => {
+    expect(hits('what?', '?+*(')).toEqual([]);
   });
 });

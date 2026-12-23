@@ -1366,6 +1366,75 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'list',
+        title: {
+          en: 'Threads, reactions, files and pins',
+          ar: 'الردود والتفاعلات والملفات والتثبيت',
+        },
+        link: '/chat',
+        items: [
+          {
+            en: 'Reply in a thread: point at a message and press the speech bubble. The answers open beside the conversation, and the message shows how many there are. The people in the thread are notified.',
+            ar: 'الرد في محادثة فرعية: قف على الرسالة واضغط فقاعة الكلام. الردود بتفتح جنب المحادثة، والرسالة بيظهر عليها عددهم. واللي مشاركين في الردود بيوصلهم إشعار.',
+          },
+          {
+            en: 'React with one press on 👍 or ✅, or choose another emoji. Press a reaction again to take it back.',
+            ar: 'التفاعل: ضغطة واحدة على 👍 أو ✅، أو اختار رمز تاني. ولو ضغطت على نفس التفاعل تاني بيتشال.',
+          },
+          {
+            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done.',
+            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص.',
+          },
+          {
+            en: 'Pin a message that people come back to. “Pinned messages” and “Files” are in the menu at the top of the conversation.',
+            ar: 'ثبّت الرسالة اللي الفريق بيرجع لها. “الرسائل المثبتة” و“الملفات” في القائمة اللي فوق المحادثة.',
+          },
+          {
+            en: 'Search with the magnifier at the top, in this conversation or in all of yours. A press on a result goes to that message.',
+            ar: 'ابحث من العدسة اللي فوق، في المحادثة دي أو في كل محادثاتك. والضغط على نتيجة بيوديك للرسالة نفسها.',
+          },
+          {
+            en: 'Catch up quickly: after you were away, press “Summarize” on the “New messages” line, or “Summary” in the menu. It shows who wrote, where you are mentioned and, when AI is on, the main points. A press on a point goes to its message.',
+            ar: 'الحق اللي فاتك بسرعة: لما ترجع اضغط “لخّص” على سطر “الرسائل الجديدة”، أو “ملخص” من القائمة. هتشوف مين كتب، وفين أشاروا لك، ولو الذكاء الاصطناعي شغال هتشوف أهم النقاط. والضغط على نقطة بيوديك لرسالتها.',
+          },
+          {
+            en: 'Mute a busy conversation from its menu: no badge any more, except when somebody mentions you.',
+            ar: 'اكتم المحادثة الزحمة من قائمتها: مش هيظهر عداد، إلا لو حد أشار لك.',
+          },
+          {
+            en: 'A green dot means the person has Plane open now, and the line under the field shows who is writing.',
+            ar: 'النقطة الخضرا معناها إن الشخص فاتح Plane دلوقتي، والسطر اللي تحت خانة الكتابة بيوريك مين بيكتب.',
+          },
+          {
+            en: 'Get told while Plane is closed: press “Turn on” under the list of conversations, or switch on “Notifications on this device” in Notifications → Preferences, and allow it in the browser. You hear about direct messages, mentions and answers in your threads. The notification says who wrote, never the text. Do it once on each device. Signing out stops it on that device. No switch there means that browser cannot do it.',
+            ar: 'اعرف بالجديد وPlane مقفول: اضغط “تفعيل” تحت قائمة المحادثات، أو شغّل “الإشعارات على هذا الجهاز” من الإشعارات ← التفضيلات، ووافق في المتصفح. هيوصلك إشعار بالرسايل الخاصة والإشارات والردود في محادثاتك الفرعية. الإشعار بيقول مين كتب، ومش بيعرض النص. اعملها مرة على كل جهاز، وتسجيل الخروج بيوقفها على الجهاز ده. ولو المفتاح مش ظاهر يبقى المتصفح ده مش بيدعمها.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: { en: 'Chat and your tasks', ar: 'الشات وتاسكاتك' },
+        link: '/chat',
+        items: [
+          {
+            en: 'Make a task from a message: point at the message and press “Create a task”. The title comes from the message, and the person it mentions is suggested. The task stays as a card under the message, with its status now.',
+            ar: 'اعمل تاسك من رسالة: قف على الرسالة واضغط “إنشاء مهمة”. العنوان بييجي من الرسالة، والشخص اللي متشاورله فيها بيتقترح. والتاسك بتفضل كارت تحت الرسالة وعليها حالتها دلوقتي.',
+          },
+          {
+            en: 'Paste the link of a task and its card appears. Everybody sees only the tasks they have access to.',
+            ar: 'الصق لينك تاسك وهيظهر الكارت بتاعها. وكل واحد بيشوف بس التاسكات اللي ليه صلاحية عليها.',
+          },
+          {
+            en: 'The task’s page has “Came from chat”, which goes back to the message.',
+            ar: 'صفحة التاسك فيها “جاءت من الشات”، وبترجعك للرسالة.',
+          },
+          {
+            en: 'The channel of a project says when a task is completed, a milestone is reached or the project’s status changes. These lines never count as unread. Whoever runs the project can switch them off from the channel’s menu: “Stop project updates”.',
+            ar: 'قناة المشروع بتقول لما تاسك تخلص أو مرحلة رئيسية تتحقق أو حالة المشروع تتغير. السطور دي مش بتتحسب كرسايل جديدة. واللي بيدير المشروع يقدر يوقفها من قائمة القناة: “إيقاف تحديثات المشروع”.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {
@@ -1379,6 +1448,15 @@ export const SECTIONS: Section[] = [
         text: {
           en: 'Turn it on with the “Chat” feature flag (Admin → Settings). It is off until you do.',
           ar: 'شغّله من علامة الميزة “الشات” (الإدارة ← الإعدادات). بيفضل مقفول لحد ما تشغّله.',
+        },
+        roles: ['owner'],
+      },
+      {
+        kind: 'note',
+        tone: 'warn',
+        text: {
+          en: 'Messages are kept for ever unless you choose a number of days in Admin → Settings: “Keep chat messages (days)”, from 30 days to 10 years. Older messages and their files are then deleted for everybody and cannot come back. A thread goes as a whole, once its last answer is old enough, and nothing under a legal hold is deleted.',
+          ar: 'الرسايل بتفضل محفوظة دايمًا، إلا لو اخترت عدد أيام من الإدارة ← الإعدادات: “مدة الاحتفاظ برسائل الشات (بالأيام)”، من 30 يوم لحد 10 سنين. ساعتها الرسايل الأقدم وملفاتها بتتمسح عند الكل ومش بترجع. المحادثة الفرعية بتتمسح كلها مع بعض لما آخر رد فيها يبقى قديم، وأي حاجة عليها حجز قانوني مش بتتمسح.',
         },
         roles: ['owner'],
       },

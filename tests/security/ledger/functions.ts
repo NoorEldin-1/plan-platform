@@ -43,6 +43,17 @@ export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
     roles: ['plan_app'],
     note: 'lists organizations with queued AI sources (ids only); the API indexes each inside its own tenant',
   },
+  plan_chat_retention_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'organizations with chat messages past their own limit (ids only)',
+  },
+  plan_chat_retention_purge: {
+    kind: 'tenant',
+    roles: ['plan_worker'],
+    probe: (i) => ['SELECT * FROM plan_chat_retention_purge($1::uuid, now(), 10)', [i.A]],
+    note: 'deletes old chat messages of ONE organization; returns counts and file ids, never content',
+  },
   plan_competitors_due: {
     kind: 'discovery',
     roles: ['plan_worker'],

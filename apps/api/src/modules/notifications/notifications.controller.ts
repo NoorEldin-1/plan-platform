@@ -5,6 +5,8 @@ import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import {
   listDeliveriesQuery,
   listNotificationsQuery,
+  removePushSubscriptionBody,
+  savePushSubscriptionBody,
   setPreferenceBody,
   type DeliveryPage,
   type ListDeliveriesQuery,
@@ -12,9 +14,14 @@ import {
   type NotificationItem,
   type NotificationPage,
   type PreferenceItem,
+  type PushDevices,
+  type PushSetup,
+  type RemovePushSubscriptionBody,
+  type SavePushSubscriptionBody,
   type SetPreferenceBody,
 } from './notifications.schemas.js';
 import { NotificationsService } from './notifications.service.js';
+import { PushService } from './push.service.js';
 
 /**
  * The signed-in user's notification center. Every route except `deliveries` is self-service: it only ever sees
@@ -22,7 +29,10 @@ import { NotificationsService } from './notifications.service.js';
  */
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+  ) {}
 
   @Get()
   @SkipPermissionCheck()
@@ -59,6 +69,33 @@ export class NotificationsController {
     @Body(new ZodPipe(setPreferenceBody)) body: SetPreferenceBody,
   ): Promise<PreferenceItem[]> {
     return this.notifications.setPreference(actor, body);
+  }
+
+  /** Notifications of the browser itself: the key to subscribe with and how many devices are on. */
+  @Get('push')
+  @SkipPermissionCheck()
+  pushSetup(@CurrentActor() actor: Actor): Promise<PushSetup> {
+    return this.push.setup(actor);
+  }
+
+  @Post('push/subscriptions')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  savePush(
+    @CurrentActor() actor: Actor,
+    @Body(new ZodPipe(savePushSubscriptionBody)) body: SavePushSubscriptionBody,
+  ): Promise<PushDevices> {
+    return this.push.save(actor, body);
+  }
+
+  @Post('push/subscriptions/remove')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  removePush(
+    @CurrentActor() actor: Actor,
+    @Body(new ZodPipe(removePushSubscriptionBody)) body: RemovePushSubscriptionBody,
+  ): Promise<PushDevices> {
+    return this.push.remove(actor, body);
   }
 
   /** Delivery records (failures by default) for organization administrators. */

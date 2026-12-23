@@ -89,6 +89,10 @@ export const iconPaths = {
     '<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14.5a5 5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/>',
+  pin: '<path d="M12 16v5M8 3h8l-1 6 3 4v3H6v-3l3-4z"/>',
+  bellOff:
+    '<path d="M10.5 21a2 2 0 0 0 3 0M6 8a6 6 0 0 1 9.3-5M18 8c0 5 2 7 2 7M4 17h13M6 8c0 4-1 6-2 9M3 3l18 18"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
 } as const;
 

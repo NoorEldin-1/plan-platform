@@ -1,4 +1,10 @@
-import { NOTIFICATION_CATEGORY_KEYS, NOTIFICATION_CHANNELS } from '@plan/notifications';
+import {
+  isPushAuth,
+  isPushEndpoint,
+  isPushPublicKey,
+  NOTIFICATION_CATEGORY_KEYS,
+  NOTIFICATION_CHANNELS,
+} from '@plan/notifications';
 import { z } from 'zod';
 
 export const NOTIFICATIONS_MAX_LIMIT = 100;
@@ -39,6 +45,27 @@ export const listDeliveriesQuery = z.strictObject({
   cursor: text(512).optional(),
 });
 export type ListDeliveriesQuery = z.output<typeof listDeliveriesQuery>;
+
+/** `POST /notifications/push/subscriptions`: what the browser's push manager returned. */
+export const savePushSubscriptionBody = z.strictObject({
+  endpoint: text(1000).refine(isPushEndpoint, 'Not the address of a known push service'),
+  p256dh: text(100).refine(isPushPublicKey, 'Not a push key'),
+  auth: text(40).refine(isPushAuth, 'Not a push secret'),
+});
+export type SavePushSubscriptionBody = z.output<typeof savePushSubscriptionBody>;
+
+/** `POST /notifications/push/subscriptions/remove`: one browser, or all of the caller's without `endpoint`. */
+export const removePushSubscriptionBody = z.strictObject({ endpoint: text(1000).optional() });
+export type RemovePushSubscriptionBody = z.output<typeof removePushSubscriptionBody>;
+
+export interface PushDevices {
+  /** Browsers of the caller that get notifications. */
+  devices: number;
+}
+export interface PushSetup extends PushDevices {
+  /** Key to subscribe with; null when this installation has no web push. */
+  publicKey: string | null;
+}
 
 export interface NotificationItem {
   id: string;

@@ -87,6 +87,7 @@ function firstUnread(
   if (at === 0 && opts.hasOlder) return null;
   for (let i = at; i < items.length; i++) {
     const m = items[i]!;
+    if (m.update) continue; // what happens in the project is never unread
     if (m.author.userId !== opts.me && !(m.deletedAt && m.replyCount === 0)) return m.id;
   }
   return null;
@@ -115,6 +116,8 @@ export function buildRows(
         !firstNew &&
         !!prev &&
         !prev.deletedAt &&
+        !prev.update &&
+        !m.update &&
         prev.author.userId === m.author.userId &&
         Date.parse(m.createdAt) - Date.parse(prev.createdAt) < GROUP_MS,
     });
@@ -156,4 +159,69 @@ export function docToText(doc: RichDoc | null): string {
   };
   walk(doc as unknown as Node);
   return out.trim();
+}
+
+type AnyNode = {
+  type?: string;
+  text?: string;
+  attrs?: { id?: unknown };
+  marks?: { type: string; attrs?: { href?: string } }[];
+  content?: AnyNode[];
+};
+
+/** Tasks of this site that are linked in the text of a message, as a link or as a pasted address. */
+export function taskIdsIn(m: Pick<ChatMessageDto, 'body' | 'update'>, host: string): string[] {
+  if (!m.body || m.update) return [];
+  const found = new Set<string>();
+  const read = (s: string | undefined) => {
+    for (const hit of s?.matchAll(TASK_LINK) ?? [])
+      if (hit[1]!.toLowerCase() === host.toLowerCase()) found.add(hit[2]!.toLowerCase());
+  };
+  const walk = (n: AnyNode): void => {
+    read(n.text);
+    n.marks?.forEach((x) => read(x.attrs?.href));
+    n.content?.forEach(walk);
+  };
+  walk(m.body as unknown as AnyNode);
+  return [...found].slice(0, 5);
+}
+const TASK_LINK =
+  /https?:\/\/([^/\s]+)\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+
+/** User ids of the people a message mentions, first one first. */
+export function mentionedIn(doc: RichDoc | null): string[] {
+  const out: string[] = [];
+  const walk = (n: AnyNode): void => {
+    if (n.type === 'mention' && typeof n.attrs?.id === 'string') out.push(n.attrs.id);
+    n.content?.forEach(walk);
+  };
+  if (doc) walk(doc as unknown as AnyNode);
+  return out;
+}
+
+/** Around the first hit, so a long message shows why it was found. */
+const LEAD = 60;
+const EXCERPT = 240;
+
+/** The part of a text a search found, cut into pieces: the words that matched and what is between them. */
+export function foundIn(text: string, q: string): { text: string; hit: boolean }[] {
+  const terms = (q.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).sort((a, b) => b.length - a.length);
+  if (!terms.length) return [{ text: text.slice(0, EXCERPT), hit: false }];
+  // The search matches the beginning of words.
+  const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:${terms.join('|')})`, 'giu');
+  const first = text.search(re);
+  let from = first > LEAD ? first - LEAD : 0;
+  if (from) from = text.indexOf(' ', from) + 1 || from;
+  const part = text.slice(from, from + EXCERPT);
+  const out: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (const m of part.matchAll(re)) {
+    if (m.index > at) out.push({ text: part.slice(at, m.index), hit: false });
+    out.push({ text: m[0], hit: true });
+    at = m.index + m[0].length;
+  }
+  if (at < part.length) out.push({ text: part.slice(at), hit: false });
+  if (from && out.length) out.unshift({ text: '…', hit: false });
+  if (from + EXCERPT < text.length) out.push({ text: '…', hit: false });
+  return out;
 }

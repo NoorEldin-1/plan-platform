@@ -599,7 +599,12 @@ export class ProjectsService {
           ...(input.reason ? { reason: input.reason } : {}),
         },
         eventType: 'project.status_changed',
-        payload: { from, to, ...(input.reason ? { reason: input.reason } : {}) },
+        payload: {
+          from,
+          to,
+          actorMembershipId: actor.membershipId,
+          ...(input.reason ? { reason: input.reason } : {}),
+        },
       });
       return this.detail(tx, actor, id);
     });

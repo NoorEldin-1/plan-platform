@@ -1,9 +1,11 @@
 import {
   listDeliveriesQuery,
   listNotificationsQuery,
+  removePushSubscriptionBody,
   setPreferenceBody,
 } from '../../notifications/notifications.schemas.js';
 import { NotificationsService } from '../../notifications/notifications.service.js';
+import { PushService } from '../../notifications/push.service.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
 import type { ToolDef } from '../tool.types.js';
 
@@ -95,6 +97,33 @@ export const NOTIFICATIONS_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], setPreferenceBody);
       return svc(NotificationsService).setPreference(actor, rest);
+    },
+  }),
+  tool({
+    name: 'get_push_notifications',
+    module: 'notifications',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /notifications/push',
+    description:
+      'On how many browsers the signed-in user gets chat notifications while Plane is closed. publicKey null: not available here. It is turned on in the browser itself: Notifications, Preferences.',
+    input: routeInput({}),
+    run: (actor) => svc(PushService).setup(actor),
+  }),
+  tool({
+    name: 'stop_push_notifications',
+    module: 'notifications',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /notifications/push/subscriptions/remove',
+    description:
+      "Stop the notifications of the browser on all of the signed-in user's devices (without endpoint), e.g. after losing one. Each device can turn them on again.",
+    input: routeInput({}, removePushSubscriptionBody),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, [], removePushSubscriptionBody);
+      return svc(PushService).remove(actor, rest);
     },
   }),
   tool({

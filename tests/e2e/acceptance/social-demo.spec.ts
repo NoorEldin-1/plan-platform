@@ -397,6 +397,8 @@ let enDemo: { postUrl: string; jobs: Record<string, string> } | undefined;
 test('social demo (English, desktop): create, approve and schedule a post on three test accounts', async ({
   browser,
 }) => {
+  // Several sign-ins and approvals; as the first test of a shard it also meets a cold server.
+  test.setTimeout(60_000);
   enDemo = await mainPath(browser, EN, EN_TITLE, ['ok', 'fail', 'unsure'], '2030-06-03T10:00');
 });
 

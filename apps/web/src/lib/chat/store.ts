@@ -1,18 +1,59 @@
 import type {
+  ChatAttachmentDto,
   ChatChannelDto,
   ChatMessageDto,
   ChatMessagePageDto,
   ChatPersonDto,
+  ChatSummaryDto,
+  ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
-import { ChatError, type ChatApi } from './api';
+import { ChatError, type ChatApi, type NewChatTask } from './api';
+
+/** How often a task that is on screen is looked at again. */
+const CARD_REFRESH_MS = 30_000;
+const CARDS_PER_CALL = 50;
 
 /** A message typed here that the server has not confirmed yet. */
 export interface PendingMessage {
   clientId: string;
+  /** The message it answers, in a thread. */
+  parentId: string | null;
   body: RichDoc;
+  files: readonly ChatAttachmentDto[];
   createdAt: string;
   failed: boolean;
+}
+
+/** The answers to one message, oldest first and complete. */
+export interface Thread {
+  status: 'idle' | 'loading' | 'ready' | 'error' | 'gone';
+  root: ChatMessageDto | null;
+  items: readonly ChatMessageDto[];
+}
+
+/** A file chosen for a message that is not sent yet. */
+export interface DraftFile {
+  key: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  pct: number;
+  /** Set once it is stored; only then the message can carry it. */
+  id: string | null;
+  /** A key under `files.errors`. */
+  error: string | null;
+}
+export type Uploader = (
+  file: File,
+  onProgress: (pct: number) => void,
+) => Promise<{ ok: true; file: { id: string } } | { ok: false; error: string }>;
+
+export interface TypingPush {
+  type: string;
+  id: string;
+  thread: string | null;
+  user: ChatPersonDto;
 }
 
 export interface Conversation {
@@ -22,6 +63,9 @@ export interface Conversation {
   pending: readonly PendingMessage[];
   hasOlder: boolean;
   loadingOlder: boolean;
+  /** Newer messages exist after the last one here (an old message was opened). */
+  hasNewer: boolean;
+  loadingNewer: boolean;
   /** Highest change this tab has applied without a hole before it. */
   lastChange: number;
 }
@@ -32,16 +76,29 @@ const EMPTY: Conversation = {
   pending: [],
   hasOlder: false,
   loadingOlder: false,
+  hasNewer: false,
+  loadingNewer: false,
   lastChange: 0,
 };
+const NO_THREAD: Thread = { status: 'idle', root: null, items: [] };
+const NO_FILES: readonly DraftFile[] = [];
+const NOBODY: readonly ChatPersonDto[] = [];
 
 /** Conversations kept in memory; the least recently opened ones are dropped. */
 const KEEP = 12;
 /** Messages kept per conversation after leaving it, so memory stays flat over a working day. */
 const KEEP_ITEMS = 100;
 const READ_EVERY_MS = 1000;
+/** "Is writing" is said again this often and forgotten after a while without a word. */
+const TYPING_EVERY_MS = 3000;
+const TYPING_HOLD_MS = 6000;
+/** Longer threads than this many requests of 200 answers are cut. */
+const THREAD_PAGES = 20;
 
 type Listener = () => void;
+
+const scanned = (m: ChatMessageDto): number =>
+  m.attachments.reduce((n, a) => n + (a.status === 'scanning' ? 0 : 1), 0);
 
 /** Inserts or replaces by id, keeping the order by seq. An older version never replaces a newer one. */
 export function mergeMessages(
@@ -57,7 +114,14 @@ export function mergeMessages(
     while (i >= 0 && list[i]!.seq > m.seq) i--;
     const same = i >= 0 && list[i]!.id === m.id ? list[i]! : null;
     if (same && same.changeNo > m.changeNo) continue;
-    if (same && same.changeNo === m.changeNo && same.replyCount === m.replyCount) continue;
+    // The same version again: only news about its answers or the scan of its files count.
+    if (
+      same &&
+      same.changeNo === m.changeNo &&
+      (scanned(m) < scanned(same) ||
+        (scanned(m) === scanned(same) && same.replyCount === m.replyCount))
+    )
+      continue;
     next ??= [...items];
     if (same) next[i] = m;
     else next.splice(i + 1, 0, m);
@@ -78,6 +142,24 @@ export class ChatStore {
   private readonly seenReplies = new Set<string>();
   private readonly order: string[] = [];
   private readonly drafts = new Map<string, RichDoc>();
+  private readonly draftFiles = new Map<string, readonly DraftFile[]>();
+  private readonly threads = new Map<string, Thread>();
+  /** Newest message that was not put into a conversation because an older part of it is loaded. */
+  private readonly skipped = new Map<string, number>();
+  /** Where a link to a message leads, as the server said. */
+  private readonly focuses = new Map<string, { id: string; parentId: string | null }>();
+  private readonly typists = new Map<string, readonly ChatPersonDto[]>();
+  private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly toldTyping = new Map<string, number>();
+  private readonly marks = new Map<string, Promise<void>>();
+  /** The last search, still there after looking at one of its results. */
+  lookedFor = { q: '', everywhere: false };
+  /** Where the new messages of a conversation started when it was opened: what a summary covers. */
+  readonly newFrom = new Map<string, number>();
+  /** Summaries of this visit, so opening one again asks nothing. */
+  private readonly summaries = new Map<string, ChatSummaryDto>();
+  private onlineIds: ReadonlySet<string> = new Set();
+  private say: ((event: string, data: unknown) => void) | undefined;
   /** Conversations on screen that are not in the list: open channels this person has not joined. */
   private readonly previews = new Map<string, ChatChannelDto>();
   private channelList: readonly ChatChannelDto[] | null = null;
@@ -95,7 +177,7 @@ export class ChatStore {
 
   // ---- subscriptions ---------------------------------------------------------------------------
 
-  /** Keys: `list`, `live`, or a conversation id. */
+  /** Keys: `list`, `live`, `online`, a conversation id, `thread:<id>`, `task:<id>`, `files:<draft>` or `typing:<draft>`. */
   subscribe(key: string, listener: Listener): () => void {
     let set = this.listeners.get(key);
     if (!set) this.listeners.set(key, (set = new Set()));
@@ -129,7 +211,7 @@ export class ChatStore {
   hydrate(initial: {
     channels?: readonly ChatChannelDto[] | undefined;
     preview?: ChatChannelDto | undefined;
-    page?: { id: string; page: ChatMessagePageDto; lastChange: number } | undefined;
+    page?: { id: string; page: ChatMessagePageDto; lastChange: number; seq?: number } | undefined;
   }): void {
     const changed: string[] = [];
     if (initial.channels && !this.channelList) {
@@ -141,12 +223,14 @@ export class ChatStore {
       changed.push('list');
     }
     if (initial.page && this.conversation(initial.page.id).status === 'idle') {
-      const { id, page, lastChange } = initial.page;
+      const { id, page, lastChange, seq } = initial.page;
+      if (seq && page.focus) this.focuses.set(`${id}:${seq}`, page.focus);
       this.conversations.set(id, {
         ...EMPTY,
         status: 'ready',
         items: page.items,
         hasOlder: page.hasMore,
+        hasNewer: page.hasNewer ?? false,
         lastChange,
       });
       changed.push(id);
@@ -250,14 +334,26 @@ export class ChatStore {
     this.order.push(id);
     while (this.order.length > KEEP) {
       const old = this.order.shift()!;
-      if (!this.conversation(old).pending.length) this.conversations.delete(old);
+      if (this.conversation(old).pending.length) continue;
+      this.conversations.delete(old);
+      this.dropThreads(old);
     }
   }
 
   private trim(id: string): void {
     const c = this.conversations.get(id);
-    if (!c || c.items.length <= KEEP_ITEMS) return;
-    this.conversations.set(id, { ...c, items: c.items.slice(-KEEP_ITEMS), hasOlder: true });
+    if (!c) return;
+    if (c.hasNewer) {
+      // Coming back starts at the newest message, not at the old one a link once led to.
+      this.conversations.set(id, { ...EMPTY, pending: c.pending });
+      this.dropThreads(id);
+    } else if (c.items.length > KEEP_ITEMS)
+      this.conversations.set(id, { ...c, items: c.items.slice(-KEEP_ITEMS), hasOlder: true });
+  }
+
+  private dropThreads(channelId: string): void {
+    for (const [root, t] of this.threads)
+      if (!t.root || t.root.channelId === channelId) this.threads.delete(root);
   }
 
   /** Shows what is in memory at once and brings it up to date; loads the newest page the first time. */
@@ -281,20 +377,72 @@ export class ChatStore {
         this.previews.set(id, dto);
         this.emit('list');
       }
-      const page = await this.api.page(id);
-      const current = this.conversation(id);
-      // Pushes received while loading are newer than the page and stay.
-      const newer = current.items.filter((m) => m.changeNo > lastChange);
-      this.set(id, {
-        status: 'ready',
-        items: mergeMessages(page.items, newer),
-        hasOlder: page.hasMore,
-        lastChange,
-        pending: this.withoutSent(current.pending, page.items),
-      });
+      this.place(id, await this.api.page(id), lastChange);
+      // Something new was left out while an older part was on screen, and the page was read before it.
+      if ((this.skipped.get(id) ?? 0) > (this.conversation(id).items.at(-1)?.seq ?? 0))
+        await this.catchUp(id);
     } catch (e) {
       this.failed(id, e);
     }
+  }
+
+  /** Replaces what is loaded by one page. */
+  private place(id: string, page: ChatMessagePageDto, lastChange: number): void {
+    const current = this.conversation(id);
+    const first = page.hasMore ? (page.items[0]?.seq ?? 0) : 0;
+    const last = page.hasNewer ? (page.items.at(-1)?.seq ?? 0) : Infinity;
+    // Pushes received while loading are newer than the page and stay, unless they would leave a hole.
+    const newer = current.items.filter(
+      (m) => m.changeNo > lastChange && m.seq >= first && m.seq <= last,
+    );
+    this.set(id, {
+      status: 'ready',
+      items: mergeMessages(page.items, newer),
+      hasOlder: page.hasMore,
+      hasNewer: page.hasNewer ?? false,
+      loadingOlder: false,
+      loadingNewer: false,
+      lastChange,
+      pending: this.withoutSent(current.pending, page.items),
+    });
+  }
+
+  /** Back to the newest messages after looking at old ones. */
+  toNewest(id: string): Promise<void> {
+    if (!this.conversation(id).hasNewer) return Promise.resolve();
+    return this.once(`newest:${id}`, () => this.loadNewest(id));
+  }
+
+  /** Loads the part of the conversation around one message, unless it is there. Null: there is no such message. */
+  async jump(id: string, seq: number): Promise<{ id: string; parentId: string | null } | null> {
+    const known = this.conversation(id).items.find((m) => m.seq === seq);
+    if (known) return known;
+    const told = this.focuses.get(`${id}:${seq}`);
+    if (told && this.conversation(id).items.some((m) => m.id === (told.parentId ?? told.id)))
+      return told;
+    if (this.conversation(id).status !== 'ready') await this.open(id);
+    if (this.conversation(id).status !== 'ready') return null;
+    const { lastChange } = this.conversation(id);
+    const page = await this.api.page(id, { around: seq });
+    if (!page.focus) return null;
+    this.focuses.set(`${id}:${seq}`, page.focus);
+    this.place(id, page, lastChange);
+    // What was pushed while the page was on its way is replayed.
+    await this.open(id);
+    return page.focus;
+  }
+
+  async summary(
+    id: string,
+    after: number | undefined,
+    locale: 'en' | 'ar',
+  ): Promise<ChatSummaryDto> {
+    const key = [id, after, this.channel(id)?.lastChange, locale].join(':');
+    const known = this.summaries.get(key);
+    if (known) return known;
+    const made = await this.api.summary(id, after, locale);
+    this.summaries.set(key, made);
+    return made;
   }
 
   private failed(id: string, e: unknown): void {
@@ -314,6 +462,8 @@ export class ChatStore {
       if (r.reset) {
         this.set(id, { items: [], lastChange: 0 });
         await this.loadNewest(id);
+        for (const [root, t] of this.threads)
+          if (t.root?.channelId === id) void this.openThread(id, root, true);
         return;
       }
       if (r.items.length) this.apply(id, r.items);
@@ -337,6 +487,86 @@ export class ChatStore {
       });
     } catch {
       this.set(id, { loadingOlder: false });
+    }
+  }
+
+  async loadNewer(id: string): Promise<void> {
+    const c = this.conversation(id);
+    if (c.status !== 'ready' || !c.hasNewer || c.loadingNewer) return;
+    this.set(id, { loadingNewer: true });
+    try {
+      const page = await this.api.page(id, { after: c.items.at(-1)?.seq ?? 0 });
+      const now = this.conversation(id);
+      // Jumped somewhere else meanwhile: this page does not belong here any more.
+      if (!now.loadingNewer) return;
+      const items = mergeMessages(now.items, page.items);
+      const behind = (this.skipped.get(id) ?? 0) > (items.at(-1)?.seq ?? 0);
+      this.set(id, {
+        items,
+        hasNewer: page.items.length > 0 && (page.hasMore || behind),
+        loadingNewer: false,
+      });
+    } catch {
+      this.set(id, { loadingNewer: false });
+    }
+  }
+
+  // ---- threads ---------------------------------------------------------------------------------
+
+  thread(root: string): Thread {
+    return this.threads.get(root) ?? NO_THREAD;
+  }
+
+  private setThread(root: string, patch: Partial<Thread>): void {
+    this.threads.set(root, { ...this.thread(root), ...patch });
+    this.emit(`thread:${root}`);
+  }
+
+  /** The answers stay up to date through the same pushes and the same catching up as their conversation. */
+  openThread(channelId: string, root: string, again = false): Promise<void> {
+    if (!again && this.thread(root).status === 'ready') return Promise.resolve();
+    return this.once(`thread:${root}`, async () => {
+      if (this.thread(root).status !== 'ready') this.setThread(root, { status: 'loading' });
+      try {
+        // First the conversation: from its position on every change also reaches this thread.
+        if (this.conversation(channelId).status !== 'ready') await this.open(channelId);
+        const first = await this.api.message(root);
+        if (first.channelId !== channelId || first.parentId) {
+          this.setThread(root, { status: 'gone' });
+          return;
+        }
+        let items: readonly ChatMessageDto[] = [];
+        for (let i = 0; i < THREAD_PAGES; i++) {
+          const page = await this.api.replies(root, items.at(-1)?.seq ?? 0);
+          items = [...items, ...page.items];
+          if (!page.hasMore) break;
+        }
+        const now = this.thread(root);
+        this.setThread(root, {
+          status: 'ready',
+          root: now.root && now.root.changeNo > first.changeNo ? now.root : first,
+          items: mergeMessages(items, now.items),
+        });
+        this.set(channelId, {
+          pending: this.withoutSent(this.conversation(channelId).pending, items),
+        });
+      } catch (e) {
+        const gone = e instanceof ChatError && (e.status === 404 || e.status === 403);
+        if (this.thread(root).status !== 'ready')
+          this.setThread(root, { status: gone ? 'gone' : 'error' });
+      }
+    });
+  }
+
+  private applyToThreads(messages: readonly ChatMessageDto[]): void {
+    for (const m of messages) {
+      const root = m.parentId ?? m.id;
+      const t = this.threads.get(root);
+      if (!t || (t.status !== 'ready' && t.status !== 'loading')) continue;
+      if (m.parentId) {
+        const items = mergeMessages(t.items, [m]);
+        if (items !== t.items) this.setThread(root, { items });
+      } else if (!t.root || m.changeNo >= t.root.changeNo) this.setThread(root, { root: m });
     }
   }
 
@@ -364,12 +594,25 @@ export class ChatStore {
     const c = this.conversation(id);
     // Messages older than the loaded part would leave a hole; they come with their page.
     const first = c.hasOlder ? (c.items[0]?.seq ?? 0) : 0;
+    const last = c.hasNewer ? (c.items.at(-1)?.seq ?? 0) : Infinity;
     let items = mergeMessages(
       c.items,
-      messages.filter((m) => !m.parentId && m.seq >= first),
+      messages.filter((m) => {
+        if (m.parentId || m.seq < first) return false;
+        if (m.seq <= last) return true;
+        this.skipped.set(id, Math.max(this.skipped.get(id) ?? 0, m.seq));
+        return false;
+      }),
     );
+    const recount = new Set<string>();
     for (const m of messages) {
-      if (!m.parentId || m.deletedAt || this.seenReplies.has(m.id)) continue;
+      if (!m.parentId) continue;
+      if (m.deletedAt) {
+        // Whether the count already left it out only the server knows.
+        if (items.some((x) => x.id === m.parentId)) recount.add(m.parentId);
+        continue;
+      }
+      if (this.seenReplies.has(m.id)) continue;
       if (m.version !== 1) continue;
       this.seenReplies.add(m.id);
       const i = items.findIndex((x) => x.id === m.parentId);
@@ -377,11 +620,54 @@ export class ChatStore {
       const root = items[i]!;
       if (root.lastReplyAt && root.lastReplyAt >= m.createdAt) continue; // already counted by the server
       const copy = [...items];
-      copy[i] = { ...root, replyCount: root.replyCount + 1, lastReplyAt: m.createdAt };
+      copy[i] = {
+        ...root,
+        replyCount: root.replyCount + 1,
+        lastReplyAt: m.createdAt,
+        replyUsers:
+          root.replyUsers.length > 2 || root.replyUsers.some((u) => u.userId === m.author.userId)
+            ? root.replyUsers
+            : [...root.replyUsers, m.author],
+      };
       items = copy;
     }
     const pending = this.withoutSent(c.pending, messages);
     if (items !== c.items || pending !== c.pending) this.set(id, { items, pending });
+    this.applyToThreads(messages);
+    recount.forEach((root) => void this.refresh(id, root));
+  }
+
+  /** Reads one message again: its files were scanned, an answer disappeared, or a change was refused. */
+  async refresh(channelId: string, messageId: string): Promise<void> {
+    try {
+      const m = await this.api.message(messageId);
+      const set = (items: readonly ChatMessageDto[]) =>
+        items.map((x) => (x.id === m.id && x.changeNo <= m.changeNo ? m : x));
+      this.set(channelId, { items: set(this.conversation(channelId).items) });
+      const root = m.parentId ?? m.id;
+      const t = this.threads.get(root);
+      if (t) this.setThread(root, m.parentId ? { items: set(t.items) } : { root: m });
+    } catch {
+      // The next push or catching up brings it.
+    }
+  }
+
+  /** Changes one message wherever it is on screen. */
+  private patchMessage(
+    m: { id: string; channelId: string; parentId: string | null },
+    patch: (m: ChatMessageDto) => ChatMessageDto,
+  ): void {
+    const change = (items: readonly ChatMessageDto[]) =>
+      items.some((x) => x.id === m.id) ? items.map((x) => (x.id === m.id ? patch(x) : x)) : items;
+    if (m.parentId) {
+      const t = this.threads.get(m.parentId);
+      if (t) this.setThread(m.parentId, { items: change(t.items) });
+      return;
+    }
+    const c = this.conversations.get(m.channelId);
+    if (c) this.set(m.channelId, { items: change(c.items) });
+    const t = this.threads.get(m.id);
+    if (t?.root) this.setThread(m.id, { root: patch(t.root) });
   }
 
   // ---- pushes ----------------------------------------------------------------------------------
@@ -391,7 +677,8 @@ export class ChatStore {
   }
 
   /** The socket opened or closed. After an interruption the list and the open conversation catch up. */
-  setLive(connected: boolean): void {
+  setLive(connected: boolean, emit?: (event: string, data: unknown) => void): void {
+    this.say = connected ? emit : undefined;
     if (this.connected === connected) return;
     this.connected = connected;
     this.emit('live');
@@ -408,6 +695,8 @@ export class ChatStore {
   }
 
   onMessage(m: ChatMessageDto, isNew: boolean): void {
+    if (m.update?.type === 'task_completed') this.askTask(m.update.taskId);
+    if (isNew && !m.update) this.stopTyping(m.channelId, m.parentId, m.author.userId);
     const c = this.conversations.get(m.channelId);
     if (c && (c.status === 'ready' || c.status === 'loading')) {
       this.apply(m.channelId, [m]);
@@ -431,6 +720,9 @@ export class ChatStore {
     const mine = m.author.userId === this.me.userId;
     this.patchChannel(m.channelId, (ch) => {
       if (m.seq <= ch.lastSeq) return ch;
+      // What happens in the project is never unread, and doing it is not reading the conversation.
+      if (m.update)
+        return { ...ch, lastSeq: m.seq, lastChange: Math.max(ch.lastChange, m.changeNo) };
       const root = m.parentId === null;
       const mentioned = !mine && mentions(m.body, this.me.userId);
       return {
@@ -466,6 +758,90 @@ export class ChatStore {
     );
   }
 
+  /** The malware scan of a file ended. */
+  onFile(d: { channelId: string; fileId: string; status: 'ready' | 'blocked' }): void {
+    const has = (m: ChatMessageDto) =>
+      m.attachments.some((a) => a.id === d.fileId && a.status === 'scanning');
+    const done = (m: ChatMessageDto): ChatMessageDto => ({
+      ...m,
+      attachments: m.attachments.map((a) => (a.id === d.fileId ? { ...a, status: d.status } : a)),
+    });
+    this.conversations
+      .get(d.channelId)
+      ?.items.filter(has)
+      .forEach((m) => this.patchMessage(m, done));
+    for (const t of this.threads.values())
+      if (t.root?.channelId === d.channelId)
+        t.items.filter(has).forEach((m) => this.patchMessage(m, done));
+  }
+
+  // ---- typing and presence -----------------------------------------------------------------------
+
+  typing(draft: string): readonly ChatPersonDto[] {
+    return this.typists.get(draft) ?? NOBODY;
+  }
+
+  onTyping(d: TypingPush): void {
+    if (d.type !== 'chat_channel' || d.user.userId === this.me.userId) return;
+    // Only somebody with a live connection can say this.
+    if (!this.onlineIds.has(d.user.userId)) {
+      this.onlineIds = new Set(this.onlineIds).add(d.user.userId);
+      this.emit('online');
+    }
+    const key = draftKey(d.id, d.thread);
+    const now = this.typing(key);
+    if (!now.some((p) => p.userId === d.user.userId)) {
+      this.typists.set(key, [...now, d.user]);
+      this.emit(`typing:${key}`);
+    }
+    const timer = `${key}|${d.user.userId}`;
+    clearTimeout(this.typingTimers.get(timer));
+    this.typingTimers.set(
+      timer,
+      setTimeout(() => this.stopTyping(d.id, d.thread, d.user.userId), TYPING_HOLD_MS),
+    );
+  }
+
+  private stopTyping(channelId: string, thread: string | null, userId: string): void {
+    const key = draftKey(channelId, thread);
+    const timer = `${key}|${userId}`;
+    clearTimeout(this.typingTimers.get(timer));
+    this.typingTimers.delete(timer);
+    const now = this.typists.get(key);
+    if (!now?.some((p) => p.userId === userId)) return;
+    this.typists.set(
+      key,
+      now.filter((p) => p.userId !== userId),
+    );
+    this.emit(`typing:${key}`);
+  }
+
+  /** Called for every key; the others hear of it once in a while. */
+  tellTyping(channelId: string, thread: string | null): void {
+    const key = draftKey(channelId, thread);
+    const now = Date.now();
+    if (!this.say || now - (this.toldTyping.get(key) ?? 0) < TYPING_EVERY_MS) return;
+    this.toldTyping.set(key, now);
+    this.say('typing', { type: 'chat_channel', id: channelId, ...(thread ? { thread } : {}) });
+  }
+
+  get online(): ReadonlySet<string> {
+    return this.onlineIds;
+  }
+
+  async loadPresence(): Promise<void> {
+    try {
+      const { userIds } = await this.api.presence();
+      const same =
+        userIds.length === this.onlineIds.size && userIds.every((u) => this.onlineIds.has(u));
+      if (same) return;
+      this.onlineIds = new Set(userIds);
+      this.emit('online');
+    } catch {
+      // Only a hint: the old one stays.
+    }
+  }
+
   // ---- reading ---------------------------------------------------------------------------------
 
   /** Clears the badge now; the server hears about it at most once a second. */
@@ -492,13 +868,21 @@ export class ChatStore {
   // ---- writing ---------------------------------------------------------------------------------
 
   /** The message is on screen before the request starts. */
-  send(id: string, body: RichDoc): void {
+  send(
+    id: string,
+    body: RichDoc,
+    extra: { parentId?: string | null; files?: readonly ChatAttachmentDto[] } = {},
+  ): void {
     const p: PendingMessage = {
       clientId: this.newId(),
+      parentId: extra.parentId ?? null,
       body,
+      files: extra.files ?? [],
       createdAt: new Date().toISOString(),
       failed: false,
     };
+    // The next message says "is writing" at once again.
+    this.toldTyping.delete(draftKey(id, p.parentId));
     this.set(id, { pending: [...this.conversation(id).pending, p] });
     void this.deliver(id, p);
   }
@@ -532,7 +916,10 @@ export class ChatStore {
     const next = (this.queues.get(id) ?? Promise.resolve()).then(async () => {
       try {
         // The same clientId again returns the stored message, so a retry never sends twice.
-        const m = await this.api.send(id, p.body, p.clientId);
+        const m = await this.api.send(id, p.body, p.clientId, {
+          ...(p.parentId ? { parentId: p.parentId } : {}),
+          ...(p.files.length ? { fileIds: p.files.map((f) => f.id) } : {}),
+        });
         this.onMessage(m, true);
         if (this.conversation(id).pending.some((x) => x.clientId === p.clientId))
           this.discard(id, p.clientId);
@@ -554,6 +941,119 @@ export class ChatStore {
     if (!this.connected) await this.open(m.channelId);
   }
 
+  /** Shows at once; the server's answer (or its refusal) is the final word. Presses on one message stay in order. */
+  async react(m: ChatMessageDto, emoji: string): Promise<void> {
+    const mine = this.current(m).reactions.some(
+      (r) => r.emoji === emoji && r.users.some((u) => u.userId === this.me.userId),
+    );
+    const on = !mine;
+    this.patchMessage(m, (x) => ({ ...x, reactions: toggled(x.reactions, emoji, this.me, on) }));
+    const before = this.marks.get(m.id) ?? Promise.resolve();
+    const run = before.then(async () =>
+      this.onMessage(await this.api.react(m.id, emoji, on), false),
+    );
+    const settled = run.catch(() => undefined);
+    this.marks.set(m.id, settled);
+    void settled.then(() => {
+      if (this.marks.get(m.id) === settled) this.marks.delete(m.id);
+    });
+    try {
+      await run;
+    } catch (e) {
+      this.patchMessage(m, (x) => ({ ...x, reactions: toggled(x.reactions, emoji, this.me, !on) }));
+      void this.refresh(m.channelId, m.id);
+      throw e;
+    }
+  }
+
+  private current(m: ChatMessageDto): ChatMessageDto {
+    const items = m.parentId ? this.thread(m.parentId).items : this.conversation(m.channelId).items;
+    return items.find((x) => x.id === m.id) ?? m;
+  }
+
+  async pin(m: ChatMessageDto, pinned: boolean): Promise<void> {
+    this.onMessage(await this.api.pin(m.id, pinned), false);
+  }
+
+  /** Shows at once and goes back when it was not stored. */
+  async mute(id: string, muted: boolean): Promise<void> {
+    this.patchChannel(id, (c) => ({ ...c, muted }));
+    try {
+      await this.api.mute(id, muted);
+    } catch (e) {
+      this.patchChannel(id, (c) => ({ ...c, muted: !muted }));
+      throw e;
+    }
+  }
+
+  // ---- files of a message that is being written ------------------------------------------------
+
+  files(draft: string): readonly DraftFile[] {
+    return this.draftFiles.get(draft) ?? NO_FILES;
+  }
+
+  private setFiles(draft: string, files: readonly DraftFile[]): void {
+    if (files.length) this.draftFiles.set(draft, files);
+    else this.draftFiles.delete(draft);
+    this.emit(`files:${draft}`);
+  }
+
+  /** Uploads go on while the person looks at another conversation. */
+  attach(draft: string, chosen: readonly File[], upload: Uploader): void {
+    const added = chosen.map((file) => ({
+      file,
+      draft: {
+        key: this.newId(),
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        sizeBytes: file.size,
+        pct: 0,
+        id: null,
+        error: null,
+      } satisfies DraftFile,
+    }));
+    this.setFiles(draft, [...this.files(draft), ...added.map((a) => a.draft)]);
+    const patch = (key: string, p: Partial<DraftFile>) => {
+      // Removed meanwhile: nothing to show.
+      if (this.files(draft).some((f) => f.key === key))
+        this.setFiles(
+          draft,
+          this.files(draft).map((f) => (f.key === key ? { ...f, ...p } : f)),
+        );
+    };
+    for (const a of added)
+      void upload(a.file, (pct) => patch(a.draft.key, { pct })).then(
+        (r) => patch(a.draft.key, r.ok ? { id: r.file.id, pct: 100 } : { error: r.error }),
+        () => patch(a.draft.key, { error: 'network' }),
+      );
+  }
+
+  detach(draft: string, key: string): void {
+    this.setFiles(
+      draft,
+      this.files(draft).filter((f) => f.key !== key),
+    );
+  }
+
+  /** The stored files, which now belong to the message. */
+  takeFiles(draft: string): ChatAttachmentDto[] {
+    const files = this.files(draft).flatMap((f) =>
+      f.id
+        ? [
+            {
+              id: f.id,
+              name: f.name,
+              mimeType: f.mimeType,
+              sizeBytes: f.sizeBytes,
+              status: 'scanning' as const,
+            },
+          ]
+        : [],
+    );
+    this.setFiles(draft, []);
+    return files;
+  }
+
   // ---- drafts ----------------------------------------------------------------------------------
 
   draft(id: string): RichDoc | undefined {
@@ -569,17 +1069,112 @@ export class ChatStore {
     let count = 0;
     let any = false;
     for (const c of this.channelList ?? []) {
-      count += c.kind === 'dm' || c.kind === 'group' ? c.unread : c.mentions;
-      any ||= c.unread > 0;
+      const direct = c.kind === 'dm' || c.kind === 'group';
+      count += direct && !c.muted ? c.unread : c.mentions;
+      any ||= c.unread > 0 && !c.muted;
     }
     return { count, any };
   }
 
+  // ---- tasks -----------------------------------------------------------------------------------
+
+  private readonly cards = new Map<string, ChatTaskCardDto | null>();
+  private readonly watched = new Map<string, number>();
+  private readonly wanted = new Set<string>();
+  private cardTimer: ReturnType<typeof setTimeout> | undefined;
+  private cardRefresh: ReturnType<typeof setInterval> | undefined;
+
+  /** A task as this person may see it: null = not theirs to see, undefined = not known yet. */
+  taskCard(id: string): ChatTaskCardDto | null | undefined {
+    return this.cards.get(id);
+  }
+
+  /** Keeps the card of a task on screen up to date. Many cards are one request. */
+  watchTask(id: string): () => void {
+    this.watched.set(id, (this.watched.get(id) ?? 0) + 1);
+    this.askTask(id);
+    this.cardRefresh ??= setInterval(() => {
+      if (document.visibilityState === 'visible') this.watched.forEach((_, w) => this.askTask(w));
+    }, CARD_REFRESH_MS);
+    return () => {
+      const left = (this.watched.get(id) ?? 1) - 1;
+      if (left > 0) this.watched.set(id, left);
+      else this.watched.delete(id);
+      if (this.watched.size > 0) return;
+      clearInterval(this.cardRefresh);
+      this.cardRefresh = undefined;
+    };
+  }
+
+  private askTask(id: string): void {
+    if (!this.watched.has(id)) return;
+    this.wanted.add(id);
+    this.cardTimer ??= setTimeout(() => {
+      this.cardTimer = undefined;
+      const ids = [...this.wanted];
+      this.wanted.clear();
+      for (let i = 0; i < ids.length; i += CARDS_PER_CALL)
+        void this.loadCards(ids.slice(i, i + CARDS_PER_CALL));
+    }, 30);
+  }
+
+  private async loadCards(ids: readonly string[]): Promise<void> {
+    try {
+      const found = new Map((await this.api.taskCards(ids)).map((c) => [c.id, c]));
+      ids.forEach((id) => this.putCard(id, found.get(id) ?? null));
+    } catch {
+      // What is shown stays; the next refresh asks again.
+    }
+  }
+
+  private putCard(id: string, card: ChatTaskCardDto | null): void {
+    const before = this.cards.get(id);
+    if (before !== undefined && JSON.stringify(before) === JSON.stringify(card)) return;
+    this.cards.set(id, card);
+    this.emit(`task:${id}`);
+  }
+
+  async makeTask(m: ChatMessageDto, task: NewChatTask): Promise<ChatTaskCardDto> {
+    const made = await this.api.createTask(m.id, task);
+    this.putCard(made.task.id, made.task);
+    this.onMessage(made.message, false);
+    return made.task;
+  }
+
+  async setProjectUpdates(id: string, on: boolean): Promise<void> {
+    this.putChannel(await this.api.projectUpdates(id, on));
+  }
+
   dispose(): void {
+    clearTimeout(this.cardTimer);
+    clearInterval(this.cardRefresh);
     this.readTimers.forEach((t) => clearTimeout(t));
     this.readTimers.clear();
+    this.typingTimers.forEach((t) => clearTimeout(t));
+    this.typingTimers.clear();
     this.listeners.clear();
   }
+}
+
+/** Where a text that is being written belongs: a conversation, or a thread in it. */
+export const draftKey = (channelId: string, thread: string | null): string =>
+  thread ? `${channelId}:${thread}` : channelId;
+
+/** The reactions after one person set or took back one of them. */
+export function toggled(
+  reactions: ChatMessageDto['reactions'],
+  emoji: string,
+  me: ChatPersonDto,
+  on: boolean,
+): ChatMessageDto['reactions'] {
+  const without = (users: ChatPersonDto[]) => users.filter((u) => u.userId !== me.userId);
+  if (on && !reactions.some((r) => r.emoji === emoji))
+    return [...reactions, { emoji, users: [me] }];
+  return reactions
+    .map((r) =>
+      r.emoji === emoji ? { ...r, users: [...without(r.users), ...(on ? [me] : [])] } : r,
+    )
+    .filter((r) => r.users.length > 0);
 }
 
 function mentions(body: unknown, userId: string): boolean {

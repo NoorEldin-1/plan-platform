@@ -1,10 +1,14 @@
 import type {
   ChatChangesDto,
   ChatChannelDto,
+  ChatFileDto,
   ChatMemberDto,
   ChatMessageDto,
   ChatMessagePageDto,
   ChatPersonDto,
+  ChatSearchDto,
+  ChatSummaryDto,
+  ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
 
@@ -18,17 +22,50 @@ export class ChatError extends Error {
   }
 }
 
+export interface NewChatTask {
+  projectId: string;
+  title: string;
+  status: 'todo';
+  description?: string;
+  assigneeMembershipIds?: string[];
+  dueDate?: string;
+}
+
 export interface ChatApi {
   channels(): Promise<ChatChannelDto[]>;
   channel(id: string): Promise<ChatChannelDto>;
   browse(q: string): Promise<ChatChannelDto[]>;
   people(q: string, channelId?: string): Promise<ChatPersonDto[]>;
   members(id: string): Promise<ChatMemberDto[]>;
-  page(id: string, q?: { before?: number; after?: number }): Promise<ChatMessagePageDto>;
+  page(
+    id: string,
+    q?: { before?: number; after?: number; around?: number },
+  ): Promise<ChatMessagePageDto>;
   changes(id: string, since: number): Promise<ChatChangesDto>;
-  send(id: string, body: RichDoc, clientId: string): Promise<ChatMessageDto>;
+  message(messageId: string): Promise<ChatMessageDto>;
+  replies(messageId: string, after: number): Promise<ChatMessagePageDto>;
+  send(
+    id: string,
+    body: RichDoc,
+    clientId: string,
+    extra?: { parentId?: string; fileIds?: string[] },
+  ): Promise<ChatMessageDto>;
   edit(messageId: string, body: RichDoc, expectedVersion: number): Promise<ChatMessageDto>;
   remove(messageId: string): Promise<void>;
+  react(messageId: string, emoji: string, on: boolean): Promise<ChatMessageDto>;
+  pin(messageId: string, pinned: boolean): Promise<ChatMessageDto>;
+  pins(id: string): Promise<ChatMessageDto[]>;
+  files(id: string, before?: number): Promise<{ items: ChatFileDto[]; hasMore: boolean }>;
+  search(q: { q: string; channelId?: string; before?: string }): Promise<ChatSearchDto>;
+  summary(id: string, after: number | undefined, locale: 'en' | 'ar'): Promise<ChatSummaryDto>;
+  mute(id: string, muted: boolean): Promise<ChatChannelDto>;
+  projectUpdates(id: string, on: boolean): Promise<ChatChannelDto>;
+  taskCards(ids: readonly string[]): Promise<ChatTaskCardDto[]>;
+  createTask(
+    messageId: string,
+    task: NewChatTask,
+  ): Promise<{ task: ChatTaskCardDto; message: ChatMessageDto }>;
+  presence(): Promise<{ userIds: string[] }>;
   read(id: string, seq: number): Promise<{ unread: number }>;
   create(input: {
     name: string;
@@ -60,10 +97,17 @@ const query = (q: Record<string, string | number | undefined>): string => {
 };
 
 const TIMEOUT_MS = 12_000;
+/** A model may write the summary; the site itself gives up a little earlier. */
+const SUMMARY_TIMEOUT_MS = 50_000;
 
 /** The chat API from the browser, through `/rt/chat` (same origin, session cookie). */
 export function createChatApi(organizationId: string, fetcher: typeof fetch = fetch): ChatApi {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeout = TIMEOUT_MS,
+  ): Promise<T> {
     let res: Response;
     let text: string;
     try {
@@ -76,7 +120,7 @@ export function createChatApi(organizationId: string, fetcher: typeof fetch = fe
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         credentials: 'same-origin',
         cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeout),
       });
       text = await res.text();
     } catch {
@@ -99,9 +143,28 @@ export function createChatApi(organizationId: string, fetcher: typeof fetch = fe
     people: (q, channelId) => call('GET', `people${query({ q, channelId })}`),
     members: (id) => call('GET', `channels/${id}/members`),
     page: (id, q = {}) =>
-      call('GET', `channels/${id}/messages${query({ before: q.before, after: q.after })}`),
+      call(
+        'GET',
+        `channels/${id}/messages${query({ before: q.before, after: q.after, around: q.around })}`,
+      ),
     changes: (id, since) => call('GET', `channels/${id}/changes${query({ since })}`),
-    send: (id, body, clientId) => call('POST', `channels/${id}/messages`, { body, clientId }),
+    message: (id) => call('GET', `messages/${id}`),
+    replies: (id, after) => call('GET', `messages/${id}/replies${query({ after, limit: 200 })}`),
+    send: (id, body, clientId, extra = {}) =>
+      call('POST', `channels/${id}/messages`, { body, clientId, ...extra }),
+    react: (id, emoji, on) => call('POST', `messages/${id}/reactions`, { emoji, on }),
+    pin: (id, pinned) => call('POST', `messages/${id}/pin`, { pinned }),
+    pins: (id) => call('GET', `channels/${id}/pins`),
+    files: (id, before) => call('GET', `channels/${id}/files${query({ before })}`),
+    search: (q) =>
+      call('GET', `search${query({ q: q.q, channelId: q.channelId, before: q.before })}`),
+    summary: (id, after, locale) =>
+      call('POST', `channels/${id}/summary`, { after, locale }, SUMMARY_TIMEOUT_MS),
+    mute: (id, muted) => call('POST', `channels/${id}/mute`, { muted }),
+    projectUpdates: (id, on) => call('POST', `channels/${id}/project-updates`, { on }),
+    taskCards: (ids) => call('GET', `tasks${query({ ids: ids.join(',') })}`),
+    createTask: (id, task) => call('POST', `messages/${id}/tasks`, task),
+    presence: () => call('GET', 'presence'),
     edit: (id, body, expectedVersion) => call('PATCH', `messages/${id}`, { body, expectedVersion }),
     remove: (id) => call('DELETE', `messages/${id}`),
     read: (id, seq) => call('POST', `channels/${id}/read`, { seq }),

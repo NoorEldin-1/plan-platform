@@ -10,6 +10,12 @@ export {
   type NotificationDto,
   type NotificationHandlerDeps,
 } from './notification.js';
+export {
+  CHAT_UPDATE_EVENTS,
+  createChatProjectUpdatesHandler,
+  type ChatProjectUpdatesDeps,
+} from './chat-project-updates.js';
+export { createChatPushHandler, type ChatPushDeps } from './chat-push.js';
 export { FILE_SCAN_EVENT, createFileScanHandler, type FileScanHandlerDeps } from './file-scan.js';
 export {
   APPROVER_WITHDRAWN_EVENT,

@@ -2,11 +2,11 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
-import type { ChatChannelDto } from '@plan/validation';
+import type { ChatChannelDto, ChatPersonDto, ChatTaskCardDto } from '@plan/validation';
 import { useToast } from '@plan/ui';
 import { intlLocaleOf, type Locale } from '../../i18n/config';
 import { ChatError } from '../../lib/chat/api';
-import type { ChatStore, Conversation } from '../../lib/chat/store';
+import type { ChatStore, Conversation, DraftFile, Thread } from '../../lib/chat/store';
 
 const StoreContext = createContext<ChatStore | null>(null);
 export const ChatStoreProvider = StoreContext.Provider;
@@ -31,6 +31,17 @@ export const useChannel = (store: ChatStore, id: string): ChatChannelDto | undef
   useChat(store, 'list', () => store.channel(id));
 export const useConversation = (store: ChatStore, id: string): Conversation =>
   useChat(store, id, () => store.conversation(id));
+export const useThread = (store: ChatStore, root: string): Thread =>
+  useChat(store, `thread:${root}`, () => store.thread(root));
+export const useTaskCard = (store: ChatStore, id: string): ChatTaskCardDto | null | undefined =>
+  useChat(store, `task:${id}`, () => store.taskCard(id));
+export const useDraftFiles = (store: ChatStore, draft: string): readonly DraftFile[] =>
+  useChat(store, `files:${draft}`, () => store.files(draft));
+export const useTyping = (store: ChatStore, draft: string): readonly ChatPersonDto[] =>
+  useChat(store, `typing:${draft}`, () => store.typing(draft));
+/** A green dot: this person has Plane open somewhere now. */
+export const useOnline = (store: ChatStore, userId: string | undefined): boolean =>
+  useChat(store, 'online', () => userId !== undefined && store.online.has(userId));
 export const useLive = (store: ChatStore): boolean => useChat(store, 'live', () => store.live);
 
 const never = () => () => undefined;
@@ -107,6 +118,10 @@ const KNOWN = [
   'CHAT_INVALID_BODY',
   'CHAT_INVALID_PEOPLE',
   'CHAT_LAST_ADMIN',
+  'CHAT_INVALID_FILES',
+  'CHAT_TOO_MANY_REACTIONS',
+  'CHAT_TOO_MANY_PINS',
+  'CHAT_TOO_MANY_TASKS',
   'STALE_VERSION',
   'FORBIDDEN',
   'NOT_FOUND',

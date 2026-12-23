@@ -1133,6 +1133,13 @@
     "emptyUnreadText": "New notifications will show up here.",
     "loadMore": "Load more",
     "actionFailed": "Something went wrong. Please try again.",
+    "push": {
+      "title": "Notifications on this device",
+      "text": "Chat messages meant for you show up on this device while Plane is closed. They say who wrote, not what.",
+      "blocked": "This browser blocks notifications from Plane. Allow them in its site settings, then open this page again.",
+      "turnedOn": "Notifications are on for this device",
+      "turnedOff": "Notifications are off for this device"
+    },
     "prefsTitle": "Notification preferences",
     "prefsSub": "Choose how you hear about each type of event.",
     "prefsRequiredNote": "Security alerts and critical approvals are required by your organization policy and cannot be turned off.",
@@ -1713,7 +1720,9 @@
       "confirmText": "“{title}” disappears for everyone. You cannot bring it back from Plane.",
       "confirmSubtasks": "Its subtasks ({count}) go with it.",
       "done": "Task {code} was deleted."
-    }
+    },
+    "fromChat": "Came from chat",
+    "fromChatFile": "A message with files"
   },
   "comments": {
     "title": "Comments",
@@ -4833,7 +4842,12 @@
       "saved": "Settings saved",
       "digestHourHint": "Everyone with work due gets their daily summary at this hour on the organization's clock.",
       "allowGuestsHint": "When off, nobody can invite a guest or client; invitations already sent still work.",
-      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet."
+      "notEnforced": "Saved for later: nothing in the product enforces the digest hour or guest invitations yet.",
+      "chatKeep": "Keep chat messages (days)",
+      "chatKeepHint": "Older messages and their files are deleted for good. Leave empty to keep everything. Legal holds override this.",
+      "chatKeepInvalid": "Enter 30 to 3650 days, or leave empty.",
+      "chatKeepTitle": "{count, plural, other {Delete chat messages older than # days?}}",
+      "chatKeepText": "They are deleted for everybody, with their files, and cannot be brought back. A thread stays until its last answer is that old."
     },
     "flags": {
       "title": "Feature flags",
@@ -6663,7 +6677,13 @@
       "label": "Message actions",
       "copy": "Copy text",
       "edit": "Edit message",
-      "delete": "Delete message"
+      "delete": "Delete message",
+      "react": "Add a reaction",
+      "reactWith": "React with {emoji}",
+      "reply": "Reply in a thread",
+      "pin": "Pin message",
+      "unpin": "Unpin message",
+      "task": "Create a task"
     },
     "copied": "Text copied",
     "copyFailed": "The text could not be copied.",
@@ -6697,6 +6717,91 @@
     "addPeople": "Add people",
     "add": "Add",
     "peopleAdded": "{count, plural, one {# person added} other {# people added}}",
+    "attach": "Attach files",
+    "dropFiles": "Drop files to attach them",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "online": "Online",
+    "thread": "Thread",
+    "replyLabel": "Reply in the thread",
+    "noReplies": "No replies yet",
+    "earlierReplies": "Earlier replies",
+    "replies": "{count, plural, one {# reply} other {# replies}}",
+    "lastReply": "last {when}",
+    "pinnedBy": "Pinned by {name}",
+    "pinned": "Message pinned",
+    "unpinned": "Message unpinned",
+    "reacted": "{names} reacted",
+    "messageGone": "This message is no longer available.",
+    "showMore": "Show more",
+    "typing": {
+      "one": "{name} is writing…",
+      "two": "{first} and {second} are writing…",
+      "many": "Several people are writing…"
+    },
+    "file": {
+      "scanning": "Checking for viruses…",
+      "blocked": "Blocked by the virus check",
+      "uploading": "Uploading {percent, number, percent}",
+      "remove": "Remove {name}",
+      "tooMany": "{count, plural, one {A message carries up to # file.} other {A message carries up to # files.}}"
+    },
+    "pins": {
+      "title": "Pinned messages",
+      "none": "Nothing is pinned",
+      "hint": "Pin a message that people come back to, such as a decision or a link."
+    },
+    "files": {
+      "title": "Files",
+      "none": "No files yet",
+      "hint": "Attach files with the paper clip, drop them on the conversation or paste them.",
+      "from": "{name}, {when}"
+    },
+    "search": {
+      "title": "Search messages",
+      "label": "Search words",
+      "placeholder": "Words in a message",
+      "where": "Where to search",
+      "here": "This conversation",
+      "everywhere": "All my conversations",
+      "start": "Find a message",
+      "hint": "Write at least two letters. Beginnings of words are found too.",
+      "none": "No message found",
+      "noneHint": "Try fewer or other words, or search in all your conversations.",
+      "count": "{count, plural, =0 {No messages found} one {# message found} other {# messages found}}"
+    },
+    "push": {
+      "label": "Notifications on this device",
+      "text": "Get told about messages for you while Plane is closed.",
+      "turnOn": "Turn on",
+      "notNow": "Not now",
+      "on": "Notifications are on for this device",
+      "failed": "Notifications could not be turned on."
+    },
+    "summary": {
+      "title": "Summary",
+      "missed": "What you missed",
+      "open": "Summarize",
+      "reading": "Reading the messages…",
+      "failed": "The summary could not be made.",
+      "none": "Nothing to summarize",
+      "noneHint": "There are no messages here yet.",
+      "count": "{count, plural, one {# message.} other {# messages.}}",
+      "person": "{name}: {count, plural, one {# message} other {# messages}}",
+      "more": "There was more: this covers the newest messages.",
+      "points": "Main points",
+      "mentions": "You were mentioned",
+      "byAi": "The main points were written by AI. Press one to read the message it comes from.",
+      "plain": "Press a message to go to it."
+    },
+    "emoji": {
+      "all": "All emoji",
+      "recent": "Used lately",
+      "hands": "Hands",
+      "faces": "Faces",
+      "work": "Work",
+      "more": "More"
+    },
     "errors": {
       "generic": "That did not work. Try again.",
       "OFFLINE": "No connection. Try again when you are online.",
@@ -6708,7 +6813,35 @@
       "CHAT_LAST_ADMIN": "You are the only manager of this private channel. Archive it instead of leaving.",
       "STALE_VERSION": "Somebody changed it a moment ago. Look at the new version and try again.",
       "FORBIDDEN": "You are not allowed to do that.",
-      "NOT_FOUND": "This is no longer available."
-    }
+      "NOT_FOUND": "This is no longer available.",
+      "CHAT_INVALID_FILES": "These files can't be sent any more. Attach them again.",
+      "CHAT_TOO_MANY_REACTIONS": "This message has as many different reactions as it can hold.",
+      "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first.",
+      "CHAT_TOO_MANY_TASKS": "Ten tasks were already made from this message."
+    },
+    "task": {
+      "title": "Task from a message",
+      "submit": "Create task",
+      "name": "Title",
+      "project": "Project",
+      "assignee": "Assigned to",
+      "nobody": "Nobody yet",
+      "dueDate": "Due date",
+      "noProjects": "You are not on any running project.",
+      "created": "Task {code} created",
+      "forbidden": "You are not allowed to create this task in that project.",
+      "hidden": "A task you do not have access to",
+      "due": "Due {date}",
+      "late": "Late, was due {date}"
+    },
+    "update": {
+      "task": "<name></name> completed <task></task>",
+      "milestone": "<name></name> reached the milestone <milestone></milestone>",
+      "status": "<name></name> changed the project status to {status}"
+    },
+    "updatesOff": "Stop project updates",
+    "updatesOn": "Show project updates",
+    "updatesAreOff": "The channel no longer shows project updates",
+    "updatesAreOn": "The channel shows project updates"
   }
 }

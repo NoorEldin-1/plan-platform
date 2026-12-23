@@ -301,6 +301,21 @@ export class ProjectItemsService {
         fields: Object.keys(input),
         ...(input.status !== undefined ? { status: input.status } : {}),
       });
+      if (input.status === 'achieved' && current.status !== 'achieved')
+        await tx.outboxEvent.create({
+          data: {
+            organizationId: actor.organizationId,
+            eventType: 'project.milestone_achieved',
+            resourceId: projectId,
+            payload: {
+              milestoneId,
+              name: updated.name,
+              nameAr: updated.nameAr,
+              actorMembershipId: actor.membershipId,
+            },
+            correlationId: actor.correlationId ?? null,
+          },
+        });
       return toMilestoneDto(updated);
     });
   }

@@ -39,6 +39,10 @@ export interface WorkerConfig {
   aiRetentionIntervalMs: number;
   aiRetentionBatchSize: number;
   aiRetentionPendingSeconds: number;
+  /** Chat retention: pause between scans, tenants per scan, threads deleted per transaction. */
+  chatRetentionIntervalMs: number;
+  chatRetentionBatchSize: number;
+  chatRetentionThreads: number;
   supportAccessExpiryIntervalMs: number;
   supportAccessExpiryBatchSize: number;
   /** Pause between scans for due automation timers (schedule / one-shot workflows), and workflows per scan. */
@@ -112,6 +116,9 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     aiRetentionIntervalMs: int(env, 'AI_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
     aiRetentionBatchSize: int(env, 'AI_RETENTION_BATCH_SIZE', 100, 1, 500),
     aiRetentionPendingSeconds: int(env, 'AI_RETENTION_PENDING_SECONDS', 900, 60, 86_400),
+    chatRetentionIntervalMs: int(env, 'CHAT_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
+    chatRetentionBatchSize: int(env, 'CHAT_RETENTION_BATCH_SIZE', 100, 1, 500),
+    chatRetentionThreads: int(env, 'CHAT_RETENTION_THREADS', 200, 1, 1000),
     supportAccessExpiryIntervalMs: int(
       env,
       'SUPPORT_ACCESS_EXPIRY_INTERVAL_MS',

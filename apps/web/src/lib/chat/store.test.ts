@@ -1,8 +1,9 @@
-import type { ChatChannelDto, ChatMessageDto, RichDoc } from '@plan/validation';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatChannelDto, ChatMessageDto, ChatTaskCardDto, RichDoc } from '@plan/validation';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatError, type ChatApi } from './api';
 import { isChatCall } from './paths';
-import { ChatStore, mergeMessages } from './store';
+import { readSeq, readSide, threadOf } from './navigate';
+import { ChatStore, draftKey, mergeMessages, toggled } from './store';
 
 const C = 'c1';
 const ME = { userId: 'me', displayName: 'Me' };
@@ -28,6 +29,12 @@ const msg = (seq: number, over: Partial<ChatMessageDto> = {}): ChatMessageDto =>
   deletedAt: null,
   replyCount: 0,
   lastReplyAt: null,
+  replyUsers: [],
+  reactions: [],
+  attachments: [],
+  pinned: null,
+  taskIds: [],
+  update: null,
   ...over,
 });
 
@@ -40,6 +47,7 @@ const channel = (over: Partial<ChatChannelDto> = {}): ChatChannelDto => ({
   projectId: null,
   people: [],
   joined: true,
+  muted: false,
   archived: false,
   lastSeq: 3,
   lastChange: 3,
@@ -48,7 +56,8 @@ const channel = (over: Partial<ChatChannelDto> = {}): ChatChannelDto => ({
   mentions: 0,
   lastMessageAt: null,
   version: 1,
-  capabilities: { post: true, manage: false, leave: true },
+  projectUpdates: false,
+  capabilities: { post: true, manage: false, leave: true, projectUpdates: false },
   ...over,
 });
 
@@ -63,7 +72,7 @@ let n: number;
 beforeEach(async () => {
   n = 0;
   const names =
-    'channels channel browse people members page changes send edit remove read create update open join leave addMembers removeMember';
+    'channels channel browse people members page changes send edit remove read create update open join leave addMembers removeMember message replies react pin pins files search mute presence projectUpdates taskCards createTask';
   api = Object.fromEntries(names.split(' ').map((k) => [k, vi.fn()])) as typeof api;
   api.channels.mockResolvedValue([channel()]);
   api.channel.mockResolvedValue(channel());
@@ -239,11 +248,262 @@ describe('unread', () => {
   });
 });
 
+describe('threads', () => {
+  const reply = (seq: number, over: Partial<ChatMessageDto> = {}) =>
+    msg(seq, { parentId: 'm1', ...over });
+  beforeEach(async () => {
+    api.message.mockResolvedValue(msg(1));
+    api.replies.mockResolvedValue({ items: [reply(4)], hasMore: false });
+    await store.open(C);
+  });
+
+  it('loads every answer, page after page', async () => {
+    api.replies.mockResolvedValueOnce({ items: [reply(4)], hasMore: true });
+    api.replies.mockResolvedValueOnce({ items: [reply(5)], hasMore: false });
+    await store.openThread(C, 'm1');
+    expect(api.replies.mock.calls.map((c) => c[1])).toEqual([0, 4]);
+    expect(store.thread('m1').items.map((m) => m.seq)).toEqual([4, 5]);
+  });
+
+  it('a pushed answer reaches the thread and the counter of its message, never the conversation', async () => {
+    await store.openThread(C, 'm1');
+    store.onMessage(reply(5), true);
+    store.onMessage(reply(5), true);
+    expect(store.thread('m1').items.map((m) => m.seq)).toEqual([4, 5]);
+    expect(seqs()).toEqual([1, 2, 3]);
+    expect(store.conversation(C).items[0]).toMatchObject({
+      replyCount: 1,
+      replyUsers: [{ userId: 'other' }],
+    });
+  });
+
+  it('an answer that arrives while the thread loads is not lost', async () => {
+    let answer!: (p: unknown) => void;
+    api.replies.mockReturnValue(new Promise((r) => (answer = r)));
+    const open = store.openThread(C, 'm1');
+    await flush();
+    store.onMessage(reply(5), true);
+    answer({ items: [reply(4)], hasMore: false });
+    await open;
+    expect(store.thread('m1').items.map((m) => m.seq)).toEqual([4, 5]);
+  });
+
+  it('a deleted answer makes the server count again', async () => {
+    api.message.mockResolvedValue(msg(1, { replyCount: 2 }));
+    store.onMessage(reply(5, { deletedAt: 'x', body: null }), false);
+    await flush();
+    expect(store.conversation(C).items[0]!.replyCount).toBe(2);
+  });
+
+  it('an answer that is being sent belongs to its thread', async () => {
+    api.send.mockResolvedValue(reply(5, { clientId: 'new1', author: ME }));
+    await store.openThread(C, 'm1');
+    store.send(C, doc('yes'), { parentId: 'm1' });
+    expect(store.conversation(C).pending[0]!.parentId).toBe('m1');
+    await flush();
+    expect(api.send.mock.calls[0]![3]).toEqual({ parentId: 'm1' });
+    expect(store.conversation(C).pending).toHaveLength(0);
+    expect(store.thread('m1').items.map((m) => m.seq)).toEqual([4, 5]);
+  });
+});
+
+describe('an old part of the conversation', () => {
+  beforeEach(async () => {
+    await store.open(C);
+    api.page.mockResolvedValue({
+      items: [msg(50), msg(51)],
+      hasMore: true,
+      hasNewer: true,
+      focus: { id: 'm50', parentId: null },
+    });
+    await store.jump(C, 50);
+  });
+
+  it('keeps new messages out until everything between is loaded', async () => {
+    expect(seqs()).toEqual([50, 51]);
+    store.onMessage(msg(60, { changeNo: 4 }), true);
+    expect(seqs()).toEqual([50, 51]);
+    // the server read this page before message 60 was stored
+    api.page.mockResolvedValue({ items: [msg(52)], hasMore: false });
+    await store.loadNewer(C);
+    expect(store.conversation(C).hasNewer).toBe(true);
+    api.page.mockResolvedValue({ items: [msg(60, { changeNo: 4 })], hasMore: false });
+    await store.loadNewer(C);
+    expect(seqs()).toEqual([50, 51, 52, 60]);
+    expect(store.conversation(C).hasNewer).toBe(false);
+  });
+
+  it('goes back to the newest messages', async () => {
+    api.page.mockResolvedValue({ items: [msg(99), msg(100)], hasMore: true });
+    await store.toNewest(C);
+    expect(seqs()).toEqual([99, 100]);
+    expect(store.conversation(C).hasNewer).toBe(false);
+  });
+
+  it('does not ask again for a message that is there', async () => {
+    api.page.mockClear();
+    expect(await store.jump(C, 51)).toMatchObject({ id: 'm51' });
+    expect(api.page).not.toHaveBeenCalled();
+  });
+});
+
+describe('reactions, files and mute', () => {
+  beforeEach(() => store.open(C));
+
+  it('a reaction shows at once and goes away again when it is refused', async () => {
+    api.message.mockResolvedValue(msg(1));
+    api.react.mockRejectedValue(new ChatError(409, 'CHAT_TOO_MANY_REACTIONS'));
+    const done = store.react(msg(1), '👍');
+    expect(store.conversation(C).items[0]!.reactions).toEqual([{ emoji: '👍', users: [ME] }]);
+    await expect(done).rejects.toThrow('CHAT_TOO_MANY_REACTIONS');
+    expect(store.conversation(C).items[0]!.reactions).toEqual([]);
+  });
+
+  it('two quick presses are sent in order and end where the person left them', async () => {
+    api.react.mockResolvedValueOnce(
+      msg(1, { changeNo: 4, reactions: [{ emoji: '👍', users: [ME] }] }),
+    );
+    api.react.mockResolvedValueOnce(msg(1, { changeNo: 5 }));
+    await Promise.all([store.react(msg(1), '👍'), store.react(msg(1), '👍')]);
+    expect(api.react.mock.calls.map((c) => c[2])).toEqual([true, false]);
+    expect(store.conversation(C).items[0]!.reactions).toEqual([]);
+  });
+
+  it('toggled keeps the others', () => {
+    const other = { userId: 'other', displayName: 'Other' };
+    const both = [{ emoji: '👍', users: [other, ME] }];
+    expect(toggled(both, '👍', ME, false)).toEqual([{ emoji: '👍', users: [other] }]);
+  });
+
+  it('a file becomes usable when its scan ends, and never waits again after an old answer', () => {
+    const file = { id: 'f', name: 'a.pdf', mimeType: 'application/pdf', sizeBytes: 1 };
+    const waiting = msg(4, { attachments: [{ ...file, status: 'scanning' }] });
+    store.onMessage(waiting, true);
+    store.onFile({ channelId: C, fileId: 'f', status: 'ready' });
+    store.onMessage(waiting, true);
+    expect(store.conversation(C).items.at(-1)!.attachments[0]!.status).toBe('ready');
+  });
+
+  it('a chosen file is uploaded, and one removed meanwhile stays away', async () => {
+    let end!: (r: { ok: true; file: { id: string } }) => void;
+    const upload = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, file: { id: 'f1' } })
+      .mockReturnValueOnce(new Promise((r) => (end = r)));
+    const key = draftKey(C, null);
+    store.attach(key, [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')], upload);
+    await flush();
+    store.detach(key, store.files(key)[1]!.key);
+    end({ ok: true, file: { id: 'f2' } });
+    await flush();
+    expect(store.takeFiles(key).map((f) => f.id)).toEqual(['f1']);
+    expect(store.files(key)).toHaveLength(0);
+  });
+
+  it('a muted conversation is not in the badge, a mention in it is', async () => {
+    api.channels.mockResolvedValue([channel({ kind: 'dm', muted: true, unread: 3, mentions: 1 })]);
+    await store.loadChannels();
+    expect(store.unreadTotal).toEqual({ count: 1, any: false });
+  });
+});
+
+describe('typing', () => {
+  const other = { userId: 'other', displayName: 'Other' };
+  it('shows the others for a while, until their message arrives', () => {
+    vi.useFakeTimers();
+    try {
+      const push = { type: 'chat_channel', id: C, thread: null };
+      store.onTyping({ ...push, user: ME });
+      expect(store.typing(C)).toEqual([]);
+      expect(store.online.has(other.userId)).toBe(false);
+      store.onTyping({ ...push, user: other });
+      expect(store.typing(C)).toEqual([other]);
+      expect(store.online.has(other.userId), 'who writes is here').toBe(true);
+      vi.advanceTimersByTime(6000);
+      expect(store.typing(C)).toEqual([]);
+      store.onTyping({ ...push, user: other });
+      store.onMessage(msg(4), true);
+      expect(store.typing(C)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is told at most every three seconds, and only while connected', () => {
+    const say = vi.fn();
+    store.tellTyping(C, null);
+    store.setLive(true, say);
+    store.tellTyping(C, null);
+    store.tellTyping(C, null);
+    expect(say.mock.calls).toEqual([['typing', { type: 'chat_channel', id: C }]]);
+  });
+});
+
+describe('tasks and project updates', () => {
+  const card = (id: string, over: Partial<ChatTaskCardDto> = {}): ChatTaskCardDto => ({
+    id,
+    code: 'WEB-1',
+    title: 'Fix the header',
+    status: 'todo',
+    priority: 'medium',
+    dueDate: null,
+    overdue: false,
+    projectId: 'p1',
+    assignees: [],
+    ...over,
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('many cards are one request, and a task that is not theirs is known as such', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    api.taskCards.mockResolvedValue([card('a')]);
+    const stop = [store.watchTask('a'), store.watchTask('b'), store.watchTask('a')];
+    expect(store.taskCard('a')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(api.taskCards).toHaveBeenCalledTimes(1);
+    expect(api.taskCards).toHaveBeenCalledWith(['a', 'b']);
+    expect(store.taskCard('a')?.code).toBe('WEB-1');
+    expect(store.taskCard('b')).toBeNull();
+
+    api.taskCards.mockResolvedValue([card('a', { status: 'completed' })]);
+    await vi.advanceTimersByTimeAsync(30_100);
+    expect(store.taskCard('a')?.status).toBe('completed');
+    stop.forEach((s) => s());
+    api.taskCards.mockClear();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(api.taskCards, 'nothing is asked when no card is on screen').not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('what happens in the project is never unread', async () => {
+    await store.loadChannels();
+    const before = store.channels!.find((c) => c.id === C)!.unread;
+    store.onMessage(msg(9, { update: { type: 'project_status', status: 'active' } }), true);
+    const after = store.channels!.find((c) => c.id === C)!;
+    expect(after.unread).toBe(before);
+    expect(after.lastSeq).toBe(9);
+  });
+});
+
+describe('the address', () => {
+  it('knows panels, threads and messages, and nothing else', () => {
+    const id = '0b8f8f52-52a8-4f0c-8f0e-1d2c3b4a5968';
+    expect(threadOf(readSide(id))).toBe(id);
+    expect(threadOf(readSide('pins'))).toBeNull();
+    expect(readSide('../x')).toBeNull();
+    expect(['12', '0', '-1', '1e3', null].map(readSeq)).toEqual([12, null, null, null, null]);
+  });
+});
+
 describe('isChatCall', () => {
   const id = '0b8f8f52-52a8-4f0c-8f0e-1d2c3b4a5968';
   it('lets only chat routes through', () => {
     expect(isChatCall('GET', 'channels')).toBe(true);
     expect(isChatCall('POST', `channels/${id}/messages`)).toBe(true);
+    expect(isChatCall('POST', `messages/${id}/tasks`)).toBe(true);
+    expect(isChatCall('GET', 'tasks')).toBe(true);
+    expect(isChatCall('POST', 'tasks')).toBe(false);
     for (const [m, p] of [
       ['GET', '../users'],
       ['GET', `channels/${id}/../../users`],

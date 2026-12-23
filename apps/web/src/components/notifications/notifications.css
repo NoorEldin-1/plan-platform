@@ -95,6 +95,15 @@
   .hm-prefs td:first-child {
     min-width: 220px;
   }
+  .hm-push {
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+  }
+  .hm-push p {
+    margin: 4px 0 0;
+  }
   .hm-live {
     display: inline-flex;
     align-items: center;

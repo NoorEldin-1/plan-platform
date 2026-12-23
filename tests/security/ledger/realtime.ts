@@ -56,6 +56,10 @@ export const REALTIME_PRODUCERS: Readonly<Record<string, string>> = {
     'task status after an approval decision',
   "apps/api/src/modules/tasks/transitions/task-transitions.service.ts resource('task')":
     'task status changes',
+  "apps/worker/src/handlers/chat-project-updates.ts resource('chat_channel')":
+    'a project update to the conversation of that project',
+  "apps/worker/src/handlers/file-scan.ts resource('chat_channel')":
+    'scan result of an attached file to the conversation it was uploaded to',
   'apps/worker/src/handlers/notification.ts user':
     "notification.created to the recipient's user room of the event's organization",
 };
@@ -73,6 +77,8 @@ export const REALTIME_EVENTS: Readonly<Record<string, string>> = {
   'chat.message_changed': 'conversation room',
   'chat.read': "the reader's own user room",
   'chat.channels': 'user room, or the conversation room',
+  'chat.file': 'conversation room',
+  'resource.typing': 'a room the sending socket is in',
   'notification.read': 'user room',
   'task.status_changed': 'resource room',
   'portal.changed': 'portal project room',

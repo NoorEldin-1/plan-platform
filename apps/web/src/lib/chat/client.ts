@@ -1,7 +1,7 @@
 import type { ChatMessageDto, ChatPersonDto } from '@plan/validation';
 import type { LiveFeature } from '../../components/notifications/notifications-provider';
 import { createChatApi } from './api';
-import { ChatStore } from './store';
+import { ChatStore, type TypingPush } from './store';
 
 interface Shared {
   key: string;
@@ -28,11 +28,14 @@ export function chatStoreFor(organizationId: string, me: ChatPersonDto): ChatSto
 function feature(store: ChatStore, organizationId: string): LiveFeature {
   return {
     room: { type: 'chat', id: organizationId },
-    onStatus: (live) => store.setLive(live),
+    onStatus: (live, emit) => store.setLive(live, emit),
     handlers: {
       'chat.message': (d) => store.onMessage(d as ChatMessageDto, true),
       'chat.message_changed': (d) => store.onMessage(d as ChatMessageDto, false),
       'chat.read': (d) => store.onRead(d as { channelId: string; seq: number; unread: number }),
+      'chat.file': (d) =>
+        store.onFile(d as { channelId: string; fileId: string; status: 'ready' | 'blocked' }),
+      'resource.typing': (d) => store.onTyping(d as TypingPush),
       // First the new rooms, then the list: a message in between is in one or the other.
       'chat.channels': (_d, rejoin) => void rejoin().then(() => store.loadChannels()),
     },

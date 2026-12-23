@@ -17,6 +17,8 @@ export interface ForeignIds {
 export const OUTBOX_HANDLER_FACTORIES = [
   'createAiIndexHandler',
   'createApprovalRetractionHandler',
+  'createChatProjectUpdatesHandler',
+  'createChatPushHandler',
   'createExportJobHandler',
   'createFileScanHandler',
   'createInvitationEmailHandler',
@@ -138,11 +140,44 @@ for (const t of SEARCH_ACCESS)
         : {},
   };
 
+// Chat: one line about the project in the channel of that project
+(OUTBOX_EVENTS as Record<string, unknown>)['task.completed'] = {
+  note: 'chat: posts in the project channel of the event org; task, project and person are read inside it',
+  foreignPayload: (a: ForeignIds) => ({
+    taskId: a.id('tasks'),
+    projectId: a.id('projects'),
+    actorMembershipId: a.id('memberships'),
+  }),
+};
+for (const t of ['project.status_changed', 'project.milestone_achieved'])
+  (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
+    note: 'chat: posts in the project channel of the event org by resource id',
+    foreignPayload: (a: ForeignIds) => ({
+      to: 'active',
+      name: 'Probe',
+      actorMembershipId: a.id('memberships'),
+    }),
+    resourceTable: 'projects',
+  };
+
+(OUTBOX_EVENTS as Record<string, unknown>)['chat.push_requested'] = {
+  note: 'chat: web push to devices registered in the event org by its active members; names only, no message text',
+  foreignPayload: (a: ForeignIds) => ({
+    channelId: a.id('chat_channels'),
+    seq: 1,
+    author: 'Probe',
+    where: null,
+    recipients: [{ userId: a.userA.id, locale: 'en', kind: 'direct' }],
+  }),
+};
+
 export const WORKER_JOBS: Readonly<Record<string, string>> = {
   dispatcher: 'claims due outbox events across tenants (plan_outbox_claim) and enqueues ids only',
   approvalTimers: 'discovers due approval timers, fires each inside its own tenant',
   reportSchedules: 'discovers due report schedules, renders each inside its own tenant',
   aiRetention: 'discovers organizations with expired AI content, purges inside each tenant',
+  chatRetention:
+    'discovers organizations with chat messages past their limit, deletes inside each tenant (plan_chat_retention_purge)',
   automationTimers: 'discovers due automation schedules, records runs inside each tenant',
   publishing:
     'runs due publishing jobs; runJob/reconcileJob/recoverStuck(org, jobId) replayed cross-tenant',

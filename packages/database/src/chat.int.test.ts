@@ -156,13 +156,22 @@ describe('who can read', () => {
     expect(await count(member(A), 'chat_messages', id)).toBe(0);
   });
 
-  it('another organization, a missing context and the worker read nothing', async () => {
+  it('another organization and a missing context read nothing, and the worker never reads what was written', async () => {
     for (const id of [open, secret, dm]) {
       expect(await count(member(B), 'chat_messages', id)).toBe(0);
       expect(await count({}, 'chat_messages', id)).toBe(0);
     }
-    const w = await probe(worker, member(A), 'SELECT 1 FROM chat_messages');
-    expect(isError(w) && w.error.code).toBe('42501');
+    // It writes project updates, so it knows where a message is, not what it says.
+    for (const sql of [
+      'SELECT body FROM chat_messages',
+      'SELECT body_text FROM chat_messages',
+      'UPDATE chat_messages SET body = body',
+      'DELETE FROM chat_messages',
+      'SELECT 1 FROM chat_task_links',
+    ]) {
+      const w = await probe(worker, member(A), sql);
+      expect(isError(w) && w.error.code, sql).toBe('42501');
+    }
   });
 });
 

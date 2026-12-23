@@ -97,6 +97,8 @@ describe('insight tools', () => {
   it('notifications: the user reads their own; only administrators see deliveries', async () => {
     await ok('employee', 'list_notifications');
     await ok('employee', 'count_unread_notifications');
+    await ok('employee', 'get_push_notifications');
+    await ok('employee', 'stop_push_notifications');
     await forbidden('employee', 'list_notification_deliveries');
   });
 

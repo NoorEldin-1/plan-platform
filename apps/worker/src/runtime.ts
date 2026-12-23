@@ -3,9 +3,12 @@ import {
   createRealtimePublisher,
   createSmtpTransport,
   loadInvitationDeliveryConfig,
+  createWebPushSender,
   loadSmtpConfig,
+  loadWebPushConfig,
   type EmailTransport,
   type InvitationDeliveryConfig,
+  type WebPushSender,
 } from '@plan/notifications';
 import {
   createClamavScanner,
@@ -23,6 +26,8 @@ import {
   createInvitationEmailHandler,
   createNotificationHandler,
   createApprovalRetractionHandler,
+  createChatProjectUpdatesHandler,
+  createChatPushHandler,
   HandlerRegistry,
   type FileScanHandlerDeps,
 } from './handlers/index.js';
@@ -31,6 +36,7 @@ import { oldestWaitingTimestamp, sampleMetrics } from './metrics-sampler.js';
 import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { DailySummaryJob } from './jobs/daily-summary.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
+import { ChatRetentionJob } from './chat-retention/chat-retention.js';
 import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
 import { RecurringTasksJob } from './recurring-tasks/index.js';
@@ -73,6 +79,8 @@ export interface WorkerRuntime {
   readonly reportSchedules: ReportSchedulesJob;
   /** Purges expired AI prompts / outputs and closes abandoned AI reservations (task 4.3). */
   readonly aiRetention: AiRetentionJob;
+  /** Deletes chat messages past the organization's limit. */
+  readonly chatRetention: ChatRetentionJob;
   readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
@@ -100,9 +108,11 @@ export interface RuntimeDeps {
   transport: EmailTransport;
   invitationConfig: InvitationDeliveryConfig;
   /** File scanning (object store + ClamAV). Absent: `file.scan_requested` events have no consumer and stay unscanned. */
-  files?: Omit<FileScanHandlerDeps, 'db' | 'logger'>;
+  files?: Omit<FileScanHandlerDeps, 'db' | 'logger' | 'realtime'>;
   /** Social publishing (token keys + provider adapters). Absent: scheduled posts are not sent by this worker. */
   publishing?: PublishingConfig;
+  /** Notifications of the browser itself (VAPID keys). Absent: nobody is told while Plane is closed. */
+  push?: WebPushSender;
   /** Optional Meilisearch index writer (MEILISEARCH_URL). Absent: search events have no consumer. */
   search?: SearchAdapter;
   /** Injected for tests; otherwise created from the config. */
@@ -130,11 +140,13 @@ export function loadProductionDeps(
         }
       : undefined;
   const publishing = loadPublishingConfig(env);
+  const push = loadWebPushConfig(env);
   const meili = loadMeilisearchConfig(env);
   return {
     ...(meili ? { search: new MeilisearchAdapter({ url: meili.url, apiKey: meili.apiKey }) } : {}),
     transport,
     invitationConfig,
+    ...(push ? { push: createWebPushSender(push) } : {}),
     ...(files ? { files } : {}),
     ...(publishing ? { publishing } : {}),
   };
@@ -168,6 +180,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const connection = deps.connection ?? createValkeyConnection({ valkeyUrl: config.valkeyUrl });
   const ownsConnection = !deps.connection;
 
+  const realtime = createRealtimePublisher(connection);
   const registry = new HandlerRegistry({
     ledger: (organizationId) => createDbDeliveryLedger(db, organizationId),
   })
@@ -183,12 +196,21 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         db,
         transport: deps.transport,
         appUrl: deps.invitationConfig.appUrl,
-        realtime: createRealtimePublisher(connection),
+        realtime,
         logger,
       }),
     )
     .register(createApprovalRetractionHandler({ db, logger }))
-    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }));
+    .register(createAiIndexHandler({ db, flags: createWorkerFeatureFlags(db) }))
+    .register(
+      createChatProjectUpdatesHandler({
+        db,
+        flags: createWorkerFeatureFlags(db),
+        realtime,
+        logger,
+      }),
+    )
+    .register(createChatPushHandler({ db, sender: deps.push, logger }));
   if (deps.search)
     registry.register(
       createSearchIndexHandler({
@@ -198,7 +220,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         logger,
       }),
     );
-  if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
+  if (deps.files) registry.register(createFileScanHandler({ db, logger, realtime, ...deps.files }));
   // Report exports are written to the same object store as attachments. Without one the request is still accepted by
   // the API (503) or, for events already queued, retried until the store is configured.
   if (deps.files)
@@ -259,6 +281,16 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       intervalMs: config.aiRetentionIntervalMs,
       batchSize: config.aiRetentionBatchSize,
       pendingSeconds: config.aiRetentionPendingSeconds,
+    },
+  });
+  const chatRetention = new ChatRetentionJob({
+    db,
+    logger,
+    store: deps.files?.store,
+    options: {
+      intervalMs: config.chatRetentionIntervalMs,
+      batchSize: config.chatRetentionBatchSize,
+      threads: config.chatRetentionThreads,
     },
   });
   const supportAccessExpiry = new SupportAccessExpiryJob({
@@ -338,6 +370,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dailySummary.start();
     reportSchedules.start();
     aiRetention.start();
+    chatRetention.start();
     supportAccessExpiry.start();
     automationTimers.start();
     recurringTasks.start();
@@ -388,6 +421,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     dailySummary,
     reportSchedules,
     aiRetention,
+    chatRetention,
     supportAccessExpiry,
     automationTimers,
     recurringTasks,
@@ -420,6 +454,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('daily-summary', () => dailySummary.stop());
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
+        await step('chat-retention', () => chatRetention.stop());
         await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
         await step('recurring-tasks', () => recurringTasks.stop());

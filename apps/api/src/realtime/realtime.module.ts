@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { loadRealtimeConfig, REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
 import { RealtimeGateway } from './realtime.gateway.js';
+import { PresenceService } from './presence.service.js';
 import { RealtimeService } from './realtime.service.js';
 import { ResourceAuthorizers } from './resource-authorizers.js';
 
@@ -16,8 +17,9 @@ import { ResourceAuthorizers } from './resource-authorizers.js';
     { provide: REALTIME_CONFIG, useFactory: (): RealtimeConfig => loadRealtimeConfig() },
     RealtimeService,
     ResourceAuthorizers,
+    PresenceService,
     RealtimeGateway,
   ],
-  exports: [RealtimeService, ResourceAuthorizers],
+  exports: [RealtimeService, ResourceAuthorizers, PresenceService],
 })
 export class RealtimeModule {}

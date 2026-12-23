@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, cx } from '@plan/ui';
 import type { RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
@@ -25,6 +25,8 @@ const loadEditor = (): Promise<Editor> =>
     },
   ));
 
+const EMPTY_DOC = { type: 'doc', content: [] } as unknown as RichDoc;
+
 /** A phone keyboard has no Shift+Enter: there Enter breaks the line and the button sends. */
 const isTouch = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
 
@@ -45,6 +47,9 @@ export function ChatEditor({
   autoFocus = false,
   keepAfterSubmit = false,
   busy = false,
+  files,
+  hasFiles = false,
+  onAttach,
   testId,
   handleRef,
 }: {
@@ -60,7 +65,14 @@ export function ChatEditor({
   autoFocus?: boolean;
   /** Editing a message: the text stays until the change is saved. */
   keepAfterSubmit?: boolean;
+  /** Nothing is sent while this is true (a file is on its way); the text stays. */
   busy?: boolean;
+  /** Shown between the text and the buttons. */
+  files?: ReactNode;
+  /** The message carries files, so it needs no text. */
+  hasFiles?: boolean;
+  /** Present when files may be attached. */
+  onAttach?: (() => void) | undefined;
   testId: string;
   handleRef?: { current: ChatEditorHandle | null };
 }) {
@@ -114,7 +126,7 @@ export function ChatEditor({
     [onChange],
   );
   const submit = () => {
-    const d = doc.current;
+    const d = doc.current ?? (hasFiles ? EMPTY_DOC : null);
     if (!d || busy) return;
     if (!keepAfterSubmit) {
       rich.current?.clear();
@@ -130,60 +142,74 @@ export function ChatEditor({
 
   const keepFocus = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const footer = (
-    <div className="ch-tools">
-      <button
-        type="button"
-        className="ch-tool"
-        aria-label={t('formatting')}
-        title={t('formatting')}
-        aria-pressed={format}
-        disabled={!Rich}
-        {...keepFocus}
-        onClick={() => setFormat((v) => !v)}
-      >
-        <span aria-hidden="true">Aa</span>
-      </button>
-      <button
-        type="button"
-        className="ch-tool"
-        aria-label={t('mentionSomeone')}
-        title={t('mentionSomeone')}
-        disabled={!Rich}
-        {...keepFocus}
-        onClick={() => rich.current?.insert('@')}
-      >
-        <span aria-hidden="true">@</span>
-      </button>
-      <span className="ch-tools-gap" />
-      {onCancel ? (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
-          {t('cancel')}
-        </button>
-      ) : null}
-      {keepAfterSubmit ? (
+    <>
+      {files}
+      <div className="ch-tools">
+        {onAttach ? (
+          <button
+            type="button"
+            className="ch-tool"
+            aria-label={t('attach')}
+            title={t('attach')}
+            onClick={onAttach}
+          >
+            <Icon name="paperclip" size={18} />
+          </button>
+        ) : null}
         <button
           type="button"
-          className="btn btn-dark btn-sm"
-          disabled={empty || busy}
-          onClick={submit}
-        >
-          {submitLabel}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="ch-send"
-          aria-label={submitLabel}
-          title={submitLabel}
-          disabled={empty}
-          data-testid="chat-send"
+          className="ch-tool"
+          aria-label={t('formatting')}
+          title={t('formatting')}
+          aria-pressed={format}
+          disabled={!Rich}
           {...keepFocus}
-          onClick={submit}
+          onClick={() => setFormat((v) => !v)}
         >
-          <Icon name="arrowUp" size={18} />
+          <span aria-hidden="true">Aa</span>
         </button>
-      )}
-    </div>
+        <button
+          type="button"
+          className="ch-tool"
+          aria-label={t('mentionSomeone')}
+          title={t('mentionSomeone')}
+          disabled={!Rich}
+          {...keepFocus}
+          onClick={() => rich.current?.insert('@')}
+        >
+          <span aria-hidden="true">@</span>
+        </button>
+        <span className="ch-tools-gap" />
+        {onCancel ? (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+            {t('cancel')}
+          </button>
+        ) : null}
+        {keepAfterSubmit ? (
+          <button
+            type="button"
+            className="btn btn-dark btn-sm"
+            disabled={empty || busy}
+            onClick={submit}
+          >
+            {submitLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ch-send"
+            aria-label={submitLabel}
+            title={submitLabel}
+            disabled={(empty && !hasFiles) || busy}
+            data-testid="chat-send"
+            {...keepFocus}
+            onClick={submit}
+          >
+            <Icon name="arrowUp" size={18} />
+          </button>
+        )}
+      </div>
+    </>
   );
 
   return (

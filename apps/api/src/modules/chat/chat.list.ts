@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Tx } from '@plan/database';
+import { canLeadProject } from '@plan/permissions';
 import type { ChatChannelDto, ChatChannelKind, ChatPersonDto } from '@plan/validation';
 import type { ChatSubject } from './chat.access.js';
 
@@ -16,8 +17,14 @@ interface Row {
   root_count: number;
   last_message_at: Date | null;
   version: number;
+  project_updates: boolean;
+  owner_membership_id: string | null;
+  workspace_id: string | null;
+  department_id: string | null;
+  project_visibility: 'members' | 'org' | 'portal' | null;
   role: string | null;
   joined: boolean | null;
+  muted: boolean | null;
   last_read_seq: number | null;
   read_root_no: number | null;
   mentions: number;
@@ -25,7 +32,8 @@ interface Row {
 
 /** Projects the caller is in (its owner or a member), not deleted. */
 const myProjects = (s: ChatSubject): Prisma.Sql => Prisma.sql`
-  SELECT p."id", p."title", p."status" FROM "projects" p
+  SELECT p."id", p."title", p."status", p."owner_membership_id", p."workspace_id", p."department_id",
+         p."visibility"::text AS "visibility" FROM "projects" p
    WHERE p."organization_id" = ${s.organizationId}::uuid AND p."deleted_at" IS NULL
      AND (p."owner_membership_id" = ${s.membershipId}::uuid
        OR EXISTS (SELECT 1 FROM "project_members" pm
@@ -72,6 +80,20 @@ export async function ensureChannels(tx: Tx, s: ChatSubject): Promise<void> {
     ON CONFLICT DO NOTHING`);
 }
 
+/** Whoever runs the project decides whether its channel tells what happens in it. */
+const leads = (s: ChatSubject, r: Row): boolean =>
+  r.project_id !== null &&
+  r.owner_membership_id !== null &&
+  canLeadProject(s.principal, 'project.update', {
+    id: r.project_id,
+    organizationId: s.organizationId,
+    workspaceId: r.workspace_id,
+    departmentId: r.department_id,
+    ownerMembershipId: r.owner_membership_id,
+    visibility: r.project_visibility ?? 'members',
+    deletedAt: null,
+  });
+
 /** The caller's conversations with unread counts: two statements, whatever the number of messages. */
 export async function listChannels(
   tx: Tx,
@@ -86,10 +108,11 @@ export async function listChannels(
   const rows = await tx.$queryRaw<Row[]>(Prisma.sql`
     WITH mine AS (${myProjects(s)})
     SELECT c."id", c."kind", c."visibility", c."topic", c."project_id", c."last_seq", c."last_change",
-           c."root_count", c."last_message_at", c."version",
+           c."root_count", c."last_message_at", c."version", c."project_updates",
+           mine."owner_membership_id", mine."workspace_id", mine."department_id", mine."visibility" AS "project_visibility",
            COALESCE(c."name", mine."title") AS "name",
            (c."archived_at" IS NOT NULL OR COALESCE(mine."status" = 'archived', false)) AS "archived",
-           me."role", me."joined", me."last_read_seq", me."read_root_no",
+           me."role", me."joined", me."muted", me."last_read_seq", me."read_root_no",
            (SELECT count(*)::int FROM "chat_mentions" x
              WHERE x."organization_id" = c."organization_id" AND x."mentioned_user_id" = ${s.userId}::uuid
                AND x."channel_id" = c."id" AND x."seq" > COALESCE(me."last_read_seq", 0)) AS "mentions"
@@ -129,6 +152,7 @@ export async function listChannels(
       projectId: r.project_id,
       people: people.get(r.id) ?? [],
       joined,
+      muted: r.muted === true,
       archived: r.archived,
       lastSeq: r.last_seq,
       lastChange: r.last_change,
@@ -137,10 +161,12 @@ export async function listChannels(
       mentions: r.mentions,
       lastMessageAt: r.last_message_at?.toISOString() ?? null,
       version: r.version,
+      projectUpdates: r.kind === 'project' && r.project_updates,
       capabilities: {
         post: !r.archived,
         manage: r.kind === 'channel' && joined && r.role === 'admin',
         leave: r.kind === 'channel' && joined,
+        projectUpdates: !r.archived && leads(s, r),
       },
     };
   });

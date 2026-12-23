@@ -2819,6 +2819,8 @@ model TenantSettings {
   supportEmail           String?  @map("support_email")
   notificationDigestHour Int      @default(8) @map("notification_digest_hour") @db.SmallInt
   allowGuestInvites      Boolean  @default(true) @map("allow_guest_invites")
+  /// Chat messages older than this are deleted; null keeps them
+  chatRetentionDays      Int?     @map("chat_retention_days")
   updatedByUserId        String?  @map("updated_by_user_id") @db.Uuid
   version                Int      @default(1)
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3331,6 +3333,8 @@ model ChatChannel {
   rootCount       Int       @default(0) @map("root_count")
   lastChange      Int       @default(0) @map("last_change")
   lastMessageAt   DateTime? @map("last_message_at") @db.Timestamptz(3)
+  /// Project channels: what happens in the project is posted here
+  projectUpdates  Boolean   @default(true) @map("project_updates")
   createdByUserId String    @map("created_by_user_id") @db.Uuid
   archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
   version         Int       @default(1)
@@ -3353,6 +3357,7 @@ model ChatChannelMember {
   joined         Boolean  @default(true)
   lastReadSeq    Int      @default(0) @map("last_read_seq")
   readRootNo     Int      @default(0) @map("read_root_no")
+  muted          Boolean  @default(false)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([organizationId, id])
@@ -3378,12 +3383,17 @@ model ChatMessage {
   editedAt        DateTime? @map("edited_at") @db.Timestamptz(3)
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
   deletedByUserId String?   @map("deleted_by_user_id") @db.Uuid
+  pinnedAt        DateTime? @map("pinned_at") @db.Timestamptz(3)
+  pinnedByUserId  String?   @map("pinned_by_user_id") @db.Uuid
+  /// Set on a message the system wrote about the project
+  updateInfo      Json?     @map("update_info") @db.JsonB
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([organizationId, id])
   @@unique([organizationId, channelId, seq], map: "chat_messages_seq_key")
   @@unique([organizationId, channelId, authorUserId, clientId], map: "chat_messages_client_key")
   @@index([organizationId, channelId, changeNo], map: "chat_messages_changed_idx")
+  @@index([organizationId, createdAt(sort: Desc)], map: "chat_messages_recent_idx")
   @@map("chat_messages")
 }
 
@@ -3414,4 +3424,67 @@ model ChatMention {
   @@unique([organizationId, messageId, mentionedUserId], map: "chat_mentions_unique")
   @@index([organizationId, mentionedUserId, channelId, seq], map: "chat_mentions_unread_idx")
   @@map("chat_mentions")
+}
+
+model ChatReaction {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  channelId      String   @map("channel_id") @db.Uuid
+  messageId      String   @map("message_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  emoji          String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, messageId, userId, emoji], map: "chat_reactions_unique")
+  @@map("chat_reactions")
+}
+
+/// The files of a message (`files` keeps the bytes, the scan and the download).
+model ChatAttachment {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  channelId      String   @map("channel_id") @db.Uuid
+  messageId      String   @map("message_id") @db.Uuid
+  fileId         String   @map("file_id") @db.Uuid
+  position       Int
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, fileId], map: "chat_attachments_file_key")
+  @@index([organizationId, messageId, position], map: "chat_attachments_message_idx")
+  @@index([organizationId, channelId, createdAt(sort: Desc)], map: "chat_attachments_channel_idx")
+  @@map("chat_attachments")
+}
+
+/// A task made from a chat message
+model ChatTaskLink {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  channelId       String   @map("channel_id") @db.Uuid
+  messageId       String   @map("message_id") @db.Uuid
+  taskId          String   @map("task_id") @db.Uuid
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, messageId, taskId], map: "chat_task_links_unique")
+  @@index([organizationId, taskId], map: "chat_task_links_task_idx")
+  @@map("chat_task_links")
+}
+
+// A browser that shows notifications while the app is closed (web push).
+model PushSubscription {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  endpoint       String
+  p256dh         String
+  auth           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, endpoint], map: "push_subscriptions_endpoint_key")
+  @@index([organizationId, userId], map: "push_subscriptions_user_idx")
+  @@map("push_subscriptions")
 }

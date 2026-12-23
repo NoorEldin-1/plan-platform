@@ -5,6 +5,8 @@ import type {
   NotificationPage,
   NotificationTab,
   PreferenceItem,
+  PushDevices,
+  PushSetup,
   Channel,
 } from './model';
 
@@ -27,6 +29,10 @@ export interface NotificationsApi {
     channel: Channel;
     enabled: boolean;
   }): Promise<PreferenceItem[]>;
+  /** Notifications of the browser itself. */
+  pushSetup(): Promise<PushSetup>;
+  savePush(input: { endpoint: string; p256dh: string; auth: string }): Promise<PushDevices>;
+  removePush(endpoint: string): Promise<PushDevices>;
   /** Organization administrators only (403 for everybody else). */
   deliveries(query?: {
     status?: 'failed' | 'pending' | 'sent';
@@ -73,6 +79,10 @@ export function createHttpNotificationsApi(transport: OrgTransport): Notificatio
     markAllRead: () => call('POST', '/notifications/read-all'),
     preferences: () => call('GET', '/notifications/preferences'),
     setPreference: (input) => call('PUT', '/notifications/preferences', input),
+    pushSetup: () => call('GET', '/notifications/push'),
+    savePush: (input) => call('POST', '/notifications/push/subscriptions', input),
+    removePush: (endpoint) =>
+      call('POST', '/notifications/push/subscriptions/remove', { endpoint }),
     deliveries: (q = {}) =>
       call('GET', `/notifications/deliveries${qs({ status: q.status, limit: q.limit })}`),
   };

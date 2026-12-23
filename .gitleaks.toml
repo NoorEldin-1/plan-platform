@@ -28,4 +28,6 @@ regexes = [
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
   # .env.production.example / .env.staging.example: the generic rule reads the placeholder after METRICS_TOKEN_FILE= as a key
   '''^PROMETHEUS_RETENTION=(7|30)d$''',
+  # web push tests: the subscription of the example in RFC 8291, section 5
+  '''^BTBZMqHH6r4Tts7J_aSIgg$''',
 ]

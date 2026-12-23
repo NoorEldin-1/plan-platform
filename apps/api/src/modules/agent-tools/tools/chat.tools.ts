@@ -2,18 +2,31 @@ import {
   addChatMembers,
   browseChatChannelsQuery,
   chatChangesQuery,
+  chatFilesQuery,
   chatMessagesQuery,
   chatPeopleQuery,
   chatRepliesQuery,
+  chatSearchQuery,
+  chatTaskCardsQuery,
   createChatChannel,
+  createTaskFromChat,
   markChatRead,
+  muteChatChannel,
   openChatConversation,
+  pinChatMessage,
+  reactToChatMessage,
   sendChatMessage,
+  setChatProjectUpdates,
+  summarizeChat,
   updateChatChannel,
   updateChatMessage,
 } from '@plan/validation';
 import { ChatChannelsService } from '../../chat/channels.service.js';
+import { ChatMessageToolsService } from '../../chat/message-tools.service.js';
 import { ChatMessagesService } from '../../chat/messages.service.js';
+import { ChatSummaryService } from '../../chat/summary.service.js';
+import { ChatWorkService } from '../../chat/work.service.js';
+import { ChatPresence } from '../../chat/chat.presence.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
 import type { ToolDef } from '../tool.types.js';
 
@@ -233,7 +246,7 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     permission: null,
     route: 'POST /chat/channels/:id/messages',
     description:
-      'Send a chat message as the signed-in user: body is a rich-text doc like add_comment, clientId a new random uuid, parentId to reply in a thread.',
+      'Send a chat message as the signed-in user: body is a rich-text doc like add_comment, clientId a new random uuid, parentId to reply in a thread, fileIds of files uploaded with resourceType chat_channel.',
     input: routeInput({ id }, sendChatMessage),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], sendChatMessage);
@@ -311,5 +324,186 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
       await svc(ChatMessagesService).remove(actor, params.id!);
       return { done: true };
     },
+  }),
+  tool({
+    name: 'search_chat',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/search',
+    description:
+      'Search the messages of the conversations of the signed-in user, newest first. Words match from their beginning; narrow with channelId, fromUserId or before.',
+    input: routeInput({}, chatSearchQuery),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, [], chatSearchQuery);
+      return svc(ChatMessageToolsService).search(actor, rest);
+    },
+  }),
+  tool({
+    name: 'get_chat_message',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/messages/:id',
+    description: 'One chat message with its reactions, files and number of replies.',
+    input: routeInput({ id: messageId }),
+    run: (actor, args) =>
+      svc(ChatMessageToolsService).get(actor, splitArgs(args, ['id']).params.id!),
+  }),
+  tool({
+    name: 'react_to_chat_message',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/messages/:id/reactions',
+    description:
+      'Add an emoji reaction to a chat message as the signed-in user, or take it back with on: false.',
+    input: routeInput({ id: messageId }, reactToChatMessage),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], reactToChatMessage);
+      return svc(ChatMessageToolsService).react(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'pin_chat_message',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/messages/:id/pin',
+    description: 'Pin a chat message in its conversation, or unpin it with pinned: false.',
+    input: routeInput({ id: messageId }, pinChatMessage),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], pinChatMessage);
+      return svc(ChatMessageToolsService).pin(actor, params.id!, rest.pinned);
+    },
+  }),
+  tool({
+    name: 'list_pinned_chat_messages',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/channels/:id/pins',
+    description: 'The pinned messages of a conversation.',
+    input: routeInput({ id }),
+    run: (actor, args) =>
+      svc(ChatMessageToolsService).pins(actor, splitArgs(args, ['id']).params.id!),
+  }),
+  tool({
+    name: 'list_chat_files',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/channels/:id/files',
+    description:
+      'Files sent in a conversation, newest first. Open one with get_file_download_link.',
+    input: routeInput({ id }, chatFilesQuery),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], chatFilesQuery);
+      return svc(ChatMessageToolsService).files(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'mute_chat_channel',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/channels/:id/mute',
+    description:
+      'Mute a conversation for the signed-in user (no badge, no thread notifications; mentions still arrive), or unmute it with muted: false.',
+    input: routeInput({ id }, muteChatChannel),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], muteChatChannel);
+      return svc(ChatChannelsService).mute(actor, params.id!, rest.muted);
+    },
+  }),
+  tool({
+    name: 'create_task_from_chat_message',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/messages/:id/tasks',
+    description:
+      'Create a task in a project from a chat message. The message then shows the task, and the task shows the message.',
+    input: routeInput({ id: messageId }, createTaskFromChat),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], createTaskFromChat);
+      return svc(ChatWorkService).createTask(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'get_chat_task_cards',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/tasks',
+    description:
+      'Status, due date and assignees of up to 50 tasks named in chat (ids separated by commas); tasks the user may not read are left out.',
+    input: routeInput({}, chatTaskCardsQuery),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, [], chatTaskCardsQuery);
+      return svc(ChatWorkService).cards(actor, rest.ids);
+    },
+  }),
+  tool({
+    name: 'list_task_chat_messages',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/tasks/:id/messages',
+    description:
+      'The chat messages a task was created from, where the signed-in user can read them.',
+    input: routeInput({ id: idParam('Task id (use list_tasks to find it)') }),
+    run: (actor, args) => svc(ChatWorkService).sources(actor, splitArgs(args, ['id']).params.id!),
+  }),
+  tool({
+    name: 'set_chat_project_updates',
+    module: 'chat',
+    kind: 'write',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/channels/:id/project-updates',
+    description:
+      'Turn the automatic updates in the channel of a project (finished tasks, reached milestones, status) on or off. For whoever runs the project.',
+    input: routeInput({ id }, setChatProjectUpdates),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], setChatProjectUpdates);
+      return svc(ChatChannelsService).setProjectUpdates(actor, params.id!, rest.on);
+    },
+  }),
+  tool({
+    name: 'summarize_chat',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/channels/:id/summary',
+    description:
+      'What the signed-in user missed in a conversation: the main points, who wrote and where they are mentioned. Pass after = lastReadSeq from get_chat_channel; without it the last messages are summarized.',
+    input: routeInput({ id }, summarizeChat),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], summarizeChat);
+      return svc(ChatSummaryService).summarize(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'list_people_online',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'GET /chat/presence',
+    description: 'User ids of the people who have Plane open now.',
+    input: routeInput({}),
+    run: (actor) => svc(ChatPresence).online(actor),
   }),
 ];

@@ -485,7 +485,12 @@ export class StagesService {
         reason: 'Procedure work started',
       },
       eventType: 'project.status_changed',
-      payload: { from: 'draft', to: 'active', reason: 'Procedure work started' },
+      payload: {
+        from: 'draft',
+        to: 'active',
+        actorMembershipId: actor.membershipId,
+        reason: 'Procedure work started',
+      },
     });
   }
 

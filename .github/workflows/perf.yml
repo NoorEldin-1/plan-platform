@@ -23,6 +23,10 @@ on:
         description: 'Also run the baseline (performance indexes dropped) for before/after plans'
         type: boolean
         default: false
+      chat:
+        description: 'Chat only: 200 sockets on two API instances, then crashes and a Valkey restart'
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
     types: [labeled, synchronize]
@@ -49,17 +53,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [indexed, baseline]
+        variant: [indexed, baseline, chat]
     steps:
       - name: Skip baseline unless requested
         id: want
         env:
           EVENT: ${{ github.event_name }}
           BASELINE: ${{ inputs.baseline }}
+          CHAT: ${{ inputs.chat }}
           VARIANT: ${{ matrix.variant }}
         run: |
           run=true
           if [ "$VARIANT" = "baseline" ] && [ "$EVENT" = "workflow_dispatch" ] && [ "$BASELINE" != "true" ]; then run=false; fi
+          # chat runs alone when asked for by hand, and beside the others on a labeled pull request
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$VARIANT" = "chat" ]; then run="$CHAT"; elif [ "$CHAT" = "true" ]; then run=false; fi
+          fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.want.outputs.run == 'true'
@@ -81,6 +90,7 @@ jobs:
         run: |
           args=("--scale=$SCALE" "--duration=$DURATION")
           if [ "$VARIANT" = "baseline" ]; then args+=("--baseline"); fi
+          if [ "$VARIANT" = "chat" ]; then args=("--chat"); fi
           node scripts/perf/run.mjs "${args[@]}"
       - name: Summary
         if: always() && steps.want.outputs.run == 'true'

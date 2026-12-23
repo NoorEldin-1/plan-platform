@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
 import { LoadFailed, NoAccess } from '../../../../components/organization/page-state';
 import '../../../../components/projects/projects.css';
+import { TaskChatSources } from '../../../../components/tasks/task-chat-sources';
 import { TaskDetailView } from '../../../../components/tasks/task-detail';
 import { TaskDiscussion } from '../../../../components/tasks/task-discussion';
 import '../../../../components/tasks/tasks.css';
@@ -12,6 +13,7 @@ import { getProjectsApi } from '../../../../lib/api/projects.server';
 import { WorkflowPanel } from '../../../../components/tasks/workflow/workflow-panel';
 import { getTaskWorkflowApi } from '../../../../lib/api/task-workflow.server';
 import { getTasksApi } from '../../../../lib/api/tasks.server';
+import { isFeatureOn } from '../../../../lib/feature-flags';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
 import { load } from '../../projects/load';
@@ -104,6 +106,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         phases={phases}
         workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
       />
+      {session.mock || !isFeatureOn(session.featureFlags, 'chat') ? null : (
+        <TaskChatSources taskId={task.id} />
+      )}
       <TaskDiscussion taskId={task.id} readOnly={task.readOnly} />
     </>
   );
