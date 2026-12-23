@@ -8,7 +8,6 @@ import { ConfirmProvider, ToastProvider } from '@plan/ui';
 import type { RichDoc } from '@plan/validation';
 import en from '../../../messages/en.json';
 import ar from '../../../messages/ar.json';
-import { cleanPastedHtml } from './rich-editor';
 import type { ActivityPage, Comment, CommentPage } from '../../lib/api/comments';
 
 vi.mock('./actions', () => ({
@@ -414,16 +413,5 @@ describe('ActivityFeed', () => {
     unmount();
     wrap(<ActivityFeed projectId="p1" initial={null} live={false} />);
     expect(await screen.findByText('Activity could not be loaded.')).toBeInTheDocument();
-  });
-});
-
-describe('cleanPastedHtml', () => {
-  it('keeps the cells of a table apart and ignores the wrapper of Google Docs', () => {
-    expect(cleanPastedHtml('<tr><td>a</td><td>b</td>\n<td>c</td></tr>')).toBe(
-      '<tr><td>a | </td><td>b | </td>\n<td>c</td></tr>',
-    );
-    expect(cleanPastedHtml('<b style="font-weight:normal;" id="x">a <b>b</b></b>')).toBe(
-      '<span>a <b>b</b></b>',
-    );
   });
 });

@@ -6,6 +6,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { cleanPastedHtml } from './pasted-html';
 import { isLatestAnswer, isNameLike, stillFitting } from './mention-query';
 import { Icon } from '@plan/ui';
 import { safeHref, type RichDoc } from '@plan/validation';
@@ -64,15 +65,6 @@ export interface RichEditorProps {
   /** Receives imperative helpers once the editor exists. */
   handleRef?: { current: RichEditorHandle | null };
 }
-
-/**
- * Copied from a spreadsheet the cells would run into each other, and Google Docs wraps everything in a `b` that is not
- * bold.
- */
-export const cleanPastedHtml = (html: string): string =>
-  html
-    .replace(/<\/(t[dh])>(?=\s*<t[dh][\s>])/gi, ' | </$1>')
-    .replace(/<b\s[^>]*font-weight:\s*normal[^>]*>/gi, '<span>');
 
 const isEmpty = (editor: Editor): boolean => {
   if (editor.getText().trim().length > 0) return false;
