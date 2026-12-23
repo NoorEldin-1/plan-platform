@@ -240,6 +240,25 @@ test.describe('Chat with real sessions', () => {
     await context.close();
   });
 
+  test('a table pasted from a spreadsheet keeps its cells and rows apart', async ({ browser }) => {
+    const { context, page } = await signedIn(browser, OWNER);
+    await openChat(page);
+    await createChannel(page, `table-${MARK}`);
+    await composer(page).click();
+    await composer(page).evaluate((el) => {
+      const data = new DataTransfer();
+      data.setData(
+        'text/html',
+        '<table><tr><td>Item</td><td>Qty</td></tr><tr><td>Pen</td><td>5</td></tr><tr><td><p>Ink</p></td><td><p>7</p></td></tr></table>',
+      );
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await expect(composer(page)).toHaveText('Item | Qty\nPen | 5\nInk | 7', { useInnerText: true });
+    await context.close();
+  });
+
   test('keyboard: Ctrl+J switches, and a draft waits in its conversation', async ({ browser }) => {
     const { context, page } = await signedIn(browser, OWNER);
     await openChat(page);
