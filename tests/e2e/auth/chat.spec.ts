@@ -218,6 +218,28 @@ test.describe('Chat with real sessions', () => {
     await context.close();
   });
 
+  test('a pressed conversation opens at once: what is typed next cannot land in the one before', async ({
+    browser,
+  }) => {
+    const { context, page } = await signedIn(browser, OWNER);
+    await openChat(page);
+    const name = `switch-${MARK}`;
+    await createChannel(page, name);
+    await channel(page, 'Everyone').click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Everyone' })).toBeVisible();
+    const title = await channel(page, name).evaluate(async (el) => {
+      (el as HTMLElement).click();
+      await new Promise((done) => setTimeout(done));
+      return document.querySelector('[data-testid="chat-conversation"] h2')?.textContent;
+    });
+    expect(title).toContain(name);
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 2, name: 'Everyone' })).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    await context.close();
+  });
+
   test('keyboard: Ctrl+J switches, and a draft waits in its conversation', async ({ browser }) => {
     const { context, page } = await signedIn(browser, OWNER);
     await openChat(page);

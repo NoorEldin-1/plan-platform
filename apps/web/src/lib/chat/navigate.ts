@@ -12,6 +12,14 @@ export const threadOf = (side: Side | null): string | null =>
 export const readSeq = (value: string | null): number | null =>
   value && /^[1-9]\d{0,9}$/.test(value) ? Number(value) : null;
 
+const watchers = new Set<() => void>();
+/** Told at once when the screen changes its own address; the router follows a moment later. */
+export const watchAddress = (fn: () => void): (() => void) => {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+};
+const tell = () => watchers.forEach((fn) => fn());
+
 /** `/chat/<id>` is the whole state of the screen: a conversation or a thread can be linked, and Back works. */
 export function openChannel(
   id: string | null,
@@ -21,8 +29,9 @@ export function openChannel(
   if (at.side) q.set('side', at.side);
   if (at.seq) q.set('m', String(at.seq));
   const url = `${id ? `/chat/${id}` : '/chat'}${q.size ? `?${q.toString()}` : ''}`;
-  if (window.location.pathname + window.location.search !== url)
-    window.history.pushState(null, '', url);
+  if (window.location.pathname + window.location.search === url) return;
+  window.history.pushState(null, '', url);
+  tell();
 }
 
 /** The message in the address was shown: a reload stays here, and the same link works again. */
@@ -32,4 +41,5 @@ export function forgetSeq(side: Side | null): void {
     '',
     window.location.pathname + (side ? `?side=${encodeURIComponent(side)}` : ''),
   );
+  tell();
 }
