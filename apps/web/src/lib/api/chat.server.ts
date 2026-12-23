@@ -12,7 +12,8 @@ import { makeCall } from './rest';
 export interface ChatServerApi {
   channels(): Promise<ChatChannelDto[]>;
   channel(id: string): Promise<ChatChannelDto>;
-  page(id: string): Promise<ChatMessagePageDto>;
+  /** The newest messages, or those around `seq`. */
+  page(id: string, seq?: number | null): Promise<ChatMessagePageDto>;
 }
 
 export async function getChatApi(): Promise<ChatServerApi> {
@@ -26,6 +27,6 @@ export async function getChatApi(): Promise<ChatServerApi> {
   return {
     channels: () => call('GET', '/chat/channels'),
     channel: (id) => call('GET', `/chat/channels/${id}`),
-    page: (id) => call('GET', `/chat/channels/${id}/messages`),
+    page: (id, seq) => call('GET', `/chat/channels/${id}/messages${seq ? `?around=${seq}` : ''}`),
   };
 }

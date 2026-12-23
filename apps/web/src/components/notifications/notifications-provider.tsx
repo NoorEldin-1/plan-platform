@@ -28,12 +28,19 @@ export interface LiveFeature {
   room: { type: string; id: string };
   /** `rejoin` subscribes again (the set of rooms behind `room` changed) and ends when the server confirmed. */
   handlers: Record<string, (data: unknown, rejoin: () => Promise<void>) => void>;
-  /** True once the room is joined, false when the connection ends. */
-  onStatus(live: boolean): void;
+  /** True (with a way to send) once the room is joined, false when the connection ends. */
+  onStatus(live: boolean, emit?: (event: string, data: unknown) => void): void;
 }
 
 /** Events passed on to the feature that listens for them. */
-const FEATURE_EVENTS = ['chat.message', 'chat.message_changed', 'chat.read', 'chat.channels'];
+const FEATURE_EVENTS = [
+  'chat.message',
+  'chat.message_changed',
+  'chat.read',
+  'chat.channels',
+  'chat.file',
+  'resource.typing',
+];
 
 type ReadListener = (change: { id?: string; all?: boolean; readAt?: string | null }) => void;
 
@@ -102,7 +109,7 @@ export function NotificationsProvider({
       new Promise<void>((resolve) => {
         on.emit?.('subscribe', feature.room, (ack: { ok?: boolean } | undefined) => {
           if (socket.current === on && features.current.has(feature))
-            feature.onStatus(ack?.ok === true);
+            feature.onStatus(ack?.ok === true, (event, data) => void on.emit?.(event, data));
           resolve();
         });
       }),

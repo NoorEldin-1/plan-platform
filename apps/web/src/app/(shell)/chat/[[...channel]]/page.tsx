@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { ChatScreen, type ChatInitial } from '../../../../components/chat/chat-screen';
 import { LoadFailed, NoAccess } from '../../../../components/organization/page-state';
 import { getChatApi } from '../../../../lib/api/chat.server';
+import { readSeq } from '../../../../lib/chat/navigate';
 import { getSession } from '../../../../lib/session';
 import { load } from '../../projects/load';
 
@@ -15,8 +16,16 @@ export async function generateMetadata(): Promise<Metadata> {
  * The built-in chat. The server sends the list and the newest messages of one conversation, so the first paint is the
  * real screen; from then on conversations switch in the browser without a request for a page.
  */
-export default async function ChatPage({ params }: { params: Promise<{ channel?: string[] }> }) {
-  const [{ channel }, session] = await Promise.all([params, getSession()]);
+export default async function ChatPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ channel?: string[] }>;
+  searchParams: Promise<{ m?: string | string[] }>;
+}) {
+  const [{ channel }, { m }, session] = await Promise.all([params, searchParams, getSession()]);
+  // A link to one message starts with the messages around it.
+  const seq = readSeq(typeof m === 'string' ? m : null);
   const asked = channel?.[0]?.toLowerCase();
   const data = await load(async (): Promise<ChatInitial> => {
     const api = await getChatApi();
@@ -28,12 +37,14 @@ export default async function ChatPage({ params }: { params: Promise<{ channel?:
     // Not theirs (or gone): the list still works, the browser explains the missing conversation.
     if (one.kind !== 'ok') return { channels };
     // The position is read before the messages: what happens in between is replayed, never lost.
-    const page = await load(() => api.page(id));
+    const page = await load(() => api.page(id, seq));
     return {
       channels,
       ...(listed ? {} : { preview: one.data }),
       ...(page.kind === 'ok'
-        ? { page: { id, page: page.data, lastChange: one.data.lastChange } }
+        ? {
+            page: { id, page: page.data, lastChange: one.data.lastChange, ...(seq ? { seq } : {}) },
+          }
         : {}),
     };
   });

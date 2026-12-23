@@ -6657,7 +6657,12 @@
       "label": "Message actions",
       "copy": "Copy text",
       "edit": "Edit message",
-      "delete": "Delete message"
+      "delete": "Delete message",
+      "react": "Add a reaction",
+      "reactWith": "React with {emoji}",
+      "reply": "Reply in a thread",
+      "pin": "Pin message",
+      "unpin": "Unpin message"
     },
     "copied": "Text copied",
     "copyFailed": "The text could not be copied.",
@@ -6691,6 +6696,67 @@
     "addPeople": "Add people",
     "add": "Add",
     "peopleAdded": "{count, plural, one {# person added} other {# people added}}",
+    "attach": "Attach files",
+    "dropFiles": "Drop files to attach them",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "online": "Online",
+    "thread": "Thread",
+    "replyLabel": "Reply in the thread",
+    "noReplies": "No replies yet",
+    "earlierReplies": "Earlier replies",
+    "replies": "{count, plural, one {# reply} other {# replies}}",
+    "lastReply": "last {when}",
+    "pinnedBy": "Pinned by {name}",
+    "pinned": "Message pinned",
+    "unpinned": "Message unpinned",
+    "reactedWith": "{names} reacted with {emoji}",
+    "messageGone": "This message is no longer available.",
+    "showMore": "Show more",
+    "typing": {
+      "one": "{name} is writing…",
+      "two": "{first} and {second} are writing…",
+      "many": "Several people are writing…"
+    },
+    "file": {
+      "scanning": "Checking for viruses…",
+      "blocked": "Blocked by the virus check",
+      "uploading": "Uploading {percent, number, percent}",
+      "remove": "Remove {name}",
+      "tooMany": "{count, plural, one {A message carries up to # file.} other {A message carries up to # files.}}"
+    },
+    "pins": {
+      "title": "Pinned messages",
+      "none": "Nothing is pinned",
+      "hint": "Pin a message that people come back to, such as a decision or a link."
+    },
+    "files": {
+      "title": "Files",
+      "none": "No files yet",
+      "hint": "Attach files with the paper clip, drop them on the conversation or paste them.",
+      "from": "{name}, {when}"
+    },
+    "search": {
+      "title": "Search messages",
+      "label": "Search words",
+      "placeholder": "Words in a message",
+      "where": "Where to search",
+      "here": "This conversation",
+      "everywhere": "All my conversations",
+      "start": "Find a message",
+      "hint": "Write at least two letters. Beginnings of words are found too.",
+      "none": "No message found",
+      "noneHint": "Try fewer or other words, or search in all your conversations.",
+      "count": "{count, plural, =0 {No messages found} one {# message found} other {# messages found}}"
+    },
+    "emoji": {
+      "all": "All emoji",
+      "recent": "Used lately",
+      "hands": "Hands",
+      "faces": "Faces",
+      "work": "Work",
+      "more": "More"
+    },
     "errors": {
       "generic": "That did not work. Try again.",
       "OFFLINE": "No connection. Try again when you are online.",
@@ -6702,7 +6768,10 @@
       "CHAT_LAST_ADMIN": "You are the only manager of this private channel. Archive it instead of leaving.",
       "STALE_VERSION": "Somebody changed it a moment ago. Look at the new version and try again.",
       "FORBIDDEN": "You are not allowed to do that.",
-      "NOT_FOUND": "This is no longer available."
+      "NOT_FOUND": "This is no longer available.",
+      "CHAT_INVALID_FILES": "These files can't be sent any more. Attach them again.",
+      "CHAT_TOO_MANY_REACTIONS": "This message has as many different reactions as it can hold.",
+      "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first."
     }
   }
 }

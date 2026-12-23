@@ -7,6 +7,7 @@ import {
   STEP,
   buildRows,
   docToText,
+  foundIn,
   moveWindow,
   textToDoc,
   visibleRange,
@@ -29,6 +30,10 @@ const msg = (seq: number, over: Partial<ChatMessageDto> = {}): ChatMessageDto =>
   deletedAt: null,
   replyCount: 0,
   lastReplyAt: null,
+  replyUsers: [],
+  reactions: [],
+  attachments: [],
+  pinned: null,
   ...over,
 });
 const many = (n: number) => Array.from({ length: n }, (_, i) => msg((i + 1) * 2));
@@ -147,5 +152,29 @@ describe('text', () => {
     } as unknown as RichDoc;
     expect(docToText(doc)).toBe('Hello @Mona\none\ntwo');
     expect(docToText(null)).toBe('');
+  });
+});
+
+describe('foundIn', () => {
+  const hits = (text: string, q: string) =>
+    foundIn(text, q)
+      .filter((p) => p.hit)
+      .map((p) => p.text);
+  it('marks beginnings of words, in both languages, without changing the text', () => {
+    expect(hits('Budget and budgets, not debudget', 'bud')).toEqual(['Bud', 'bud']);
+    expect(hits('ميزانية المشروع', 'ميزان')).toEqual(['ميزان']);
+    expect(
+      foundIn('a.b (c)', 'b c')
+        .map((p) => p.text)
+        .join(''),
+    ).toBe('a.b (c)');
+  });
+  it('shows the place of the hit in a long message', () => {
+    const parts = foundIn(`${'word '.repeat(200)}needle`, 'needle');
+    expect(parts[0]!.text).toBe('…');
+    expect(parts.at(-1)).toEqual({ text: 'needle', hit: true });
+  });
+  it('is safe with signs that mean something in a pattern', () => {
+    expect(hits('what?', '?+*(')).toEqual([]);
   });
 });

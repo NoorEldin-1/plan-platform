@@ -29,10 +29,22 @@ export async function toMessageDtos(
 ): Promise<ChatMessageDto[]> {
   if (rows.length === 0) return [];
   const organizationId = rows[0]!.organizationId;
-  const people = rows.flatMap((r) => [
-    r.authorUserId,
-    ...(r.pinnedByUserId ? [r.pinnedByUserId] : []),
-  ]);
+  const roots = rows.filter((r) => r.parentId === null).map((r) => r.id);
+  const threads = roots.length
+    ? await tx.$queryRaw<{ parent_id: string; count: number; last_at: Date; users: string[] }[]>`
+        SELECT "parent_id", count(*)::int AS "count", max("created_at") AS "last_at",
+               (array_agg(DISTINCT "author_user_id"::text))[1:3] AS "users"
+          FROM "chat_messages"
+         WHERE "organization_id" = ${organizationId}::uuid AND "parent_id" = ANY(${roots}::uuid[])
+           AND "deleted_at" IS NULL
+         GROUP BY "parent_id"`
+    : [];
+  const byParent = new Map(threads.map((t) => [t.parent_id, t]));
+
+  const people = [
+    ...rows.flatMap((r) => [r.authorUserId, ...(r.pinnedByUserId ? [r.pinnedByUserId] : [])]),
+    ...threads.flatMap((t) => t.users),
+  ];
   const users = await tx.user.findMany({
     where: { id: { in: [...new Set(people)] } },
     select: { id: true, displayName: true },
@@ -42,17 +54,6 @@ export async function toMessageDtos(
     userId,
     displayName: names.get(userId) ?? '',
   });
-
-  const roots = rows.filter((r) => r.parentId === null).map((r) => r.id);
-  const threads = roots.length
-    ? await tx.chatMessage.groupBy({
-        by: ['parentId'],
-        where: { organizationId, parentId: { in: roots }, deletedAt: null },
-        _count: { _all: true },
-        _max: { createdAt: true },
-      })
-    : [];
-  const byParent = new Map(threads.map((t) => [t.parentId, t]));
 
   const shown = rows.filter((r) => !r.deletedAt).map((r) => r.id);
   const reactions = new Map<string, ChatReactionDto[]>();
@@ -106,8 +107,9 @@ export async function toMessageDtos(
     createdAt: r.createdAt.toISOString(),
     editedAt: r.editedAt?.toISOString() ?? null,
     deletedAt: r.deletedAt?.toISOString() ?? null,
-    replyCount: byParent.get(r.id)?._count._all ?? 0,
-    lastReplyAt: byParent.get(r.id)?._max.createdAt?.toISOString() ?? null,
+    replyCount: byParent.get(r.id)?.count ?? 0,
+    lastReplyAt: byParent.get(r.id)?.last_at.toISOString() ?? null,
+    replyUsers: (byParent.get(r.id)?.users ?? []).map(person),
     reactions: reactions.get(r.id) ?? [],
     attachments: attachments.get(r.id) ?? [],
     pinned:

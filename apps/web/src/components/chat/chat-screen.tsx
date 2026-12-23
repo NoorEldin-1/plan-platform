@@ -1,25 +1,31 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { usePathname } from 'next/navigation';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '@plan/ui';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EmptyState, useToast } from '@plan/ui';
 import type { ChatChannelDto, ChatMessagePageDto, ChatPersonDto } from '@plan/validation';
 import { chatStoreFor, connectChat } from '../../lib/chat/client';
+import { forgetSeq, openChannel, readSeq, readSide, threadOf } from '../../lib/chat/navigate';
 import { useNotifications } from '../notifications/notifications-provider';
 import { ChannelList } from './channel-list';
 import { Conversation } from './conversation';
 import type { DialogName } from './dialogs';
+import type { Target } from './message-list';
+import { ThreadPanel } from './thread-panel';
 import { ChatStoreProvider, useChannels } from './use-chat';
 import './chat.css';
 
 const Dialogs = lazy(() => import('./dialogs'));
+const Panel = lazy(() => import('./panels'));
+
+const PRESENCE_EVERY_MS = 60_000;
 
 export interface ChatInitial {
   channels: ChatChannelDto[];
   /** The opened channel when this person has not joined it. */
   preview?: ChatChannelDto;
-  page?: { id: string; page: ChatMessagePageDto; lastChange: number };
+  page?: { id: string; page: ChatMessagePageDto; lastChange: number; seq?: number };
 }
 
 export function ChatScreen({
@@ -42,6 +48,13 @@ export function ChatScreen({
   const [remembered] = useState(() => store.active);
   const channels = useChannels(store);
   const asked = usePathname().split('/')[2] ?? null;
+  const params = useSearchParams();
+  const side = asked ? readSide(params.get('side')) : null;
+  const seq = asked ? readSeq(params.get('m')) : null;
+  const thread = threadOf(side);
+  const toast = useToast();
+  const [target, setTarget] = useState<{ root: Target; reply: Target | null } | null>(null);
+  const nonce = useRef(0);
   const fallback = useMemo(() => {
     const list = channels ?? [];
     return (
@@ -64,8 +77,42 @@ export function ChatScreen({
   }, [store]);
   useEffect(() => {
     store.setActive(id);
-    if (id) void store.open(id);
-  }, [store, id]);
+    if (!id) return;
+    if (!seq) {
+      void store.open(id);
+      return;
+    }
+    // A link to one message, also to an answer in a thread.
+    let alive = true;
+    void store
+      .jump(id, seq)
+      .catch(() => null)
+      .then((m) => {
+        if (!alive) return;
+        const n = (nonce.current += 1);
+        if (m)
+          setTarget({
+            root: { id: m.parentId ?? m.id, nonce: n },
+            reply: m.parentId ? { id: m.id, nonce: n } : null,
+          });
+        else if (store.conversation(id).status !== 'gone')
+          toast(t('messageGone'), { icon: 'alert' });
+        forgetSeq(m?.parentId ?? side);
+      });
+    return () => void (alive = false);
+  }, [store, id, seq]);
+  useEffect(() => {
+    const ask = () => {
+      if (document.visibilityState === 'visible') void store.loadPresence();
+    };
+    ask();
+    const timer = setInterval(ask, PRESENCE_EVERY_MS);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [store]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -79,17 +126,50 @@ export function ChatScreen({
   }, []);
 
   const close = useCallback(() => setDialog(null), []);
+  const closeSide = useCallback(() => {
+    openChannel(id);
+    document.querySelector<HTMLElement>('[data-testid="chat-composer"]')?.focus();
+  }, [id]);
   return (
     <ChatStoreProvider value={store}>
-      <div className="ch-app" data-pane={asked ? 'conv' : 'list'} data-testid="chat">
+      <div
+        className="ch-app"
+        data-pane={asked ? 'conv' : 'list'}
+        data-side={side ? '' : undefined}
+        data-testid="chat"
+      >
         <ChannelList activeId={id} onDialog={setDialog} />
         {id ? (
-          <Conversation key={id} id={id} onDialog={setDialog} />
+          <Conversation
+            key={id}
+            id={id}
+            target={target?.root ?? null}
+            side={side}
+            onDialog={setDialog}
+          />
         ) : (
           <section className="ch-conv ch-center">
             <EmptyState icon="message" title={t('noneTitle')} description={t('noneText')} />
           </section>
         )}
+        {id && thread ? (
+          <ThreadPanel
+            key={thread}
+            channelId={id}
+            root={thread}
+            target={target?.reply ?? null}
+            onClose={closeSide}
+          />
+        ) : id && side ? (
+          <Suspense fallback={<aside className="ch-side" aria-hidden="true" />}>
+            <Panel
+              key={side}
+              kind={side as 'pins' | 'files' | 'search'}
+              channelId={id}
+              onClose={closeSide}
+            />
+          </Suspense>
+        ) : null}
       </div>
       {dialog ? (
         <Suspense fallback={null}>

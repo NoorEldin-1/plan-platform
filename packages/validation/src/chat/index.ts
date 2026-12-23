@@ -218,6 +218,8 @@ export interface ChatMessageDto {
   /** Replies of a top-level message. */
   replyCount: number;
   lastReplyAt: string | null;
+  /** Up to three of the people who replied. */
+  replyUsers: ChatPersonDto[];
   reactions: ChatReactionDto[];
   attachments: ChatAttachmentDto[];
   pinned: { at: string; by: ChatPersonDto } | null;

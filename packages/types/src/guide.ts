@@ -1358,6 +1358,44 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'list',
+        title: {
+          en: 'Threads, reactions, files and pins',
+          ar: 'الردود والتفاعلات والملفات والتثبيت',
+        },
+        link: '/chat',
+        items: [
+          {
+            en: 'Reply in a thread: point at a message and press the speech bubble. The answers open beside the conversation, and the message shows how many there are. The people in the thread are notified.',
+            ar: 'الرد في محادثة فرعية: قف على الرسالة واضغط فقاعة الكلام. الردود بتفتح جنب المحادثة، والرسالة بيظهر عليها عددهم. واللي مشاركين في الردود بيوصلهم إشعار.',
+          },
+          {
+            en: 'React with one press on 👍 or ✅, or choose another emoji. Press a reaction again to take it back.',
+            ar: 'التفاعل: ضغطة واحدة على 👍 أو ✅، أو اختار رمز تاني. ولو ضغطت على نفس التفاعل تاني بيتشال.',
+          },
+          {
+            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done.',
+            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص.',
+          },
+          {
+            en: 'Pin a message that people come back to. “Pinned messages” and “Files” are in the menu at the top of the conversation.',
+            ar: 'ثبّت الرسالة اللي الفريق بيرجع لها. “الرسائل المثبتة” و“الملفات” في القائمة اللي فوق المحادثة.',
+          },
+          {
+            en: 'Search with the magnifier at the top, in this conversation or in all of yours. A press on a result goes to that message.',
+            ar: 'ابحث من العدسة اللي فوق، في المحادثة دي أو في كل محادثاتك. والضغط على نتيجة بيوديك للرسالة نفسها.',
+          },
+          {
+            en: 'Mute a busy conversation from its menu: no badge any more, except when somebody mentions you.',
+            ar: 'اكتم المحادثة الزحمة من قائمتها: مش هيظهر عداد، إلا لو حد أشار لك.',
+          },
+          {
+            en: 'A green dot means the person has Plane open now, and the line under the field shows who is writing.',
+            ar: 'النقطة الخضرا معناها إن الشخص فاتح Plane دلوقتي، والسطر اللي تحت خانة الكتابة بيوريك مين بيكتب.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {

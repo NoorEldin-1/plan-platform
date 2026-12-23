@@ -1,14 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { Button, EmptyState, ErrorState, Icon, Menu, useConfirm, type MenuEntry } from '@plan/ui';
-import type { ChatChannelDto, RichDoc } from '@plan/validation';
-import { openChannel } from '../../lib/chat/navigate';
-import { ChatEditor, type ChatEditorHandle } from './chat-editor';
+import type { ChatChannelDto } from '@plan/validation';
+import { openChannel, type Side } from '../../lib/chat/navigate';
+import type { ChatEditorHandle } from './chat-editor';
 import { ChannelIcon } from './channel-list';
+import { Composer, useAttach } from './composer';
 import type { DialogName } from './dialogs';
-import { MessageList, type MessageListHandle } from './message-list';
+import { MessageList, type MessageListHandle, type Target } from './message-list';
 import {
   useChannel,
   useChannelName,
@@ -16,13 +17,24 @@ import {
   useChatError,
   useConversation,
   useLive,
+  useOnline,
   useStore,
 } from './use-chat';
 
 /** How often an open channel the person has not joined is refreshed (it is not pushed to them). */
 const PREVIEW_REFRESH_MS = 15_000;
 
-export function Conversation({ id, onDialog }: { id: string; onDialog(name: DialogName): void }) {
+export function Conversation({
+  id,
+  target,
+  side,
+  onDialog,
+}: {
+  id: string;
+  target: Target | null;
+  side: Side | null;
+  onDialog(name: DialogName): void;
+}) {
   const t = useTranslations('chat');
   const store = useStore();
   const channel = useChannel(store, id);
@@ -40,14 +52,13 @@ export function Conversation({ id, onDialog }: { id: string; onDialog(name: Dial
     return () => clearInterval(timer);
   }, [listed, channel, store, id]);
 
-  const send = useCallback(
-    (body: RichDoc) => {
-      store.setDraft(id, null);
-      store.send(id, body);
-      list.current?.toBottom();
-    },
-    [store, id],
-  );
+  const canWrite =
+    !!channel &&
+    channel.capabilities.post &&
+    !channel.archived &&
+    (channel.joined || channel.kind !== 'channel');
+  const attach = useAttach(id, null);
+  const drop = useFileDrop(canWrite ? attach : null);
 
   if (status === 'gone')
     return (
@@ -67,8 +78,19 @@ export function Conversation({ id, onDialog }: { id: string; onDialog(name: Dial
 
   const name = channel ? nameOf(channel) : '';
   return (
-    <section className="ch-conv" aria-label={name} data-testid="chat-conversation">
-      <Header channel={channel} name={name} onDialog={onDialog} />
+    <section
+      className="ch-conv"
+      aria-label={name}
+      data-testid="chat-conversation"
+      {...drop.handlers}
+    >
+      {drop.over ? (
+        <div className="ch-drop" aria-hidden="true">
+          <Icon name="paperclip" size={22} />
+          {t('dropFiles')}
+        </div>
+      ) : null}
+      <Header channel={channel} name={name} side={side} onDialog={onDialog} />
       <OfflineBar />
       {status === 'error' ? (
         <div className="ch-center">
@@ -84,34 +106,76 @@ export function Conversation({ id, onDialog }: { id: string; onDialog(name: Dial
           channel={channel}
           name={name}
           handle={list}
+          target={target}
           onWrite={() => editor.current?.focus()}
         />
       )}
-      <Composer
-        channel={channel}
-        id={id}
-        name={name}
-        handle={editor}
-        onSend={send}
-        onEditLast={() => list.current?.editLast()}
-      />
+      {!channel || canWrite ? (
+        <Composer
+          channelId={id}
+          label={t('composerLabel', { name })}
+          handle={editor}
+          onSent={() => list.current?.toBottom()}
+          onEditLast={() => list.current?.editLast()}
+        />
+      ) : (
+        <Notice channel={channel} name={name} />
+      )}
     </section>
   );
+}
+
+/** Files dragged over the conversation. Caught before the editor, which would paste them as text. */
+function useFileDrop(attach: ((files: Iterable<File>) => void) | null) {
+  const [over, setOver] = useState(false);
+  // Entering a child also leaves the parent; the count is zero only outside.
+  const depth = useRef(0);
+  const hasFiles = (e: DragEvent) => attach !== null && e.dataTransfer.types.includes('Files');
+  return {
+    over,
+    handlers: {
+      onDragEnterCapture: (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        depth.current += 1;
+        setOver(true);
+      },
+      onDragLeaveCapture: (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        depth.current = Math.max(0, depth.current - 1);
+        if (depth.current === 0) setOver(false);
+      },
+      onDragOverCapture: (e: DragEvent) => {
+        if (hasFiles(e)) e.preventDefault();
+      },
+      onDropCapture: (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        depth.current = 0;
+        setOver(false);
+        attach!(e.dataTransfer.files);
+      },
+    },
+  };
 }
 
 function Header({
   channel: c,
   name,
+  side,
   onDialog,
 }: {
   channel: ChatChannelDto | undefined;
   name: string;
+  side: Side | null;
   onDialog(name: DialogName): void;
 }) {
   const t = useTranslations('chat');
   const store = useStore();
   const confirm = useConfirm();
   const errors = useChatError();
+  const online = useOnline(store, c?.kind === 'dm' ? c.people[0]?.userId : undefined);
+  const show = (s: Side) => c && openChannel(c.id, { side: side === s ? null : s });
 
   const leave = async () => {
     if (!c) return;
@@ -158,6 +222,25 @@ function Header({
   const items: MenuEntry[] = !c
     ? []
     : [
+        {
+          id: 'pins',
+          icon: 'pin' as const,
+          label: t('pins.title'),
+          onSelect: () => show('pins'),
+        },
+        {
+          id: 'files',
+          icon: 'paperclip' as const,
+          label: t('files.title'),
+          onSelect: () => show('files'),
+        },
+        {
+          id: 'mute',
+          icon: c.muted ? ('bell' as const) : ('bellOff' as const),
+          label: c.muted ? t('unmute') : t('mute'),
+          onSelect: () => void store.mute(c.id, !c.muted).catch((e: unknown) => errors.toast(e)),
+        },
+        { type: 'separator' as const, id: 'sep' },
         ...(c.projectId
           ? [
               {
@@ -214,13 +297,25 @@ function Header({
       <div className="ch-head-text">
         <h2>
           <bdi>{name}</bdi>
+          {c?.muted ? <Icon name="bellOff" size={14} /> : null}
         </h2>
         {c?.topic ? (
           <p dir="auto" title={c.topic}>
             {c.topic}
           </p>
+        ) : online ? (
+          <p>{t('online')}</p>
         ) : null}
       </div>
+      <Button
+        variant="ghost"
+        iconOnly
+        icon="search"
+        aria-label={t('search.title')}
+        aria-pressed={side === 'search'}
+        title={t('search.title')}
+        onClick={() => show('search')}
+      />
       <Button
         variant="ghost"
         icon="users"
@@ -265,83 +360,39 @@ function OfflineBar() {
   );
 }
 
-function Composer({
-  channel: c,
-  id,
-  name,
-  handle,
-  onSend,
-  onEditLast,
-}: {
-  channel: ChatChannelDto | undefined;
-  id: string;
-  name: string;
-  handle: { current: ChatEditorHandle | null };
-  onSend(body: RichDoc): void;
-  onEditLast(): void;
-}) {
+/** Instead of the text field, for somebody who can only read. */
+function Notice({ channel: c, name }: { channel: ChatChannelDto; name: string }) {
   const t = useTranslations('chat');
   const store = useStore();
   const errors = useChatError();
   const [joining, setJoining] = useState(false);
-  const searchPeople = useCallback((q: string) => store.api.people(q, id), [store, id]);
-  const onChange = useCallback(
-    (s: { doc: RichDoc; empty: boolean }) => store.setDraft(id, s.empty ? null : s.doc),
-    [store, id],
-  );
-
-  if (c?.archived)
-    return (
-      <div className="ch-composer">
-        <p className="ch-notice">{t('archivedNotice')}</p>
-      </div>
-    );
-  if (c && !c.joined && c.kind === 'channel')
-    return (
-      <div className="ch-composer">
-        <div className="ch-notice">
-          <span>{t('joinNotice', { name })}</span>
-          <Button
-            variant="dark"
-            size="sm"
-            loading={joining}
-            onClick={async () => {
-              setJoining(true);
-              try {
-                store.putChannel(await store.api.join(c.id));
-              } catch (e) {
-                errors.toast(e);
-              } finally {
-                setJoining(false);
-              }
-            }}
-          >
-            {t('join')}
-          </Button>
-        </div>
-      </div>
-    );
-  if (c && !c.capabilities.post)
-    return (
-      <div className="ch-composer">
-        <p className="ch-notice">{t('readOnlyNotice')}</p>
-      </div>
-    );
+  const join = async () => {
+    setJoining(true);
+    try {
+      store.putChannel(await store.api.join(c.id));
+    } catch (e) {
+      errors.toast(e);
+    } finally {
+      setJoining(false);
+    }
+  };
+  const joinable = !c.archived && !c.joined && c.kind === 'channel';
   return (
     <div className="ch-composer">
-      <ChatEditor
-        handleRef={handle}
-        label={t('composerLabel', { name })}
-        placeholder={t('composerLabel', { name })}
-        initial={store.draft(id) ?? null}
-        searchPeople={searchPeople}
-        onChange={onChange}
-        onSubmit={onSend}
-        onArrowUpEmpty={onEditLast}
-        submitLabel={t('send')}
-        autoFocus
-        testId="chat-composer"
-      />
+      <div className="ch-notice">
+        <span>
+          {c.archived
+            ? t('archivedNotice')
+            : joinable
+              ? t('joinNotice', { name })
+              : t('readOnlyNotice')}
+        </span>
+        {joinable ? (
+          <Button variant="dark" size="sm" loading={joining} onClick={() => void join()}>
+            {t('join')}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

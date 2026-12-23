@@ -157,3 +157,30 @@ export function docToText(doc: RichDoc | null): string {
   walk(doc as unknown as Node);
   return out.trim();
 }
+
+/** Around the first hit, so a long message shows why it was found. */
+const LEAD = 60;
+const EXCERPT = 240;
+
+/** The part of a text a search found, cut into pieces: the words that matched and what is between them. */
+export function foundIn(text: string, q: string): { text: string; hit: boolean }[] {
+  const terms = (q.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).sort((a, b) => b.length - a.length);
+  if (!terms.length) return [{ text: text.slice(0, EXCERPT), hit: false }];
+  // The search matches the beginning of words.
+  const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:${terms.join('|')})`, 'giu');
+  const first = text.search(re);
+  let from = first > LEAD ? first - LEAD : 0;
+  if (from) from = text.indexOf(' ', from) + 1 || from;
+  const part = text.slice(from, from + EXCERPT);
+  const out: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (const m of part.matchAll(re)) {
+    if (m.index > at) out.push({ text: part.slice(at, m.index), hit: false });
+    out.push({ text: m[0], hit: true });
+    at = m.index + m[0].length;
+  }
+  if (at < part.length) out.push({ text: part.slice(at), hit: false });
+  if (from && out.length) out.unshift({ text: '…', hit: false });
+  if (from + EXCERPT < text.length) out.push({ text: '…', hit: false });
+  return out;
+}

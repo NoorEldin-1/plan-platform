@@ -1,0 +1,279 @@
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fixtures';
+import { settleAnimations } from '../axe-settle';
+import { expectNoSeriousA11yViolations } from '../shell/helpers';
+import {
+  MARK,
+  MEMBER,
+  ORG,
+  OWNER,
+  channel,
+  chatOn,
+  composer,
+  createChannel,
+  live,
+  message,
+  openChat,
+  psql,
+  say,
+  signedIn,
+} from './chat-support';
+
+/**
+ * What people do with messages besides writing them, with two people at once: threads, reactions, pins, files, search,
+ * links to one message, muting, who is writing and who is here.
+ */
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+const reactions = (page: Page, text: string) =>
+  message(page, text).first().getByTestId('chat-reaction');
+const act = async (page: Page, text: string, name: string) => {
+  await message(page, text).first().hover();
+  await page.getByRole('toolbar').getByRole('button', { name, exact: true }).click();
+};
+const more = async (page: Page, item: string) => {
+  await page
+    .getByTestId('chat-conversation')
+    .getByRole('button', { name: 'More', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+};
+async function both(browser: Parameters<typeof signedIn>[0]) {
+  const [owner, member] = await Promise.all([signedIn(browser, OWNER), signedIn(browser, MEMBER)]);
+  await Promise.all([
+    live(owner.page),
+    live(member.page),
+    openChat(owner.page),
+    openChat(member.page),
+  ]);
+  return { owner, member };
+}
+
+test.beforeAll(() => void chatOn());
+test.afterAll(() => {
+  psql(`DELETE FROM tenant_feature_flags WHERE organization_id = ${ORG} AND key = 'chat'`);
+});
+
+test.describe('Chat tools with real sessions', () => {
+  test('a thread, live on both sides, and the notification leads into it', async ({ browser }) => {
+    const { owner, member } = await both(browser);
+    await say(owner.page, `question ${MARK}`);
+    await expect(message(member.page, `question ${MARK}`)).toBeVisible({ timeout: 15_000 });
+
+    await act(member.page, `question ${MARK}`, 'Reply in a thread');
+    const thread = member.page.getByTestId('chat-thread');
+    await expect(thread).toContainText('No replies yet');
+    await member.page.getByTestId('chat-reply').click();
+    await member.page.keyboard.type(`first reply ${MARK}`);
+    // the other side sees that somebody writes, in the thread only
+    await act(owner.page, `question ${MARK}`, 'Reply in a thread');
+    await member.page.keyboard.type('!');
+    await member.page.keyboard.press('Enter');
+    await expect(thread.getByTestId('chat-message')).toHaveCount(2);
+    await expect(
+      owner.page.getByTestId('chat-thread').getByText(`first reply ${MARK}`),
+    ).toBeVisible({ timeout: 15_000 });
+    // the answer is not a message of the conversation; the message shows how many there are
+    const list = owner.page.getByTestId('chat-scroll');
+    await expect(list.getByText(`first reply ${MARK}`)).toHaveCount(0);
+    await expect(list.getByTestId('chat-thread-line')).toContainText('1 reply');
+
+    await owner.page.keyboard.press('Escape');
+    await expect(owner.page.getByTestId('chat-thread')).toHaveCount(0);
+    await owner.page.goBack();
+    await expect(owner.page.getByTestId('chat-thread')).toBeVisible();
+
+    await owner.page.goto('/notifications');
+    await owner.page.getByText('replied in a thread').first().click();
+    await expect(
+      owner.page.getByTestId('chat-thread').getByText(`first reply ${MARK}`),
+    ).toBeVisible({ timeout: 15_000 });
+    await owner.context.close();
+    await member.context.close();
+  });
+
+  test('reactions and pins reach the other person', async ({ browser }) => {
+    const { owner, member } = await both(browser);
+    const text = `decision ${MARK}`;
+    await say(owner.page, text);
+    await expect(message(member.page, text)).toBeVisible({ timeout: 15_000 });
+    await act(member.page, text, 'React with 👍');
+    await expect(reactions(owner.page, text)).toHaveText('👍1', { timeout: 15_000 });
+    await reactions(owner.page, text).click();
+    await expect(reactions(member.page, text)).toHaveText('👍2', { timeout: 15_000 });
+    await reactions(member.page, text).click();
+    await expect(reactions(owner.page, text)).toHaveText('👍1');
+    // another emoji through the picker, with the keyboard
+    await act(owner.page, text, 'Add a reaction');
+    await expect(owner.page.getByTestId('chat-emoji')).toBeVisible();
+    await owner.page.getByTestId('chat-emoji').getByRole('button', { name: '🚀' }).click();
+    await expect(reactions(member.page, text)).toHaveCount(2);
+
+    await more(member.page, 'Pinned messages');
+    await expect(member.page.getByTestId('chat-pins')).toContainText('Nothing is pinned');
+    await act(owner.page, text, 'Pin message');
+    await expect(member.page.getByTestId('chat-pins').getByTestId('chat-hit')).toContainText(text, {
+      timeout: 15_000,
+    });
+    await member.page
+      .getByTestId('chat-pins')
+      .getByRole('button', { name: 'Unpin message' })
+      .click();
+    await expect(message(owner.page, text)).not.toContainText('Pinned by', { timeout: 15_000 });
+    await owner.context.close();
+    await member.context.close();
+  });
+
+  test('files: a picture and a document, checked for viruses, opened by the other person', async ({
+    browser,
+  }) => {
+    const { owner, member } = await both(browser);
+    await owner.page.getByTestId('chat-file-input').setInputFiles([
+      { name: `shot-${MARK}.png`, mimeType: 'image/png', buffer: PNG },
+      { name: `notes-${MARK}.txt`, mimeType: 'text/plain', buffer: Buffer.from('notes') },
+    ]);
+    const drafts = owner.page.getByTestId('chat-draft-files');
+    await expect(drafts.getByRole('listitem')).toHaveCount(2);
+    await composer(owner.page).click();
+    await owner.page.keyboard.type(`files ${MARK}`);
+    await expect(owner.page.getByTestId('chat-send')).toBeEnabled({ timeout: 60_000 });
+    await owner.page.keyboard.press('Enter');
+    await expect(drafts).toHaveCount(0);
+
+    const sent = message(member.page, `files ${MARK}`);
+    await expect(sent.getByTestId('chat-file')).toHaveCount(2, { timeout: 15_000 });
+    await expect(sent.locator('a[data-testid="chat-file"]')).toHaveCount(2, { timeout: 120_000 });
+    await expect(sent.getByRole('img', { name: `shot-${MARK}.png` })).toBeVisible();
+    const [popup] = await Promise.all([
+      member.context.waitForEvent('page'),
+      sent.getByRole('link', { name: new RegExp(`notes-${MARK}`) }).click(),
+    ]);
+    const download = await popup.waitForEvent('download');
+    expect(download.suggestedFilename()).toBe(`notes-${MARK}.txt`);
+
+    await more(member.page, 'Files');
+    await expect(member.page.getByTestId('chat-files').getByTestId('chat-file')).toHaveCount(2);
+
+    // a refused file says why and does not go out
+    await owner.page.getByTestId('chat-file-input').setInputFiles({
+      name: 'setup.exe',
+      mimeType: 'application/x-msdownload',
+      buffer: Buffer.from('MZ'),
+    });
+    await expect(drafts).toContainText('This file type is not allowed');
+    await expect(owner.page.getByTestId('chat-send')).toBeDisabled();
+    await drafts.getByRole('button', { name: 'Remove setup.exe' }).click();
+    await expect(drafts).toHaveCount(0);
+    await owner.context.close();
+    await member.context.close();
+  });
+
+  test('search in Arabic and English leads to an old message, and back to the newest', async ({
+    browser,
+  }) => {
+    const { context, page } = await signedIn(browser, OWNER);
+    await openChat(page);
+    const id = await createChannel(page, `find-${MARK}`);
+    psql(`
+      INSERT INTO chat_messages (organization_id, channel_id, author_user_id, seq, root_no, change_no, client_id, body, body_text, created_at)
+      SELECT c.organization_id, c.id, c.created_by_user_id, n, n, n, gen_random_uuid(),
+             jsonb_build_object('type','doc','content',jsonb_build_array(jsonb_build_object('type','paragraph','content',jsonb_build_array(jsonb_build_object('type','text','text', t.txt))))),
+             t.txt, now() - (600 - n) * interval '1 minute'
+        FROM chat_channels c, generate_series(1, 600) n,
+             LATERAL (SELECT CASE n WHEN 100 THEN 'ميزانية المشروع النهائية' WHEN 101 THEN 'the zebra budget' ELSE 'line ' || n || ' end' END AS txt) t
+       WHERE c.id = '${id}';
+      UPDATE chat_channels SET last_seq = 600, root_count = 600, last_change = 600, last_message_at = now() WHERE id = '${id}'`);
+    await openChat(page, `/chat/${id}`);
+    await page.getByRole('button', { name: 'Search messages' }).click();
+    const box = page.getByRole('searchbox', { name: 'Search words' });
+    const hits = page.getByTestId('chat-search').getByTestId('chat-hit');
+    await box.fill('ميزان');
+    await expect(hits).toHaveCount(1);
+    await box.fill('zeb');
+    await expect(hits).toContainText('the zebra budget');
+    await hits.click();
+    await expect(message(page, 'the zebra budget').first()).toBeInViewport();
+    await expect(message(page, 'line 600 end')).toHaveCount(0);
+
+    // writing from there goes to the end, where the new message is
+    await say(page, `after ${MARK}`);
+    await expect(message(page, `after ${MARK}`)).toBeInViewport();
+    await expect(message(page, 'line 600 end')).toHaveCount(1);
+
+    // a link to one message, and to one that does not exist
+    await openChat(page, `/chat/${id}?m=100`);
+    await expect(message(page, 'ميزانية المشروع النهائية')).toBeInViewport();
+    await openChat(page, `/chat/${id}?m=999999`);
+    await expect(page.getByText('This message is no longer available.')).toBeVisible();
+    await context.close();
+  });
+
+  test('typing, presence and a muted conversation', async ({ browser }) => {
+    const { owner, member } = await both(browser);
+    await composer(member.page).click();
+    await member.page.keyboard.type('hm');
+    await expect(owner.page.getByTestId('chat-typing').first()).toContainText('is writing', {
+      timeout: 5_000,
+    });
+    await member.page.keyboard.press('Enter');
+    await expect(owner.page.getByTestId('chat-typing').first()).toHaveText('');
+
+    await owner.page.getByRole('button', { name: 'New', exact: true }).click();
+    await owner.page.getByRole('menuitem', { name: 'New message' }).click();
+    const dialog = owner.page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('Member');
+    await dialog.getByRole('option', { name: 'Member A' }).click();
+    await dialog.getByRole('button', { name: 'Start conversation' }).click();
+    await expect(owner.page.getByRole('heading', { level: 2, name: 'Member A' })).toBeVisible();
+    await expect(channel(owner.page, 'Member A').first().getByTestId('chat-online')).toBeVisible();
+    await say(owner.page, `psst ${MARK}`);
+
+    const row = channel(member.page, 'Owner A').first();
+    await expect(row).toContainText('1', { timeout: 15_000 });
+    await row.click();
+    await expect(message(member.page, `psst ${MARK}`)).toBeVisible();
+    await more(member.page, 'Mute');
+    await channel(member.page, 'Everyone').click();
+    await say(owner.page, `again ${MARK}`);
+    await expect(member.page.getByTestId('chat-badge')).toHaveCount(0);
+    await row.click();
+    await expect(message(member.page, `again ${MARK}`)).toBeVisible();
+    await owner.context.close();
+    await member.context.close();
+  });
+
+  for (const locale of ['en', 'ar'] as const)
+    test(`thread, panels and phone are accessible (${locale})`, async ({ browser }) => {
+      const org = psql(
+        `SELECT id FROM chat_channels WHERE kind = 'org' AND organization_id = ${ORG}`,
+      );
+      const root = psql(
+        `SELECT parent_id FROM chat_messages WHERE channel_id = '${org}' AND parent_id IS NOT NULL LIMIT 1`,
+      );
+      const desk = await signedIn(browser, OWNER, { locale });
+      for (const side of [root, 'pins', 'files', 'search']) {
+        await openChat(desk.page, `/chat/${org}?side=${side}`);
+        await expect(desk.page.locator('.ch-side header')).toBeVisible();
+        await settleAnimations(desk.page);
+        await expectNoSeriousA11yViolations(desk.page);
+      }
+      await desk.context.close();
+
+      const phone = await signedIn(browser, OWNER, { locale, mobile: true });
+      await openChat(phone.page, `/chat/${org}?side=${root}`);
+      await expect(phone.page.getByTestId('chat-thread')).toBeVisible();
+      await expect(phone.page.getByTestId('chat-conversation')).toBeHidden();
+      await expect(phone.page.getByTestId('chat-reply')).toBeInViewport();
+      const wide = await phone.page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wide, 'sideways scrolling').toBeLessThanOrEqual(0);
+      await settleAnimations(phone.page);
+      await expectNoSeriousA11yViolations(phone.page);
+      await phone.context.close();
+    });
+});

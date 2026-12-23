@@ -1,5 +1,35 @@
-/** `/chat/<id>` is the whole state of the screen: a conversation can be linked, and Back works. */
-export function openChannel(id: string | null): void {
-  const url = id ? `/chat/${id}` : '/chat';
-  if (window.location.pathname !== url) window.history.pushState(null, '', url);
+/** What is open beside the messages: a thread (the id of its first message) or one of the panels. */
+export type Side = 'pins' | 'files' | 'search' | (string & {});
+
+const PANELS = new Set(['pins', 'files', 'search']);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Only what the screen knows; anything else in the address is ignored. */
+export const readSide = (value: string | null): Side | null =>
+  value && (PANELS.has(value) || UUID.test(value)) ? value : null;
+export const threadOf = (side: Side | null): string | null =>
+  side && !PANELS.has(side) ? side : null;
+export const readSeq = (value: string | null): number | null =>
+  value && /^[1-9]\d{0,9}$/.test(value) ? Number(value) : null;
+
+/** `/chat/<id>` is the whole state of the screen: a conversation or a thread can be linked, and Back works. */
+export function openChannel(
+  id: string | null,
+  at: { side?: Side | null; seq?: number } = {},
+): void {
+  const q = new URLSearchParams();
+  if (at.side) q.set('side', at.side);
+  if (at.seq) q.set('m', String(at.seq));
+  const url = `${id ? `/chat/${id}` : '/chat'}${q.size ? `?${q.toString()}` : ''}`;
+  if (window.location.pathname + window.location.search !== url)
+    window.history.pushState(null, '', url);
+}
+
+/** The message in the address was shown: a reload stays here, and the same link works again. */
+export function forgetSeq(side: Side | null): void {
+  window.history.replaceState(
+    null,
+    '',
+    window.location.pathname + (side ? `?side=${encodeURIComponent(side)}` : ''),
+  );
 }
