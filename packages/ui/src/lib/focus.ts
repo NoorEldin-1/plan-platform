@@ -41,9 +41,10 @@ export function useOverlayBehavior(
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== token) return;
       if (e.key === 'Escape') {
-        // An open listbox / calendar popover owns Escape (it closes itself first).
+        // An open listbox / calendar popover owns Escape (it closes itself first). A list that is part of the
+        // dialog and always shown (`data-always-open`) has nothing to close, so Escape is the dialog's.
         const t = e.target instanceof Element ? e.target : null;
-        if (t?.closest('.x-panel, [aria-expanded="true"]')) return;
+        if (t?.closest('.x-panel, [aria-expanded="true"]:not([data-always-open])')) return;
         e.stopPropagation();
         onEscape?.();
         return;

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { withTenant, type Tx } from '@plan/database';
+import { CHAT_EVENTS } from '@plan/validation';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
-import { createChatProjectUpdatesHandler, type EventHandler } from './handlers/index.js';
+import {
+  CHAT_PROJECT_LIST_EVENTS,
+  createChatProjectListHandler,
+  createChatProjectUpdatesHandler,
+  type EventHandler,
+} from './handlers/index.js';
 import { createWorkerFeatureFlags } from './feature-flags.js';
 import type { OutboxRecord } from './outbox/types.js';
 import { startWorker } from './runtime.js';
@@ -102,6 +108,56 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await h?.close();
+});
+
+describe('project changes and the list of conversations', () => {
+  it('tells the people of the project, and nobody while chat is off', async () => {
+    const list = createChatProjectListHandler({
+      db: workerDb,
+      flags: createWorkerFeatureFlags(workerDb, {}),
+      realtime: {
+        publish: async (room: string, name: string, data: unknown) => {
+          expect(data).toEqual({});
+          pushed.push({ room, event: name });
+        },
+      } as never,
+    });
+    const people = await Promise.all(
+      ['active', 'active', 'suspended'].map(async (status, i) => {
+        const u = await h.factories.user({ displayName: `Person ${i}` });
+        const m = await h.factories.membership(org, u.id);
+        await as(
+          (tx) =>
+            tx.$executeRaw`UPDATE memberships SET status = ${status}::membership_status WHERE id = ${m.id}::uuid`,
+        );
+        // the second one is in the organization, not in the project
+        if (i !== 1)
+          await as((tx) =>
+            tx.projectMember.create({
+              data: {
+                organizationId: org,
+                projectId: project,
+                membershipId: m.id,
+                role: 'contributor',
+              },
+            }),
+          );
+        return u.id;
+      }),
+    );
+    for (const type of CHAT_PROJECT_LIST_EVENTS) {
+      pushed.length = 0;
+      await list.handle(event(type, {}));
+      expect(pushed.map((p) => p.room).sort(), type).toEqual(
+        [user.id, people[0]!].map((id) => `org:${org}:user:${id}`).sort(),
+      );
+      expect(new Set(pushed.map((p) => p.event))).toEqual(new Set([CHAT_EVENTS.channels]));
+    }
+    pushed.length = 0;
+    await flag(false);
+    await list.handle(event('project.member_added', {}));
+    expect(pushed).toEqual([]);
+  });
 });
 
 describe('project updates in chat', () => {

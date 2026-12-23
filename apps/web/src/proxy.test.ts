@@ -99,6 +99,12 @@ describe('CSP nonce', () => {
     expect(a.headers.get('x-middleware-request-x-nonce')).toBe(nonce);
     expect(a.headers.get('x-middleware-request-content-security-policy')).toBe(csp);
   });
+
+  it('hands the address to the render, whatever the visitor sent under that name', async () => {
+    const proxy = await load();
+    const res = await proxy(req('/chat/x?m=5', { headers: { 'x-request-url': '/admin' } }));
+    expect(res.headers.get('x-middleware-request-x-request-url')).toBe('/chat/x?m=5');
+  });
 });
 
 describe('sign-in rate limit', () => {

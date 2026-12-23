@@ -140,14 +140,23 @@ test.describe('Chat tools with real sessions', () => {
     await expect(drafts.getByRole('listitem')).toHaveCount(2);
     await composer(owner.page).click();
     await owner.page.keyboard.type(`files ${MARK}`);
-    await expect(owner.page.getByTestId('chat-send')).toBeEnabled({ timeout: 60_000 });
+    // Enter while they are still uploading: the message goes by itself when they are stored
     await owner.page.keyboard.press('Enter');
-    await expect(drafts).toHaveCount(0);
+    await expect(drafts).toHaveCount(0, { timeout: 60_000 });
 
     const sent = message(member.page, `files ${MARK}`);
     await expect(sent.getByTestId('chat-file')).toHaveCount(2, { timeout: 15_000 });
     await expect(sent.locator('a[data-testid="chat-file"]')).toHaveCount(2, { timeout: 120_000 });
     await expect(sent.getByRole('img', { name: `shot-${MARK}.png` })).toBeVisible();
+    // a press shows it large, here
+    await sent.getByRole('img', { name: `shot-${MARK}.png` }).click();
+    const viewer = member.page.getByRole('dialog', { name: `shot-${MARK}.png` });
+    await expect(viewer.getByRole('img')).toBeVisible();
+    await expect(viewer.getByRole('link', { name: 'Download' })).toBeVisible();
+    await settleAnimations(member.page);
+    await expectNoSeriousA11yViolations(member.page);
+    await member.page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
     // What the link gives this person, not the new tab: a browser may report the download before the tab.
     const link = sent.getByRole('link', { name: new RegExp(`notes-${MARK}`) });
     const file = await member.page.request.get((await link.getAttribute('href'))!);
@@ -164,9 +173,27 @@ test.describe('Chat tools with real sessions', () => {
       buffer: Buffer.from('MZ'),
     });
     await expect(drafts).toContainText('This file type is not allowed');
-    await expect(owner.page.getByTestId('chat-send')).toBeDisabled();
+    await owner.page.getByTestId('chat-send').click();
+    await expect(owner.page.getByText('A file was not uploaded.')).toBeVisible();
     await drafts.getByRole('button', { name: 'Remove setup.exe' }).click();
     await expect(drafts).toHaveCount(0);
+
+    // the connection breaks during an upload: the same file goes again without choosing it
+    let broken = true;
+    await owner.page.route('**/*', (r) =>
+      broken && r.request().method() === 'PUT' ? r.abort() : r.fallback(),
+    );
+    const late = `late-${MARK}.txt`;
+    await owner.page
+      .getByTestId('chat-file-input')
+      .setInputFiles({ name: late, mimeType: 'text/plain', buffer: Buffer.from('late') });
+    await expect(drafts).toContainText('The upload failed');
+    broken = false;
+    await drafts.getByRole('button', { name: `Upload ${late} again` }).click();
+    await owner.page.getByTestId('chat-send').click();
+    await expect(member.page.getByTestId('chat-files').getByText(late)).toBeVisible({
+      timeout: 60_000,
+    });
     await owner.context.close();
     await member.context.close();
   });
@@ -192,6 +219,8 @@ test.describe('Chat tools with real sessions', () => {
     const hits = page.getByTestId('chat-search').getByTestId('chat-hit');
     await box.fill('ميزان');
     await expect(hits).toHaveCount(1);
+    await box.fill('ميزانيه النهائيه');
+    await expect(hits.locator('mark')).toHaveText(['ميزانية', 'النهائية']);
     await box.fill('zeb');
     await expect(hits).toContainText('the zebra budget');
     await hits.click();

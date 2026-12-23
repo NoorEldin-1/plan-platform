@@ -100,10 +100,18 @@ export function Composer({
         onArrowUpEmpty={onEditLast}
         submitLabel={t('send')}
         autoFocus
-        // A failed file is not left out silently: it is removed or chosen again first.
-        busy={files.some((f) => !f.id)}
+        // A failed file is not left out silently: it is removed or tried again first.
+        holds={
+          files.some((f) => f.error) ? 'failed' : files.some((f) => !f.id) ? 'uploading' : null
+        }
         hasFiles={files.length > 0}
-        files={<DraftFiles files={files} onRemove={(key) => store.detach(draft, key)} />}
+        files={
+          <DraftFiles
+            files={files}
+            onRemove={(key) => store.detach(draft, key)}
+            onAgain={(key) => store.attachAgain(draft, key)}
+          />
+        }
         onAttach={attach ? () => input.current?.click() : undefined}
         testId={thread ? 'chat-reply' : 'chat-composer'}
       />

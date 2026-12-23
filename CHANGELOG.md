@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 - Chat (behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions, unread counters and drafts. A Chat page in the sidebar with a live badge, for desktop and phone, in English and Arabic. Also available over the API and MCP.
-- Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search, muting, who is writing and who is online, and links to a single message.
+- Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search (Arabic words are found with or without hamza and vowel marks), muting, who is writing and who is online, and links to a single message.
 - Chat: a task from a message, a live card for tasks made or linked there, the way back from the task to the message, and project updates (completed tasks, milestones, status) in the project's channel, which its managers can switch off.
 - Chat: a summary of what you missed in a conversation: who wrote, where you are mentioned and, with AI on, the main points, each leading to its message.
 - Chat: organizations can choose how many days messages are kept (Admin, Settings). Older messages and their files are deleted for good, unless a legal hold covers them. Off by default.
@@ -20,6 +20,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- Chat: the list of conversations follows the project at once when somebody joins it or it is renamed, archived or restored, and a channel brought back from the archive can be written in again without loading the page.
+- Lists show their bullets and numbers, and code its background, in messages and comments.
+- Addresses written in messages and comments are links (with or without https://, and e-mail addresses), shown short; pages of Plane open in the same tab, and a link whose words name another site shows where it really goes.
+- Chat: pictures open large in the page with the arrow keys to go through them, videos and sound play in place, files show their type, and chosen pictures have a thumbnail before sending. "Copy link" on every message.
+- Chat: a text that is too long stays in the field with the reason, very long messages are folded, cells pasted from a spreadsheet stay apart, and quick presses on a reaction always end as the last one.
+- Chat: the screen no longer starts again from its loading shape when the session is renewed or the language changes after another conversation was opened. Voice notes (`.ogg`, `.opus`) can be uploaded.
+- Chat: Escape closes the windows for finding a person or a conversation. A message sent while its files are still uploading goes by itself when they are ready, an upload that was cut off can be tried again, a file stopped by the virus check says so before sending, and a refused message says why.
+- The top bar fits phones and tablets: notifications and the account were outside the screen. On a phone the guide, the language and the theme are in the account menu, and the search field takes the whole bar while you type.
+- Times such as "5 minutes ago" no longer make a page render twice when the clock of the computer is not exact.
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
 - Removing a member works for people who already have tasks, time or other work; it failed with "Something went wrong". They lose every access and leave their projects, their unfinished tasks have nobody assigned, and finished work keeps their name. They can be invited again. Somebody who owns projects is removed after those projects have another owner.
 

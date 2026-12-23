@@ -194,6 +194,8 @@ describe('foundIn', () => {
   it('marks beginnings of words, in both languages, without changing the text', () => {
     expect(hits('Budget and budgets, not debudget', 'bud')).toEqual(['Bud', 'bud']);
     expect(hits('ميزانية المشروع', 'ميزان')).toEqual(['ميزان']);
+    expect(hits('اجتماع الإدارة', 'الاداره')).toEqual(['الإدارة']);
+    expect(hits('المِيزانيـة', 'الميزانيه')).toEqual(['المِيزانيـة']);
     expect(
       foundIn('a.b (c)', 'b c')
         .map((p) => p.text)

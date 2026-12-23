@@ -38,6 +38,18 @@ export async function cookieValue(
   return (await context.cookies()).find((c) => c.name === name)?.value;
 }
 
+/** Changes the theme or the language the way the screen offers it: in the bar, or in the account menu on a phone. */
+export async function toggle(page: Page, what: 'theme' | 'lang') {
+  const inBar = page.locator(`#${what}-toggle`);
+  if (await inBar.isVisible()) return inBar.click();
+  await page.locator('#me-menu').click();
+  await page
+    .getByRole('menuitem', {
+      name: what === 'theme' ? /^(Toggle theme|تبديل المظهر)$/ : /^(العربية|English)$/,
+    })
+    .click();
+}
+
 /** Waits until the app is hydrated and interactive (the theme toggle responds). */
 export async function ready(page: Page) {
   await page.waitForLoadState('domcontentloaded');

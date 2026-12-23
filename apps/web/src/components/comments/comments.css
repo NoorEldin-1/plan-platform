@@ -44,13 +44,24 @@
     margin: 0.3em 0;
     padding-inline-start: 1.4em;
   }
-  .cm-rich blockquote {
+  /* the reset takes the markers away; here they carry meaning */
+  .cm-rich ul,
+  .cm-editor ul {
+    list-style: disc;
+  }
+  .cm-rich ol,
+  .cm-editor ol {
+    list-style: decimal;
+  }
+  .cm-rich blockquote,
+  .cm-editor blockquote {
     margin: 0.4em 0;
     padding-inline-start: 12px;
     border-inline-start: 3px solid var(--line-2);
     color: var(--ink-2);
   }
-  .cm-rich code {
+  .cm-rich code,
+  .cm-editor code {
     font-family: var(--font-mono, monospace);
     background: var(--surface-3);
     border-radius: 4px;
@@ -58,7 +69,8 @@
     direction: ltr;
     unicode-bidi: isolate;
   }
-  .cm-rich pre {
+  .cm-rich pre,
+  .cm-editor pre {
     background: var(--surface-3);
     border-radius: var(--r);
     padding: 8px 10px;
@@ -68,8 +80,27 @@
   }
   .cm-rich a {
     color: var(--brand);
+    font-weight: 500;
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+    border-radius: 4px;
+  }
+  .cm-rich a svg {
+    display: inline-block;
+    margin-inline-end: 3px;
+    vertical-align: -2px;
+  }
+  .cm-link-real {
+    color: var(--muted);
+    font-size: 0.92em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cm-rich a:hover {
+      text-decoration-color: currentColor;
+      background: var(--blue-bg);
+    }
   }
   .cm-history {
     margin: 8px 0 0;

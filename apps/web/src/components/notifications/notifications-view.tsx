@@ -12,6 +12,7 @@ import {
   setPreferenceAction,
 } from '../../app/(shell)/notifications/actions';
 import { useFormat } from '../../lib/use-format';
+import { RelTime } from '../rel-time';
 import {
   countUnread,
   filterByTab,
@@ -232,7 +233,7 @@ export function NotificationsView({
                           ) : null}
                           <span className="muted" style={{ fontSize: 12 }}>
                             {t(`category.${n.category}`, { default: n.category })} ·{' '}
-                            {f.rel(n.createdAt)}
+                            <RelTime at={n.createdAt} />
                           </span>
                         </span>
                         {n.readAt ? null : <i className="hm-unread" aria-label={t('unread')} />}
@@ -358,7 +359,7 @@ export function NotificationsView({
                       <td>{d.eventType}</td>
                       <td>{f.num(d.attempts)}</td>
                       <td>{d.lastError ?? '-'}</td>
-                      <td>{d.lastAttemptAt ? f.rel(d.lastAttemptAt) : '-'}</td>
+                      <td>{d.lastAttemptAt ? <RelTime at={d.lastAttemptAt} /> : '-'}</td>
                     </tr>
                   ))}
                 </tbody>

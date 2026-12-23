@@ -172,6 +172,7 @@ describe('sanitizeRichText limits and errors', () => {
   it('rejects empty content', () => {
     expect(code(() => sanitizeRichText(doc()))).toBe('EMPTY');
     expect(code(() => sanitizeRichText(doc(p(t('   ')))))).toBe('EMPTY');
+    expect(code(() => sanitizeRichText(doc(p(t('\u200b\u2060 \u202e')))))).toBe('EMPTY');
     expect(code(() => sanitizeRichText(doc({ type: 'script' })))).toBe('EMPTY');
   });
   it('rejects deep nesting', () => {

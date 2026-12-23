@@ -26,6 +26,7 @@ describe('content verification', () => {
     expect(bytesMatchMime(MP4, 'video/mp4')).toBe(true);
     expect(bytesMatchMime(WEBP, 'image/webp')).toBe(true);
     expect(bytesMatchMime(ZIP, 'application/zip')).toBe(true);
+    expect(bytesMatchMime(Buffer.from('OggS\0\x02'), 'audio/ogg')).toBe(true);
     expect(bytesMatchMime(Buffer.from('a,b\n1,2\n'), 'text/csv')).toBe(true);
     expect(bytesMatchMime(Buffer.from('مرحبا\n'), 'text/plain')).toBe(true);
   });

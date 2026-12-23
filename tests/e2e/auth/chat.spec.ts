@@ -58,6 +58,30 @@ test.describe('Chat with real sessions', () => {
     await owner.page.keyboard.press('Enter');
     await expect(message(member.page, `hello ${MARK} changed`)).toContainText('(edited)');
 
+    // a written address opens and is shown without its https://, a list has its bullets
+    await composer(owner.page).click();
+    await owner.page.keyboard.type(`see https://example.com/${MARK}. thanks`);
+    await owner.page.keyboard.press('Enter');
+    await expect(message(owner.page, `see example.com/${MARK}. thanks`)).toHaveCount(1);
+    const link = message(member.page, `example.com/${MARK}`).getByRole('link');
+    await expect(link).toHaveAttribute('href', `https://example.com/${MARK}`);
+    await composer(owner.page).click();
+    await owner.page.keyboard.type(`- first ${MARK}`);
+    await owner.page.keyboard.press('Enter');
+    await owner.page.keyboard.type('second');
+    await owner.page.getByRole('button', { name: 'Send', exact: true }).click();
+    // too long for a message: it stays in the field, with the reason
+    await composer(owner.page).click();
+    await owner.page.evaluate(() => document.execCommand('insertText', false, 'x'.repeat(10_050)));
+    await owner.page.keyboard.press('Enter');
+    await expect(owner.page.getByText('longer than 10,000 characters')).toBeVisible();
+    await expect(composer(owner.page)).toContainText('xxxx');
+    await owner.page.keyboard.press('Control+a');
+    await owner.page.keyboard.press('Delete');
+    const list = message(member.page, `first ${MARK}`).locator('ul');
+    await expect(list.locator('li')).toHaveCount(2);
+    await expect(list).toHaveCSS('list-style-type', 'disc');
+
     // delete through the message actions
     await message(owner.page, `hello ${MARK} changed`).hover();
     await owner.page.getByRole('button', { name: 'Delete message' }).click();
@@ -118,6 +142,20 @@ test.describe('Chat with real sessions', () => {
     await expect(message(owner.page, `hidden ${MARK}`)).toBeVisible();
     await say(member.page, `welcome ${MARK}`);
     await expect(message(owner.page, `welcome ${MARK}`)).toBeVisible({ timeout: 15_000 });
+
+    // archived: it can be read, not written in; brought back: everybody has it again without loading the page
+    const menu = async (item: string) => {
+      await member.page.getByRole('button', { name: 'More', exact: true }).click();
+      await member.page.getByRole('menuitem', { name: item }).click();
+    };
+    await menu('Archive channel');
+    await member.page.getByRole('dialog').getByRole('button', { name: 'Archive channel' }).click();
+    await expect(owner.page.getByText('This channel is archived.')).toBeVisible();
+    await expect(composer(owner.page)).toHaveCount(0);
+    await expect(channel(owner.page, name)).toHaveCount(0);
+    await menu('Bring back from archive');
+    await expect(composer(owner.page)).toBeVisible();
+    await expect(channel(owner.page, name)).toBeVisible();
     await owner.context.close();
     await member.context.close();
   });
@@ -186,12 +224,24 @@ test.describe('Chat with real sessions', () => {
     await createChannel(page, `draft-${MARK}`);
     await composer(page).click();
     await page.keyboard.type('not finished');
+    // Escape leaves the switcher, also with words in its field, and typing goes on in the message
+    await page.keyboard.press('Control+j');
+    await page.getByRole('combobox', { name: 'Go to a conversation' }).fill('nobody');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(composer(page)).toBeFocused();
     await page.keyboard.press('Control+j');
     await page.getByRole('combobox', { name: 'Go to a conversation' }).fill('everyone');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 2, name: 'Everyone' })).toBeVisible();
     await expect(composer(page)).toHaveText('');
     await page.goBack();
+    await expect(composer(page)).toHaveText('not finished');
+    // a refresh of the page (another language, a renewed session) keeps the screen: it does not start again
+    await page.getByTestId('chat').evaluate((el) => el.setAttribute('data-same', ''));
+    await page.locator('#lang-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('[data-testid="chat"][data-same]')).toBeVisible();
     await expect(composer(page)).toHaveText('not finished');
     await context.close();
   });
@@ -221,6 +271,31 @@ test.describe('Chat with real sessions', () => {
       await expectNoSeriousA11yViolations(desk.page);
       await desk.context.close();
     });
+
+  test('tablet: one pane while the sidebar is open, both when it is closed', async ({
+    browser,
+  }) => {
+    const { context, page } = await signedIn(browser, OWNER);
+    await page.setViewportSize({ width: 768, height: 1000 });
+    await openChat(page);
+    const list = page.getByTestId('chat-channel').first();
+    const conversation = page.getByTestId('chat-conversation');
+    const back = conversation.getByRole('button', { name: 'Back to conversations' });
+    await list.click();
+    await expect(conversation).toBeVisible();
+    await expect(list).toBeHidden();
+    expect((await conversation.boundingBox())!.width).toBeGreaterThan(420);
+    await back.click();
+    await expect(list).toBeVisible();
+    await expect(conversation).toBeHidden();
+    // more room: the list beside the conversation
+    await page.setViewportSize({ width: 1100, height: 1000 });
+    await list.click();
+    await expect(conversation).toBeVisible();
+    await expect(list).toBeVisible();
+    await expect(back).toBeHidden();
+    await context.close();
+  });
 
   test('the page is a 404 when the organization has chat off', async ({ browser }) => {
     const { context, page } = await signedIn(browser, OWNER);

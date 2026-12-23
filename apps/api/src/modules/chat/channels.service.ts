@@ -216,7 +216,7 @@ export class ChatChannelsService {
 
   async update(actor: Actor, id: string, input: UpdateChatChannelInput): Promise<ChatChannelDto> {
     try {
-      const dto = await this.run(actor, async (tx) => {
+      const { dto, back } = await this.run(actor, async (tx) => {
         const ch = await this.managed(tx, actor, id);
         // An archived channel can only be brought back.
         if (ch.readOnly && input.archived !== false) throw readOnlyChannel();
@@ -236,9 +236,21 @@ export class ChatChannelsService {
           fields: Object.keys(input).filter((k) => k !== 'expectedVersion'),
           ...(input.archived !== undefined ? { archived: input.archived } : {}),
         });
-        return this.one(tx, actor, id);
+        // An archived channel is not in anybody's list, so nobody listens to it any more: tell its members themselves.
+        const back =
+          input.archived === false
+            ? await tx.chatChannelMember.findMany({
+                where: { organizationId: actor.organizationId, channelId: id, joined: true },
+                select: { userId: true },
+              })
+            : [];
+        return { dto: await this.one(tx, actor, id), back };
       });
       await this.live.channelChanged(actor.organizationId, id);
+      await this.live.channelsChanged(
+        actor.organizationId,
+        back.map((m) => m.userId),
+      );
       return dto;
     } catch (e) {
       if (isUniqueViolation(e)) throw nameTaken();

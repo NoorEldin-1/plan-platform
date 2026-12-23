@@ -369,6 +369,36 @@ describe('reactions, files and mute', () => {
     expect(store.conversation(C).items[0]!.reactions).toEqual([]);
   });
 
+  it('many quick presses: an answer to an earlier one never changes what the last one did', async () => {
+    const other = { userId: 'other', displayName: 'Other' };
+    let change = 3;
+    let mine = false;
+    api.react.mockImplementation(async (_id: string, _emoji: string, on: boolean) => {
+      await new Promise((r) => setTimeout(r, 1));
+      mine = on;
+      const m = msg(1, {
+        changeNo: ++change,
+        reactions: [{ emoji: '👍', users: mine ? [other, ME] : [other] }],
+      });
+      store.onMessage(m, false); // the push arrives as well
+      return m;
+    });
+    const shown = () =>
+      store.conversation(C).items[0]!.reactions.some((r) => r.users.some((u) => u.userId === 'me'));
+    const all: Promise<void>[] = [];
+    for (let i = 0; i < 7; i++) {
+      all.push(store.react(msg(1), '👍'));
+      expect(shown()).toBe(i % 2 === 0);
+      await new Promise((r) => setTimeout(r, 1));
+      expect(shown()).toBe(i % 2 === 0);
+    }
+    await Promise.all(all);
+    expect(mine).toBe(true);
+    expect(store.conversation(C).items[0]!.reactions).toEqual([
+      { emoji: '👍', users: [other, ME] },
+    ]);
+  });
+
   it('toggled keeps the others', () => {
     const other = { userId: 'other', displayName: 'Other' };
     const both = [{ emoji: '👍', users: [other, ME] }];
@@ -398,6 +428,43 @@ describe('reactions, files and mute', () => {
     await flush();
     expect(store.takeFiles(key).map((f) => f.id)).toEqual(['f1']);
     expect(store.files(key)).toHaveLength(0);
+  });
+
+  it('an upload that was cut off goes again, and a file the scan stops never leaves', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('cut'))
+      .mockResolvedValue({ ok: true, file: { id: 'f1' } });
+    const key = draftKey(C, null);
+    const file = new File(['a'], 'a.txt');
+    store.attach(key, [file], upload);
+    await flush();
+    const draft = store.files(key)[0]!;
+    expect(draft.error).toBe('network');
+    store.attachAgain(key, draft.key);
+    await flush();
+    expect(upload.mock.calls[1]![0]).toBe(file);
+    expect(store.files(key)[0]).toMatchObject({ id: 'f1', error: null });
+    store.onFile({ channelId: C, fileId: 'f1', status: 'blocked' });
+    expect(store.files(key)[0]).toMatchObject({ id: null, error: 'quarantined' });
+    // the verdict can be faster than the answer to the upload
+    store.attach(key, [file], upload);
+    await flush();
+    expect(store.files(key)[1]).toMatchObject({ id: null, error: 'quarantined' });
+    expect(store.takeFiles(key)).toEqual([]);
+  });
+
+  it('a refused message says why, one that did not arrive has no reason', async () => {
+    api.send.mockRejectedValueOnce(new ChatError(422, 'CHAT_INVALID_FILES'));
+    api.send.mockRejectedValueOnce(new ChatError(0, 'OFFLINE'));
+    store.send(C, doc('a'));
+    store.send(C, doc('b'));
+    await flush();
+    await flush();
+    expect(store.conversation(C).pending.map((p) => p.refusal?.code)).toEqual([
+      'CHAT_INVALID_FILES',
+      undefined,
+    ]);
   });
 
   it('a muted conversation is not in the badge, a mention in it is', async () => {

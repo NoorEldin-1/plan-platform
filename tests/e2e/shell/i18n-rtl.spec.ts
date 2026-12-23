@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures';
-import { cookieValue, ready, seedPrefs } from './helpers';
+import { cookieValue, ready, seedPrefs, toggle } from './helpers';
 
 test.describe('English (LTR)', () => {
   test('html lang/dir and sidebar on the inline-start (left) side', async ({
@@ -73,7 +73,7 @@ test.describe('Locale switch', () => {
     await seedPrefs(context, baseURL!, { locale: 'en' });
     await page.goto('/dashboard');
     await ready(page);
-    await page.locator('#lang-toggle').click();
+    await toggle(page, 'lang');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     expect(await cookieValue(context, 'plan-locale')).toBe('ar');
@@ -82,7 +82,7 @@ test.describe('Locale switch', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('أهلًا بعودتك');
     // and back
     await ready(page);
-    await page.locator('#lang-toggle').click();
+    await toggle(page, 'lang');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     expect(await cookieValue(context, 'plan-locale')).toBe('en');
   });

@@ -13,6 +13,7 @@ import type {
   RichDoc,
 } from '../../lib/api/comments';
 import { useFormat } from '../../lib/use-format';
+import { RelTime } from '../rel-time';
 import {
   commentHistoryAction,
   createCommentAction,
@@ -158,7 +159,7 @@ export function CommentThread({
             </span>
             <span className="muted pj-sub">
               <time dateTime={c.createdAt} title={f.dateLong(c.createdAt)}>
-                {f.rel(c.createdAt)}
+                <RelTime at={c.createdAt} />
               </time>
               {c.editedAt && !c.deletedAt ? (
                 <span title={f.dateLong(c.editedAt)}> · {t('edited')}</span>

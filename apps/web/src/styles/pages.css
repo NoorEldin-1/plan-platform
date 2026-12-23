@@ -1229,7 +1229,24 @@
 @layer components {
   /* shell additions: hide secondary labels on narrow screens so the topbar never overflows */
   /* the account button keeps its name for assistive tech when only the avatar is visible */
-  @media (max-width: 760px) {
+  .topbar > :not(.search, .spacer, form) {
+    flex: none;
+  }
+  .topbar .search,
+  .topbar .search input {
+    min-width: 0;
+  }
+  .topbar .search input {
+    width: 0;
+    text-overflow: ellipsis;
+  }
+  .tb-org {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (max-width: 1100px) {
     .tb-collapse-sr {
       position: absolute;
       width: 1px;
@@ -1239,18 +1256,48 @@
       white-space: nowrap;
     }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 1100px) {
     .tb-collapse {
       display: none;
     }
     .topbar {
       gap: 8px;
-      padding: 0 12px;
     }
-  }
-  @media (max-width: 1100px) {
     .topbar .search {
       max-width: none;
+    }
+    .topbar .spacer {
+      display: none;
+    }
+    .topbar .brandmark {
+      min-width: 0;
+    }
+    .tb-org {
+      max-width: 140px;
+    }
+  }
+  @media (max-width: 760px) {
+    .topbar {
+      gap: 4px;
+      padding: 0 10px;
+    }
+    .topbar .tb-wide,
+    .tb-org {
+      display: none;
+    }
+    .topbar .search {
+      margin-inline: 4px;
+      padding-inline: 12px;
+    }
+    /* 16px keeps a phone from zooming into the field; while it is written in, it has the whole bar */
+    .topbar .search input {
+      font-size: 16px;
+    }
+    /* out of sight and out of the way, not gone: Tab goes on to them */
+    .topbar:has(.search input:focus) > :not(.search) {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
     }
   }
 }

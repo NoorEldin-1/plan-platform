@@ -6676,6 +6676,7 @@
     "actions": {
       "label": "Message actions",
       "copy": "Copy text",
+      "link": "Copy link",
       "edit": "Edit message",
       "delete": "Delete message",
       "react": "Add a reaction",
@@ -6686,6 +6687,7 @@
       "task": "Create a task"
     },
     "copied": "Text copied",
+    "linkCopied": "Link copied",
     "copyFailed": "The text could not be copied.",
     "delete": {
       "title": "Delete this message?",
@@ -6727,13 +6729,15 @@
     "noReplies": "No replies yet",
     "earlierReplies": "Earlier replies",
     "replies": "{count, plural, one {# reply} other {# replies}}",
-    "lastReply": "last {when}",
+    "lastReply": "last reply: {when}",
     "pinnedBy": "Pinned by {name}",
     "pinned": "Message pinned",
     "unpinned": "Message unpinned",
     "reacted": "{names} reacted",
     "messageGone": "This message is no longer available.",
     "showMore": "Show more",
+    "showLess": "Show less",
+    "tooLong": "The message is longer than {max, number} characters. Make it shorter or attach it as a file.",
     "typing": {
       "one": "{name} is writing…",
       "two": "{first} and {second} are writing…",
@@ -6743,7 +6747,14 @@
       "scanning": "Checking for viruses…",
       "blocked": "Blocked by the virus check",
       "uploading": "Uploading {percent, number, percent}",
+      "download": "Download",
+      "previous": "Previous picture",
+      "next": "Next picture",
+      "position": "{at, number} of {count, number}",
       "remove": "Remove {name}",
+      "again": "Upload {name} again",
+      "waiting": "Sends when the files are uploaded",
+      "failedFirst": "A file was not uploaded. Try it again or remove it, then send.",
       "tooMany": "{count, plural, one {A message carries up to # file.} other {A message carries up to # files.}}"
     },
     "pins": {
@@ -6814,6 +6825,7 @@
       "STALE_VERSION": "Somebody changed it a moment ago. Look at the new version and try again.",
       "FORBIDDEN": "You are not allowed to do that.",
       "NOT_FOUND": "This is no longer available.",
+      "UNAUTHENTICATED": "You are signed out. Sign in in another tab, then try again here.",
       "CHAT_INVALID_FILES": "These files can't be sent any more. Attach them again.",
       "CHAT_TOO_MANY_REACTIONS": "This message has as many different reactions as it can hold.",
       "CHAT_TOO_MANY_PINS": "This conversation has 100 pinned messages. Unpin one first.",

@@ -258,6 +258,8 @@ describe('search', () => {
     expect(await ids('q=quok%20revi')).toEqual([first.id]);
     expect(await ids(`q=${encodeURIComponent('الميز')}&channelId=${ch.id}`)).toEqual([second.id]);
     expect(await ids(`q=quokka&fromUserId=${id('ann')}`)).toEqual([first.id]);
+    for (const q of ['الميزانيه', 'المِيزانية', 'مراجعه الجديده'])
+      expect(await ids(`q=${encodeURIComponent(q)}&channelId=${ch.id}`), q).toEqual([second.id]);
     const page = (await bob.get<ChatSearchDto>('chat/search?q=quokka&limit=1')).body;
     expect([page.items[0]!.id, page.hasMore]).toEqual([second.id, true]);
     expect(await ids(`q=quokka&before=${page.items[0]!.createdAt}`)).toEqual([first.id]);

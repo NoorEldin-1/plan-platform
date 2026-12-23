@@ -20,8 +20,11 @@ import {
   useStore,
 } from './use-chat';
 
-/** On a small screen the panel covers the messages, so going to one closes it. */
-const covers = () => window.matchMedia('(max-width: 1180px)').matches;
+/** Where there is no room for both, the panel covers the messages, so going to one closes it. */
+const covers = () => {
+  const conversation = document.querySelector('.ch-conv');
+  return conversation !== null && getComputedStyle(conversation).display === 'none';
+};
 
 export type PanelKind = 'pins' | 'files' | 'search' | 'summary';
 
@@ -319,9 +322,9 @@ function Search({ channelId, go, onClose }: PanelProps) {
         ...(scope ? { channelId: scope } : {}),
         before: state.items.at(-1)!.createdAt,
       });
-      // Typed on meanwhile: these belong to the old words.
+      // Other words or another place meanwhile: these belong to the old list.
       setState((s) =>
-        s?.q === state.q ? { ...s, items: [...s.items, ...r.items], hasMore: r.hasMore } : s,
+        s === state ? { ...s, items: [...s.items, ...r.items], hasMore: r.hasMore } : s,
       );
     } catch {
       // The button stays.

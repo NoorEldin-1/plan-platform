@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon, cx } from '@plan/ui';
-import type { RichDoc } from '@plan/validation';
+import { Icon, cx, useToast } from '@plan/ui';
+import { RICH_TEXT_LIMITS, RichTextError, sanitizeRichText, type RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
 import { docToText, textToDoc } from '../../lib/chat/rows';
 import type { RichEditor as RichEditorType, RichEditorHandle } from '../comments/rich-editor';
@@ -47,6 +47,7 @@ export function ChatEditor({
   autoFocus = false,
   keepAfterSubmit = false,
   busy = false,
+  holds = null,
   files,
   hasFiles = false,
   onAttach,
@@ -67,6 +68,8 @@ export function ChatEditor({
   keepAfterSubmit?: boolean;
   /** Nothing is sent while this is true (a file is on its way); the text stays. */
   busy?: boolean;
+  /** Files that are not stored yet hold a new message back: it goes by itself once they are, or says what failed. */
+  holds?: 'uploading' | 'failed' | null;
   /** Shown between the text and the buttons. */
   files?: ReactNode;
   /** The message carries files, so it needs no text. */
@@ -77,6 +80,7 @@ export function ChatEditor({
   handleRef?: { current: ChatEditorHandle | null };
 }) {
   const t = useTranslations('chat');
+  const toast = useToast();
   const [Rich, setRich] = useState<Editor | null>(() => loaded);
   const [touch, setTouch] = useState(false);
   const [format, setFormat] = useState(false);
@@ -85,6 +89,7 @@ export function ChatEditor({
   const plain = useRef<HTMLTextAreaElement>(null);
   const rich = useRef<RichEditorHandle | null>(null);
   const takeFocus = useRef(autoFocus);
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     setTouch(isTouch());
@@ -121,6 +126,8 @@ export function ChatEditor({
     (s: { doc: RichDoc; empty: boolean }) => {
       doc.current = s.empty ? null : s.doc;
       setEmpty(s.empty);
+      // Still writing: it is sent when they press again.
+      setWaiting(false);
       onChange?.(s);
     },
     [onChange],
@@ -128,6 +135,18 @@ export function ChatEditor({
   const submit = () => {
     const d = doc.current ?? (hasFiles ? EMPTY_DOC : null);
     if (!d || busy) return;
+    // What the server would refuse stays in the field, where it can be made shorter.
+    try {
+      sanitizeRichText(d);
+    } catch (e) {
+      const nothing = e instanceof RichTextError && e.code === 'EMPTY';
+      if (!nothing)
+        return void toast(t('tooLong', { max: RICH_TEXT_LIMITS.maxTextLength }), { icon: 'alert' });
+      if (!hasFiles) return;
+    }
+    if (holds === 'failed') return void toast(t('file.failedFirst'), { icon: 'alert' });
+    if (holds) return setWaiting(true);
+    setWaiting(false);
     if (!keepAfterSubmit) {
       rich.current?.clear();
       if (plain.current) {
@@ -139,6 +158,13 @@ export function ChatEditor({
     }
     onSubmit(d);
   };
+
+  useEffect(() => {
+    if (!waiting || holds === 'uploading') return;
+    // Stored: send. Failed: say so and let them decide.
+    setWaiting(false);
+    submit();
+  }, [waiting, holds]);
 
   const keepFocus = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const footer = (
@@ -179,7 +205,9 @@ export function ChatEditor({
         >
           <span aria-hidden="true">@</span>
         </button>
-        <span className="ch-tools-gap" />
+        <span className="ch-tools-gap" role="status">
+          {waiting ? t('file.waiting') : null}
+        </span>
         {onCancel ? (
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
             {t('cancel')}

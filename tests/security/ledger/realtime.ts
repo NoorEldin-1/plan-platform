@@ -56,6 +56,8 @@ export const REALTIME_PRODUCERS: Readonly<Record<string, string>> = {
     'task status after an approval decision',
   "apps/api/src/modules/tasks/transitions/task-transitions.service.ts resource('task')":
     'task status changes',
+  'apps/worker/src/handlers/chat-project-list.ts user':
+    'an empty "load your list again" to the people of the project that changed',
   "apps/worker/src/handlers/chat-project-updates.ts resource('chat_channel')":
     'a project update to the conversation of that project',
   "apps/worker/src/handlers/file-scan.ts resource('chat_channel')":

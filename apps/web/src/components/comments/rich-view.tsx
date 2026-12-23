@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 import { safeHref, type RichNode } from '@plan/validation';
+import { linkParts } from '../../lib/link-text';
+import { RichLink } from './rich-link';
+import './comments.css';
 
 /**
  * Renders a sanitized comment document as React elements. No `dangerouslySetInnerHTML`: text is always a text
@@ -10,14 +13,24 @@ export function RichView({ doc }: { doc: RichNode }) {
   return <div className="cm-rich">{renderChildren(doc, 'r')}</div>;
 }
 
+/** Addresses somebody wrote or pasted as text can be opened too. */
+const withLinks = (text: string): ReactNode =>
+  linkParts(text).map((p, i) => {
+    const href = p.href && safeHref(p.href);
+    return href ? <RichLink key={i} href={href} /> : p.text;
+  });
+
 function renderChildren(node: RichNode, key: string): ReactNode[] {
-  return (node.content ?? []).map((child, i) => renderNode(child, `${key}.${i}`));
+  const inCode = node.type === 'codeBlock';
+  return (node.content ?? []).map((child, i) => renderNode(child, `${key}.${i}`, inCode));
 }
 
-function renderNode(node: RichNode, key: string): ReactNode {
+function renderNode(node: RichNode, key: string, inCode = false): ReactNode {
   switch (node.type) {
     case 'text': {
-      let out: ReactNode = node.text ?? '';
+      const text = node.text ?? '';
+      const asIs = inCode || node.marks?.some((m) => m.type === 'link' || m.type === 'code');
+      let out: ReactNode = asIs ? text : withLinks(text);
       for (const mark of node.marks ?? []) {
         if (mark.type === 'bold') out = <strong>{out}</strong>;
         else if (mark.type === 'italic') out = <em>{out}</em>;
@@ -27,9 +40,9 @@ function renderNode(node: RichNode, key: string): ReactNode {
           const href = safeHref(mark.attrs.href);
           if (href)
             out = (
-              <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+              <RichLink href={href} words={text}>
                 {out}
-              </a>
+              </RichLink>
             );
         }
       }

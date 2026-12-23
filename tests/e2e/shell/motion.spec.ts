@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures';
-import { ready } from './helpers';
+import { ready, toggle } from './helpers';
 
 const spy = () => {
   const w = window as unknown as { __vt: number; __vtTypes: string[] };
@@ -39,7 +39,7 @@ test.describe('Motion system', () => {
     await ready(page);
     const supported = await page.evaluate(() => typeof document.startViewTransition === 'function');
     expect(supported, 'Chromium ships the View Transitions API').toBe(true);
-    await page.locator('#theme-toggle').click();
+    await toggle(page, 'theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(
       await page.evaluate(() => (window as unknown as { __vtTypes: string[] }).__vtTypes),
@@ -53,7 +53,7 @@ test.describe('Motion system', () => {
       await page.addInitScript(spy);
       await page.goto('/dashboard');
       await ready(page);
-      await page.locator('#theme-toggle').click();
+      await toggle(page, 'theme');
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       await page.locator('a[data-nav="components"]').click();
       await expect(page).toHaveURL(/\/components$/);

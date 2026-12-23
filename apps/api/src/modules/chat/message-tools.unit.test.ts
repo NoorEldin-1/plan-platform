@@ -6,7 +6,9 @@ describe('searchTerms', () => {
   it('matches every word from its beginning and lets no query syntax through', () => {
     expect(searchTerms('Budget  v2.3')).toBe("'budget':* & 'v2':* & '3':*");
     expect(searchTerms("a' | !b:* & (c)")).toBe("'a':* & 'b':* & 'c':*");
-    expect(searchTerms('الميزانية الجديدة')).toBe("'الميزانية':* & 'الجديدة':*");
+    expect(searchTerms('الميزانية الجديدة')).toBe("'الميزانيه':* & 'الجديده':*");
+    // hamza, vowel marks and tatweel do not matter
+    expect(searchTerms('الإدَارة')).toBe(searchTerms('الادارـه'));
   });
   it('has nothing to look for in punctuation', () => {
     expect(searchTerms('?! -- \'"')).toBeNull();

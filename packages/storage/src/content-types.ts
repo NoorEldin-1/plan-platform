@@ -153,6 +153,12 @@ const RULES: Readonly<Record<string, TypeRule>> = {
     aliases: ['audio/x-wav', 'audio/wave'],
     matches: (b) => startsWith(b, ascii('RIFF')) && startsWith(b, ascii('WAVE'), 8),
   },
+  // Voice notes of messaging apps.
+  'audio/ogg': {
+    extensions: ['ogg', 'oga', 'opus'],
+    aliases: ['video/ogg', 'application/ogg', 'audio/opus'],
+    matches: (b) => startsWith(b, ascii('OggS')),
+  },
   'audio/mp4': {
     extensions: ['m4a'],
     aliases: ['audio/x-m4a'],

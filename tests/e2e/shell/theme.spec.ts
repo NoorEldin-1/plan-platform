@@ -1,15 +1,15 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures';
-import { cookieValue, ready, seedPrefs } from './helpers';
+import { cookieValue, ready, seedPrefs, toggle } from './helpers';
 
 test.describe('Theme', () => {
   test('light by default and toggles to dark and back', async ({ page }) => {
     await page.goto('/dashboard');
     await ready(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await page.locator('#theme-toggle').click();
+    await toggle(page, 'theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#theme-toggle').click();
+    await toggle(page, 'theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
@@ -47,7 +47,7 @@ test.describe('Theme', () => {
   test('persists in a cookie across reloads and navigation', async ({ page, context }) => {
     await page.goto('/dashboard');
     await ready(page);
-    await page.locator('#theme-toggle').click();
+    await toggle(page, 'theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(await cookieValue(context, 'plan-theme')).toBe('dark');
     await page.reload();
