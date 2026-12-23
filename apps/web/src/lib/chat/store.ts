@@ -4,6 +4,7 @@ import type {
   ChatMessageDto,
   ChatMessagePageDto,
   ChatPersonDto,
+  ChatSummaryDto,
   ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
@@ -153,6 +154,10 @@ export class ChatStore {
   private readonly marks = new Map<string, Promise<void>>();
   /** The last search, still there after looking at one of its results. */
   lookedFor = { q: '', everywhere: false };
+  /** Where the new messages of a conversation started when it was opened: what a summary covers. */
+  readonly newFrom = new Map<string, number>();
+  /** Summaries of this visit, so opening one again asks nothing. */
+  private readonly summaries = new Map<string, ChatSummaryDto>();
   private onlineIds: ReadonlySet<string> = new Set();
   private say: ((event: string, data: unknown) => void) | undefined;
   /** Conversations on screen that are not in the list: open channels this person has not joined. */
@@ -425,6 +430,19 @@ export class ChatStore {
     // What was pushed while the page was on its way is replayed.
     await this.open(id);
     return page.focus;
+  }
+
+  async summary(
+    id: string,
+    after: number | undefined,
+    locale: 'en' | 'ar',
+  ): Promise<ChatSummaryDto> {
+    const key = [id, after, this.channel(id)?.lastChange, locale].join(':');
+    const known = this.summaries.get(key);
+    if (known) return known;
+    const made = await this.api.summary(id, after, locale);
+    this.summaries.set(key, made);
+    return made;
   }
 
   private failed(id: string, e: unknown): void {

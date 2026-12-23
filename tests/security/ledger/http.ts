@@ -518,6 +518,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /chat/channels/{id}/mute': x(401, 403, 404, 404),
   'POST /chat/channels/{id}/project-updates': x(401, 403, 404, 404),
   'POST /chat/channels/{id}/read': x(401, 403, 404, 404),
+  'POST /chat/channels/{id}/summary': x(401, 403, 404, 404),
   'POST /chat/conversations': x(401, 403, 'own', 422),
   'POST /chat/messages/{id}/pin': x(401, 403, 404, 404),
   'POST /chat/messages/{id}/reactions': x(401, 403, 404, 404),

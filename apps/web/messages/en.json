@@ -6758,6 +6758,22 @@
       "noneHint": "Try fewer or other words, or search in all your conversations.",
       "count": "{count, plural, =0 {No messages found} one {# message found} other {# messages found}}"
     },
+    "summary": {
+      "title": "Summary",
+      "missed": "What you missed",
+      "open": "Summarize",
+      "reading": "Reading the messages…",
+      "failed": "The summary could not be made.",
+      "none": "Nothing to summarize",
+      "noneHint": "There are no messages here yet.",
+      "count": "{count, plural, one {# message.} other {# messages.}}",
+      "person": "{name} ({count, number})",
+      "more": "There was more: this covers the newest messages.",
+      "points": "Main points",
+      "mentions": "You were mentioned",
+      "byAi": "The main points were written by AI. Press one to read the message it comes from.",
+      "plain": "Press a message to go to it."
+    },
     "emoji": {
       "all": "All emoji",
       "recent": "Used lately",

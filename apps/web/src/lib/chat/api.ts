@@ -7,6 +7,7 @@ import type {
   ChatMessagePageDto,
   ChatPersonDto,
   ChatSearchDto,
+  ChatSummaryDto,
   ChatTaskCardDto,
   RichDoc,
 } from '@plan/validation';
@@ -56,6 +57,7 @@ export interface ChatApi {
   pins(id: string): Promise<ChatMessageDto[]>;
   files(id: string, before?: number): Promise<{ items: ChatFileDto[]; hasMore: boolean }>;
   search(q: { q: string; channelId?: string; before?: string }): Promise<ChatSearchDto>;
+  summary(id: string, after: number | undefined, locale: 'en' | 'ar'): Promise<ChatSummaryDto>;
   mute(id: string, muted: boolean): Promise<ChatChannelDto>;
   projectUpdates(id: string, on: boolean): Promise<ChatChannelDto>;
   taskCards(ids: readonly string[]): Promise<ChatTaskCardDto[]>;
@@ -95,10 +97,17 @@ const query = (q: Record<string, string | number | undefined>): string => {
 };
 
 const TIMEOUT_MS = 12_000;
+/** A model may write the summary; the site itself gives up a little earlier. */
+const SUMMARY_TIMEOUT_MS = 50_000;
 
 /** The chat API from the browser, through `/rt/chat` (same origin, session cookie). */
 export function createChatApi(organizationId: string, fetcher: typeof fetch = fetch): ChatApi {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeout = TIMEOUT_MS,
+  ): Promise<T> {
     let res: Response;
     let text: string;
     try {
@@ -111,7 +120,7 @@ export function createChatApi(organizationId: string, fetcher: typeof fetch = fe
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         credentials: 'same-origin',
         cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeout),
       });
       text = await res.text();
     } catch {
@@ -149,6 +158,8 @@ export function createChatApi(organizationId: string, fetcher: typeof fetch = fe
     files: (id, before) => call('GET', `channels/${id}/files${query({ before })}`),
     search: (q) =>
       call('GET', `search${query({ q: q.q, channelId: q.channelId, before: q.before })}`),
+    summary: (id, after, locale) =>
+      call('POST', `channels/${id}/summary`, { after, locale }, SUMMARY_TIMEOUT_MS),
     mute: (id, muted) => call('POST', `channels/${id}/mute`, { muted }),
     projectUpdates: (id, on) => call('POST', `channels/${id}/project-updates`, { on }),
     taskCards: (ids) => call('GET', `tasks${query({ ids: ids.join(',') })}`),

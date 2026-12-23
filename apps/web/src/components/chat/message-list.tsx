@@ -23,6 +23,7 @@ import {
   visibleRange,
   type Window,
 } from '../../lib/chat/rows';
+import { openChannel } from '../../lib/chat/navigate';
 import { MessageRow, PendingRow } from './message-row';
 import { useChatTime, useConversation, useStore } from './use-chat';
 import { useMessageActions } from './use-message-actions';
@@ -42,6 +43,8 @@ export interface MessageListHandle {
 const BOTTOM_PX = 48;
 /** More of the conversation is prepared this far before the edge is reached. */
 const aheadPx = (range: number) => Math.min(900, Math.max(120, range / 4));
+/** Fewer new messages than this are read faster than their summary. */
+const WORTH_SUMMARY = 5;
 /** How long a message somebody was led to stands out. */
 const FOUND_MS = 2400;
 
@@ -80,6 +83,11 @@ export function MessageList({
   const [newAfter, setNewAfter] = useState<number | null>(() =>
     channel && channel.unread > 0 ? channel.lastReadSeq : null,
   );
+
+  useEffect(() => {
+    if (newAfter === null) store.newFrom.delete(id);
+    else store.newFrom.set(id, newAfter);
+  }, [store, id, newAfter]);
 
   const { items, status, hasNewer } = conv;
   const pending = useMemo(() => conv.pending.filter((p) => !p.parentId), [conv.pending]);
@@ -370,6 +378,16 @@ export function MessageList({
                 {r.firstNew ? (
                   <div className="ch-day is-new" data-new="" data-testid="chat-new-line">
                     <span>{t('newMessages')}</span>
+                    {lastSeq - (newAfter ?? lastSeq) >= WORTH_SUMMARY ? (
+                      <button
+                        type="button"
+                        className="ch-sum-open"
+                        onClick={() => openChannel(id, { side: 'summary' })}
+                      >
+                        <Icon name="sparkles" size={14} />
+                        {t('summary.open')}
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 <MessageRow

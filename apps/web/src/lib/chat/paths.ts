@@ -9,7 +9,10 @@ const ALLOWED: readonly [method: string, path: RegExp][] = [
   ['PATCH', new RegExp(`^channels/${ID}$`, 'i')],
   [
     'POST',
-    new RegExp(`^channels/${ID}/(messages|members|read|join|leave|mute|project-updates)$`, 'i'),
+    new RegExp(
+      `^channels/${ID}/(messages|members|read|join|leave|mute|project-updates|summary)$`,
+      'i',
+    ),
   ],
   ['DELETE', new RegExp(`^channels/${ID}/members/${ID}$`, 'i')],
   ['GET', new RegExp(`^messages/${ID}(/(replies|history))?$`, 'i')],

@@ -9,6 +9,7 @@ import { openChannel } from '../../lib/chat/navigate';
 import { docToText, foundIn } from '../../lib/chat/rows';
 import { FileCard } from './attachments';
 import { SidePanel } from './side-panel';
+import { Summary } from './summary-panel';
 import {
   useChannel,
   useChannelName,
@@ -22,13 +23,15 @@ import {
 /** On a small screen the panel covers the messages, so going to one closes it. */
 const covers = () => window.matchMedia('(max-width: 1180px)').matches;
 
-/** Pins, files and search of a conversation. Loaded with the first one that is opened. */
+export type PanelKind = 'pins' | 'files' | 'search' | 'summary';
+
+/** Pins, files, search and summary of a conversation. Loaded with the first one that is opened. */
 export default function Panel({
   kind,
   channelId,
   onClose,
 }: {
-  kind: 'pins' | 'files' | 'search';
+  kind: PanelKind;
   channelId: string;
   onClose(): void;
 }) {
@@ -39,6 +42,7 @@ export default function Panel({
   );
   if (kind === 'pins') return <Pins channelId={channelId} go={go} onClose={onClose} />;
   if (kind === 'files') return <Files channelId={channelId} go={go} onClose={onClose} />;
+  if (kind === 'summary') return <Summary channelId={channelId} go={go} onClose={onClose} />;
   return <Search channelId={channelId} go={go} onClose={onClose} />;
 }
 

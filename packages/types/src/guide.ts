@@ -1394,6 +1394,10 @@ export const SECTIONS: Section[] = [
             ar: 'ابحث من العدسة اللي فوق، في المحادثة دي أو في كل محادثاتك. والضغط على نتيجة بيوديك للرسالة نفسها.',
           },
           {
+            en: 'Catch up quickly: after you were away, press “Summarize” on the “New messages” line, or “Summary” in the menu. It shows who wrote, where you are mentioned and, when AI is on, the main points. A press on a point goes to its message.',
+            ar: 'الحق اللي فاتك بسرعة: لما ترجع اضغط “لخّص” على سطر “الرسائل الجديدة”، أو “ملخص” من القائمة. هتشوف مين كتب، وفين أشاروا لك، ولو الذكاء الاصطناعي شغال هتشوف أهم النقاط. والضغط على نقطة بيوديك لرسالتها.',
+          },
+          {
             en: 'Mute a busy conversation from its menu: no badge any more, except when somebody mentions you.',
             ar: 'اكتم المحادثة الزحمة من قائمتها: مش هيظهر عداد، إلا لو حد أشار لك.',
           },

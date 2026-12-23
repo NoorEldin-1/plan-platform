@@ -6,6 +6,7 @@ import type {
   ChatMessageDto,
   ChatMessagePageDto,
   ChatSearchDto,
+  ChatSummaryDto,
 } from '@plan/validation';
 import type { ActingClient } from '@plan/testing';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -302,6 +303,57 @@ it('a thread reply reaches its author and those who answered, except who muted; 
   const at = { type: 'mention', attrs: { id: id('ann'), label: 'x' } };
   await send(cat, ch.id, '', { body: say('hey ', at), parentId: root.id });
   expect(await told(ch.id, 'chat.mention')).toEqual([id('ann')]);
+});
+
+describe('what was missed', () => {
+  const summary = (as: ActingClient, channel: string, body: object = {}) =>
+    as.post<ChatSummaryDto>(`chat/channels/${channel}/summary`, body);
+
+  it('counts from where the reader stopped, with replies, mentions and without deleted ones', async () => {
+    const ch = await create(ann, [id('bob')]);
+    const old = await send(ann, ch.id, 'old news');
+    const root = await send(bob, ch.id, 'who takes the logo?');
+    await send(ann, ch.id, 'me', { parentId: root.id });
+    const at = { type: 'mention', attrs: { id: id('ann'), label: 'x' } };
+    const mention = await send(bob, ch.id, '', { body: say('thanks ', at) });
+    const gone = await send(bob, ch.id, 'oops');
+    expect((await bob.delete(`chat/messages/${gone.id}`)).status).toBe(204);
+
+    const r = await summary(ann, ch.id, { after: old.seq, locale: 'ar' });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({
+      source: 'plain',
+      points: [],
+      from: root.seq,
+      to: mention.seq,
+      count: 3,
+      more: false,
+      people: [{ userId: id('bob'), displayName: 'bob', messages: 2 }],
+      mentions: [{ seq: mention.seq, author: { userId: id('bob') } }],
+    });
+    // without a position: the last messages
+    expect((await summary(ann, ch.id)).body).toMatchObject({ from: old.seq, count: 4 });
+    expect((await summary(ann, ch.id, { after: mention.seq })).body).toMatchObject({
+      from: null,
+      to: null,
+      count: 0,
+      people: [],
+    });
+    expect((await summary(cat, ch.id)).status).toBe(404);
+    expect((await summary(owner, ch.id)).status).toBe(404);
+    expect((await summary(ann, ch.id, { after: -1 })).status).toBe(422);
+  });
+
+  it('works when AI is on but the model gives no usable answer', async () => {
+    const flags = (ai: boolean) => owner.patch('settings/feature-flags', { flags: { ai } });
+    expect((await flags(true)).status).toBe(200);
+    const ch = await create(ann, [id('bob')]);
+    for (let i = 0; i < 6; i++) await send(bob, ch.id, `point ${i}`);
+    const r = await summary(ann, ch.id);
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ source: 'plain', points: [], count: 6 });
+    expect((await flags(false)).status).toBe(200);
+  });
 });
 
 describe('live', () => {

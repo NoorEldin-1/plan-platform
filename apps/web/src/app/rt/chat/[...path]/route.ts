@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 const MAX_BODY = 256 * 1024;
 const TIMEOUT_MS = 10_000;
+/** A model may write the summary. */
+const SUMMARY_TIMEOUT_MS = 45_000;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 const fail = (status: number, code: string, message: string) =>
@@ -57,7 +59,7 @@ async function forward(
         },
         ...(body ? { body } : {}),
         cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(path.endsWith('/summary') ? SUMMARY_TIMEOUT_MS : TIMEOUT_MS),
       },
     );
   } catch {

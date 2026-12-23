@@ -1,7 +1,7 @@
 /** What is open beside the messages: a thread (the id of its first message) or one of the panels. */
-export type Side = 'pins' | 'files' | 'search' | (string & {});
+export type Side = 'pins' | 'files' | 'search' | 'summary' | (string & {});
 
-const PANELS = new Set(['pins', 'files', 'search']);
+const PANELS = new Set(['pins', 'files', 'search', 'summary']);
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Only what the screen knows; anything else in the address is ignored. */

@@ -245,6 +245,25 @@ test.describe('Chat tools with real sessions', () => {
     await member.context.close();
   });
 
+  test('coming back to many messages: a summary of what was missed', async ({ browser }) => {
+    const { owner, member } = await both(browser);
+    await member.page.goto('/projects');
+    for (let i = 1; i <= 6; i++) await say(owner.page, `missed ${i} ${MARK}`);
+    await openChat(member.page);
+    await expect(message(member.page, `missed 6 ${MARK}`)).toBeVisible();
+    await member.page
+      .getByTestId('chat-new-line')
+      .getByRole('button', { name: 'Summarize' })
+      .click();
+    const panel = member.page.getByTestId('chat-summary');
+    await expect(panel.getByRole('heading', { name: 'What you missed' })).toBeVisible();
+    await expect(panel).toContainText('Owner A (', { timeout: 15_000 });
+    await member.page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await owner.context.close();
+    await member.context.close();
+  });
+
   test('a message becomes a task, and the project tells its channel what happens', async ({
     browser,
   }) => {
@@ -313,7 +332,7 @@ test.describe('Chat tools with real sessions', () => {
         `SELECT parent_id FROM chat_messages WHERE channel_id = '${org}' AND parent_id IS NOT NULL LIMIT 1`,
       );
       const desk = await signedIn(browser, OWNER, { locale });
-      for (const side of [root, 'pins', 'files', 'search']) {
+      for (const side of [root, 'pins', 'files', 'search', 'summary']) {
         await openChat(desk.page, `/chat/${org}?side=${side}`);
         await expect(desk.page.locator('.ch-side header')).toBeVisible();
         await settleAnimations(desk.page);

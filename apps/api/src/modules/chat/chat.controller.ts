@@ -19,6 +19,7 @@ import {
   reactToChatMessage,
   sendChatMessage,
   setChatProjectUpdates,
+  summarizeChat,
   updateChatChannel,
   updateChatMessage,
   type AddChatMembersInput,
@@ -39,6 +40,7 @@ import {
   type ReactToChatMessageInput,
   type SendChatMessageInput,
   type SetChatProjectUpdatesInput,
+  type SummarizeChatInput,
   type UpdateChatChannelInput,
   type UpdateChatMessageInput,
 } from '@plan/validation';
@@ -49,6 +51,7 @@ import { ChatChannelsService } from './channels.service.js';
 import { ChatPresence } from './chat.presence.js';
 import { ChatMessageToolsService } from './message-tools.service.js';
 import { ChatMessagesService } from './messages.service.js';
+import { ChatSummaryService } from './summary.service.js';
 import { ChatWorkService } from './work.service.js';
 
 /**
@@ -64,6 +67,7 @@ export class ChatController {
     private readonly tools: ChatMessageToolsService,
     private readonly presence: ChatPresence,
     private readonly work: ChatWorkService,
+    private readonly summaries: ChatSummaryService,
   ) {}
 
   @Get('channels')
@@ -252,6 +256,17 @@ export class ChatController {
     @Body(new ZodPipe(setChatProjectUpdates)) body: SetChatProjectUpdatesInput,
   ) {
     return this.channels.setProjectUpdates(actor, id, body.on);
+  }
+
+  @Post('channels/:id/summary')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  summary(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(summarizeChat)) body: SummarizeChatInput,
+  ) {
+    return this.summaries.summarize(actor, id, body);
   }
 
   @Get('channels/:id/pins')

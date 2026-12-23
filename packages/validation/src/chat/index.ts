@@ -159,6 +159,13 @@ export const chatFilesQuery = z.object({
 });
 export type ChatFilesQuery = z.infer<typeof chatFilesQuery>;
 
+export const summarizeChat = z.object({
+  /** What came after this seq (where the reader stopped); without it, the last messages. */
+  after: z.number().int().min(0).max(2_147_483_647).optional(),
+  locale: z.enum(['en', 'ar']).default('en'),
+});
+export type SummarizeChatInput = z.output<typeof summarizeChat>;
+
 export type ChatChannelKind = 'org' | 'project' | 'channel' | 'dm' | 'group';
 
 export interface ChatPersonDto {
@@ -308,6 +315,23 @@ export interface ChatChangesDto {
   lastChange: number;
   /** Too much changed: load the newest page again. */
   reset: boolean;
+}
+
+export interface ChatSummaryDto {
+  /** `ai`: the points were written by the model. `plain`: only counted. */
+  source: 'ai' | 'plain';
+  /** First and last message it covers; null when there is none. */
+  from: number | null;
+  to: number | null;
+  count: number;
+  /** Older messages were missed too; only the newest are covered. */
+  more: boolean;
+  /** Who wrote, most messages first, without the caller. */
+  people: (ChatPersonDto & { messages: number })[];
+  /** Messages that mention the caller, oldest first. */
+  mentions: { seq: number; author: ChatPersonDto; text: string }[];
+  /** Each point leads to the message it comes from. */
+  points: { text: string; seq: number }[];
 }
 
 export interface ChatRevisionDto {

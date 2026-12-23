@@ -12,6 +12,7 @@ import { ChannelList } from './channel-list';
 import { Conversation } from './conversation';
 import type { DialogName } from './dialogs';
 import type { Target } from './message-list';
+import type { PanelKind } from './panels';
 import { ThreadPanel } from './thread-panel';
 import { ChatStoreProvider, useChannels } from './use-chat';
 import './chat.css';
@@ -162,12 +163,7 @@ export function ChatScreen({
           />
         ) : id && side ? (
           <Suspense fallback={<aside className="ch-side" aria-hidden="true" />}>
-            <Panel
-              key={side}
-              kind={side as 'pins' | 'files' | 'search'}
-              channelId={id}
-              onClose={closeSide}
-            />
+            <Panel key={side} kind={side as PanelKind} channelId={id} onClose={closeSide} />
           </Suspense>
         ) : null}
       </div>

@@ -17,12 +17,14 @@ import {
   reactToChatMessage,
   sendChatMessage,
   setChatProjectUpdates,
+  summarizeChat,
   updateChatChannel,
   updateChatMessage,
 } from '@plan/validation';
 import { ChatChannelsService } from '../../chat/channels.service.js';
 import { ChatMessageToolsService } from '../../chat/message-tools.service.js';
 import { ChatMessagesService } from '../../chat/messages.service.js';
+import { ChatSummaryService } from '../../chat/summary.service.js';
 import { ChatWorkService } from '../../chat/work.service.js';
 import { ChatPresence } from '../../chat/chat.presence.js';
 import { idParam, routeInput, splitArgs, svc, tool } from '../tool-input.js';
@@ -476,6 +478,21 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], setChatProjectUpdates);
       return svc(ChatChannelsService).setProjectUpdates(actor, params.id!, rest.on);
+    },
+  }),
+  tool({
+    name: 'summarize_chat',
+    module: 'chat',
+    kind: 'read',
+    sensitive: false,
+    permission: null,
+    route: 'POST /chat/channels/:id/summary',
+    description:
+      'What the signed-in user missed in a conversation: the main points, who wrote and where they are mentioned. Pass after = lastReadSeq from get_chat_channel; without it the last messages are summarized.',
+    input: routeInput({ id }, summarizeChat),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], summarizeChat);
+      return svc(ChatSummaryService).summarize(actor, params.id!, rest);
     },
   }),
   tool({

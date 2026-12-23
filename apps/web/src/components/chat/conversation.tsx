@@ -233,6 +233,12 @@ function Header({
     ? []
     : [
         {
+          id: 'summary',
+          icon: 'sparkles' as const,
+          label: t('summary.title'),
+          onSelect: () => show('summary'),
+        },
+        {
           id: 'pins',
           icon: 'pin' as const,
           label: t('pins.title'),
