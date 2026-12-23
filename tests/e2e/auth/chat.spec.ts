@@ -25,7 +25,7 @@ import {
  */
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
-test.beforeAll(() => void chatOn());
+test.beforeAll(() => chatOn());
 test.afterAll(() => {
   psql(`DELETE FROM tenant_feature_flags WHERE organization_id = ${ORG} AND key = 'chat'`);
 });

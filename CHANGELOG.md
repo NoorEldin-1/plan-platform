@@ -29,6 +29,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Chat: a text that is too long stays in the field with the reason, very long messages are folded, cells and rows pasted from a spreadsheet stay apart, and quick presses on a reaction always end as the last one.
 - Chat: the screen no longer starts again from its loading shape when the session is renewed or the language changes after another conversation was opened. Voice notes (`.ogg`, `.opus`) can be uploaded.
 - Chat: a pressed conversation opens at once. On a slow computer the previous one stayed open for a moment and could receive the message.
+- Chat: after choosing files the text field has the focus, so Enter sends them.
 - Chat: Escape closes the windows for finding a person or a conversation. A message sent while its files are still uploading goes by itself when they are ready, an upload that was cut off can be tried again, a file stopped by the virus check says so before sending, and a refused message says why.
 - The top bar fits phones and tablets: notifications and the account were outside the screen. On a phone the guide, the language and the theme are in the account menu, and the search field takes the whole bar while you type.
 - Times such as "5 minutes ago" no longer make a page render twice when the clock of the computer is not exact.

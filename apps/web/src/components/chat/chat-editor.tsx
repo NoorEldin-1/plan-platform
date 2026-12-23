@@ -28,7 +28,8 @@ const loadEditor = (): Promise<Editor> =>
 const EMPTY_DOC = { type: 'doc', content: [] } as unknown as RichDoc;
 
 /** A phone keyboard has no Shift+Enter: there Enter breaks the line and the button sends. */
-const isTouch = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
+export const isTouch = () =>
+  window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
 
 /**
  * The text field of the chat. A plain field is there from the first paint and can already send; the full editor (bold,
