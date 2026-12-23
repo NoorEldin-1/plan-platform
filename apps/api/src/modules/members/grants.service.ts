@@ -112,7 +112,7 @@ export class GrantsService {
   async create(actor: Actor, membershipId: string, input: CreateGrantInput): Promise<GrantDto> {
     const outcome = await this.tx(actor, async (tx) => {
       const target = await tx.membership.findFirst({
-        where: { id: membershipId, organizationId: actor.organizationId },
+        where: { id: membershipId, organizationId: actor.organizationId, removedAt: null },
         include: membershipWithGrants,
       });
       if (!target) throw notFound('Member');
@@ -259,7 +259,7 @@ export class GrantsService {
 
   private async member(tx: Tx, actor: Actor, id: string) {
     const m = await tx.membership.findFirst({
-      where: { id, organizationId: actor.organizationId },
+      where: { id, organizationId: actor.organizationId, removedAt: null },
     });
     if (!m) throw notFound('Member');
     return m;

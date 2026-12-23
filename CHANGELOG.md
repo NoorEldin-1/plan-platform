@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
+- Removing a member works for people who already have tasks, time or other work; it failed with "Something went wrong". They lose every access and leave their projects, their unfinished tasks have nobody assigned, and finished work keeps their name. They can be invited again. Somebody who owns projects is removed after those projects have another owner.
 
 ## [1.4.5] - 2026-12-23
 

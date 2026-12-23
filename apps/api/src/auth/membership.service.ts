@@ -55,7 +55,7 @@ export class MembershipService {
         }),
       { db: this.db },
     );
-    if (!row) throw notAMember();
+    if (!row || row.removedAt) throw notAMember();
     if (row.status !== 'active') throw membershipSuspended();
     if (row.organization.status !== 'active') throw organizationUnavailable();
 
@@ -112,7 +112,7 @@ export class MembershipService {
       userId,
       (tx) =>
         tx.membership.findMany({
-          where: { userId },
+          where: { userId, removedAt: null },
           select: { id: true, organizationId: true, status: true },
         }),
       { db: this.db },
