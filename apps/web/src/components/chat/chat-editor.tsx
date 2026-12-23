@@ -94,8 +94,6 @@ export function ChatEditor({
       () => undefined,
     );
     return () => void (alive = false);
-    // Once per mounted field.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     // On a phone opening a conversation must not open the keyboard.
