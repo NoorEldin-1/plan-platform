@@ -182,12 +182,12 @@ describe('changes', () => {
 
   it('hands work in with one note, and completes it in one move with its review on the way', async () => {
     const p = await mkProject();
-    const mine = h.fx.orgA.memberships.owner.id;
+    const mine = h.fx.orgA.memberships.project_manager.id;
     const a = await mkTask(p.id, { status: 'todo', assigneeMembershipIds: [mine] });
     const b = await mkTask(p.id, { status: 'todo', assigneeMembershipIds: [mine] });
     const waiting = await mkTask(p.id, { status: 'todo' });
     const bulk = async (changes: Record<string, unknown>, ...ids: string[]) => {
-      const res = await as('owner').post<BulkResultDto>(`projects/${p.id}/tasks/bulk`, {
+      const res = await pm().post<BulkResultDto>(`projects/${p.id}/tasks/bulk`, {
         items: items(...(await Promise.all(ids.map(getTask)))),
         changes,
       });
