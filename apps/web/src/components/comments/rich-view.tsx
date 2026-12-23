@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { safeHref, type RichNode } from '@plan/validation';
 import { linkParts } from '../../lib/link-text';
+import { RichLink } from './rich-link';
 import './comments.css';
 
 /**
@@ -16,13 +17,7 @@ export function RichView({ doc }: { doc: RichNode }) {
 const withLinks = (text: string): ReactNode =>
   linkParts(text).map((p, i) => {
     const href = p.href && safeHref(p.href);
-    return href ? (
-      <a key={i} dir="ltr" href={href} target="_blank" rel="noopener noreferrer nofollow">
-        {p.text}
-      </a>
-    ) : (
-      p.text
-    );
+    return href ? <RichLink key={i} href={href} /> : p.text;
   });
 
 function renderChildren(node: RichNode, key: string): ReactNode[] {
@@ -45,9 +40,9 @@ function renderNode(node: RichNode, key: string, inCode = false): ReactNode {
           const href = safeHref(mark.attrs.href);
           if (href)
             out = (
-              <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+              <RichLink href={href} words={text}>
                 {out}
-              </a>
+              </RichLink>
             );
         }
       }

@@ -14,7 +14,8 @@ import { EmojiPicker } from './emoji-picker';
 import { TaskCards, UpdateLine } from './task-card';
 import { useChatError, useStore, type useChatTime } from './use-chat';
 
-export type MessageAction = 'react' | 'reply' | 'pin' | 'task' | 'copy' | 'edit' | 'delete';
+export type MessageAction =
+  'react' | 'reply' | 'pin' | 'task' | 'copy' | 'link' | 'edit' | 'delete';
 type Time = ReturnType<typeof useChatTime>;
 
 export interface MessageRowProps {
@@ -38,6 +39,10 @@ export interface MessageRowProps {
   onEditEnd(): void;
 }
 
+/** A pasted log or document: only its beginning is shown until somebody wants the rest. */
+const isLong = (text: string | null): boolean =>
+  text !== null && (text.length > 2500 || text.split('\n', 25).length === 25);
+
 /** Drawn again only when its own message or state changes, however long the conversation is. */
 export const MessageRow = memo(function MessageRow({
   message: m,
@@ -56,6 +61,7 @@ export const MessageRow = memo(function MessageRow({
   onEditEnd,
 }: MessageRowProps) {
   const t = useTranslations('chat');
+  const [whole, setWhole] = useState(false);
   const deleted = m.deletedAt !== null || m.body === null;
   const mine = m.author.userId === me;
   return (
@@ -97,14 +103,26 @@ export const MessageRow = memo(function MessageRow({
         ) : m.update ? (
           <UpdateLine message={m} time={time} />
         ) : m.text || m.editedAt ? (
-          <div className="ch-text" dir="auto">
-            <RichView doc={m.body as unknown as RichNode} />
-            {m.editedAt ? (
-              <span className="ch-edited" title={time.full(m.editedAt)}>
-                {t('edited')}
-              </span>
+          <>
+            <div className={cx('ch-text', isLong(m.text) && !whole && 'is-cut')} dir="auto">
+              <RichView doc={m.body as unknown as RichNode} />
+              {m.editedAt ? (
+                <span className="ch-edited" title={time.full(m.editedAt)}>
+                  {t('edited')}
+                </span>
+              ) : null}
+            </div>
+            {isLong(m.text) ? (
+              <button
+                type="button"
+                className="ch-whole"
+                aria-expanded={whole}
+                onClick={() => setWhole((v) => !v)}
+              >
+                {whole ? t('showLess') : t('showMore')}
+              </button>
             ) : null}
-          </div>
+          </>
         ) : null}
         {deleted ? null : <Attachments files={m.attachments} message={m} />}
         {deleted ? null : <TaskCards message={m} />}
@@ -162,6 +180,7 @@ export const MessageRow = memo(function MessageRow({
           {m.text ? (
             <Act icon="copy" label={t('actions.copy')} onClick={() => onAction('copy', m)} />
           ) : null}
+          <Act icon="link" label={t('actions.link')} onClick={() => onAction('link', m)} />
           {mine && canWrite && !m.update ? (
             <Act icon="edit" label={t('actions.edit')} onClick={() => onAction('edit', m)} />
           ) : null}

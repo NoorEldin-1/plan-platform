@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon, cx } from '@plan/ui';
-import type { RichDoc } from '@plan/validation';
+import { Icon, cx, useToast } from '@plan/ui';
+import { RICH_TEXT_LIMITS, RichTextError, sanitizeRichText, type RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
 import { docToText, textToDoc } from '../../lib/chat/rows';
 import type { RichEditor as RichEditorType, RichEditorHandle } from '../comments/rich-editor';
@@ -77,6 +77,7 @@ export function ChatEditor({
   handleRef?: { current: ChatEditorHandle | null };
 }) {
   const t = useTranslations('chat');
+  const toast = useToast();
   const [Rich, setRich] = useState<Editor | null>(() => loaded);
   const [touch, setTouch] = useState(false);
   const [format, setFormat] = useState(false);
@@ -128,6 +129,15 @@ export function ChatEditor({
   const submit = () => {
     const d = doc.current ?? (hasFiles ? EMPTY_DOC : null);
     if (!d || busy) return;
+    // What the server would refuse stays in the field, where it can be made shorter.
+    try {
+      sanitizeRichText(d);
+    } catch (e) {
+      const nothing = e instanceof RichTextError && e.code === 'EMPTY';
+      if (!nothing)
+        return void toast(t('tooLong', { max: RICH_TEXT_LIMITS.maxTextLength }), { icon: 'alert' });
+      if (!hasFiles) return;
+    }
     if (!keepAfterSubmit) {
       rich.current?.clear();
       if (plain.current) {

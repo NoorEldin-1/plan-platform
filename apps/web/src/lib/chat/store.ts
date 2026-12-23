@@ -43,7 +43,11 @@ export interface DraftFile {
   id: string | null;
   /** A key under `files.errors`. */
   error: string | null;
+  /** A small picture of it, from this device. */
+  preview: string | null;
 }
+/** Bigger pictures would cost too much memory for a thumbnail. */
+const PREVIEW_BYTES = 20 * 1024 * 1024;
 export type Uploader = (
   file: File,
   onProgress: (pct: number) => void,
@@ -694,7 +698,9 @@ export class ChatStore {
     }
   }
 
-  onMessage(m: ChatMessageDto, isNew: boolean): void {
+  onMessage(told: ChatMessageDto, isNew: boolean): void {
+    // While presses on a reaction are on their way, an answer to an earlier one would show the wrong state.
+    const m = this.marks.has(told.id) ? this.withMyReactions(told) : told;
     if (m.update?.type === 'task_completed') this.askTask(m.update.taskId);
     if (isNew && !m.update) this.stopTyping(m.channelId, m.parentId, m.author.userId);
     const c = this.conversations.get(m.channelId);
@@ -949,10 +955,12 @@ export class ChatStore {
     const on = !mine;
     this.patchMessage(m, (x) => ({ ...x, reactions: toggled(x.reactions, emoji, this.me, on) }));
     const before = this.marks.get(m.id) ?? Promise.resolve();
-    const run = before.then(async () =>
-      this.onMessage(await this.api.react(m.id, emoji, on), false),
-    );
-    const settled = run.catch(() => undefined);
+    const run = before.then(async () => {
+      const stored = await this.api.react(m.id, emoji, on);
+      if (this.marks.get(m.id) === settled) this.marks.delete(m.id);
+      this.onMessage(stored, false);
+    });
+    const settled: Promise<void> = run.catch(() => undefined);
     this.marks.set(m.id, settled);
     void settled.then(() => {
       if (this.marks.get(m.id) === settled) this.marks.delete(m.id);
@@ -964,6 +972,22 @@ export class ChatStore {
       void this.refresh(m.channelId, m.id);
       throw e;
     }
+  }
+
+  /** A message as the server knows it, with this person's own reactions as they are on screen. */
+  private withMyReactions(m: ChatMessageDto): ChatMessageDto {
+    const mine = (x: ChatMessageDto) =>
+      x.reactions
+        .filter((r) => r.users.some((u) => u.userId === this.me.userId))
+        .map((r) => r.emoji);
+    const shown = mine(this.current(m));
+    const stored = mine(m);
+    let reactions = m.reactions;
+    for (const e of shown)
+      if (!stored.includes(e)) reactions = toggled(reactions, e, this.me, true);
+    for (const e of stored)
+      if (!shown.includes(e)) reactions = toggled(reactions, e, this.me, false);
+    return { ...m, reactions };
   }
 
   private current(m: ChatMessageDto): ChatMessageDto {
@@ -993,6 +1017,8 @@ export class ChatStore {
   }
 
   private setFiles(draft: string, files: readonly DraftFile[]): void {
+    for (const old of this.files(draft))
+      if (old.preview && !files.some((f) => f.key === old.key)) URL.revokeObjectURL(old.preview);
     if (files.length) this.draftFiles.set(draft, files);
     else this.draftFiles.delete(draft);
     this.emit(`files:${draft}`);
@@ -1010,6 +1036,10 @@ export class ChatStore {
         pct: 0,
         id: null,
         error: null,
+        preview:
+          file.type.startsWith('image/') && file.size < PREVIEW_BYTES
+            ? (URL.createObjectURL?.(file) ?? null)
+            : null,
       } satisfies DraftFile,
     }));
     this.setFiles(draft, [...this.files(draft), ...added.map((a) => a.draft)]);

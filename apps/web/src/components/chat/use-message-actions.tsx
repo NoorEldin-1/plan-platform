@@ -90,11 +90,19 @@ export function useMessageActions({
           setAsking(m);
           return;
         case 'copy':
-          navigator.clipboard.writeText(docToText(m.body)).then(
-            () => toast(t('copied')),
+        case 'link': {
+          const at = m.parentId ? `side=${m.parentId}` : `m=${m.seq}`;
+          const text =
+            action === 'copy'
+              ? docToText(m.body)
+              : `${window.location.origin}/chat/${m.channelId}?${at}`;
+          const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('none'));
+          write.then(
+            () => toast(action === 'copy' ? t('copied') : t('linkCopied')),
             () => toast(t('copyFailed'), { icon: 'alert', tone: 'red' }),
           );
           return;
+        }
         case 'delete':
           void confirm({
             title: t('delete.title'),
@@ -211,7 +219,8 @@ export function useMessageActions({
             {sheet.update ? null : act('task', 'checkSquare', t('actions.task'))}
           </>
         ) : null}
-        {act('copy', 'copy', t('actions.copy'))}
+        {sheet.text ? act('copy', 'copy', t('actions.copy')) : null}
+        {act('link', 'link', t('actions.link'))}
         {canWrite && sheet.author.userId === me && !sheet.update
           ? act('edit', 'edit', t('actions.edit'))
           : null}

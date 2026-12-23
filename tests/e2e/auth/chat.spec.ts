@@ -67,6 +67,14 @@ test.describe('Chat with real sessions', () => {
     await owner.page.keyboard.press('Enter');
     await owner.page.keyboard.type('second');
     await owner.page.getByRole('button', { name: 'Send', exact: true }).click();
+    // too long for a message: it stays in the field, with the reason
+    await composer(owner.page).click();
+    await owner.page.evaluate(() => document.execCommand('insertText', false, 'x'.repeat(10_050)));
+    await owner.page.keyboard.press('Enter');
+    await expect(owner.page.getByText('longer than 10,000 characters')).toBeVisible();
+    await expect(composer(owner.page)).toContainText('xxxx');
+    await owner.page.keyboard.press('Control+a');
+    await owner.page.keyboard.press('Delete');
     const list = message(member.page, `first ${MARK}`).locator('ul');
     await expect(list.locator('li')).toHaveCount(2);
     await expect(list).toHaveCSS('list-style-type', 'disc');

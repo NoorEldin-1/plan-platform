@@ -65,6 +65,15 @@ export interface RichEditorProps {
   handleRef?: { current: RichEditorHandle | null };
 }
 
+/**
+ * Copied from a spreadsheet the cells would run into each other, and Google Docs wraps everything in a `b` that is not
+ * bold.
+ */
+export const cleanPastedHtml = (html: string): string =>
+  html
+    .replace(/<\/(t[dh])>(?=\s*<t[dh][\s>])/gi, ' | </$1>')
+    .replace(/<b\s[^>]*font-weight:\s*normal[^>]*>/gi, '<span>');
+
 const isEmpty = (editor: Editor): boolean => {
   if (editor.getText().trim().length > 0) return false;
   let mention = false;
@@ -218,6 +227,7 @@ export function RichEditor({
         'data-testid': testId,
         dir: 'auto',
       },
+      transformPastedHTML: cleanPastedHtml,
       handleKeyDown: (view, event) => {
         // The Enter that ends an Arabic/IME composition or picks a person is not a submit.
         if (event.isComposing || event.keyCode === 229) return false;

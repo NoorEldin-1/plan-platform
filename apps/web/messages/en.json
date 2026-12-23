@@ -6676,6 +6676,7 @@
     "actions": {
       "label": "Message actions",
       "copy": "Copy text",
+      "link": "Copy link",
       "edit": "Edit message",
       "delete": "Delete message",
       "react": "Add a reaction",
@@ -6686,6 +6687,7 @@
       "task": "Create a task"
     },
     "copied": "Text copied",
+    "linkCopied": "Link copied",
     "copyFailed": "The text could not be copied.",
     "delete": {
       "title": "Delete this message?",
@@ -6734,6 +6736,8 @@
     "reacted": "{names} reacted",
     "messageGone": "This message is no longer available.",
     "showMore": "Show more",
+    "showLess": "Show less",
+    "tooLong": "The message is longer than {max, number} characters. Make it shorter or attach it as a file.",
     "typing": {
       "one": "{name} is writing…",
       "two": "{first} and {second} are writing…",
@@ -6743,6 +6747,10 @@
       "scanning": "Checking for viruses…",
       "blocked": "Blocked by the virus check",
       "uploading": "Uploading {percent, number, percent}",
+      "download": "Download",
+      "previous": "Previous picture",
+      "next": "Next picture",
+      "position": "{at, number} of {count, number}",
       "remove": "Remove {name}",
       "tooMany": "{count, plural, one {A message carries up to # file.} other {A message carries up to # files.}}"
     },

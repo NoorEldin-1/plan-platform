@@ -148,6 +148,15 @@ test.describe('Chat tools with real sessions', () => {
     await expect(sent.getByTestId('chat-file')).toHaveCount(2, { timeout: 15_000 });
     await expect(sent.locator('a[data-testid="chat-file"]')).toHaveCount(2, { timeout: 120_000 });
     await expect(sent.getByRole('img', { name: `shot-${MARK}.png` })).toBeVisible();
+    // a press shows it large, here
+    await sent.getByRole('img', { name: `shot-${MARK}.png` }).click();
+    const viewer = member.page.getByRole('dialog', { name: `shot-${MARK}.png` });
+    await expect(viewer.getByRole('img')).toBeVisible();
+    await expect(viewer.getByRole('link', { name: 'Download' })).toBeVisible();
+    await settleAnimations(member.page);
+    await expectNoSeriousA11yViolations(member.page);
+    await member.page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
     // What the link gives this person, not the new tab: a browser may report the download before the tab.
     const link = sent.getByRole('link', { name: new RegExp(`notes-${MARK}`) });
     const file = await member.page.request.get((await link.getAttribute('href'))!);

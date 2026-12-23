@@ -197,6 +197,9 @@ export interface SanitizedRichText {
  * Rebuilds `input` from the allow-list. Throws {@link RichTextError} for something that is not a Tiptap
  * document at all, too large / too deep, or that has no visible content after sanitizing.
  */
+/** Characters nobody sees: a text of nothing else is empty. */
+const INVISIBLE = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
 export function sanitizeRichText(input: unknown): SanitizedRichText {
   if (!isObject(input) || input.type !== 'doc' || !Array.isArray(input.content))
     throw new RichTextError('NOT_A_DOCUMENT', 'Expected a Tiptap document');
@@ -210,7 +213,8 @@ export function sanitizeRichText(input: unknown): SanitizedRichText {
   }
   const doc: RichDoc = { type: 'doc', content };
   const text = richTextToPlain(doc);
-  if (text.trim().length === 0) throw new RichTextError('EMPTY', 'The comment is empty');
+  if (text.replace(INVISIBLE, '').trim().length === 0)
+    throw new RichTextError('EMPTY', 'The comment is empty');
   if (text.length > RICH_TEXT_LIMITS.maxTextLength)
     throw new RichTextError('TOO_LARGE', 'The comment is too long');
   return { doc, text, mentions: extractMentions(doc) };

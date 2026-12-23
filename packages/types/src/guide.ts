@@ -1356,8 +1356,8 @@ export const SECTIONS: Section[] = [
             ar: 'اكتب @ عشان تشير لحد يقدر يقرا المحادثة. زرار “Aa” بيظهر أزرار التنسيق.',
           },
           {
-            en: 'Point at a message (or press and hold it on a phone) to copy, edit or delete it. You can only edit your own. The up arrow in an empty field edits your last message.',
-            ar: 'قف على الرسالة (أو اضغط عليها مطوّلًا على الموبايل) عشان تنسخها أو تعدّلها أو تحذفها. تقدر تعدّل رسايلك انت بس. وسهم لفوق في خانة فاضية بيعدّل آخر رسالة ليك.',
+            en: 'Point at a message (or press and hold it on a phone) to copy it or its link, edit or delete it. You can only edit your own. The up arrow in an empty field edits your last message.',
+            ar: 'قف على الرسالة (أو اضغط عليها مطوّلًا على الموبايل) عشان تنسخها أو تنسخ الرابط بتاعها أو تعدّلها أو تحذفها. تقدر تعدّل رسايلك انت بس. وسهم لفوق في خانة فاضية بيعدّل آخر رسالة ليك.',
           },
           {
             en: 'Without a connection your message stays on the screen and is sent when you are back. If it says “Not sent”, press “Send again”; it never arrives twice.',
@@ -1382,8 +1382,8 @@ export const SECTIONS: Section[] = [
             ar: 'التفاعل: ضغطة واحدة على 👍 أو ✅، أو اختار رمز تاني. ولو ضغطت على نفس التفاعل تاني بيتشال.',
           },
           {
-            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done.',
-            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص.',
+            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done. A press on a picture shows it large; videos and sound play in the conversation; other files are downloaded.',
+            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص. الضغط على الصورة بيكبّرها، والفيديو والصوت بيشتغلوا جوه المحادثة، وباقي الملفات بتنزل على جهازك.',
           },
           {
             en: 'Pin a message that people come back to. “Pinned messages” and “Files” are in the menu at the top of the conversation.',

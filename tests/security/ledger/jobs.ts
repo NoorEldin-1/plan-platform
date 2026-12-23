@@ -17,6 +17,7 @@ export interface ForeignIds {
 export const OUTBOX_HANDLER_FACTORIES = [
   'createAiIndexHandler',
   'createApprovalRetractionHandler',
+  'createChatProjectListHandler',
   'createChatProjectUpdatesHandler',
   'createChatPushHandler',
   'createExportJobHandler',
@@ -119,6 +120,8 @@ for (const [t, table] of [
   ['task.deleted', 'tasks'],
   ['project.created', 'projects'],
   ['project.updated', 'projects'],
+  ['project.member_added', 'projects'],
+  ['project.deleted', 'projects'],
 ] as const)
   (OUTBOX_EVENTS as Record<string, unknown>)[t] = {
     note: 'AI index: queues ONE source of the event org by resource id (no text read)',

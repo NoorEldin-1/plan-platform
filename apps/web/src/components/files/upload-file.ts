@@ -31,6 +31,7 @@ export async function uploadFile(
   file: File,
   options: { note?: string; onProgress?: (pct: number) => void } = {},
 ): Promise<UploadResult> {
+  if (file.size === 0) return { ok: false, error: 'size' };
   try {
     const sha256 = await sha256Hex(await file.arrayBuffer());
     const created = await createUploadAction({

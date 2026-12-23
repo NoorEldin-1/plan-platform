@@ -369,6 +369,36 @@ describe('reactions, files and mute', () => {
     expect(store.conversation(C).items[0]!.reactions).toEqual([]);
   });
 
+  it('many quick presses: an answer to an earlier one never changes what the last one did', async () => {
+    const other = { userId: 'other', displayName: 'Other' };
+    let change = 3;
+    let mine = false;
+    api.react.mockImplementation(async (_id: string, _emoji: string, on: boolean) => {
+      await new Promise((r) => setTimeout(r, 1));
+      mine = on;
+      const m = msg(1, {
+        changeNo: ++change,
+        reactions: [{ emoji: '👍', users: mine ? [other, ME] : [other] }],
+      });
+      store.onMessage(m, false); // the push arrives as well
+      return m;
+    });
+    const shown = () =>
+      store.conversation(C).items[0]!.reactions.some((r) => r.users.some((u) => u.userId === 'me'));
+    const all: Promise<void>[] = [];
+    for (let i = 0; i < 7; i++) {
+      all.push(store.react(msg(1), '👍'));
+      expect(shown()).toBe(i % 2 === 0);
+      await new Promise((r) => setTimeout(r, 1));
+      expect(shown()).toBe(i % 2 === 0);
+    }
+    await Promise.all(all);
+    expect(mine).toBe(true);
+    expect(store.conversation(C).items[0]!.reactions).toEqual([
+      { emoji: '👍', users: [other, ME] },
+    ]);
+  });
+
   it('toggled keeps the others', () => {
     const other = { userId: 'other', displayName: 'Other' };
     const both = [{ emoji: '👍', users: [other, ME] }];
