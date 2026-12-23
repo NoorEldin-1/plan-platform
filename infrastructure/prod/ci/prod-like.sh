@@ -373,7 +373,7 @@ done
   die "edge: a visitor-supplied X-Forwarded-For was trusted"
 logs=$(compose logs --no-color nginx)
 for ip in 198.51.100.10 198.51.100.20 198.51.100.30; do
-  printf '%s' "$logs" | grep -q "$ip - " ||
+  grep -q "$ip - " <<<"$logs" ||
     die "edge: nginx did not see visitor $ip as the client address"
 done
 log "edge mode: TLS + HSTS at the edge only, per-visitor sign-in limits ($limited x 429 for A, none for B/C)"
@@ -384,11 +384,13 @@ printf 'FROM %s\nUSER root\nRUN mkdir prisma/migrations/%s && echo "SELECT 1;" >
   "$REG/migrate:ci-a" "$probe" "$probe" | docker build -q -t "$REG/migrate:ci-split" - >/dev/null
 printf 'FROM %s\nUSER root\nRUN echo %s >schema-head\nUSER node\n' "$REG/api:ci-a" "$probe" |
   docker build -q -t "$REG/api:ci-split" - >/dev/null
+# Reads the whole log: `docker logs | grep -q` stops at the first match and pipefail then reports the closed pipe.
+logged() { docker logs "$1" 2>&1 | grep -E "$2" >/dev/null; }
 health() { docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$1"; }
 PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-api -e SCHEMA_WAIT=true api >/dev/null
 sleep 15
 [ "$(health split-api)" != running/healthy ] || die "the new API served before its migration"
-docker logs split-api 2>&1 | grep -qE 'waiting for (migration|the database: 42501)' || die "the new API is not waiting for the schema"
+logged split-api 'waiting for (migration|the database: 42501)' || die "the new API is not waiting for the schema"
 compose --profile backup run -d --no-deps --name split-backup -v plan-ci-requests:/requests \
   -e BACKUP_REQUEST_DIR=/requests -e BACKUP_DAILY_AT=2359 --entrypoint /opt/plan-backup/serve.sh backup >/dev/null
 PLAN_IMAGE_TAG=ci-split compose run -d --no-deps --name split-release -v plan-ci-requests:/requests \
@@ -398,7 +400,7 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 [ "$(health split-api)" = running/healthy ] || die "the new API did not start after the migration"
-docker logs split-release 2>&1 | grep -q 'backup done' || die "the release did not wait for a backup"
+logged split-release 'backup done' || die "the release did not wait for a backup"
 docker exec split-release node -e "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" ||
   die "the release service is not healthy"
 [ "$(docker run --rm --entrypoint cat "$REG/api:ci-a" release-version)" = "$(sed -n 's/^## \[\([0-9][^]]*\)\].*/v\1/p' CHANGELOG.md | head -n 1)" ] ||
