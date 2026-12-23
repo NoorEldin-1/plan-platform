@@ -112,7 +112,8 @@ export function ChatScreen({
       clearInterval(timer);
       document.removeEventListener('visibilitychange', ask);
     };
-  }, [store]);
+    // Asked again with every conversation: whoever came after this page was opened is not shown as away.
+  }, [store, id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

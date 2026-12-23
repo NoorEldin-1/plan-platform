@@ -412,8 +412,10 @@ describe('typing', () => {
       const push = { type: 'chat_channel', id: C, thread: null };
       store.onTyping({ ...push, user: ME });
       expect(store.typing(C)).toEqual([]);
+      expect(store.online.has(other.userId)).toBe(false);
       store.onTyping({ ...push, user: other });
       expect(store.typing(C)).toEqual([other]);
+      expect(store.online.has(other.userId), 'who writes is here').toBe(true);
       vi.advanceTimersByTime(6000);
       expect(store.typing(C)).toEqual([]);
       store.onTyping({ ...push, user: other });
