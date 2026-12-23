@@ -189,6 +189,22 @@ describe('catching up', () => {
   });
 });
 
+describe('being added', () => {
+  it('opens the conversation on screen as soon as the person may read it', async () => {
+    api.channels.mockResolvedValue([]);
+    await store.loadChannels();
+    api.channel.mockRejectedValueOnce(new ChatError(404, 'NOT_FOUND'));
+    store.setActive(C);
+    await store.open(C);
+    expect(store.conversation(C).status).toBe('gone');
+    api.channels.mockResolvedValue([channel()]);
+    await store.loadChannels();
+    await flush();
+    expect(store.conversation(C).status).toBe('ready');
+    expect(seqs()).toEqual([1, 2, 3]);
+  });
+});
+
 describe('unread', () => {
   it('counts messages of others, not mine and not replies, and counts mentions', () => {
     store.onMessage(msg(4), true);

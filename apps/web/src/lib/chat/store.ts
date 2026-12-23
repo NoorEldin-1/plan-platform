@@ -166,7 +166,10 @@ export class ChatStore {
     channels.forEach((c) => this.previews.delete(c.id));
     this.emit('list');
     // Left or removed while it is on screen: ask whether it may still be read.
-    if (active && wasListed && !channels.some((c) => c.id === active)) void this.recheck(active);
+    const listed = channels.some((c) => c.id === active);
+    if (active && wasListed && !listed) void this.recheck(active);
+    // Added to it while its "you can't read this" is on screen.
+    if (active && listed && this.conversation(active).status === 'gone') void this.open(active);
   }
 
   /** One request at a time; a change that arrives meanwhile causes exactly one more. */
