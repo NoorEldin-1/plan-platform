@@ -36,6 +36,11 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
 
   constructor(@Inject(REALTIME_CONFIG) private readonly config: RealtimeConfig) {}
 
+  /** The connection for commands (presence); undefined without Valkey. */
+  get valkey(): Redis | undefined {
+    return this.publisher;
+  }
+
   /** Called once by the gateway when the Socket.IO server exists. */
   async bind(io: Server): Promise<void> {
     this.io = io;

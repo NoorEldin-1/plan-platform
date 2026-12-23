@@ -390,6 +390,15 @@ export async function seedOrgA(w: World): Promise<Seeded> {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 1)`,
       [w.fx.orgA.id, channel.id, msg.id, me],
     );
+    ok(await owner.post(v1(`chat/messages/${msg.id}/reactions`), { emoji: '👍' }), 'reaction');
+    // The row alone is what the isolation checks need; uploading to a conversation has its own test.
+    need('file_project');
+    await suQuery(
+      w,
+      `INSERT INTO chat_attachments (organization_id, channel_id, message_id, file_id, position)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 0)`,
+      [w.fx.orgA.id, channel.id, msg.id, ids.file_project],
+    );
   });
 
   // ---- goals, knowledge ----------------------------------------------------------------------------------

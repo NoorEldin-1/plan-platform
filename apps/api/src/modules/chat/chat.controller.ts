@@ -4,24 +4,34 @@ import {
   addChatMembers,
   browseChatChannelsQuery,
   chatChangesQuery,
+  chatFilesQuery,
   chatMessagesQuery,
   chatPeopleQuery,
   chatRepliesQuery,
+  chatSearchQuery,
   createChatChannel,
   markChatRead,
+  muteChatChannel,
   openChatConversation,
+  pinChatMessage,
+  reactToChatMessage,
   sendChatMessage,
   updateChatChannel,
   updateChatMessage,
   type AddChatMembersInput,
   type BrowseChatChannelsQuery,
   type ChatChangesQuery,
+  type ChatFilesQuery,
   type ChatMessagesQuery,
   type ChatPeopleQuery,
   type ChatRepliesQuery,
+  type ChatSearchQuery,
   type CreateChatChannelInput,
   type MarkChatReadInput,
+  type MuteChatChannelInput,
   type OpenChatConversationInput,
+  type PinChatMessageInput,
+  type ReactToChatMessageInput,
   type SendChatMessageInput,
   type UpdateChatChannelInput,
   type UpdateChatMessageInput,
@@ -30,6 +40,8 @@ import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
 import { ChatChannelsService } from './channels.service.js';
+import { ChatPresence } from './chat.presence.js';
+import { ChatMessageToolsService } from './message-tools.service.js';
 import { ChatMessagesService } from './messages.service.js';
 
 /**
@@ -42,6 +54,8 @@ export class ChatController {
   constructor(
     private readonly channels: ChatChannelsService,
     private readonly messages: ChatMessagesService,
+    private readonly tools: ChatMessageToolsService,
+    private readonly presence: ChatPresence,
   ) {}
 
   @Get('channels')
@@ -63,6 +77,18 @@ export class ChatController {
   @SkipPermissionCheck()
   people(@CurrentActor() actor: Actor, @Query(new ZodPipe(chatPeopleQuery)) q: ChatPeopleQuery) {
     return this.channels.people(actor, q);
+  }
+
+  @Get('presence')
+  @SkipPermissionCheck()
+  online(@CurrentActor() actor: Actor) {
+    return this.presence.online(actor);
+  }
+
+  @Get('search')
+  @SkipPermissionCheck()
+  search(@CurrentActor() actor: Actor, @Query(new ZodPipe(chatSearchQuery)) q: ChatSearchQuery) {
+    return this.tools.search(actor, q);
   }
 
   @Post('channels')
@@ -181,6 +207,61 @@ export class ChatController {
     @Body(new ZodPipe(markChatRead)) body: MarkChatReadInput,
   ) {
     return this.messages.markRead(actor, id, body.seq);
+  }
+
+  @Post('channels/:id/mute')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  mute(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(muteChatChannel)) body: MuteChatChannelInput,
+  ) {
+    return this.channels.mute(actor, id, body.muted);
+  }
+
+  @Get('channels/:id/pins')
+  @SkipPermissionCheck()
+  pins(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
+    return this.tools.pins(actor, id);
+  }
+
+  @Get('channels/:id/files')
+  @SkipPermissionCheck()
+  files(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Query(new ZodPipe(chatFilesQuery)) q: ChatFilesQuery,
+  ) {
+    return this.tools.files(actor, id, q);
+  }
+
+  @Get('messages/:id')
+  @SkipPermissionCheck()
+  message(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
+    return this.tools.get(actor, id);
+  }
+
+  @Post('messages/:id/reactions')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  react(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(reactToChatMessage)) body: ReactToChatMessageInput,
+  ) {
+    return this.tools.react(actor, id, body);
+  }
+
+  @Post('messages/:id/pin')
+  @HttpCode(200)
+  @SkipPermissionCheck()
+  pin(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(pinChatMessage)) body: PinChatMessageInput,
+  ) {
+    return this.tools.pin(actor, id, body.pinned);
   }
 
   @Get('messages/:id/replies')

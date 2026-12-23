@@ -1932,6 +1932,7 @@ erDiagram
     boolean joined
     int last_read_seq
     int read_root_no
+    boolean muted
     timestamptz created_at
   }
   chat_messages {
@@ -1950,6 +1951,8 @@ erDiagram
     timestamptz edited_at "nullable"
     timestamptz deleted_at "nullable"
     uuid deleted_by_user_id "nullable"
+    timestamptz pinned_at "nullable"
+    uuid pinned_by_user_id "nullable"
     timestamptz created_at
   }
   chat_message_revisions {
@@ -1968,6 +1971,24 @@ erDiagram
     uuid message_id
     uuid mentioned_user_id
     int seq
+    timestamptz created_at
+  }
+  chat_reactions {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid user_id
+    text emoji
+    timestamptz created_at
+  }
+  chat_attachments {
+    uuid id PK
+    uuid organization_id
+    uuid channel_id
+    uuid message_id
+    uuid file_id
+    int position
     timestamptz created_at
   }
 ```

@@ -34,6 +34,8 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   ),
   chat_channels: tenant('members_only: organization AND (open channel OR a member)'),
   chat_mentions: tenant('channel_readers: only through a visible channel'),
+  chat_reactions: tenant('channel_readers: only through a visible channel'),
+  chat_attachments: tenant('channel_readers: only through a visible channel'),
   chat_message_revisions: tenant('channel_readers: only through a visible message'),
   chat_messages: tenant('channel_readers: only through a visible channel'),
   competitor_profiles: tenant(),

@@ -108,6 +108,7 @@ export class ChatChannelsService {
         projectId: null,
         people: [],
         joined: joined.has(r.id),
+        muted: false,
         archived: false,
         lastSeq: r.lastSeq,
         lastChange: r.lastChange,
@@ -258,6 +259,21 @@ export class ChatChannelsService {
     });
     this.live.evict(actor.organizationId, actor.userId, id);
     await this.live.channelsChanged(actor.organizationId, [actor.userId]);
+  }
+
+  /** Only for the caller, in every kind of conversation. Their other tabs and devices follow. */
+  async mute(actor: Actor, id: string, muted: boolean): Promise<ChatChannelDto> {
+    await this.run(actor, async (tx) => {
+      const { row } = await this.access.load(tx, actor, id);
+      await tx.$executeRaw`
+        INSERT INTO "chat_channel_members"
+          ("organization_id", "channel_id", "user_id", "joined", "last_read_seq", "read_root_no", "muted")
+        VALUES (${actor.organizationId}::uuid, ${id}::uuid, ${actor.userId}::uuid, false, ${row.lastSeq},
+                ${row.rootCount}, ${muted})
+        ON CONFLICT ("organization_id", "channel_id", "user_id") DO UPDATE SET "muted" = EXCLUDED."muted"`;
+    });
+    await this.live.channelsChanged(actor.organizationId, [actor.userId]);
+    return this.get(actor, id);
   }
 
   /** The people in a conversation. A project's channel shows the people of the project. */

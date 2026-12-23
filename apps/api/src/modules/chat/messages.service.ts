@@ -20,10 +20,12 @@ import { DB } from '../../database/database.module.js';
 import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Actor } from '../organizations/actor.js';
-import { forbidden, notFound, staleVersion } from '../organizations/errors.js';
+import { forbidden, staleVersion } from '../organizations/errors.js';
 import { ChatAccess, assertStaff, type LoadedChannel } from './chat.access.js';
 import { ChatChannelsService } from './channels.service.js';
+import { ChatFiles } from './chat.files.js';
 import {
+  invalidFiles,
   invalidMessage,
   invalidParent,
   isDuplicate,
@@ -31,8 +33,7 @@ import {
   readOnlyChannel,
 } from './chat.errors.js';
 import { ChatRealtime } from './chat.realtime.js';
-
-type MessageRow = Prisma.ChatMessageGetPayload<object>;
+import { toMessageDtos, type MessageRow } from './message.dto.js';
 
 const EMPTY_DOC: RichDoc = { type: 'doc', content: [] };
 const EXCERPT = 200;
@@ -45,6 +46,7 @@ export class ChatMessagesService {
     @Inject(DB) private readonly db: PrismaClient,
     private readonly access: ChatAccess,
     private readonly channels: ChatChannelsService,
+    private readonly files: ChatFiles,
     private readonly live: ChatRealtime,
     private readonly notifications: NotificationsService,
   ) {}
@@ -54,10 +56,13 @@ export class ChatMessagesService {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
   }
 
-  private sanitize(body: unknown): SanitizedRichText {
+  /** `mayBeEmpty`: the message carries files, so it needs no text. */
+  private sanitize(body: unknown, mayBeEmpty: boolean): SanitizedRichText {
     try {
       return sanitizeRichText(body);
     } catch (e) {
+      if (mayBeEmpty && e instanceof RichTextError && e.code === 'EMPTY')
+        return { doc: EMPTY_DOC, text: '', mentions: [] };
       if (e instanceof RichTextError) throw invalidMessage(e.code, e.message);
       throw e;
     }
@@ -68,6 +73,7 @@ export class ChatMessagesService {
   async page(actor: Actor, channelId: string, q: ChatMessagesQuery): Promise<ChatMessagePageDto> {
     return this.run(actor, async (tx) => {
       await this.access.load(tx, actor, channelId);
+      if (q.around !== undefined) return this.around(tx, actor, channelId, q.around, q.limit);
       const forward = q.after !== undefined;
       const seq = forward
         ? { gt: q.after! }
@@ -86,8 +92,47 @@ export class ChatMessagesService {
       });
       const items = rows.slice(0, q.limit);
       if (!forward) items.reverse();
-      return { items: await this.toDtos(tx, items), hasMore: rows.length > q.limit };
+      return { items: await toMessageDtos(tx, items), hasMore: rows.length > q.limit };
     });
+  }
+
+  /** Half a page on each side of a message; for a reply, of the message it answers. */
+  private async around(
+    tx: Tx,
+    actor: Actor,
+    channelId: string,
+    seq: number,
+    limit: number,
+  ): Promise<ChatMessagePageDto> {
+    const inChannel = { organizationId: actor.organizationId, channelId };
+    const target = await tx.chatMessage.findFirst({
+      where: { ...inChannel, seq },
+      select: { id: true, parentId: true },
+    });
+    const parent = target?.parentId
+      ? await tx.chatMessage.findFirst({
+          where: { ...inChannel, id: target.parentId },
+          select: { seq: true },
+        })
+      : null;
+    const center = parent?.seq ?? seq;
+    const half = Math.max(1, Math.floor(limit / 2));
+    const older = await tx.chatMessage.findMany({
+      where: { ...inChannel, parentId: null, seq: { lte: center } },
+      orderBy: { seq: 'desc' },
+      take: half + 1,
+    });
+    const newer = await tx.chatMessage.findMany({
+      where: { ...inChannel, parentId: null, seq: { gt: center } },
+      orderBy: { seq: 'asc' },
+      take: half + 1,
+    });
+    return {
+      items: await toMessageDtos(tx, [...older.slice(0, half).reverse(), ...newer.slice(0, half)]),
+      hasMore: older.length > half,
+      hasNewer: newer.length > half,
+      focus: target,
+    };
   }
 
   /** Everything sent, edited or deleted after `since`, in order: what a device missed while it was offline. */
@@ -102,20 +147,20 @@ export class ChatMessagesService {
       if (rows.length > MAX_CHANGES) return { items: [], lastChange: row.lastChange, reset: true };
       // The list may already hold a change committed after `row` was read.
       const lastChange = Math.max(row.lastChange, rows.at(-1)?.changeNo ?? 0);
-      return { items: await this.toDtos(tx, rows), lastChange, reset: false };
+      return { items: await toMessageDtos(tx, rows), lastChange, reset: false };
     });
   }
 
   async replies(actor: Actor, id: string, q: ChatRepliesQuery): Promise<ChatMessagePageDto> {
     return this.run(actor, async (tx) => {
-      await this.loadMessage(tx, actor, id);
+      await this.access.loadMessage(tx, actor, id);
       const rows = await tx.chatMessage.findMany({
         where: { organizationId: actor.organizationId, parentId: id, seq: { gt: q.after } },
         orderBy: { seq: 'asc' },
         take: q.limit + 1,
       });
       return {
-        items: await this.toDtos(tx, rows.slice(0, q.limit)),
+        items: await toMessageDtos(tx, rows.slice(0, q.limit)),
         hasMore: rows.length > q.limit,
       };
     });
@@ -124,7 +169,7 @@ export class ChatMessagesService {
   /** Earlier versions of an edited or deleted message: its author only. */
   async history(actor: Actor, id: string): Promise<ChatRevisionDto[]> {
     return this.run(actor, async (tx) => {
-      const { row } = await this.loadMessage(tx, actor, id);
+      const { row } = await this.access.loadMessage(tx, actor, id);
       if (row.authorUserId !== actor.userId) throw forbidden();
       const revisions = await tx.chatMessageRevision.findMany({
         where: { organizationId: actor.organizationId, messageId: id },
@@ -145,7 +190,8 @@ export class ChatMessagesService {
     channelId: string,
     input: SendChatMessageInput,
   ): Promise<ChatMessageDto> {
-    const clean = this.sanitize(input.body);
+    const fileIds = [...new Set(input.fileIds)];
+    const clean = this.sanitize(input.body, fileIds.length > 0);
     const org = actor.organizationId;
     const sent = async (tx: Tx): Promise<MessageRow | null> =>
       tx.chatMessage.findFirst({
@@ -160,8 +206,9 @@ export class ChatMessagesService {
       const { dto, fresh } = await this.run(actor, async (tx) => {
         const ch = await this.access.loadWritable(tx, actor, channelId);
         const again = await sent(tx);
-        if (again) return { dto: (await this.toDtos(tx, [again]))[0]!, fresh: false };
+        if (again) return { dto: (await toMessageDtos(tx, [again]))[0]!, fresh: false };
         if (input.parentId) await this.assertParent(tx, org, channelId, input.parentId);
+        await this.files.assertAttachable(tx, actor, channelId, fileIds);
         const eligible = clean.mentions.filter((u) => u !== actor.userId);
         const mentioned = eligible.length
           ? await this.channels.eligible(tx, org, ch, eligible)
@@ -192,8 +239,19 @@ export class ChatMessagesService {
                 "last_read_seq" = GREATEST("chat_channel_members"."last_read_seq", EXCLUDED."last_read_seq"),
                 "read_root_no" = GREATEST("chat_channel_members"."read_root_no", EXCLUDED."read_root_no")`;
         const row = await tx.chatMessage.findUniqueOrThrow({ where: { id } });
-        const dto = (await this.toDtos(tx, [row]))[0]!;
+        if (fileIds.length)
+          await tx.chatAttachment.createMany({
+            data: fileIds.map((fileId, position) => ({
+              organizationId: org,
+              channelId,
+              messageId: id,
+              fileId,
+              position,
+            })),
+          });
+        const dto = (await toMessageDtos(tx, [row]))[0]!;
         if (mentioned.length) await this.mention(tx, actor, ch, row, dto, mentioned);
+        if (input.parentId) await this.notifyThread(tx, actor, ch, row, dto, mentioned);
         return { dto, fresh: true };
       });
       if (fresh) await this.live.message(org, CHAT_EVENTS.message, dto);
@@ -203,18 +261,23 @@ export class ChatMessagesService {
       if (isDuplicate(e)) {
         const stored = await this.run(actor, async (tx) => {
           const row = await sent(tx);
-          return row ? (await this.toDtos(tx, [row]))[0]! : null;
+          return row ? (await toMessageDtos(tx, [row]))[0]! : null;
         });
         if (stored) return stored;
+        // Not this message: one of its files went into another one at the same moment.
+        if (fileIds.length) throw invalidFiles();
       }
       throw e;
     }
   }
 
   async update(actor: Actor, id: string, input: UpdateChatMessageInput): Promise<ChatMessageDto> {
-    const clean = this.sanitize(input.body);
     const dto = await this.run(actor, async (tx) => {
-      const { row, ch } = await this.loadMessage(tx, actor, id);
+      const { row, ch } = await this.access.loadMessage(tx, actor, id);
+      const files = await tx.chatAttachment.count({
+        where: { organizationId: actor.organizationId, messageId: id },
+      });
+      const clean = this.sanitize(input.body, files > 0);
       if (row.authorUserId !== actor.userId) throw forbidden('Only the author can edit a message');
       if (row.deletedAt) throw messageDeleted();
       if (ch.readOnly) throw readOnlyChannel();
@@ -225,7 +288,7 @@ export class ChatMessagesService {
         bodyText: clean.text,
         editedAt: new Date(),
       });
-      const next = (await this.toDtos(tx, [updated]))[0]!;
+      const next = (await toMessageDtos(tx, [updated]))[0]!;
       const others = clean.mentions.filter((u) => u !== actor.userId);
       if (others.length) {
         const known = new Set(
@@ -253,7 +316,7 @@ export class ChatMessagesService {
   /** The author, or somebody who manages the channel. The text disappears for everybody and stays in the history. */
   async remove(actor: Actor, id: string): Promise<void> {
     const dto = await this.run(actor, async (tx) => {
-      const { row, ch } = await this.loadMessage(tx, actor, id);
+      const { row, ch } = await this.access.loadMessage(tx, actor, id);
       if (row.authorUserId !== actor.userId && !ch.canManage) throw forbidden();
       if (row.deletedAt) throw messageDeleted();
       if (ch.readOnly) throw readOnlyChannel();
@@ -266,8 +329,10 @@ export class ChatMessagesService {
         bodyText: '',
         deletedAt: new Date(),
         deletedByUserId: actor.userId,
+        pinnedAt: null,
+        pinnedByUserId: null,
       });
-      return (await this.toDtos(tx, [updated]))[0]!;
+      return (await toMessageDtos(tx, [updated]))[0]!;
     });
     await this.live.message(actor.organizationId, CHAT_EVENTS.messageChanged, dto);
   }
@@ -304,18 +369,6 @@ export class ChatMessagesService {
 
   // ---- internals -------------------------------------------------------------------------------
 
-  private async loadMessage(
-    tx: Tx,
-    actor: Actor,
-    id: string,
-  ): Promise<{ row: MessageRow; ch: LoadedChannel }> {
-    const row = await tx.chatMessage.findFirst({
-      where: { id, organizationId: actor.organizationId },
-    });
-    if (!row) throw notFound('Message');
-    return { row, ch: await this.access.load(tx, actor, row.channelId) };
-  }
-
   private async assertParent(tx: Tx, org: string, channelId: string, id: string): Promise<void> {
     const parent = await tx.chatMessage.findFirst({
       where: { id, organizationId: org, channelId, parentId: null, deletedAt: null },
@@ -331,11 +384,7 @@ export class ChatMessagesService {
     row: MessageRow,
     data: Prisma.ChatMessageUpdateManyMutationInput,
   ): Promise<MessageRow> {
-    const ch = await tx.chatChannel.update({
-      where: { id: row.channelId },
-      data: { lastChange: { increment: 1 } },
-      select: { lastChange: true },
-    });
+    const changeNo = await this.access.nextChange(tx, row.channelId);
     const changed = await tx.chatMessage.updateMany({
       where: {
         id: row.id,
@@ -343,7 +392,7 @@ export class ChatMessagesService {
         version: row.version,
         deletedAt: null,
       },
-      data: { ...data, version: row.version + 1, changeNo: ch.lastChange },
+      data: { ...data, version: row.version + 1, changeNo },
     });
     if (changed.count !== 1) throw staleVersion('Message');
     await tx.chatMessageRevision.create({
@@ -377,8 +426,60 @@ export class ChatMessagesService {
       skipDuplicates: true,
     });
     const author = dto.author.displayName.slice(0, 80);
+    await this.tell(tx, actor, ch, row, dto, {
+      eventType: 'chat.mention',
+      recipients: userIds,
+      title: { en: `${author} mentioned you in chat`, ar: `${author} ذكرك في الشات` },
+      dedupKey: `chat:${row.id}:mention:${row.version}`,
+    });
+  }
+
+  /** The author of the message and those who answered it hear about a new reply, unless they muted the conversation. */
+  private async notifyThread(
+    tx: Tx,
+    actor: Actor,
+    ch: LoadedChannel,
+    row: MessageRow,
+    dto: ChatMessageDto,
+    alreadyTold: readonly string[],
+  ): Promise<void> {
+    const people = await tx.$queryRaw<{ user_id: string }[]>`
+      SELECT DISTINCT m."author_user_id" AS "user_id" FROM "chat_messages" m
+       WHERE m."organization_id" = ${actor.organizationId}::uuid
+         AND (m."id" = ${row.parentId}::uuid OR (m."parent_id" = ${row.parentId}::uuid AND m."deleted_at" IS NULL))
+         AND m."author_user_id" <> ${actor.userId}::uuid
+         AND NOT EXISTS (SELECT 1 FROM "chat_channel_members" cm
+                          WHERE cm."organization_id" = m."organization_id" AND cm."channel_id" = m."channel_id"
+                            AND cm."user_id" = m."author_user_id" AND cm."muted")
+       LIMIT 200`;
+    const others = people.map((p) => p.user_id).filter((u) => !alreadyTold.includes(u));
+    if (others.length === 0) return;
+    const recipients = await this.channels.eligible(tx, actor.organizationId, ch, others);
+    if (recipients.length === 0) return;
+    const author = dto.author.displayName.slice(0, 80);
+    await this.tell(tx, actor, ch, row, dto, {
+      eventType: 'chat.thread_reply',
+      recipients,
+      title: { en: `${author} replied in a thread`, ar: `${author} رد في محادثة فرعية` },
+      dedupKey: `chat:${row.id}:reply`,
+    });
+  }
+
+  private async tell(
+    tx: Tx,
+    actor: Actor,
+    ch: LoadedChannel,
+    row: MessageRow,
+    dto: ChatMessageDto,
+    n: {
+      eventType: 'chat.mention' | 'chat.thread_reply';
+      recipients: readonly string[];
+      title: { en: string; ar: string };
+      dedupKey: string;
+    },
+  ): Promise<void> {
     const where = ch.project?.title ?? ch.row.name;
-    const text = row.bodyText.slice(0, EXCERPT);
+    const text = row.bodyText.slice(0, EXCERPT) || (dto.attachments[0]?.name ?? '');
     const body = where ? `${where}: ${text}` : text;
     await this.notifications.notify(
       tx,
@@ -387,53 +488,15 @@ export class ChatMessagesService {
         ...(actor.correlationId ? { correlationId: actor.correlationId } : {}),
       },
       {
-        eventType: 'chat.mention',
-        recipients: [...userIds],
-        title: { en: `${author} mentioned you in chat`, ar: `${author} ذكرك في الشات` },
+        eventType: n.eventType,
+        recipients: [...n.recipients],
+        title: n.title,
         body: { en: body, ar: body },
         link: `/chat/${row.channelId}?m=${row.seq}`,
         resource: { type: 'chat_channel', id: row.channelId },
         data: { messageId: row.id },
-        dedupKey: `chat:${row.id}:mention:${row.version}`,
+        dedupKey: n.dedupKey,
       },
     );
-  }
-
-  /** Names and reply counts in one query each, whatever the page size. */
-  private async toDtos(tx: Tx, rows: readonly MessageRow[]): Promise<ChatMessageDto[]> {
-    if (rows.length === 0) return [];
-    const organizationId = rows[0]!.organizationId;
-    const users = await tx.user.findMany({
-      where: { id: { in: [...new Set(rows.map((r) => r.authorUserId))] } },
-      select: { id: true, displayName: true },
-    });
-    const names = new Map(users.map((u) => [u.id, u.displayName]));
-    const roots = rows.filter((r) => r.parentId === null).map((r) => r.id);
-    const threads = roots.length
-      ? await tx.chatMessage.groupBy({
-          by: ['parentId'],
-          where: { organizationId, parentId: { in: roots }, deletedAt: null },
-          _count: { _all: true },
-          _max: { createdAt: true },
-        })
-      : [];
-    const byParent = new Map(threads.map((t) => [t.parentId, t]));
-    return rows.map((r) => ({
-      id: r.id,
-      channelId: r.channelId,
-      seq: r.seq,
-      changeNo: r.changeNo,
-      parentId: r.parentId,
-      clientId: r.clientId,
-      author: { userId: r.authorUserId, displayName: names.get(r.authorUserId) ?? '' },
-      body: r.deletedAt ? null : (r.body as unknown as RichDoc),
-      text: r.deletedAt ? null : r.bodyText,
-      version: r.version,
-      createdAt: r.createdAt.toISOString(),
-      editedAt: r.editedAt?.toISOString() ?? null,
-      deletedAt: r.deletedAt?.toISOString() ?? null,
-      replyCount: byParent.get(r.id)?._count._all ?? 0,
-      lastReplyAt: byParent.get(r.id)?._max.createdAt?.toISOString() ?? null,
-    }));
   }
 }

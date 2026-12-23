@@ -10,6 +10,9 @@ export const CHAT_ERROR = {
   INVALID_PEOPLE: 'CHAT_INVALID_PEOPLE',
   FIXED_CHANNEL: 'CHAT_FIXED_CHANNEL',
   LAST_ADMIN: 'CHAT_LAST_ADMIN',
+  INVALID_FILES: 'CHAT_INVALID_FILES',
+  TOO_MANY_REACTIONS: 'CHAT_TOO_MANY_REACTIONS',
+  TOO_MANY_PINS: 'CHAT_TOO_MANY_PINS',
 } as const;
 
 export const readOnlyChannel = (): ConflictException =>
@@ -20,6 +23,12 @@ export const messageDeleted = (): ConflictException =>
   conflict(CHAT_ERROR.MESSAGE_DELETED, 'The message was deleted');
 export const lastAdmin = (): ConflictException =>
   conflict(CHAT_ERROR.LAST_ADMIN, 'The last person who manages a private channel cannot leave it');
+export const tooManyReactions = (): ConflictException =>
+  conflict(CHAT_ERROR.TOO_MANY_REACTIONS, 'This message has too many different reactions');
+export const tooManyPins = (): ConflictException =>
+  conflict(CHAT_ERROR.TOO_MANY_PINS, 'Too many messages are pinned here; unpin one first');
+export const invalidFiles = (): UnprocessableEntityException =>
+  unprocessable(CHAT_ERROR.INVALID_FILES, 'Attach files you uploaded to this conversation, once');
 export const fixedChannel = (): UnprocessableEntityException =>
   unprocessable(CHAT_ERROR.FIXED_CHANNEL, 'This is only possible in a named channel');
 export const invalidPeople = (): UnprocessableEntityException =>

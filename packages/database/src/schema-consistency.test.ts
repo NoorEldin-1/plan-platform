@@ -153,6 +153,8 @@ describe('schema/migration consistency', () => {
         'chat_messages',
         'chat_message_revisions',
         'chat_mentions',
+        'chat_reactions',
+        'chat_attachments',
         'ai_conversations',
         'ai_conversation_messages',
         'ai_pending_actions',

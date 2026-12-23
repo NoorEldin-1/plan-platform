@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@plan/database';
+import { realtimeRooms, type RealtimePublisher } from '@plan/notifications';
 import {
   ScanFatalError,
   ScanRetryError,
@@ -19,6 +20,8 @@ export interface FileScanHandlerDeps {
   scanner: Scanner;
   /** The CURRENT policy: it is applied again here, on the bytes the scan sees. */
   policy: UploadPolicy;
+  /** Tells the readers of a conversation that an attached file can be opened now (or was refused). */
+  realtime?: RealtimePublisher;
   logger?: Logger;
 }
 
@@ -60,8 +63,28 @@ export function createScanRepository(db: PrismaClient): ScanRepository {
  * storage outage is retried with backoff and leaves the file unusable; it is never treated as clean.
  */
 export function createFileScanHandler(deps: FileScanHandlerDeps): EventHandler {
-  const { db, store, scanner, policy, logger } = deps;
+  const { db, store, scanner, policy, realtime, logger } = deps;
   const repository = createScanRepository(db);
+  /** Best effort: whoever misses it sees the state of the file with the next load of the message. */
+  const announce = async (organizationId: string, fileId: string, clean: boolean) => {
+    if (!realtime) return;
+    try {
+      const file = await inTenant(db, organizationId, (tx) =>
+        tx.storedFile.findFirst({
+          where: { id: fileId, organizationId, resourceType: 'chat_channel' },
+          select: { resourceId: true },
+        }),
+      );
+      if (!file) return;
+      await realtime.publish(
+        realtimeRooms.resource(organizationId, 'chat_channel', file.resourceId),
+        'chat.file',
+        { channelId: file.resourceId, fileId, status: clean ? 'ready' : 'blocked' },
+      );
+    } catch (error) {
+      logger?.warn('file announcement failed', { fileId, error: String(error) });
+    }
+  };
   return {
     name: 'file-scan',
     eventTypes: [FILE_SCAN_EVENT],
@@ -83,6 +106,8 @@ export function createFileScanHandler(deps: FileScanHandlerDeps): EventHandler {
           fileId,
         );
         logger?.info('file scanned', { fileId, result: outcome.result });
+        if (outcome.result !== 'skipped')
+          await announce(event.organizationId, fileId, outcome.result === 'clean');
       } catch (error) {
         // Scanner or storage down: the file stays unscanned (never served as clean) and the scan is retried.
         if (error instanceof ScanRetryError) throw new DependencyDownError(error.message);

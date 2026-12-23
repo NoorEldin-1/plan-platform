@@ -162,7 +162,15 @@ const SECTIONS = [
   ['AI features: proposals and retrieval (4.4)', ['AiProposal', 'Embedding', 'AiIndexQueue']],
   [
     'Built-in chat',
-    ['ChatChannel', 'ChatChannelMember', 'ChatMessage', 'ChatMessageRevision', 'ChatMention'],
+    [
+      'ChatChannel',
+      'ChatChannelMember',
+      'ChatMessage',
+      'ChatMessageRevision',
+      'ChatMention',
+      'ChatReaction',
+      'ChatAttachment',
+    ],
   ],
   ['Plan Assistant (agent)', ['AiConversation', 'AiConversationMessage', 'AiPendingAction']],
   [

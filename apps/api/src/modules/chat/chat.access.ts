@@ -4,7 +4,8 @@ import { canReadProject, type ProjectAccessRow } from '@plan/permissions';
 import type { ChatChannelKind } from '@plan/validation';
 import type { Actor } from '../organizations/actor.js';
 import { forbidden, notFound } from '../organizations/errors.js';
-import { readOnlyChannel } from './chat.errors.js';
+import { messageDeleted, readOnlyChannel } from './chat.errors.js';
+import type { MessageRow } from './message.dto.js';
 
 export type ChannelRow = Prisma.ChatChannelGetPayload<object>;
 export type ChannelMemberRow = Prisma.ChatChannelMemberGetPayload<object>;
@@ -73,5 +74,43 @@ export class ChatAccess {
     const channel = await this.load(tx, subject, id);
     if (channel.readOnly) throw readOnlyChannel();
     return channel;
+  }
+
+  /** A message is reachable exactly when its conversation is. */
+  async loadMessage(
+    tx: Tx,
+    subject: ChatSubject,
+    id: string,
+  ): Promise<{ row: MessageRow; ch: LoadedChannel }> {
+    const row = await tx.chatMessage.findFirst({
+      where: { id, organizationId: subject.organizationId },
+    });
+    if (!row) throw notFound('Message');
+    return { row, ch: await this.load(tx, subject, row.channelId) };
+  }
+
+  /** The next change number of the conversation. Its row stays locked until the transaction ends. */
+  async nextChange(tx: Tx, channelId: string): Promise<number> {
+    const ch = await tx.chatChannel.update({
+      where: { id: channelId },
+      data: { lastChange: { increment: 1 } },
+      select: { lastChange: true },
+    });
+    return ch.lastChange;
+  }
+
+  /** Something around the text changed (a reaction, a pin): devices catch up on it, the version stays. */
+  async touch(
+    tx: Tx,
+    row: MessageRow,
+    data: Prisma.ChatMessageUpdateManyMutationInput = {},
+  ): Promise<MessageRow> {
+    const changeNo = await this.nextChange(tx, row.channelId);
+    const changed = await tx.chatMessage.updateMany({
+      where: { id: row.id, organizationId: row.organizationId, deletedAt: null },
+      data: { ...data, changeNo },
+    });
+    if (changed.count !== 1) throw messageDeleted();
+    return tx.chatMessage.findUniqueOrThrow({ where: { id: row.id } });
   }
 }

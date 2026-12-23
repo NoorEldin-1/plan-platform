@@ -100,7 +100,7 @@ export interface RuntimeDeps {
   transport: EmailTransport;
   invitationConfig: InvitationDeliveryConfig;
   /** File scanning (object store + ClamAV). Absent: `file.scan_requested` events have no consumer and stay unscanned. */
-  files?: Omit<FileScanHandlerDeps, 'db' | 'logger'>;
+  files?: Omit<FileScanHandlerDeps, 'db' | 'logger' | 'realtime'>;
   /** Social publishing (token keys + provider adapters). Absent: scheduled posts are not sent by this worker. */
   publishing?: PublishingConfig;
   /** Optional Meilisearch index writer (MEILISEARCH_URL). Absent: search events have no consumer. */
@@ -168,6 +168,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
   const connection = deps.connection ?? createValkeyConnection({ valkeyUrl: config.valkeyUrl });
   const ownsConnection = !deps.connection;
 
+  const realtime = createRealtimePublisher(connection);
   const registry = new HandlerRegistry({
     ledger: (organizationId) => createDbDeliveryLedger(db, organizationId),
   })
@@ -183,7 +184,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         db,
         transport: deps.transport,
         appUrl: deps.invitationConfig.appUrl,
-        realtime: createRealtimePublisher(connection),
+        realtime,
         logger,
       }),
     )
@@ -198,7 +199,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         logger,
       }),
     );
-  if (deps.files) registry.register(createFileScanHandler({ db, logger, ...deps.files }));
+  if (deps.files) registry.register(createFileScanHandler({ db, logger, realtime, ...deps.files }));
   // Report exports are written to the same object store as attachments. Without one the request is still accepted by
   // the API (503) or, for events already queued, retried until the store is configured.
   if (deps.files)

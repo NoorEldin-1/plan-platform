@@ -26,6 +26,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   assignee: 'memberships',
   actorUserId: 'users',
   userIds: 'users',
+  fromUserId: 'users',
   channelId: 'chat_channels',
   clientId: 'chat_messages',
   roleId: 'roles',

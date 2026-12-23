@@ -18,6 +18,7 @@ interface Row {
   version: number;
   role: string | null;
   joined: boolean | null;
+  muted: boolean | null;
   last_read_seq: number | null;
   read_root_no: number | null;
   mentions: number;
@@ -89,7 +90,7 @@ export async function listChannels(
            c."root_count", c."last_message_at", c."version",
            COALESCE(c."name", mine."title") AS "name",
            (c."archived_at" IS NOT NULL OR COALESCE(mine."status" = 'archived', false)) AS "archived",
-           me."role", me."joined", me."last_read_seq", me."read_root_no",
+           me."role", me."joined", me."muted", me."last_read_seq", me."read_root_no",
            (SELECT count(*)::int FROM "chat_mentions" x
              WHERE x."organization_id" = c."organization_id" AND x."mentioned_user_id" = ${s.userId}::uuid
                AND x."channel_id" = c."id" AND x."seq" > COALESCE(me."last_read_seq", 0)) AS "mentions"
@@ -129,6 +130,7 @@ export async function listChannels(
       projectId: r.project_id,
       people: people.get(r.id) ?? [],
       joined,
+      muted: r.muted === true,
       archived: r.archived,
       lastSeq: r.last_seq,
       lastChange: r.last_change,
