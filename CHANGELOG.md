@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 
 ### Changed
+- Chat: your own messages are on the other side, in a graphite bubble, in conversations and threads.
 - People whose project role is "Reviewer" review the tasks of that project (start the review, complete, request changes), and whoever a task names as its reviewer reviews that task, whatever their role in the organization is. The owner of the organization and a project's owner and managers review every task of the project, their own too, so work does not wait when no reviewer is there; nobody else reviews their own work. On the board a submitted task goes to Completed in one move.
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 

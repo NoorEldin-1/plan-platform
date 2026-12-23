@@ -64,11 +64,14 @@ export const MessageRow = memo(function MessageRow({
   const [whole, setWhole] = useState(false);
   const deleted = m.deletedAt !== null || m.body === null;
   const mine = m.author.userId === me;
+  // A line about the project is nobody's own words, whoever caused it.
+  const own = mine && !m.update;
   return (
     <div
       role="article"
       className={cx(
         'ch-m',
+        own && 'is-mine',
         continued && 'is-continued',
         active && 'is-active',
         m.pinned && !deleted && 'is-pinned',
@@ -81,7 +84,7 @@ export const MessageRow = memo(function MessageRow({
       tabIndex={tabbable ? 0 : -1}
       aria-label={t('messageLabel', { name: m.author.displayName, time: time.time(m.createdAt) })}
     >
-      {m.update && !deleted ? (
+      {own ? null : m.update && !deleted ? (
         <span />
       ) : (
         <Gutter author={m.author} at={m.createdAt} continued={continued} time={time} />
@@ -94,7 +97,7 @@ export const MessageRow = memo(function MessageRow({
           </p>
         ) : null}
         {continued || (m.update && !deleted) ? null : (
-          <Who author={m.author} at={m.createdAt} time={time} />
+          <Who author={own ? null : m.author} at={m.createdAt} time={time} />
         )}
         {editing && m.body ? (
           <EditBox message={m} onEnd={onEditEnd} />
@@ -104,7 +107,11 @@ export const MessageRow = memo(function MessageRow({
           <UpdateLine message={m} time={time} />
         ) : m.text || m.editedAt ? (
           <>
-            <div className={cx('ch-text', isLong(m.text) && !whole && 'is-cut')} dir="auto">
+            <div
+              className={cx('ch-text', isLong(m.text) && !whole && 'is-cut')}
+              dir="auto"
+              title={own && continued ? time.full(m.createdAt) || undefined : undefined}
+            >
               <RichView doc={m.body as unknown as RichNode} />
               {m.editedAt ? (
                 <span className="ch-edited" title={time.full(m.editedAt)}>
@@ -359,12 +366,15 @@ function Gutter({
   );
 }
 
-function Who({ author, at, time }: { author: ChatPersonDto; at: string; time: Time }) {
+/** Own messages show only the time: their side and colour say whose they are. */
+function Who({ author, at, time }: { author: ChatPersonDto | null; at: string; time: Time }) {
   return (
     <div className="ch-who">
-      <b>
-        <bdi>{author.displayName}</bdi>
-      </b>
+      {author ? (
+        <b>
+          <bdi>{author.displayName}</bdi>
+        </b>
+      ) : null}
       <time dateTime={at} title={time.full(at) || undefined}>
         {time.time(at)}
       </time>
@@ -427,14 +437,17 @@ export const PendingRow = memo(function PendingRow({
   return (
     <div
       role="article"
-      className={cx('ch-m is-pending', continued && 'is-continued', p.failed && 'is-failed')}
+      className={cx(
+        'ch-m is-mine is-pending',
+        continued && 'is-continued',
+        p.failed && 'is-failed',
+      )}
       data-key={p.clientId}
       data-testid="chat-message"
       aria-label={t('messageLabel', { name: me.displayName, time: time.time(p.createdAt) })}
     >
-      <Gutter author={me} at={p.createdAt} continued={continued} time={time} />
       <div className="ch-m-main">
-        {continued ? null : <Who author={me} at={p.createdAt} time={time} />}
+        {continued ? null : <Who author={null} at={p.createdAt} time={time} />}
         {p.body.content?.length ? (
           <div className="ch-text" dir="auto">
             <RichView doc={p.body as unknown as RichNode} />

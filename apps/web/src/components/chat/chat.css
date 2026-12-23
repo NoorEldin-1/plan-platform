@@ -547,6 +547,72 @@
   .ch-act[aria-pressed='true'] {
     color: var(--brand);
   }
+  /* ---- own messages: the other side, in a bubble ---- */
+  .ch-m.is-mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ch-m.is-mine .ch-m-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    /* room on the side of the others, also for the longest message */
+    padding-inline-start: clamp(28px, 12%, 120px);
+  }
+  .ch-m.is-mine .ch-m-main > * {
+    max-width: 100%;
+  }
+  .ch-m.is-mine .ch-who {
+    margin-bottom: 3px;
+  }
+  .ch-m.is-mine .ch-text {
+    max-width: min(76ch, 100%);
+    padding: 7px 12px;
+    border-radius: 14px;
+    /* graphite in both themes; whatever is inside takes its colours from here */
+    --ink: #fbfaf9;
+    --ink-2: #d9d6d1;
+    --muted: #b9b5af;
+    --surface-3: rgb(255 255 255 / 0.12);
+    --line: rgb(255 255 255 / 0.16);
+    --line-2: rgb(255 255 255 / 0.22);
+    --brand: #a9c7ff;
+    --blue: #bcd3ff;
+    --blue-bg: rgb(255 255 255 / 0.13);
+    --brand-50: rgb(255 255 255 / 0.13);
+    --brand-100: rgb(255 255 255 / 0.13);
+    background: #2a2927;
+    color: var(--ink);
+  }
+  :root[data-theme='dark'] .ch-m.is-mine .ch-text {
+    background: #35332f;
+  }
+  .ch-m.is-mine:not(.is-continued) .ch-text {
+    border-start-end-radius: 5px;
+  }
+  .ch-m.is-mine .ch-text .cm-rich > :last-child {
+    margin-bottom: 0;
+  }
+  .ch-m.is-mine .ch-m-main > .ch-editor {
+    align-self: stretch;
+  }
+  .ch-m.is-mine .ch-files,
+  .ch-m.is-mine .ch-reactions,
+  .ch-m.is-mine .ch-fail {
+    justify-content: flex-end;
+  }
+  .ch-m.is-mine .ch-files {
+    width: 100%;
+  }
+  .ch-m.is-mine .ch-tasks {
+    width: min(460px, 100%);
+  }
+  .ch-m.is-mine .ch-files li > * {
+    margin-inline-start: auto;
+  }
+  /* over the empty side, not over the words */
+  .ch-m.is-mine .ch-acts {
+    inset-inline: 18px auto;
+  }
   .ch-reactions {
     display: flex;
     flex-wrap: wrap;

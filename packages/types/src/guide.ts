@@ -1322,6 +1322,10 @@ export const SECTIONS: Section[] = [
             en: 'Direct messages: with one person, or a group of up to nine people including you.',
             ar: 'الرسائل الخاصة: مع شخص واحد، أو مجموعة لحد تسع أشخاص وانت معاهم.',
           },
+          {
+            en: 'Your own messages are on the other side, in a dark bubble. Everybody else’s have their picture and name.',
+            ar: 'رسايلك انت بتظهر في الناحية التانية جوه فقاعة غامقة. رسايل الباقيين معاها صورتهم واسمهم.',
+          },
         ],
       },
       {
