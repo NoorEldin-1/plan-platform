@@ -1702,7 +1702,7 @@
       "action": "Delete task",
       "confirmTitle": "Delete {code}?",
       "confirmText": "“{title}” disappears for everyone. You cannot bring it back from Plane.",
-      "confirmSubtasks": "Its {count, plural, one {subtask goes} other {# subtasks go}} with it.",
+      "confirmSubtasks": "Its subtasks ({count}) go with it.",
       "done": "Task {code} was deleted."
     }
   },
