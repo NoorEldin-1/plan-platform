@@ -826,8 +826,15 @@
   .ch-image.is-waiting small {
     font-size: 12px;
   }
+  /* its own width, not that of the name below it: the player needs room for its slider */
+  .ch-files li:has(> .ch-media) {
+    flex: 0 1 340px;
+  }
+  .ch-files li:only-child:has(> .ch-media) {
+    flex-basis: 440px;
+  }
   .ch-media {
-    width: min(440px, 100%);
+    width: 100%;
     display: grid;
     gap: 6px;
   }
