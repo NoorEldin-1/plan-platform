@@ -117,7 +117,13 @@ export class ChatChannelsService {
         mentions: 0,
         lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
         version: r.version,
-        capabilities: { post: true, manage: false, leave: joined.has(r.id) },
+        projectUpdates: false,
+        capabilities: {
+          post: true,
+          manage: false,
+          leave: joined.has(r.id),
+          projectUpdates: false,
+        },
       }));
     });
   }
