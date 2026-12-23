@@ -148,12 +148,12 @@ test.describe('Chat tools with real sessions', () => {
     await expect(sent.getByTestId('chat-file')).toHaveCount(2, { timeout: 15_000 });
     await expect(sent.locator('a[data-testid="chat-file"]')).toHaveCount(2, { timeout: 120_000 });
     await expect(sent.getByRole('img', { name: `shot-${MARK}.png` })).toBeVisible();
-    const [popup] = await Promise.all([
-      member.context.waitForEvent('page'),
-      sent.getByRole('link', { name: new RegExp(`notes-${MARK}`) }).click(),
-    ]);
-    const download = await popup.waitForEvent('download');
-    expect(download.suggestedFilename()).toBe(`notes-${MARK}.txt`);
+    // It opens in a new tab, which may start the download before the tab itself is announced.
+    const saved = new Promise<string>((done) =>
+      member.context.on('page', (tab) => tab.on('download', (d) => done(d.suggestedFilename()))),
+    );
+    await sent.getByRole('link', { name: new RegExp(`notes-${MARK}`) }).click();
+    expect(await saved).toBe(`notes-${MARK}.txt`);
 
     await more(member.page, 'Files');
     await expect(member.page.getByTestId('chat-files').getByTestId('chat-file')).toHaveCount(2);
