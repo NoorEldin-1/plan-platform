@@ -159,7 +159,7 @@ test.describe('Chat with real sessions', () => {
       INSERT INTO chat_messages (organization_id, channel_id, author_user_id, seq, root_no, change_no, client_id, body, body_text, created_at)
       SELECT c.organization_id, c.id, c.created_by_user_id, n, n, n, gen_random_uuid(),
              jsonb_build_object('type','doc','content',jsonb_build_array(jsonb_build_object('type','paragraph','content',jsonb_build_array(jsonb_build_object('type','text','text','row ' || n || ' end'))))),
-             'row ' || n || ' end', now() - (1000 - n) * interval '1 minute'
+             'row ' || n || ' end', now() - ((1000 - n) / 10) * interval '1 day'
         FROM chat_channels c, generate_series(1, 1000) n WHERE c.id = '${id}';
       UPDATE chat_channels SET last_seq = 1000, root_count = 1000, last_change = 1000, last_message_at = now() WHERE id = '${id}'`);
     await openChat(page, `/chat/${id}`);

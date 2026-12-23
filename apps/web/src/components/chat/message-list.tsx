@@ -111,13 +111,21 @@ export function MessageList({
     const el = box.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const hit = document
-      .elementFromPoint?.(r.left + r.width / 2, r.top + 24)
+    const line = r.top + 24;
+    const at = document
+      .elementFromPoint?.(r.left + r.width / 2, line)
       ?.closest<HTMLElement>('[data-key]');
-    anchor.current =
-      hit && el.contains(hit)
-        ? { key: hit.dataset.key!, top: hit.getBoundingClientRect().top - r.top }
-        : null;
+    // A day line or the spinner may be there: then the first message below it. Without a message to hold, the view
+    // would stay at the very top when older messages are added, and nothing would ask for the next ones.
+    const hit =
+      at && el.contains(at)
+        ? at
+        : [...el.querySelectorAll<HTMLElement>('[data-key]')].find(
+            (row) => row.getBoundingClientRect().bottom > line,
+          );
+    anchor.current = hit
+      ? { key: hit.dataset.key!, top: hit.getBoundingClientRect().top - r.top }
+      : null;
   }, []);
 
   /** Adds messages to the page (or asks the server for older ones) before the edge comes into view. */
@@ -178,7 +186,7 @@ export function MessageList({
   }, [follow, rows, pending, lastKey]);
 
   // After more messages arrived the view may still be near the edge (short messages, tall screen).
-  useEffect(fill, [fill, rows.length, conv.loadingOlder, conv.loadingNewer, status]);
+  useEffect(fill, [fill, start, end, conv.loadingOlder, conv.loadingNewer, status]);
 
   // Opening with more unread messages than fit: start reading at the first one.
   const placed = useRef(false);
