@@ -1323,8 +1323,8 @@ export const SECTIONS: Section[] = [
             ar: 'الرسائل الخاصة: مع شخص واحد، أو مجموعة لحد تسع أشخاص وانت معاهم.',
           },
           {
-            en: 'Your own messages are on the other side, in a coloured bubble. Everybody else’s have their picture and name.',
-            ar: 'رسايلك انت بتظهر في الناحية التانية جوه فقاعة ملونة. رسايل الباقيين معاها صورتهم واسمهم.',
+            en: 'Your own messages are on the other side, in a dark bubble. Everybody else’s have their picture and name.',
+            ar: 'رسايلك انت بتظهر في الناحية التانية جوه فقاعة غامقة. رسايل الباقيين معاها صورتهم واسمهم.',
           },
         ],
       },

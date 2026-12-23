@@ -568,17 +568,23 @@
     max-width: min(76ch, 100%);
     padding: 7px 12px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--brand) 14%, var(--surface));
+    /* graphite in both themes; whatever is inside takes its colours from here */
+    --ink: #fbfaf9;
+    --ink-2: #d9d6d1;
+    --muted: #b9b5af;
+    --surface-3: rgb(255 255 255 / 0.12);
+    --line: rgb(255 255 255 / 0.16);
+    --line-2: rgb(255 255 255 / 0.22);
+    --brand: #a9c7ff;
+    --blue: #bcd3ff;
+    --blue-bg: rgb(255 255 255 / 0.13);
+    --brand-50: rgb(255 255 255 / 0.13);
+    --brand-100: rgb(255 255 255 / 0.13);
+    background: #2a2927;
+    color: var(--ink);
   }
-  /* readable on the colour of the bubble */
-  .ch-m.is-mine .ch-text :is(a, .cm-mention) {
-    color: color-mix(in srgb, var(--brand) 72%, var(--ink));
-  }
-  .ch-m.is-mine .ch-text .cm-mention {
-    background: color-mix(in srgb, var(--brand) 14%, transparent);
-  }
-  .ch-m.is-mine .ch-edited {
-    color: var(--ink-2);
+  :root[data-theme='dark'] .ch-m.is-mine .ch-text {
+    background: #35332f;
   }
   .ch-m.is-mine:not(.is-continued) .ch-text {
     border-start-end-radius: 5px;
@@ -594,9 +600,11 @@
   .ch-m.is-mine .ch-fail {
     justify-content: flex-end;
   }
-  .ch-m.is-mine .ch-files,
-  .ch-m.is-mine .ch-tasks {
+  .ch-m.is-mine .ch-files {
     width: 100%;
+  }
+  .ch-m.is-mine .ch-tasks {
+    width: min(460px, 100%);
   }
   .ch-m.is-mine .ch-files li > * {
     margin-inline-start: auto;
