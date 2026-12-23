@@ -79,7 +79,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     gate: 'task',
     route: 'PATCH /tasks/:id',
     description:
-      'Edit a task (title, description, priority, dates, assignees, reviewer...). Pass expectedVersion from get_task.',
+      'Edit any detail of a task: title, description, priority, dates, estimate, assignees, reviewer, approver, acceptance criteria, tags, phase, stage, parent task and custom fields. Pass expectedVersion from get_task.',
     input: routeInput({ id: taskId }, updateTask),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], updateTask);
@@ -92,9 +92,10 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     kind: 'write',
     sensitive: true,
     permission: 'task.delete',
+    alsoAccepts: ['project.update'],
     route: 'DELETE /tasks/:id',
     description:
-      'Move a task (and its subtasks) to the bin. Reversible by an administrator. Pass expectedVersion from get_task.',
+      'For the project owner, its managers and organization owners. Move a task (and its subtasks) to the bin. Reversible by an administrator. Pass expectedVersion from get_task.',
     input: routeInput({ id: taskId }, deleteTaskQuery),
     run: async (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], deleteTaskQuery);

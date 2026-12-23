@@ -13,6 +13,7 @@ import {
 } from '../../app/(shell)/tasks/actions';
 import type { ActionResult } from '../../lib/api/org';
 import type { TaskDetail, TaskPerson, UpdateTaskBody } from '../../lib/api/tasks';
+import { TaskManageButtons } from './task-manage';
 import { TaskSyncProvider, useTaskSync } from './task-sync';
 import { useFormat } from '../../lib/use-format';
 import { PRIORITIES, PRIORITY_TONE, STATUS_TONE, formatMinutes } from './labels';
@@ -37,11 +38,13 @@ interface DetailProps {
   members: Member[];
   /** The stages of the project's procedure; empty when it follows none. */
   stages?: { value: string; label: string }[];
+  /** The phases of the project's plan. */
+  phases?: { value: string; label: string }[];
   /** The state machine panel (task 2.3): status control, submissions, history. */
   workflow?: ReactNode;
 }
 
-function TaskDetailInner({ task, members, stages = [], workflow }: DetailProps) {
+function TaskDetailInner({ task, members, stages = [], phases = [], workflow }: DetailProps) {
   const t = useTranslations('tasks');
   const toast = useToast();
   const f = useFormat();
@@ -195,6 +198,9 @@ function TaskDetailInner({ task, members, stages = [], workflow }: DetailProps) 
             </h1>
           )}
         </div>
+        {task.capabilities.delete && !task.readOnly && !stale ? (
+          <TaskManageButtons task={task} members={members} stages={stages} phases={phases} />
+        ) : null}
       </div>
 
       {stale ? (

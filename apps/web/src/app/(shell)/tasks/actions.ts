@@ -46,6 +46,16 @@ export async function createSubtaskAction(
   return run((api) => api.createTask(projectId, body));
 }
 
+/** The tasks a task can be placed under: the top-level tasks of its project. */
+export async function listParentTasksAction(
+  projectId: string,
+): Promise<ActionResult<{ id: string; code: string; title: string }[]>> {
+  return run(async (api) => {
+    const page = await api.listTasks(projectId, { parentId: 'none', limit: 500 });
+    return page.items.map(({ id, code, title }) => ({ id, code, title }));
+  });
+}
+
 export async function deleteTaskAction(
   id: string,
   expectedVersion: number,

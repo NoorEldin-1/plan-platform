@@ -232,7 +232,7 @@ describe('POST /projects/:id/tasks', () => {
       checklist: { total: 0, done: 0 },
     });
     expect(t.project.code).toBe(p.code);
-    expect(t.capabilities).toEqual({ update: true, assign: true, delete: false });
+    expect(t.capabilities).toEqual({ update: true, assign: true, delete: true }); // pm() owns the project
     expect((await mkTask(p.id)).code).toBe(`${p.code}-2`);
     const rows = (await audit(A(), 'task.create')).filter((a) => a.resourceId === t.id);
     expect(rows).toHaveLength(1);
@@ -815,7 +815,31 @@ describe('subtasks and the parent link', () => {
 });
 
 describe('DELETE /tasks/:id', () => {
-  it('needs task.delete (403), the current version (409) and an expectedVersion (422)', async () => {
+  it('is for the people who run the project: its managers and organization owners, not the assignee', async () => {
+    const p = await mkProject();
+    const f = fa();
+    const query = { expectedVersion: 1 };
+    const t = await mkTask(p.id, { assigneeMembershipIds: [f.memberships.employee.id] });
+    await expectForbidden(await as('employee').delete(`tasks/${t.id}`, { query }));
+    expect((await as('employee').get<Task>(`tasks/${t.id}`)).body.capabilities.delete).toBe(false);
+    expect((await pm().delete(`tasks/${t.id}`, { query })).status).toBe(204);
+    await expectNotFound(await owner().get(`tasks/${t.id}`));
+
+    // Whoever becomes a manager of the project may too, whatever their role in the organization is.
+    const other = await mkTask(p.id);
+    await owner().post(`projects/${p.id}/members`, {
+      membershipId: f.memberships.executive.id,
+      role: 'manager',
+    });
+    expect((await as('executive').get<Task>(`tasks/${other.id}`)).body.capabilities).toEqual({
+      update: true,
+      assign: true,
+      delete: true,
+    });
+    expect((await as('executive').delete(`tasks/${other.id}`, { query })).status).toBe(204);
+  });
+
+  it('refuses a member who does not run the project (403), needs the current version (409) and an expectedVersion (422)', async () => {
     const p = await mkProject();
     const t = await mkTask(p.id);
     await expectForbidden(

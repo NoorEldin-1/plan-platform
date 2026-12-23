@@ -1681,6 +1681,29 @@
       "sub": "Files attached to this task. Only clean files can be downloaded or handed in.",
       "none": "No files attached yet.",
       "loadFailed": "The files could not be loaded."
+    },
+    "edit": {
+      "button": "Edit task",
+      "title": "Edit task {code}",
+      "save": "Save changes",
+      "name": "Title",
+      "phase": "Phase",
+      "noPhase": "No phase",
+      "parent": "Parent task",
+      "noParent": "None (top level)",
+      "criteria": "Acceptance criteria",
+      "criterion": "Criterion {n}",
+      "addCriterion": "Add criterion",
+      "removeCriterion": "Remove criterion {n}",
+      "stale": "Someone else changed this task. Reload and try again.",
+      "notSet": "Not set"
+    },
+    "delete": {
+      "action": "Delete task",
+      "confirmTitle": "Delete {code}?",
+      "confirmText": "“{title}” disappears for everyone. You cannot bring it back from Plane.",
+      "confirmSubtasks": "Its {count, plural, one {subtask goes} other {# subtasks go}} with it.",
+      "done": "Task {code} was deleted."
     }
   },
   "comments": {

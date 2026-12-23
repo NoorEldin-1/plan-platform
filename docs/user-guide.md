@@ -44,6 +44,7 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 - The Work tab shows the delivery stages at the side and their tasks as a board, list, backlog or calendar. The Timeline tab is a Gantt chart. Save a view with your filters to reuse it.
 - Files added while creating a project are in its Files tab.
 - Tasks have checklists, assignees, subtasks and custom fields. A task can depend on another (finish to start); a loop of dependencies is refused.
+- "Edit task" on the task page changes every detail in one form, and "Delete task" removes the task with its subtasks. Both are for the project's owner and managers and for organization owners.
 - If two people edit the same task, the second save is refused with a "changed by someone else" message. Reload and apply your change again.
 - Archived projects are read-only.
 - You see only the projects you are in; organization owners see all of them. The project's owner and managers, and organization owners, edit its details and delete it.
