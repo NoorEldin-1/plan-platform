@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-23
+
+### Added
+- Edit task: one form with every detail of a task (title, description, acceptance criteria, people, priority, dates, estimate, phase, stage, parent task, tags and custom fields).
+- Delete task, with a confirmation; its subtasks go with it.
+- Both are for the project's owner and managers and for organization owners. The API and the MCP tool `delete_task` follow the same rule. People assigned to a task keep editing it as before.
+
 ## [1.4.4] - 2026-12-22
 
 ### Changed

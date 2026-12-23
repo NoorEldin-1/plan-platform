@@ -1,31 +1,40 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@plan/ui';
+import { ConfirmProvider, ToastProvider } from '@plan/ui';
 import ar from '../../../messages/ar.json';
 import en from '../../../messages/en.json';
 import type { TaskDetail } from '../../lib/api/tasks';
 
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push }) }));
 vi.mock('../../app/(shell)/tasks/actions', () => ({
   updateTaskAction: vi.fn(),
+  deleteTaskAction: vi.fn(async () => ({ ok: true, data: null })),
+  listParentTasksAction: vi.fn(async () => ({ ok: true, data: [] })),
   createSubtaskAction: vi.fn(),
   addChecklistItemAction: vi.fn(async () => ({ ok: true, data: {} })),
   updateChecklistItemAction: vi.fn(async () => ({ ok: true, data: {} })),
   deleteChecklistItemAction: vi.fn(async () => ({ ok: true, data: null })),
 }));
 
-import { addChecklistItemAction, updateTaskAction } from '../../app/(shell)/tasks/actions';
+import {
+  addChecklistItemAction,
+  deleteTaskAction,
+  updateTaskAction,
+} from '../../app/(shell)/tasks/actions';
 import { TaskDetailView } from './task-detail';
 
 const wrap = (task: TaskDetail, locale: 'en' | 'ar' = 'en') =>
   render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar}>
       <ToastProvider>
-        <TaskDetailView task={task} members={[{ membershipId: 'm1', displayName: 'Omar' }]} />
+        <ConfirmProvider>
+          <TaskDetailView task={task} members={[{ membershipId: 'm1', displayName: 'Omar' }]} />
+        </ConfirmProvider>
       </ToastProvider>
     </NextIntlClientProvider>,
   );
@@ -161,6 +170,45 @@ describe('TaskDetailView', () => {
     expect(screen.queryByTestId('task-title-edit')).toBeNull();
     expect(screen.queryByTestId('description-input')).toBeNull();
     expect(screen.getByTestId('description-text')).toHaveTextContent('Landing page text');
+  });
+
+  it('offers Edit task and Delete task only to the people who run the project', () => {
+    wrap(task());
+    expect(screen.queryByTestId('task-edit')).toBeNull();
+    expect(screen.queryByTestId('task-delete')).toBeNull();
+  });
+
+  const lead = { update: true, assign: true, delete: true };
+
+  it('edits every detail in one form and sends only what changed', async () => {
+    vi.mocked(updateTaskAction).mockResolvedValueOnce({ ok: true, data: task() });
+    wrap(task({ capabilities: lead }));
+    await userEvent.click(screen.getByTestId('task-edit'));
+    const title = await screen.findByTestId('task-edit-title');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'New title');
+    await userEvent.clear(screen.getByLabelText('Criterion 1'));
+    await userEvent.type(screen.getByLabelText('Criterion 1'), 'Reads better');
+    await userEvent.clear(screen.getByTestId('task-edit-estimate'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateTaskAction).toHaveBeenCalledWith('t1', {
+        title: 'New title',
+        acceptanceCriteria: [{ id: 'c1', text: 'Reads better', done: false }],
+        estimateMinutes: null,
+        expectedVersion: 4,
+      }),
+    );
+  });
+
+  it('deletes after a confirmation and goes back to the project', async () => {
+    wrap(task({ capabilities: lead }));
+    await userEvent.click(screen.getByTestId('task-delete'));
+    expect(deleteTaskAction).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete task' }));
+    await waitFor(() => expect(deleteTaskAction).toHaveBeenCalledWith('t1', 4));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1/board'));
   });
 
   it('offers assignee editing only with task.assign', async () => {

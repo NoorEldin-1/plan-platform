@@ -59,6 +59,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       task,
       workflow,
       stages,
+      phases: project.phases.map((p) => ({
+        value: p.id,
+        label: locale === 'ar' && p.nameAr ? p.nameAr : p.name,
+      })),
       members: project.members.map((m) => ({
         membershipId: m.membershipId,
         displayName: m.displayName,
@@ -81,7 +85,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     );
   }
   if (result.kind !== 'ok') return <LoadFailed />;
-  const { task, members, stages, workflow } = result.data;
+  const { task, members, stages, phases, workflow } = result.data;
   // The key resets local drafts whenever the server data changed (new version, checklist or subtask edits).
   const key = [
     task.version,
@@ -97,6 +101,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         task={task}
         members={members}
         stages={stages}
+        phases={phases}
         workflow={<WorkflowPanel workflow={workflow} acceptance={task.acceptanceCriteria} />}
       />
       <TaskDiscussion taskId={task.id} readOnly={task.readOnly} />

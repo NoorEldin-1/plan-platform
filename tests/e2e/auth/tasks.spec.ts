@@ -295,6 +295,38 @@ test.describe('Task detail with a real Keycloak session', () => {
     await context.close();
   });
 
+  test('the owner edits every detail in one form and deletes a task; an assignee is offered neither', async ({
+    browser,
+  }) => {
+    const id = insertTask('Throwaway plan', membershipOf(OWNER), membershipOf(MEMBER));
+    const member = await session(browser, MEMBER);
+    await open(member.page, id);
+    await expect(member.page.getByTestId('task-title')).toContainText('Throwaway plan');
+    await expect(member.page.getByTestId('task-edit')).toHaveCount(0);
+    await expect(member.page.getByTestId('task-delete')).toHaveCount(0);
+    await member.context.close();
+
+    const { context, page } = await session(browser, OWNER);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page, id);
+    await page.getByTestId('task-edit').click();
+    await page.getByTestId('task-edit-title').fill('Final plan');
+    await page.getByTestId('task-edit-description').fill('All of it');
+    await page.getByTestId('task-edit-estimate').fill('45');
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByTestId('task-title')).toContainText('Final plan');
+    expect(
+      psql(`SELECT description || ':' || estimate_minutes FROM tasks WHERE id = ${q(id)}`),
+    ).toBe('All of it:45');
+
+    await page.getByTestId('task-delete').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete task' }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/`));
+    expect(psql(`SELECT deleted_at IS NOT NULL FROM tasks WHERE id = ${q(id)}`)).toMatch(/^t/);
+    await context.close();
+  });
+
   test('another organization cannot open the task; unknown ids are not found', async ({
     browser,
   }) => {

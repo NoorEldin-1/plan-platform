@@ -1047,9 +1047,9 @@ describe('POST /projects/:id/transitions', () => {
       await dm.post(`projects/${p.id}/phases`, { name: 'x' }),
       await dm.patch(`projects/${p.id}`, { title: 'x', expectedVersion: 1 }),
       await dm.delete(`projects/${p.id}`),
+      await dm.delete(`tasks/${task.body.id}`, { query: { expectedVersion: task.body.version } }),
     ])
       expect(res.status, res.text).toBe(404);
-    expect([403, 404]).toContain((await dm.delete(`tasks/${task.body.id}`)).status);
     expect([404, 422]).toContain((await dm.post(`projects/${p.id}/risks`, risk)).status);
   });
 

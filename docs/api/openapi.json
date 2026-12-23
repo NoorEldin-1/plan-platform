@@ -28385,7 +28385,8 @@
         "x-source": "apps/api/src/modules/tasks/tasks.controller.ts",
         "x-access": "permission",
         "x-required-permissions-any-of": [
-          "task.delete"
+          "task.delete",
+          "project.update"
         ],
         "parameters": [
           {

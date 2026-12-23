@@ -14,7 +14,7 @@ import { NotificationsService } from '../notifications/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
-import { conflict, notFound, ORG_ERROR } from '../organizations/errors.js';
+import { conflict, forbidden, notFound, ORG_ERROR } from '../organizations/errors.js';
 import {
   afterCursor,
   decodeCursor,
@@ -26,7 +26,7 @@ import { ProjectsService, projectResource } from '../projects/index.js';
 import type { ProjectDetailRow } from '../projects/projects.service.js';
 import { projectArchived } from '../projects/projects.errors.js';
 import { MATERIAL_FIELDS, TaskEditHooks } from './task-edit-hooks.js';
-import { taskCapabilities, taskResource } from './tasks.access.js';
+import { canDeleteTasks, taskCapabilities, taskResource } from './tasks.access.js';
 import {
   TASK_INCLUDE,
   criteriaOf,
@@ -196,7 +196,11 @@ export class TasksService {
     const counts = await loadCounts(tx, actor.organizationId, [task.id]);
     const base = toTaskDto(task, people, counts, {
       readOnly: project.status === 'archived',
-      capabilities: taskCapabilities(actor.principal, taskResource(project, loaded.participants)),
+      capabilities: taskCapabilities(
+        actor.principal,
+        project,
+        taskResource(project, loaded.participants),
+      ),
       today: day(new Date()),
     });
     const none = { update: false, assign: false, delete: false };
@@ -287,6 +291,7 @@ export class TasksService {
             today,
             capabilities: taskCapabilities(
               actor.principal,
+              project,
               taskResource(project, [
                 ...r.assignees.flatMap((a) => people.get(a.membershipId)?.userId ?? []),
                 ...(people.get(r.createdByMembershipId)?.userId ?? []),
@@ -742,7 +747,8 @@ export class TasksService {
   async remove(actor: Actor, id: string, expectedVersion: number): Promise<void> {
     await this.run(actor, async (tx) => {
       const loaded = await this.loadTask(tx, actor, id);
-      this.requireTask(loaded, actor, 'task.delete');
+      if (!canDeleteTasks(actor.principal, loaded.project)) throw forbidden();
+      if (loaded.project.status === 'archived') throw projectArchived();
       if (loaded.task.version !== expectedVersion)
         return this.throwStale(tx, actor, id, expectedVersion);
       await assertNoLegalHold(tx, actor.organizationId, { projectId: loaded.task.projectId });

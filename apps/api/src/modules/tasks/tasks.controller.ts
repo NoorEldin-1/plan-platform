@@ -77,7 +77,7 @@ export class TasksController {
 
   @Delete('tasks/:id')
   @HttpCode(204)
-  @RequireAnyScope('task.delete')
+  @RequireAnyScope('task.delete', 'project.update')
   async remove(
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,

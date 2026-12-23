@@ -1,4 +1,4 @@
-import { can, type Principal, type ResourceContext } from '@plan/permissions';
+import { can, canLeadProject, type Principal, type ResourceContext } from '@plan/permissions';
 import { projectResource } from '../projects/index.js';
 import type { ProjectAccessRow } from '../projects/projects.access.js';
 
@@ -14,6 +14,14 @@ export function taskResource(
   return { ...projectResource(project), participantIds: [...new Set(participantUserIds)] };
 }
 
+/**
+ * Deleting a task belongs to the people who run its project: its owner, its managers (or somebody given a managing
+ * role on it) and the owners of the organization. Being assigned to the task, or having created it, is not enough.
+ */
+export function canDeleteTasks(principal: Principal, project: ProjectAccessRow): boolean {
+  return canLeadProject(principal, 'project.update', project);
+}
+
 export interface TaskCapabilities {
   update: boolean;
   assign: boolean;
@@ -23,11 +31,12 @@ export interface TaskCapabilities {
 /** What the caller may do with a task (the UI shows only these actions; the API re-checks each). */
 export function taskCapabilities(
   principal: Principal,
+  project: ProjectAccessRow,
   resource: ResourceContext,
 ): TaskCapabilities {
   return {
     update: can(principal, 'task.update', resource),
     assign: can(principal, 'task.assign', resource),
-    delete: can(principal, 'task.delete', resource),
+    delete: canDeleteTasks(principal, project),
   };
 }
