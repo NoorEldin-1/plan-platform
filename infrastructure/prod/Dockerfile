@@ -41,6 +41,14 @@ RUN pnpm --filter @plan/api deploy --prod /out/api \
  && rm -rf /out/api/dist && cp -r apps/api/dist /out/api/dist \
  && pnpm --filter @plan/worker deploy --prod /out/worker \
  && rm -rf /out/worker/dist && cp -r apps/worker/dist /out/worker/dist
+# start.mjs, the newest migration this build expects and the release name (for builds without a PLAN_VERSION argument).
+RUN for d in /out/api /out/worker; do \
+      cp infrastructure/prod/start/start.mjs "$d/start.mjs" \
+      && ls packages/database/prisma/migrations | grep -E '^[0-9]' | sort | tail -n 1 > "$d/schema-head" \
+      && sed -n 's/^## \[\([0-9][^]]*\)\].*/v\1/p' CHANGELOG.md | head -n 1 > "$d/release-version" \
+      && test -s "$d/schema-head" && test -s "$d/release-version" \
+      && node -e "import('$d/start.mjs').then((m) => m.loadPg().Client)" || exit 1; \
+    done
 # Standalone web: server + traced node_modules, plus the static assets Next.js leaves out of the standalone folder.
 RUN mkdir -p /out/web \
  && cp -r apps/web/.next/standalone/. /out/web/ \
@@ -78,7 +86,7 @@ USER node
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.API_PORT||4000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "start.mjs"]
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM runtime AS worker
@@ -90,7 +98,7 @@ USER node
 EXPOSE 4100
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.WORKER_HEALTH_PORT||4100)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "start.mjs"]
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM runtime AS web
@@ -119,7 +127,7 @@ COPY --from=build /repo/packages/permissions/dist packages/permissions/dist
 COPY --from=build /repo/packages/database/dist packages/database/dist
 COPY packages/database/prisma packages/database/prisma
 COPY packages/database/prisma.config.ts packages/database/
-COPY infrastructure/prod/migrate/check-migrations.mjs infrastructure/prod/migrate/migration-safety.mjs packages/database/
+COPY infrastructure/prod/migrate/check-migrations.mjs infrastructure/prod/migrate/migration-safety.mjs infrastructure/prod/migrate/release.mjs packages/database/
 
 # ---------------------------------------------------------------------------------------------------------------------
 # One-shot: `check-migrations.mjs` (refuses a database that is ahead of this image or has a failed migration), then

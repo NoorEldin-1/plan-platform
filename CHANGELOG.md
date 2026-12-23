@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+- Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
+
+### Fixed
+- The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
+
 ## [1.4.5] - 2026-12-23
 
 ### Added
