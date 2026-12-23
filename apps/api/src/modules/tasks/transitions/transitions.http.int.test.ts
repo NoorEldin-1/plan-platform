@@ -2194,7 +2194,10 @@ describe('separation of duties in review', () => {
     }
     // Managing one project gives nothing in another.
     const elsewhere = await mkProject(crew, {
-      members: [{ membershipId: crew.memberships.employee!.id, role: 'contributor' }],
+      members: [
+        { membershipId: crew.memberships.employee!.id, role: 'contributor' },
+        { membershipId: crew.memberships.team_lead!.id, role: 'reviewer' },
+      ],
     });
     const task = await mkTask(crew, elsewhere.id);
     await mustGo(crew, 'employee', task.id, 'in_progress');
