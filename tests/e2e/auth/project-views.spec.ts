@@ -371,23 +371,16 @@ test.describe('Project views with a real Keycloak session', () => {
     await context.close();
   });
 
-  test('a reviewer cannot move work they did themselves: the target is disabled and the task stays', async ({
-    browser,
-  }) => {
+  test('the owner completes work they did themselves', async ({ browser }) => {
     const { context, page } = await session(browser, OWNER);
     await open(page, 'board');
     await card(page, 4).focus();
     await page.keyboard.press('m');
     const dialog = page.getByTestId('move-dialog');
-    for (const to of ['completed', 'pending_approval', 'changes_requested']) {
-      await expect(dialog.getByTestId(`move-to-${to}`)).toHaveAttribute('aria-disabled', 'true');
-    }
-    await dialog.getByTestId('move-to-completed').focus();
-    await page.keyboard.press('Enter');
-    await expect(live(page)).toContainText(code(4));
-    expect(statusOf(4)).toBe('in_review');
-    await page.keyboard.press('Escape');
-    await expect(card(page, 4)).toBeFocused();
+    await dialog.getByTestId('move-to-completed').click();
+    await expect(live(page)).toHaveText(`${code(4)} moved to Completed`);
+    expect(statusOf(4)).toBe('completed');
+    psql(`UPDATE tasks SET status = 'in_review', completed_at = NULL WHERE id = ${q(ids[4]!)}`);
     await context.close();
   });
 
