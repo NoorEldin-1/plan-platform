@@ -611,7 +611,10 @@ describe('the happy journey: submit -> request changes -> resubmit -> complete (
     await startAndSubmit(crew, task);
     expect(await actions('employee')).toEqual([]);
     expect(await actions('team_lead')).toEqual(['cancel:cancelled', 'claim_review:in_review']);
-    expect(await actions('project_manager')).toEqual(['cancel:cancelled']);
+    expect(await actions('project_manager')).toEqual([
+      'cancel:cancelled',
+      'claim_review:in_review',
+    ]);
   });
 });
 
@@ -2170,7 +2173,10 @@ describe('separation of duties in review', () => {
     const crew = await freshCrew('SodLead');
     // mkProject: the project manager owns the project
     const pr = await mkProject(crew, {
-      members: [{ membershipId: crew.memberships.employee!.id, role: 'manager' }],
+      members: [
+        { membershipId: crew.memberships.employee!.id, role: 'manager' },
+        { membershipId: crew.memberships.owner!.id, role: 'contributor' },
+      ],
     });
     for (const role of ['owner', 'project_manager', 'employee']) {
       const task = await mkTask(crew, pr.id, {
