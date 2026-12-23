@@ -6716,7 +6716,7 @@
     "pinnedBy": "Pinned by {name}",
     "pinned": "Message pinned",
     "unpinned": "Message unpinned",
-    "reactedWith": "{names} reacted with {emoji}",
+    "reacted": "{names} reacted",
     "messageGone": "This message is no longer available.",
     "showMore": "Show more",
     "typing": {

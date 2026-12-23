@@ -6716,7 +6716,7 @@
     "pinnedBy": "ثبّتها {name}",
     "pinned": "تم تثبيت الرسالة",
     "unpinned": "تم إلغاء التثبيت",
-    "reactedWith": "تفاعل {names} بـ {emoji}",
+    "reacted": "تفاعل {names}",
     "messageGone": "هذه الرسالة لم تعد متاحة.",
     "showMore": "عرض المزيد",
     "typing": {
