@@ -577,26 +577,44 @@ export class InvitationsService {
 
     const existing = await tx.membership.findFirst({
       where: { organizationId: orgId, userId: invitee.userId },
-      select: { id: true },
+      select: { id: true, removedAt: true },
     });
-    if (existing) throw alreadyMember(); // also covers suspended members: an invitation never reactivates
+    // Also covers suspended members: an invitation never reactivates. Somebody who was removed may be invited again.
+    if (existing && !existing.removedAt) throw alreadyMember();
 
     const role = await tx.role.findUniqueOrThrow({ where: { id: locked.roleId } });
     let membership;
     try {
-      membership = await tx.membership.create({
-        data: {
-          organizationId: orgId,
-          userId: invitee.userId,
-          status: 'active',
-          // A department-scoped invitation also places the person in that department, so they show up
-          // under it (filters, counts, their manager's lists) instead of having no department at all.
-          departmentId: locked.scopeType === 'department' ? locked.scopeId : null,
-        },
-      });
+      // A department-scoped invitation also places the person in that department, so they show up
+      // under it (filters, counts, their manager's lists) instead of having no department at all.
+      const departmentId = locked.scopeType === 'department' ? locked.scopeId : null;
+      membership = existing
+        ? await tx.membership.update({
+            where: { id: existing.id },
+            data: { status: 'active', removedAt: null, departmentId },
+          })
+        : await tx.membership.create({
+            data: { organizationId: orgId, userId: invitee.userId, status: 'active', departmentId },
+          });
     } catch (error) {
       if (isUniqueViolation(error)) throw alreadyMember();
       throw error;
+    }
+    // Coming back is a new start: the channels they were in before are joined, or offered to them, again.
+    if (existing) {
+      const mine = await tx.chatChannel.findMany({
+        where: { organizationId: orgId, kind: 'channel' },
+        select: { id: true },
+      });
+      await tx.chatChannelMember.updateMany({
+        where: {
+          organizationId: orgId,
+          userId: invitee.userId,
+          joined: true,
+          channelId: { in: mine.map((c) => c.id) },
+        },
+        data: { joined: false },
+      });
     }
     const grant = await tx.membershipRoleGrant.create({
       data: {
@@ -924,7 +942,7 @@ export class InvitationsService {
     // The explicit organization filter matters: the RLS policy also lets a caller read THEIR OWN
     // memberships in other organizations.
     const membership = await tx.membership.findFirst({
-      where: { organizationId: orgId, userId: { in: users.map((u) => u.id) } },
+      where: { organizationId: orgId, userId: { in: users.map((u) => u.id) }, removedAt: null },
       select: { id: true },
     });
     return membership !== null;

@@ -268,7 +268,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     kind: 'write',
     sensitive: false,
     permission: 'task.transition',
-    alsoAccepts: ['task.review'],
+    alsoAccepts: ['task.review', 'task.read'],
     gate: 'task',
     route: 'POST /tasks/:id/transitions',
     description:

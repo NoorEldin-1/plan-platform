@@ -239,8 +239,8 @@ export const ROLES: RoleInfo[] = [
       },
       { en: 'Manage departments.', ar: 'يدير الأقسام.' },
       {
-        en: 'Review tasks (Start review, Complete task, Request changes): a team lead or department manager does.',
-        ar: 'يراجع التاسكات (بدء المراجعة، إكمال المهمة، طلب تعديلات): ده شغل قائد الفريق أو مدير القسم.',
+        en: 'Review tasks they are not the reviewer of (Start review, Complete task, Request changes): the task’s reviewer, a team lead or a department manager does.',
+        ar: 'يراجع تاسكات هو مش مراجعها (بدء المراجعة، إكمال المهمة، طلب تعديلات): ده شغل مراجع التاسك أو قائد الفريق أو مدير القسم.',
       },
     ],
   },
@@ -1056,7 +1056,7 @@ export const SECTIONS: Section[] = [
       {
         kind: 'steps',
         title: { en: 'If you review the work', ar: 'لو انت اللي بتراجع' },
-        roles: ['owner', 'department_manager', 'team_lead'],
+        roles: STAFF,
         link: '/notifications',
         items: [
           {
@@ -1097,8 +1097,8 @@ export const SECTIONS: Section[] = [
           'creator_designer',
         ],
         text: {
-          en: 'There is no “Approve” button on a task, and project managers cannot review tasks. Reviewing is done by team leads, department managers and the owner, from the “Move to” menu.',
-          ar: 'مفيش زرار “موافقة” على التاسك، ومدير المشروع ميقدرش يراجع التاسكات. المراجعة بيعملها قائد الفريق ومدير القسم والمالك، من قائمة “نقل إلى”.',
+          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. Nobody reviews their own work.',
+          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. ومحدش بيراجع شغله.',
         },
       },
       {
@@ -1241,6 +1241,14 @@ export const SECTIONS: Section[] = [
           {
             en: 'Only people on the team can be assigned to the project’s tasks.',
             ar: 'بس الناس اللي في الفريق هما اللي ينفع يتوزع عليهم تاسكات المشروع.',
+          },
+          {
+            en: 'To change someone’s role, pick the new one from the list beside their name in the same card. It is saved at once and their tasks stay as they are. The bin removes them from the team.',
+            ar: 'عشان تغير دور حد، اختار الدور الجديد من القائمة اللي جنب اسمه في نفس الكارت. بيتحفظ على طول وتاسكاته بتفضل زي ما هي. وعلامة السلة بتشيله من الفريق.',
+          },
+          {
+            en: 'The project’s owner and managers and the organization’s owners can do this. The project owner’s own line is fixed: change the owner from “Edit details”.',
+            ar: 'اللي يقدر يعمل كده: صاحب المشروع ومديرينه وowner المنظمة. سطر صاحب المشروع نفسه ثابت: غيّره من “تعديل التفاصيل”.',
           },
         ],
       },
@@ -1835,8 +1843,8 @@ export const SECTIONS: Section[] = [
             ar: 'إيقاف: بيشيل دخوله على المؤسسة على طول من غير ما يمسح أي حاجة. و“إعادة تفعيل” بترجّعه.',
           },
           {
-            en: 'Remove from organization: deletes the membership. This cannot be undone.',
-            ar: 'إزالة من المؤسسة: بتمسح عضويته. ومينفعش ترجع فيها.',
+            en: 'Remove from organization: ends their access, takes them off their projects and leaves their unfinished tasks without them. Finished work and history keep their name. Somebody who owns projects needs a new owner for them first. To bring a person back, invite them again.',
+            ar: 'إزالة من المؤسسة: بتقفل دخوله، وبتشيله من مشاريعه ومن المهام اللي لسه مخلصتش. الشغل الخلصان والسجل بيفضلوا باسمه. ولو هو مالك مشاريع لازم تحط لها مالك تاني الأول. ولو عايز ترجّعه ابعت له دعوة من جديد.',
           },
         ],
       },

@@ -671,6 +671,21 @@
   .pj-memname .muted {
     font-size: var(--fs-sm);
   }
+  .pj-memedit {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+  .pj-memrole {
+    width: 150px;
+  }
+  .pj-memadd {
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
   .pj-memrow .pj-mini {
     min-width: 150px;
   }

@@ -155,9 +155,15 @@ export class TaskTransitionsService {
     );
   }
 
+  /** The person named as a task's reviewer may review that task, whatever their role in the organization is. */
   private holds(actor: Actor, permissions: readonly Permission[], loaded: LoadedTask): boolean {
     const resource = taskResource(loaded.project, loaded.participants);
-    return permissions.every((p) => can(actor.principal, p, resource));
+    const named =
+      actor.principal.membershipType === 'internal' &&
+      loaded.task.reviewerMembershipId === actor.membershipId;
+    return permissions.every(
+      (p) => (named && p === 'task.review') || can(actor.principal, p, resource),
+    );
   }
 
   private facts(
@@ -283,7 +289,8 @@ export class TaskTransitionsService {
       // The permission THIS move needs (task.read alone never moves anything).
       const resource = taskResource(project, loaded.participants);
       for (const permission of requiredPermissions(from, to, 'user'))
-        authorize(actor.principal, permission, resource);
+        if (!this.holds(actor, [permission], loaded))
+          authorize(actor.principal, permission, resource);
       if (project.status === 'archived') throw projectArchived();
       if (!verdict.ok) throw refusal(verdict);
 
