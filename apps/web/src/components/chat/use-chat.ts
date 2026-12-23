@@ -103,7 +103,7 @@ export function useChannelName(): (c: ChatChannelDto) => string {
       if (c.name) return c.name;
       const names = c.people.map((p) => p.displayName);
       return names.length
-        ? new Intl.ListFormat(loc, { style: 'narrow', type: 'unit' }).format(names)
+        ? new Intl.ListFormat(loc, { style: 'short', type: 'unit' }).format(names)
         : t('unnamed');
     },
     [t, loc],

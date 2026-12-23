@@ -64,6 +64,13 @@ const collision: CollisionDetection = (args) => {
  * (`TASK_SELF_REVIEW`) and optimistic concurrency are decided by the API exactly as on the task page. The moves a
  * person may make come from `GET /tasks/:id/workflow`; the others are disabled and say why.
  */
+/** Whoever may start the review of handed-in work may complete it in one move: the review starts on the way. */
+const completesAtOnce = (from: TaskStatus, to: TaskStatus, moves: TaskMoves | null): boolean =>
+  from === 'submitted' &&
+  to === 'completed' &&
+  !moves?.approvalRequired &&
+  Boolean(moves?.transitions.some((m) => m.to === 'in_review'));
+
 export function BoardView({
   tasks: initial,
   today,
@@ -144,6 +151,7 @@ export function BoardView({
     (task: TaskSummary, moves: TaskMoves, to: TaskStatus): MoveVerdict => {
       if (to === task.status) return { ok: false, reason: t('board.sameColumn') };
       if (task.readOnly) return { ok: false, reason: t('board.readOnly') };
+      if (completesAtOnce(task.status, to, moves)) return { ok: true, reasonRequired: false };
       const m = moves.transitions.find((x) => x.to === to);
       if (!m)
         return { ok: false, reason: t('board.notAllowed', { from: ts(task.status), to: ts(to) }) };
@@ -160,11 +168,26 @@ export function BoardView({
     reason?: string,
   ): Promise<string | null> {
     const moves = await loadMoves(task);
-    const version = moves?.version ?? task.version;
-    const from = task.status;
+    let version = moves?.version ?? task.version;
+    let from = task.status;
     setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: to } : x)));
     const submits = moves?.transitions.find((m) => m.to === to)?.channel === 'submit';
     const text = reason?.trim();
+    if (completesAtOnce(from, to, moves)) {
+      const started = await transitionTaskAction(task.id, {
+        to: 'in_review',
+        expectedVersion: version,
+      });
+      if (started.ok) {
+        from = 'in_review'; // where the card goes if completing it is refused
+        version = started.data.entry.taskVersion;
+      } else {
+        cache.current.delete(task.id);
+        setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: from } : x)));
+        if (started.error.code === 'STALE_VERSION') router.refresh();
+        return errorText(started.error.code);
+      }
+    }
     const res = submits
       ? await submitTaskAction(task.id, {
           expectedVersion: version,
@@ -178,7 +201,7 @@ export function BoardView({
         });
     cache.current.delete(task.id);
     if (!res.ok) {
-      setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: from } : x)));
+      setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, status: from, version } : x)));
       if (res.error.code === 'STALE_VERSION') router.refresh();
       return errorText(res.error.code);
     }

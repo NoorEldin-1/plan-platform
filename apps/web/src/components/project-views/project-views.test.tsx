@@ -190,6 +190,25 @@ describe('BoardView keyboard alternative', () => {
     );
   });
 
+  it('handed-in work is completed in one move: the review starts on the way', async () => {
+    vi.mocked(views.getTaskMovesAction).mockResolvedValue(moves([{ to: 'in_review' }]) as never);
+    vi.mocked(transitionTaskAction)
+      .mockResolvedValueOnce({ ok: true, data: { entry: { taskVersion: 4 } } } as never)
+      .mockResolvedValueOnce({ ok: true, data: { entry: { taskVersion: 5 } } } as never);
+    const user = userEvent.setup();
+    ui(<BoardView tasks={[task('a', { status: 'submitted' })]} today="2026-12-12" {...base} />);
+    screen.getByTestId('board-card').focus();
+    await user.keyboard('m');
+    await user.click(await screen.findByTestId('move-to-completed'));
+    await waitFor(() =>
+      expect(screen.getByTestId('board-live').textContent).toBe('WEB-a moved to Completed'),
+    );
+    expect(vi.mocked(transitionTaskAction).mock.calls.slice(-2)).toEqual([
+      ['a', { to: 'in_review', expectedVersion: 3 }],
+      ['a', { to: 'completed', expectedVersion: 4 }],
+    ]);
+  });
+
   it('asks for a reason, rolls the card back and shows the API refusal (self review)', async () => {
     vi.mocked(views.getTaskMovesAction).mockResolvedValue(
       moves([{ to: 'blocked', reasonRequired: true }]) as never,

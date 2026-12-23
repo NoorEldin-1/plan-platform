@@ -1097,8 +1097,8 @@ export const SECTIONS: Section[] = [
           'creator_designer',
         ],
         text: {
-          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. Nobody reviews their own work.',
-          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. ومحدش بيراجع شغله.',
+          en: 'There is no “Approve” button on a task: approving it is “Move to” → “Complete task”. It is done by the task’s “Reviewer”, by people whose project role is “Reviewer”, and by team leads, department managers and the owner. The owner of the organization and the project’s owner and managers can complete their own tasks too; everybody else needs somebody else to review their work. On the board, drag a submitted task to “Completed”.',
+          ar: 'مفيش زرار “موافقة” على التاسك: الموافقة هي “نقل إلى” ثم “إكمال المهمة”. بيعملها “المراجع” المكتوب على التاسك، واللي دوره في المشروع “مراجع”، وقائد الفريق ومدير القسم والمالك. مالك المؤسسة وصاحب المشروع ومديرينه يقدروا يكملوا مهامهم هما كمان، وأي حد تاني لازم حد غيره يراجع شغله. وعلى البورد اسحب المهمة المُسلّمة على “مكتملة”.',
         },
       },
       {
@@ -1382,8 +1382,8 @@ export const SECTIONS: Section[] = [
             ar: 'التفاعل: ضغطة واحدة على 👍 أو ✅، أو اختار رمز تاني. ولو ضغطت على نفس التفاعل تاني بيتشال.',
           },
           {
-            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message. Everybody can open a file once its virus check is done. A press on a picture shows it large; videos and sound play in the conversation; other files are downloaded.',
-            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص. الضغط على الصورة بيكبّرها، والفيديو والصوت بيشتغلوا جوه المحادثة، وباقي الملفات بتنزل على جهازك.',
+            en: 'Files: use the paper clip, drop files on the conversation, or paste a picture. Up to 10 per message; for a very large file, such as a long video, share a link. Everybody can open a file once its virus check is done. A press on a picture shows it large; videos and sound play in the conversation; other files are downloaded.',
+            ar: 'الملفات: من مشبك الورق، أو اسحب الملفات على المحادثة، أو الصق صورة. لحد 10 في الرسالة، ولو الملف كبير جدا (زي فيديو طويل) ابعت لينك ليه. والملف بيفتح للكل بعد ما فحص الفيروسات يخلص. الضغط على الصورة بيكبّرها، والفيديو والصوت بيشتغلوا جوه المحادثة، وباقي الملفات بتنزل على جهازك.',
           },
           {
             en: 'Pin a message that people come back to. “Pinned messages” and “Files” are in the menu at the top of the conversation.',

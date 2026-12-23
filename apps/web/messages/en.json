@@ -1837,7 +1837,8 @@
     },
     "errors": {
       "type": "This file type is not allowed. Programs and web pages cannot be uploaded.",
-      "size": "The file is empty or too large",
+      "empty": "The file is empty",
+      "size": "The file is too large. Share a link to it instead.",
       "extension": "The file extension does not match its type",
       "rejected": "The file was rejected: its content does not match",
       "quarantined": "Threat detected — the file was quarantined",

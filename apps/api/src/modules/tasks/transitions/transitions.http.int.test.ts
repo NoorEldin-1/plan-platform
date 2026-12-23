@@ -611,7 +611,10 @@ describe('the happy journey: submit -> request changes -> resubmit -> complete (
     await startAndSubmit(crew, task);
     expect(await actions('employee')).toEqual([]);
     expect(await actions('team_lead')).toEqual(['cancel:cancelled', 'claim_review:in_review']);
-    expect(await actions('project_manager')).toEqual(['cancel:cancelled']);
+    expect(await actions('project_manager')).toEqual([
+      'cancel:cancelled',
+      'claim_review:in_review',
+    ]);
   });
 });
 
@@ -681,7 +684,6 @@ describe('every error path of a move', () => {
     await startAndSubmit(crew, task);
     await expectForbidden(await go(crew, 'employee', task.id, 'in_review'));
     await expectForbidden(await go(crew, 'employee', task.id, 'cancelled', { reason: 'x' }));
-    await expectForbidden(await go(crew, 'project_manager', task.id, 'in_review')); // the PM manages but does not review
     await expectForbidden(await go(crew, 'executive', task.id, 'cancelled', { reason: 'x' })); // may read, may not move
     await expectForbidden(await submit(crew, 'executive', task, { fileIds: [uuid0] }));
     // not on the project: it is invisible; a client is stopped by the coarse guard
@@ -824,14 +826,15 @@ describe('every error path of a move', () => {
     await mustGo(crew, 'employee', second.id, 'in_review');
     await mustGo(crew, 'employee', second.id, 'completed');
 
-    // Named on the task: also somebody who otherwise only reads, and a project manager; on that task alone.
-    for (const role of ['executive', 'project_manager']) {
-      const named = await handedIn(role);
-      await mustGo(crew, role, named.id, 'in_review');
-      await mustGo(crew, role, named.id, 'completed');
-      const other = await handedIn('employee');
-      await expectForbidden(await go(crew, role, other.id, 'in_review'));
-    }
+    // Named on the task: also somebody who otherwise only reads; on that task alone.
+    const named = await handedIn('executive');
+    await mustGo(crew, 'executive', named.id, 'in_review');
+    await mustGo(crew, 'executive', named.id, 'completed');
+    const other = await handedIn('employee');
+    await expectForbidden(await go(crew, 'executive', other.id, 'in_review'));
+    // The project's owner reviews every task in it, also one with another reviewer.
+    await mustGo(crew, 'project_manager', other.id, 'in_review');
+    await mustGo(crew, 'project_manager', other.id, 'completed');
 
     // Never their own work.
     const own = await mkTask(crew, pr.id, { reviewerMembershipId: crew.memberships.employee!.id });
@@ -2139,7 +2142,7 @@ describe('material edits after approval open a new revision', () => {
 });
 
 describe('separation of duties in review', () => {
-  const reviewers = ['owner', 'department_manager', 'team_lead'];
+  const reviewers = ['department_manager', 'team_lead'];
   it.each(reviewers)('%s cannot review a task they are assigned to', async (role) => {
     const crew = await freshCrew(`Sod${role}`);
     const pr = await withOwnerInProject(crew);
@@ -2154,7 +2157,7 @@ describe('separation of duties in review', () => {
       'claim_review',
     );
     // somebody else claims; the assignee-reviewer still cannot pass, complete or send back
-    const other = role === 'owner' ? 'team_lead' : 'owner';
+    const other = 'owner';
     await mustGo(crew, other, task.id, 'in_review');
     await expectErr(await go(crew, role, task.id, 'completed'), 403, 'TASK_SELF_REVIEW');
     await expectErr(
@@ -2164,6 +2167,42 @@ describe('separation of duties in review', () => {
     );
     expect((await getTask(crew, task.id)).status).toBe('in_review');
     await mustGo(crew, other, task.id, 'completed');
+  });
+
+  it('the owner of the organization, the owner and the managers of the project complete their own tasks', async () => {
+    const crew = await freshCrew('SodLead');
+    // mkProject: the project manager owns the project
+    const pr = await mkProject(crew, {
+      members: [
+        { membershipId: crew.memberships.employee!.id, role: 'manager' },
+        { membershipId: crew.memberships.owner!.id, role: 'contributor' },
+      ],
+    });
+    for (const role of ['owner', 'project_manager', 'employee']) {
+      const task = await mkTask(crew, pr.id, {
+        assigneeMembershipIds: [crew.memberships[role]!.id],
+        reviewerMembershipId: null,
+      });
+      await mustGo(crew, role, task.id, 'in_progress');
+      const sent = await submit(crew, role, task, { note: 'Done' });
+      expect(sent.status, `${role}: ${sent.text}`).toBe(200);
+      expect((await flow(crew, task.id, role)).transitions.map((x) => x.action)).toContain(
+        'claim_review',
+      );
+      await mustGo(crew, role, task.id, 'in_review');
+      await mustGo(crew, role, task.id, 'completed');
+    }
+    // Managing one project gives nothing in another.
+    const elsewhere = await mkProject(crew, {
+      members: [
+        { membershipId: crew.memberships.employee!.id, role: 'contributor' },
+        { membershipId: crew.memberships.team_lead!.id, role: 'reviewer' },
+      ],
+    });
+    const task = await mkTask(crew, elsewhere.id);
+    await mustGo(crew, 'employee', task.id, 'in_progress');
+    expect((await submit(crew, 'employee', task, { note: 'Done' })).status).toBe(200);
+    await expectForbidden(await go(crew, 'employee', task.id, 'in_review'));
   });
 
   it('the submitter of the revision cannot review it even after being unassigned; others still can', async () => {

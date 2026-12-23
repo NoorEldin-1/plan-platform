@@ -110,7 +110,7 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
 }
 
 export type UploadErrorKind =
-  'type' | 'size' | 'extension' | 'rejected' | 'quarantined' | 'network';
+  'type' | 'empty' | 'size' | 'extension' | 'rejected' | 'quarantined' | 'network';
 
 /** Maps an API error code to what the upload component tells the user. */
 export function uploadErrorKind(code: string): UploadErrorKind {

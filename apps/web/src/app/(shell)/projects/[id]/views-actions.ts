@@ -12,13 +12,20 @@ export interface TaskMoves {
   taskId: string;
   version: number;
   transitions: AvailableTransition[];
+  /** Finished by a formal approval, not by whoever reviews it. */
+  approvalRequired?: boolean;
 }
 
 /** The moves the caller may make on one task right now (`GET /tasks/:id/workflow`): what a board may offer. */
 export async function getTaskMovesAction(taskId: string): Promise<ActionResult<TaskMoves>> {
   return toActionResult(async () => {
     const w = await (await getTaskWorkflowApi()).getWorkflow(taskId);
-    return { taskId, version: w.version, transitions: w.transitions };
+    return {
+      taskId,
+      version: w.version,
+      transitions: w.transitions,
+      approvalRequired: w.approvalRequired,
+    };
   });
 }
 
