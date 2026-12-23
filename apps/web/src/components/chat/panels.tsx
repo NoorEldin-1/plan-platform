@@ -20,8 +20,11 @@ import {
   useStore,
 } from './use-chat';
 
-/** On a small screen the panel covers the messages, so going to one closes it. */
-const covers = () => window.matchMedia('(max-width: 1180px)').matches;
+/** Where there is no room for both, the panel covers the messages, so going to one closes it. */
+const covers = () => {
+  const conversation = document.querySelector('.ch-conv');
+  return conversation !== null && getComputedStyle(conversation).display === 'none';
+};
 
 export type PanelKind = 'pins' | 'files' | 'search' | 'summary';
 

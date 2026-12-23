@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, Card, EmptyState, Icon } from '@plan/ui';
 import type { InboxItem } from '../../lib/api/approvals';
 import type { ContentApprovalSummary } from '../../lib/api/content-approvals';
 import { useFormat } from '../../lib/use-format';
+import { RelTime } from '../rel-time';
 import { DecideDialog } from './decide-dialog';
 import type { DecisionKind } from '../../lib/api/approvals';
 import { shortId } from './labels';
@@ -161,7 +162,9 @@ export function InboxView({
                     </div>
                   </div>
                   <div className="ap-row-time">
-                    <span className="muted">{f.rel(item.assignedAt)}</span>
+                    <span className="muted">
+                      <RelTime at={item.assignedAt} />
+                    </span>
                     {item.step.dueAt ? (
                       <span className={`ap-due${item.step.overdue ? ' late' : ''}`}>
                         <Icon name="clock" size={13} />

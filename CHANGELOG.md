@@ -20,6 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- The top bar fits phones and tablets: notifications and the account were outside the screen. On a phone the guide, the language and the theme are in the account menu, and the search field takes the whole bar while you type.
+- Times such as "5 minutes ago" no longer make a page render twice when the clock of the computer is not exact.
 - The API stops within a second when Valkey is down. It could wait for ever for its connection to close.
 - Removing a member works for people who already have tasks, time or other work; it failed with "Something went wrong". They lose every access and leave their projects, their unfinished tasks have nobody assigned, and finished work keeps their name. They can be invited again. Somebody who owns projects is removed after those projects have another owner.
 

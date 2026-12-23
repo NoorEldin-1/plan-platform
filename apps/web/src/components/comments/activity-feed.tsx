@@ -6,6 +6,7 @@ import { Avatar, Button, Card, Icon } from '@plan/ui';
 import { colorFor } from '../../lib/auth/session-mapper';
 import type { ActivityItem, ActivityPage } from '../../lib/api/comments';
 import { useFormat } from '../../lib/use-format';
+import { RelTime } from '../rel-time';
 import { projectActivityAction } from './actions';
 import { useResourceLive } from './use-resource-live';
 
@@ -112,7 +113,7 @@ export function ActivityFeed({
                     dateTime={i.createdAt}
                     title={f.dateLong(i.createdAt)}
                   >
-                    {f.rel(i.createdAt)}
+                    <RelTime at={i.createdAt} />
                   </time>
                 </div>
               </li>

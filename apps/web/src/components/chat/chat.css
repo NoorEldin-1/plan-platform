@@ -6,6 +6,8 @@
     flex-direction: column;
     overflow: hidden;
     padding: 4px 16px 16px;
+    /* the room the chat has depends on the sidebar as much as on the screen */
+    container: chat / inline-size;
   }
   .ch-app {
     flex: 1;
@@ -1362,7 +1364,12 @@
   }
 
   /* ---- tablet: the third column covers the conversation ---- */
-  @media (max-width: 1180px) {
+  @container chat (max-width: 1080px) {
+    .ch-app[data-side] {
+      grid-template-columns: 240px minmax(0, 1fr) 320px;
+    }
+  }
+  @container chat (max-width: 900px) {
     .ch-app[data-side] {
       grid-template-columns: 272px minmax(0, 1fr);
     }
@@ -1370,24 +1377,41 @@
       display: none;
     }
   }
-
-  /* ---- phone: one pane at a time ---- */
-  @media (max-width: 760px) {
-    .main:has(> .ch-app) {
-      padding: 0;
-    }
+  /* one pane at a time: phones, and tablets with the sidebar open */
+  @container chat (max-width: 640px) {
     .ch-app,
     .ch-app[data-side] {
       grid-template-columns: minmax(0, 1fr);
-      border-radius: 0;
-      border-width: 1px 0 0;
     }
     .ch-app[data-pane='list'] .ch-conv,
     .ch-app[data-pane='conv'] .ch-list {
       display: none;
     }
-    .ch-list {
+    .ch-list,
+    .ch-side {
       border: 0;
+    }
+    .btn.ch-back {
+      display: inline-grid;
+    }
+    .btn.ch-side-x,
+    .ch-members-btn span {
+      display: none;
+    }
+    .ch-head {
+      padding-inline: 8px;
+      gap: 6px;
+    }
+  }
+
+  /* ---- phone ---- */
+  @media (max-width: 760px) {
+    .main:has(> .ch-app) {
+      padding: 0;
+    }
+    .ch-app {
+      border-radius: 0;
+      border-width: 1px 0 0;
     }
     .ch-list-scroll li {
       contain-intrinsic-size: auto 48px;
@@ -1400,15 +1424,6 @@
     }
     .ch-jump kbd {
       display: none;
-    }
-    .btn.ch-back {
-      display: inline-grid;
-    }
-    .btn.ch-side-x {
-      display: none;
-    }
-    .ch-side {
-      border: 0;
     }
     .ch-side .ch-head {
       padding-inline: 4px;
@@ -1435,9 +1450,6 @@
       height: 56px;
       gap: 6px;
       padding-inline: 4px;
-    }
-    .ch-members-btn span {
-      display: none;
     }
     .ch-m,
     .ch-day,

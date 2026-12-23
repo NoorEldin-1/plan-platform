@@ -445,8 +445,8 @@ export const SECTIONS: Section[] = [
             ar: 'خانة البحث فوق: دوّر على مشروع أو تاسك أو شخص. اضغط Ctrl+K (أو ⌘K على الماك) عشان توصلها بسرعة.',
           },
           {
-            en: 'Globe button: switches between Arabic and English. Moon/sun button: switches dark and light theme.',
-            ar: 'زرار الكرة الأرضية: بيبدّل بين العربي والإنجليزي. زرار القمر/الشمس: بيبدّل بين المظهر الغامق والفاتح.',
+            en: 'Globe button: switches between Arabic and English. Moon/sun button: switches dark and light theme. On a phone both, and this guide, are in your account menu.',
+            ar: 'زرار الكرة الأرضية: بيبدّل بين العربي والإنجليزي. زرار القمر/الشمس: بيبدّل بين المظهر الغامق والفاتح. على الموبايل هتلاقيهم هم ودليل الاستخدام في قايمة حسابك.',
           },
           {
             en: 'Bell: your notifications (a task assigned to you, a review, a comment, an approval).',

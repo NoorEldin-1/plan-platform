@@ -222,6 +222,31 @@ test.describe('Chat with real sessions', () => {
       await desk.context.close();
     });
 
+  test('tablet: one pane while the sidebar is open, both when it is closed', async ({
+    browser,
+  }) => {
+    const { context, page } = await signedIn(browser, OWNER);
+    await page.setViewportSize({ width: 768, height: 1000 });
+    await openChat(page);
+    const list = page.getByTestId('chat-channel').first();
+    const conversation = page.getByTestId('chat-conversation');
+    const back = conversation.getByRole('button', { name: 'Back to conversations' });
+    await list.click();
+    await expect(conversation).toBeVisible();
+    await expect(list).toBeHidden();
+    expect((await conversation.boundingBox())!.width).toBeGreaterThan(420);
+    await back.click();
+    await expect(list).toBeVisible();
+    await expect(conversation).toBeHidden();
+    // more room: the list beside the conversation
+    await page.setViewportSize({ width: 1100, height: 1000 });
+    await list.click();
+    await expect(conversation).toBeVisible();
+    await expect(list).toBeVisible();
+    await expect(back).toBeHidden();
+    await context.close();
+  });
+
   test('the page is a 404 when the organization has chat off', async ({ browser }) => {
     const { context, page } = await signedIn(browser, OWNER);
     psql(

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar, Button, Icon, Kbd, Menu, useConfirm, useToast, type MenuEntry } from '@plan/ui';
 import { isDevToolsEnabled } from '../../lib/dev-tools';
 import { COOKIES, writeCookie } from '../../lib/prefs';
@@ -13,6 +13,21 @@ import { useSignOut } from '../sign-out';
 import { useSession } from '../../lib/session-context';
 import { TransitionLink, useViewTransition } from '../../lib/view-transitions';
 
+/** A phone has no room for these in the bar, so they move into the account menu (same width as the CSS). */
+const PHONE = '(max-width: 760px)';
+function useIsPhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE);
+    if (!query) return;
+    const read = () => setPhone(query.matches);
+    read();
+    query.addEventListener('change', read);
+    return () => query.removeEventListener('change', read);
+  }, []);
+  return phone;
+}
+
 export function Topbar() {
   const t = useTranslations('shell');
   const tn = useTranslations('nav');
@@ -22,6 +37,7 @@ export function Topbar() {
   const confirm = useConfirm();
   const { push } = useViewTransition();
   const { theme, toggleTheme, toggleLocale, locale } = usePrefs();
+  const isPhone = useIsPhone();
   const themeBtn = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const devTools = isDevToolsEnabled();
@@ -106,6 +122,29 @@ export function Topbar() {
           },
         ]
       : []),
+    ...(isPhone
+      ? [
+          { type: 'separator' as const, id: 's1' },
+          {
+            id: 'guide',
+            label: t('guide'),
+            icon: 'book' as const,
+            onSelect: () => void window.open('/guide', '_blank', 'noopener'),
+          },
+          {
+            id: 'language',
+            label: locale === 'ar' ? 'English' : 'العربية',
+            icon: 'globe' as const,
+            onSelect: toggleLocale,
+          },
+          {
+            id: 'theme',
+            label: t('toggleTheme'),
+            icon: theme === 'dark' ? ('sun' as const) : ('moon' as const),
+            onSelect: () => toggleTheme(null),
+          },
+        ]
+      : []),
     { type: 'separator', id: 's2' },
     {
       id: 'signout',
@@ -153,7 +192,7 @@ export function Topbar() {
               color={session.organization.color}
               size="sm"
             />
-            <span className="tb-collapse">{session.organization.name}</span>
+            <span className="tb-org">{session.organization.name}</span>
             <Icon name="chevDown" size={14} />
           </Button>
         }
@@ -191,7 +230,7 @@ export function Topbar() {
       ) : null}
       <Assistant />
       <a
-        className="btn btn-ghost"
+        className="btn btn-ghost tb-wide"
         id="guide-link"
         href="/guide"
         target="_blank"
@@ -204,6 +243,7 @@ export function Topbar() {
       <Button
         variant="ghost"
         iconOnly
+        className="tb-wide"
         id="lang-toggle"
         aria-label={locale === 'ar' ? 'English' : 'العربية'}
         title={locale === 'ar' ? 'English' : 'العربية'}
@@ -215,6 +255,7 @@ export function Topbar() {
         ref={themeBtn}
         variant="ghost"
         iconOnly
+        className="tb-wide"
         id="theme-toggle"
         aria-label={t('toggleTheme')}
         title={t('toggleTheme')}
