@@ -167,6 +167,7 @@ function SearchList({
         type="search"
         role="combobox"
         aria-expanded
+        data-always-open
         aria-controls={`${uid}-list`}
         aria-activedescendant={options[at] ? `${uid}-${options[at].id}` : undefined}
         aria-autocomplete="list"

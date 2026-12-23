@@ -221,6 +221,12 @@ test.describe('Chat with real sessions', () => {
     await createChannel(page, `draft-${MARK}`);
     await composer(page).click();
     await page.keyboard.type('not finished');
+    // Escape leaves the switcher, also with words in its field, and typing goes on in the message
+    await page.keyboard.press('Control+j');
+    await page.getByRole('combobox', { name: 'Go to a conversation' }).fill('nobody');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(composer(page)).toBeFocused();
     await page.keyboard.press('Control+j');
     await page.getByRole('combobox', { name: 'Go to a conversation' }).fill('everyone');
     await page.keyboard.press('Enter');

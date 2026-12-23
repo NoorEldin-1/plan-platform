@@ -84,6 +84,28 @@ describe('Modal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('closes on Escape from a field whose list is always shown, not from one with an open popup', async () => {
+    const onClose = vi.fn();
+    const { user } = setup(
+      <Modal open onClose={onClose} title="Find">
+        <input role="combobox" aria-label="popup" aria-controls="a" aria-expanded />
+        <input
+          role="combobox"
+          aria-label="shown"
+          aria-controls="b"
+          aria-expanded
+          data-always-open
+        />
+      </Modal>,
+    );
+    await user.click(screen.getByLabelText('popup'));
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByLabelText('shown'));
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('renders nothing when closed', () => {
     setup(
       <Modal open={false} onClose={() => {}} title="x">
