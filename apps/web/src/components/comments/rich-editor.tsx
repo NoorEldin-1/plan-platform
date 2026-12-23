@@ -6,7 +6,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { isLatestAnswer } from './mention-query';
+import { isLatestAnswer, isNameLike, stillFitting } from './mention-query';
 import { Icon } from '@plan/ui';
 import { safeHref, type RichDoc } from '@plan/validation';
 import type { MentionCandidate } from '../../lib/api/comments';
@@ -101,6 +101,22 @@ export function RichEditor({
   // The people search is async and its answers can arrive out of order (typing "@Autoa" fires one search per key).
   // Only the answer to the latest query may be shown, or a stale, unfiltered list replaces the right one.
   const latestQuery = useRef('');
+  const nobody = useRef<string | null>(null);
+  /** The ref is set at once: the next key can come before the next render. A sentence shows no list. */
+  const showMention = (m: MentionState | null) => {
+    const next = m && !m.items.length && /\s/.test(latestQuery.current) ? null : m;
+    mentionRef.current = next;
+    setMention(next);
+  };
+  const answered = (props: SuggestionLike) => {
+    if (!isLatestAnswer(props.query, latestQuery.current)) return;
+    showMention({
+      items: props.items,
+      index: 0,
+      rect: props.clientRect?.() ?? null,
+      command: props.command,
+    });
+  };
   const callbacks = useRef({
     onChange,
     onSubmit,
@@ -147,33 +163,31 @@ export function RichEditor({
         renderText: ({ node }) => `@${String(node.attrs.label ?? node.attrs.id)}`,
         suggestion: {
           char: '@',
+          // "@Sara Om": people have a first and a last name
+          allowSpaces: true,
           items: async ({ query }: { query: string }) => {
             latestQuery.current = query;
-            return callbacks.current.searchPeople(query);
+            const shown = mentionRef.current;
+            if (/\s/.test(query)) {
+              if (shown)
+                showMention({ ...shown, items: stillFitting(shown.items, query), index: 0 });
+              // Nobody was called like the beginning of this, so nobody is called like all of it.
+              const none = nobody.current;
+              if (!isNameLike(query) || (none !== null && query.startsWith(none))) return [];
+            }
+            const found = await callbacks.current.searchPeople(query);
+            nobody.current = found.length ? null : query;
+            return found;
           },
           render: () => ({
-            onStart: (props: SuggestionLike) =>
-              isLatestAnswer(props.query, latestQuery.current) &&
-              setMention({
-                items: props.items,
-                index: 0,
-                rect: props.clientRect?.() ?? null,
-                command: props.command,
-              }),
-            onUpdate: (props: SuggestionLike) =>
-              isLatestAnswer(props.query, latestQuery.current) &&
-              setMention({
-                items: props.items,
-                index: 0,
-                rect: props.clientRect?.() ?? null,
-                command: props.command,
-              }),
+            onStart: answered,
+            onUpdate: answered,
             onKeyDown: ({ event }: { event: KeyboardEvent }) => {
               const m = mentionRef.current;
               if (!m) return false;
               if (event.key === 'Escape') {
                 event.stopPropagation(); // it closes the list only, not the panel around the editor
-                setMention(null);
+                showMention(null);
                 return true;
               }
               if (m.items.length === 0) return false;
@@ -189,7 +203,7 @@ export function RichEditor({
               }
               return false;
             },
-            onExit: () => setMention(null),
+            onExit: () => showMention(null),
           }),
         },
       }),

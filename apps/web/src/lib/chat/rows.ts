@@ -203,9 +203,23 @@ export function mentionedIn(doc: RichDoc | null): string[] {
 const LEAD = 60;
 const EXCERPT = 240;
 
+/** The search does not tell these apart (nor vowel marks and tatweel), so the marking does not either. */
+const SAME = ['اأإآٱ', 'هة', 'يى'];
+const MARKS = '[\u064B-\u065F\u0670\u0640]';
+const loosely = (word: string): string =>
+  [...word.normalize('NFC').replace(new RegExp(MARKS, 'g'), '')]
+    .map((c) => {
+      const same = SAME.find((s) => s.includes(c));
+      return same ? `[${same}]` : c;
+    })
+    .join(`${MARKS}*`);
+
 /** The part of a text a search found, cut into pieces: the words that matched and what is between them. */
 export function foundIn(text: string, q: string): { text: string; hit: boolean }[] {
-  const terms = (q.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).sort((a, b) => b.length - a.length);
+  const terms = (q.match(/[\p{L}\p{N}\p{M}]+/gu) ?? [])
+    .sort((a, b) => b.length - a.length)
+    .map(loosely)
+    .filter(Boolean);
   if (!terms.length) return [{ text: text.slice(0, EXCERPT), hit: false }];
   // The search matches the beginning of words.
   const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:${terms.join('|')})`, 'giu');

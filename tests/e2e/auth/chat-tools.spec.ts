@@ -192,6 +192,8 @@ test.describe('Chat tools with real sessions', () => {
     const hits = page.getByTestId('chat-search').getByTestId('chat-hit');
     await box.fill('ميزان');
     await expect(hits).toHaveCount(1);
+    await box.fill('ميزانيه النهائيه');
+    await expect(hits.locator('mark')).toHaveText(['ميزانية', 'النهائية']);
     await box.fill('zeb');
     await expect(hits).toContainText('the zebra budget');
     await hits.click();

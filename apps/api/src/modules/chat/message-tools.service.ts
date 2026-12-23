@@ -11,6 +11,7 @@ import {
   type ChatSearchQuery,
   type ReactToChatMessageInput,
 } from '@plan/validation';
+import { normalizeText } from '@plan/search';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { ChatAccess, assertStaff } from './chat.access.js';
@@ -19,11 +20,12 @@ import { listChannels } from './chat.list.js';
 import { ChatRealtime } from './chat.realtime.js';
 import { attachmentStatus, toMessageDtos, type MessageRow } from './message.dto.js';
 
-/** Words of a search, each matched from its beginning; punctuation separates them as it does in the index. */
+/**
+ * Words of a search, each matched from its beginning; punctuation separates them and Arabic letters are folded as they
+ * are in the index.
+ */
 export function searchTerms(q: string): string | null {
-  const words = q
-    .normalize('NFC')
-    .toLowerCase()
+  const words = normalizeText(q)
     .match(/[\p{L}\p{N}\p{M}]+/gu)
     ?.slice(0, 8);
   return words?.length ? words.map((w) => `'${w}':*`).join(' & ') : null;
