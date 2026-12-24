@@ -80,6 +80,8 @@
     cursor: pointer;
   }
   .wk-count[data-yours] {
+    flex-basis: 100%;
+    padding-inline-start: 16px;
     color: var(--amber);
     font-weight: 600;
   }
