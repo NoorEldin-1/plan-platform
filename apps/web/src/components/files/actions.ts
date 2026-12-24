@@ -28,6 +28,13 @@ export async function completeUploadAction(
   return run((api) => api.completeUpload(fileId, note));
 }
 
+export async function listFilesAction(ref: {
+  resourceType: string;
+  resourceId: string;
+}): Promise<ActionResult<FileItem[]>> {
+  return run((api) => api.listFiles(ref));
+}
+
 export async function getFileAction(fileId: string): Promise<ActionResult<FileItem>> {
   return run((api) => api.getFile(fileId));
 }

@@ -14,8 +14,12 @@ import {
   credentialPatch,
   environmentBody,
   environmentPatch,
+  profileItemBody,
+  profileItemPatch,
   type CredentialBody,
   type EnvironmentBody,
+  type ProfileItemBody,
+  type ProfileItemPatch,
 } from '@plan/validation';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
@@ -38,6 +42,39 @@ export class ProfileController {
   @RequireAnyScope('procedure.read')
   get(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
     return this.profile.get(actor, id);
+  }
+
+  /** Material added by hand to a section, next to what the stages feed. */
+  @Post('profile/items')
+  @RequireAnyScope('project_profile.manage')
+  createItem(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Body(new ZodPipe(profileItemBody)) body: ProfileItemBody,
+  ) {
+    return this.profile.createItem(actor, id, body);
+  }
+
+  @Patch('profile/items/:itemId')
+  @RequireAnyScope('project_profile.manage')
+  updateItem(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Param('itemId', UuidPipe) itemId: string,
+    @Body(new ZodPipe(profileItemPatch)) body: ProfileItemPatch,
+  ) {
+    return this.profile.updateItem(actor, id, itemId, body);
+  }
+
+  @Delete('profile/items/:itemId')
+  @HttpCode(204)
+  @RequireAnyScope('project_profile.manage')
+  async removeItem(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Param('itemId', UuidPipe) itemId: string,
+  ): Promise<void> {
+    await this.profile.deleteItem(actor, id, itemId);
   }
 
   @Get('environments')

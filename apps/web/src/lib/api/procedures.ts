@@ -184,6 +184,13 @@ export interface ProceduresApi {
     reason: string,
   ): Promise<TailoringRequestResult>;
   getProfile(projectId: string): Promise<ProjectProfile>;
+  createProfileItem(projectId: string, body: ProfileItemInput): Promise<ProfileItem>;
+  updateProfileItem(
+    projectId: string,
+    itemId: string,
+    body: ProfileItemInput,
+  ): Promise<ProfileItem>;
+  deleteProfileItem(projectId: string, itemId: string): Promise<void>;
   createEnvironment(projectId: string, body: EnvironmentInput): Promise<ProjectEnvironment>;
   updateEnvironment(
     projectId: string,
@@ -237,15 +244,28 @@ export interface CredentialInput {
 
 export type ProfileSection = 'structure' | 'logic' | 'environments' | 'marketing';
 
-/** A linked output of a stage that feeds a profile section. */
+/** What the form for a manual item sends: at most one of `url` and `fileId`. */
+export interface ProfileItemInput {
+  section: ProfileSection;
+  title: string;
+  url: string | null;
+  fileId: string | null;
+  notes: string;
+}
+
+/** Something in a profile section: a linked output of a stage, or an item a person added. */
 export interface ProfileItem {
-  stageCode: string;
-  stageName: string;
-  stageNameAr: string;
+  source: 'stage' | 'manual';
+  /** Set on manual items. */
+  id: string | null;
+  notes: string;
+  stageCode: string | null;
+  stageName: string | null;
+  stageNameAr: string | null;
   key: string;
   name: string;
   nameAr: string;
-  linkKind: 'url' | 'knowledge' | 'file';
+  linkKind: 'url' | 'knowledge' | 'file' | null;
   url: string | null;
   knowledge: { id: string; title: string } | null;
   file: {
@@ -333,6 +353,13 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
     requestTailoring: (projectId, actions, reason) =>
       call('POST', `/projects/${enc(projectId)}/procedure/tailoring`, { actions, reason }),
     getProfile: (projectId) => call('GET', `/projects/${enc(projectId)}/profile`),
+    createProfileItem: (projectId, body) =>
+      call('POST', `/projects/${enc(projectId)}/profile/items`, body),
+    updateProfileItem: (projectId, itemId, body) =>
+      call('PATCH', `/projects/${enc(projectId)}/profile/items/${enc(itemId)}`, body),
+    deleteProfileItem: async (projectId, itemId) => {
+      await call('DELETE', `/projects/${enc(projectId)}/profile/items/${enc(itemId)}`);
+    },
     createEnvironment: (projectId, body) =>
       call('POST', `/projects/${enc(projectId)}/environments`, body),
     updateEnvironment: (projectId, envId, body) =>

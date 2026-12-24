@@ -58,6 +58,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   ),
   template_recommendations: tenant(),
   project_environments: tenant(),
+  project_profile_items: tenant(),
   environment_credentials: tenant('sealed secrets only (CHECK on the blob prefix)'),
   social_inbox_items: tenant(),
   social_inbox_pulls: tenant(),

@@ -912,8 +912,8 @@ export const SECTIONS: Section[] = [
             ar: 'أعضاء المشروع اللي مسموح لهم يكشفوا الأسرار بيدوسوا “إظهار” (بتستخبى تاني بعد 30 ثانية) أو “نسخ”. كل إظهار بيتسجل في سجل التدقيق، من غير كلمة المرور.',
           },
           {
-            en: 'Structure, Logic, Environment links and Marketing fill in from the outputs linked on the procedure stages (S3–S4, S9 and S11, S12). Marketing members outside the project see the marketing material only.',
-            ar: 'الهيكل والمنطق وروابط البيئات والتسويق بتتملى من المخرجات المربوطة على مراحل الإجراء (S3–S4، وS9 وS11، وS12). أعضاء التسويق اللي برّه المشروع بيشوفوا المواد التسويقية بس.',
+            en: 'Structure, Logic, Environment links and Marketing: click “Add” on a section, write a title, and attach a link, a project file or just a note. The pencil and the bin next to an item change or remove it. The project’s owner and managers, and organization owners, do this. Outputs linked on the procedure stages (S3–S4, S9 and S11, S12) also show up there by themselves, marked with their stage. Marketing members outside the project see the marketing material only.',
+            ar: 'الهيكل والمنطق وروابط البيئات والتسويق: اضغط “إضافة” على القسم، واكتب عنوان، وأرفق رابط أو ملف من المشروع أو ملاحظة بس. القلم والسلة اللي جنب العنصر بيعدّلوه أو يحذفوه. ده لمالك المشروع ومديريه ومالكي المؤسسة. والمخرجات المربوطة على مراحل الإجراء (S3–S4، وS9 وS11، وS12) بتظهر هناك لوحدها كمان، ومكتوب عليها مرحلتها. أعضاء التسويق اللي برّه المشروع بيشوفوا المواد التسويقية بس.',
           },
         ],
       },

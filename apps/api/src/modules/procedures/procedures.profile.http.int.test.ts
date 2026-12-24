@@ -3,7 +3,12 @@ import { withSystem } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
-import type { CredentialDto, EnvironmentDto, ProjectProfileDto } from './profile.service.js';
+import type {
+  CredentialDto,
+  EnvironmentDto,
+  ProfileItemDto,
+  ProjectProfileDto,
+} from './profile.service.js';
 
 // Delivery procedure (v1.2), task 8: the project profile, environments and sealed test accounts, on the real module
 // stack and a real PostgreSQL (RLS enforced).
@@ -234,5 +239,92 @@ describe('profile sections', () => {
     const mm = as('marketing_manager');
     expect((await mm.get(`projects/${p}/profile`)).status).toBe(404);
     expect((await mm.get(`projects/${p}/environments`)).status).toBe(404);
+  });
+
+  it('people add, change and remove items by hand; they show next to the stage outputs', async () => {
+    const p = await mkProject();
+    const add = await manager().post<ProfileItemDto>(`projects/${p}/profile/items`, {
+      section: 'logic',
+      title: 'Pricing rules',
+      url: 'https://docs.example.com/pricing',
+      notes: 'Agreed with the client',
+    });
+    expect(add.status, add.text).toBe(201);
+    expect(add.body).toMatchObject({ source: 'manual', linkKind: 'url', stageCode: null });
+    const note = await manager().post<ProfileItemDto>(`projects/${p}/profile/items`, {
+      section: 'structure',
+      title: 'One database per region',
+    });
+    expect(note.body.linkKind).toBeNull();
+
+    await linkAll(p);
+    const read = async () =>
+      (await manager().get<ProjectProfileDto>(`projects/${p}/profile`)).body.sections;
+    const logic = (await read()).logic;
+    expect(logic.some((i) => i.source === 'stage')).toBe(true);
+    expect(logic.at(-1)).toMatchObject({ id: add.body.id, name: 'Pricing rules' });
+
+    const path = `projects/${p}/profile/items/${add.body.id}`;
+    const changed = await manager().patch<ProfileItemDto>(path, { title: 'Prices', url: null });
+    expect(changed.status, changed.text).toBe(200);
+    expect(changed.body).toMatchObject({ name: 'Prices', url: null, linkKind: null });
+    expect(changed.body.notes).toBe('Agreed with the client');
+
+    expect((await manager().request('DELETE', path)).status).toBe(204);
+    expect((await read()).logic.some((i) => i.source === 'manual')).toBe(false);
+    expect((await manager().request('DELETE', path)).status).toBe(404);
+  });
+
+  it('takes only https addresses and live files of the same project, and keeps such a file', async () => {
+    const [p, other] = [await mkProject(), await mkProject()];
+    const mkFile = (projectId: string) =>
+      sys((tx) =>
+        tx.storedFile.create({
+          data: {
+            organizationId: h.fx.orgA.id,
+            uploadedByMembershipId: h.fx.orgA.memberships.department_manager.id,
+            resourceType: 'project',
+            resourceId: projectId,
+            fileName: 'erd.pdf',
+            declaredMime: 'application/pdf',
+            detectedMime: 'application/pdf',
+            sizeBytes: 10n,
+            sha256: 'a'.repeat(64),
+            storageKey: `files/profile-test/${projectId}`,
+            status: 'uploaded',
+            completedAt: new Date(),
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        }),
+      );
+    const [mine, foreign] = [await mkFile(p), await mkFile(other)];
+    const add = (body: Record<string, unknown>) =>
+      manager().post<ProfileItemDto>(`projects/${p}/profile/items`, {
+        section: 'structure',
+        title: 'ERD',
+        ...body,
+      });
+    expect((await add({ url: 'http://docs.example.com' })).status).toBe(400);
+    expect((await add({ url: 'https://docs.example.com', fileId: mine.id })).status).toBe(400);
+    expect((await add({ fileId: foreign.id })).status).toBe(404);
+    const ok = await add({ fileId: mine.id });
+    expect(ok.status, ok.text).toBe(201);
+    expect(ok.body.file).toMatchObject({ id: mine.id, fileName: 'erd.pdf' });
+
+    const kept = await owner().request('DELETE', `files/${mine.id}`);
+    expect(kept.status, kept.text).toBe(409);
+    expect((kept.body as { error: { details: unknown } }).error.details).toEqual({
+      usedBy: 'profile_item',
+    });
+  });
+
+  it('somebody who does not manage the profile, or is outside the project, cannot add to it', async () => {
+    const p = await mkProject();
+    const body = { section: 'logic', title: 'x' };
+    expect([403, 404]).toContain(
+      (await as('employee').post(`projects/${p}/profile/items`, body)).status,
+    );
+    const foreign = h.api.as(h.fx.orgB.users.owner, h.fx.orgB.id);
+    expect((await foreign.post(`projects/${p}/profile/items`, body)).status).toBe(404);
   });
 });

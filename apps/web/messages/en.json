@@ -1888,7 +1888,8 @@
         "linked": "This file is linked to a stage of a project. Unlink it there first.",
         "held": "A legal hold covers this file, so it cannot be deleted.",
         "forbidden": "Only the project’s owner, its managers and organization owners can delete its files.",
-        "failed": "The file was not deleted. Try again."
+        "failed": "The file was not deleted. Try again.",
+        "inProfile": "This file is used in the Profile tab of the project. Remove it there first."
       }
     }
   },
@@ -6251,7 +6252,7 @@
       "title": "Profile",
       "environments": "Environments and test accounts",
       "warning": "Test accounts only — never production admin credentials.",
-      "noEnvironments": "No environments yet.",
+      "noEnvironments": "No environments yet. Add the staging or demo address so the team can open it.",
       "marketingOnly": "You see the marketing material of this project.",
       "section": {
         "structure": "Structure",
@@ -6267,7 +6268,6 @@
         "other": "Other"
       },
       "loginRequired": "Login required",
-      "deleteEnvironment": "Delete environment",
       "reveal": "Reveal",
       "hide": "Hide",
       "copy": "Copy",
@@ -6287,11 +6287,46 @@
       "accountLabel": "Account name",
       "username": "Username",
       "secret": "Password or secret",
-      "sectionEmpty": "Nothing linked yet: it fills in as the stages' outputs are linked.",
-      "open": "Open",
-      "preview": "Preview",
-      "download": "Download",
-      "fileUnavailable": "This file is not available."
+      "sectionEmpty": "Nothing here yet.",
+      "fileUnavailable": "This file is not available.",
+      "environmentsSub": "Where the project runs, and the accounts to try it with.",
+      "sectionSub": {
+        "structure": "Architecture, data model and how the parts fit together.",
+        "logic": "Business rules, flows and decisions.",
+        "environments": "Repositories, dashboards and other addresses the team needs.",
+        "marketing": "Images, videos and texts to present the project."
+      },
+      "sectionEmptyManage": "Nothing here yet. Add a link, a file or a note. Outputs linked on the stages also show up here.",
+      "add": "Add",
+      "addTo": "Add to {section}",
+      "editItem": "Edit item",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "previewNamed": "Preview {name}",
+      "downloadNamed": "Download {name}",
+      "fromStage": "From stage {stage}",
+      "itemTitle": "Title",
+      "titleMissing": "Write a title.",
+      "attach": "What to attach",
+      "attachUrl": "Link",
+      "attachFile": "File",
+      "attachNone": "Note only",
+      "urlInvalid": "Write an address that starts with https://",
+      "file": "Project file",
+      "chooseFile": "Choose a file",
+      "noFiles": "No project files yet. Upload one below.",
+      "fileMissing": "Choose a file or upload one.",
+      "uploadNew": "Or drop a new file here",
+      "saved": "Saved",
+      "close": "Close",
+      "editEnvironment": "Edit environment",
+      "deleteEnvironmentTitle": "Delete {name}?",
+      "deleteEnvironmentText": "Its test accounts are deleted with it. This cannot be undone.",
+      "deleteAccountTitle": "Delete the account {name}?",
+      "deleteAccountText": "This cannot be undone.",
+      "deleteItemTitle": "Delete {name}?",
+      "deleteItemText": "It is removed from the profile. This cannot be undone.",
+      "deleteItemFileText": "It is removed from the profile. The file itself stays in the project’s files."
     }
   },
   "assistant": {

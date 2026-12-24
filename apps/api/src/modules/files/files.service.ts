@@ -447,6 +447,8 @@ export class FilesService {
         throw fileInUse('task_submission');
       if (await tx.stageOutput.count({ where: { organizationId, fileId } }))
         throw fileInUse('stage_output');
+      if (await tx.projectProfileItem.count({ where: { organizationId, fileId } }))
+        throw fileInUse('profile_item');
       if (
         file.version &&
         (await tx.clientShare.count({

@@ -32,12 +32,13 @@ export const unsupportedTarget = (type: string): UnprocessableEntityException =>
     },
   );
 
-export type FileUse = 'client_share' | 'task_submission' | 'stage_output';
+export type FileUse = 'client_share' | 'task_submission' | 'stage_output' | 'profile_item';
 
 const IN_USE_MESSAGE: Record<FileUse, string> = {
   client_share: 'This version is shared with the client; stop sharing it first',
   task_submission: 'The file was handed in with a task and is part of its record',
   stage_output: 'The file is linked to a stage of a project; unlink it there first',
+  profile_item: 'The file is used in the Profile tab of the project; remove it there first',
 };
 
 /** Deleting the file would leave something else pointing at nothing. */

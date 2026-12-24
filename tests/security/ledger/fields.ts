@@ -48,6 +48,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   deliverableId: 'deliverables',
   deliverableVersionIds: 'deliverable_versions',
   fileIds: 'files',
+  fileId: 'files',
   entryId: 'time_entries',
   scheduleId: 'work_schedules',
   folderId: 'knowledge_folders',

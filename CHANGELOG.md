@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Project profile: add links, project files and notes by hand to Structure, Logic, Environment links and Marketing, next to what the stages fill in. Environments can be edited. Also over the API and MCP (`add_profile_item`, `update_profile_item`, `remove_profile_item`).
 - Delete a project's files (Files tab, Studio and deliverable versions), for the project's owner and managers and organization owners. A file that is shared with the client, handed in with a task or linked to a stage is kept, and Plane says why. Also over the API and MCP (`delete_file`).
 - Chat (behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions, unread counters and drafts. A Chat page in the sidebar with a live badge, for desktop and phone, in English and Arabic. Also available over the API and MCP.
 - Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search (Arabic words are found with or without hamza and vowel marks), muting, who is writing and who is online, and links to a single message.
@@ -17,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 
 ### Changed
+- The Profile tab is laid out again: sections side by side with what belongs in each, forms in a dialog, and a question before anything is deleted.
 - Chat: your own messages are on the other side, in a graphite bubble, in conversations and threads.
 - People whose project role is "Reviewer" review the tasks of that project (start the review, complete, request changes), and whoever a task names as its reviewer reviews that task, whatever their role in the organization is. The owner of the organization and a project's owner and managers review every task of the project, their own too, so work does not wait when no reviewer is there; nobody else reviews their own work. On the board a submitted task goes to Completed in one move.
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.

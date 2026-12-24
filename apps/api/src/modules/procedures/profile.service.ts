@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { Tx } from '@plan/database';
+import type { StoredFile, Tx } from '@plan/database';
 import { can, type Permission } from '@plan/permissions';
-import type { CredentialBody, EnvironmentBody, ProfileSection } from '@plan/validation';
+import type {
+  CredentialBody,
+  EnvironmentBody,
+  ProfileItemBody,
+  ProfileItemPatch,
+  ProfileSection,
+} from '@plan/validation';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
@@ -30,13 +36,19 @@ export interface EnvironmentDto {
 }
 
 export interface ProfileItemDto {
-  stageCode: string;
-  stageName: string;
-  stageNameAr: string;
+  /** `stage`: a linked output of a stage. `manual`: added to the section by a person. */
+  source: 'stage' | 'manual';
+  /** Set on manual items: what the update and delete calls take. */
+  id: string | null;
+  notes: string;
+  stageCode: string | null;
+  stageName: string | null;
+  stageNameAr: string | null;
   key: string;
   name: string;
   nameAr: string;
-  linkKind: 'url' | 'knowledge' | 'file';
+  /** Null on a manual item that is a title and notes only. */
+  linkKind: 'url' | 'knowledge' | 'file' | null;
   url: string | null;
   knowledge: { id: string; title: string } | null;
   file: {
@@ -62,7 +74,7 @@ const MARKETING_ROLE = 'marketing_manager';
 
 /**
  * The project profile (spec §3): environments with their test accounts, and the structure / logic / environment /
- * marketing sections, which are views over the linked outputs of stages that carry a profile section. Secrets are
+ * marketing sections: the linked outputs of stages that carry a profile section, then what people added. Secrets are
  * sealed with `PROFILE_SECRETS` (aad binds each to its credential row), never listed, and revealed one at a time by
  * a project member holding `project_secret.reveal`; every reveal is audited without the secret.
  */
@@ -187,6 +199,90 @@ export class ProfileService {
         resourceType: 'project',
         resourceId: projectId,
         summary: { environmentId: envId, label: env.label, credentialsDeleted: creds.count },
+      });
+    });
+  }
+
+  // ---- section items added by hand ----------------------------------------------------------------
+
+  async createItem(
+    actor: Actor,
+    projectId: string,
+    body: ProfileItemBody,
+  ): Promise<ProfileItemDto> {
+    return this.projects.run(actor, async (tx) => {
+      const org = actor.organizationId;
+      await this.projects.loadWritable(tx, actor, projectId, 'project_profile.manage');
+      if (body.fileId) await this.projectFile(tx, org, projectId, body.fileId);
+      const row = await tx.projectProfileItem.create({
+        data: {
+          organizationId: org,
+          projectId,
+          section: body.section,
+          title: body.title,
+          url: body.url ?? null,
+          fileId: body.fileId ?? null,
+          notes: body.notes ?? '',
+          createdByMembershipId: actor.membershipId,
+        },
+      });
+      await recordChange(tx, actor, {
+        operation: 'procedure.profile_item.created',
+        resourceType: 'project',
+        resourceId: projectId,
+        summary: { itemId: row.id, section: row.section, title: row.title },
+      });
+      return this.item(tx, org, projectId, row.id);
+    });
+  }
+
+  async updateItem(
+    actor: Actor,
+    projectId: string,
+    itemId: string,
+    body: ProfileItemPatch,
+  ): Promise<ProfileItemDto> {
+    return this.projects.run(actor, async (tx) => {
+      const org = actor.organizationId;
+      await this.projects.loadWritable(tx, actor, projectId, 'project_profile.manage');
+      const before = await this.itemRow(tx, org, projectId, itemId);
+      if (body.fileId && body.fileId !== before.fileId)
+        await this.projectFile(tx, org, projectId, body.fileId);
+      await tx.projectProfileItem.updateMany({
+        where: { organizationId: org, projectId, id: itemId },
+        data: {
+          ...(body.section !== undefined ? { section: body.section } : {}),
+          ...(body.title !== undefined ? { title: body.title } : {}),
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+          ...(body.url !== undefined ? { url: body.url } : {}),
+          ...(body.fileId !== undefined ? { fileId: body.fileId } : {}),
+          ...(body.url ? { fileId: null } : {}),
+          ...(body.fileId ? { url: null } : {}),
+        },
+      });
+      await recordChange(tx, actor, {
+        operation: 'procedure.profile_item.updated',
+        resourceType: 'project',
+        resourceId: projectId,
+        summary: { itemId, changed: Object.keys(body) },
+      });
+      return this.item(tx, org, projectId, itemId);
+    });
+  }
+
+  async deleteItem(actor: Actor, projectId: string, itemId: string): Promise<void> {
+    await this.projects.run(actor, async (tx) => {
+      const org = actor.organizationId;
+      await this.projects.loadWritable(tx, actor, projectId, 'project_profile.manage');
+      const row = await this.itemRow(tx, org, projectId, itemId);
+      await tx.projectProfileItem.deleteMany({
+        where: { organizationId: org, projectId, id: itemId },
+      });
+      await recordChange(tx, actor, {
+        operation: 'procedure.profile_item.deleted',
+        resourceType: 'project',
+        resourceId: projectId,
+        summary: { itemId, section: row.section, title: row.title },
       });
     });
   }
@@ -366,6 +462,44 @@ export class ProfileService {
     return cred;
   }
 
+  private async itemRow(tx: Tx, org: string, projectId: string, itemId: string) {
+    const row = await tx.projectProfileItem.findFirst({
+      where: { organizationId: org, projectId, id: itemId },
+    });
+    if (!row) throw notFound('Profile item');
+    return row;
+  }
+
+  private async item(
+    tx: Tx,
+    org: string,
+    projectId: string,
+    itemId: string,
+  ): Promise<ProfileItemDto> {
+    const row = await this.itemRow(tx, org, projectId, itemId);
+    const file = row.fileId
+      ? await tx.storedFile.findFirst({ where: { organizationId: org, id: row.fileId } })
+      : null;
+    return toManualItem(row, file);
+  }
+
+  /** Only a live file of this very project can be linked (the row is locked: a deletion waits, then sees the link). */
+  private async projectFile(tx: Tx, org: string, projectId: string, fileId: string) {
+    await tx.$queryRaw`SELECT id FROM files WHERE organization_id = ${org}::uuid AND id = ${fileId}::uuid FOR UPDATE`;
+    const file = await tx.storedFile.findFirst({
+      where: {
+        organizationId: org,
+        id: fileId,
+        resourceType: { in: ['project', 'project_studio'] },
+        resourceId: projectId,
+        status: { in: ['uploaded', 'clean'] },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!file) throw notFound('File');
+  }
+
   private async environment(
     tx: Tx,
     org: string,
@@ -421,16 +555,21 @@ export class ProfileService {
       },
       orderBy: { position: 'asc' },
     });
-    if (!stages.length) return out;
-    const outputs = await tx.stageOutput.findMany({
-      where: {
-        organizationId: org,
-        stageId: { in: stages.map((s) => s.id) },
-        linkKind: { not: null },
-      },
-      orderBy: { position: 'asc' },
+    const outputs = stages.length
+      ? await tx.stageOutput.findMany({
+          where: {
+            organizationId: org,
+            stageId: { in: stages.map((s) => s.id) },
+            linkKind: { not: null },
+          },
+          orderBy: { position: 'asc' },
+        })
+      : [];
+    const manual = await tx.projectProfileItem.findMany({
+      where: { organizationId: org, projectId, section: { in: wanted } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    const fileIds = outputs.flatMap((o) => (o.fileId ? [o.fileId] : []));
+    const fileIds = [...outputs, ...manual].flatMap((o) => (o.fileId ? [o.fileId] : []));
     const docIds = outputs.flatMap((o) => (o.knowledgeDocumentId ? [o.knowledgeDocumentId] : []));
     const [files, docs] = await Promise.all([
       fileIds.length
@@ -450,6 +589,9 @@ export class ProfileService {
           ? docs.find((x) => x.id === o.knowledgeDocumentId)
           : undefined;
         const item: ProfileItemDto = {
+          source: 'stage',
+          id: null,
+          notes: '',
           stageCode: stage.code,
           stageName: stage.name,
           stageNameAr: stage.nameAr,
@@ -459,23 +601,50 @@ export class ProfileService {
           linkKind: o.linkKind as ProfileItemDto['linkKind'],
           url: o.url,
           knowledge: d ? { id: d.id, title: d.title } : null,
-          file: f
-            ? {
-                id: f.id,
-                fileName: f.fileName,
-                mimeType: f.detectedMime ?? f.declaredMime,
-                sizeBytes: Number(f.sizeBytes),
-                usable: f.status === 'clean',
-              }
-            : null,
+          file: f ? toItemFile(f) : null,
         };
         for (const s of stage.profileSections as ProfileSection[]) {
           if (wanted.includes(s)) out[s].push(item);
         }
       }
     }
+    for (const row of manual)
+      out[row.section as ProfileSection].push(
+        toManualItem(row, files.find((x) => x.id === row.fileId) ?? null),
+      );
     return out;
   }
+}
+
+function toItemFile(f: StoredFile): NonNullable<ProfileItemDto['file']> {
+  return {
+    id: f.id,
+    fileName: f.fileName,
+    mimeType: f.detectedMime ?? f.declaredMime,
+    sizeBytes: Number(f.sizeBytes),
+    usable: f.status === 'clean',
+  };
+}
+
+function toManualItem(
+  row: { id: string; title: string; url: string | null; notes: string },
+  file: StoredFile | null,
+): ProfileItemDto {
+  return {
+    source: 'manual',
+    id: row.id,
+    notes: row.notes,
+    stageCode: null,
+    stageName: null,
+    stageNameAr: null,
+    key: row.id,
+    name: row.title,
+    nameAr: row.title,
+    linkKind: row.url ? 'url' : file ? 'file' : null,
+    url: row.url,
+    knowledge: null,
+    file: file ? toItemFile(file) : null,
+  };
 }
 
 function toCredential(c: { id: string; label: string; username: string; updatedAt: Date }) {

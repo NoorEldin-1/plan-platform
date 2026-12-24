@@ -2194,6 +2194,19 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  project_profile_items {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text section
+    text title
+    text url "nullable"
+    uuid file_id "nullable"
+    text notes
+    uuid created_by_membership_id
+    timestamptz created_at
+    timestamptz updated_at
+  }
   environment_credentials {
     uuid id PK
     uuid organization_id

@@ -404,7 +404,7 @@ describe('delete', () => {
     const projectId = await mkProject();
     const added = await ownerA().post(`projects/${projectId}/members`, {
       membershipId: h.fx.orgA.memberships.employee.id,
-      role: 'member',
+      role: 'contributor',
     });
     expect(added.status, added.text).toBeLessThan(300);
     return projectId;

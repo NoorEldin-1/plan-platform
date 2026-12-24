@@ -26,6 +26,7 @@ const TABLES = [
   'tailoring_logs',
   'template_recommendations',
   'project_environments',
+  'project_profile_items',
   'environment_credentials',
 ] as const;
 

@@ -142,10 +142,17 @@ export const SCREENS: readonly Screen[] = [
     '/projects/:id/profile',
     { en: 'Project profile', ar: 'ملف المشروع' },
     {
-      en: 'Technical profile of the project: environments and their credentials.',
-      ar: 'الملف التقني للمشروع: البيئات وبيانات الدخول بتاعتها.',
+      en: 'Environments and their test accounts, and the structure, logic, environment links and marketing of the project: from the stages, or added by hand.',
+      ar: 'البيئات وحسابات الاختبار بتاعتها، والهيكل والمنطق وروابط البيئات والتسويق للمشروع: من المراحل أو مضافة يدوي.',
     },
-    ['get_project_profile', 'list_project_environments', 'create_project_environment'],
+    [
+      'get_project_profile',
+      'add_profile_item',
+      'update_profile_item',
+      'remove_profile_item',
+      'list_project_environments',
+      'create_project_environment',
+    ],
     'projects',
   ),
   s(

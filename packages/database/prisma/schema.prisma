@@ -3277,6 +3277,27 @@ model ProjectEnvironment {
   @@map("project_environments")
 }
 
+/// Material added by hand to a section of the project profile: a title with at most one link (address or file) and notes.
+model ProjectProfileItem {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  projectId             String   @map("project_id") @db.Uuid
+  /// structure | logic | environments | marketing
+  section               String
+  title                 String
+  url                   String?
+  fileId                String?  @map("file_id") @db.Uuid
+  notes                 String   @default("")
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, createdAt], map: "project_profile_items_org_project_idx")
+  @@index([organizationId, fileId], map: "project_profile_items_org_file_idx")
+  @@map("project_profile_items")
+}
+
 /// A test account of an environment. The secret is sealed (AES-GCM keyring); it is never returned by a list.
 model EnvironmentCredential {
   id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

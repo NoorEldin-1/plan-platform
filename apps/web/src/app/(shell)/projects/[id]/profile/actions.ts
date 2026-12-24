@@ -5,6 +5,8 @@ import type {
   CredentialInput,
   EnvironmentCredential,
   EnvironmentInput,
+  ProfileItem,
+  ProfileItemInput,
   ProjectEnvironment,
 } from '../../../../../lib/api/procedures';
 import { getProceduresApi } from '../../../../../lib/api/procedures.server';
@@ -15,6 +17,40 @@ export async function createEnvironmentAction(
   body: EnvironmentInput,
 ): Promise<ActionResult<ProjectEnvironment>> {
   return toActionResult(async () => (await getProceduresApi()).createEnvironment(projectId, body));
+}
+
+export async function updateEnvironmentAction(
+  projectId: string,
+  envId: string,
+  body: EnvironmentInput,
+): Promise<ActionResult<ProjectEnvironment>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).updateEnvironment(projectId, envId, body),
+  );
+}
+
+/** Adds an item to a profile section, or changes one that was added by hand. */
+export async function saveProfileItemAction(
+  projectId: string,
+  itemId: string | null,
+  body: ProfileItemInput,
+): Promise<ActionResult<ProfileItem>> {
+  return toActionResult(async () => {
+    const api = await getProceduresApi();
+    return itemId
+      ? api.updateProfileItem(projectId, itemId, body)
+      : api.createProfileItem(projectId, body);
+  });
+}
+
+export async function deleteProfileItemAction(
+  projectId: string,
+  itemId: string,
+): Promise<ActionResult<null>> {
+  return toActionResult(async () => {
+    await (await getProceduresApi()).deleteProfileItem(projectId, itemId);
+    return null;
+  });
 }
 
 export async function deleteEnvironmentAction(

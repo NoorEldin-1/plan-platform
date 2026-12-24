@@ -120,6 +120,7 @@ export function deleteErrorKey(error: { code: string; details?: unknown }) {
     if (usedBy === 'client_share') return 'shared';
     if (usedBy === 'task_submission') return 'submitted';
     if (usedBy === 'stage_output') return 'linked';
+    if (usedBy === 'profile_item') return 'inProfile';
   }
   if (error.code === 'LEGAL_HOLD_ACTIVE') return 'held';
   if (error.code === 'FORBIDDEN') return 'forbidden';
