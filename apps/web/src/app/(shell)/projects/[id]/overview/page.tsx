@@ -121,6 +121,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
       <ProjectFiles
         deliverables={result.data.detail.deliverables.map((d) => ({ id: d.id, name: d.name }))}
         readOnly={result.data.detail.readOnly}
+        canDelete={result.data.detail.capabilities.deleteFiles && !result.data.detail.readOnly}
       />
       <ProjectDiscussion projectId={id} readOnly={result.data.detail.readOnly} />
     </>

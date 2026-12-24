@@ -173,6 +173,7 @@ describe('schema/migration consistency', () => {
         'template_recommendations',
         'mcp_tokens',
         'project_environments',
+        'project_profile_items',
         'environment_credentials',
         'users',
         'workspaces',

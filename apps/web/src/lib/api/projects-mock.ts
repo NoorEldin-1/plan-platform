@@ -213,6 +213,7 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       archive: can('project.archive'),
       deliver: live && can('project.deliver'),
       manageMembers: live && can('project.manage_members'),
+      deleteFiles: live && can('file.delete'),
     };
   }
   function allowed(r: Rec): ProjectStatus[] {

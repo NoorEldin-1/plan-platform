@@ -16,6 +16,7 @@ export const FILE_ERROR = {
   UPLOAD_EXPIRED: 'UPLOAD_EXPIRED',
   TOO_MANY_PENDING: 'TOO_MANY_PENDING_UPLOADS',
   STORAGE_UNAVAILABLE: 'FILES_UNAVAILABLE',
+  IN_USE: 'FILE_IN_USE',
 } as const;
 
 /** Policy violations of an upload keep the storage package's code, prefixed: FILE_SIZE_EXCEEDED, ... */
@@ -30,6 +31,19 @@ export const unsupportedTarget = (type: string): UnprocessableEntityException =>
       resourceType: type,
     },
   );
+
+export type FileUse = 'client_share' | 'task_submission' | 'stage_output' | 'profile_item';
+
+const IN_USE_MESSAGE: Record<FileUse, string> = {
+  client_share: 'This version is shared with the client; stop sharing it first',
+  task_submission: 'The file was handed in with a task and is part of its record',
+  stage_output: 'The file is linked to a stage of a project; unlink it there first',
+  profile_item: 'The file is used in the Profile tab of the project; remove it there first',
+};
+
+/** Deleting the file would leave something else pointing at nothing. */
+export const fileInUse = (usedBy: FileUse): ConflictException =>
+  conflict(FILE_ERROR.IN_USE, IN_USE_MESSAGE[usedBy], { usedBy });
 
 /** The file exists and the caller may see it, but it cannot be used (yet, or ever). */
 export const notAvailable = (status: string): ConflictException =>

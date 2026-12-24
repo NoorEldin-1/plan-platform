@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLE_KEYS, roleKey } from './definition.js';
+import { PROFILE_SECTIONS, ROLE_KEYS, roleKey } from './definition.js';
 
 const uuid = z.uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -86,6 +86,28 @@ export const environmentBody = z.object({
 });
 export type EnvironmentBody = z.infer<typeof environmentBody>;
 export const environmentPatch = environmentBody.partial();
+
+const profileItemFields = z.object({
+  section: z.enum(PROFILE_SECTIONS),
+  title: z.string().trim().min(1).max(160),
+  url: z
+    .url()
+    .max(2000)
+    .refine((u) => u.startsWith('https://'), { message: 'Only https:// links are allowed' })
+    .nullish(),
+  /** A file of the project (its Files tab or its Studio). */
+  fileId: uuid.nullish(),
+  notes: z.string().trim().max(2000).optional(),
+});
+const oneLink = (v: { url?: string | null | undefined; fileId?: string | null | undefined }) =>
+  !(v.url && v.fileId);
+const ONE_LINK = { message: 'Give an address or a file, not both', path: ['fileId'] };
+/** Material a person adds to a section of the project profile. */
+export const profileItemBody = profileItemFields.refine(oneLink, ONE_LINK);
+export type ProfileItemBody = z.infer<typeof profileItemBody>;
+/** A new address replaces the file and the other way round. */
+export const profileItemPatch = profileItemFields.partial().refine(oneLink, ONE_LINK);
+export type ProfileItemPatch = z.infer<typeof profileItemPatch>;
 
 export const credentialBody = z.object({
   label: z.string().trim().min(1).max(120),

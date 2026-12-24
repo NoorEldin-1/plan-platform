@@ -79,6 +79,7 @@ describe('capabilitiesFor', () => {
       archive: true,
       deliver: true,
       manageMembers: true,
+      deleteFiles: true,
     });
     // a wide role is not enough: the project must be yours to run
     expect(capabilitiesFor(principal([orgGrant('project_manager')]), project())).toEqual({
@@ -86,12 +87,14 @@ describe('capabilitiesFor', () => {
       archive: false,
       deliver: false,
       manageMembers: false,
+      deleteFiles: false,
     });
     expect(capabilitiesFor(principal([orgGrant('employee')]), project())).toEqual({
       update: false,
       archive: false,
       deliver: false,
       manageMembers: false,
+      deleteFiles: false,
     });
   });
 });

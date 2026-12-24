@@ -65,6 +65,17 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
     label: 'Security probe',
     url: 'https://probe.example.test',
   }),
+  'POST /projects/{id}/profile/items': (idFor) => ({
+    section: 'logic',
+    title: 'Security probe',
+    url: undefined,
+    fileId: idFor('files'),
+  }),
+  'PATCH /projects/{id}/profile/items/{itemId}': () => ({
+    title: 'Security probe',
+    url: undefined,
+    fileId: undefined,
+  }),
   'PATCH /projects/{id}/environments/{envId}': () => ({ label: 'Security probe' }),
   'POST /projects/{id}/environments/{envId}/credentials': () => ({
     label: 'Security probe',

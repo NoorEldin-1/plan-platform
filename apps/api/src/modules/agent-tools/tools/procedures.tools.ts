@@ -5,6 +5,8 @@ import {
   environmentBody,
   environmentPatch,
   linkOutput,
+  profileItemBody,
+  profileItemPatch,
   recommendBody,
   reopenStage,
   roleDefaultsBody,
@@ -31,6 +33,7 @@ const recommendInput = recommendBody.extend({ locale: z.enum(['en', 'ar']).defau
 const templateId = idParam('Procedure template id (use list_procedure_templates to find it)');
 const projectId = idParam('Project id (use search or list_my_projects to find it)');
 const envId = idParam('Environment id (use list_project_environments to find it)');
+const itemId = idParam('Profile item id (use get_project_profile: items with source "manual")');
 const credId = idParam('Test account (credential) id (use list_project_environments)');
 /** Stage codes and output / criterion keys are case-sensitive: they are passed on as given (not lower-cased). */
 const stageCode = z
@@ -348,9 +351,55 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     permission: 'procedure.read',
     route: 'GET /projects/:id/profile',
     description:
-      'Read the profile of a project: its environments (without secrets) and the profile sections.',
+      'Read the profile of a project: its environments (without secrets) and the sections structure, logic, environments (links) and marketing. Items come from linked stage outputs (source "stage") or were added by a person (source "manual").',
     input: routeInput({ id: projectId }),
     run: (actor, args) => svc(ProfileService).get(actor, args.id.toLowerCase()),
+  }),
+  tool({
+    name: 'add_profile_item',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: false,
+    permission: 'project_profile.manage',
+    route: 'POST /projects/:id/profile/items',
+    description:
+      'Add something by hand to a section of the project profile: section (structure, logic, environments, marketing), title, and optionally an https url or the fileId of a project file (not both), and notes.',
+    input: routeInput({ id: projectId }, profileItemBody),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], profileItemBody);
+      return svc(ProfileService).createItem(actor, params.id!, rest);
+    },
+  }),
+  tool({
+    name: 'update_profile_item',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: false,
+    permission: 'project_profile.manage',
+    route: 'PATCH /projects/:id/profile/items/:itemId',
+    description:
+      'Edit an item somebody added by hand to the project profile (section, title, url or fileId, notes). Items that come from stages are changed on the stage.',
+    input: routeInput({ id: projectId, itemId }, profileItemPatch),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id', 'itemId'], profileItemPatch);
+      return svc(ProfileService).updateItem(actor, params.id!, params.itemId!, rest);
+    },
+  }),
+  tool({
+    name: 'remove_profile_item',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: true,
+    permission: 'project_profile.manage',
+    route: 'DELETE /projects/:id/profile/items/:itemId',
+    description:
+      'Remove an item somebody added by hand to the project profile. The linked file itself stays in the project.',
+    input: routeInput({ id: projectId, itemId }),
+    run: async (actor, args) => {
+      const { params } = splitArgs(args, ['id', 'itemId']);
+      await svc(ProfileService).deleteItem(actor, params.id!, params.itemId!);
+      return { deleted: true };
+    },
   }),
   tool({
     name: 'list_project_environments',

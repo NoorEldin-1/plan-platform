@@ -19,6 +19,7 @@ export interface ProjectCapabilities {
   archive: boolean;
   deliver: boolean;
   manageMembers: boolean;
+  deleteFiles: boolean;
 }
 
 /** What the caller may do with a project (the UI shows only these actions; the API re-checks each). */
@@ -32,5 +33,6 @@ export function capabilitiesFor(
     archive: has('project.archive'),
     deliver: has('project.deliver'),
     manageMembers: has('project.manage_members'),
+    deleteFiles: has('file.delete'),
   };
 }

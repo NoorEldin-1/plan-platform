@@ -14,9 +14,11 @@ import './files.css';
 export async function ProjectFiles({
   deliverables,
   readOnly,
+  canDelete,
 }: {
   deliverables: { id: string; name: string }[];
   readOnly: boolean;
+  canDelete: boolean;
 }) {
   const session = await getSession();
   if (session.mock || deliverables.length === 0) return null;
@@ -39,6 +41,7 @@ export async function ProjectFiles({
           deliverableName={d.name}
           initial={lists[i] ?? null}
           canUpload={canUpload}
+          canDelete={canDelete}
         />
       ))}
     </section>

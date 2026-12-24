@@ -117,6 +117,38 @@ test.describe.serial('project profile', () => {
     await context.close();
   });
 
+  test('adds a link and a note to a section by hand, edits one and deletes it', async ({
+    browser,
+  }) => {
+    const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+    const page = await context.newPage();
+    await openTab(page);
+    const logic = page.getByTestId('profile-section-logic');
+    await expect(logic.getByTestId('section-empty-logic')).toBeVisible();
+
+    await logic.getByTestId('item-add-logic').click();
+    await page.getByTestId('item-title').fill('Pricing rules');
+    await page.getByTestId('item-url').fill('docs.example.com');
+    await page.getByTestId('item-save').click();
+    await expect(page.getByText('Write an address that starts with https://')).toBeVisible();
+    await page.getByTestId('item-url').fill('https://docs.example.com/pricing');
+    await page.getByTestId('item-notes').fill('Agreed with the client');
+    await page.getByTestId('item-save').click();
+    const link = logic.getByRole('link', { name: 'Pricing rules' });
+    await expect(link).toHaveAttribute('href', 'https://docs.example.com/pricing');
+
+    await logic.getByTestId('item-edit').click();
+    await expect(page.getByTestId('item-title')).toHaveValue('Pricing rules');
+    await page.getByTestId('item-title').fill('Prices');
+    await page.getByTestId('item-save').click();
+    await expect(logic.getByRole('link', { name: 'Prices' })).toBeVisible();
+
+    await logic.getByTestId('item-delete').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(logic.getByTestId('section-empty-logic')).toBeVisible();
+    await context.close();
+  });
+
   test('the profile fits a phone in Arabic', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'ar', PHONE);
     const page = await context.newPage();

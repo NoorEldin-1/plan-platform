@@ -216,7 +216,12 @@ export class StagesService {
           data = { linkKind: 'knowledge', url: null, knowledgeDocumentId: doc.id, fileId: null };
         } else {
           const file = await tx.storedFile.findFirst({
-            where: { organizationId: org, id: input.fileId, status: { in: ['uploaded', 'clean'] } },
+            where: {
+              organizationId: org,
+              id: input.fileId,
+              status: { in: ['uploaded', 'clean'] },
+              deletedAt: null,
+            },
             select: { id: true },
           });
           if (!file) throw notFound('File');

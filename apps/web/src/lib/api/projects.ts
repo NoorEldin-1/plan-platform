@@ -22,6 +22,8 @@ export interface ProjectCapabilities {
   archive: boolean;
   deliver: boolean;
   manageMembers: boolean;
+  /** Delete files of the project (Files tab, Studio, deliverable versions). */
+  deleteFiles: boolean;
 }
 
 export interface Project {

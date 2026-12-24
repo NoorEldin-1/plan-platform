@@ -589,6 +589,8 @@ erDiagram
     timestamptz expires_at
     timestamptz completed_at "nullable"
     text reject_reason "nullable"
+    timestamptz deleted_at "nullable"
+    uuid deleted_by_membership_id "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -2189,6 +2191,19 @@ erDiagram
     boolean requires_login
     text notes
     int position
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  project_profile_items {
+    uuid id PK
+    uuid organization_id
+    uuid project_id
+    text section
+    text title
+    text url "nullable"
+    uuid file_id "nullable"
+    text notes
+    uuid created_by_membership_id
     timestamptz created_at
     timestamptz updated_at
   }

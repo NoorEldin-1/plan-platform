@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@plan/ui';
+import { ConfirmProvider, ToastProvider } from '@plan/ui';
 import en from '../../../messages/en.json';
 import ar from '../../../messages/ar.json';
 import type { DeliverableVersion, FileItem } from '../../lib/api/files';
@@ -15,22 +15,29 @@ vi.mock('./actions', () => ({
   getFileAction: vi.fn(),
   listVersionsAction: vi.fn(),
   downloadLinkAction: vi.fn(),
+  deleteFileAction: vi.fn(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const refresh = vi.hoisted(() => vi.fn());
 
 import {
   completeUploadAction,
   createUploadAction,
+  deleteFileAction,
   downloadLinkAction,
   getFileAction,
   listVersionsAction,
 } from './actions';
 import { DeliverableVersions } from './deliverable-versions';
+import { FileLibrary } from './file-library';
 import { FileUpload } from './file-upload';
 
 const wrap = (ui: ReactNode, locale: 'en' | 'ar' = 'en') =>
   render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar}>
-      <ToastProvider>{ui}</ToastProvider>
+      <ToastProvider>
+        <ConfirmProvider>{ui}</ConfirmProvider>
+      </ToastProvider>
     </NextIntlClientProvider>,
   );
 
@@ -143,6 +150,60 @@ describe('DeliverableVersions', () => {
     expect(screen.getByText('No versions yet. Upload the first one below.')).toBeTruthy();
     expect(screen.getByTestId('upload-d1')).toBeTruthy();
     expect(screen.getByTestId('version-note')).toBeTruthy();
+  });
+});
+
+describe('deleting files', () => {
+  afterEach(() => vi.clearAllMocks());
+  const library = (canDelete: boolean) => (
+    <FileLibrary
+      resourceType="project"
+      resourceId="p1"
+      files={[file({ resourceType: 'project', version: null })]}
+      previews={{}}
+      canUpload={false}
+      canDelete={canDelete}
+      emptyTitle=""
+      emptyText=""
+    />
+  );
+
+  it('offers it only to those who may', () => {
+    wrap(library(false));
+    expect(screen.queryByTestId('delete-file')).toBeNull();
+  });
+
+  it('asks first, then deletes and refreshes', async () => {
+    vi.mocked(deleteFileAction).mockResolvedValue({ ok: true, data: undefined });
+    wrap(library(true));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete logo.png' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(deleteFileAction).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete logo.png' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(deleteFileAction).toHaveBeenCalledWith('f1');
+  });
+
+  it('says why a version is kept', async () => {
+    vi.mocked(deleteFileAction).mockResolvedValue({
+      ok: false,
+      error: { status: 409, code: 'FILE_IN_USE', message: '', details: { usedBy: 'client_share' } },
+    });
+    wrap(
+      <DeliverableVersions
+        deliverableId="d1"
+        deliverableName="B"
+        canUpload={false}
+        canDelete
+        initial={[version(1)]}
+      />,
+    );
+    await userEvent.click(screen.getByTestId('delete-version'));
+    const buttons = await screen.findAllByRole('button', { name: 'Delete' });
+    await userEvent.click(buttons.at(-1)!);
+    expect(await screen.findByText(/shared with the client/)).toBeTruthy();
+    expect(screen.getByTestId('version-row')).toBeTruthy();
   });
 });
 

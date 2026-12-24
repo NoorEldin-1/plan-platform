@@ -866,6 +866,12 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       [A.id, ids.project],
     );
     await one(
+      'projectProfileItem',
+      `INSERT INTO project_profile_items (organization_id, project_id, section, title, url, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'logic', 'Sec', 'https://sec.example.test', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
       'environmentCredential',
       `INSERT INTO environment_credentials (organization_id, environment_id, label, secret_ciphertext,
          secret_key_version, created_by_membership_id)

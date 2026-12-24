@@ -3,20 +3,32 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { Badge, Button, Card, Field, Input, Switch, Textarea, useToast } from '@plan/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Icon,
+  Input,
+  Modal,
+  Switch,
+  Textarea,
+  useConfirm,
+  useToast,
+} from '@plan/ui';
 import { Select } from '../controls';
-import { downloadLinkAction } from '../files/actions';
+import { ProfileSectionCard } from './profile-section';
 import {
   createCredentialAction,
   createEnvironmentAction,
   deleteCredentialAction,
   deleteEnvironmentAction,
   revealCredentialAction,
+  updateEnvironmentAction,
 } from '../../app/(shell)/projects/[id]/profile/actions';
 import type {
   EnvironmentCredential,
   EnvironmentKind,
-  ProfileItem,
   ProfileSection,
   ProjectEnvironment,
   ProjectProfile,
@@ -29,21 +41,19 @@ const KINDS: EnvironmentKind[] = ['staging', 'production', 'demo', 'docs', 'othe
 const REVEAL_MS = 30_000;
 const MASK = '••••••';
 
-/** The Profile tab: environments with their test accounts, then the structure / logic / marketing material. */
+/** The Profile tab: environments with their test accounts, then the structure / logic / links / marketing material. */
 export function ProfileView({ profile: p, locale }: { profile: ProjectProfile; locale: Locale }) {
   const t = useTranslations('procedures.profile');
   const sections: ProfileSection[] =
     p.access === 'full' ? ['structure', 'logic', 'environments', 'marketing'] : ['marketing'];
   return (
-    <div className="stack" data-testid="profile-view" data-access={p.access}>
+    <div className="pf-page" data-testid="profile-view" data-access={p.access}>
       {p.access === 'full' ? (
-        <Card>
-          <div className="row wrap gap-sm pc-tailor-head">
-            <h2>{t('environments')}</h2>
-          </div>
-          <p className="pf-warn" role="note" data-testid="credentials-warning">
-            {t('warning')}
-          </p>
+        <Card
+          title={t('environments')}
+          sub={t('environmentsSub')}
+          actions={p.can.manage ? <EnvironmentDialog projectId={p.projectId} /> : null}
+        >
           {p.environments.length ? (
             <ul className="pf-envs">
               {p.environments.map((e) => (
@@ -51,23 +61,24 @@ export function ProfileView({ profile: p, locale }: { profile: ProjectProfile; l
               ))}
             </ul>
           ) : (
-            <p className="muted" data-testid="no-environments">
+            <p className="pf-empty" data-testid="no-environments">
               {t('noEnvironments')}
             </p>
           )}
-          {p.can.manage ? <EnvironmentForm projectId={p.projectId} /> : null}
+          <p className="pf-warn" role="note" data-testid="credentials-warning">
+            <Icon name="lock" size={14} /> {t('warning')}
+          </p>
         </Card>
       ) : (
         <p className="muted" data-testid="marketing-only">
           {t('marketingOnly')}
         </p>
       )}
-      {sections.map((s) => (
-        <Card key={s}>
-          <h2>{t(`section.${s}`)}</h2>
-          <SectionItems items={p.sections[s]} section={s} locale={locale} />
-        </Card>
-      ))}
+      <div className="pf-sections">
+        {sections.map((s) => (
+          <ProfileSectionCard key={s} section={s} profile={p} locale={locale} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -82,8 +93,16 @@ function EnvironmentCard({
   const t = useTranslations('procedures.profile');
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const remove = async () => {
+    const ok = await confirm({
+      title: t('deleteEnvironmentTitle', { name: env.label }),
+      text: t('deleteEnvironmentText'),
+      confirmLabel: t('delete'),
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     const res = await deleteEnvironmentAction(p.projectId, env.id);
     setBusy(false);
@@ -115,16 +134,19 @@ function EnvironmentCard({
       {p.can.manage ? (
         <div className="pf-env-foot">
           <CredentialForm projectId={p.projectId} envId={env.id} />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="trash"
-            disabled={busy}
-            onClick={() => void remove()}
-            data-testid="env-delete"
-          >
-            {t('deleteEnvironment')}
-          </Button>
+          <span className="pf-acts">
+            <EnvironmentDialog projectId={p.projectId} env={env} />
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              icon="trash"
+              aria-label={t('deleteNamed', { name: env.label })}
+              disabled={busy}
+              onClick={() => void remove()}
+              data-testid="env-delete"
+            />
+          </span>
         </div>
       ) : null}
     </li>
@@ -143,6 +165,7 @@ function CredentialRow({
   const t = useTranslations('procedures.profile');
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [secret, setSecret] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -177,6 +200,13 @@ function CredentialRow({
     }
   };
   const remove = async () => {
+    const ok = await confirm({
+      title: t('deleteAccountTitle', { name: cred.label }),
+      text: t('deleteAccountText'),
+      confirmLabel: t('delete'),
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     const res = await deleteCredentialAction(p.projectId, env.id, cred.id);
     setBusy(false);
@@ -237,53 +267,84 @@ function CredentialRow({
   );
 }
 
-function EnvironmentForm({ projectId }: { projectId: string }) {
+/** "Add environment", or the pencil of an existing one: the same form in a dialog. */
+function EnvironmentDialog({ projectId, env }: { projectId: string; env?: ProjectEnvironment }) {
+  const t = useTranslations('procedures.profile');
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {env ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          iconOnly
+          icon="edit"
+          aria-label={t('editNamed', { name: env.label })}
+          onClick={() => setOpen(true)}
+          data-testid="env-edit"
+        />
+      ) : (
+        <Button size="sm" icon="plus" onClick={() => setOpen(true)} data-testid="env-add">
+          {t('addEnvironment')}
+        </Button>
+      )}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={env ? t('editEnvironment') : t('addEnvironment')}
+        closeLabel={t('close')}
+        width="520px"
+      >
+        <EnvironmentForm projectId={projectId} env={env} onClose={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+function EnvironmentForm({
+  projectId,
+  env,
+  onClose,
+}: {
+  projectId: string;
+  env: ProjectEnvironment | undefined;
+  onClose: () => void;
+}) {
   const t = useTranslations('procedures.profile');
   const router = useRouter();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<EnvironmentKind>('staging');
-  const [label, setLabel] = useState('');
-  const [url, setUrl] = useState('');
-  const [requiresLogin, setRequiresLogin] = useState(false);
-  const [notes, setNotes] = useState('');
+  const [kind, setKind] = useState<EnvironmentKind>(env?.kind ?? 'staging');
+  const [label, setLabel] = useState(env?.label ?? '');
+  const [url, setUrl] = useState(env?.url ?? '');
+  const [requiresLogin, setRequiresLogin] = useState(env?.requiresLogin ?? false);
+  const [notes, setNotes] = useState(env?.notes ?? '');
   const [busy, setBusy] = useState(false);
   const https = /^https:\/\/\S+$/.test(url.trim());
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const res = await createEnvironmentAction(projectId, {
+    const body = {
       kind,
       label: label.trim(),
       url: url.trim(),
       requiresLogin,
       notes: notes.trim(),
-    });
+    };
+    const res = env
+      ? await updateEnvironmentAction(projectId, env.id, body)
+      : await createEnvironmentAction(projectId, body);
     setBusy(false);
     if (!res.ok) {
       toast(res.error.message || t('failed'), { tone: 'red', icon: 'alert' });
       return;
     }
-    setOpen(false);
-    setLabel('');
-    setUrl('');
-    setNotes('');
-    setRequiresLogin(false);
+    onClose();
     router.refresh();
   };
 
-  if (!open) {
-    return (
-      <div>
-        <Button size="sm" onClick={() => setOpen(true)} data-testid="env-add">
-          {t('addEnvironment')}
-        </Button>
-      </div>
-    );
-  }
   return (
-    <form className="stack pf-form" onSubmit={(e) => void submit(e)} data-testid="env-form">
+    <form className="pf-form" onSubmit={(e) => void submit(e)} data-testid="env-form">
       <Field label={t('kindLabel')}>
         <Select
           value={kind}
@@ -327,7 +388,7 @@ function EnvironmentForm({ projectId }: { projectId: string }) {
         >
           {t('save')}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" onClick={onClose}>
           {t('cancel')}
         </Button>
       </div>
@@ -373,7 +434,7 @@ function CredentialForm({ projectId, envId }: { projectId: string; envId: string
     );
   }
   return (
-    <form className="stack pf-form" onSubmit={(e) => void submit(e)} data-testid="cred-form">
+    <form className="pf-form" onSubmit={(e) => void submit(e)} data-testid="cred-form">
       <Field label={t('accountLabel')}>
         <Input value={label} onChange={(e) => setLabel(e.target.value)} data-testid="cred-label" />
       </Field>
@@ -408,98 +469,5 @@ function CredentialForm({ projectId, envId }: { projectId: string; envId: string
         </Button>
       </div>
     </form>
-  );
-}
-
-function SectionItems({
-  items,
-  section,
-  locale,
-}: {
-  items: ProfileItem[];
-  section: ProfileSection;
-  locale: Locale;
-}) {
-  const t = useTranslations('procedures.profile');
-  const toast = useToast();
-  const [previews, setPreviews] = useState<Record<string, string>>({});
-  if (!items.length) {
-    return (
-      <p className="muted" data-testid={`section-empty-${section}`}>
-        {t('sectionEmpty')}
-      </p>
-    );
-  }
-  const name = (i: ProfileItem) => (locale === 'ar' && i.nameAr ? i.nameAr : i.name);
-  const media = (i: ProfileItem) =>
-    i.file && /^(image|video)\//.test(i.file.mimeType) && i.file.usable;
-  const link = async (fileId: string): Promise<string | null> => {
-    const res = await downloadLinkAction(fileId);
-    if (!res.ok) {
-      toast(t('fileUnavailable'), { tone: 'amber', icon: 'lock' });
-      return null;
-    }
-    return res.data.url;
-  };
-
-  return (
-    <ul
-      className={section === 'marketing' ? 'pf-items pf-gallery' : 'pf-items'}
-      data-testid={`section-${section}`}
-    >
-      {items.map((i) => {
-        const id = `${i.stageCode}-${i.key}`;
-        const preview = previews[id];
-        return (
-          <li key={id} className="pf-item" data-testid={`profile-item-${id}`}>
-            <span className="pc-code">{i.stageCode}</span>
-            <span className="pf-item-name">{name(i)}</span>
-            {i.linkKind === 'url' && i.url ? (
-              <a href={i.url} target="_blank" rel="noopener noreferrer" className="pc-link">
-                {t('open')}
-              </a>
-            ) : null}
-            {i.linkKind === 'knowledge' && i.knowledge ? (
-              <a href={`/knowledge/${encodeURIComponent(i.knowledge.id)}`} className="pc-link">
-                {i.knowledge.title}
-              </a>
-            ) : null}
-            {i.file ? (
-              <span className="row wrap gap-sm">
-                <span className="muted">{i.file.fileName}</span>
-                {media(i) && !preview ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      void link(i.file!.id).then(
-                        (u) => u && setPreviews((cur) => ({ ...cur, [id]: u })),
-                      )
-                    }
-                  >
-                    {t('preview')}
-                  </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!i.file.usable}
-                  onClick={() => void link(i.file!.id).then((u) => u && window.location.assign(u))}
-                >
-                  {t('download')}
-                </Button>
-              </span>
-            ) : null}
-            {preview && i.file ? (
-              i.file.mimeType.startsWith('video/') ? (
-                <video className="pf-media" src={preview} controls preload="metadata" />
-              ) : (
-                <img className="pf-media" src={preview} alt={name(i)} />
-              )
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

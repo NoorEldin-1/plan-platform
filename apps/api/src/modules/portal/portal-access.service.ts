@@ -198,7 +198,11 @@ export class PortalAccessService {
       };
 
       const versions = await tx.deliverableVersion.findMany({
-        where: { organizationId: org, deliverableId: { in: deliverables.map((d) => d.id) } },
+        where: {
+          organizationId: org,
+          deliverableId: { in: deliverables.map((d) => d.id) },
+          file: { deletedAt: null },
+        },
         select: { deliverableId: true, versionNo: true },
       });
       const latest = new Map<string, number>();
@@ -691,14 +695,19 @@ export class PortalAccessService {
     });
     if (!deliverable) throw notFound('Deliverable');
     const top = await tx.deliverableVersion.findFirst({
-      where: { organizationId: org, deliverableId: deliverable.id },
+      where: { organizationId: org, deliverableId: deliverable.id, file: { deletedAt: null } },
       orderBy: { versionNo: 'desc' },
       select: { versionNo: true },
     });
     if (!top) throw noVersion();
     if (body.revision === undefined) return top.versionNo;
     const wanted = await tx.deliverableVersion.findFirst({
-      where: { organizationId: org, deliverableId: deliverable.id, versionNo: body.revision },
+      where: {
+        organizationId: org,
+        deliverableId: deliverable.id,
+        versionNo: body.revision,
+        file: { deletedAt: null },
+      },
       select: { id: true },
     });
     if (!wanted) throw revisionUnknown();

@@ -188,6 +188,7 @@ const SECTIONS = [
       'TailoringLog',
       'TemplateRecommendation',
       'ProjectEnvironment',
+      'ProjectProfileItem',
       'EnvironmentCredential',
     ],
   ],

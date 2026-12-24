@@ -59,6 +59,7 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 
 ## Comments, files and notifications
 - Comments support mentions; a mentioned person is notified. Rich text is cleaned on the server.
+- The project's owner and managers, and organization owners, can delete a project's files. A file shared with the client, handed in with a task or linked to a stage is kept, and Plane says why.
 - Files upload directly to private storage and are scanned for viruses first. An infected file is quarantined and cannot be opened.
 - Notifications (`/notifications`) arrive in the app in real time and by e-mail. Choose what you receive in your preferences. A failed delivery is shown so you can tell.
 

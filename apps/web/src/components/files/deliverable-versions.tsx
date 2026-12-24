@@ -7,6 +7,7 @@ import type { DeliverableVersion, FileItem } from '../../lib/api/files';
 import { useFormat } from '../../lib/use-format';
 import { downloadLinkAction, listVersionsAction } from './actions';
 import { FileUpload } from './file-upload';
+import { useDeleteFile } from './use-delete-file';
 
 export interface DeliverableVersionsProps {
   deliverableId: string;
@@ -14,6 +15,7 @@ export interface DeliverableVersionsProps {
   /** Server-rendered list (newest first); `null` when it could not be loaded. */
   initial: DeliverableVersion[] | null;
   canUpload: boolean;
+  canDelete?: boolean;
 }
 
 function statusTone(s: FileItem['status']): 'green' | 'amber' | 'red' | 'gray' {
@@ -29,6 +31,7 @@ export function DeliverableVersions({
   deliverableName,
   initial,
   canUpload,
+  canDelete = false,
 }: DeliverableVersionsProps) {
   const t = useTranslations('files');
   const f = useFormat();
@@ -44,6 +47,8 @@ export function DeliverableVersions({
       setFailed(false);
     } else setFailed(true);
   }, [deliverableId]);
+
+  const { remove, deletingId } = useDeleteFile(() => void reload());
 
   const download = async (file: FileItem) => {
     const res = await downloadLinkAction(file.id);
@@ -109,6 +114,18 @@ export function DeliverableVersions({
                   >
                     <Icon name="download" size={14} /> {t('download')}
                   </Button>
+                  {canDelete ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="trash"
+                      loading={deletingId === v.file.id}
+                      onClick={() => void remove(v.file)}
+                      data-testid="delete-version"
+                    >
+                      {t('delete.confirm')}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             </li>
