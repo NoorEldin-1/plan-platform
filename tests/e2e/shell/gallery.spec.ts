@@ -74,9 +74,10 @@ test.describe('Component gallery', () => {
     await page.waitForTimeout(500);
     const vp = page.viewportSize()!;
     const box = (await drawer.boundingBox())!;
-    // It floats 12px inside the frame.
+    // It floats 12px inside the frame; on a phone it fills the screen.
     expect(box.x + box.width).toBeGreaterThanOrEqual(vp.width - 14);
-    expect(box.x).toBeGreaterThan(vp.width / 2);
+    if (vp.width > 640) expect(box.x).toBeGreaterThan(vp.width / 2);
+    else expect(box.width).toBe(vp.width);
     await page.keyboard.press('Escape');
     await seedPrefs(context, baseURL!, { locale: 'ar' });
     await page.reload();
