@@ -60,6 +60,7 @@ export const BODY_OVERRIDES: Readonly<Record<string, (idFor: IdFor) => Record<st
   'POST /projects/{projectId}/budget/lines': () => ({ name: 'Security probe', planned: '100.00' }),
   'POST /tasks/{id}/submit': () => ({ deliverableVersionIds: [], fileIds: [] }),
   'POST /projects/{id}/procedure/stages/{code}/reopen': () => ({ reason: 'Security probe' }),
+  'POST /projects/{id}/procedure/gates/{code}/decision': () => ({ decision: 'approve' }),
   'POST /projects/{id}/environments': () => ({
     kind: 'staging',
     label: 'Security probe',

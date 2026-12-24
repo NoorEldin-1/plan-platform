@@ -1,9 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({}));
-
-const { linkProblem } = await import('./stage-drawer');
+import { describe, expect, it } from 'vitest';
+import { linkProblem } from './link-problem';
 
 describe('linkProblem', () => {
   it('names the reason a link cannot be saved', () => {

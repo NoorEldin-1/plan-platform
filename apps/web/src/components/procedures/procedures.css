@@ -114,8 +114,6 @@
     background: var(--surface-3);
     color: var(--ink);
   }
-  .pc-check,
-  .pc-outputs,
   .pc-log {
     list-style: none;
     margin: 0;
@@ -123,24 +121,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  .pc-linker {
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .pc-missing ul {
-    margin: 4px 0 0;
-    padding-inline-start: 18px;
-    color: var(--muted);
-  }
-  .pc-reopen {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    border-top: 1px solid var(--line-2);
-    padding-top: 12px;
   }
   @media (max-width: 640px) {
     .pc-head {
@@ -151,6 +131,187 @@
       min-width: 0;
       flex-basis: 100%;
     }
+  }
+}
+
+/* Side panels of the procedure: a stage's requirements and a gate's approval. */
+@layer components {
+  .rq {
+    display: grid;
+    gap: 24px;
+  }
+  .rq p,
+  .rq h3 {
+    margin: 0;
+  }
+  .rq-note {
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--r);
+    background: var(--surface-3);
+    color: var(--ink);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .rq-note > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--muted);
+  }
+  .rq-note[data-tone='warn'] {
+    background: var(--amber-bg);
+  }
+  .rq-note[data-tone='warn'] > svg {
+    color: var(--amber);
+  }
+  .rq-progress {
+    display: grid;
+    gap: 10px;
+  }
+  .rq-progress-line,
+  .rq-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rq-progress-line .muted,
+  .rq-head > span {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .rq-head {
+    margin-bottom: 8px;
+  }
+  .rq-head h3 {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .rq-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .rq-list > li + li {
+    border-top: 1px solid var(--line);
+  }
+  .rq-check .x-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 14px;
+    line-height: 1.45;
+  }
+  .rq-check[data-done] .x-check {
+    color: var(--muted);
+  }
+  .rq-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 10px 14px;
+  }
+  .rq-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1.5px dashed var(--faint);
+    border-radius: 50%;
+  }
+  .rq-mark[data-done] {
+    border: 0;
+    background: var(--green);
+    color: var(--surface);
+  }
+  .rq-main {
+    display: grid;
+    flex: 1;
+    gap: 3px;
+    justify-items: start;
+    min-width: 0;
+  }
+  .rq-name {
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .rq-sub {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+  .rq-target {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 6px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--blue);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .rq-target:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .rq-target > svg {
+    flex: none;
+  }
+  .rq-stage {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .rq-stage:hover {
+    background: var(--surface-3);
+  }
+  .rq-stage:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+  .rq-linker {
+    display: grid;
+    gap: 14px;
+    padding: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .rq-linker > .seg {
+    display: flex;
+  }
+  .rq-linker > .seg button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .rq-linker-acts {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .rq-error {
+    color: var(--red);
+    font-size: var(--fs-sm);
+  }
+  .rq-who {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 }
 

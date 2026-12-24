@@ -72,7 +72,7 @@ Releasing a hold needs a reason and lifts the block; the hold stays in the list 
 
 ## Delivery procedures
 - Needs the `procedures` flag (default on). Owners (`procedure.manage`) copy a built-in template in `/admin/procedures`, edit stages, weights (must total 100), criteria and outputs, and publish a new version; projects keep the version they were created with. Default role holders are set on the same page.
-- Gates are decided by the gate's role holder (management by default) in Approvals. Tailoring after creation goes through the organization's change-request approval template.
+- Gates are decided by the gate's role holder (management by default) in Approvals, or by the project's owner and managers on the project's Work tab. Tailoring after creation goes through the organization's change-request approval template.
 - Project environments and test accounts need `project_profile.manage`; revealing a secret needs `project_secret.reveal` and project membership. Production needs `PROFILE_SECRET_KEYS` (see `security.md` for rotation).
 
 ## AI policy

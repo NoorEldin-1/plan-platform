@@ -121,8 +121,8 @@ export const SCREENS: readonly Screen[] = [
     '/projects/:id/procedure',
     { en: 'Project work', ar: 'عمل المشروع' },
     {
-      en: 'The procedure stages (S1..S12, C1, M1 and the project’s own X1, X2...) and gates (G1..G3) beside their tasks: start a stage, tick its criteria, link outputs, complete or reopen it, or add stages the project needs.',
-      ar: 'مراحل الإجراء (S1..S12 وC1 وM1 ومراحل المشروع الخاصة X1 وX2...) والبوابات (G1..G3) جنب تاسكاتها: ابدأ المرحلة، علّم معاييرها، اربط مخرجاتها، اقفلها أو افتحها تاني، أو ضيف مراحل المشروع محتاجها.',
+      en: 'The procedure stages (S1..S12, C1, M1 and the project’s own X1, X2...) and gates (G1..G3) beside their tasks: start a stage, tick its criteria, link outputs, complete or reopen it, approve a gate or send it back, or add stages the project needs.',
+      ar: 'مراحل الإجراء (S1..S12 وC1 وM1 ومراحل المشروع الخاصة X1 وX2...) والبوابات (G1..G3) جنب تاسكاتها: ابدأ المرحلة، علّم معاييرها، اربط مخرجاتها، اقفلها أو افتحها تاني، اعتمد البوابة أو رجّعها، أو ضيف مراحل المشروع محتاجها.',
     },
     [
       'get_project_procedure',
@@ -132,6 +132,7 @@ export const SCREENS: readonly Screen[] = [
       'link_stage_output',
       'complete_procedure_stage',
       'reopen_procedure_stage',
+      'decide_procedure_gate',
       'prepare_project_plan',
       'suggest_procedure_stages',
       'add_procedure_stages',

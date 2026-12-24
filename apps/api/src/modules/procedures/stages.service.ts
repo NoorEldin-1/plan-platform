@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Tx } from '@plan/database';
-import { can } from '@plan/permissions';
-import { canOpen, missingForDone, type LinkOutputInput } from '@plan/validation';
+import { can, orgResource } from '@plan/permissions';
+import {
+  canOpen,
+  missingForDone,
+  type DecideGateInput,
+  type LinkOutputInput,
+} from '@plan/validation';
 import { ApprovalsService } from '../approvals/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
 import { forbidden, notFound } from '../organizations/errors.js';
-import { ProjectsService, projectResource } from '../projects/index.js';
+import { ProjectsService, canLeadProject, projectResource } from '../projects/index.js';
 import { featureDisabled } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 import {
@@ -47,6 +52,8 @@ export interface StageOutputDto {
   url: string | null;
   knowledgeDocumentId: string | null;
   fileId: string | null;
+  /** The title of the linked knowledge page or the name of the linked file. */
+  linkTitle: string | null;
   linkedAt: string | null;
 }
 
@@ -69,10 +76,15 @@ export interface StageDto {
   rejectionReason: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  completedByMembershipId: string | null;
   missing: string[];
   blockedBy: string | null;
   /** The caller may work on this stage (its owner role holder or assignee, or a project manager). */
   canAct: boolean;
+  /** Gates: the caller may approve it or send it back now (an approver, or the project's owner / a manager). */
+  canDecide: boolean;
+  /** Gates: the caller may open the approval request itself. */
+  canOpenApproval: boolean;
   criteria: StageCriterionDto[];
   outputs: StageOutputDto[];
 }
@@ -351,6 +363,60 @@ export class StagesService {
         return { reason, relocked };
       },
     );
+  }
+
+  /**
+   * Approves a gate or sends its phase back, from the project. The project's owner and managers (and organization
+   * owners) may always decide; anybody else must be an approver of the request, as on the Approvals page.
+   */
+  async decideGate(
+    actor: Actor,
+    projectId: string,
+    code: string,
+    input: DecideGateInput,
+  ): Promise<ProjectProcedureDto> {
+    const { requestId, revision, leads } = await this.projects.run(actor, async (tx) => {
+      await this.flagOn(tx, actor);
+      const project = await this.projects.loadReadable(tx, actor, projectId);
+      authorize(actor.principal, 'procedure.read', projectResource(project));
+      const org = actor.organizationId;
+      const gate = await tx.projectStage.findFirst({
+        where: { organizationId: org, projectId: project.id, code, kind: 'gate' },
+      });
+      if (!gate) throw notFound('Gate');
+      const leads = canLeadProject(actor.principal, 'project.update', project);
+      const assigned = gate.approvalRequestId
+        ? await tx.approvalStepApprover.findFirst({
+            where: {
+              organizationId: org,
+              requestId: gate.approvalRequestId,
+              membershipId: actor.membershipId,
+            },
+            select: { id: true },
+          })
+        : null;
+      if (!leads && !assigned) throw forbidden();
+      if (project.status === 'archived') throw invalidState('The project is archived');
+      const request =
+        gate.status === 'pending' && gate.approvalRequestId
+          ? await tx.approvalRequest.findFirst({
+              where: { organizationId: org, id: gate.approvalRequestId, status: 'pending' },
+              select: { id: true, resourceRevision: true },
+            })
+          : null;
+      if (!request) throw invalidState(`${code} is not waiting for approval`);
+      return { requestId: request.id, revision: request.resourceRevision, leads };
+    });
+    await this.approvals.decideTrusted(
+      actor,
+      requestId,
+      input.decision === 'approve'
+        ? { decision: 'approve', resourceRevision: revision }
+        : { decision: 'request_changes', resourceRevision: revision, reason: input.reason },
+      undefined,
+      leads,
+    );
+    return this.get(actor, projectId);
   }
 
   // ---- internals -----------------------------------------------------------------------------------
@@ -635,6 +701,32 @@ export class StagesService {
       }),
       this.progressService.forProject(tx, org, projectId),
     ]);
+    const requestIds = rows.flatMap((r) => (r.approvalRequestId ? [r.approvalRequestId] : []));
+    const docIds = outputs.flatMap((o) => (o.knowledgeDocumentId ? [o.knowledgeDocumentId] : []));
+    const fileIds = outputs.flatMap((o) => (o.fileId ? [o.fileId] : []));
+    const [requests, docs, files] = await Promise.all([
+      tx.approvalRequest.findMany({
+        where: { organizationId: org, id: { in: requestIds } },
+        select: {
+          id: true,
+          submitterMembershipId: true,
+          approvers: {
+            where: { membershipId: actor.membershipId },
+            select: { status: true },
+          },
+        },
+      }),
+      tx.knowledgeDocument.findMany({
+        where: { organizationId: org, id: { in: docIds } },
+        select: { id: true, title: true },
+      }),
+      tx.storedFile.findMany({
+        where: { organizationId: org, id: { in: fileIds } },
+        select: { id: true, fileName: true },
+      }),
+    ]);
+    const leads = canLeadProject(actor.principal, 'project.update', project);
+    const seesApprovals = can(actor.principal, 'approval.read', orgResource(org));
     const status = statusMap(rows);
     const resource = projectResource(project);
     const mayWork = can(actor.principal, 'project_stage.update', resource);
@@ -654,6 +746,7 @@ export class StagesService {
       stages: rows.map((r) => {
         const c = criteria.filter((x) => x.stageId === r.id);
         const o = outputs.filter((x) => x.stageId === r.id);
+        const request = requests.find((x) => x.id === r.approvalRequestId);
         const block =
           r.kind === 'stage'
             ? canOpen(r.code, { definition: proc.definition, statuses: status as never })
@@ -677,6 +770,7 @@ export class StagesService {
           rejectionReason: r.rejectionReason,
           startedAt: iso(r.startedAt),
           completedAt: iso(r.completedAt),
+          completedByMembershipId: r.completedByMembershipId,
           missing:
             r.kind === 'stage'
               ? missingForDone({
@@ -693,6 +787,17 @@ export class StagesService {
             r.kind === 'stage' &&
             mayWork &&
             (manager || r.assigneeMembershipId === actor.membershipId || holds(r.ownerRole)),
+          canDecide:
+            r.kind === 'gate' &&
+            r.status === 'pending' &&
+            project.status !== 'archived' &&
+            request !== undefined &&
+            (leads || request.approvers.some((a) => a.status === 'pending')),
+          canOpenApproval:
+            request !== undefined &&
+            (seesApprovals ||
+              request.approvers.length > 0 ||
+              request.submitterMembershipId === actor.membershipId),
           criteria: c.map((x) => ({
             key: x.key,
             text: x.text,
@@ -709,6 +814,10 @@ export class StagesService {
             url: x.url,
             knowledgeDocumentId: x.knowledgeDocumentId,
             fileId: x.fileId,
+            linkTitle:
+              docs.find((d) => d.id === x.knowledgeDocumentId)?.title ??
+              files.find((f) => f.id === x.fileId)?.fileName ??
+              null,
             linkedAt: iso(x.linkedAt),
           })),
         };

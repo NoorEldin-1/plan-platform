@@ -20001,6 +20001,104 @@
         }
       }
     },
+    "/projects/{id}/procedure/gates/{code}/decision": {
+      "post": {
+        "operationId": "post_projects_id_procedure_gates_code_decision",
+        "summary": "decideGate",
+        "tags": [
+          "projects"
+        ],
+        "x-source": "apps/api/src/modules/procedures/project-procedure.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "procedure.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "const": "approve"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "const": "send_back"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "decision",
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "x-zod-schema": "decideGate"
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/procedure/progress": {
       "get": {
         "operationId": "get_projects_id_procedure_progress",

@@ -2,6 +2,7 @@ import {
   addStagesBody,
   credentialBody,
   credentialPatch,
+  decideGate,
   environmentBody,
   environmentPatch,
   linkOutput,
@@ -40,6 +41,15 @@ const stageCode = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_]{0,31}$/)
   .describe('Stage code, as shown by get_project_procedure');
+const gateCode = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,31}$/)
+  .describe('Gate code (G1, G2, G3), as shown by get_project_procedure');
+/** `decideGate` as one object: the route's own schema then asks for the reason when sending back. */
+const gateInput = z.object({
+  decision: z.enum(['approve', 'send_back']),
+  reason: z.string().max(1000).optional().describe('Required when sending back'),
+});
 const itemKey = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,63}$/)
@@ -340,6 +350,21 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     run: (actor, args) => {
       const { rest } = splitArgs(args, ['id', 'code'], reopenStage);
       return svc(StagesService).reopen(actor, args.id.toLowerCase(), args.code, rest.reason);
+    },
+  }),
+  tool({
+    name: 'decide_procedure_gate',
+    module: 'procedures',
+    kind: 'write',
+    sensitive: true,
+    permission: 'procedure.read',
+    route: 'POST /projects/:id/procedure/gates/:code/decision',
+    description:
+      'Approve a gate (G1..G3) of a project or send it back with a reason, while it waits for approval (status "pending" in get_project_procedure). For the project owner, its managers, organization owners and the approvers of the gate. Approving opens the next stages; sending back returns the last finished stage of the phase to in progress.',
+    input: routeInput({ id: projectId, code: gateCode }, gateInput),
+    run: (actor, args) => {
+      const { rest } = splitArgs(args, ['id', 'code'], decideGate);
+      return svc(StagesService).decideGate(actor, args.id.toLowerCase(), args.code, rest);
     },
   }),
   // -- project profile -----------------------------------------------------------------------------------------------

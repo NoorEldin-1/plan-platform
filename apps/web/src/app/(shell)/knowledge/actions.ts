@@ -19,6 +19,15 @@ export async function createFolderAction(input: {
   return run((api) => api.createFolder(input));
 }
 
+/** Id and title of the pages the caller may read, for pickers. */
+export async function listDocumentTitlesAction(): Promise<
+  ActionResult<{ id: string; title: string }[]>
+> {
+  return run(async (api) =>
+    (await api.listDocuments()).items.map((d) => ({ id: d.id, title: d.title })),
+  );
+}
+
 export async function createDocumentAction(input: {
   title: string;
   kind: DocumentKind;

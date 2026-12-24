@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import {
   addStagesBody,
+  decideGate,
   linkOutput,
   reopenStage,
   starterPlanRequest,
   suggestStagesBody,
   tailoringRequest,
   type AddStagesInput,
+  type DecideGateInput,
   type LinkOutputInput,
   type StarterPlanRequest,
   type SuggestStagesInput,
@@ -181,5 +183,18 @@ export class ProjectProcedureController {
     @Body(new ZodPipe(reopenStage)) body: { reason: string },
   ) {
     return this.stages.reopen(actor, id, stage, body.reason);
+  }
+
+  /** Approves a gate or sends its phase back. For the project's owner and managers, and the gate's approvers. */
+  @Post('gates/:code/decision')
+  @HttpCode(200)
+  @RequireAnyScope('procedure.read')
+  decideGate(
+    @CurrentActor() actor: Actor,
+    @Param('id', UuidPipe) id: string,
+    @Param('code', code) gate: string,
+    @Body(new ZodPipe(decideGate)) body: DecideGateInput,
+  ) {
+    return this.stages.decideGate(actor, id, gate, body);
   }
 }

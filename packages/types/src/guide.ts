@@ -849,8 +849,8 @@ export const SECTIONS: Section[] = [
             ar: 'افتح المشروع وتبويب “العمل”. المراحل على الجنب مقسومة ومعاها البوابة اللي بتقفل كل جزء. اختار مرحلة تشوف تاسكاتها بس كلوحة أو قائمة أو متأخرات أو تقويم، واسحب أي تاسك على مرحلة عشان تنقله ليها.',
           },
           {
-            en: 'With a stage picked, press “Requirements”: tick its exit criteria and link its outputs (a https address, a knowledge page or a project file). “Mark done” appears once nothing is missing.',
-            ar: 'وانت مختار المرحلة اضغط “المتطلبات”: علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة، أو ملف من المشروع). “تحديد كمكتمل” بيظهر لما ميبقاش فيه حاجة ناقصة.',
+            en: 'With a stage picked, press “Requirements”: the panel says how many are left. Tick the exit criteria and link the outputs (a https address, or a knowledge page or project file picked by name; a new file can be uploaded there). “Mark done” appears once nothing is missing.',
+            ar: 'وانت مختار المرحلة اضغط “المتطلبات”: اللوحة بتقولك فاضل كام. علّم على معايير الخروج واربط المخرجات (عنوان https، أو صفحة معرفة أو ملف من المشروع تختاره بالاسم، وتقدر ترفع ملف جديد من هناك). “تحديد كمكتمل” بيظهر لما ميبقاش فيه حاجة ناقصة.',
           },
           {
             en: 'Need more stages? Press “Suggest extra stages” under the list. Plane reads the project’s details and suggests stages with their requirements and tasks; pick the ones you want, rename or move them, or write your own, then confirm. For those who manage the project.',
@@ -861,8 +861,8 @@ export const SECTIONS: Section[] = [
             ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يبدأها ويقفلها. لأي حد تاني “بدء” و“تحديد كمكتمل” بيفضلوا مقفولين، واللوحة بتقول مين صاحب المرحلة. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
           },
           {
-            en: 'When the last stage of a phase is done, its gate asks the Management holder for approval in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Work tab. Approved: the next stages open. Rejected: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
-            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد من صاحب دور الإدارة في الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب العمل. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو اترفضت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
+            en: 'When the last stage of a phase is done, its gate asks for approval. The project’s owner and managers press the gate (G1, G2 or G3) in the list of stages and choose “Approve”, or “Send back” with a reason. The Management holder can decide there too, or in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Work tab. Approved: the next stages open. Sent back: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد. صاحب المشروع ومديرينه يضغطوا على البوابة (G1 أو G2 أو G3) في قائمة المراحل ويختاروا “اعتماد”، أو “إعادة” مع السبب. وصاحب دور الإدارة يقدر يقرر من نفس المكان أو من الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب العمل. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو رجعت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
           },
           {
             en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',

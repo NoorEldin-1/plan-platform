@@ -55,6 +55,13 @@ export type TailoringRequestInput = z.infer<typeof tailoringRequest>;
 export const stageCommand = z.object({ reason: z.string().trim().max(1000).optional() });
 export const reopenStage = z.object({ reason });
 
+/** A decision on a gate from the project itself. Sending back needs a reason: it is shown on the stage that reopens. */
+export const decideGate = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('approve') }),
+  z.object({ decision: z.literal('send_back'), reason }),
+]);
+export type DecideGateInput = z.infer<typeof decideGate>;
+
 export const linkOutput = z.discriminatedUnion('linkKind', [
   z.object({
     linkKind: z.literal('url'),

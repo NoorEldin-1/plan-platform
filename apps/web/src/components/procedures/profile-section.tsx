@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   Button,
@@ -15,16 +15,13 @@ import {
   useConfirm,
   useToast,
 } from '@plan/ui';
-import { Select } from '../controls';
-import { downloadLinkAction, listFilesAction } from '../files/actions';
-import { FileUpload } from '../files/file-upload';
-import '../files/files.css';
+import { downloadLinkAction } from '../files/actions';
 import {
   deleteProfileItemAction,
   saveProfileItemAction,
 } from '../../app/(shell)/projects/[id]/profile/actions';
-import type { FileItem } from '../../lib/api/files';
 import type { ProfileItem, ProfileSection, ProjectProfile } from '../../lib/api/procedures';
+import { FilePicker } from './file-picker';
 
 const HTTPS = /^https:\/\/\S+$/;
 type Link = 'none' | 'url' | 'file';
@@ -279,25 +276,8 @@ function ItemForm({
   const [url, setUrl] = useState(item?.url ?? '');
   const [fileId, setFileId] = useState(item?.file?.id ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
-  const [files, setFiles] = useState<Pick<FileItem, 'id' | 'fileName'>[]>(
-    item?.file ? [item.file] : [],
-  );
   const [error, setError] = useState<'title' | 'url' | 'file' | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (kind !== 'file') return;
-    let live = true;
-    void listFilesAction({ resourceType: 'project', resourceId: projectId }).then((res) => {
-      if (!live || !res.ok) return;
-      const usable = res.data.filter((f) => f.status === 'clean' || f.status === 'uploaded');
-      // Keep what is chosen already (a Studio file, or an upload that finished meanwhile).
-      setFiles((cur) => [...usable, ...cur.filter((c) => !usable.some((f) => f.id === c.id))]);
-    });
-    return () => {
-      live = false;
-    };
-  }, [kind, projectId]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -368,30 +348,17 @@ function ItemForm({
         </Field>
       ) : null}
       {kind === 'file' ? (
-        <>
-          <Field label={t('file')} error={error === 'file' ? t('fileMissing') : undefined}>
-            <Select
-              value={fileId}
-              onChange={setFileId}
-              options={[
-                { value: '', label: t(files.length ? 'chooseFile' : 'noFiles') },
-                ...files.map((f) => ({ value: f.id, label: f.fileName })),
-              ]}
-              testId="item-file"
-            />
-          </Field>
-          <FileUpload
-            resourceType="project"
-            resourceId={projectId}
-            label={t('uploadNew')}
-            testId="item-upload"
-            onUploaded={(f) => {
-              setFiles((cur) => [f, ...cur.filter((c) => c.id !== f.id)]);
-              setFileId(f.id);
-              setError(null);
-            }}
-          />
-        </>
+        <FilePicker
+          projectId={projectId}
+          value={fileId}
+          current={item?.file ?? null}
+          onChange={(id) => {
+            setFileId(id);
+            setError(null);
+          }}
+          error={error === 'file' ? t('fileMissing') : undefined}
+          testId="item"
+        />
       ) : null}
       <Field label={t('notes')}>
         <Textarea

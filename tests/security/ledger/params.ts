@@ -105,6 +105,7 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/projects/{id}/procedure/stages/{code}/criteria/{key}', { value: 'scope' }],
   ['/projects/{id}/procedure/stages/{code}/outputs/{key}', { value: 'brief' }],
   ['/projects/{id}/procedure/stages/{code}', { value: 'S1' }],
+  ['/projects/{id}/procedure/gates/{code}', { value: 'G1' }],
   ['/projects/{id}', { table: 'projects' }],
   ['/client-access/grants/{grantId}', { table: 'client_access_grants' }],
   ['/client-access/shares/{shareId}', { table: 'client_shares' }],
