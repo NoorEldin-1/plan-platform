@@ -167,15 +167,17 @@ function SectionItem({
         />
       </span>
       <div className="pf-item-main">
-        <b className="pf-item-name" dir="auto">
+        <b className="pf-item-name">
           {i.linkKind === 'url' && i.url ? (
             <a href={i.url} target="_blank" rel="noopener noreferrer">
-              {name}
+              <bdi>{name}</bdi>
             </a>
           ) : i.linkKind === 'knowledge' && i.knowledge ? (
-            <a href={`/knowledge/${encodeURIComponent(i.knowledge.id)}`}>{name}</a>
+            <a href={`/knowledge/${encodeURIComponent(i.knowledge.id)}`}>
+              <bdi>{name}</bdi>
+            </a>
           ) : (
-            name
+            <bdi>{name}</bdi>
           )}
         </b>
         {i.source === 'stage' ? (
@@ -193,8 +195,8 @@ function SectionItem({
           </span>
         ) : null}
         {i.notes ? (
-          <p className="pf-item-notes" dir="auto">
-            {i.notes}
+          <p className="pf-item-notes">
+            <bdi>{i.notes}</bdi>
           </p>
         ) : null}
       </div>

@@ -169,7 +169,7 @@
 }
 .pf-sections {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 22rem), 40%), 1fr));
   gap: 16px;
 }
 .pf-sections > .card {
