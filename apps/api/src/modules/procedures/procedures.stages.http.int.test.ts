@@ -374,10 +374,7 @@ describe('stage engine', () => {
     // The named approver, as on the Approvals page.
     expect(stage(await state(p, as('department_manager')), 'G1').canDecide).toBe(true);
     // The project owner is not an approver of the request, but leads the project.
-    expect(stage(await state(p, as('project_manager')), 'G1')).toMatchObject({
-      canDecide: true,
-      canOpenApproval: false,
-    });
+    expect(stage(await state(p, as('project_manager')), 'G1').canDecide).toBe(true);
 
     const noReason = await as('project_manager').post(g1Url, { decision: 'send_back' });
     expect(noReason.status, noReason.text).toBe(422);

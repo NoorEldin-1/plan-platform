@@ -74,7 +74,9 @@ test.describe('Component gallery', () => {
     await page.waitForTimeout(500);
     const vp = page.viewportSize()!;
     const box = (await drawer.boundingBox())!;
-    expect(box.x + box.width).toBeGreaterThanOrEqual(vp.width - 2);
+    // It floats 12px inside the frame.
+    expect(box.x + box.width).toBeGreaterThanOrEqual(vp.width - 14);
+    expect(box.x).toBeGreaterThan(vp.width / 2);
     await page.keyboard.press('Escape');
     await seedPrefs(context, baseURL!, { locale: 'ar' });
     await page.reload();
@@ -83,7 +85,7 @@ test.describe('Component gallery', () => {
     const drawerAr = page.getByRole('dialog', { name: 'تفاصيل المهمة' });
     await expect(drawerAr).toBeVisible();
     await page.waitForTimeout(500);
-    expect((await drawerAr.boundingBox())!.x).toBeLessThanOrEqual(2);
+    expect((await drawerAr.boundingBox())!.x).toBeLessThanOrEqual(14);
   });
 
   test('toasts appear in a live region and dismiss themselves', async ({ page }) => {
