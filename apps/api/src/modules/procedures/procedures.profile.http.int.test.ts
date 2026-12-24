@@ -304,8 +304,8 @@ describe('profile sections', () => {
         title: 'ERD',
         ...body,
       });
-    expect((await add({ url: 'http://docs.example.com' })).status).toBe(400);
-    expect((await add({ url: 'https://docs.example.com', fileId: mine.id })).status).toBe(400);
+    expect((await add({ url: 'http://docs.example.com' })).status).toBe(422);
+    expect((await add({ url: 'https://docs.example.com', fileId: mine.id })).status).toBe(422);
     expect((await add({ fileId: foreign.id })).status).toBe(404);
     const ok = await add({ fileId: mine.id });
     expect(ok.status, ok.text).toBe(201);
