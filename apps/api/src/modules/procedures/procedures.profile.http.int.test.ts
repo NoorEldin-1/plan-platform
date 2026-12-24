@@ -291,7 +291,9 @@ describe('profile sections', () => {
             sizeBytes: 10n,
             sha256: 'a'.repeat(64),
             storageKey: `files/profile-test/${projectId}`,
-            status: 'uploaded',
+            // Scanned: until then a file is its uploader's business only, and the owner would get a 404.
+            status: 'clean',
+            scannedAt: new Date(),
             completedAt: new Date(),
             expiresAt: new Date(Date.now() + 60_000),
           },

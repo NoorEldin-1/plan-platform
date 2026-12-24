@@ -15,6 +15,7 @@ import type { ProcedureStage, ProjectProcedure } from '../../lib/api/procedures'
 import type { ViewFilters } from '../../lib/api/saved-views';
 import { Select } from '../controls';
 import { procedureErrorMessage } from '../procedures/errors';
+import { GateDrawer } from '../procedures/gate-drawer';
 import { StageDrawer, STAGE_TONE, TailoringDrawer, TailoringLog } from '../procedures/stage-drawer';
 import { toQuery } from '../project-views/view-logic';
 import { ExtraStagesDrawer } from './extra-stages';
@@ -63,6 +64,7 @@ export function WorkLayout({
   useEffect(() => setP(initial), [initial]);
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [gateCode, setGateCode] = useState<string | null>(null);
   const [tailoring, setTailoring] = useState(false);
   const [extra, setExtra] = useState(false);
   const [over, setOver] = useState<string | null>(null);
@@ -72,6 +74,13 @@ export function WorkLayout({
     locale === 'ar' && x.nameAr ? x.nameAr : x.name;
   const roleName = (key: string) => (tr.has(key) ? tr(key as 'project_owner') : key);
   const current = p.stages.find((s) => s.code === stage && s.kind === 'stage') ?? null;
+  const holder = (s: ProcedureStage) => {
+    const id =
+      s.assigneeMembershipId ?? p.roles.find((r) => r.role === s.ownerRole)?.membershipId ?? null;
+    return (id && people[id]) || roleName(s.ownerRole);
+  };
+  const gate = p.stages.find((s) => s.code === gateCode && s.kind === 'gate') ?? null;
+  const waiting = p.stages.filter((s) => s.kind === 'gate' && s.canDecide);
   const href = (code: string | null) => {
     const q = toQuery({ ...filters, stage: code ?? undefined });
     return `/projects/${encodeURIComponent(projectId)}/${view}${q ? `?${q}` : ''}`;
@@ -216,7 +225,7 @@ export function WorkLayout({
                     .map((s) => (
                       <li key={s.code}>
                         {s.kind === 'gate' ? (
-                          <GateRow stage={s} name={name(s)} />
+                          <GateRow stage={s} name={name(s)} onOpen={() => setGateCode(s.code)} />
                         ) : (
                           entry(
                             s.code,
@@ -284,14 +293,29 @@ export function WorkLayout({
               </Button>
             </section>
           ) : null}
+          {waiting.map((g) => (
+            <section
+              key={g.code}
+              className="wk-bar"
+              aria-label={`${g.code} ${name(g)}`}
+              data-testid={`gate-waiting-${g.code}`}
+            >
+              <div className="wk-bar-id">
+                <h2>
+                  <span className="wk-code">{g.code}</span> {name(g)}
+                </h2>
+                <p className="muted">{tp('gate.yourTurn')}</p>
+              </div>
+              <Button size="sm" variant="dark" onClick={() => setGateCode(g.code)}>
+                {tp('gate.review')}
+              </Button>
+            </section>
+          ))}
           {current ? (
             <StageBar
               stage={current}
               title={name(current)}
-              owner={
-                (current.assigneeMembershipId && people[current.assigneeMembershipId]) ||
-                roleName(current.ownerRole)
-              }
+              owner={holder(current)}
               projectId={projectId}
               tracks={current.code === 'S7' ? p.progress.tracks : []}
               canWork={p.can.work}
@@ -309,6 +333,8 @@ export function WorkLayout({
           key={current.code}
           stage={current}
           projectId={projectId}
+          owner={holder(current)}
+          people={people}
           canWork={p.can.work}
           canManage={p.can.manage}
           roleLabel={roleName(current.ownerRole)}
@@ -316,6 +342,21 @@ export function WorkLayout({
           locale={locale}
           run={run}
           onClose={() => setDrawer(false)}
+        />
+      ) : null}
+      {gate ? (
+        <GateDrawer
+          key={gate.code}
+          gate={gate}
+          stages={p.stages.filter((s) => s.phaseId === gate.phaseId)}
+          projectId={projectId}
+          approver={holder(gate)}
+          people={people}
+          locale={locale}
+          busy={busy}
+          stageHref={href}
+          run={run}
+          onClose={() => setGateCode(null)}
         />
       ) : null}
       {extra ? (
@@ -346,26 +387,32 @@ export function WorkLayout({
   );
 }
 
-function GateRow({ stage: s, name }: { stage: ProcedureStage; name: string }) {
+function GateRow({
+  stage: s,
+  name,
+  onOpen,
+}: {
+  stage: ProcedureStage;
+  name: string;
+  onOpen: () => void;
+}) {
   const tp = useTranslations('procedures.tab');
   return (
-    <div className="wk-item wk-gate" data-testid={`gate-${s.code}`} data-status={s.status}>
+    <button
+      type="button"
+      className="wk-item wk-gate"
+      data-testid={`gate-${s.code}`}
+      data-status={s.status}
+      aria-haspopup="dialog"
+      onClick={onOpen}
+    >
       <span className="wk-dot" data-status={s.status} aria-hidden="true" />
       <span className="wk-code">{s.code}</span>
       <span className="wk-name">{name}</span>
-      {s.approvalRequestId ? (
-        <Link
-          className="pc-link"
-          data-testid={`gate-link-${s.code}`}
-          href={`/approvals/requests/${encodeURIComponent(s.approvalRequestId)}`}
-        >
-          {tp('openApproval')}
-        </Link>
-      ) : (
-        <span className="wk-count">{tp(`status.${s.status}` as 'status.locked')}</span>
-      )}
-      {s.rejectionReason ? <span className="wk-why">{s.rejectionReason}</span> : null}
-    </div>
+      <span className="wk-count" data-yours={s.canDecide || undefined}>
+        {s.canDecide ? tp('gate.yours') : tp(`status.${s.status}` as 'status.locked')}
+      </span>
+    </button>
   );
 }
 

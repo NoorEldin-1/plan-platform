@@ -27,6 +27,7 @@ export function ExtraStagesDrawer({
   onAdded: (next: ProjectProcedure, count: number) => void;
 }) {
   const t = useTranslations('work.extra');
+  const tp = useTranslations('procedures.tab');
   const toast = useToast();
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState<'suggest' | 'add' | null>(null);
@@ -87,6 +88,7 @@ export function ExtraStagesDrawer({
       open
       onClose={onClose}
       title={t('title')}
+      closeLabel={tp('close')}
       footer={
         <Button
           variant="primary"

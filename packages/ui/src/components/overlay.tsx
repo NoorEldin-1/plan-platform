@@ -86,11 +86,20 @@ export function Modal(props: OverlayBaseProps) {
   );
 }
 
-/** Side sheet (reference `.drawer-overlay > .drawer`); slides from the inline-end edge. */
-export function Drawer(props: OverlayBaseProps) {
+export interface DrawerProps extends OverlayBaseProps {
+  /** One quiet line under the title: status, owner, what this panel is about. */
+  subtitle?: ReactNode;
+}
+
+/**
+ * Side sheet (reference `.drawer-overlay > .drawer`); slides from the inline-end edge. The head and the actions stay
+ * in place, only the content between them scrolls.
+ */
+export function Drawer(props: DrawerProps) {
   const {
     onClose,
     title,
+    subtitle,
     children,
     footer,
     closeLabel = 'Close',
@@ -116,19 +125,13 @@ export function Drawer(props: OverlayBaseProps) {
           aria-labelledby={titleId}
           className={cx('drawer', className)}
         >
-          <div
-            className="modal-head"
-            style={{
-              position: 'sticky',
-              top: 0,
-              background: 'var(--surface)',
-              zIndex: 2,
-              borderBottom: '1px solid var(--line)',
-            }}
-          >
-            <h2 className="h2" id={titleId}>
-              {title}
-            </h2>
+          <div className="drawer-head">
+            <div className="drawer-title">
+              <h2 className="h2" id={titleId}>
+                {title}
+              </h2>
+              {subtitle ? <div className="drawer-sub">{subtitle}</div> : null}
+            </div>
             <button
               type="button"
               className="btn btn-ghost btn-icon"
@@ -140,15 +143,8 @@ export function Drawer(props: OverlayBaseProps) {
               <Icon name="x" />
             </button>
           </div>
-          <div style={{ padding: '18px 20px' }}>{children}</div>
-          {footer ? (
-            <div
-              className="modal-foot"
-              style={{ position: 'sticky', bottom: 0, background: 'var(--surface)' }}
-            >
-              {footer}
-            </div>
-          ) : null}
+          <div className="drawer-body">{children}</div>
+          {footer ? <div className="drawer-foot">{footer}</div> : null}
         </aside>
       </div>
     </Portal>

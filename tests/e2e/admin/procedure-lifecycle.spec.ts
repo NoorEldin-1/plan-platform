@@ -134,7 +134,7 @@ test.describe.serial('procedure lifecycle', () => {
     await context.close();
   });
 
-  test('G1 approved on its request: S3 to S5 open', async ({ browser }) => {
+  test('G1 approved from the project: S3 to S5 open', async ({ browser }) => {
     const context = await signInContext(browser, OWNER, 'en', DESKTOP);
     const page = await context.newPage();
     // The inbox names the gate by project and gate, in the UI language, with a link to the procedure.
@@ -151,13 +151,19 @@ test.describe.serial('procedure lifecycle', () => {
       `/projects/${projectId}/procedure`,
     );
     await openTab(page);
-    await page.getByTestId('gate-link-G1').click();
-    await ready(page);
-    await expect(page.getByTestId('decision-panel')).toBeVisible();
-    await page.getByTestId('decision-approve').check({ force: true });
-    await page.getByTestId('decision-submit').click();
-    await expect(page.getByTestId('request-status')).toHaveText('Approved');
-    await openTab(page);
+    await expect(page.getByTestId('gate-waiting-G1')).toBeVisible();
+    await page.getByTestId('gate-G1').click();
+    const gate = page.getByTestId('gate-drawer');
+    await expect(gate).toHaveAttribute('data-status', 'pending');
+    await expect(gate.getByTestId('gate-link-G1')).toHaveAttribute(
+      'href',
+      `/approvals/requests/${requestId}`,
+    );
+    await page.getByTestId('gate-approve').click();
+    await expect(gate).toHaveAttribute('data-status', 'approved');
+    await expect(page.getByTestId('gate-approve')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('gate-waiting-G1')).toHaveCount(0);
     await expect(page.getByTestId('gate-G1')).toHaveAttribute('data-status', 'approved');
     for (const c of ['S3', 'S4', 'S5']) {
       await expect(page.getByTestId(`stage-${c}`)).toHaveAttribute('data-status', 'open');

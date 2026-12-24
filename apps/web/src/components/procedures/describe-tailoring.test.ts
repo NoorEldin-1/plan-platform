@@ -4,6 +4,8 @@ import en from '../../../messages/en.json';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../app/(shell)/projects/[id]/procedure/actions', () => ({}));
+vi.mock('../../app/(shell)/knowledge/actions', () => ({}));
+vi.mock('../files/actions', () => ({}));
 
 const { describeTailoring } = await import('./stage-drawer');
 

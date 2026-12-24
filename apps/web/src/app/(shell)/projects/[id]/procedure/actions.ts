@@ -2,6 +2,7 @@
 
 import { toActionResult, type ActionResult } from '../../../../../lib/api/org';
 import type {
+  GateDecision,
   NewStage,
   OutputLink,
   ProjectProcedure,
@@ -60,6 +61,17 @@ export async function reopenStageAction(
 ): Promise<ActionResult<ProjectProcedure>> {
   return toActionResult(async () =>
     (await getProceduresApi()).reopenStage(projectId, code, reason),
+  );
+}
+
+/** Approves a gate or sends its phase back; the API checks who may decide. */
+export async function decideGateAction(
+  projectId: string,
+  code: string,
+  decision: GateDecision,
+): Promise<ActionResult<ProjectProcedure>> {
+  return toActionResult(async () =>
+    (await getProceduresApi()).decideGate(projectId, code, decision),
   );
 }
 

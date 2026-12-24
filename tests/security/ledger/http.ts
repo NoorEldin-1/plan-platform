@@ -690,6 +690,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'DELETE /projects/{id}/procedure/stages/{code}/outputs/{key}/link': x(401, 403, 403, 404),
   'POST /projects/{id}/procedure/stages/{code}/complete': x(401, 403, 403, 404),
   'POST /projects/{id}/procedure/stages/{code}/reopen': x(401, 403, 403, 404),
+  'POST /projects/{id}/procedure/gates/{code}/decision': x(401, 403, 403, 404),
   'POST /projects/{id}/procedure/tailoring': x(401, 403, 403, 404),
   'POST /projects/{id}/procedure/starter-plan': x(401, 403, 403, 404),
   'POST /projects/{id}/procedure/stage-suggestions': x(401, 403, 403, 404),

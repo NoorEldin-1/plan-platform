@@ -483,12 +483,16 @@ export class ApprovalsService {
    * The engine still enforces that the actor is an assigned approver, one decision per step, separation of duties
    * and stale-revision protection. `guard` runs inside the decision's transaction, after the request is locked and
    * before the engine decides: it must throw to refuse (e.g. the client's access was revoked a moment ago).
+   * `admit` lets an actor who is not an assigned approver decide the active step, with the authority of an escalation
+   * approver (their decision settles it): for a module whose own rules put that person above the step, such as a
+   * project's owner and managers on the gates of their project. Never pass it on the word of the client.
    */
   async decideTrusted(
     actor: Actor,
     requestId: string,
     body: DecideBody,
     guard?: (tx: Tx) => Promise<void>,
+    admit = false,
   ): Promise<RequestDto> {
     try {
       const outcome = await this.tx(actor, async (tx) => {
@@ -529,6 +533,7 @@ export class ApprovalsService {
           if (stepIndex === undefined) throw stepNotFound();
         }
         const delegations = await this.delegationsOf(tx, actor, body.onBehalfOf);
+        const admitted = admit && (await this.admitApprover(tx, actor, loaded));
 
         const result = await this.engine(tx, actor).decide(loaded.state, {
           actorId: actor.membershipId,
@@ -546,6 +551,7 @@ export class ApprovalsService {
             decision: body.decision,
             onBehalfOf: body.onBehalfOf ?? null,
             outcome: result.state.status,
+            ...(admitted ? { admitted: true } : {}),
           },
         });
         return { kind: 'ok' as const, id: requestId };
@@ -565,6 +571,33 @@ export class ApprovalsService {
       }
       throw this.mapEngineError(e);
     }
+  }
+
+  /** Adds the actor to the active step of a locked request, unless they are on it already. True when added. */
+  private async admitApprover(tx: Tx, actor: Actor, loaded: LoadedRequest): Promise<boolean> {
+    const index = loaded.state.currentStepIndex;
+    if (loaded.state.status !== 'pending' || index === null) return false;
+    const step = loaded.state.steps[index];
+    const stepId = loaded.stepIds.get(index);
+    if (!step || !stepId) return false;
+    if (step.approvers.some((a) => a.membershipId === actor.membershipId)) return false;
+    await tx.approvalStepApprover.create({
+      data: {
+        organizationId: actor.organizationId,
+        requestId: loaded.row.id,
+        stepId,
+        membershipId: actor.membershipId,
+        source: 'escalation',
+        status: 'pending',
+      },
+    });
+    step.approvers.push({
+      membershipId: actor.membershipId,
+      source: 'escalation',
+      status: 'pending',
+      decision: null,
+    });
+    return true;
   }
 
   async cancel(actor: Actor, requestId: string, body: CancelBody): Promise<RequestDto> {

@@ -360,6 +360,58 @@ describe('stage engine', () => {
     ]);
   });
 
+  it('the project owner and managers decide a gate from the project; others cannot; sending back needs a reason', async () => {
+    const p = await mkProject();
+    const g1Url = url(p, '/gates/G1/decision');
+    // Locked: nothing to decide yet, whoever asks.
+    expect((await as('project_manager').post(g1Url, { decision: 'approve' })).status).toBe(409);
+    await finish(p, 'S1');
+    const g1 = stage(await finish(p, 'S2'), 'G1');
+
+    // The QA holder is in the project but neither leads it nor approves the gate.
+    expect(stage(await state(p, as('employee')), 'G1').canDecide).toBe(false);
+    expect((await as('employee').post(g1Url, { decision: 'approve' })).status).toBe(403);
+    // The named approver, as on the Approvals page.
+    expect(stage(await state(p, as('department_manager')), 'G1').canDecide).toBe(true);
+    // The project owner is not an approver of the request, but leads the project.
+    expect(stage(await state(p, as('project_manager')), 'G1').canDecide).toBe(true);
+
+    const noReason = await as('project_manager').post(g1Url, { decision: 'send_back' });
+    expect(noReason.status, noReason.text).toBe(422);
+    const back = await as('project_manager').post<ProjectProcedureDto>(g1Url, {
+      decision: 'send_back',
+      reason: 'The scope misses the users',
+    });
+    expect(back.status, back.text).toBe(200);
+    expect(stage(back.body, 'G1').status).toBe('rejected');
+    expect(stage(back.body, 'S2')).toMatchObject({
+      status: 'in_progress',
+      rejectionReason: 'The scope misses the users',
+    });
+
+    await finish(p, 'S2');
+    const ok = await as('project_manager').post<ProjectProcedureDto>(g1Url, {
+      decision: 'approve',
+    });
+    expect(ok.status, ok.text).toBe(200);
+    expect(stage(ok.body, 'G1')).toMatchObject({
+      status: 'approved',
+      canDecide: false,
+      completedByMembershipId: h.fx.orgA.memberships.project_manager.id,
+    });
+    expect(stage(ok.body, 'S3').status).toBe('open');
+    // Decided once; the request keeps who decided.
+    expect((await owner().post(g1Url, { decision: 'approve' })).status).toBe(409);
+    const requests = await gateRequest(g1.id);
+    expect(requests.map((r) => r.status)).toEqual(['changes_requested', 'approved']);
+    const decisions = await sys((tx) =>
+      tx.approvalDecision.findMany({ where: { requestId: requests[1]!.id } }),
+    );
+    expect(decisions.map((d) => d.actorMembershipId)).toEqual([
+      h.fx.orgA.memberships.project_manager.id,
+    ]);
+  });
+
   it('starting S10 before S8 is done is refused with STAGE_LOCKED naming S8', async () => {
     const p = await mkProject();
     await passG2(p);

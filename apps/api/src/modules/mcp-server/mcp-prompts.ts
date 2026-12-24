@@ -8,7 +8,7 @@ export const SERVER_INSTRUCTIONS = `Plane is a project-management platform. Thes
 Concepts:
 - Organization: departments, teams and members with roles (owner, executive, department/project manager, team lead, employee, marketing, creator, publisher).
 - Project: title, unique short code, owner, dates, phases, milestones, deliverables, members, budget, risks, change requests.
-- Procedure: a project can follow a procedure template of stages S1..S12 (plus the C1 checklist and the M1 go-to-market plan) with gates G1..G3, and add its own stages (suggest_procedure_stages, add_procedure_stages). A stage is started, its criteria ticked, outputs linked, then completed; a gate needs its stages done before the project moves on.
+- Procedure: a project can follow a procedure template of stages S1..S12 (plus the C1 checklist and the M1 go-to-market plan) with gates G1..G3, and add its own stages (suggest_procedure_stages, add_procedure_stages). A stage is started, its criteria ticked, outputs linked, then completed; once its stages are done, a gate is approved by the project's leads or approver (decide_procedure_gate).
 - Task: belongs to a project; statuses move through a workflow (e.g. to do, in progress, in review, done). The assignee submits it for review (submit_task); a reviewer approves or sends it back (transition_task). Tasks have checklists, comments, dependencies, time.
 - Approvals: requests (leave, timesheets, content, tasks under an approval policy) pass steps; approvers approve, request changes or reject.
 - Change requests: proposed scope/budget/date changes on a project, submitted for approval.

@@ -56,10 +56,15 @@ export interface ProcedureStage {
   rejectionReason: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  completedByMembershipId: string | null;
   missing: string[];
   blockedBy: string | null;
   /** The caller may work on this stage (owner role holder, assignee or project manager). */
   canAct: boolean;
+  /** Gates: the caller may approve it or send it back now. */
+  canDecide: boolean;
+  /** Gates: the caller may open the approval request itself. */
+  canOpenApproval: boolean;
   criteria: { key: string; text: string; textAr: string; checked: boolean }[];
   outputs: {
     key: string;
@@ -70,8 +75,12 @@ export interface ProcedureStage {
     url: string | null;
     knowledgeDocumentId: string | null;
     fileId: string | null;
+    /** The title of the linked page or the name of the linked file. */
+    linkTitle: string | null;
   }[];
 }
+
+export type GateDecision = { decision: 'approve' } | { decision: 'send_back'; reason: string };
 
 export interface ProcedureProgress {
   progress: number;
@@ -178,6 +187,7 @@ export interface ProceduresApi {
   ): Promise<ProjectProcedure>;
   unlinkOutput(projectId: string, code: string, key: string): Promise<ProjectProcedure>;
   reopenStage(projectId: string, code: string, reason: string): Promise<ProjectProcedure>;
+  decideGate(projectId: string, code: string, decision: GateDecision): Promise<ProjectProcedure>;
   requestTailoring(
     projectId: string,
     actions: TailoringMerge[],
@@ -350,6 +360,8 @@ export function createHttpProceduresApi(transport: OrgTransport): ProceduresApi 
       ),
     reopenStage: (projectId, code, reason) =>
       call('POST', `/projects/${enc(projectId)}/procedure/stages/${enc(code)}/reopen`, { reason }),
+    decideGate: (projectId, code, decision) =>
+      call('POST', `/projects/${enc(projectId)}/procedure/gates/${enc(code)}/decision`, decision),
     requestTailoring: (projectId, actions, reason) =>
       call('POST', `/projects/${enc(projectId)}/procedure/tailoring`, { actions, reason }),
     getProfile: (projectId) => call('GET', `/projects/${enc(projectId)}/profile`),

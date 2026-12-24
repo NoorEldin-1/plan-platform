@@ -52,7 +52,7 @@ Your role determines what you can see and do; see `rbac-matrix.md`. If a page sh
 ## Delivery procedure and project profile
 - When creating a project, turn on "Use delivery procedure": write the brief and click "Suggest templates" for the three best fits, pick one with a reason, confirm the role holders and optional merges.
 - The suggested plan adds tasks for every stage plus risks, sprints and milestones; edit any of them.
-- The project's "Work" tab shows phases, stages and gates. Pick a stage and press "Requirements" to tick its exit criteria and link its outputs; "Mark done" appears once nothing is missing.
+- The project's "Work" tab shows phases, stages and gates. Pick a stage and press "Requirements" to tick its exit criteria and link its outputs; "Mark done" appears once nothing is missing. When a phase is finished, the project's owner and managers press its gate (G1-G3) in the list to approve it or send it back with a reason.
 - "Suggest extra stages" proposes stages from the project's details, with their requirements and tasks. Nothing is added until you confirm. Gates go to Approvals automatically. "Request tailoring" sends a merge for approval as a change request.
 - Progress is calculated and the status line ("... is 42% complete. Current stage: ...") can be copied.
 - The "Profile" tab lists environments and test accounts (test accounts only, never production admin credentials). Members allowed to reveal secrets click "Reveal" (hidden again after 30 seconds); every reveal is audited.

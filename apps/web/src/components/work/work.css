@@ -48,10 +48,11 @@
     font-size: var(--fs-sm);
     text-decoration: none;
   }
-  a.wk-item:not([aria-current='true']):hover {
+  a.wk-item:not([aria-current='true']):hover,
+  .wk-gate:hover {
     background: var(--surface-3);
   }
-  a.wk-item:focus-visible {
+  .wk-item:focus-visible {
     outline: none;
     box-shadow: var(--focus);
   }
@@ -70,7 +71,17 @@
     text-decoration: line-through;
   }
   .wk-gate {
+    width: 100%;
+    border: 0;
+    background: none;
     color: var(--muted);
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .wk-count[data-yours] {
+    color: var(--amber);
+    font-weight: 600;
   }
   .wk-dot {
     width: 8px;
@@ -110,10 +121,6 @@
     color: var(--muted);
     font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
-  }
-  .wk-why {
-    flex-basis: 100%;
-    font-size: var(--fs-xs);
   }
   .wk-rest {
     margin-top: 12px;
