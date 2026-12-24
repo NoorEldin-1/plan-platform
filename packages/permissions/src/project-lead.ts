@@ -22,6 +22,7 @@ export const PROJECT_LEAD_PERMISSIONS: readonly Permission[] = [
   'comment.create',
   'file.read',
   'file.upload',
+  'file.delete',
   'report.read',
   'procedure.read',
   'project_stage.update',

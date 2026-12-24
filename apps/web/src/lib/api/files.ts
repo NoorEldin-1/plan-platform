@@ -63,6 +63,7 @@ export interface FilesApi {
   listFiles(ref: { resourceType: string; resourceId: string }): Promise<FileItem[]>;
   listVersions(deliverableId: string): Promise<DeliverableVersion[]>;
   downloadLink(fileId: string): Promise<DownloadLink>;
+  deleteFile(fileId: string): Promise<void>;
 }
 
 export function createHttpFilesApi(transport: OrgTransport): FilesApi {
@@ -100,6 +101,9 @@ export function createHttpFilesApi(transport: OrgTransport): FilesApi {
         )
       ).items,
     downloadLink: (fileId) => call('GET', `/files/${id(fileId)}/download`),
+    deleteFile: async (fileId) => {
+      await call('DELETE', `/files/${id(fileId)}`);
+    },
   };
 }
 
@@ -107,6 +111,19 @@ export function createHttpFilesApi(transport: OrgTransport): FilesApi {
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Why a file could not be deleted: a key of `files.delete.errors`. */
+export function deleteErrorKey(error: { code: string; details?: unknown }) {
+  const usedBy = (error.details as { usedBy?: string } | undefined)?.usedBy;
+  if (error.code === 'FILE_IN_USE') {
+    if (usedBy === 'client_share') return 'shared';
+    if (usedBy === 'task_submission') return 'submitted';
+    if (usedBy === 'stage_output') return 'linked';
+  }
+  if (error.code === 'LEGAL_HOLD_ACTIVE') return 'held';
+  if (error.code === 'FORBIDDEN') return 'forbidden';
+  return 'failed';
 }
 
 export type UploadErrorKind =

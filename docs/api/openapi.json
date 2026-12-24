@@ -12623,6 +12623,49 @@
       }
     },
     "/files/{id}": {
+      "delete": {
+        "operationId": "delete_files_id",
+        "summary": "remove",
+        "tags": [
+          "files"
+        ],
+        "x-source": "apps/api/src/modules/files/files.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "file.delete"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
       "get": {
         "operationId": "get_files_id",
         "summary": "get",

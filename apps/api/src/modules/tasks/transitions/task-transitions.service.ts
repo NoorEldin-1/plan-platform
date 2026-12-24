@@ -525,6 +525,7 @@ export class TaskTransitionsService {
             id: { in: fileIds },
             resourceType: 'task',
             resourceId: task.id,
+            deletedAt: null,
           },
         })
       : [];
@@ -547,7 +548,7 @@ export class TaskTransitionsService {
     const versionIds = [...new Set(input.deliverableVersionIds)];
     if (versionIds.length) {
       const versions = await tx.deliverableVersion.findMany({
-        where: { organizationId: org, id: { in: versionIds } },
+        where: { organizationId: org, id: { in: versionIds }, file: { deletedAt: null } },
         include: { file: true },
       });
       const deliverables = await tx.deliverable.findMany({

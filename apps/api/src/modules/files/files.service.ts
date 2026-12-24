@@ -12,7 +12,8 @@ import {
 } from '@plan/storage';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
-import { notFound } from '../organizations/errors.js';
+import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
+import { forbidden, notFound } from '../organizations/errors.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { FileLifecycleHooks } from './files.lifecycle.js';
 import { FileAuthorizerRegistry, type FileTargetAuthorizer } from './files.authorizers.js';
@@ -28,6 +29,7 @@ import {
   type UploadTicketDto,
 } from './files.dto.js';
 import {
+  fileInUse,
   notAvailable,
   storageUnavailable,
   tooManyPending,
@@ -268,7 +270,7 @@ export class FilesService {
   /** The caller's own file, after re-authorizing on its target (access may have changed since the intent). */
   private async loadOwnPending(tx: Tx, actor: Actor, fileId: string): Promise<FileRow> {
     const row = await tx.storedFile.findFirst({
-      where: { id: fileId, organizationId: actor.organizationId },
+      where: { id: fileId, organizationId: actor.organizationId, deletedAt: null },
       include: WITH_VERSION,
     });
     // another member's upload is indistinguishable from a missing one
@@ -313,6 +315,7 @@ export class FilesService {
           organizationId: actor.organizationId,
           resourceType: query.resourceType,
           resourceId: query.resourceId,
+          deletedAt: null,
           OR: [{ status: 'clean' }, { uploadedByMembershipId: actor.membershipId }],
         },
         include: WITH_VERSION,
@@ -330,7 +333,7 @@ export class FilesService {
     return this.projects.run(actor, async (tx) => {
       await authorizer.authorizeRead(tx, actor, deliverableId);
       const rows = await tx.deliverableVersion.findMany({
-        where: { organizationId: actor.organizationId, deliverableId },
+        where: { organizationId: actor.organizationId, deliverableId, file: { deletedAt: null } },
         include: { file: true },
         orderBy: { versionNo: 'desc' },
         take: LIST_LIMIT,
@@ -395,6 +398,7 @@ export class FilesService {
           organizationId: actor.organizationId,
           resourceType: target.resourceType,
           resourceId: target.resourceId,
+          deletedAt: null,
         },
       });
       if (!file || file.status !== 'clean') throw notFound('File');
@@ -419,13 +423,68 @@ export class FilesService {
     };
   }
 
+  // ---- 4. delete ---------------------------------------------------------------------------------
+
+  /**
+   * Hides the file from everyone; the row stays for the audit trail and the numbering of versions. Refused while
+   * something still relies on it: a client share, work handed in with a task, an output of a stage, a legal hold.
+   */
+  async remove(actor: Actor, fileId: string): Promise<void> {
+    await this.projects.run(actor, async (tx) => {
+      const organizationId = actor.organizationId;
+      await tx.$queryRaw`SELECT id FROM files WHERE organization_id = ${organizationId}::uuid AND id = ${fileId}::uuid FOR UPDATE`;
+      const file = await this.loadReadable(tx, actor, fileId);
+      const authorizer = this.authorizerFor(file.resourceType);
+      if (!authorizer?.authorizeDelete) throw forbidden();
+      const { projectId } = await authorizer.authorizeDelete(tx, actor, file.resourceId);
+
+      const uploader = await tx.membership.findFirst({
+        where: { id: file.uploadedByMembershipId, organizationId },
+        select: { userId: true },
+      });
+      await assertNoLegalHold(tx, organizationId, { projectId, userIds: [uploader?.userId] });
+      if (await tx.taskSubmissionItem.count({ where: { organizationId, fileId } }))
+        throw fileInUse('task_submission');
+      if (await tx.stageOutput.count({ where: { organizationId, fileId } }))
+        throw fileInUse('stage_output');
+      if (
+        file.version &&
+        (await tx.clientShare.count({
+          where: {
+            organizationId,
+            resourceType: 'deliverable',
+            resourceId: file.resourceId,
+            revision: file.version.versionNo,
+            unsharedAt: null,
+          },
+        }))
+      )
+        throw fileInUse('client_share');
+
+      await tx.storedFile.update({
+        where: { organizationId_id: { organizationId, id: file.id } },
+        data: { deletedAt: new Date(), deletedByMembershipId: actor.membershipId },
+      });
+      await recordChange(tx, actor, {
+        operation: 'file.delete',
+        resourceType: 'file',
+        resourceId: file.id,
+        summary: {
+          target: { type: file.resourceType, id: file.resourceId },
+          before: { fileName: file.fileName, sizeBytes: Number(file.sizeBytes) },
+          ...(file.version ? { versionNo: file.version.versionNo } : {}),
+        },
+      });
+    });
+  }
+
   /**
    * 404 for: unknown id, another organization's id (RLS + explicit org filter), a target the caller cannot see,
    * and a not-yet-clean (or refused, or quarantined) file that is not the caller's own.
    */
   private async loadReadable(tx: Tx, actor: Actor, fileId: string): Promise<FileRow> {
     const row = await tx.storedFile.findFirst({
-      where: { id: fileId, organizationId: actor.organizationId },
+      where: { id: fileId, organizationId: actor.organizationId, deletedAt: null },
       include: WITH_VERSION,
     });
     if (!row) throw notFound('File');

@@ -29,6 +29,8 @@ describe('createHttpFilesApi', () => {
     expect(request).toHaveBeenLastCalledWith('POST', '/files/f1/complete', {});
     await api.downloadLink('f 1');
     expect(request).toHaveBeenLastCalledWith('GET', '/files/f%201/download', undefined);
+    await api.deleteFile('f/1');
+    expect(request).toHaveBeenLastCalledWith('DELETE', '/files/f%2F1', undefined);
     expect(await api.listVersions('d/1')).toEqual([]);
     expect(request).toHaveBeenLastCalledWith(
       'GET',

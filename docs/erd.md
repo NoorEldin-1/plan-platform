@@ -589,6 +589,8 @@ erDiagram
     timestamptz expires_at
     timestamptz completed_at "nullable"
     text reject_reason "nullable"
+    timestamptz deleted_at "nullable"
+    uuid deleted_by_membership_id "nullable"
     timestamptz created_at
     timestamptz updated_at
   }

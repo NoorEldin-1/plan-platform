@@ -152,7 +152,13 @@ export const SCREENS: readonly Screen[] = [
     '/projects/:id/files',
     { en: 'Project files', ar: 'ملفات المشروع' },
     { en: 'Files and deliverable versions of the project.', ar: 'ملفات المشروع ونسخ المخرجات.' },
-    ['list_files', 'get_file', 'get_file_download_link', 'list_deliverable_versions'],
+    [
+      'list_files',
+      'get_file',
+      'get_file_download_link',
+      'list_deliverable_versions',
+      'delete_file',
+    ],
     'projects',
   ),
   s(
@@ -406,7 +412,7 @@ export const PAGE_TOOLS: Readonly<Record<string, string[]>> = {
   time: ['list_my_timesheets', 'get_my_timesheet_period', 'submit_timesheet', 'log_time'],
   knowledge: ['search'],
   files: ['list_files', 'get_file'],
-  studio: ['list_files', 'get_file', 'get_file_download_link'],
+  studio: ['list_files', 'get_file', 'get_file_download_link', 'delete_file'],
   workload: ['get_workload', 'update_task'],
   reports: ['list_report_types', 'run_report', 'export_report'],
   goals: ['list_objectives', 'create_objective', 'update_objective', 'check_in_key_result'],

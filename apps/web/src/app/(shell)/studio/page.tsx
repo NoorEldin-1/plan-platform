@@ -101,6 +101,9 @@ export default async function StudioPage({
           hasPermission(session.permissions, 'file.upload') &&
           project.status !== 'archived'
         }
+        canDelete={
+          !session.mock && project.capabilities.deleteFiles && project.status !== 'archived'
+        }
         emptyTitle={t('emptyTitle')}
         emptyText={t('emptyText')}
       />

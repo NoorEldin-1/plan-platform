@@ -41,3 +41,7 @@ export async function listVersionsAction(
 export async function downloadLinkAction(fileId: string): Promise<ActionResult<DownloadLink>> {
   return run((api) => api.downloadLink(fileId));
 }
+
+export async function deleteFileAction(fileId: string): Promise<ActionResult<void>> {
+  return run((api) => api.deleteFile(fileId));
+}

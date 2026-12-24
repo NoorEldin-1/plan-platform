@@ -37,6 +37,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
   if (result.kind === 'notFound') return <ProjectNotFound />;
   if (result.kind !== 'ok') return <LoadFailed />;
   const project = result.data;
+  const canDelete = project.capabilities.deleteFiles && !project.readOnly;
   const library = session.mock ? null : await loadLibrary('project', id).catch(() => null);
   return (
     <>
@@ -53,6 +54,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
           files={library.files}
           previews={library.previews}
           canUpload={hasPermission(session.permissions, 'file.upload') && !project.readOnly}
+          canDelete={canDelete}
           emptyTitle={tl('emptyTitle')}
           emptyText={tl('emptyText')}
         />
@@ -70,6 +72,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         <ProjectFiles
           deliverables={project.deliverables.map((d) => ({ id: d.id, name: d.name }))}
           readOnly={project.readOnly}
+          canDelete={canDelete}
         />
       )}
     </>

@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Delete a project's files (Files tab, Studio and deliverable versions), for the project's owner and managers and organization owners. A file that is shared with the client, handed in with a task or linked to a stage is kept, and Plane says why. Also over the API and MCP (`delete_file`).
 - Chat (behind the `chat` feature flag, off by default): a company channel, a channel per project, public and private channels, direct messages and groups, with live delivery, editing, mentions, unread counters and drafts. A Chat page in the sidebar with a live badge, for desktop and phone, in English and Arabic. Also available over the API and MCP.
 - Chat: replies in threads, emoji reactions, files and pictures (virus checked), pinned messages, search (Arabic words are found with or without hamza and vowel marks), muting, who is writing and who is online, and links to a single message.
 - Chat: a task from a message, a live card for tasks made or linked there, the way back from the task to the message, and project updates (completed tasks, milestones, status) in the project's channel, which its managers can switch off.

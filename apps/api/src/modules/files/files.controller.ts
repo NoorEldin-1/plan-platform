@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -49,6 +59,14 @@ export class FilesController {
   @RequireAnyScope('file.read')
   get(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string) {
     return this.files.get(actor, id);
+  }
+
+  /** Hides the file from everyone. For the project's owner, its managers and organization owners. */
+  @Delete(':id')
+  @HttpCode(204)
+  @RequireAnyScope('file.delete')
+  remove(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string): Promise<void> {
+    return this.files.remove(actor, id);
   }
 
   /** Step 2: after the PUT. Verifies size, checksum and content type, then queues the virus scan. */

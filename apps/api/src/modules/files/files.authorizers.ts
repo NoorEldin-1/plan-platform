@@ -22,6 +22,8 @@ export interface FileTargetAuthorizer {
   authorizeRead(tx: Tx, actor: Actor, resourceId: string, fileId?: string): Promise<void>;
   /** May the actor attach a new file (or a new version) to this resource? */
   authorizeUpload(tx: Tx, actor: Actor, resourceId: string): Promise<void>;
+  /** May the actor delete files of this resource? Returns its project. Without this method nobody can. */
+  authorizeDelete?(tx: Tx, actor: Actor, resourceId: string): Promise<{ projectId: string }>;
 }
 
 /**
@@ -65,6 +67,11 @@ export function projectFileAuthorizer(
     async authorizeUpload(tx, actor, projectId) {
       await projects.loadWritable(tx, actor, projectId, 'file.upload');
     },
+    // The project's owner, its managers and the owners of the organization.
+    async authorizeDelete(tx, actor, projectId) {
+      await projects.loadWritable(tx, actor, projectId, 'file.delete');
+      return { projectId };
+    },
   };
 }
 
@@ -95,6 +102,11 @@ export function deliverableFileAuthorizer(projects: ProjectsService): FileTarget
         await projectOf(tx, actor, deliverableId),
         'file.upload',
       );
+    },
+    async authorizeDelete(tx, actor, deliverableId) {
+      const projectId = await projectOf(tx, actor, deliverableId);
+      await projects.loadWritable(tx, actor, projectId, 'file.delete');
+      return { projectId };
     },
   };
 }

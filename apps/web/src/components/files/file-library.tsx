@@ -8,6 +8,7 @@ import type { FileItem } from '../../lib/api/files';
 import { useFormat } from '../../lib/use-format';
 import { downloadLinkAction } from './actions';
 import { FileUpload } from './file-upload';
+import { useDeleteFile } from './use-delete-file';
 import { fileKind, KINDS, type FileKind } from './file-kind';
 
 /**
@@ -20,6 +21,7 @@ export function FileLibrary({
   files,
   previews,
   canUpload,
+  canDelete = false,
   emptyTitle,
   emptyText,
 }: {
@@ -28,6 +30,7 @@ export function FileLibrary({
   files: FileItem[];
   previews: Record<string, string>;
   canUpload: boolean;
+  canDelete?: boolean;
   emptyTitle: string;
   emptyText: string;
 }) {
@@ -38,9 +41,12 @@ export function FileLibrary({
   const toast = useToast();
   const [kind, setKind] = useState<FileKind | null>(null);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const { remove, deletingId } = useDeleteFile(() => router.refresh());
   const counts = new Map<FileKind, number>();
   for (const x of files) counts.set(fileKind(x), (counts.get(fileKind(x)) ?? 0) + 1);
-  const shown = kind ? files.filter((x) => fileKind(x) === kind) : files;
+  // The last file of a kind may be gone: its filter goes with it.
+  const active = kind && counts.has(kind) ? kind : null;
+  const shown = active ? files.filter((x) => fileKind(x) === active) : files;
 
   const download = async (file: FileItem) => {
     const res = await downloadLinkAction(file.id);
@@ -49,7 +55,7 @@ export function FileLibrary({
   };
 
   return (
-    <div className="stack" data-testid="file-library">
+    <div className="fl-library" data-testid="file-library">
       {canUpload ? (
         <FileUpload
           resourceType={resourceType}
@@ -67,7 +73,7 @@ export function FileLibrary({
             <button
               type="button"
               className="chip"
-              aria-pressed={kind === null}
+              aria-pressed={active === null}
               onClick={() => setKind(null)}
             >
               {t('all')} {f.num(files.length)}
@@ -77,7 +83,7 @@ export function FileLibrary({
                 key={k}
                 type="button"
                 className="chip"
-                aria-pressed={kind === k}
+                aria-pressed={active === k}
                 onClick={() => setKind(k)}
               >
                 {t(`kind.${k}`)} {f.num(counts.get(k) ?? 0)}
@@ -106,18 +112,32 @@ export function FileLibrary({
                     <b title={x.fileName}>{x.fileName}</b>
                     <span className="muted">{f.dateLong(x.createdAt)}</span>
                   </div>
-                  {x.usable ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      iconOnly
-                      icon="download"
-                      aria-label={t('download', { name: x.fileName })}
-                      onClick={() => void download(x)}
-                    />
-                  ) : (
-                    <Badge tone={x.status === 'uploaded' ? 'amber' : 'red'}>{ts(x.status)}</Badge>
-                  )}
+                  <div className="fl-tile-actions">
+                    {x.usable ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        iconOnly
+                        icon="download"
+                        aria-label={t('download', { name: x.fileName })}
+                        onClick={() => void download(x)}
+                      />
+                    ) : (
+                      <Badge tone={x.status === 'uploaded' ? 'amber' : 'red'}>{ts(x.status)}</Badge>
+                    )}
+                    {canDelete ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        iconOnly
+                        icon="trash"
+                        aria-label={t('delete', { name: x.fileName })}
+                        loading={deletingId === x.id}
+                        onClick={() => void remove(x)}
+                        data-testid="delete-file"
+                      />
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

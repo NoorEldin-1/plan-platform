@@ -994,6 +994,9 @@ model StoredFile {
   expiresAt              DateTime  @map("expires_at") @db.Timestamptz(3)
   completedAt            DateTime? @map("completed_at") @db.Timestamptz(3)
   rejectReason           String?   @map("reject_reason")
+  /// Set on a deleted file: hidden from every list and never downloadable again.
+  deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedByMembershipId  String?   @map("deleted_by_membership_id") @db.Uuid
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

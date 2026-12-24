@@ -73,6 +73,7 @@ const LEAD_ONLY: readonly Permission[] = [
   'project.archive',
   'project.deliver',
   'project.manage_members',
+  'file.delete',
 ];
 
 const SCAN_BATCH = 100;

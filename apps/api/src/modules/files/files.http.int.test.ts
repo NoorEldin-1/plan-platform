@@ -264,6 +264,7 @@ describe('authentication', () => {
     ['POST', `files/${uuid0}/complete`],
     ['GET', `files/${uuid0}/download`],
     ['GET', `files/${uuid0}`],
+    ['DELETE', `files/${uuid0}`],
     ['GET', 'files'],
     ['GET', `files/deliverables/${uuid0}/versions`],
   ])('%s /%s without a token is 401', async (method, path) => {
@@ -395,6 +396,103 @@ describe('upload -> complete -> scan -> download', () => {
     });
     expect(f.version).toBeNull();
     expect((await pmA().get<Download>(`files/${f.id}/download`)).status).toBe(200);
+  });
+});
+
+describe('delete', () => {
+  const projectWithTeam = async () => {
+    const projectId = await mkProject();
+    const added = await ownerA().post(`projects/${projectId}/members`, {
+      membershipId: h.fx.orgA.memberships.employee.id,
+      role: 'member',
+    });
+    expect(added.status, added.text).toBeLessThan(300);
+    return projectId;
+  };
+
+  it('the project owner deletes a file: gone from every read, kept and audited in the database', async () => {
+    const t: Target = { resourceType: 'project', resourceId: await projectWithTeam() };
+    const f = await uploadClean(employeeA(), t);
+    // whoever only uploads cannot delete, not even their own file
+    expect((await employeeA().request('DELETE', `files/${f.id}`)).status).toBe(403);
+    // another organization never learns that it exists
+    expect((await ownerB().request('DELETE', `files/${f.id}`)).status).toBe(404);
+
+    const res = await pmA().request('DELETE', `files/${f.id}`);
+    expect(res.status, res.text).toBe(204);
+    for (const api of [pmA(), employeeA(), ownerA()]) {
+      expect((await api.get(`files/${f.id}`)).status).toBe(404);
+      expect((await api.get(`files/${f.id}/download`)).status).toBe(404);
+      expect((await api.get<{ items: FileDto[] }>('files', { query: t })).body.items).toEqual([]);
+    }
+    expect((await pmA().request('DELETE', `files/${f.id}`)).status).toBe(404);
+    expect((await dbFile(f.id))?.status).toBe('clean');
+    const logs = (await audit(h.fx.orgA.id, 'file.delete')).filter((a) => a.resourceId === f.id);
+    expect(logs).toHaveLength(1);
+  });
+
+  it('an organization owner deletes files of any project, the Studio included', async () => {
+    const t: Target = { resourceType: 'project_studio', resourceId: await mkProject() };
+    const f = await uploadClean(pmA(), t);
+    expect((await ownerA().request('DELETE', `files/${f.id}`)).status).toBe(204);
+  });
+
+  it('a deleted deliverable version leaves the list and its number is not used again', async () => {
+    const deliverableId = await mkDeliverable(await mkProject());
+    const t: Target = { resourceType: 'deliverable', resourceId: deliverableId };
+    await uploadClean(pmA(), t, PNG(40, 1));
+    const v2 = await uploadClean(pmA(), t, PNG(41, 2));
+    expect((await pmA().request('DELETE', `files/${v2.id}`)).status).toBe(204);
+    const v3 = await uploadClean(pmA(), t, PNG(42, 3));
+    expect(v3.version?.versionNo).toBe(3);
+    const list = await pmA().get<{ items: VersionDto[] }>(
+      `files/deliverables/${deliverableId}/versions`,
+    );
+    expect(list.body.items.map((v) => v.versionNo)).toEqual([3, 1]);
+  });
+
+  it('refuses a version that is shared with the client, until the share ends', async () => {
+    const projectId = await mkProject();
+    const deliverableId = await mkDeliverable(projectId);
+    const f = await uploadClean(pmA(), { resourceType: 'deliverable', resourceId: deliverableId });
+    const share = await asOwnerOf((tx) =>
+      tx.clientShare.create({
+        data: {
+          organizationId: h.fx.orgA.id,
+          projectId,
+          resourceType: 'deliverable',
+          resourceId: deliverableId,
+          revision: 1,
+          sharedByMembershipId: h.fx.orgA.memberships.project_manager.id,
+        },
+      }),
+    );
+    const refused = await pmA().request('DELETE', `files/${f.id}`);
+    expect([refused.status, errCode(refused)]).toEqual([409, 'FILE_IN_USE']);
+    expect((refused.body as ErrBody).error.details).toEqual({ usedBy: 'client_share' });
+    await asOwnerOf((tx) =>
+      tx.clientShare.updateMany({
+        where: { id: share.id },
+        data: {
+          unsharedAt: new Date(),
+          unsharedByMembershipId: h.fx.orgA.memberships.project_manager.id,
+        },
+      }),
+    );
+    expect((await pmA().request('DELETE', `files/${f.id}`)).status).toBe(204);
+  });
+
+  it('refuses files of an archived project', async () => {
+    const projectId = await mkProject();
+    const f = await uploadClean(pmA(), { resourceType: 'project', resourceId: projectId });
+    const archived = await ownerA().post(`projects/${projectId}/transitions`, {
+      to: 'archived',
+      expectedVersion: (await ownerA().get<{ version: number }>(`projects/${projectId}`)).body
+        .version,
+    });
+    expect(archived.status, archived.text).toBe(200);
+    const res = await ownerA().request('DELETE', `files/${f.id}`);
+    expect([res.status, errCode(res)]).toEqual([409, 'PROJECT_ARCHIVED']);
   });
 });
 

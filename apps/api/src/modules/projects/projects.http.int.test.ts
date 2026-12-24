@@ -49,7 +49,13 @@ interface Project {
   memberCount: number;
   owner: { membershipId: string };
   transitions: string[];
-  capabilities: { update: boolean; archive: boolean; deliver: boolean; manageMembers: boolean };
+  capabilities: {
+    update: boolean;
+    archive: boolean;
+    deliver: boolean;
+    manageMembers: boolean;
+    deleteFiles: boolean;
+  };
   members: { membershipId: string; role: string; isOwner: boolean }[];
   phases: { id: string; name: string; position: number }[];
   milestones: {
@@ -633,6 +639,7 @@ describe('GET /projects and GET /projects/:id', () => {
       archive: true,
       deliver: true,
       manageMembers: true,
+      deleteFiles: true,
     });
     expect(owner.transitions).toEqual(['active', 'archived']);
     expect(owner.progress.ratio).toBeNull();
@@ -643,6 +650,7 @@ describe('GET /projects and GET /projects/:id', () => {
       archive: false,
       deliver: false,
       manageMembers: false,
+      deleteFiles: false,
     });
     expect(emp.transitions).toEqual([]);
     const pm = (await as('project_manager').get<Project>(`projects/${p.id}`)).body;

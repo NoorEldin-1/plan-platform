@@ -63,4 +63,19 @@ export const FILES_TOOLS: readonly ToolDef[] = [
     input: routeInput({ id: fileId }),
     run: (actor, args) => svc(FilesService).download(actor, args.id.toLowerCase()),
   }),
+  tool({
+    name: 'delete_file',
+    module: 'files',
+    kind: 'write',
+    sensitive: true,
+    permission: 'file.delete',
+    route: 'DELETE /files/:id',
+    description:
+      'Delete a file of a project (its Files tab, its Studio, or a version of a deliverable). For the project owner, its managers and organization owners. It disappears for everyone and cannot be brought back from Plane. Refused while it is shared with a client, handed in with a task or linked to a stage.',
+    input: routeInput({ id: fileId }),
+    run: async (actor, args) => {
+      await svc(FilesService).remove(actor, args.id.toLowerCase());
+      return { deleted: true };
+    },
+  }),
 ];

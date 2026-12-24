@@ -65,7 +65,7 @@ export interface RoleInfo {
   cannot: L[];
 }
 
-export const GUIDE_UPDATED = '2026-12-23';
+export const GUIDE_UPDATED = '2026-12-24';
 
 const STAFF: RoleKey[] = [
   'owner',
@@ -1281,8 +1281,8 @@ export const SECTIONS: Section[] = [
             ar: 'الميزانية: المخطط قصاد الفعلي لكل بند. بيشوفها مالك المشروع والمديرين بتوعه، ومالك المؤسسة والمدير التنفيذي ومدير القسم ومدير المشروع ومدير التسويق.',
           },
           {
-            en: 'Files: everything uploaded to the project, including the files added while creating it.',
-            ar: 'الملفات: كل اللي اترفع على المشروع، ومعاهم الملفات اللي اتضافت وقت إنشائه.',
+            en: 'Files: everything uploaded to the project, including the files added while creating it. The project’s owner and managers, and organization owners, can delete a file with the bin next to it; it disappears for everyone. A file that is shared with the client, handed in with a task or linked to a stage is not deleted, and Plane says why.',
+            ar: 'الملفات: كل اللي اترفع على المشروع، ومعاهم الملفات اللي اتضافت وقت إنشائه. مالك المشروع ومديروه ومالكو المؤسسة يقدروا يحذفوا أي ملف من علامة السلة اللي جنبه، وبيختفي عند الكل. الملف المتشارك مع العميل أو المتسلم مع تاسك أو المربوط بمرحلة مش بيتحذف، وPlane بيقولك السبب.',
           },
           {
             en: 'Settings: project settings, for those who can edit the project or create tasks.',
@@ -1761,6 +1761,10 @@ export const SECTIONS: Section[] = [
           {
             en: 'Filter by kind, look at the pictures and download what you need.',
             ar: 'فلتر حسب النوع، واتفرج على الصور، ونزّل اللي محتاجه.',
+          },
+          {
+            en: 'Delete a file with the bin next to it. For the project’s owner and managers, and organization owners.',
+            ar: 'احذف أي ملف من علامة السلة اللي جنبه. متاحة لمالك المشروع ومديريه ومالكي المؤسسة.',
           },
         ],
       },
