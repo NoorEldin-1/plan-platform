@@ -30,9 +30,9 @@
   "dependencies": {
     "@plan/database": "workspace:^",
     "@plan/permissions": "workspace:^",
-    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/postgresql": "^12.2.3",
     "jose": "^6.1.0",
     "pg": "^8.23.1",
-    "testcontainers": "^12.2.2"
+    "testcontainers": "^12.2.3"
   }
 }
