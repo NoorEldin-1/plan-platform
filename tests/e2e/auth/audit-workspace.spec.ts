@@ -302,8 +302,14 @@ test.describe('My workspace', () => {
     const cell = page.locator(`[data-date="${soon}"]`);
     await expect(cell.getByTestId('cal-task')).toContainText(`Soon chore ${MARK}`);
     await axe(page);
-    await page.getByTestId('cal-next').click();
-    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    // Two months on: next month's grid also shows the last days of this month.
+    const [y, m] = soon.split('-').map(Number) as [number, number];
+    for (const ahead of [1, 2]) {
+      const month = new Date(Date.UTC(y, m - 1 + ahead, 1)).toISOString().slice(0, 7);
+      await page.getByTestId('cal-next').click();
+      await expect(page).toHaveURL(new RegExp(`month=${month}`));
+      await expect(page.locator(`[data-date="${month}-15"]`)).toBeVisible();
+    }
     await expect(page.getByText(`Soon chore ${MARK}`)).toHaveCount(0);
     await page.getByTestId('cal-today').click();
     await expect(page).toHaveURL(/\/me\/calendar$/);
