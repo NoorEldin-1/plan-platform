@@ -1570,6 +1570,13 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        kind: 'p',
+        text: {
+          en: 'Muse (Meta AI): add the same URL with OAuth, the Client ID plan-mcp and no secret, then sign in with your Plane account.',
+          ar: 'في Muse (من Meta AI): أضف العنوان نفسه مع OAuth ومعرّف العميل plan-mcp وبدون secret، ثم سجّل الدخول بحسابك في Plane.',
+        },
+      },
+      {
         kind: 'list',
         title: { en: 'Personal tokens', ar: 'الرموز الشخصية' },
         items: [

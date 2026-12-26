@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- MCP sign-in from Muse (Meta AI): the `plan-mcp` client accepts its return address.
 - Procedure gates (G1-G3) are approved or sent back on the project's Work tab, by the project's owner and managers, organization owners and the gate's approver. Also over the API and MCP (`decide_procedure_gate`).
 - Project profile: add links, project files and notes by hand to Structure, Logic, Environment links and Marketing, next to what the stages fill in. Environments can be edited. Also over the API and MCP (`add_profile_item`, `update_profile_item`, `remove_profile_item`).
 - Delete a project's files (Files tab, Studio and deliverable versions), for the project's owner and managers and organization owners. A file that is shared with the client, handed in with a task or linked to a stage is kept, and Plane says why. Also over the API and MCP (`delete_file`).

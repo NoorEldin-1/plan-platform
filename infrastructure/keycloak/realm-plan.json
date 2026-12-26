@@ -116,7 +116,7 @@
     {
       "clientId": "plan-mcp",
       "name": "Plane MCP clients",
-      "description": "Public OAuth client for MCP clients (claude.ai, Claude Code, ChatGPT). PKCE S256, no direct grants.",
+      "description": "Public OAuth client for MCP clients (claude.ai, Claude Code, ChatGPT, Muse). PKCE S256, no direct grants.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -133,7 +133,8 @@
         "https://claude.com/api/mcp/auth_callback",
         "http://localhost/*",
         "http://127.0.0.1/*",
-        "https://chatgpt.com/connector_platform_oauth_redirect"
+        "https://chatgpt.com/connector_platform_oauth_redirect",
+        "https://agent.meta.ai/api/hatch/oauth/callback"
       ],
       "webOrigins": ["+"],
       "attributes": {

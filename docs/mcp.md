@@ -48,6 +48,11 @@ claude mcp add --transport http plan https://<your Plane host>/api/v1/mcp/<organ
 
 Then run `/mcp` in Claude Code, choose `plan` and sign in in the browser.
 
+### Muse (Meta AI)
+
+Add the address above as an MCP server with OAuth: Client ID **`plan-mcp`**, no client secret, PKCE S256, scopes
+`openid profile email`. The client accepts Muse's return address `https://agent.meta.ai/api/hatch/oauth/callback`.
+
 ### Other clients: personal access tokens
 
 Clients that cannot do OAuth use a personal access token (PAT):
@@ -115,6 +120,7 @@ audited too.
 | `404` from the endpoint | The `mcp.server` flag is off for the organization, the organization id is wrong, or the person is not a member of it. |
 | `401` | No token, an expired or revoked PAT, a PAT of another organization, or an expired OAuth session: reconnect or create a new token. |
 | claude.ai cannot sign in | Use "Your own OAuth client" with Client ID `plan-mcp` and no secret; CIMD is not supported yet. |
+| `Invalid parameter: redirect_uri` | The app's return address is not on the `plan-mcp` client in Keycloak. Add the exact address (no wildcard) there and in `infrastructure/keycloak/realm-*.json`. |
 | A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the Plane permission for that action. |
 | `confirmation_required` | Expected for sensitive tools: confirm with the person and call again with `confirmation`. |
 | `429` | More than 60 calls a minute: wait for `Retry-After`. |

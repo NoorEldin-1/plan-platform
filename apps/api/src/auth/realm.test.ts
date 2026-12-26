@@ -83,6 +83,7 @@ describe('Keycloak realm import vs. seed data', () => {
       expect(mcp?.directAccessGrantsEnabled, file).toBe(false);
       expect(mcp?.attributes?.['pkce.code.challenge.method'], file).toBe('S256');
       expect(mcp?.redirectUris, file).toContain('https://claude.ai/api/mcp/auth_callback');
+      expect(mcp?.redirectUris, file).toContain('https://agent.meta.ai/api/hatch/oauth/callback');
       // Loopback redirects (RFC 8252) for Claude Code, Claude Desktop and MCP Inspector, in BOTH realms (VIDEO-2).
       expect(mcp?.redirectUris, file).toEqual(
         expect.arrayContaining(['http://127.0.0.1/*', 'http://localhost/*']),
