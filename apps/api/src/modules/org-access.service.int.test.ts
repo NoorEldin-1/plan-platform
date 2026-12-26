@@ -429,7 +429,10 @@ describe('members', () => {
     expect((await ownerApi.get(`tasks/${open}`)).status).toBe(200);
   });
 
-  it('refuses to remove the owner of a project until it has another owner', async () => {
+  it.each([
+    ['an organization owner takes the projects over', false],
+    ['anybody else hands them to the organization owner', true],
+  ])('removes a person who owns projects: %s', async (_name, byModerator) => {
     const t = await h.freshOrg();
     const m = await t.addMember('project_manager');
     const res = await h.api.as(t.owner.user, t.org.id).post<{ id: string }>('projects', {
@@ -440,9 +443,28 @@ describe('members', () => {
       targetDate: '2027-03-31',
     });
     expect(res.status, res.text).toBe(201);
-    const a = await h.actor(t.org.id, t.owner.user);
-    await expectHttp(members.remove(a, m.membership.id, {}), 409, 'OWNS_PROJECTS');
-    expect((await members.get(a, m.membership.id)).status).toBe('active');
+    // The second owner joined later: they get the projects only by removing the person themselves.
+    const second = await t.addMember('owner');
+    const role = await h.factories.role(t.org.id, {
+      permissions: ['member.suspend', 'member.read'],
+    });
+    const mod = await t.addMember(role.id);
+    const a = await h.actor(t.org.id, byModerator ? mod.user : second.user);
+    const heir = byModerator ? t.owner : second;
+    await members.remove(a, m.membership.id, {});
+
+    const left = await withSystem(
+      async (tx) => ({
+        project: await tx.project.findUniqueOrThrow({ where: { id: res.body.id } }),
+        team: await tx.projectMember.findMany({ where: { projectId: res.body.id } }),
+      }),
+      { db: h.systemDb, context: { orgId: t.org.id } },
+    );
+    expect(left.project.ownerMembershipId).toBe(heir.membership.id);
+    expect(left.project.version).toBe(2);
+    expect(left.team.find((x) => x.membershipId === heir.membership.id)?.role).toBe('manager');
+    expect(left.team.some((x) => x.membershipId === m.membership.id)).toBe(false);
+    expect(left.team.some((x) => x.membershipId === mod.membership.id)).toBe(false);
   });
 
   it('forbids self-targeting and non-owners touching owners', async () => {

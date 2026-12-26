@@ -147,6 +147,7 @@ describe('MembersView', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Remove from organization' }));
     const confirm = await screen.findByRole('button', { name: 'Remove from organization' });
     expect(confirm).toBeDisabled();
+    expect(screen.getByText(/Projects they own move to the organization owner/)).toBeVisible();
     await user.type(screen.getByLabelText('Type REMOVE to confirm'), 'REMOVE');
     expect(confirm).toBeEnabled();
     await user.click(confirm);

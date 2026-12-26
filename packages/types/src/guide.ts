@@ -1891,8 +1891,8 @@ export const SECTIONS: Section[] = [
             ar: 'إيقاف: بيشيل دخوله على المؤسسة على طول من غير ما يمسح أي حاجة. و“إعادة تفعيل” بترجّعه.',
           },
           {
-            en: 'Remove from organization: ends their access, takes them off their projects and leaves their unfinished tasks without them. Finished work and history keep their name. Somebody who owns projects needs a new owner for them first. To bring a person back, invite them again.',
-            ar: 'إزالة من المؤسسة: بتقفل دخوله، وبتشيله من مشاريعه ومن المهام اللي لسه مخلصتش. الشغل الخلصان والسجل بيفضلوا باسمه. ولو هو مالك مشاريع لازم تحط لها مالك تاني الأول. ولو عايز ترجّعه ابعت له دعوة من جديد.',
+            en: 'Remove from organization: ends their access, takes them off their projects and leaves their unfinished tasks without them. Finished work and history keep their name. Projects they own move to you if you are an organization owner, otherwise to the organization owner. To bring a person back, invite them again.',
+            ar: 'إزالة من المؤسسة: بتقفل دخوله، وبتشيله من مشاريعه ومن المهام اللي لسه مخلصتش. الشغل الخلصان والسجل بيفضلوا باسمه. والمشاريع اللي هو مالكها بتتنقل ليك لو انت مالك المؤسسة، ولو مش انت بتروح لمالك المؤسسة. ولو عايز ترجّعه ابعت له دعوة من جديد.',
           },
         ],
       },
