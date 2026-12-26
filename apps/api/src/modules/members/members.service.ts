@@ -11,6 +11,7 @@ import { authorize, departmentResource, visibleDepartments } from '../organizati
 import {
   conflict,
   forbidden,
+  lastOwner,
   notFound,
   ORG_ERROR,
   ownerProtected,
@@ -258,7 +259,8 @@ export class MembersService {
   /**
    * Removal ends every access of the person in this organization: role grants, client access, project teams, project
    * roles and open work. The membership row itself stays, marked removed, because finished work and history refer to
-   * it. References that give the person a duty (granted-by, invited-by, manager, reports-to) are cleared.
+   * it. References that give the person a duty (granted-by, invited-by, manager, reports-to) are cleared, and the
+   * projects they own get a new owner.
    */
   async remove(actor: Actor, id: string, input: MemberActionInput): Promise<void> {
     await this.tx(actor, async (tx) => {
@@ -277,18 +279,7 @@ export class MembersService {
       await assertNoLegalHold(tx, actor.organizationId, { userIds: [row.userId] });
 
       const org = actor.organizationId;
-      const owned = await tx.project.count({
-        where: {
-          organizationId: org,
-          ownerMembershipId: id,
-          deletedAt: null,
-          status: { not: 'archived' },
-        },
-      });
-      if (owned > 0)
-        throw conflict(ORG_ERROR.OWNS_PROJECTS, 'Give their projects another owner first', {
-          projects: owned,
-        });
+      const handedOver = await this.handOverProjects(tx, actor, id);
       await tx.membershipRoleGrant.updateMany({
         where: { organizationId: org, grantedByMembershipId: id },
         data: { grantedByMembershipId: null },
@@ -339,11 +330,82 @@ export class MembersService {
             scopeType: g.scopeType,
             scopeId: g.scopeId,
           })),
+          ...(handedOver ? { projectsHandedOver: handedOver } : {}),
           ...(input.reason ? { reason: input.reason } : {}),
         },
         eventType: 'member.removed',
       });
     });
+  }
+
+  /**
+   * Gives the person's projects to whoever removes them when that is an organization owner, otherwise to the
+   * longest-standing organization owner: the right to remove people must not win anybody a project. Archived projects
+   * are read-only and stay as they are.
+   */
+  private async handOverProjects(
+    tx: Tx,
+    actor: Actor,
+    id: string,
+  ): Promise<{ to: string; projectIds: string[] } | null> {
+    const org = actor.organizationId;
+    const owned = await tx.project.findMany({
+      where: {
+        organizationId: org,
+        ownerMembershipId: id,
+        deletedAt: null,
+        status: { not: 'archived' },
+      },
+      select: { id: true },
+    });
+    if (owned.length === 0) return null;
+    const to = isActiveOwner(actor.principal)
+      ? actor.membershipId
+      : await this.longestStandingOwner(tx, org, id);
+    const projectIds = owned.map((p) => p.id);
+    await tx.project.updateMany({
+      where: { organizationId: org, id: { in: projectIds } },
+      data: { ownerMembershipId: to, version: { increment: 1 }, updatedAt: new Date() },
+    });
+    for (const projectId of projectIds) {
+      // The owner is always on the team as a manager.
+      await tx.projectMember.upsert({
+        where: {
+          organizationId_projectId_membershipId: {
+            organizationId: org,
+            projectId,
+            membershipId: to,
+          },
+        },
+        create: { organizationId: org, projectId, membershipId: to, role: 'manager' },
+        update: { role: 'manager' },
+      });
+      await recordChange(tx, actor, {
+        operation: 'project.update',
+        resourceType: 'project',
+        resourceId: projectId,
+        summary: {
+          fields: ['ownerMembershipId'],
+          before: { ownerMembershipId: id },
+          after: { ownerMembershipId: to },
+        },
+        eventType: 'project.updated',
+      });
+    }
+    return { to, projectIds };
+  }
+
+  private async longestStandingOwner(tx: Tx, org: string, exceptId: string): Promise<string> {
+    const owners = (await loadOwnerSnapshots(tx, org)).filter(
+      (m) => m.membershipId !== exceptId && isActiveOwner(m),
+    );
+    const first = await tx.membership.findFirst({
+      where: { organizationId: org, id: { in: owners.map((m) => m.membershipId) } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    if (!first) throw lastOwner();
+    return first.id;
   }
 
   /** Takes the person off teams, roles and unfinished work. Archived projects are read-only and stay as they are. */

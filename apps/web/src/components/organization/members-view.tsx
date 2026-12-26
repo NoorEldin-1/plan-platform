@@ -116,7 +116,7 @@ export function MembersView({
   async function remove(m: Member) {
     const ok = await confirm({
       title: t('removeTitle', { name: m.displayName }),
-      text: t('removeText'),
+      text: `${t('removeText')} ${t(canGrant ? 'removeProjectsToYou' : 'removeProjectsToOwner')}`,
       confirmLabel: t('remove'),
       danger: true,
       typedWord: REMOVE_CONFIRM_WORD,
