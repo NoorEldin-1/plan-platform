@@ -227,6 +227,9 @@ server {
   # administrators sign in) answer 404 here. Use the loopback-only listener 8081 (SSH tunnel) instead.
   location ^~ /admin { return 404; }
   location ^~ /realms/master { return 404; }
+  # The bare host would make Keycloak redirect to its administration address (KC_HOSTNAME_ADMIN), which only works
+  # through the SSH tunnel. Visitors go to the app instead.
+  location = / { return 302 https://${PLAN_DOMAIN}/; }
   location / {
     limit_req zone=plan_auth burst=30 nodelay;
     set $up_keycloak http://${KEYCLOAK_HOST}:8080;
