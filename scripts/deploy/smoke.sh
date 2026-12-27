@@ -107,6 +107,12 @@ expect_status 404 "$WEB/api/v1/ready"
 expect_status 404 "$AUTH/admin/master/console/"
 expect_status 404 "$AUTH/realms/master/protocol/openid-connect/token"
 expect_status 404 "$AUTH/metrics"
+# The bare identity host sends visitors to the app, never to the tunnel-only administration address.
+root=$("${CURL[@]}" -o /dev/null -w '%{http_code} %{redirect_url}' "$AUTH/" || true)
+case "$root" in
+  "302 https://$PLAN_DOMAIN/") pass "$AUTH/ -> $root" ;;
+  *) fail "$AUTH/ -> '$root' (expected 302 to https://$PLAN_DOMAIN/)" ;;
+esac
 expect_status 404 "$FILES/metrics"
 expect_status 404 "$WEB/components"
 
