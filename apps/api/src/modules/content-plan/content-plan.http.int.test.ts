@@ -225,7 +225,7 @@ describe('posts', () => {
     { organizationId: uuid0 },
   ])('refuses %j', async (bad) => {
     const res = await mm().post(POSTS, { plannedDate: '2031-05-10', heading: 'x', ...bad });
-    expect(res.status, res.text).toBe(400);
+    await expectErr(res, 422, 'VALIDATION_FAILED');
   });
 
   it('keeps emoji, markup and right-to-left text as typed, and drops what cannot be stored', async () => {
@@ -278,6 +278,8 @@ describe('list', () => {
     await mk({ heading: `${q} 50%` });
     expect((await list(`q=${encodeURIComponent('50%')}`)).total).toBeGreaterThan(0);
     expect((await list(`q=${encodeURIComponent(`${q}_50`)}`)).total).toBe(0);
+    await mk({ heading: `${q} a_b \\ c` });
+    expect((await list(`q=${encodeURIComponent(`${q} a_b \\ c`)}`)).total).toBe(1);
   });
 
   it('late posts are the unpublished ones whose time has passed', async () => {
@@ -417,12 +419,9 @@ describe('cross-tenant isolation', () => {
       ...(body ? { body } : {}),
     });
     const resources = [
-      r('posts', POSTS),
-      r('post create', POSTS, 'POST', { plannedDate: '2031-05-10', heading: 'x' }),
       r('post', `${POSTS}/${post.body.id}`),
       r('post update', `${POSTS}/${post.body.id}`, 'PATCH', { ...v, heading: 'x' }),
       r('post archive', `${POSTS}/${post.body.id}/archive`, 'POST', v),
-      r('ideas', IDEAS),
       r('idea update', `${IDEAS}/${idea.body.id}`, 'PATCH', { ...v, title: 'x' }),
       r('idea convert', `${IDEAS}/${idea.body.id}/convert`, 'POST', {
         ...v,
@@ -436,5 +435,21 @@ describe('cross-tenant isolation', () => {
       n++;
     }
     expect(n).toBe(resources.length * 2);
+
+    // Lists and creation carry no id: own header shows only own rows, a foreign one is refused.
+    const a = h.api.as(h.fx.orgA.users.owner, h.fx.orgA.id);
+    for (const [path, id] of [
+      [POSTS, post.body.id],
+      [IDEAS, idea.body.id],
+    ] as const) {
+      const own = await a.get(path);
+      expect(own.status, own.text).toBe(200);
+      expect(own.text).not.toContain(id);
+      const foreign = h.api.as(h.fx.orgA.users.owner, orgB.id);
+      expectForbidden(await foreign.get(path));
+      expectForbidden(
+        await foreign.post(path, { plannedDate: '2031-05-10', heading: 'x', title: 'x' }),
+      );
+    }
   });
 });

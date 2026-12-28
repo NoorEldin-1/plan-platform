@@ -90,4 +90,8 @@ export class PlanAccess {
 
 export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
 export const toDay = (day: string): Date => new Date(`${day}T00:00:00Z`);
-export const contains = (q: string): Prisma.StringFilter => ({ contains: q, mode: 'insensitive' });
+/** Prisma leaves LIKE wildcards active, so `50%` or `a_b` must be escaped to be found as typed. */
+export const contains = (q: string): Prisma.StringFilter => ({
+  contains: q.replace(/[\\%_]/g, '\\$&'),
+  mode: 'insensitive',
+});
