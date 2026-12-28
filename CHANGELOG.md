@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Content plan in the Studio: the month as a table (choose the columns, change status, rating and notes in place) or a calendar, cards on a phone, a panel per post with its own text and results per platform, the idea bank, a guided import of Excel and CSV with review and undo, and export to Excel or CSV. The Studio opens on it; the project files are its own tab. English and Arabic.
 - Content plan: a monthly plan of social posts for the company and for each project, with platforms, own text per platform, publishing marks, links, rating and numbers, late posts and an idea bank. Over the API and MCP (`list_content_plan_posts` and the tools next to it).
 - Content plan: import from a spreadsheet in steps: rows are checked first, duplicates are found, nothing enters the plan before confirmation, and a whole import can be undone. Over the API and MCP.
 - MCP sign-in from Muse (Meta AI): the `plan-mcp` client accepts its return address.

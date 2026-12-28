@@ -267,7 +267,13 @@ export const ROUTES: readonly RouteSpec[] = [
   ),
 
   // ---- studio ----
-  route('/studio', shell(need('file.read'))), // the project media library
+  // The Studio opens on the content plan; without its permission it is the project media library.
+  route('/studio', (c) =>
+    !c.client && c.can('social.read') ? R('renders', '/studio/plan') : shell(need('file.read'))(c),
+  ),
+  route('/studio/plan', shell(need('social.read'))),
+  route('/studio/plan/ideas', shell(need('social.read'))),
+  route('/studio/plan/import', shell(need('social.create_content'))),
   route('/studio/dashboard', shell(need('studio.read'))),
   route('/studio/accounts', shell(need('studio.read'))),
   route('/studio/accounts/callback', shell()),

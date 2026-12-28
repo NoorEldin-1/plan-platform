@@ -421,7 +421,7 @@ export const SCREENS: readonly Screen[] = [
   ),
   s(
     '/studio/plan/import',
-    { en: 'Import a sheet', ar: 'استيراد جدول' },
+    { en: 'Import a sheet', ar: 'استيراد شيت' },
     {
       en: 'Bring posts in from Excel or CSV: match columns, review rows, confirm, undo.',
       ar: 'إدخال المنشورات من Excel أو CSV: مطابقة الأعمدة ومراجعة الصفوف والتأكيد والتراجع.',
