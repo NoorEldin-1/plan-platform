@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { EmptyState } from '@plan/ui';
+import { PlanTabs } from '../../../components/content-plan/plan-tabs';
 import { FileLibrary } from '../../../components/files/file-library';
 import '../../../components/files/files.css';
+import '../../../components/content-plan/content-plan.css';
 import { loadLibrary } from '../../../components/files/library.server';
 import { LoadFailed, NoAccess, PageHead } from '../../../components/organization/page-state';
 import { StudioProjectPicker } from '../../../components/studio/project-picker';
@@ -29,7 +32,15 @@ export default async function StudioPage({
     searchParams,
     getLocale(),
   ]);
-  const head = <PageHead title={t('title')} sub={t('sub')} />;
+  // The Studio opens on the content plan; the library keeps its own address and every link to a project's files.
+  if (!sp.project && sp.tab !== 'files' && hasPermission(session.permissions, 'social.read'))
+    redirect('/studio/plan');
+  const head = (
+    <>
+      <PageHead title={t('title')} sub={t('sub')} />
+      <PlanTabs />
+    </>
+  );
   if (!hasPermission(session.permissions, 'file.read')) {
     return (
       <>

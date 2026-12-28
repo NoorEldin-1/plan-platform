@@ -30,8 +30,9 @@ export function StudioNav() {
   const pathname = usePathname();
   const { can } = usePermissions();
   const links = STUDIO_SECTIONS.filter((l) => can(l.permission));
-  // The Studio itself is the project library; the publishing pages below it keep their own navigation.
-  if (links.length === 0 || pathname === '/studio') return null;
+  // The Studio itself is the content plan and the project library; the publishing pages keep their own navigation.
+  if (links.length === 0 || pathname === '/studio' || /^\/studio\/plan(\/|$)/.test(pathname))
+    return null;
   return (
     <nav aria-label={t('label')} className="subnav" data-testid="studio-nav">
       {links.map((l) => {
