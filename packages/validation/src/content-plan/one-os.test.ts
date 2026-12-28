@@ -141,6 +141,15 @@ describe('what One OS answers', () => {
     expect(r.url).toBeNull();
     expect(r.channels[0]).toMatchObject({ status: 'published', url: null, views: null });
   });
+  it('leaves out characters the database cannot hold', () => {
+    const p = remote({
+      url: 'https://one.example/a\u0000',
+      channels: [{ channel: 'x', status: 'failed', error: 'No\u0000 room' }],
+    });
+    expect(p.url).toBeNull();
+    expect(p.channels[0]!.error).toBe('No  room');
+    expect(() => remote({ id: '9\u0000' })).toThrow();
+  });
   it('is refused without an id or with an unknown status', () => {
     expect(oneOsPost.safeParse({ status: 'draft' }).success).toBe(false);
     expect(

@@ -93,22 +93,30 @@ export function oneOsPayload(post: OneOsSource, timeZone: string) {
 }
 export type OneOsPayload = ReturnType<typeof oneOsPayload>;
 
-const words = (max: number) => z.string().transform((s) => s.slice(0, max));
+/** Control characters are left out: the database refuses some of them, and one such answer would stop every later read. */
+const words = (max: number) =>
+  z.string().transform((s) => s.replace(/\p{Cc}+/gu, ' ').slice(0, max));
+const plain = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^\P{Cc}+$/u);
 /** A link we can store; anything else counts as not given, it never fails the whole answer. */
 const link = z
   .url({ protocol: /^https?$/ })
   .max(2000)
+  .regex(/^\P{Cc}+$/u)
   .nullish()
   .catch(null);
 const count = z.number().int().min(0).max(2_000_000_000).nullish().catch(null);
 const instant = z.iso.datetime({ offset: true });
 
 export const oneOsAccount = z.object({
-  workspace: z.object({ id: z.string().min(1).max(200), name: words(200) }),
+  workspace: z.object({ id: plain, name: words(200) }),
 });
 /** Unknown fields and platforms are ignored: One OS may grow without breaking Plane. */
 export const oneOsPost = z.object({
-  id: z.string().min(1).max(200),
+  id: plain,
   external_id: z.string().nullish(),
   url: link,
   status: z.enum(['draft', 'scheduled', 'publishing', 'published', 'failed', 'deleted']),
