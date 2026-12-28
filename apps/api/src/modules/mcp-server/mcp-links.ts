@@ -30,6 +30,13 @@ const projectTab =
     return p && `/projects/${p}/${tab}`;
   };
 
+/** A post of the content plan opens as a panel over the month it is planned in. */
+const planPost = (rec: Rec): string | undefined => {
+  const id = uuid(rec.id);
+  const month = typeof rec.plannedDate === 'string' && /^\d{4}-\d{2}/.exec(rec.plannedDate)?.[0];
+  return id && month ? `/studio/plan?month=${month}&post=${id}` : undefined;
+};
+
 export const LINK_RULES: readonly LinkRule[] = [
   {
     tools:
@@ -67,6 +74,18 @@ export const LINK_RULES: readonly LinkRule[] = [
   },
   { tools: /_knowledge_pages?$/, path: byId('/knowledge') },
   { tools: /_goals?$/, path: byId('/goals') },
+  {
+    // Before the posts of the publishing studio, whose names end the same way.
+    tools:
+      /^((list|create|get|update|restore)_content_plan_posts?|convert_content_plan_idea|take_content_plan_post_back)$/,
+    path: planPost,
+  },
+  {
+    tools: /^(list|create|update)_content_plan_ideas?$/,
+    path: (rec) => (uuid(rec.id) ? '/studio/plan/ideas' : undefined),
+  },
+  // A deleted post or idea has no page to open.
+  { tools: /^archive_content_plan_(post|idea)$/, path: () => undefined },
   { tools: /_(content|content_posts?|posts?)$/, path: byId('/studio/content') },
   { tools: /_brands?$/, path: byId('/studio/brands') },
   { tools: /_campaigns?$/, path: byId('/studio/campaigns') },

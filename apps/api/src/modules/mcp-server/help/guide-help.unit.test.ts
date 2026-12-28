@@ -139,6 +139,29 @@ describe('record links', () => {
     ]);
   });
 
+  it('opens a post of the content plan in its month, not in the publishing studio', () => {
+    const post = { id: t, plannedDate: '2033-01-05' };
+    const url = `${origin}/studio/plan?month=2033-01&post=${t}`;
+    for (const tool of [
+      'create_content_plan_post',
+      'get_content_plan_post',
+      'convert_content_plan_idea',
+      'take_content_plan_post_back',
+    ])
+      expect(withLinks(tool, post, {}, origin)).toEqual({ ...post, url });
+    expect(withLinks('list_content_plan_posts', { items: [post] }, {}, origin)).toEqual({
+      items: [{ ...post, url }],
+    });
+    expect(withLinks('archive_content_plan_post', post, {}, origin)).toEqual(post);
+    expect(withLinks('list_content_plan_ideas', { items: [{ id: t }] }, {}, origin)).toEqual({
+      items: [{ id: t, url: `${origin}/studio/plan/ideas` }],
+    });
+    expect(withLinks('get_post', { id: t }, {}, origin)).toEqual({
+      id: t,
+      url: `${origin}/studio/content/${t}`,
+    });
+  });
+
   it('leaves other tools and records without an id alone', () => {
     expect(withLinks('whoami', { id: p }, {}, origin)).toEqual({ id: p });
     expect(withLinks('get_task', { title: 'x' }, {}, origin)).toEqual({ title: 'x' });
