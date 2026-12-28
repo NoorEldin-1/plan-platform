@@ -130,6 +130,9 @@ export const planImportRowData = z.strictObject({
 });
 export type PlanImportRowData = z.output<typeof planImportRowData>;
 
+export const planImportMappingQuery = z.strictObject({ signature: z.string().min(1).max(4_000) });
+export type PlanImportMappingQuery = z.output<typeof planImportMappingQuery>;
+
 export const createPlanImportBody = z.strictObject({
   fileName: text().trim().min(1).max(255),
   sheetName: text().trim().max(255).default(''),

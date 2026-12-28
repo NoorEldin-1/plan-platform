@@ -49,7 +49,7 @@ export const CONTENT_TOOLS: readonly ToolDef[] = [
     permission: 'social.read',
     route: 'GET /content/ideas',
     description:
-      'List content ideas (open by default) of the brands the user can see, filtered by brand, status or text, with paging.',
+      'List content ideas (open by default) of the brands the user can see, filtered by brand, status or text, with paging. For the monthly content plan use list_content_plan_ideas.',
     input: routeInput({}, ideaListQuery),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], ideaListQuery);
@@ -178,7 +178,7 @@ export const CONTENT_TOOLS: readonly ToolDef[] = [
     permission: 'social.read',
     route: 'GET /content/posts',
     description:
-      'List social posts of the visible brands, filtered by brand, campaign, status, text or comma-separated ids, with paging.',
+      'List social posts of the visible brands, filtered by brand, campaign, status, text or comma-separated ids, with paging. For the monthly content plan use list_content_plan_posts.',
     input: routeInput({}, postListInput),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], postListQuery);
@@ -193,7 +193,7 @@ export const CONTENT_TOOLS: readonly ToolDef[] = [
     permission: 'social.create_content',
     route: 'POST /content/posts',
     description:
-      'Create a draft social post for a brand: title, caption, media and per-account variants. brandId is a uuid (list_brands).',
+      'Create a draft social post for a brand: title, caption, media and per-account variants. brandId is a uuid (list_brands). For the monthly content plan use create_content_plan_post.',
     input: routeInput({}, createPostBody),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createPostBody);

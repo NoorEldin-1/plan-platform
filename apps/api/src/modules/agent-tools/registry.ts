@@ -17,6 +17,7 @@ import { CHANGE_REQUESTS_TOOLS } from './tools/change-requests.tools.js';
 import { CHAT_TOOLS } from './tools/chat.tools.js';
 import { COMMENTS_TOOLS } from './tools/comments.tools.js';
 import { CONTENT_TOOLS } from './tools/content.tools.js';
+import { CONTENT_PLAN_TOOLS } from './tools/content-plan.tools.js';
 import { DAILY_REPORTS_TOOLS } from './tools/daily-reports.tools.js';
 import { DASHBOARDS_TOOLS } from './tools/dashboards.tools.js';
 import { DEPARTMENTS_TOOLS } from './tools/departments.tools.js';
@@ -66,6 +67,7 @@ export const TOOL_REGISTRY: readonly ToolDef[] = Object.freeze([
   ...COMMENTS_TOOLS,
   ...CHAT_TOOLS,
   ...CONTENT_TOOLS,
+  ...CONTENT_PLAN_TOOLS,
   ...DAILY_REPORTS_TOOLS,
   ...DASHBOARDS_TOOLS,
   ...DEPARTMENTS_TOOLS,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Tx } from '@plan/database';
 import {
@@ -308,50 +309,60 @@ export class PlanPostsService {
   ): Promise<PlanPostDto> {
     this.access.assertProject(scope, body.projectId);
     await this.access.assertOwner(tx, actor, body.ownerMembershipId);
+    const { post: row, channels } = this.prepare(actor, body);
+    await tx.contentPlanPost.create({ data: row });
+    if (channels.length > 0) await tx.contentPlanChannel.createMany({ data: channels });
+    await recordChange(tx, actor, {
+      operation: 'content_plan.post_create',
+      resourceType: 'content_plan_post',
+      resourceId: row.id,
+      summary: {
+        after: {
+          heading: row.heading,
+          plannedDate: body.plannedDate,
+          status: row.status,
+          projectId: row.projectId,
+        },
+      },
+      eventType: 'content_plan.post_created',
+    });
+    return this.dto(tx, actor, row.id);
+  }
+
+  /** The rows of a new post, checked but not written. References (project, owner) are the caller's to check. */
+  prepare(actor: Actor, body: CreatePlanPostBody) {
     const marked = body.channels.some((c) => c.state !== undefined);
     const given = body.channels.map((c): ChannelState => c.state ?? 'pending');
     this.assertComplete(body.status, body.heading, body.channels.length);
     const states = marked ? given : channelsAfterStatus(body.status, given);
     const status = marked ? statusAfterChannels(body.status, states) : body.status;
     this.assertComplete(status, body.heading, body.channels.length);
-    const { channels, plannedDate, status: _status, ...fields } = body;
-    const row = await tx.contentPlanPost.create({
-      data: {
-        organizationId: actor.organizationId,
-        createdByMembershipId: actor.membershipId,
-        projectId: fields.projectId ?? null,
-        product: fields.product ?? null,
-        plannedDate: toDay(plannedDate),
-        plannedTime: fields.plannedTime ?? null,
-        type: fields.type,
-        heading: fields.heading,
-        caption: fields.caption,
-        hashtags: fields.hashtags,
-        imageBrief: fields.imageBrief,
-        designUrl: fields.designUrl ?? null,
-        notes: fields.notes,
-        ownerMembershipId: fields.ownerMembershipId ?? null,
-        status,
-      },
-    });
-    if (channels.length > 0) {
-      await tx.contentPlanChannel.createMany({
-        data: channels.map((c, i) => ({
-          organizationId: actor.organizationId,
-          postId: row.id,
-          channel: c.channel,
-          ...channelData(c, states[i] as ChannelState, null),
-        })),
-      });
-    }
-    await recordChange(tx, actor, {
-      operation: 'content_plan.post_create',
-      resourceType: 'content_plan_post',
-      resourceId: row.id,
-      summary: { after: { heading: row.heading, plannedDate, status, projectId: row.projectId } },
-      eventType: 'content_plan.post_created',
-    });
-    return this.dto(tx, actor, row.id);
+    const organizationId = actor.organizationId;
+    const post = {
+      id: randomUUID(),
+      organizationId,
+      createdByMembershipId: actor.membershipId,
+      projectId: body.projectId ?? null,
+      product: body.product ?? null,
+      plannedDate: toDay(body.plannedDate),
+      plannedTime: body.plannedTime ?? null,
+      type: body.type,
+      heading: body.heading,
+      caption: body.caption,
+      hashtags: body.hashtags,
+      imageBrief: body.imageBrief,
+      designUrl: body.designUrl ?? null,
+      notes: body.notes,
+      ownerMembershipId: body.ownerMembershipId ?? null,
+      status,
+    };
+    const channels = body.channels.map((c, i) => ({
+      organizationId,
+      postId: post.id,
+      channel: c.channel,
+      ...channelData(c, states[i] as ChannelState, null),
+    }));
+    return { post, channels };
   }
 
   async update(actor: Actor, id: string, body: UpdatePlanPostBody): Promise<PlanPostDto> {

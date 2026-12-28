@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Content plan: a monthly plan of social posts for the company and for each project, with platforms, own text per platform, publishing marks, links, rating and numbers, late posts and an idea bank. Over the API and MCP (`list_content_plan_posts` and the tools next to it).
+- Content plan: import from a spreadsheet in steps: rows are checked first, duplicates are found, nothing enters the plan before confirmation, and a whole import can be undone. Over the API and MCP.
 - MCP sign-in from Muse (Meta AI): the `plan-mcp` client accepts its return address.
 - Procedure gates (G1-G3) are approved or sent back on the project's Work tab, by the project's owner and managers, organization owners and the gate's approver. Also over the API and MCP (`decide_procedure_gate`).
 - Project profile: add links, project files and notes by hand to Structure, Logic, Environment links and Marketing, next to what the stages fill in. Environments can be edited. Also over the API and MCP (`add_profile_item`, `update_profile_item`, `remove_profile_item`).

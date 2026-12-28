@@ -35,6 +35,7 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/content/posts/{id}', { table: 'content_posts' }],
   ['/content-plan/posts/{id}', { table: 'content_plan_posts' }],
   ['/content-plan/ideas/{id}', { table: 'content_plan_ideas' }],
+  ['/content-plan/imports/{id}', { table: 'content_plan_imports' }],
   ['/content/posts/{postId}', { table: 'content_posts' }],
   ['/publishing/jobs/{id}', { table: 'publishing_jobs' }],
   ['/publishing/posts/{postId}', { table: 'content_posts' }],
