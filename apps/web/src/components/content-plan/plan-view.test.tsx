@@ -83,7 +83,9 @@ const failed = (code: string, status: number) => ({
 });
 const table = () => within(screen.getByTestId('plan-table'));
 const openPanel = async (user: ReturnType<typeof userEvent.setup>, heading = 'Winter offer') => {
-  await user.click(table().getByRole('button', { name: `Open the post: ${heading}` }));
+  await user.click(
+    table().getByRole('button', { name: (n) => n.endsWith(`Open the post: ${heading}`) }),
+  );
   return within(await screen.findByRole('dialog'));
 };
 

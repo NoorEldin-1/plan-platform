@@ -189,13 +189,12 @@ export function PlanTable({
               {columns.map((c) => (
                 <td key={c} className={cx(`c-${c}`, c === 'date' && 'pin')}>
                   {c === 'date' ? (
-                    <button
-                      type="button"
-                      className="cp-open"
-                      aria-label={t('openPost', { heading: p.heading || t('noHeading') })}
-                      onClick={() => onOpen(p)}
-                    >
+                    <button type="button" className="cp-open" onClick={() => onOpen(p)}>
                       {cell.date(p)}
+                      <span className="sr-only">
+                        {' '}
+                        {t('openPost', { heading: p.heading || t('noHeading') })}
+                      </span>
                     </button>
                   ) : (
                     cell[c](p)
