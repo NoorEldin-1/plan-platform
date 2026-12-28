@@ -632,7 +632,10 @@ test('One OS: connected by an admin, posts go there and news come back', async (
   await note.getByTestId('one-os-send-one').click();
   await expect(note).toContainText('This post is in One OS.');
   await note.getByRole('button', { name: 'Take back' }).click();
-  await page.getByRole('button', { name: 'Take back' }).last().click();
+  // the question lies over the panel, and both have the button
+  const takeBack = page.getByRole('button', { name: 'Take back' });
+  await expect(takeBack).toHaveCount(2);
+  await takeBack.last().click();
   await expect(note).toContainText('Ready to go to One OS');
 
   // published there: link and numbers arrive by themselves
