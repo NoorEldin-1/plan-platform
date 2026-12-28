@@ -128,6 +128,16 @@ const SECTIONS = [
       'ContentApprovalFile',
     ],
   ],
+  [
+    'Studio: monthly content plan',
+    [
+      'ContentPlanPost',
+      'ContentPlanChannel',
+      'ContentPlanIdea',
+      'ContentPlanImport',
+      'ContentPlanImportRow',
+    ],
+  ],
   ['Client portal (3.11)', ['ClientAccessGrant', 'ClientShare', 'ClientShareRecipient']],
   [
     'Reports and exports (3.12)',

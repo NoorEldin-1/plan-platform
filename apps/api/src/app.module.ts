@@ -40,6 +40,7 @@ import { TimesheetsModule } from './modules/timesheets/index.js';
 import { BrandsModule } from './modules/brands/index.js';
 import { CampaignsModule } from './modules/campaigns/index.js';
 import { ContentModule } from './modules/content/index.js';
+import { ContentPlanModule } from './modules/content-plan/index.js';
 import { PortalModule } from './modules/portal/index.js';
 import { ContentApprovalsModule } from './modules/content/approvals/index.js';
 import { PublishingModule } from './modules/publishing/index.js';
@@ -103,6 +104,7 @@ import { ReadinessModule } from './readiness/readiness.module.js';
     BrandsModule,
     CampaignsModule,
     ContentModule,
+    ContentPlanModule,
     PortalModule,
     ContentApprovalsModule,
     PublishingModule,
