@@ -142,6 +142,6 @@ export async function startOneOsMock(port = 0) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { url } = await startOneOsMock(Number(process.argv[2] ?? 4910));
+  const { url } = await startOneOsMock(Number(process.argv[2] ?? 4920));
   console.log(`One OS mock on ${url}`);
 }

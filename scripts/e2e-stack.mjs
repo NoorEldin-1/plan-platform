@@ -70,7 +70,7 @@ const PORTS = {
   smtp: port('SMTP_PORT', 1025),
   mailpit: port('MAILPIT_UI_PORT', 8025),
   mockSocial: port('MOCK_SOCIAL_PORT', 4900),
-  mockOneOs: port('MOCK_ONE_OS_PORT', 4910),
+  mockOneOs: port('MOCK_ONE_OS_PORT', 4920),
   web: 3000,
   webNoDevTools: 3101,
   api: 4000,
@@ -139,7 +139,7 @@ const appEnv = {
   SOCIAL_MOCK_PROVIDER_URL: `http://localhost:${port('MOCK_SOCIAL_PORT', 4900)}`,
   SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '3000',
   // One OS: scripts/one-os-mock.mjs, read every second.
-  ONE_OS_API_URL: `http://localhost:${port('MOCK_ONE_OS_PORT', 4910)}`,
+  ONE_OS_API_URL: `http://localhost:${port('MOCK_ONE_OS_PORT', 4920)}`,
   ONE_OS_SYNC_SECONDS: '1',
   PUBLISHING_INTERVAL_MS: '500',
   METRICS_SCAN_INTERVAL_MS: '1000',
