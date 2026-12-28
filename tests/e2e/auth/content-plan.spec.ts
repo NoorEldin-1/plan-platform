@@ -252,8 +252,8 @@ test('unsaved words, two tabs, a lost connection and a mistaken delete', async (
   await other.getByTestId('plan-save').click();
   await expect(row(other, `Theirs ${MARK}`)).toBeVisible();
   await field(page, /^Heading/).fill('Mine');
-  await field(page, 'Hashtags').scrollIntoViewIfNeeded();
-  await field(page, 'Hashtags').fill('#mine');
+  await field(page, /^Hashtags/).scrollIntoViewIfNeeded();
+  await field(page, /^Hashtags/).fill('#mine');
   await page.getByTestId('plan-save').click();
   await expect(panelOf(page).getByRole('alert')).toContainText('Changed by someone else');
   await expect(panelOf(page).getByRole('alert')).toBeInViewport();
