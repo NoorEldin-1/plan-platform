@@ -400,6 +400,36 @@ export const SCREENS: readonly Screen[] = [
     'studio',
   ),
   s(
+    '/studio/plan',
+    { en: 'Content plan', ar: 'خطة المحتوى' },
+    {
+      en: 'The monthly plan of social posts, for the company and per project: table and calendar, publishing marks, rating and numbers.',
+      ar: 'الخطة الشهرية لمنشورات التواصل، للشركة ولكل مشروع: جدول وتقويم، وعلامات النشر، والتقييم والأرقام.',
+    },
+    ['list_content_plan_posts', 'create_content_plan_post', 'update_content_plan_post'],
+    'studio',
+  ),
+  s(
+    '/studio/plan/ideas',
+    { en: 'Idea bank', ar: 'بنك الأفكار' },
+    {
+      en: 'Ideas without a date; an idea becomes a post of the content plan.',
+      ar: 'أفكار بلا تاريخ، وتتحول الفكرة إلى منشور في خطة المحتوى.',
+    },
+    ['list_content_plan_ideas', 'create_content_plan_idea', 'convert_content_plan_idea'],
+    'studio',
+  ),
+  s(
+    '/studio/plan/import',
+    { en: 'Import a sheet', ar: 'استيراد جدول' },
+    {
+      en: 'Bring posts in from Excel or CSV: match columns, review rows, confirm, undo.',
+      ar: 'إدخال المنشورات من Excel أو CSV: مطابقة الأعمدة ومراجعة الصفوف والتأكيد والتراجع.',
+    },
+    ['start_content_plan_import', 'preview_content_plan_import', 'undo_content_plan_import'],
+    'studio',
+  ),
+  s(
     '/admin/procedures/:id',
     { en: 'Procedure template', ar: 'قالب الإجراء' },
     {

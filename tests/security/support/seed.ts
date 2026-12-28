@@ -872,6 +872,36 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       [A.id, ids.project, m.owner.id],
     );
     await one(
+      'contentPlanImport',
+      `INSERT INTO content_plan_imports (organization_id, created_by_membership_id, file_name, header_signature)
+       VALUES ($1::uuid, $2::uuid, 'sec.csv', 'date')`,
+      [A.id, m.owner.id],
+    );
+    await one(
+      'contentPlanPost',
+      `INSERT INTO content_plan_posts (organization_id, project_id, planned_date, heading, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, '2026-12-28', 'Sec', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'contentPlanChannel',
+      `INSERT INTO content_plan_channels (organization_id, post_id, channel)
+       VALUES ($1::uuid, $2::uuid, 'instagram')`,
+      [A.id, ids.contentPlanPost],
+    );
+    await one(
+      'contentPlanIdea',
+      `INSERT INTO content_plan_ideas (organization_id, project_id, title, created_by_membership_id)
+       VALUES ($1::uuid, $2::uuid, 'Sec', $3::uuid)`,
+      [A.id, ids.project, m.owner.id],
+    );
+    await one(
+      'contentPlanImportRow',
+      `INSERT INTO content_plan_import_rows (organization_id, import_id, row_no, data)
+       VALUES ($1::uuid, $2::uuid, 1, '{}'::jsonb)`,
+      [A.id, ids.contentPlanImport],
+    );
+    await one(
       'environmentCredential',
       `INSERT INTO environment_credentials (organization_id, environment_id, label, secret_ciphertext,
          secret_key_version, created_by_membership_id)

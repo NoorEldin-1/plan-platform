@@ -12,3 +12,4 @@ export * from './tasks/recurrence.js';
 export * from './tasks/templates.js';
 export * from './procedures/index.js';
 export * from './chat/index.js';
+export * from './content-plan/index.js';

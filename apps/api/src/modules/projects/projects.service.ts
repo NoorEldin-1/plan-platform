@@ -206,6 +206,20 @@ export class ProjectsService {
     });
   }
 
+  /** Ids of every project the caller may read (archived ones too, deleted ones not). */
+  async readableIds(tx: Tx, actor: Actor): Promise<string[]> {
+    const rows = await tx.project.findMany({
+      where: { organizationId: actor.organizationId, deletedAt: null },
+      include: {
+        ...PROJECT_LIST_INCLUDE,
+        members: { where: { membershipId: actor.membershipId }, select: { id: true } },
+      },
+    });
+    return rows
+      .filter((r) => canReadProject(actor.principal, r, r.members.length > 0))
+      .map((r) => r.id);
+  }
+
   private listBatch(tx: Tx, actor: Actor, where: Prisma.ProjectWhereInput) {
     return tx.project.findMany({
       where,

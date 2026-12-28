@@ -3512,3 +3512,115 @@ model PushSubscription {
   @@index([organizationId, userId], map: "push_subscriptions_user_idx")
   @@map("push_subscriptions")
 }
+
+/// Monthly content plan (tables of 20261228000300_content_plan).
+model ContentPlanImport {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  status                String    @default("staged")
+  fileName              String    @map("file_name")
+  sheetName             String    @default("") @map("sheet_name")
+  headerSignature       String    @map("header_signature")
+  mapping               Json      @default("{}")
+  inserted              Int       @default(0)
+  updated               Int       @default(0)
+  skipped               Int       @default(0)
+  committedAt           DateTime? @map("committed_at") @db.Timestamptz(3)
+  undoneAt              DateTime? @map("undone_at") @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdByMembershipId, headerSignature, createdAt], map: "content_plan_imports_signature_idx")
+  @@map("content_plan_imports")
+}
+
+model ContentPlanPost {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  projectId             String?   @map("project_id") @db.Uuid
+  product               String?
+  plannedDate           DateTime  @map("planned_date") @db.Date
+  plannedTime           String?   @map("planned_time")
+  type                  String    @default("image")
+  heading               String    @default("")
+  caption               String    @default("")
+  hashtags              String    @default("")
+  imageBrief            String    @default("") @map("image_brief")
+  designUrl             String?   @map("design_url")
+  status                String    @default("idea")
+  notes                 String    @default("")
+  ownerMembershipId     String?   @map("owner_membership_id") @db.Uuid
+  rating                Int?
+  externalRef           String?   @map("external_ref")
+  externalUrl           String?   @map("external_url")
+  importId              String?   @map("import_id") @db.Uuid
+  archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  channels ContentPlanChannel[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, plannedDate, projectId], map: "content_plan_posts_month_idx")
+  @@map("content_plan_posts")
+}
+
+model ContentPlanChannel {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  postId         String    @map("post_id") @db.Uuid
+  channel        String
+  caption        String?
+  state          String    @default("pending")
+  url            String?
+  error          String?
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(3)
+  views          Int?
+  engagement     Int?
+
+  post ContentPlanPost @relation(fields: [organizationId, postId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "content_plan_channels_post_fkey")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, postId, channel], map: "content_plan_channels_post_channel_key")
+  @@map("content_plan_channels")
+}
+
+model ContentPlanIdea {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  projectId             String?  @map("project_id") @db.Uuid
+  product               String?
+  title                 String
+  details               String   @default("")
+  channels              String[] @default([])
+  status                String   @default("open")
+  postId                String?  @map("post_id") @db.Uuid
+  createdByMembershipId String   @map("created_by_membership_id") @db.Uuid
+  version               Int      @default(1)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, createdAt], map: "content_plan_ideas_status_idx")
+  @@map("content_plan_ideas")
+}
+
+model ContentPlanImportRow {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  importId       String  @map("import_id") @db.Uuid
+  rowNo          Int     @map("row_no")
+  postId         String? @map("post_id") @db.Uuid
+  data           Json
+  outcome        String?
+  reason         String?
+  before         Json?
+  resultVersion  Int?    @map("result_version")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, importId, rowNo], map: "content_plan_import_rows_import_row_key")
+  @@map("content_plan_import_rows")
+}

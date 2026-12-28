@@ -1328,6 +1328,94 @@ erDiagram
   }
 ```
 
+## Studio: monthly content plan
+
+```mermaid
+erDiagram
+  content_plan_posts ||--o{ content_plan_channels : "post_id"
+  content_plan_posts {
+    uuid id PK
+    uuid organization_id
+    uuid project_id "nullable"
+    text product "nullable"
+    date planned_date
+    text planned_time "nullable"
+    text type
+    text heading
+    text caption
+    text hashtags
+    text image_brief
+    text design_url "nullable"
+    text status
+    text notes
+    uuid owner_membership_id "nullable"
+    int rating "nullable"
+    text external_ref "nullable"
+    text external_url "nullable"
+    uuid import_id "nullable"
+    timestamptz archived_at "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_plan_channels {
+    uuid id PK
+    uuid organization_id FK
+    uuid post_id FK
+    text channel
+    text caption "nullable"
+    text state
+    text url "nullable"
+    text error "nullable"
+    timestamptz published_at "nullable"
+    int views "nullable"
+    int engagement "nullable"
+  }
+  content_plan_ideas {
+    uuid id PK
+    uuid organization_id
+    uuid project_id "nullable"
+    text product "nullable"
+    text title
+    text details
+    text status
+    uuid post_id "nullable"
+    uuid created_by_membership_id
+    int version
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_plan_imports {
+    uuid id PK
+    uuid organization_id
+    uuid created_by_membership_id
+    text status
+    text file_name
+    text sheet_name
+    text header_signature
+    jsonb mapping
+    int inserted
+    int updated
+    int skipped
+    timestamptz committed_at "nullable"
+    timestamptz undone_at "nullable"
+    timestamptz created_at
+  }
+  content_plan_import_rows {
+    uuid id PK
+    uuid organization_id
+    uuid import_id
+    int row_no
+    uuid post_id "nullable"
+    jsonb data
+    text outcome "nullable"
+    text reason "nullable"
+    jsonb before "nullable"
+    int result_version "nullable"
+  }
+```
+
 ## Client portal (3.11)
 
 ```mermaid

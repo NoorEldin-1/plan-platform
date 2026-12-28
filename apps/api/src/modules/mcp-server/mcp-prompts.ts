@@ -13,7 +13,7 @@ Concepts:
 - Approvals: requests (leave, timesheets, content, tasks under an approval policy) pass steps; approvers approve, request changes or reject.
 - Change requests: proposed scope/budget/date changes on a project, submitted for approval.
 - Time: timers and manual entries; weekly timesheets are submitted and reviewed. Daily reports: what each person did today.
-- Studio: the images, designs and files of each project, kept for its marketing (list_files with resourceType project_studio).
+- Studio: each project's marketing files (list_files, resourceType project_studio) and the monthly content plan (list_content_plan_posts).
 - Automation: describe_automation_workflow builds a draft from plain words; the user turns it on. A notification can go to named people, to the people assigned to the task (assigneesOfTaskId) or to the project owner (ownerOfProjectId). No event exists for a task becoming late.
 - Late tasks and who has them: run_report with type overdue_tasks. Risks: list_risks. Say there are none only when that tool returned none.
 - analyze_project: status, top risks, reasons for delay and next steps of one project.
