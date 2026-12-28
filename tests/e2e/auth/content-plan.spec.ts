@@ -661,6 +661,7 @@ test('One OS: connected by an admin, posts go there and news come back', async (
 
   await open(page, '/admin/integrations');
   await card.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(page.getByRole('button', { name: 'Disconnect' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Disconnect' }).last().click();
   await expect(card).toContainText('Not connected');
   await context.close();
