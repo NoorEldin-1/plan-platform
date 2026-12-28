@@ -4,7 +4,15 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import { Button, cx, EmptyState, Icon, useToast } from '@plan/ui';
 import { getPostAction, updatePostAction } from '../../app/(shell)/studio/plan/actions';
 import type { PlanPost, PlanPostPage, PlanPostPatch } from '../../lib/api/content-plan';
@@ -102,6 +110,8 @@ export function PlanView({
   const errors = usePlanErrors();
   const { organization } = useSession();
   const [moving, startMove] = useTransition();
+  // What was asked for last, before its page arrives: quick clicks add up instead of starting from the old page.
+  const [asked, setAsked] = useOptimistic(view);
   const [hidden, setHidden] = useHiddenColumns(organization.id);
   const [exporting, setExporting] = useState(false);
   const [handing, setHanding] = useState(false);
@@ -125,7 +135,11 @@ export function PlanView({
   }
 
   const go = (patch: Partial<View>) =>
-    startMove(() => router.replace(planHref({ ...view, page: 1, ...patch }), { scroll: false }));
+    startMove(() => {
+      const next = { ...asked, page: 1, ...patch };
+      setAsked(next);
+      router.replace(planHref(next), { scroll: false });
+    });
   const address = (post?: string) =>
     window.history.replaceState(null, '', planHref(view, { post }));
   const show = (post: PlanPost | null, date = '') => {
@@ -199,7 +213,7 @@ export function PlanView({
   return (
     <div data-testid="content-plan" className={cx('cp', moving && 'is-moving')} aria-busy={moving}>
       <PlanToolbar
-        view={view}
+        view={asked}
         projects={projects}
         canWrite={canWrite}
         hidden={hidden}
@@ -301,16 +315,16 @@ export function PlanView({
             <span className="cp-pager">
               <Button
                 size="sm"
-                disabled={view.page <= 1}
-                onClick={() => go({ page: view.page - 1 })}
+                disabled={asked.page <= 1}
+                onClick={() => go({ page: asked.page - 1 })}
               >
                 {t('previousPage')}
               </Button>
-              <span>{t('pageOf', { page: f.num(view.page), pages: f.num(pages) })}</span>
+              <span>{t('pageOf', { page: f.num(asked.page), pages: f.num(pages) })}</span>
               <Button
                 size="sm"
-                disabled={view.page >= pages}
-                onClick={() => go({ page: view.page + 1 })}
+                disabled={asked.page >= pages}
+                onClick={() => go({ page: asked.page + 1 })}
               >
                 {t('nextPage')}
               </Button>
