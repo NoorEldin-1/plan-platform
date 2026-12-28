@@ -33,6 +33,8 @@ describe('redaction', () => {
     'Task PRJ-1234 moved',
     'Order 12345678',
     'id 3f2b8c1e-5a6d-4e7f-9a0b-1c2d3e4f5a6b',
+    'taskId 45198512-2879-496c-9e76-c779de000000',
+    'id 12345678-1234-4234-8234-123456789012',
   ])('keeps ordinary numbers, dates and ids: %s', (text) => {
     expect(redact(text, all)).toEqual({ text, count: 0 });
   });

@@ -30,4 +30,6 @@ regexes = [
   '''^PROMETHEUS_RETENTION=(7|30)d$''',
   # web push tests: the subscription of the example in RFC 8291, section 5
   '''^BTBZMqHH6r4Tts7J_aSIgg$''',
+  # apps/api/src/modules/content-plan/one-os.http.int.test.ts: a key only scripts/one-os-mock.mjs knows
+  '''^sk_test_main_abcd1234$''',
 ]

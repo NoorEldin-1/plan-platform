@@ -4,6 +4,7 @@ import {
   createPlanIdeaBody,
   createPlanImportBody,
   createPlanPostBody,
+  oneOsSendBody,
   planIdeaQuery,
   planImportMappingQuery,
   planPostQuery,
@@ -13,6 +14,7 @@ import {
   updatePlanPostBody,
 } from '@plan/validation';
 import {
+  OneOsService,
   PlanIdeasService,
   PlanImportsService,
   PlanPostsService,
@@ -24,7 +26,7 @@ const postId = idParam('Content plan post id (use list_content_plan_posts to fin
 const ideaId = idParam('Content plan idea id (use list_content_plan_ideas to find it)');
 const importId = idParam('Import id (returned by start_content_plan_import)');
 
-/** The monthly content plan: posts, idea bank and spreadsheet import. */
+/** The monthly content plan: posts, idea bank, spreadsheet import and the link to One OS. */
 export const CONTENT_PLAN_TOOLS: readonly ToolDef[] = [
   tool({
     name: 'list_content_plan_posts',
@@ -272,5 +274,45 @@ export const CONTENT_PLAN_TOOLS: readonly ToolDef[] = [
     description: 'State and counts of an import, and the rows that did not go in with the reason.',
     input: routeInput({ id: importId }),
     run: (actor, args) => svc(PlanImportsService).get(actor, args.id.toLowerCase()),
+  }),
+  tool({
+    name: 'get_one_os_connection',
+    module: 'content-plan',
+    kind: 'read',
+    sensitive: false,
+    permission: 'social.read',
+    alsoAccepts: ['integration.manage'],
+    route: 'GET /content-plan/one-os',
+    description:
+      'Is One OS (the tool that publishes the posts of the content plan) connected, when was it last read, and may this person send posts. An admin connects it in Admin > Integrations.',
+    input: routeInput({}),
+    run: (actor) => svc(OneOsService).status(actor),
+  }),
+  tool({
+    name: 'send_content_plan_posts_to_one_os',
+    module: 'content-plan',
+    kind: 'write',
+    sensitive: true,
+    permission: 'social.create_content',
+    route: 'POST /content-plan/one-os/send',
+    description:
+      'Send posts with status ready to One OS, which publishes them at their time; also sends the changes of posts already there. Up to 20 ids per call. Each post has its own result: tell the user which did not go and why. Sending twice makes no second post.',
+    input: routeInput({}, oneOsSendBody),
+    run: (actor, args) => svc(OneOsService).send(actor, splitArgs(args, [], oneOsSendBody).rest),
+  }),
+  tool({
+    name: 'take_content_plan_post_back',
+    module: 'content-plan',
+    kind: 'write',
+    sensitive: true,
+    permission: 'social.create_content',
+    route: 'POST /content-plan/posts/:id/take-back',
+    description:
+      'Take a post out of One OS before it is published; it stays in the content plan with status ready. Pass expectedVersion.',
+    input: routeInput({ id: postId }, planVersionBody),
+    run: (actor, args) => {
+      const { params, rest } = splitArgs(args, ['id'], planVersionBody);
+      return svc(OneOsService).takeBack(actor, params.id!, rest);
+    },
   }),
 ];

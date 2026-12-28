@@ -196,6 +196,8 @@ export const WORKER_JOBS: Readonly<Record<string, string>> = {
 export const API_RUNNERS: Readonly<Record<string, string>> = {
   'apps/api/src/modules/ai/ai.index-runner.ts AiIndexRunner':
     'embeds queued sources per tenant through the AI gateway; never reads another tenant queue',
+  'apps/api/src/modules/content-plan/one-os.runner.ts OneOsRunner':
+    'reads One OS changes per connected organization; a post is found only by its id AND organization',
   'apps/api/src/modules/automation/engine/runner.ts AutomationRunner':
     'executes due workflow runs; AutomationExecutor.execute(org, runId) replayed cross-tenant',
 };

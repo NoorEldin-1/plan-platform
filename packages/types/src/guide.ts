@@ -65,7 +65,7 @@ export interface RoleInfo {
   cannot: L[];
 }
 
-export const GUIDE_UPDATED = '2026-12-24';
+export const GUIDE_UPDATED = '2026-12-28';
 
 const STAFF: RoleKey[] = [
   'owner',
@@ -306,6 +306,10 @@ export const ROLES: RoleInfo[] = [
     },
     does: [
       {
+        en: 'Runs the monthly content plan in Studio: writes posts, imports sheets, marks what went out and rates it.',
+        ar: 'بيدير خطة المحتوى الشهرية في الاستوديو: بيكتب المنشورات، وبيستورد الشيتات، وبيعلّم على اللي اتنشر ويقيّمه.',
+      },
+      {
         en: 'Keeps the marketing images, designs and files of each project in Studio.',
         ar: 'بيجمّع صور وتصميمات وملفات التسويق لكل مشروع في الاستوديو.',
       },
@@ -335,6 +339,10 @@ export const ROLES: RoleInfo[] = [
     name: { en: 'Creator / designer', ar: 'منشئ / مصمم' },
     short: { en: 'Makes the content and designs.', ar: 'بيعمل المحتوى والتصميمات.' },
     does: [
+      {
+        en: 'Writes posts and ideas in the content plan and adds the design links.',
+        ar: 'بيكتب المنشورات والأفكار في خطة المحتوى وبيضيف روابط التصميمات.',
+      },
       {
         en: 'Uploads images and designs to Studio, under their project.',
         ar: 'بيرفع الصور والتصميمات على الاستوديو تحت المشروع بتاعها.',
@@ -596,8 +604,8 @@ export const SECTIONS: Section[] = [
             name: { en: 'Studio', ar: 'الاستوديو' },
             where: '/studio',
             what: {
-              en: 'Images, designs and files of each project, kept in one place to use in its marketing. Pick a project, then upload or download.',
-              ar: 'صور وتصميمات وملفات كل مشروع في مكان واحد عشان تستخدمها في تسويقه. اختار المشروع وبعدها ارفع أو نزّل.',
+              en: 'The monthly content plan of the company and of each project, the idea bank, and the images, designs and files of each project.',
+              ar: 'خطة المحتوى الشهرية للشركة ولكل مشروع، وبنك الأفكار، وصور وتصميمات وملفات كل مشروع.',
             },
             who: { en: 'Marketing team', ar: 'فريق التسويق' },
             roles: ['owner', 'executive', 'marketing_manager', 'creator_designer', 'publisher'],
@@ -1744,22 +1752,347 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'content-plan',
+    title: {
+      en: 'Content plan: the posts of the month',
+      ar: 'خطة المحتوى: منشورات الشهر',
+    },
+    intro: {
+      en: 'What goes out, when, and on which platform. It opens when you press Studio, and it takes the place of the monthly sheet.',
+      ar: 'إيه اللي هينزل، وإمتى، وعلى أي منصة. بتفتح لما تدوس على الاستوديو، وهي بديل الشيت الشهري.',
+    },
+    roles: ['owner', 'executive', 'marketing_manager', 'creator_designer', 'publisher'],
+    blocks: [
+      {
+        kind: 'list',
+        title: {
+          en: 'Find your way',
+          ar: 'إزاي تتحرك فيها',
+        },
+        link: '/studio/plan',
+        items: [
+          {
+            en: 'Choose the plan at the top: “All plans”, “Company plan”, or one project. You see the plans of the projects you can open.',
+            ar: 'اختار الخطة من فوق: “كل الخطط” أو “خطة الشركة” أو مشروع معين. بتشوف خطط المشاريع اللي تقدر تفتحها.',
+          },
+          {
+            en: 'Move between the months with the arrows, and switch between “Table” and “Calendar”. On a phone the table becomes cards.',
+            ar: 'اتنقل بين الشهور بالأسهم، وبدّل بين “جدول” و“تقويم”. على الموبايل الجدول بيبقى كروت.',
+          },
+          {
+            en: 'Search, and filter by status, platform or type. The address of the page keeps your choice, so you can send the link to a colleague.',
+            ar: 'ابحث وفلتر بالحالة أو المنصة أو النوع. لينك الصفحة بيحتفظ باختيارك، فتقدر تبعته لزميلك.',
+          },
+          {
+            en: '“Columns” chooses what the table shows, and the list next to it sorts by date, rating or views.',
+            ar: '“الأعمدة” بتختار اللي يظهر في الجدول، والقايمة اللي جنبها بترتب بالموعد أو التقييم أو المشاهدات.',
+          },
+          {
+            en: 'A line at the top tells you when posts are past their time and not out yet. “Show them” lists them from all months.',
+            ar: 'لو فيه منشورات فات موعدها ولسه ما نزلتش هتلاقي سطر فوق بيقولك. “اعرضها” بتجيبهم من كل الشهور.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Add a post',
+          ar: 'إضافة منشور',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        items: [
+          {
+            en: 'Press “New post”, or press a day in the calendar.',
+            ar: 'دوس “منشور جديد”، أو دوس على يوم في التقويم.',
+          },
+          {
+            en: 'Set the date, the time if you know it, the type, the plan and the platforms. The time zone of your organization is written under the time.',
+            ar: 'حدد التاريخ، والوقت لو عارفه، والنوع، والخطة، والمنصات. المنطقة الزمنية لمؤسستك مكتوبة تحت الوقت.',
+          },
+          {
+            en: 'Write the heading and the caption. All platforms use this caption. To give one platform a different text, choose it under “Caption for” and press “Own text for …”.',
+            ar: 'اكتب العنوان والكابشن. كل المنصات بتستخدم الكابشن ده. لو عايز نص مختلف لمنصة، اختارها من “الكابشن لمنصة” ودوس “نص خاص لمنصة …”.',
+          },
+          {
+            en: 'Describe the image, paste the design link, then press “Add the post”. An idea can be added without a heading.',
+            ar: 'اكتب وصف الصورة والصق رابط التصميم، وبعدها دوس “أضف المنشور”. الفكرة ممكن تتضاف من غير عنوان.',
+          },
+        ],
+      },
+      {
+        kind: 'flow',
+        title: {
+          en: 'Status of a post',
+          ar: 'حالة المنشور',
+        },
+        states: [
+          {
+            label: {
+              en: 'Idea',
+              ar: 'فكرة',
+            },
+            tone: 'gray',
+            hint: {
+              en: 'Only a thought. It may have no heading yet.',
+              ar: 'لسه فكرة، وممكن تكون من غير عنوان.',
+            },
+          },
+          {
+            label: {
+              en: 'Ready',
+              ar: 'جاهز',
+            },
+            tone: 'blue',
+            hint: {
+              en: 'Written and designed, waiting to go out.',
+              ar: 'اتكتب واتصمم ومستني النشر.',
+            },
+          },
+          {
+            label: {
+              en: 'In One OS',
+              ar: 'على One OS',
+            },
+            tone: 'teal',
+            hint: {
+              en: 'It is in the publishing tool.',
+              ar: 'موجود في أداة النشر.',
+            },
+          },
+          {
+            label: {
+              en: 'Scheduled',
+              ar: 'مجدول',
+            },
+            tone: 'violet',
+            hint: {
+              en: 'It has a time to go out by itself.',
+              ar: 'ليه ميعاد وهينزل فيه.',
+            },
+          },
+          {
+            label: {
+              en: 'Published',
+              ar: 'تم النشر',
+            },
+            tone: 'green',
+            hint: {
+              en: 'Out on its platforms.',
+              ar: 'نزل على منصاته.',
+            },
+          },
+          {
+            label: {
+              en: 'Failed',
+              ar: 'فشل النشر',
+            },
+            tone: 'red',
+            hint: {
+              en: 'It did not go out. The reason can be written per platform.',
+              ar: 'ما نزلش. السبب ممكن يتكتب لكل منصة.',
+            },
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'After publishing',
+          ar: 'بعد النشر',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        items: [
+          {
+            en: 'Open the post and tick “Out?” for each platform it went out on. When only some are ticked, the table says so, for example “Out on 2 of 3”.',
+            ar: 'افتح المنشور وعلّم على “نُشر؟” قدام كل منصة نزل عليها. لو علّمت على بعضهم بس، الجدول بيقولك، زي “نُشر على 2 من 3”.',
+          },
+          {
+            en: 'Paste the link of the post on each platform, and write its views and engagement.',
+            ar: 'الصق رابط المنشور على كل منصة، واكتب المشاهدات والتفاعل.',
+          },
+          {
+            en: 'Rate it from 1 to 5 stars, then sort by “Highest rated” to learn what works.',
+            ar: 'قيّمه من 1 لـ 5 نجوم، وبعدها رتب بـ“الأعلى تقييمًا” عشان تعرف إيه اللي بينجح.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        title: {
+          en: 'Quick changes',
+          ar: 'تعديلات سريعة',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        items: [
+          {
+            en: 'Change the status, the stars and the notes right in the table, without opening the post.',
+            ar: 'غيّر الحالة والنجوم والملاحظات من الجدول على طول، من غير ما تفتح المنشور.',
+          },
+          {
+            en: 'If a colleague changed the same post while you were writing, nothing is overwritten: Plane tells you and opens the newest version when you ask.',
+            ar: 'لو زميلك عدّل نفس المنشور وإنت بتكتب، مفيش حاجة بتتمسح: Plane بيقولك وبيفتح أحدث نسخة لما تطلب.',
+          },
+          {
+            en: 'Deleted a post by mistake? Press “Undo” in the message that appears.',
+            ar: 'مسحت منشور بالغلط؟ دوس “تراجع” في الرسالة اللي بتظهر.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Idea bank',
+          ar: 'بنك الأفكار',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        link: '/studio/plan/ideas',
+        items: [
+          {
+            en: 'Open “Idea bank”, write the idea and press Enter. It needs no date.',
+            ar: 'افتح “بنك الأفكار”، اكتب الفكرة ودوس Enter. مش محتاجة تاريخ.',
+          },
+          {
+            en: 'Add details, platforms or a project with the pencil.',
+            ar: 'ضيف تفاصيل أو منصات أو مشروع من علامة القلم.',
+          },
+          {
+            en: 'Press “Turn into a post” and choose the day. The post opens in the plan, ready to finish.',
+            ar: 'دوس “حوّلها إلى منشور” واختار اليوم. المنشور بيفتح في الخطة جاهز تكمّله.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Import a sheet',
+          ar: 'استيراد شيت',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        link: '/studio/plan/import',
+        items: [
+          {
+            en: 'Press “Import” and choose an Excel (.xlsx) or CSV file, up to 10 MB. “Download an empty template” gives you a file to start from.',
+            ar: 'دوس “استيراد” واختار ملف Excel (بصيغة .xlsx) أو CSV لحد 10 ميجابايت. “نزّل نموذجًا فارغًا” بيديك ملف تبدأ منه.',
+          },
+          {
+            en: 'Check where each column goes. Plane suggests it from the names, in Arabic or English, and remembers your choice for the next sheet.',
+            ar: 'راجع كل عمود هيروح فين. Plane بيقترح من الأسماء، عربي أو إنجليزي، وبيفتكر اختيارك للشيت الجاي.',
+          },
+          {
+            en: 'Match words that were not recognised, such as an unusual status or platform name.',
+            ar: 'وحّد الكلمات اللي ما اتعرفتش، زي اسم حالة أو منصة مكتوب بشكل غريب.',
+          },
+          {
+            en: 'Review the rows. Correct mistakes in place, ignore what you do not need, and decide what happens to duplicates.',
+            ar: 'راجع الصفوف. صحّح الأخطاء في مكانها، وتجاهل اللي مش محتاجه، وقرر المكرر يتعمل فيه إيه.',
+          },
+          {
+            en: 'Confirm. Nothing enters the plan before this step.',
+            ar: 'أكّد. مفيش حاجة بتدخل الخطة قبل الخطوة دي.',
+          },
+          {
+            en: 'Something wrong? “Undo this import” takes it all back. Posts that were changed after the import stay as they are.',
+            ar: 'فيه حاجة غلط؟ “تراجع عن الاستيراد” بيرجّع كله. المنشورات اللي اتعدلت بعد الاستيراد بتفضل زي ما هي.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Send to One OS',
+          ar: 'الإرسال إلى One OS',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        items: [
+          {
+            en: 'This appears once an owner has connected One OS, the tool that publishes the posts. Until then, publish as usual and set the status by hand.',
+            ar: 'الجزء ده بيظهر لما المالك يربط One OS، وهو اللي بينشر المنشورات. لحد ما يتربط انشر زي ما إنت متعود وغيّر الحالة بإيدك.',
+          },
+          {
+            en: 'Give the finished posts the status “Ready”, press “Send to One OS”, untick what should wait, and send. A post that did not go stays in the list with the reason.',
+            ar: 'خلي حالة المنشورات اللي خلصت “جاهز”، ودوس “إرسال إلى One OS”، وشيل العلامة من اللي لسه بدري عليه، وابعت. المنشور اللي ما وصلش بيفضل في القايمة ومعاه السبب.',
+          },
+          {
+            en: 'The status, the links and the numbers of each platform then come back by themselves, a few minutes after they change in One OS.',
+            ar: 'بعد كده الحالة والروابط والأرقام بتاعة كل منصة بترجع لوحدها، بعد دقايق من تغيّرها في One OS.',
+          },
+          {
+            en: 'Changed a post after sending it? Open it and press “Send the changes”. To stop it, press “Take back” before it is published.',
+            ar: 'عدّلت المنشور بعد ما بعته؟ افتحه ودوس “إرسال التعديلات”. ولو عايز توقفه دوس “سحب المنشور” قبل ما يتنشر.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Connect One OS',
+          ar: 'ربط One OS',
+        },
+        roles: ['owner'],
+        link: '/admin/integrations',
+        items: [
+          {
+            en: 'Open Admin → “Integrations” and find the “One OS” card. It is there when One OS is available on this Plane.',
+            ar: 'افتح الإدارة ثم “التكاملات” ودوّر على كارت “One OS”. بيظهر لما One OS يكون متاح على Plane ده.',
+          },
+          {
+            en: 'Paste the key made in One OS and press “Connect”. Plane tries it first, stores it encrypted and never shows it again.',
+            ar: 'الصق المفتاح اللي اتعمل في One OS ودوس “ربط”. Plane بيجربه الأول، وبيحفظه مشفر، ومش بيظهر تاني.',
+          },
+          {
+            en: '“Disconnect” deletes the key. Posts already in One OS stay there.',
+            ar: '“إلغاء الربط” بيمسح المفتاح. المنشورات اللي وصلت One OS بتفضل هناك.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Export',
+          ar: 'تصدير',
+        },
+        items: [
+          {
+            en: 'Press “Export” and choose what: the posts shown now, the whole month, or several months.',
+            ar: 'دوس “تصدير” واختار إيه: المعروض دلوقتي، أو الشهر كله، أو عدة شهور.',
+          },
+          {
+            en: 'Choose Excel or CSV and press “Download the file”.',
+            ar: 'اختار Excel أو CSV ودوس “نزّل الملف”.',
+          },
+          {
+            en: 'You can edit the file and import it again. Keep the “Plane ID” column: it updates the same posts without duplicates.',
+            ar: 'تقدر تعدّل الملف وتستورده تاني. سيب عمود “Plane ID” زي ما هو: هو اللي بيحدّث نفس المنشورات من غير تكرار.',
+          },
+        ],
+      },
+      {
+        kind: 'note',
+        tone: 'tip',
+        text: {
+          en: 'The AI assistant connected to Plane can do all of this too: ask it for the late posts, to write next week’s posts, or to import a sheet you paste.',
+          ar: 'المساعد الذكي المتوصل بـ Plane يقدر يعمل كل ده كمان: اطلب منه المنشورات المتأخرة، أو يكتب منشورات الأسبوع الجاي، أو يستورد شيت تلصقه.',
+        },
+      },
+    ],
+  },
+  {
     id: 'studio',
     title: { en: 'Studio: marketing files of each project', ar: 'الاستوديو: ملفات تسويق كل مشروع' },
     intro: {
-      en: 'One place for the images, designs and files of every project, ready to use in its marketing.',
-      ar: 'مكان واحد لصور وتصميمات وملفات كل مشروع، جاهزة تستخدمها في تسويقه.',
+      en: 'One place for the images, designs and files of every project, ready to use in its marketing: the “Project files” tab of Studio.',
+      ar: 'مكان واحد لصور وتصميمات وملفات كل مشروع، جاهزة تستخدمها في تسويقه: تبويب “ملفات المشاريع” في الاستوديو.',
     },
     roles: [...STAFF],
     blocks: [
       {
         kind: 'steps',
         title: { en: 'Add and use files', ar: 'إضافة الملفات واستخدامها' },
-        link: '/studio',
+        link: '/studio?tab=files',
         items: [
           {
-            en: 'Open Studio and pick the project.',
-            ar: 'افتح الاستوديو واختار المشروع.',
+            en: 'Open Studio, then “Project files”, and pick the project.',
+            ar: 'افتح الاستوديو، وبعدها “ملفات المشاريع”، واختار المشروع.',
           },
           {
             en: 'Upload images, videos, designs or documents. Each file is scanned for viruses first and can be used once it is clean.',

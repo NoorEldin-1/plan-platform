@@ -56,6 +56,7 @@ export const UUID_FIELDS: Readonly<Record<string, string>> = {
   templateId: 'approval_templates',
   stepId: 'approval_request_steps',
   // marketing
+  'POST /content-plan/one-os/send#postIds': 'content_plan_posts',
   brandId: 'brands',
   campaignId: 'campaigns',
   ideaId: 'content_ideas',

@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Content plan: the link to One OS, the tool that publishes the posts. An admin connects it with a key (Admin, Integrations); ready posts are sent from the plan, and status, links, numbers and a new time come back by themselves. Changes are sent again on request and a post can be taken back. Also over MCP (`get_one_os_connection`, `send_content_plan_posts_to_one_os`, `take_content_plan_post_back`). Nothing of it shows until `ONE_OS_API_URL` is set.
+- Content plan in the Studio: the month as a table (choose the columns, change status, rating and notes in place) or a calendar, cards on a phone, a panel per post with its own text and results per platform, the idea bank, a guided import of Excel and CSV with review and undo, and export to Excel or CSV. The Studio opens on it; the project files are its own tab. English and Arabic.
 - Content plan: a monthly plan of social posts for the company and for each project, with platforms, own text per platform, publishing marks, links, rating and numbers, late posts and an idea bank. Over the API and MCP (`list_content_plan_posts` and the tools next to it).
 - Content plan: import from a spreadsheet in steps: rows are checked first, duplicates are found, nothing enters the plan before confirmation, and a whole import can be undone. Over the API and MCP.
 - MCP sign-in from Muse (Meta AI): the `plan-mcp` client accepts its return address.
@@ -29,6 +31,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- AI: a record id that begins with digits only is no longer taken for a phone number and hidden from the model.
 - Chat: the list of conversations follows the project at once when somebody joins it or it is renamed, archived or restored, and a channel brought back from the archive can be written in again without loading the page.
 - "Change status" for several tasks in the list and backlog hands work in (it asks for one note) and completes submitted tasks in one move, like the board. A task that is skipped says what to do about it.
 - Lists show their bullets and numbers, and code its background, in messages and comments.

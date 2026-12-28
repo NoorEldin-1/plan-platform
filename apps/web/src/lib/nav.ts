@@ -79,7 +79,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/studio',
     group: 'studio',
     order: 50,
-    permission: 'file.read',
+    permission: ['file.read', 'social.read'],
   },
   {
     id: 'executive',

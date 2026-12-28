@@ -136,6 +136,7 @@ const SECTIONS = [
       'ContentPlanIdea',
       'ContentPlanImport',
       'ContentPlanImportRow',
+      'OneOsConnection',
     ],
   ],
   ['Client portal (3.11)', ['ClientAccessGrant', 'ClientShare', 'ClientShareRecipient']],

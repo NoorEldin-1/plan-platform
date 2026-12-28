@@ -569,9 +569,16 @@ for (const locale of ['en', 'ar'] as const) {
     const { context, page } = await session(browser, OWNER, { locale });
     await page.goto('/dashboard');
     await ready(page);
-    // the sidebar opens the project media library; the publishing pages keep their own navigation
+    // the sidebar opens the content plan, the media library is its own tab; the publishing pages keep their navigation
     await page.locator('[data-nav="studio"]').click();
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/plan$/);
+    await ready(page);
+    await expect(page.getByTestId('content-plan')).toBeVisible();
+    await expect(page.getByTestId('studio-nav')).toHaveCount(0);
+    await page
+      .getByRole('link', { name: { en: 'Project files', ar: 'ملفات المشاريع' }[locale] })
+      .click();
+    await expect(page).toHaveURL(/\/studio\?tab=files$/);
     await ready(page);
     await expect(page.getByTestId('studio-project')).toBeVisible();
     await expect(page.getByTestId('file-library')).toBeVisible();

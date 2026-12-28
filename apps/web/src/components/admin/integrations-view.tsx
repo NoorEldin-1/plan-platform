@@ -10,7 +10,9 @@ import {
   type WebhookHook,
 } from '../../lib/api/admin';
 import { capabilityTone, type ProviderInfo, type SocialAccount } from '../../lib/api/studio-social';
+import type { OneOsStatus } from '../../lib/api/content-plan';
 import { useFormat } from '../../lib/use-format';
+import { OneOsCard } from './one-os-card';
 
 /** What the page could read of the parts that live behind other permissions or features. */
 export interface IntegrationsPageData {
@@ -21,6 +23,8 @@ export interface IntegrationsPageData {
   providers: ProviderInfo[] | null;
   accounts: SocialAccount[] | null;
   automationOn: boolean;
+  /** null = this server has no One OS, or it could not be read. */
+  oneOs: OneOsStatus | null;
 }
 
 function Details({ item }: { item: IntegrationStatus }) {
@@ -78,6 +82,8 @@ export function IntegrationsView({ data }: { data: IntegrationsPageData }) {
           </Card>
         ))}
       </div>
+
+      {data.oneOs ? <OneOsCard initial={data.oneOs} /> : null}
 
       <Card title={t('webhooks.title')} sub={t('webhooks.sub')} data-testid="webhooks">
         {!data.automationOn ? (

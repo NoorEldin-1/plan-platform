@@ -73,10 +73,10 @@ Migration 20261214000600 gives `support_access.manage` to the system owner role 
 
 ## Token encryption key rotation
 
-Keyrings: `SOCIAL_TOKEN_ENCRYPTION_KEYS` (provider tokens), `AUTOMATION_SECRET_KEYS` (automation secrets) and `PROFILE_SECRET_KEYS` (project profile test accounts; the API refuses to start in production without it), format `id:base64key,id:base64key`; the first key seals, every key opens.
+Keyrings: `SOCIAL_TOKEN_ENCRYPTION_KEYS` (provider tokens and the One OS keys), `AUTOMATION_SECRET_KEYS` (automation secrets) and `PROFILE_SECRET_KEYS` (project profile test accounts; the API refuses to start in production without it), format `id:base64key,id:base64key`; the first key seals, every key opens.
 
 1. Generate a key (`openssl rand -base64 32`) and put it FIRST: `new:<key>,old:<key>`. Deploy API and worker.
-2. New writes use the new key; old blobs still open. Provider tokens are re-sealed on their next refresh, project test-account secrets on their next reveal; any remaining blob can be re-sealed with `resealIfStale` from `@plan/social-connectors` (a no-op for blobs already on the active key).
+2. New writes use the new key; old blobs still open. Provider tokens are re-sealed on their next refresh, project test-account secrets on their next reveal, a One OS key when an admin enters it again; any remaining blob can be re-sealed with `resealIfStale` from `@plan/social-connectors` (a no-op for blobs already on the active key).
 3. When no stored blob references the old key id (the key id is the blob prefix), remove the old key and deploy. A missed blob fails loudly (`key … is not configured`), never silently. See Known limitations for the missing batch sweep.
 
 Tested in `packages/social-connectors/src/rotation.test.ts`.

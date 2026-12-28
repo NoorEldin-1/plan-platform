@@ -19,6 +19,10 @@ vi.mock('../../app/(shell)/admin/settings/actions', () => ({
   setFlagAction: vi.fn(),
   putAiPolicyAction: vi.fn(),
 }));
+vi.mock('../../app/(shell)/admin/integrations/actions', () => ({
+  connectOneOsAction: vi.fn(),
+  disconnectOneOsAction: vi.fn(),
+}));
 
 import {
   putAiPolicyAction,
@@ -168,6 +172,7 @@ describe('integrations view', () => {
           providers: [],
           accounts: [],
           automationOn: true,
+          oneOs: null,
         }}
       />,
       'ar',

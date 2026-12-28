@@ -5,6 +5,7 @@ import {
   channelsAfterStatus,
   isLate,
   localNow,
+  oneOsPayload,
   PLAN_CHANNELS,
   statusAfterChannels,
   type ChannelState,
@@ -19,6 +20,7 @@ import {
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { notFound, staleVersion, unprocessable } from '../organizations/errors.js';
+import { oneOsHash, sourceOf } from './one-os.source.js';
 import { contains, dayOf, PlanAccess, toDay, type PlanScope } from './content-plan.access.js';
 
 export interface PlanChannelDto {
@@ -55,6 +57,8 @@ export interface PlanPostDto {
   channels: PlanChannelDto[];
   externalRef: string | null;
   externalUrl: string | null;
+  /** In One OS, but the words, time or platforms were changed here since it was sent. */
+  externalChanged: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -68,7 +72,7 @@ export interface PlanPostPage {
   summary: { posts: number; published: number; views: number; engagement: number; late: number };
 }
 
-type PostRow = Prisma.ContentPlanPostGetPayload<{ include: { channels: true } }>;
+export type PostRow = Prisma.ContentPlanPostGetPayload<{ include: { channels: true } }>;
 type ChannelInput = CreatePlanPostBody['channels'][number];
 
 const sum = (values: (number | null)[]): number => values.reduce<number>((a, b) => a + (b ?? 0), 0);
@@ -139,6 +143,10 @@ export class PlanPostsService {
         })),
         externalRef: r.externalRef,
         externalUrl: r.externalUrl,
+        externalChanged:
+          r.externalRef !== null &&
+          status !== 'published' &&
+          r.externalHash !== oneOsHash(oneOsPayload(sourceOf(r), timeZone)),
         version: r.version,
         createdAt: r.createdAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
@@ -161,7 +169,7 @@ export class PlanPostsService {
     return row;
   }
 
-  private async dto(tx: Tx, actor: Actor, id: string): Promise<PlanPostDto> {
+  async dto(tx: Tx, actor: Actor, id: string): Promise<PlanPostDto> {
     const row = await tx.contentPlanPost.findUniqueOrThrow({
       where: { id },
       include: { channels: true },

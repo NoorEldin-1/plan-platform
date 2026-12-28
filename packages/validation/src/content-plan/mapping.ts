@@ -123,11 +123,23 @@ export function cellText(cell: unknown): string {
   ).trim();
 }
 export const valueKey = (text: string): string => fold(text) || text.trim();
-export const splitValues = (cell: unknown): string[] =>
-  cellText(cell)
-    .split(/[,،;؛|\n]+/)
+const parts = (text: string, by: RegExp): string[] =>
+  text
+    .split(by)
     .map((v) => v.trim())
     .filter(Boolean);
+/** The platforms written in one cell: "Instagram + Facebook", "X، TikTok", "انستجرام وفيسبوك". */
+export const splitValues = (cell: unknown): string[] =>
+  parts(cellText(cell), /[,،;؛|\n]+/)
+    .flatMap((v) => {
+      // "X / Twitter" is one platform, "N/A" is none: a sign separates only when a platform stands beside it.
+      const beside = findChannel(v) ? [v] : parts(v, /[+&/\\]+/);
+      return beside.some((x) => findChannel(x)) ? beside : [v];
+    })
+    .flatMap((v) => {
+      const joined = findChannel(v) ? [v] : parts(v, /\s+(?:and\s+|و\s*)/i);
+      return joined.every((x) => findChannel(x)) ? joined : [v];
+    });
 
 export function safeLink(cell: unknown): string | null {
   const text = cellText(cell);

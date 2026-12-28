@@ -95,6 +95,17 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     reason: 'auth/session',
     note: 'The connections page view of what MCP clients did as the person; not a tool for those clients.',
   },
+  // One OS: a key is typed by an admin in the app, never handed to an assistant
+  {
+    route: 'PUT /content-plan/one-os',
+    reason: 'admin-internal',
+    note: 'Carries the One OS key; an admin connects it in the app.',
+  },
+  {
+    route: 'DELETE /content-plan/one-os',
+    reason: 'admin-internal',
+    note: 'Removes the stored One OS key; an admin does it in the app.',
+  },
   // delivery (M3 PR A)
   {
     route: 'POST /approvals/maintenance/timers',

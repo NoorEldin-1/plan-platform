@@ -84,6 +84,25 @@ describe('Modal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Escape runs the newest closing callback, not the one of the first render', async () => {
+    const drop = vi.fn();
+    const ask = vi.fn();
+    function Form() {
+      const [words, setWords] = useState('');
+      return (
+        <Modal open onClose={words ? ask : drop} title="Post">
+          <input aria-label="Words" value={words} onChange={(e) => setWords(e.target.value)} />
+        </Modal>
+      );
+    }
+    const { user } = setup(<Form />);
+    await user.type(screen.getByLabelText('Words'), 'Half a thought');
+    expect(screen.getByLabelText('Words')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(drop).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it('closes on Escape from a field whose list is always shown, not from one with an open popup', async () => {
     const onClose = vi.fn();
     const { user } = setup(

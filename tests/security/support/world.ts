@@ -90,6 +90,8 @@ export async function bootWorld(): Promise<World> {
     S3_FORCE_PATH_STYLE: 'true',
     SOCIAL_TOKEN_ENCRYPTION_KEYS: `t1:${randomBytes(32).toString('base64')}`,
     SOCIAL_MOCK_PROVIDER_URL: mock.url,
+    // Answers, but is no One OS: a key can be tried, never accepted.
+    ONE_OS_API_URL: mock.url,
     SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '1500',
     SOCIAL_CHECK_COOLDOWN_MS: '0',
     INVITE_RATE_LIMIT_PER_MINUTE: '100000',

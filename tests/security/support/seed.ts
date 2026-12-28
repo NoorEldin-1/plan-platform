@@ -902,6 +902,13 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       [A.id, ids.contentPlanImport],
     );
     await one(
+      'oneOsConnection',
+      `INSERT INTO one_os_connections (organization_id, key_ciphertext, key_hint, workspace_id, workspace_name,
+         connected_by_membership_id)
+       VALUES ($1::uuid, 'v1.k1.a.b.c', 'hint', 'ws', 'Sec', $2::uuid)`,
+      [A.id, m.owner.id],
+    );
+    await one(
       'environmentCredential',
       `INSERT INTO environment_credentials (organization_id, environment_id, label, secret_ciphertext,
          secret_key_version, created_by_membership_id)

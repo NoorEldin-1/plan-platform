@@ -89,13 +89,26 @@ describe('columns', () => {
 });
 
 describe('values', () => {
-  it('splits platforms but not on a slash', () => {
+  it('keeps one platform with two names whole', () => {
     expect(splitValues('Facebook, Instagram، YouTube\nX / Twitter')).toEqual([
       'Facebook',
       'Instagram',
       'YouTube',
       'X / Twitter',
     ]);
+  });
+  it.each([
+    ['انستجرام + فيسبوك', ['انستجرام', 'فيسبوك']],
+    ['انستجرام وفيسبوك و تيك توك', ['انستجرام', 'فيسبوك', 'تيك توك']],
+    ['Instagram/Facebook & X', ['Instagram', 'Facebook', 'X']],
+    ['Instagram and LinkedIn', ['Instagram', 'LinkedIn']],
+    ['انستجرام + Blog', ['انستجرام', 'Blog']],
+    ['واتساب', ['واتساب']],
+    ['N/A', ['N/A']],
+    ['Blog and news', ['Blog and news']],
+    ['', []],
+  ])('splits the platforms of %j', (text, expected) => {
+    expect(splitValues(text)).toEqual(expected);
   });
   it('collects each value once with its count and a suggestion', () => {
     const c = collectValues(

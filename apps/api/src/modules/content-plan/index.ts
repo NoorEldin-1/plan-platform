@@ -8,3 +8,4 @@ export {
   type ImportPreviewRow,
   type ImportResultDto,
 } from './imports.service.js';
+export { OneOsService, type OneOsSendResult, type OneOsStatusDto } from './one-os.service.js';
