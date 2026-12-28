@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadOneOsRuntime } from './one-os.config.js';
 
 const key = `k1:${Buffer.alloc(32, 7).toString('base64')}`;
-const env = (over: Record<string, string> = {}) => ({
+const env = (over: Record<string, string | undefined> = {}) => ({
   ONE_OS_API_URL: 'https://api.one.example/base/',
   SOCIAL_TOKEN_ENCRYPTION_KEYS: key,
   NODE_ENV: 'production',

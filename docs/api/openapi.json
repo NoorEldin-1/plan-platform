@@ -10793,6 +10793,200 @@
         }
       }
     },
+    "/content-plan/one-os/send": {
+      "post": {
+        "operationId": "post_content_plan_one_os_send",
+        "summary": "send",
+        "tags": [
+          "content-plan"
+        ],
+        "x-source": "apps/api/src/modules/content-plan/one-os.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.create_content"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "postIds": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    }
+                  }
+                },
+                "required": [
+                  "postIds"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "oneOsSendBody"
+            }
+          }
+        }
+      }
+    },
+    "/content-plan/one-os": {
+      "delete": {
+        "operationId": "delete_content_plan_one_os",
+        "summary": "disconnect",
+        "tags": [
+          "content-plan"
+        ],
+        "x-source": "apps/api/src/modules/content-plan/one-os.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "integration.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_content_plan_one_os",
+        "summary": "status",
+        "tags": [
+          "content-plan"
+        ],
+        "x-source": "apps/api/src/modules/content-plan/one-os.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.read",
+          "integration.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_content_plan_one_os",
+        "summary": "connect",
+        "tags": [
+          "content-plan"
+        ],
+        "x-source": "apps/api/src/modules/content-plan/one-os.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "integration.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "apiKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500,
+                    "pattern": "^[\\x21-\\x7e]+$"
+                  }
+                },
+                "required": [
+                  "apiKey"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "oneOsConnectBody"
+            }
+          }
+        }
+      }
+    },
     "/content-plan/posts/{id}/archive": {
       "post": {
         "operationId": "post_content_plan_posts_id_archive",
@@ -10871,6 +11065,76 @@
           "content-plan"
         ],
         "x-source": "apps/api/src/modules/content-plan/posts.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "social.create_content"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              },
+              "x-zod-schema": "planVersionBody"
+            }
+          }
+        }
+      }
+    },
+    "/content-plan/posts/{id}/take-back": {
+      "post": {
+        "operationId": "post_content_plan_posts_id_take_back",
+        "summary": "takeBack",
+        "tags": [
+          "content-plan"
+        ],
+        "x-source": "apps/api/src/modules/content-plan/one-os.controller.ts",
         "x-access": "permission",
         "x-required-permissions-any-of": [
           "social.create_content"
