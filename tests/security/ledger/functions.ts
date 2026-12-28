@@ -43,6 +43,11 @@ export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
     roles: ['plan_app'],
     note: 'lists organizations with queued AI sources (ids only); the API indexes each inside its own tenant',
   },
+  plan_one_os_due: {
+    kind: 'discovery',
+    roles: ['plan_app'],
+    note: 'organizations whose One OS changes are due (ids only); the API reads each inside its own tenant',
+  },
   plan_chat_retention_due: {
     kind: 'discovery',
     roles: ['plan_worker'],

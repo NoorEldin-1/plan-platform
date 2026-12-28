@@ -10,6 +10,7 @@ import type {
   ContentPlanApi,
   ImportPreview,
   ImportResult,
+  OneOsSendResult,
   PlanIdea,
   PlanIdeaInput,
   PlanIdeaPatch,
@@ -53,6 +54,18 @@ export async function restorePostAction(
   expectedVersion: number,
 ): Promise<ActionResult<PlanPost>> {
   return run((api) => api.restorePost(id, expectedVersion));
+}
+
+export async function sendToOneOsAction(
+  postIds: string[],
+): Promise<ActionResult<{ results: OneOsSendResult[] }>> {
+  return run((api) => api.sendToOneOs(postIds));
+}
+export async function takeBackAction(
+  id: string,
+  expectedVersion: number,
+): Promise<ActionResult<PlanPost>> {
+  return run((api) => api.takeBack(id, expectedVersion));
 }
 
 export async function createIdeaAction(input: PlanIdeaInput): Promise<ActionResult<PlanIdea>> {

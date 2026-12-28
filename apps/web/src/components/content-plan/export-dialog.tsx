@@ -3,8 +3,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { Button, Field, Modal, useToast } from '@plan/ui';
-import { listPostsAction } from '../../app/(shell)/studio/plan/actions';
-import type { ActionResult } from '../../lib/api/org';
 import type { PlanPost, PlanPostQuery } from '../../lib/api/content-plan';
 import { useFormat } from '../../lib/use-format';
 import { Select } from '../controls';
@@ -17,20 +15,7 @@ import {
   type ExportText,
 } from './export-file';
 import { COLUMNS, planQuery, shiftMonthKey, type Column, type PlanView } from './plan-logic';
-import { attempt, usePlanErrors, useProjectName } from './use-plan';
-
-const PAGE = 200;
-async function readAll(query: PlanPostQuery): Promise<ActionResult<PlanPost[]>> {
-  const all = new Map<string, PlanPost>();
-  for (let page = 1; ; page++) {
-    const res = await attempt(() => listPostsAction({ ...query, page, pageSize: PAGE }));
-    if (!res.ok) return res;
-    // By id: a post added meanwhile moves the pages and would come twice.
-    for (const p of res.data.items) all.set(p.id, p);
-    if (page * PAGE >= res.data.total || res.data.items.length === 0)
-      return { ok: true, data: [...all.values()] };
-  }
-}
+import { readAllPosts, usePlanErrors, useProjectName } from './use-plan';
 
 export function ExportDialog({
   view,
@@ -74,7 +59,7 @@ export function ExportDialog({
           queries.push({ month: m, scope: view.scope });
       const posts: PlanPost[] = [];
       for (const q of queries) {
-        const res = await readAll(q);
+        const res = await readAllPosts(q);
         if (!res.ok) return errors.fail(res.error);
         posts.push(...res.data);
       }

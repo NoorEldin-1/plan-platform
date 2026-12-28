@@ -140,6 +140,21 @@ Readiness: a tenant's index is used only while its per-tenant ready marker (inde
 
 Activation: start Meilisearch (`docker compose -f infrastructure/docker-compose.dev.yml --profile meilisearch up -d meilisearch`, or a managed instance), set `MEILISEARCH_URL` and `MEILISEARCH_API_KEY` (mandatory in production) for the API and worker, restart both, turn the `search.meilisearch` flag on for the tenant, the backfill starts by itself; confirm a search for a known title. Verified so far: contract, reindex and cross-tenant tests against a Meilisearch service container in CI; no production-scale or live-hosted run.
 
+## One OS (content plan)
+
+One OS publishes the posts of the content plan. Plane is the client; it calls One OS and One OS never calls Plane. Code: `apps/api/src/modules/content-plan/one-os.*`, shapes: `packages/validation/src/content-plan/one-os.ts`, a stand-in for tests: `scripts/one-os-mock.mjs`.
+
+- **Turning it on.** Set `ONE_OS_API_URL` (https) on the API. Without it no screen shows the link and the write routes answer 503. An admin (`integration.manage`) then pastes a key in Admin, Integrations; `GET /v1/me` must accept it before it is stored, sealed with `SOCIAL_TOKEN_ENCRYPTION_KEYS`. One key per organization, one workspace per key.
+- **Calls.** `Authorization: Bearer <key>`, JSON, 10 seconds, no redirects, answers up to 2 MB.
+  - `GET /v1/me` -> `{workspace: {id, name}}`
+  - `POST /v1/posts` with `external_id` (the id of the post in Plane): the same `external_id` again returns the existing post, never a second one
+  - `PATCH /v1/posts/{id}` with the same body, `DELETE /v1/posts/{id}` (404 counts as done, 409 when it is already published)
+  - `GET /v1/posts?updated_since=<instant>&limit=100&cursor=<next_cursor>` -> `{items, next_cursor}`, oldest change first, deleted posts included with status `deleted`
+- **A post sent:** `external_id, planned_date, scheduled_at (UTC or null), type, title, text, hashtags, image_description, design_url, channels: [{channel, text or null}]`. `text: null` means the shared text.
+- **A post received:** `id, external_id, url, status (draft, scheduled, publishing, published, failed, deleted), scheduled_at, design_url, updated_at, channels: [{channel, status (pending, published, failed), url, error, published_at, views, engagement}]`. Unknown fields are ignored; an item that is not understood is skipped and logged.
+- **Errors:** 401/403 the key, 404/410 no such post, 429 busy, other 4xx this post is refused (`{error: {code, message}}`, the message is shown to the person), 5xx or no answer: try later.
+- **Reading back.** Every `ONE_OS_SYNC_SECONDS` (300) per organization, claimed in the database, so several API instances do not read twice. What is published stays published; a link or number One OS leaves out is kept; a new time is taken over unless the post was changed in Plane and not sent yet.
+
 ## Admin integrations screen (task 4.6b)
 
 `/admin/integrations` (needs `integration.manage`) shows the real readiness of each integration from `GET /settings/integrations`, which only reads the process environment and the organization's feature flags. It never calls a provider, so `configured` means "credentials present", not "verified live". States: `active` (built in and serving), `configured`, `test_mode` (a local double: loopback or a bare compose host name, a local backup path, the mock social provider or mock AI provider) and `not_configured`.

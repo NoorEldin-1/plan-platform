@@ -318,3 +318,10 @@ export function partlyOut(channels: readonly { state: ChannelState }[]): number 
   const out = channels.filter((c) => c.state === 'published').length;
   return out > 0 && out < channels.length ? out : null;
 }
+
+/** Why a post cannot go to One OS at all, as an error code; null when it can. */
+export const sendBlock = (p: PlanPost): string | null =>
+  p.channels.length === 0 ? 'NO_PLATFORM' : p.late ? 'DATE_PASSED' : null;
+/** Ready posts, and posts that are in One OS but were changed here since. */
+export const isSendable = (p: PlanPost): boolean =>
+  p.externalChanged || (p.status === 'ready' && !p.externalRef);

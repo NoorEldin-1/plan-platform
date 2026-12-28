@@ -68,16 +68,25 @@ export default async function ContentPlanPage({
   const result = await load(async () => {
     const api = await getContentPlanApi();
     const query = planQuery(view);
-    const [page, late, linked, projects, people] = await Promise.all([
+    const [page, late, linked, oneOs, projects, people] = await Promise.all([
       view.view === 'calendar'
         ? wholeMonth(api, query)
         : api.listPosts({ ...query, page: view.page, pageSize: PAGE_SIZE }),
       api.listPosts({ scope: view.scope, late: 'true', pageSize: 1 }),
       postId ? load(() => api.getPost(postId)) : null,
+      // The plan works without the link: when it cannot be read, its buttons are simply not there.
+      load(() => api.oneOs()),
       planProjects(locale),
       planPeople(),
     ]);
-    return { page, late: late.total, linked, projects, people };
+    return {
+      page,
+      late: late.total,
+      linked,
+      oneOs: oneOs.kind === 'ok' ? oneOs.data : null,
+      projects,
+      people,
+    };
   });
   if (result.kind !== 'ok') {
     return (
@@ -87,7 +96,7 @@ export default async function ContentPlanPage({
       </>
     );
   }
-  const { page, late, linked, projects, people } = result.data;
+  const { page, late, linked, oneOs, projects, people } = result.data;
   return (
     <>
       {head}
@@ -96,6 +105,7 @@ export default async function ContentPlanPage({
         page={page}
         lateCount={late}
         linked={linked === null ? null : linked.kind === 'ok' ? linked.data : 'missing'}
+        oneOs={oneOs?.connected ? { canSend: oneOs.canSend } : null}
         projects={projects.map(({ id, name }) => ({ id, name }))}
         people={people}
         today={today}

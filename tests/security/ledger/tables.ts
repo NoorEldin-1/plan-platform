@@ -64,6 +64,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
   content_plan_channels: tenant(),
   content_plan_ideas: tenant(),
   content_plan_import_rows: tenant(),
+  one_os_connections: tenant('sealed key only (CHECK on the blob prefix)'),
   environment_credentials: tenant('sealed secrets only (CHECK on the blob prefix)'),
   social_inbox_items: tenant(),
   social_inbox_pulls: tenant(),
@@ -237,6 +238,7 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
   'tenant_settings.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'daily_summary_runs.daily_summary_scan': 'TO plan_migrator, opened by plan_daily_summary_due()',
   'ai_index_queue.ai_index_queue_scan': 'TO plan_migrator, opened by plan_ai_index_due()',
+  'one_os_connections.one_os_scan': 'TO plan_migrator, opened by plan_one_os_due()',
   'ai_conversations.ai_retention_scan':
     'TO plan_migrator, opened by the AI retention discovery function',
   'ai_proposals.ai_retention_scan':

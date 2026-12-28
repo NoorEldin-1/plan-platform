@@ -3554,6 +3554,7 @@ model ContentPlanPost {
   rating                Int?
   externalRef           String?   @map("external_ref")
   externalUrl           String?   @map("external_url")
+  externalHash          String?   @map("external_hash")
   importId              String?   @map("import_id") @db.Uuid
   archivedAt            DateTime? @map("archived_at") @db.Timestamptz(3)
   createdByMembershipId String    @map("created_by_membership_id") @db.Uuid
@@ -3623,4 +3624,22 @@ model ContentPlanImportRow {
   @@unique([organizationId, id])
   @@unique([organizationId, importId, rowNo], map: "content_plan_import_rows_import_row_key")
   @@map("content_plan_import_rows")
+}
+
+model OneOsConnection {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @unique @map("organization_id") @db.Uuid
+  keyCiphertext           String    @map("key_ciphertext")
+  keyHint                 String    @map("key_hint")
+  workspaceId             String    @map("workspace_id")
+  workspaceName           String    @map("workspace_name")
+  connectedByMembershipId String    @map("connected_by_membership_id") @db.Uuid
+  connectedAt             DateTime  @default(now()) @map("connected_at") @db.Timestamptz(3)
+  changedSince            DateTime  @default(now()) @map("changed_since") @db.Timestamptz(3)
+  nextSyncAt              DateTime  @default(now()) @map("next_sync_at") @db.Timestamptz(3)
+  syncedAt                DateTime? @map("synced_at") @db.Timestamptz(3)
+  problem                 String?
+
+  @@unique([organizationId, id])
+  @@map("one_os_connections")
 }

@@ -1352,6 +1352,7 @@ erDiagram
     int rating "nullable"
     text external_ref "nullable"
     text external_url "nullable"
+    text external_hash "nullable"
     uuid import_id "nullable"
     timestamptz archived_at "nullable"
     uuid created_by_membership_id
@@ -1413,6 +1414,20 @@ erDiagram
     text reason "nullable"
     jsonb before "nullable"
     int result_version "nullable"
+  }
+  one_os_connections {
+    uuid id PK
+    uuid organization_id
+    text key_ciphertext
+    text key_hint
+    text workspace_id
+    text workspace_name
+    uuid connected_by_membership_id
+    timestamptz connected_at
+    timestamptz changed_since
+    timestamptz next_sync_at
+    timestamptz synced_at "nullable"
+    text problem "nullable"
   }
 ```
 

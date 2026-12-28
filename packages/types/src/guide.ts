@@ -1999,6 +1999,55 @@ export const SECTIONS: Section[] = [
       {
         kind: 'steps',
         title: {
+          en: 'Send to One OS',
+          ar: 'الإرسال إلى One OS',
+        },
+        roles: ['owner', 'marketing_manager', 'creator_designer'],
+        items: [
+          {
+            en: 'This appears once an owner has connected One OS, the tool that publishes the posts. Until then, publish as usual and set the status by hand.',
+            ar: 'الجزء ده بيظهر لما المالك يربط One OS، وهو اللي بينشر المنشورات. لحد ما يتربط انشر زي ما إنت متعود وغيّر الحالة بإيدك.',
+          },
+          {
+            en: 'Give the finished posts the status “Ready”, press “Send to One OS”, untick what should wait, and send. A post that did not go stays in the list with the reason.',
+            ar: 'خلي حالة المنشورات اللي خلصت “جاهز”، ودوس “إرسال إلى One OS”، وشيل العلامة من اللي لسه بدري عليه، وابعت. المنشور اللي ما وصلش بيفضل في القايمة ومعاه السبب.',
+          },
+          {
+            en: 'The status, the links and the numbers of each platform then come back by themselves, a few minutes after they change in One OS.',
+            ar: 'بعد كده الحالة والروابط والأرقام بتاعة كل منصة بترجع لوحدها، بعد دقايق من تغيّرها في One OS.',
+          },
+          {
+            en: 'Changed a post after sending it? Open it and press “Send the changes”. To stop it, press “Take back” before it is published.',
+            ar: 'عدّلت المنشور بعد ما بعته؟ افتحه ودوس “إرسال التعديلات”. ولو عايز توقفه دوس “سحب المنشور” قبل ما يتنشر.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
+          en: 'Connect One OS',
+          ar: 'ربط One OS',
+        },
+        roles: ['owner'],
+        link: '/admin/integrations',
+        items: [
+          {
+            en: 'Open Admin → “Integrations” and find the “One OS” card. It is there when One OS is available on this Plane.',
+            ar: 'افتح الإدارة ثم “التكاملات” ودوّر على كارت “One OS”. بيظهر لما One OS يكون متاح على Plane ده.',
+          },
+          {
+            en: 'Paste the key made in One OS and press “Connect”. Plane tries it first, stores it encrypted and never shows it again.',
+            ar: 'الصق المفتاح اللي اتعمل في One OS ودوس “ربط”. Plane بيجربه الأول، وبيحفظه مشفر، ومش بيظهر تاني.',
+          },
+          {
+            en: '“Disconnect” deletes the key. Posts already in One OS stay there.',
+            ar: '“إلغاء الربط” بيمسح المفتاح. المنشورات اللي وصلت One OS بتفضل هناك.',
+          },
+        ],
+      },
+      {
+        kind: 'steps',
+        title: {
           en: 'Export',
           ar: 'تصدير',
         },

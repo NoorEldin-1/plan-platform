@@ -25,6 +25,8 @@ vi.mock('../../app/(shell)/studio/plan/actions', () => ({
   archivePostAction: vi.fn(),
   restorePostAction: vi.fn(),
   listPostsAction: vi.fn(),
+  sendToOneOsAction: vi.fn(),
+  takeBackAction: vi.fn(),
 }));
 
 import * as actions from '../../app/(shell)/studio/plan/actions';
@@ -52,6 +54,7 @@ function show(
     query = {} as Record<string, string>,
     late = 0,
     linked = null as PlanPost | 'missing' | null,
+    oneOs = null as { canSend: boolean } | null,
   } = {},
 ) {
   return render(
@@ -63,6 +66,7 @@ function show(
             page={pageOf(items, canWrite)}
             lateCount={late}
             linked={linked}
+            oneOs={oneOs}
             projects={[{ id: ID2, name: 'Atlas' }]}
             people={[]}
             today={TODAY}
@@ -332,6 +336,71 @@ describe('links and late posts', () => {
     expect(screen.getByText('2 posts are past their time and not out yet')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Show them' }));
     expect(router.replace.mock.calls[0]![0]).toContain('late=true');
+  });
+});
+
+describe('One OS', () => {
+  const ready = samplePost({ status: 'ready', channels: [{ channel: 'x' }] });
+  const bare = samplePost({ id: ID2, status: 'ready', heading: 'No platform' });
+  const there = { ...ready, status: 'scheduled' as const, externalRef: 'os1' };
+  const answer = (results: object[]) =>
+    vi.mocked(actions.sendToOneOsAction).mockResolvedValue({
+      ok: true,
+      data: { results: results as never },
+    });
+
+  it('is nowhere while it is not connected, and a reader cannot send', () => {
+    const first = show([ready], { linked: ready });
+    expect(screen.queryByTestId('plan-send')).toBeNull();
+    expect(screen.queryByTestId('one-os-note')).toBeNull();
+    first.unmount();
+    show([there], { linked: there, oneOs: { canSend: false }, canWrite: false });
+    expect(screen.queryByTestId('plan-send')).toBeNull();
+    expect(screen.getByTestId('one-os-note')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Take back' })).toBeNull();
+  });
+
+  it('sends the chosen posts once and keeps the ones that did not arrive, with the reason', async () => {
+    const user = userEvent.setup();
+    const second = samplePost({ ...ready, id: ID2.replace('2', '3'), heading: 'Too long' });
+    vi.mocked(actions.listPostsAction).mockResolvedValue(
+      saved(
+        pageOf([
+          ready,
+          bare,
+          second,
+          samplePost({ id: ID2.replace('2', '4'), heading: 'An idea' }),
+        ]) as never,
+      ) as never,
+    );
+    show([ready], { oneOs: { canSend: true } });
+    await user.click(screen.getByTestId('plan-send'));
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(dialog.getAllByTestId('one-os-row')).toHaveLength(3));
+    // without a platform it cannot go, and says so
+    expect(dialog.getByText('Choose a platform for this post first.')).toBeTruthy();
+    answer([
+      { postId: ready.id, ok: true, code: null, message: null, post: there },
+      { postId: second.id, ok: false, code: 'ONE_OS_REJECTED', message: 'Too long for X' },
+    ]);
+    await user.dblClick(dialog.getByTestId('one-os-go'));
+    expect(await dialog.findByText('Too long for X')).toBeTruthy();
+    expect(actions.sendToOneOsAction).toHaveBeenCalledTimes(1);
+    expect(dialog.queryByText('Winter offer')).toBeNull();
+  });
+
+  it('asks to save first, and takes a post back after a question', async () => {
+    const user = userEvent.setup();
+    show([there], { linked: there, oneOs: { canSend: true } });
+    const back = screen.getByRole<HTMLButtonElement>('button', { name: 'Take back' });
+    await user.type(screen.getByRole('textbox', { name: /^Heading/ }), '!');
+    expect(back.disabled).toBe(true);
+    await user.type(screen.getByRole('textbox', { name: /^Heading/ }), '{Backspace}');
+    vi.mocked(actions.takeBackAction).mockResolvedValue(saved({ ...ready, version: 2 }));
+    await user.click(back);
+    expect(actions.takeBackAction).not.toHaveBeenCalled();
+    await user.click((await screen.findAllByRole('button', { name: 'Take back' })).at(-1)!);
+    await waitFor(() => expect(screen.getByTestId('one-os-send-one')).toBeTruthy());
   });
 });
 

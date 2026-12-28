@@ -36,7 +36,11 @@ const EMAIL =
   /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 // A run of digits (Latin or Arabic-Indic) with common separators; counted as a phone when it has 9-15 digits.
 const PHONE_CANDIDATE =
-  /(?<![\w٠-٩+(])[+(]{0,2}[\d٠-٩](?:[\d٠-٩]|[\s().-]{1,3}(?=[\d٠-٩(])){7,22}(?![\w٠-٩])/g;
+  /(?<![\w٠-٩+(])[+(]{0,2}[\d٠-٩](?:[\d٠-٩]|[\s().-]{1,3}(?=[\d٠-٩(])){7,22}(?![\w٠-٩])/;
+
+// Ids first: one that begins with digits only would lose its beginning as a "phone", and the model the record it names.
+const UUID = /(?<![\w-])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\w-])/;
+const PHONE_OR_ID = new RegExp(`${UUID.source}|${PHONE_CANDIDATE.source}`, 'gi');
 
 const countDigits = (s: string): number => (s.match(/[\d٠-٩]/g) ?? []).length;
 
@@ -111,7 +115,8 @@ export class Redactor {
     }
     if (this.rules.emails) apply(EMAIL, () => '[EMAIL]');
     if (this.rules.phones) {
-      apply(PHONE_CANDIDATE, (m) => {
+      apply(PHONE_OR_ID, (m) => {
+        if (UUID.test(m)) return null;
         const digits = countDigits(m);
         return digits >= 9 && digits <= 15 ? '[PHONE]' : null;
       });

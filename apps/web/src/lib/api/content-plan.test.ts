@@ -47,6 +47,9 @@ describe('content plan client', () => {
       '/content-plan/imports/m/rows',
       { rows: [{ rowNo: 2, data: {} }] },
     ],
+    ['connectOneOs', ['k'], 'PUT', '/content-plan/one-os', { apiKey: 'k' }],
+    ['sendToOneOs', [['a', 'b']], 'POST', '/content-plan/one-os/send', { postIds: ['a', 'b'] }],
+    ['takeBack', ['p', 5], 'POST', '/content-plan/posts/p/take-back', { expectedVersion: 5 }],
     ['commitImport', ['m', []], 'POST', '/content-plan/imports/m/commit', { decisions: [] }],
   ])('%s calls its route', async (name, args, method, path, body) => {
     const { api, request } = setup();

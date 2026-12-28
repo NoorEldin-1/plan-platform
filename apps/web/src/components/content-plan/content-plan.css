@@ -607,6 +607,39 @@
   .cp-under:not(:has(button, .cp-sub)) {
     display: none;
   }
+  .cp-one {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .cp-one > .cp-grow {
+    min-width: 200px;
+  }
+  .cp-one p {
+    margin: 4px 0 0;
+  }
+  .cp-send {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cp-send > li {
+    padding: 12px 0;
+    border-block-start: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .cp-send-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding-block-start: 6px;
+    padding-inline-start: 28px;
+  }
+  .cp-send .error-text {
+    margin: 6px 0 0;
+    padding-inline-start: 28px;
+  }
   .cp-sec {
     padding-block-start: 18px;
     border-block-start: 1px solid var(--line);

@@ -54,6 +54,8 @@ export interface PlanPost {
   channels: PlanPostChannel[];
   externalRef: string | null;
   externalUrl: string | null;
+  /** In One OS, but changed here since it was sent. */
+  externalChanged: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -144,6 +146,27 @@ export interface ImportResult {
   kept?: { rowNo: number; postId: string }[];
 }
 
+/** The link to One OS, which publishes the posts. Nothing of it is shown while `available` is false. */
+export interface OneOsStatus {
+  available: boolean;
+  connected: boolean;
+  workspaceName: string | null;
+  keyHint: string | null;
+  connectedAt: string | null;
+  syncedAt: string | null;
+  problem: 'key' | 'rejected' | 'gone' | 'busy' | 'unavailable' | null;
+  canManage: boolean;
+  canSend: boolean;
+}
+export interface OneOsSendResult {
+  postId: string;
+  ok: boolean;
+  code: string | null;
+  /** The words of One OS, when it gave a reason. */
+  message: string | null;
+  post: PlanPost | null;
+}
+
 export interface ContentPlanApi {
   listPosts(q?: PlanPostQuery): Promise<PlanPostPage>;
   getPost(id: string): Promise<PlanPost>;
@@ -163,6 +186,11 @@ export interface ContentPlanApi {
   previewImport(id: string): Promise<ImportPreview>;
   commitImport(id: string, decisions: CommitPlanImportBody['decisions']): Promise<ImportResult>;
   undoImport(id: string): Promise<ImportResult>;
+  oneOs(): Promise<OneOsStatus>;
+  connectOneOs(apiKey: string): Promise<OneOsStatus>;
+  disconnectOneOs(): Promise<OneOsStatus>;
+  sendToOneOs(postIds: string[]): Promise<{ results: OneOsSendResult[] }>;
+  takeBack(id: string, expectedVersion: number): Promise<PlanPost>;
 }
 
 export function createHttpContentPlanApi(transport: OrgTransport): ContentPlanApi {
@@ -193,5 +221,11 @@ export function createHttpContentPlanApi(transport: OrgTransport): ContentPlanAp
     previewImport: (id) => call('GET', `${at('imports', id)}/preview`),
     commitImport: (id, decisions) => call('POST', `${at('imports', id)}/commit`, { decisions }),
     undoImport: (id) => call('POST', `${at('imports', id)}/undo`),
+    oneOs: () => call('GET', `${base}/one-os`),
+    connectOneOs: (apiKey) => call('PUT', `${base}/one-os`, { apiKey }),
+    disconnectOneOs: () => call('DELETE', `${base}/one-os`),
+    sendToOneOs: (postIds) => call('POST', `${base}/one-os/send`, { postIds }),
+    takeBack: (id, expectedVersion) =>
+      call('POST', `${at('posts', id)}/take-back`, { expectedVersion }),
   };
 }

@@ -27,6 +27,7 @@ export function PlanToolbar({
   onHide,
   onNew,
   onExport,
+  onSend,
 }: {
   view: PlanView;
   projects: PlanPeople[];
@@ -36,6 +37,8 @@ export function PlanToolbar({
   onHide: (hidden: Column[]) => void;
   onNew: () => void;
   onExport: () => void;
+  /** Only when One OS is connected and this person may send. */
+  onSend?: () => void;
 }) {
   const t = useTranslations('contentPlan');
   const f = useFormat();
@@ -122,6 +125,11 @@ export function PlanToolbar({
         <Button icon="download" onClick={onExport} data-testid="plan-export">
           {t('export')}
         </Button>
+        {onSend ? (
+          <Button icon="send" onClick={onSend} data-testid="plan-send">
+            {t('oneOs.button')}
+          </Button>
+        ) : null}
         {canWrite ? (
           <Button variant="dark" icon="plus" onClick={onNew} data-testid="plan-new">
             {t('newPost')}

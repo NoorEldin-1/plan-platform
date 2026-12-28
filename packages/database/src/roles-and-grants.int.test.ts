@@ -162,6 +162,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'competitors_scan',
           'ai_retention_scan',
           'ai_index_queue_scan',
+          'one_os_scan',
           'automation_intake',
           'automation_runs_scan',
           'automation_timers_scan',
@@ -316,6 +317,16 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
     expect(rows[0].qual).toMatch(
       /current_setting\('app\.ai_index_scan'::text, true\) = 'on'::text/,
     );
+  });
+
+  it('one_os_scan: SELECT-only, plan_migrator-only, open only while the One OS discovery function runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'one_os_scan'`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['one_os_connections', 'SELECT', '{plan_migrator}'],
+    ]);
+    expect(rows[0].qual).toMatch(/current_setting\('app\.one_os_scan'::text, true\) = 'on'::text/);
   });
 
   it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
@@ -695,6 +706,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       content_plan_channels: 'SIUD',
       content_plan_ideas: 'SIUD',
       content_plan_import_rows: 'SIUD',
+      one_os_connections: 'SIUD',
       environment_credentials: 'SIUD',
       competitor_snapshots: 'S---',
       objectives: 'SIU-',
@@ -870,6 +882,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       content_plan_channels: '----',
       content_plan_ideas: '----',
       content_plan_import_rows: '----',
+      one_os_connections: '----',
       environment_credentials: '----',
       competitor_snapshots: 'SI--',
       objectives: '----',
@@ -1090,6 +1103,7 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_inbox_due', app: false, worker: true, public_: false },
       { proname: 'plan_legal_hold_guard', app: false, worker: false, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
+      { proname: 'plan_one_os_due', app: true, worker: false, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },
       { proname: 'plan_outbox_claim', app: false, worker: true, public_: false },
       { proname: 'plan_procedure_version_immutable', app: false, worker: false, public_: false },

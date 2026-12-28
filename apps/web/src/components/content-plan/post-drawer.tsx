@@ -25,6 +25,7 @@ import type { PlanPost } from '../../lib/api/content-plan';
 import { useFormat } from '../../lib/use-format';
 import { DatePicker, Select, TimeField } from '../controls';
 import { Stars, StatusPill } from './bits';
+import { OneOsNote } from './one-os-note';
 import {
   CHANNEL_INFO,
   draftInput,
@@ -54,6 +55,8 @@ export function PostDrawer({
   projects,
   people,
   canWrite,
+  oneOs,
+  onOneOs,
   onClose,
   onSaved,
   onReload,
@@ -64,6 +67,9 @@ export function PostDrawer({
   projects: PlanPeople[];
   people: PlanPeople[];
   canWrite: boolean;
+  oneOs: { canSend: boolean } | null;
+  /** The post was sent to One OS or taken back: opens it as it is now. */
+  onOneOs: (post: PlanPost) => void;
   onClose: () => void;
   onSaved: (post: PlanPost) => void;
   /** Someone else changed the post: reads it again and opens the newest version. */
@@ -146,7 +152,7 @@ export function PostDrawer({
     if (!post || sending.current) return;
     const ok = await confirm({
       title: t('panel.deleteTitle'),
-      text: t('panel.deleteText'),
+      text: t(oneOs && post.externalRef ? 'oneOs.deleteText' : 'panel.deleteText'),
       confirmLabel: t('panel.delete'),
       cancelLabel: t('cancel'),
       danger: true,
@@ -290,6 +296,9 @@ export function PostDrawer({
               </Button>
             ) : null}
           </div>
+        ) : null}
+        {post && oneOs ? (
+          <OneOsNote post={post} dirty={dirty} canSend={oneOs.canSend} onChanged={onOneOs} />
         ) : null}
         <Field
           label={t('columns.heading')}

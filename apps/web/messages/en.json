@@ -5012,6 +5012,42 @@
       "not_verified": "Not verified",
       "unsupported": "Unsupported",
       "partial": "Partial"
+    },
+    "oneOs": {
+      "sub": "Publishes the posts of the content plan.",
+      "state": {
+        "on": "Connected",
+        "off": "Not connected",
+        "problem": "Needs attention"
+      },
+      "workspace": "Workspace: <name></name>",
+      "key": "Key ending in <hint></hint>",
+      "synced": "last read <when></when>",
+      "keyLabel": "One OS key",
+      "keyHint": "Make a key in One OS for the workspace that publishes your posts, and paste it here. It is stored encrypted and never shown again.",
+      "connect": "Connect",
+      "change": "Use another key",
+      "disconnect": "Disconnect",
+      "cancel": "Cancel",
+      "connected": "One OS is connected",
+      "disconnected": "One OS is disconnected",
+      "offTitle": "Disconnect One OS?",
+      "offText": "The key is deleted. Posts already in One OS stay there and are still published, but Plane no longer hears about them.",
+      "problem": {
+        "key": "One OS no longer accepts the key. Enter a new one.",
+        "rejected": "One OS refused the last request.",
+        "gone": "One OS did not know the address Plane asked for.",
+        "busy": "One OS was busy. Plane tries again by itself.",
+        "unavailable": "One OS did not answer. Plane tries again by itself."
+      },
+      "errors": {
+        "generic": "Something went wrong. Try again.",
+        "OFFLINE": "No connection. Check the internet and try again.",
+        "FORBIDDEN": "You do not have permission for this.",
+        "VALIDATION_FAILED": "This does not look like a key. Copy it again, without spaces.",
+        "ONE_OS_KEY": "One OS does not accept this key.",
+        "ONE_OS_UNAVAILABLE": "One OS did not answer as expected. Try again in a moment."
+      }
     }
   },
   "automation": {
@@ -7136,7 +7172,19 @@
       "IDEA_NOT_OPEN": "This idea was already used or archived.",
       "IMPORT_NOT_STAGED": "This import was already finished.",
       "IMPORT_NOT_COMMITTED": "This import was already undone.",
-      "IMPORT_TOO_LARGE": "The import holds too many rows. Choose fewer months."
+      "IMPORT_TOO_LARGE": "The import holds too many rows. Choose fewer months.",
+      "NO_PLATFORM": "Choose a platform for this post first.",
+      "DATE_PASSED": "The time of this post has passed. Give it a new date first.",
+      "NOT_READY": "Only a post with the status “Ready” can be sent.",
+      "ALREADY_PUBLISHED": "This post is already published.",
+      "NOT_IN_ONE_OS": "This post is not in One OS.",
+      "ONE_OS_NOT_CONNECTED": "One OS is not connected. An admin connects it in Admin, Integrations.",
+      "ONE_OS_NOT_SET_UP": "One OS is not available here.",
+      "ONE_OS_KEY": "One OS no longer accepts the key. An admin can enter a new one in Admin, Integrations.",
+      "ONE_OS_REJECTED": "One OS did not accept this post.",
+      "ONE_OS_GONE": "One OS no longer has this post. Send it again.",
+      "ONE_OS_BUSY": "One OS is busy. Try again in a minute.",
+      "ONE_OS_UNAVAILABLE": "One OS did not answer. Nothing was changed; try again in a moment."
     },
     "ideas": {
       "new": "New idea",
@@ -7342,6 +7390,30 @@
       "kept": "{count, plural, one {# post was changed after the import and was left as it is} other {# posts were changed after the import and were left as they are}}: {rows}",
       "report": "{count, plural, one {Download the row that did not enter} other {Download the # rows that did not enter}}",
       "anotherFile": "Import another file"
+    },
+    "oneOs": {
+      "button": "Send to One OS",
+      "title": "Send to One OS",
+      "intro": "The ready posts of {month}. One OS publishes each one at its date and time.",
+      "loading": "Looking for ready posts…",
+      "nothing": "No ready posts this month. Give a post the status “Ready” and it appears here.",
+      "all": "All posts",
+      "go": "{count, plural, =0 {Send posts} one {Send # post} other {Send # posts}}",
+      "progress": "Sending {done} of {total}",
+      "changed": "changed after it was sent",
+      "sent": "{count, plural, one {# post is in One OS} other {# posts are in One OS}}",
+      "sentOne": "The post is in One OS",
+      "isReady": "Ready to go to One OS, which publishes it at its time.",
+      "isThere": "This post is in One OS. Its status, links and numbers come from there by themselves.",
+      "isChanged": "Changed here after it was sent. One OS still has the earlier version.",
+      "saveFirst": "Save your changes first.",
+      "open": "Open in One OS",
+      "sendChanges": "Send the changes",
+      "back": "Take back",
+      "backTitle": "Take the post back from One OS?",
+      "backText": "It is removed there and will not be published. Here it stays, with the status “Ready”.",
+      "takenBack": "The post was taken back",
+      "deleteText": "It leaves the plan here, but stays in One OS and may still be published. To stop it, take it back first."
     }
   }
 }

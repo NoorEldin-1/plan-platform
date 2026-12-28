@@ -168,6 +168,7 @@ describe('integrations view', () => {
           providers: [],
           accounts: [],
           automationOn: true,
+          oneOs: null,
         }}
       />,
       'ar',

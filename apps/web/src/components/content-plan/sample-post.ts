@@ -26,6 +26,7 @@ export const samplePost = (
   late: false,
   externalRef: null,
   externalUrl: null,
+  externalChanged: false,
   version: 1,
   createdAt: '2026-12-01T08:00:00.000Z',
   updatedAt: '2026-12-01T08:00:00.000Z',

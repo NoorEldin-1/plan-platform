@@ -179,6 +179,7 @@ describe('schema/migration consistency', () => {
         'content_plan_channels',
         'content_plan_ideas',
         'content_plan_import_rows',
+        'one_os_connections',
         'environment_credentials',
         'users',
         'workspaces',

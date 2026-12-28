@@ -546,6 +546,117 @@ test('what each person may do', async ({ browser }) => {
   await member.context.close();
 });
 
+// ---- One OS: scripts/one-os-mock.mjs plays its part ---------------------------------------------------------------
+const MOCK = `http://localhost:${process.env.MOCK_ONE_OS_PORT ?? 4910}/__test/e2e`;
+const oneOsDoes = async (path: string, body: unknown) => {
+  const res = await fetch(`${MOCK}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+  expect(res.status).toBe(200);
+};
+
+test('One OS: connected by an admin, posts go there and news come back', async ({ browser }) => {
+  const month = '2030-03';
+  const channels = [{ channel: 'instagram' }, { channel: 'x', caption: 'Short' }];
+  const base = { plannedDate: `${month}-10`, plannedTime: '18:00', status: 'ready', channels };
+  const first = await mk({ ...base, heading: `First ${MARK}` });
+  const second = await mk({ ...base, heading: `Later ${MARK}` });
+  await mk({ ...base, heading: `Bare ${MARK}`, channels: [] });
+  const { context, page } = await session(browser, OWNER);
+
+  // nothing of it in the plan before it is connected
+  await (
+    await apiAs(OWNER)
+  )('DELETE', '/content-plan/one-os');
+  await open(page, `/studio/plan?month=${month}`);
+  await expect(row(page, `First ${MARK}`)).toBeVisible();
+  await expect(page.getByTestId('plan-send')).toHaveCount(0);
+
+  // a wrong key is refused, a good one connects and is not shown again
+  await open(page, '/admin/integrations');
+  const card = page.getByTestId('one-os-card');
+  await card.getByLabel(/^One OS key/).fill('sk_test_e2e_revoked');
+  await card.getByRole('button', { name: 'Connect' }).click();
+  await expect(card).toContainText('One OS does not accept this key.');
+  await card.getByLabel(/^One OS key/).fill('sk_test_e2e_secret7788');
+  await card.getByRole('button', { name: 'Connect' }).click();
+  await expect(card).toContainText('Workspace e2e');
+  await expect(card).toContainText('…7788');
+  expect(await page.content()).not.toContain('sk_test_e2e_secret7788');
+  await expectNoSeriousA11yViolations(page);
+  await snap(page, 'one-os-connected');
+
+  // one goes, one waits, one cannot go
+  await open(page, `/studio/plan?month=${month}`);
+  await page.getByTestId('plan-send').click();
+  const rows = page.getByTestId('one-os-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: `Bare ${MARK}` })).toContainText('Choose a platform');
+  await rows
+    .filter({ hasText: `Later ${MARK}` })
+    .getByRole('checkbox')
+    .uncheck();
+  await expectNoSeriousA11yViolations(page);
+  await snap(page, 'one-os-send');
+  await page.getByTestId('one-os-go').dblclick();
+  await expect(page.getByTestId('one-os-dialog')).toHaveCount(0);
+  await expect(row(page, `First ${MARK}`)).toContainText('Scheduled');
+  await expect(row(page, `Later ${MARK}`)).toContainText('Ready');
+
+  // changed here after it was sent
+  await open(page, `/studio/plan?month=${month}&post=${first.id}`);
+  const note = page.getByTestId('one-os-note');
+  await expect(note).toContainText('This post is in One OS.');
+  await field(page, /^Caption/).fill('Better words');
+  await page.getByTestId('plan-save').click();
+  await expect(page.getByTestId('plan-panel')).toHaveCount(0);
+  await page.getByRole('button', { name: `Open the post: First ${MARK}` }).click();
+  await expect(note).toContainText('Changed here after it was sent.');
+  await snap(page, 'one-os-changed');
+  await note.getByRole('button', { name: 'Send the changes' }).click();
+  await expect(note).toContainText('This post is in One OS.');
+
+  // One OS refuses, then is down: the other post stays ready and says why
+  await open(page, `/studio/plan?month=${month}&post=${second.id}`);
+  await oneOsDoes('mode', { mode: 'reject' });
+  await note.getByTestId('one-os-send-one').click();
+  await expect(note).toContainText('The text is too long for X');
+  await oneOsDoes('mode', { mode: 'down' });
+  await note.getByTestId('one-os-send-one').click();
+  await expect(note).toContainText('One OS did not answer.');
+  await oneOsDoes('mode', { mode: 'ok' });
+  await note.getByTestId('one-os-send-one').click();
+  await expect(note).toContainText('This post is in One OS.');
+  await note.getByRole('button', { name: 'Take back' }).click();
+  await page.getByRole('button', { name: 'Take back' }).last().click();
+  await expect(note).toContainText('Ready to go to One OS');
+
+  // published there: link and numbers arrive by themselves
+  await oneOsDoes(`posts/${first.id}`, {
+    status: 'published',
+    channels: [
+      { channel: 'instagram', status: 'published', url: 'https://instagram.com/p/1', views: 90 },
+      { channel: 'x', status: 'published', url: 'https://x.com/a/status/2', views: 10 },
+    ],
+  });
+  await expect
+    .poll(async () => (await inMonth(month)).find((p) => p.id === first.id), { timeout: 60_000 })
+    .toMatchObject({ status: 'published', channels: [{ url: 'https://instagram.com/p/1' }, {}] });
+  await open(page, `/studio/plan?month=${month}`);
+  await expect(row(page, `First ${MARK}`)).toContainText('Published');
+
+  // someone without the admin right cannot see the key card; a reader cannot send
+  const reader = await session(browser, READER);
+  await open(reader.page, `/studio/plan?month=${month}`);
+  await expect(row(reader.page, `First ${MARK}`)).toBeVisible();
+  await expect(reader.page.getByTestId('plan-send')).toHaveCount(0);
+  await reader.context.close();
+
+  await open(page, '/admin/integrations');
+  await card.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByRole('button', { name: 'Disconnect' }).last().click();
+  await expect(card).toContainText('Not connected');
+  await context.close();
+});
+
 for (const { name, ...options } of [
   { name: 'desktop-ar', locale: 'ar', viewport: { width: 1600, height: 1000 } },
   { name: 'laptop-dark', theme: 'dark', viewport: { width: 1366, height: 720 } },

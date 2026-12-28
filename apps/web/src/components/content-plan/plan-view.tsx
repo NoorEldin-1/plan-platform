@@ -31,6 +31,8 @@ import { attempt, usePlanErrors } from './use-plan';
 
 const ExportDialog = dynamic(() => import('./export-dialog').then((m) => m.ExportDialog));
 
+const OneOsDialog = dynamic(() => import('./one-os-dialog').then((m) => m.OneOsDialog));
+
 const COLUMNS_EVENT = 'plan:content-columns';
 /** Columns this person hides in this organization, remembered on this device. */
 function useHiddenColumns(organizationId: string): [Column[], (next: Column[]) => void] {
@@ -75,6 +77,7 @@ export function PlanView({
   page,
   lateCount,
   linked,
+  oneOs,
   projects,
   people,
   today,
@@ -84,6 +87,8 @@ export function PlanView({
   lateCount: number;
   /** The post of a shared link; `missing` when it is deleted or not this person's to see. */
   linked: PlanPost | 'missing' | null;
+  /** null while One OS is not connected: then nothing of it is shown. */
+  oneOs: { canSend: boolean } | null;
   projects: PlanPeople[];
   people: PlanPeople[];
   today: string;
@@ -97,6 +102,7 @@ export function PlanView({
   const [moving, startMove] = useTransition();
   const [hidden, setHidden] = useHiddenColumns(organization.id);
   const [exporting, setExporting] = useState(false);
+  const [handing, setHanding] = useState(false);
   const [missing, setMissing] = useState(linked === 'missing');
   const [open, setOpen] = useState<Open | null>(
     linked && linked !== 'missing' ? { post: linked, date: linked.plannedDate, key: 0 } : null,
@@ -199,6 +205,7 @@ export function PlanView({
         onHide={setHidden}
         onNew={() => newPost()}
         onExport={() => setExporting(true)}
+        onSend={oneOs?.canSend ? () => setHanding(true) : undefined}
       />
       {missing ? (
         <div className="banner warn cp-note" role="alert">
@@ -318,6 +325,13 @@ export function PlanView({
           projects={projects}
           people={people}
           canWrite={canWrite}
+          oneOs={oneOs}
+          onOneOs={(changed) => {
+            newest.current.set(changed.id, changed);
+            put(changed);
+            show(changed);
+            refresh();
+          }}
           onClose={close}
           onReload={() => open.post && void reload(open.post.id)}
           onSaved={(saved) => {
@@ -340,6 +354,19 @@ export function PlanView({
           onGone={(id) => {
             setPosts((all) => all.filter((p) => p.id !== id));
             close();
+            refresh();
+          }}
+        />
+      ) : null}
+      {handing ? (
+        <OneOsDialog
+          view={view}
+          onClose={() => setHanding(false)}
+          onSent={(sent) => {
+            for (const p of sent) {
+              newest.current.set(p.id, p);
+              put(p);
+            }
             refresh();
           }}
         />

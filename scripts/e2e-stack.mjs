@@ -70,6 +70,7 @@ const PORTS = {
   smtp: port('SMTP_PORT', 1025),
   mailpit: port('MAILPIT_UI_PORT', 8025),
   mockSocial: port('MOCK_SOCIAL_PORT', 4900),
+  mockOneOs: port('MOCK_ONE_OS_PORT', 4910),
   web: 3000,
   webNoDevTools: 3101,
   api: 4000,
@@ -137,6 +138,9 @@ const appEnv = {
   PROFILE_SECRET_KEYS: 'p1:ZTJlLXByb2ZpbGUtc2VjcmV0LWtleS0wMTIzNDU2Nzg=',
   SOCIAL_MOCK_PROVIDER_URL: `http://localhost:${port('MOCK_SOCIAL_PORT', 4900)}`,
   SOCIAL_MOCK_PROVIDER_TIMEOUT_MS: '3000',
+  // One OS: scripts/one-os-mock.mjs, read every second.
+  ONE_OS_API_URL: `http://localhost:${port('MOCK_ONE_OS_PORT', 4910)}`,
+  ONE_OS_SYNC_SECONDS: '1',
   PUBLISHING_INTERVAL_MS: '500',
   METRICS_SCAN_INTERVAL_MS: '1000',
   METRICS_MIN_GAP_SECONDS: '1',
@@ -476,6 +480,16 @@ async function main() {
       [turboBin(), 'run', 'build', '--filter=@plan/api', '--filter=@plan/worker'],
       { label: 'turbo' },
     );
+  await startServer(
+    'one-os-mock',
+    process.execPath,
+    ['scripts/one-os-mock.mjs', String(PORTS.mockOneOs)],
+    {
+      cwd: root,
+      port: PORTS.mockOneOs,
+      env: process.env,
+    },
+  );
   const api = await startServer('api', process.execPath, ['dist/main.js'], {
     cwd: join(root, 'apps/api'),
     port: PORTS.api,

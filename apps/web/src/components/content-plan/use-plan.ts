@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect } from 'react';
 import { useConfirm, useToast } from '@plan/ui';
+import { listPostsAction } from '../../app/(shell)/studio/plan/actions';
+import type { PlanPost, PlanPostQuery } from '../../lib/api/content-plan';
 import type { ActionResult } from '../../lib/api/org';
 
 type Failure = Extract<ActionResult<never>, { ok: false }>['error'];
@@ -14,6 +16,20 @@ export async function attempt<T>(action: () => Promise<ActionResult<T>>): Promis
     return await action();
   } catch {
     return { ok: false, error: { status: 0, code: 'OFFLINE', message: 'No connection' } };
+  }
+}
+
+const PAGE = 200;
+/** Every post of a query, page after page. */
+export async function readAllPosts(query: PlanPostQuery): Promise<ActionResult<PlanPost[]>> {
+  const all = new Map<string, PlanPost>();
+  for (let page = 1; ; page++) {
+    const res = await attempt(() => listPostsAction({ ...query, page, pageSize: PAGE }));
+    if (!res.ok) return res;
+    // By id: a post added meanwhile moves the pages and would come twice.
+    for (const p of res.data.items) all.set(p.id, p);
+    if (page * PAGE >= res.data.total || res.data.items.length === 0)
+      return { ok: true, data: [...all.values()] };
   }
 }
 
