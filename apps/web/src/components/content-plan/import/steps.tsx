@@ -6,6 +6,7 @@ import { Button, cx, Icon, RadioGroup, Radio } from '@plan/ui';
 import {
   cellText,
   findChannel,
+  splitValues,
   IMPORT_FIELDS,
   IMPORT_MAX_ROWS,
   PLAN_CHANNELS,
@@ -310,7 +311,9 @@ export function ValuesStep({
             <tr>
               <th scope="col">{t('planField')}</th>
               <th scope="col">{t('written')}</th>
-              <th scope="col">{t('foundIn')}</th>
+              <th scope="col" className="cp-count">
+                {t('foundIn')}
+              </th>
               <th scope="col">{t('becomes')}</th>
             </tr>
           </thead>
@@ -326,7 +329,7 @@ export function ValuesStep({
                       {q.text}
                     </strong>
                   </td>
-                  <td className="cp-nowrap">{t('rows', { count: q.count })}</td>
+                  <td className="cp-nowrap cp-count">{t('rows', { count: q.count })}</td>
                   <td>
                     <Select
                       aria-label={t('meaningOf', { value: q.text.slice(0, 80) })}
@@ -357,7 +360,6 @@ export function ValuesStep({
   );
 }
 export const channelList = (text: string): string[] =>
-  text
-    .split(/[,،;؛|\n]+/)
+  splitValues(text)
     .map((x) => findChannel(x))
     .filter((c): c is NonNullable<typeof c> => c !== null);

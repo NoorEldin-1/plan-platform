@@ -573,6 +573,7 @@ export function PostDrawer({
                       readOnly={ro}
                       invalid={badCount}
                       aria-label={t('panel.viewsOf', { platform: name })}
+                      placeholder={t('columns.views')}
                       value={c.views}
                       onChange={(e) => setChannel(c.channel, { views: e.target.value })}
                     />
@@ -582,6 +583,7 @@ export function PostDrawer({
                       readOnly={ro}
                       invalid={badCount}
                       aria-label={t('panel.engagementOf', { platform: name })}
+                      placeholder={t('columns.engagement')}
                       value={c.engagement}
                       onChange={(e) => setChannel(c.channel, { engagement: e.target.value })}
                     />

@@ -115,26 +115,27 @@ export function PlanToolbar({
             ]}
           />
         )}
-        <span className="cp-grow" />
-        {canWrite ? (
-          <Link href="/studio/plan/import" className="btn" data-testid="plan-import">
-            <Icon name="upload" size={16} />
-            <span>{t('import')}</span>
-          </Link>
-        ) : null}
-        <Button icon="download" onClick={onExport} data-testid="plan-export">
-          {t('export')}
-        </Button>
-        {onSend ? (
-          <Button icon="send" onClick={onSend} data-testid="plan-send">
-            {t('oneOs.button')}
+        <span className="cp-acts">
+          {canWrite ? (
+            <Link href="/studio/plan/import" className="btn" data-testid="plan-import">
+              <Icon name="upload" size={16} />
+              <span>{t('import')}</span>
+            </Link>
+          ) : null}
+          <Button icon="download" onClick={onExport} data-testid="plan-export">
+            {t('export')}
           </Button>
-        ) : null}
-        {canWrite ? (
-          <Button variant="dark" icon="plus" onClick={onNew} data-testid="plan-new">
-            {t('newPost')}
-          </Button>
-        ) : null}
+          {onSend ? (
+            <Button icon="send" onClick={onSend} data-testid="plan-send">
+              {t('oneOs.button')}
+            </Button>
+          ) : null}
+          {canWrite ? (
+            <Button variant="dark" icon="plus" onClick={onNew} data-testid="plan-new">
+              {t('newPost')}
+            </Button>
+          ) : null}
+        </span>
       </div>
       <div className="cp-tools">
         <Input

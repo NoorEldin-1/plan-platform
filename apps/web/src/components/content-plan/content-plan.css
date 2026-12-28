@@ -46,6 +46,25 @@
   .cp-tools .cp-search {
     width: 220px;
   }
+  .cp-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-inline-start: auto;
+  }
+  @media (max-width: 1400px) {
+    .cp-tools .cp-sel {
+      width: 140px;
+    }
+    .cp-tools .cp-search {
+      width: 190px;
+    }
+  }
+  /* An empty field has no text to take its direction from: its hint reads in the direction of the page. */
+  .input[dir='auto']:placeholder-shown {
+    direction: inherit;
+    unicode-bidi: normal;
+  }
   .cp-month {
     display: inline-flex;
     align-items: center;
@@ -668,6 +687,10 @@
     padding: 0 10px;
     font-size: 12.5px;
   }
+  /* The columns have a heading here; on a phone the hint takes its place. */
+  .cp-res .input[inputmode='numeric']::placeholder {
+    color: transparent;
+  }
   .cp-why {
     display: flex;
     grid-column: 1 / -1;
@@ -905,6 +928,29 @@
     }
     .cp-res.is-head {
       display: none;
+    }
+    .cp-res .input[inputmode='numeric']::placeholder {
+      color: var(--muted);
+    }
+    .cp-acts {
+      display: contents;
+    }
+    /* What is chosen here has to be on the screen, not beyond its edge. */
+    .cp-map {
+      width: 100%;
+    }
+    .cp-map .cp-count {
+      display: none;
+    }
+    .cp-map th {
+      white-space: normal;
+    }
+    .cp-map td {
+      overflow-wrap: anywhere;
+    }
+    .cp-map td:last-child {
+      width: 46%;
+      min-width: 150px;
     }
     .cp-steps li:not(.on) {
       gap: 0;
