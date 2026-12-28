@@ -508,6 +508,8 @@ test('social demo (English, desktop): publish, recover a failed and an uncertain
 test('social demo main path (Arabic, phone): create, approve, schedule and publish in test mode', async ({
   browser,
 }) => {
+  // Four sign-ins and the whole path in one test.
+  test.setTimeout(60_000);
   const o: Opts = { locale: 'ar', mobile: true };
   const m = (p: string) => msg(o.locale, p);
   const title = `Demo ${MARK} ar`;

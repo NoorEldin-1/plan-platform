@@ -252,8 +252,11 @@ test('unsaved words, two tabs, a lost connection and a mistaken delete', async (
   await other.getByTestId('plan-save').click();
   await expect(row(other, `Theirs ${MARK}`)).toBeVisible();
   await field(page, /^Heading/).fill('Mine');
+  await field(page, /^Hashtags/).scrollIntoViewIfNeeded();
+  await field(page, /^Hashtags/).fill('#mine');
   await page.getByTestId('plan-save').click();
   await expect(panelOf(page).getByRole('alert')).toContainText('Changed by someone else');
+  await expect(panelOf(page).getByRole('alert')).toBeInViewport();
   await panelOf(page).getByRole('button', { name: 'Open the newest version' }).click();
   await expect(field(page, /^Heading/)).toHaveValue(`Theirs ${MARK}`);
 
@@ -321,6 +324,13 @@ test('finding posts: filters, search, columns, calendar, late posts', async ({ b
   await open(page, '/studio/plan?month=2029-04');
   await expect(page.getByTestId('plan-row')).toHaveCount(2);
   await expect(row(page, 'Picture')).toContainText(/6:30|18:30/);
+  // Quick clicks add up, none is lost while a month loads.
+  for (let i = 0; i < 4; i++) await page.getByTestId('plan-next').click();
+  await expect(page).toHaveURL(/month=2029-08/);
+  await expect(page.getByTestId('plan-month')).toHaveText('August 2029');
+  for (let i = 0; i < 4; i++) await page.getByTestId('plan-prev').click();
+  await expect(page).toHaveURL(/month=2029-04/);
+  await expect(page.getByTestId('plan-row')).toHaveCount(2);
   await choose(page.getByTestId('plan-filter-type'), 'reel');
   await expect(page.getByTestId('plan-row')).toHaveCount(1);
   await expect(page).toHaveURL(/type=reel/);
