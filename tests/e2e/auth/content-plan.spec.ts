@@ -26,7 +26,8 @@ const READER = 'studioReaderA@orga.test';
 const CREATOR = 'studioCreatorA@orga.test';
 const MARK = Date.now().toString(36);
 
-test.describe.configure({ mode: 'serial' });
+// Whole journeys, several sign-ins each. Every test stands alone, so one that fails does not hide the others.
+test.describe.configure({ timeout: 120_000 });
 
 interface Post {
   id: string;
@@ -149,6 +150,12 @@ const status = async (page: Page, within: Locator, name: string) => {
   await within.getByTestId('plan-status').click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
 };
+/** The drawn box lies over the native checkbox, so the click goes where a person clicks: on the box. */
+const tick = async (box: Locator, on: boolean) => {
+  await expect(box).toBeChecked({ checked: !on });
+  await box.locator('xpath=ancestor::label[1]').click();
+  await expect(box).toBeChecked({ checked: on });
+};
 const noOverflow = async (page: Page) =>
   expect(
     await page.evaluate(
@@ -192,7 +199,7 @@ test('a post from the first word to its numbers', async ({ browser }) => {
   // published on one of two platforms
   await page.getByRole('button', { name: `Open the post: ${heading}` }).click();
   const x = page.getByTestId('result-x');
-  await x.getByRole('checkbox').check();
+  await tick(x.getByRole('checkbox'), true);
   await x.getByRole('textbox', { name: 'Post link on X' }).fill('https://x.com/a/status/1');
   await x.getByRole('textbox', { name: 'Views on X' }).fill('١٬٢٠٠');
   await page.getByTestId('plan-save').click();
@@ -330,7 +337,7 @@ test('finding posts: filters, search, columns, calendar, late posts', async ({ b
   await expect(page.getByTestId('plan-row')).toHaveCount(2);
 
   await page.getByTestId('plan-columns').click();
-  await page.getByRole('checkbox', { name: 'Hashtags' }).uncheck();
+  await tick(page.getByRole('checkbox', { name: 'Hashtags' }), false);
   await page.keyboard.press('Escape');
   await page.reload();
   await ready(page);
@@ -590,10 +597,7 @@ test('One OS: connected by an admin, posts go there and news come back', async (
   const rows = page.getByTestId('one-os-row');
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: `Bare ${MARK}` })).toContainText('Choose a platform');
-  await rows
-    .filter({ hasText: `Later ${MARK}` })
-    .getByRole('checkbox')
-    .uncheck();
+  await tick(rows.filter({ hasText: `Later ${MARK}` }).getByRole('checkbox'), false);
   await expectNoSeriousA11yViolations(page);
   await snap(page, 'one-os-send');
   await page.getByTestId('one-os-go').dblclick();
