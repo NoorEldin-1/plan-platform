@@ -346,9 +346,10 @@ describe('One OS', () => {
   const bare = samplePost({ id: ID2, status: 'ready', heading: 'No platform' });
   const there = { ...ready, status: 'scheduled' as const, externalRef: 'os1' };
   const answer = (results: object[]) =>
-    vi.mocked(actions.sendToOneOsAction).mockResolvedValue({
-      ok: true,
-      data: { results: results as never },
+    // The answer takes a moment, as a real one does: a double click falls into it.
+    vi.mocked(actions.sendToOneOsAction).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { ok: true, data: { results: results as never } };
     });
 
   it('is nowhere while it is not connected, and a reader cannot send', () => {
