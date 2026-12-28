@@ -94,7 +94,7 @@ const sync = () => h.app.get(OneOsRunner).tick(new Date(Date.now() + 3_600_000))
 const due = () =>
   withTenant(
     h.fx.orgA.id,
-    null,
+    h.fx.orgA.users.owner.id,
     (tx) => tx.oneOsConnection.updateMany({ data: { nextSyncAt: new Date(0) } }),
     { db: h.db },
   );
@@ -152,6 +152,7 @@ describe('the connection', () => {
     expect((await as('executive').get<OneOsStatusDto>(LINK)).body.canSend).toBe(false);
     const row = await withSystem((tx) => tx.oneOsConnection.findFirstOrThrow(), {
       db: h.systemDb,
+      context: { orgId: h.fx.orgA.id },
     });
     expect(row.keyCiphertext).toMatch(/^v1\./);
     expect(JSON.stringify(row)).not.toContain(KEY);
@@ -425,6 +426,11 @@ describe('another workspace, and none', () => {
     expect(res.status, res.text).toBe(200);
     expect(res.body).toMatchObject({ connected: false, keyHint: null });
     expect(await sync()).toBe(0);
-    expect(await withSystem((tx) => tx.oneOsConnection.count(), { db: h.systemDb })).toBe(0);
+    expect(
+      await withSystem((tx) => tx.oneOsConnection.count(), {
+        db: h.systemDb,
+        context: { orgId: h.fx.orgA.id },
+      }),
+    ).toBe(0);
   });
 });

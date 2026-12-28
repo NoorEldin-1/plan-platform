@@ -1,5 +1,5 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
-import { withTenant, type PrismaClient, type Tx } from '@plan/database';
+import { setTenantContext, type PrismaClient, type Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
 import { openToken, sealToken } from '@plan/social-connectors';
 import {
@@ -420,7 +420,11 @@ export class OneOsService {
   async sync(organizationId: string, now: Date = new Date()): Promise<OneOsSyncResult | null> {
     const runtime = this.on();
     const run = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
-      withTenant(organizationId, null, fn, { db: this.db });
+      // Nobody is signed in here: the organization alone is the context.
+      this.db.$transaction(async (tx) => {
+        await setTenantContext(tx, { orgId: organizationId });
+        return fn(tx);
+      });
     const start = await run(async (tx) => {
       const claimed = await tx.oneOsConnection.updateMany({
         where: { organizationId, nextSyncAt: { lte: now } },
