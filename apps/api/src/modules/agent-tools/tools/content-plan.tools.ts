@@ -281,6 +281,7 @@ export const CONTENT_PLAN_TOOLS: readonly ToolDef[] = [
     kind: 'read',
     sensitive: false,
     permission: 'social.read',
+    alsoAccepts: ['integration.manage'],
     route: 'GET /content-plan/one-os',
     description:
       'Is One OS (the tool that publishes the posts of the content plan) connected, when was it last read, and may this person send posts. An admin connects it in Admin > Integrations.',
