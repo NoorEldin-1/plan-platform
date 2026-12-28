@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   Button,
   Checkbox,
@@ -91,6 +91,11 @@ export function PostDrawer({
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const banner = useRef<HTMLDivElement>(null);
+  // Saving is possible from anywhere in the form, the reason of a refusal stands at its top.
+  useEffect(() => {
+    if (error) banner.current?.scrollIntoView?.({ block: 'center' });
+  }, [error]);
   const dirty = canWrite && JSON.stringify(draft) !== JSON.stringify(initial);
   const askLeave = useLeaveGuard(dirty);
   const problems = shown ? draftProblems(draft) : [];
@@ -290,7 +295,7 @@ export function PostDrawer({
         }}
       >
         {error ? (
-          <div className="banner danger" role="alert">
+          <div className="banner danger" role="alert" ref={banner}>
             <Icon name="alert" size={18} />
             <span className="cp-grow">{error.text}</span>
             {error.stale ? (
