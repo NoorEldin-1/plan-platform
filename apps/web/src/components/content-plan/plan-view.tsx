@@ -81,6 +81,7 @@ export function PlanView({
   projects,
   people,
   today,
+  timeZone,
 }: {
   view: View;
   page: PlanPostPage;
@@ -92,6 +93,7 @@ export function PlanView({
   projects: PlanPeople[];
   people: PlanPeople[];
   today: string;
+  timeZone?: string;
 }) {
   const t = useTranslations('contentPlan');
   const f = useFormat();
@@ -324,6 +326,7 @@ export function PlanView({
           scope={view.scope}
           projects={projects}
           people={people}
+          timeZone={timeZone}
           canWrite={canWrite}
           oneOs={oneOs}
           onOneOs={(changed) => {

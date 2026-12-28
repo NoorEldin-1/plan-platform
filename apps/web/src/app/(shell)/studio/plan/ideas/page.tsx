@@ -7,7 +7,7 @@ import { getContentPlanApi } from '../../../../../lib/api/content-plan.server';
 import { hasPermission } from '../../../../../lib/permissions';
 import { getSession } from '../../../../../lib/session';
 import { load } from '../../../projects/load';
-import { planProjects, planToday } from '../load-plan';
+import { planClock, planProjects } from '../load-plan';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('contentPlan.tabs');
@@ -41,10 +41,10 @@ export default async function IdeasPage({
   }
   const wanted = Number(sp.page);
   const page = Number.isInteger(wanted) && wanted >= 1 && wanted <= 10_000 ? wanted : 1;
-  const [result, projects, today] = await Promise.all([
+  const [result, projects, { today }] = await Promise.all([
     load(async () => (await getContentPlanApi()).listIdeas({ page, pageSize: 60 })),
     planProjects(locale),
-    planToday(session),
+    planClock(session),
   ]);
   return (
     <>

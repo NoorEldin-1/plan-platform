@@ -19,13 +19,13 @@ async function all<T>(page: (cursor?: string) => Promise<Page<T>>): Promise<T[]>
   return out;
 }
 
-/** Today in the organization's time zone: the plan's dates are its local days. */
-export async function planToday(session: Session): Promise<string> {
-  const zone = await getOrgApi()
+/** The organization's time zone, and today in it: the plan's dates and times are written in that zone. */
+export async function planClock(session: Session): Promise<{ today: string; timeZone?: string }> {
+  const timeZone = await getOrgApi()
     .then((api) => api.getOrganization(session.organization.id))
     .then((o) => o.timeZone)
     .catch(() => undefined);
-  return isoToday(zone);
+  return { today: isoToday(timeZone), timeZone };
 }
 
 export interface PlanProject extends PlanPeople {

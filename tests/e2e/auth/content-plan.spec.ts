@@ -501,8 +501,8 @@ test('export, edit, import again: the same posts are updated', async ({ browser 
     await page
       .getByTestId('import-file')
       .setInputFiles({ name: `again.${kind}`, mimeType: '', buffer });
-    await page.getByTestId('import-next').click();
-    await page.getByTestId('import-next').click();
+    // file, columns, words: everything is understood
+    for (let i = 0; i < 3; i++) await page.getByTestId('import-next').click();
     // every row is known by its Plane ID
     await expect(page.locator('[data-testid="review-row"][data-kind="duplicate"]')).toHaveCount(3);
     await expect(page.getByTestId('import-next')).toBeEnabled();
@@ -544,7 +544,9 @@ test('what each person may do', async ({ browser }) => {
   await reader.context.close();
 
   const member = await session(browser, MEMBER);
-  await expect(member.page.locator('[data-nav="studio"]')).toHaveCount(0);
+  // the Studio still holds the files of the projects, without a way to the plan
+  await open(member.page, '/studio');
+  await expect(member.page.getByTestId('plan-tabs')).toHaveCount(0);
   for (const path of ['/studio/plan', '/studio/plan/ideas', '/studio/plan/import']) {
     await open(member.page, path);
     await expect(member.page.getByRole('heading', { name: "You don't have access" })).toBeVisible();

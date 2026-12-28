@@ -54,6 +54,7 @@ export function PostDrawer({
   initial,
   projects,
   people,
+  timeZone,
   canWrite,
   oneOs,
   onOneOs,
@@ -66,6 +67,8 @@ export function PostDrawer({
   initial: PostDraft;
   projects: PlanPeople[];
   people: PlanPeople[];
+  /** People of one organization sit in many countries: the time says whose clock it is on. */
+  timeZone?: string;
   canWrite: boolean;
   oneOs: { canSend: boolean } | null;
   /** The post was sent to One OS or taken back: opens it as it is now. */
@@ -329,7 +332,10 @@ export function PostDrawer({
               max="2100-12-31"
             />
           </Field>
-          <Field label={t('columns.time')}>
+          <Field
+            label={t('columns.time')}
+            hint={timeZone ? t('panel.timeZone', { zone: timeZone }) : undefined}
+          >
             <TimeField
               value={draft.plannedTime}
               onChange={(plannedTime) => set({ plannedTime })}

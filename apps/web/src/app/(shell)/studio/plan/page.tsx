@@ -14,7 +14,7 @@ import { getContentPlanApi } from '../../../../lib/api/content-plan.server';
 import { hasPermission } from '../../../../lib/permissions';
 import { getSession } from '../../../../lib/session';
 import { load } from '../../projects/load';
-import { planPeople, planProjects, planToday } from './load-plan';
+import { planClock, planPeople, planProjects } from './load-plan';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('contentPlan.tabs');
@@ -62,7 +62,7 @@ export default async function ContentPlanPage({
       </>
     );
   }
-  const today = await planToday(session);
+  const { today, timeZone } = await planClock(session);
   const view = parsePlanView(sp, today);
   const postId = parsePostId(sp);
   const result = await load(async () => {
@@ -109,6 +109,7 @@ export default async function ContentPlanPage({
         projects={projects.map(({ id, name }) => ({ id, name }))}
         people={people}
         today={today}
+        timeZone={timeZone}
       />
     </>
   );

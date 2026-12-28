@@ -7114,6 +7114,7 @@
       "count": "Write whole numbers only."
     },
     "panel": {
+      "timeZone": "Time zone: {zone}",
       "plan": "Plan",
       "product": "Product",
       "create": "Add the post",

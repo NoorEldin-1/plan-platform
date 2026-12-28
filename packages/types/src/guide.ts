@@ -1806,8 +1806,8 @@ export const SECTIONS: Section[] = [
             ar: 'دوس “منشور جديد”، أو دوس على يوم في التقويم.',
           },
           {
-            en: 'Set the date, the time if you know it, the type, the plan and the platforms.',
-            ar: 'حدد التاريخ، والوقت لو عارفه، والنوع، والخطة، والمنصات.',
+            en: 'Set the date, the time if you know it, the type, the plan and the platforms. The time zone of your organization is written under the time.',
+            ar: 'حدد التاريخ، والوقت لو عارفه، والنوع، والخطة، والمنصات. المنطقة الزمنية لمؤسستك مكتوبة تحت الوقت.',
           },
           {
             en: 'Write the heading and the caption. All platforms use this caption. To give one platform a different text, choose it under “Caption for” and press “Own text for …”.',
