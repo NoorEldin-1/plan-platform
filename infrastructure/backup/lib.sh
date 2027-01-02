@@ -52,15 +52,28 @@ enc_method() {
 # File extension of encrypted artifacts for a method.
 enc_ext() { [ "$1" = age ] && echo age || echo gpg; }
 
-# valid_recipient <value>: fails unless it is an age X25519 public key.
-valid_recipient() {
-  [[ $1 =~ ^age1[0-9a-z]{58}$ ]] || die "BACKUP_AGE_RECIPIENT is not an age public key"
+# recipient_kind <value>: pq (post-quantum, age1pq1..., what age-keygen makes since 1.4) or classic (X25519).
+# age refuses to encrypt one file to both kinds.
+recipient_kind() {
+  if [[ $1 =~ ^age1pq1[0-9a-z]+$ ]] && [ ${#1} -gt 1900 ]; then echo pq
+  elif [[ $1 =~ ^age1[0-9a-z]+$ ]] && [ ${#1} -eq 62 ]; then echo classic
+  else return 1; fi
 }
 
-# one_run_identity <dir>: prints the path of a fresh identity that dies with the work folder.
+# valid_recipient <value>: fails unless it is an age public key.
+valid_recipient() {
+  recipient_kind "$1" >/dev/null || die "BACKUP_AGE_RECIPIENT is not an age public key"
+}
+
+# one_run_identity <dir>: prints the path of a fresh identity that dies with the work folder. It is of the same kind as
+# BACKUP_AGE_RECIPIENT. age before 1.3 knows no -pq flag and makes classic keys only.
 one_run_identity() {
   require_cmd age-keygen
-  (umask 077 && age-keygen -o "$1/run.key" 2>/dev/null) || die "cannot create the one-run identity"
+  if [ "$(recipient_kind "$BACKUP_AGE_RECIPIENT")" = pq ]; then
+    (umask 077 && age-keygen -pq -o "$1/run.key" 2>/dev/null)
+  else
+    (umask 077 && { age-keygen -pq=false -o "$1/run.key" || age-keygen -o "$1/run.key"; } 2>/dev/null)
+  fi || die "cannot create the one-run identity"
   printf '%s\n' "$1/run.key"
 }
 

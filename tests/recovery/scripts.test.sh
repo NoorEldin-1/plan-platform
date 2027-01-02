@@ -157,6 +157,15 @@ if name=$(run_backup BACKUP_AGE_RECIPIENT="$recipient" 2>"$T/pub.log"); then ok 
 penv=(BACKUP_DESTINATION="$T/pub" BACKUP_WORK_DIR="$T/run-work")
 env "${penv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only >"$T/out" 2>&1 &&
   ok "the offline private key opens a set made with the public key" || ko "offline key: $(tail -n2 "$T/out")"
+# The other kind of key, when this age knows it (1.3 and later): the image's default is post-quantum.
+if age-keygen -pq=false -o "$T/age-classic.key" 2>/dev/null; then
+  chmod 600 "$T/age-classic.key"
+  sleep 1 # set names have a resolution of one second
+  run_backup BACKUP_DESTINATION="$T/pub-classic" BACKUP_AGE_RECIPIENT="$(age-keygen -y "$T/age-classic.key" 2>/dev/null)" >"$T/out" 2>&1 &&
+    env BACKUP_DESTINATION="$T/pub-classic" BACKUP_WORK_DIR="$T/run-work" BACKUP_ENCRYPTION_KEY_FILE="$T/age-classic.key" \
+      bash "$SCRIPTS/restore.sh" --verify-only >"$T/out" 2>&1 &&
+    ok "a classic (X25519) public key works as well" || ko "classic key: $(tail -n3 "$T/out")"
+fi
 expect_fail "another private key does not open it" env "${penv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age-other.key" bash "$SCRIPTS/restore.sh" --verify-only
 [ -z "$(ls -A "$T/run-work")" ] && ok "the one-run key is gone after the backup" || ko "left in the work folder: $(ls -A "$T/run-work")"
 grep -rqa 'AGE-SECRET-KEY' "$T/pub" "$T/pub-tf" && ko "a private key was published" || ok "no private key next to the sets"
