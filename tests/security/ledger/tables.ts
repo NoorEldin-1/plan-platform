@@ -57,6 +57,7 @@ export const TABLE_LEDGER: Readonly<Record<string, TableClass>> = {
     'own tokens only (organization AND user), plus token_lookup by the presented hash',
   ),
   mcp_action_approvals: tenant('own requests only (organization AND user)'),
+  mcp_connections: tenant('own connected apps only (organization AND user)'),
   template_recommendations: tenant(),
   project_environments: tenant(),
   project_profile_items: tenant(),
@@ -257,6 +258,12 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
   'mcp_tokens.own_tokens': 'a user reads and revokes its own tokens in the acting organization',
   'mcp_action_approvals.own_approvals':
     'a user reads and decides only the requests made in its own name, in the acting organization',
+  'mcp_connections.own_connections':
+    'a user reads and cuts its own connected apps in the acting organization',
+  'mcp_connections.mcp_admin_read': 'TO plan_migrator, opened by plan_mcp_member_access()',
+  'mcp_connections.mcp_admin_revoke': 'TO plan_migrator, opened by plan_mcp_revoke_member_access()',
+  'mcp_tokens.mcp_admin_read': 'TO plan_migrator, opened by plan_mcp_member_access()',
+  'mcp_tokens.mcp_admin_revoke': 'TO plan_migrator, opened by plan_mcp_revoke_member_access()',
   'mcp_tokens.token_lookup':
     'the token whose hash is presented, inside the organization of the MCP URL, read-only',
   'approval_requests.approval_timers_scan':

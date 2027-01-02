@@ -100,6 +100,10 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     note: 'The connections page view of what MCP clients did as the person; not a tool for those clients.',
   },
   { route: 'GET /mcp-approvals', reason: 'human-approval' },
+  { route: 'GET /mcp-connections', reason: 'auth/session' },
+  { route: 'POST /mcp-connections/:id/revoke', reason: 'auth/session' },
+  { route: 'GET /members/:id/mcp-connections', reason: 'auth/session' },
+  { route: 'POST /members/:id/mcp-connections/revoke', reason: 'auth/session' },
   { route: 'POST /mcp-approvals/:id/approve', reason: 'human-approval' },
   { route: 'POST /mcp-approvals/:id/reject', reason: 'human-approval' },
   // One OS: a key is typed by an admin in the app, never handed to an assistant

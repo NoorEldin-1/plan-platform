@@ -53,6 +53,7 @@ import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js
 import { GUIDE_SECTIONS, renderSection } from './help/guide-help.js';
 import { helpTools } from './help/help.tools.js';
 import { approvalPath, McpApprovalsService } from './mcp-approvals.service.js';
+import { McpConnectionsService } from './mcp-connections.service.js';
 import { McpClientNames } from './mcp-client-names.js';
 import { withLinks } from './mcp-links.js';
 import { PROMPTS, SERVER_INSTRUCTIONS } from './mcp-prompts.js';
@@ -86,6 +87,8 @@ interface McpCaller {
   scopes: McpScope[];
   /** The OAuth sign-in proved a second factor. An access token (PAT) never does. */
   mfa: boolean;
+  /** The app's name, as it gave it when it connected (audit, approvals). */
+  clientName?: string;
 }
 
 const GUIDE_URI = 'plan://guide/';
@@ -95,7 +98,8 @@ const GUIDE_URI = 'plan://guide/';
  * Credentials: an OAuth access token from the Plane identity provider (audience `plan-api`), or a personal access
  * token (`plan_pat_...`) of this organization. Authentication is done here instead of by the global `AuthGuard`
  * because MCP clients need the RFC 9728 `WWW-Authenticate` challenge, and the organization comes from the path.
- * The membership is re-read on every call (suspension and removal apply at once). Feature flag `mcp.server`.
+ * The membership is re-read on every call (suspension and removal apply at once), and so are the connection (the
+ * person or an administrator may have cut it) and whether the login is disabled. Feature flag `mcp.server`.
  * Tools are the shared registry (`agent-tools`): the same permission checks, services and audit as the app.
  */
 @Controller('mcp')
@@ -115,6 +119,7 @@ export class McpController {
     private readonly runner: ToolRunner,
     private readonly clientNames: McpClientNames,
     private readonly approvals: McpApprovalsService,
+    private readonly connections: McpConnectionsService,
     @Inject(MCP_CONFIRMATIONS) private readonly confirmations: McpConfirmations,
     @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
     @Inject(RATE_LIMIT_CONFIG) private readonly rates: RateLimitConfig,
@@ -128,8 +133,13 @@ export class McpController {
     @Res() res: Res,
   ): Promise<void> {
     try {
-      const caller = await this.authenticate(req, organizationId);
       const messages = [req.body].flat() as ({ method?: unknown; params?: unknown } | null)[];
+      const init = messages.find((m) => m?.method === 'initialize');
+      const given = (init?.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo
+        ?.name;
+      const clientName =
+        typeof given === 'string' ? given.trim().slice(0, 60).trim() || undefined : undefined;
+      const caller = await this.authenticate(req, organizationId, clientName);
       // Every call of a batch counts on its own, before the batch is looked at any further.
       const calls = messages.filter((m) => m?.method === 'tools/call').length;
       for (let i = 0; i < calls; i++) {
@@ -149,11 +159,7 @@ export class McpController {
           'VALIDATION_FAILED',
           `At most ${MCP_MAX_BATCH_CALLS} tool calls in one request`,
         );
-      const init = messages.find((m) => m?.method === 'initialize');
-      const clientName = (init?.params as { clientInfo?: { name?: unknown } } | undefined)
-        ?.clientInfo?.name;
-      if (typeof clientName === 'string' && clientName.trim())
-        await this.clientNames.remember(caller.actor, clientName.trim().slice(0, 60));
+      if (clientName) await this.clientNames.remember(caller.actor, clientName);
 
       const server = this.buildServer(caller);
       const transport = new StreamableHTTPServerTransport({
@@ -184,17 +190,21 @@ export class McpController {
     this.methodNotAllowed(res);
   }
 
-  private async authenticate(req: Req, rawOrganizationId: string): Promise<McpCaller> {
+  private async authenticate(
+    req: Req,
+    rawOrganizationId: string,
+    clientName?: string,
+  ): Promise<McpCaller> {
     if (!UUID.test(rawOrganizationId)) throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
     const organizationId = rawOrganizationId.toLowerCase();
     const challenge = (extra = ''): Record<string, string> => ({
       'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(this.config, organizationId)}"${extra}`,
     });
-    const invalid = (): McpHttpError =>
+    const invalid = (message = 'Invalid access token'): McpHttpError =>
       new McpHttpError(
         401,
         AUTH_ERROR.UNAUTHENTICATED,
-        'Invalid access token',
+        message,
         challenge(', error="invalid_token"'),
       );
 
@@ -210,6 +220,8 @@ export class McpController {
     let userId: string;
     let scopes: McpScope[];
     let mfa = false;
+    /** `sid` of the OAuth token; undefined for a personal access token. */
+    let oauth: { sessionId: unknown } | undefined;
     if (isPatShaped(token)) {
       const pat = await this.tokens.verify(token, organizationId);
       if (!pat) throw invalid();
@@ -234,7 +246,9 @@ export class McpController {
       userId = (await this.identities.resolveUser(identity)).id;
       scopes = ['read', 'write'];
       mfa = hasMfa(identity.claims as Record<string, unknown>, this.mfa);
+      oauth = { sessionId: identity.claims.sid };
     }
+    if (await this.connections.isDisabled(userId)) throw invalid();
 
     let actor: Actor;
     try {
@@ -256,7 +270,28 @@ export class McpController {
       throw new McpHttpError(403, 'PORTAL_ONLY', 'Client accounts can only use the client portal');
     if (!(await this.flags.isEnabled(organizationId, 'mcp.server')))
       throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
-    return { actor: { ...actor, channel: 'mcp' }, scopes, mfa };
+    let name = clientName;
+    if (oauth) {
+      const connection = await this.connections.touch(
+        organizationId,
+        userId,
+        oauth.sessionId,
+        clientName,
+      );
+      if (!connection) throw invalid();
+      if (connection.cut)
+        throw invalid(
+          'This app was disconnected in Plane. To use it again: sign out of Plane, then connect the app again',
+        );
+      name ??= connection.clientName ?? undefined;
+    }
+    name ??= await this.clientNames.recall(actor);
+    return {
+      actor: { ...actor, channel: 'mcp' },
+      scopes,
+      mfa,
+      ...(name ? { clientName: name } : {}),
+    };
   }
 
   private buildServer(caller: McpCaller): Server {
@@ -358,7 +393,7 @@ export class McpController {
       if (def && !allowed(def))
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
 
-      const clientName = await this.clientNames.recall(caller.actor);
+      const { clientName } = caller;
       const ctx: ToolContext = {
         channel: 'mcp',
         mfa: caller.mfa,

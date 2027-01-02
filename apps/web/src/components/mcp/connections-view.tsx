@@ -20,8 +20,9 @@ import {
   createMcpTokenAction,
   revokeMcpTokenAction,
 } from '../../app/(shell)/me/connections/actions';
-import type { McpActivity, McpScope, McpToken } from '../../lib/api/mcp-tokens';
+import type { McpActivity, McpConnection, McpScope, McpToken } from '../../lib/api/mcp-tokens';
 import { friendlyClientName } from '../../lib/mcp-client-name';
+import { ConnectedAppsCard } from './connected-apps-card';
 
 type Access = 'read' | 'write';
 type Days = 30 | 90 | 365;
@@ -67,15 +68,17 @@ function Steps({ items }: { items: string[] }) {
 
 /**
  * Connections (`/me/connections`): the organization's MCP address, how to connect Claude (claude.ai, Claude Code,
- * Claude Desktop) or any other MCP client, and the caller's personal access tokens. A token's raw value is shown
+ * Claude Desktop) or any other MCP client, the apps already connected, and the caller's personal access tokens. A token's raw value is shown
  * once, right after it is created; the API never returns it again. Revoking is immediate.
  */
 export function ConnectionsView({
   url,
+  connections,
   tokens,
   activity,
 }: {
   url: string;
+  connections: McpConnection[];
   tokens: McpToken[];
   activity: McpActivity[];
 }) {
@@ -207,6 +210,8 @@ export function ConnectionsView({
           ]}
         />
       </Card>
+
+      <ConnectedAppsCard connections={connections} />
 
       <Card title={t('tokens.title')} sub={t('tokens.sub')} data-testid="mcp-tokens">
         {tokens.length === 0 ? (

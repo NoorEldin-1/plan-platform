@@ -28,13 +28,14 @@ export default async function ConnectionsPage({
     ? ({ kind: 'error' } as const)
     : await load(async () => {
         const api = await getMcpTokensApi();
-        const [approvals, tokens, activity, url] = await Promise.all([
+        const [approvals, connections, tokens, activity, url] = await Promise.all([
           api.approvals(),
+          api.connections(),
           api.list(),
           api.activity(),
           mcpServerUrl(),
         ]);
-        return { approvals, tokens, activity, url };
+        return { approvals, connections, tokens, activity, url };
       });
   if (result.kind !== 'ok')
     return (
@@ -52,6 +53,7 @@ export default async function ConnectionsPage({
       />
       <ConnectionsView
         url={result.data.url}
+        connections={result.data.connections}
         tokens={result.data.tokens}
         activity={result.data.activity}
       />

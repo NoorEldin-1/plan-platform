@@ -70,6 +70,16 @@ export interface Member {
   updatedAt: string;
 }
 
+/** An AI app connected over OAuth, or a personal token, acting in a member's name. */
+export interface MemberAiAccess {
+  kind: 'connection' | 'token';
+  id: string;
+  name: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}
+
 export interface Grant {
   id: string;
   roleId: string;
@@ -161,6 +171,10 @@ export interface OrgApi {
   suspendMember(id: string, reason?: string): Promise<Member>;
   reactivateMember(id: string): Promise<Member>;
   removeMember(id: string, reason?: string): Promise<void>;
+  /** Flag `mcp.server`. */
+  listMemberAiAccess(id: string): Promise<MemberAiAccess[]>;
+  /** One of them, or all without `accessId`. */
+  revokeMemberAiAccess(id: string, accessId?: string): Promise<{ revoked: number }>;
   listGrants(membershipId: string): Promise<Grant[]>;
   createGrant(membershipId: string, input: GrantInput): Promise<Grant>;
   revokeGrant(membershipId: string, grantId: string): Promise<void>;
@@ -249,6 +263,10 @@ export function createHttpOrgApi(transport: OrgTransport): OrgApi {
     reactivateMember: (mid) => call('POST', `/members/${id(mid)}/reactivate`, {}),
     removeMember: (mid, reason) =>
       call('DELETE', `/members/${id(mid)}`, reason ? { reason } : undefined),
+    listMemberAiAccess: async (mid) =>
+      (await call<{ items: MemberAiAccess[] }>('GET', `/members/${id(mid)}/mcp-connections`)).items,
+    revokeMemberAiAccess: (mid, accessId) =>
+      call('POST', `/members/${id(mid)}/mcp-connections/revoke`, accessId ? { id: accessId } : {}),
     listGrants: (mid) => call('GET', `/memberships/${id(mid)}/grants`),
     createGrant: (mid, input) => call('POST', `/memberships/${id(mid)}/grants`, input),
     revokeGrant: (mid, gid) => call('DELETE', `/memberships/${id(mid)}/grants/${id(gid)}`),

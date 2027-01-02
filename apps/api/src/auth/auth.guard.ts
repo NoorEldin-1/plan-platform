@@ -17,6 +17,7 @@ import {
   unauthenticated,
 } from './auth.errors.js';
 import type { ActiveOrganization, AuthenticatedRequest, AuthUser } from './auth.types.js';
+import { isMcpClientToken } from './client-audience.js';
 import { ACCESS_MODE_KEY, type AccessMode } from './decorators.js';
 import { IdentityService } from './identity.service.js';
 import { MembershipService } from './membership.service.js';
@@ -50,7 +51,8 @@ export function extractBearerToken(req: HeaderBag): string | undefined {
  * Global authentication + organization guard. Authentication is the DEFAULT for
  * every route; opt out with `@Public()` (no auth) or `@IdentityOnly()` (no org).
  *
- *  1. Bearer token -> verified identity (signature, iss, aud, exp/nbf, alg allowlist). 401 otherwise.
+ *  1. Bearer token -> verified identity (signature, iss, aud, exp/nbf, alg allowlist). 401 otherwise, and for a
+ *     token issued to an AI app (`plan-mcp`): that one opens the MCP endpoint only.
  *  2. Identity -> `users` row by (issuer, subject); created on first login.
  *  3. Org-scoped routes: `X-Org-Id` (400 if missing/malformed) -> membership read under the
  *     tenant's RLS context (403 unless an active membership of an active organization).
@@ -92,6 +94,11 @@ export class AuthGuard implements CanActivate {
           : unauthenticated('Invalid access token');
       }
       throw error;
+    }
+
+    if (isMcpClientToken(identity)) {
+      this.logger.warn(`${req.correlationId ?? '-'} token rejected: issued to an MCP client`);
+      throw unauthenticated('Invalid access token');
     }
 
     const user = await this.identities.resolveUser(identity);

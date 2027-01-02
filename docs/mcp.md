@@ -33,7 +33,7 @@ Discovery for OAuth clients:
 2. Name: `Plane`; URL: the address above.
 3. **Advanced settings** → choose **"Your own OAuth client"**, Client ID **`plan-mcp`**, leave the client secret empty.
    "Claude's OAuth client (CIMD)" is not supported yet.
-4. Add → Connect → sign in with the Plane account.
+4. Add → Connect → sign in with the Plane account and allow the app on the page that follows.
 
 ### Claude Desktop
 
@@ -136,9 +136,25 @@ audited too.
 
 ## Revocation
 
-- One token: Connections → Revoke (takes effect on the next call).
-- OAuth access: sign the person out in the identity provider or suspend the membership; remove the connector in the
-  client.
+Everything here takes effect on the next call.
+
+- One token: Connections → Personal tokens → Revoke.
+- One app connected with OAuth: Connections → **Connected apps** → Disconnect. A connection is one sign-in of the person
+  (the session id of the identity provider, which stays the same when the app refreshes its token), so apps connected
+  from the same browser sign-in end together. To connect again: sign out of Plane first, then connect the app.
+- Somebody else's: Organization → Members → the member's menu → **AI apps and tokens**, for whoever may suspend that
+  person. One of them, or all.
+- Suspending or removing a member cuts all their tokens and connections in that organization; reactivating does not
+  bring them back.
+- A login disabled in the identity provider: refused within 5 minutes, tokens too
+  (`infrastructure/ops/sync-disabled-logins.sh`).
+- Everyone: turn off the `mcp.server` flag.
+
+A connection ends by itself after 30 days; then the app asks the person to sign in again. An access token issued to an
+AI app (`azp` = `plan-mcp`) opens the MCP endpoint only: the REST API and the live updates refuse it.
+
+The `plan-mcp` client and its consent page live in the realm files. On a running Keycloak apply them with
+`infrastructure/keycloak/ensure-mcp-client.sh`; apps connected before consent was required must be connected once more.
 - Everyone: turn off the `mcp.server` flag.
 
 ## Troubleshooting
@@ -146,6 +162,7 @@ audited too.
 | Symptom | Cause and fix |
 | --- | --- |
 | `404` from the endpoint | The `mcp.server` flag is off for the organization, the organization id is wrong, or the person is not a member of it. |
+| `401` "This app was disconnected in Plane" | The person or an administrator cut the connection. Sign out of Plane, then connect the app again. |
 | `401` | No token, an expired or revoked PAT, a PAT of another organization, or an expired OAuth session: reconnect or create a new token. |
 | claude.ai cannot sign in | Use "Your own OAuth client" with Client ID `plan-mcp` and no secret; CIMD is not supported yet. |
 | `Invalid parameter: redirect_uri` | The app's return address is not on the `plan-mcp` client in Keycloak. Add the exact address (no wildcard) there and in `infrastructure/keycloak/realm-*.json`. |

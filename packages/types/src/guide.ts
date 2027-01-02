@@ -1571,8 +1571,8 @@ export const SECTIONS: Section[] = [
             ar: 'من “Advanced settings” اختر “Your own OAuth client” واكتب معرّف العميل plan-mcp واترك حقل secret فارغًا. (خيار “Claude’s OAuth client (CIMD)” غير مدعوم بعد.)',
           },
           {
-            en: 'Press Connect and sign in with your Plane account. Claude Desktop shows the same connector.',
-            ar: 'اضغط Connect وسجّل الدخول بحسابك في Plane. ويظهر الموصّل نفسه في Claude Desktop.',
+            en: 'Press Connect, sign in with your Plane account and press “Allow” on the page that follows. Claude Desktop shows the same connector.',
+            ar: 'اضغط Connect وسجّل الدخول بحسابك في Plane ثم اضغط “سماح” في الصفحة التالية. ويظهر الموصّل نفسه في Claude Desktop.',
           },
         ],
       },
@@ -1589,6 +1589,24 @@ export const SECTIONS: Section[] = [
           en: 'Muse (Meta AI): add the same URL with OAuth, the Client ID plan-mcp and no secret, then sign in with your Plane account.',
           ar: 'في Muse (من Meta AI): أضف العنوان نفسه مع OAuth ومعرّف العميل plan-mcp وبدون secret، ثم سجّل الدخول بحسابك في Plane.',
         },
+      },
+      {
+        kind: 'list',
+        title: { en: 'Disconnect an app', ar: 'فصل تطبيق' },
+        items: [
+          {
+            en: '“Connected apps” on the Connections page lists the apps you signed in with. “Disconnect” stops one at once. A connection also ends by itself after 30 days.',
+            ar: 'يعرض قسم “التطبيقات المتصلة” في صفحة “الاتصالات” التطبيقات التي سجّلت الدخول بها. زر “فصل” يوقف التطبيق فورًا. وينتهي الربط وحده أيضًا بعد 30 يومًا.',
+          },
+          {
+            en: 'To connect it again: sign out of Plane first, then connect the app.',
+            ar: 'لربطه من جديد: سجّل الخروج من Plane أولًا، ثم اربط التطبيق.',
+          },
+          {
+            en: 'Owners and managers who may suspend a member can cut that person’s apps and tokens: Organization → Members → the member’s menu → “AI apps and tokens”.',
+            ar: 'يستطيع المالكون والمديرون الذين يحق لهم إيقاف عضو قطع تطبيقاته ورموزه: المؤسسة ← الأعضاء ← قائمة العضو ← “تطبيقات الذكاء الاصطناعي والرموز”.',
+          },
+        ],
       },
       {
         kind: 'list',

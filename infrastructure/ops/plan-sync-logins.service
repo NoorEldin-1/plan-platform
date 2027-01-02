@@ -1,0 +1,15 @@
+[Unit]
+Description=Plane: logins disabled at the identity provider end their access tokens
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/plan-sync-logins/config
+ExecStart=/opt/plan-watch/sync-disabled-logins.sh
+UMask=0077
+TimeoutStartSec=120
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

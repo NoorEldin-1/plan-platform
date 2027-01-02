@@ -189,6 +189,14 @@ def host_checks(cfg, now):
 
     checks.append(guarded("backup", "Backups", backup))
 
+    for unit in cfg.get("units", []):
+
+        def finished(unit=unit):
+            result = sh("systemctl", "show", "-p", "Result", "--value", unit).strip()
+            return Check("unit:" + unit, result == "success", "Job %s: the last run %s" % (unit, "worked" if result == "success" else "failed"))
+
+        checks.append(guarded("unit:" + unit, "Job %s" % unit, finished))
+
     if "edge" in cfg and "proxy" in cfg:
         # The edge believes the visitor address only from the proxy's own address, which can change when it restarts.
         def trusted():

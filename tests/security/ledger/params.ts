@@ -72,6 +72,7 @@ export const PARAM_RULES: readonly (readonly [suffix: string, source: ParamSourc
   ['/organizations/{id}', { table: 'organizations' }],
   ['/mcp/{organizationId}', { table: 'organizations' }],
   ['/mcp-approvals/{id}', { value: '00000000-0000-4000-8000-000000000000' }],
+  ['/mcp-connections/{id}', { value: '00000000-0000-4000-8000-000000000000' }],
   ['/mcp-tokens/{id}', { value: '00000000-0000-4000-8000-000000000000' }],
   ['/oauth-protected-resource/{organizationId}', { table: 'organizations' }],
   ['/organizations/{orgId}/invitations/{id}', { table: 'invitations' }],

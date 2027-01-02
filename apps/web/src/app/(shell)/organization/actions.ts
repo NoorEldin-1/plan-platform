@@ -6,6 +6,7 @@ import {
   type GrantInput,
   type Grant,
   type Member,
+  type MemberAiAccess,
   type Department,
   type Team,
   type Role,
@@ -97,6 +98,18 @@ export async function reactivateMemberAction(id: string): Promise<ActionResult<M
 }
 export async function removeMemberAction(id: string, reason?: string): Promise<ActionResult<void>> {
   return run((api) => api.removeMember(id, reason));
+}
+export async function listMemberAiAccessAction(
+  id: string,
+): Promise<ActionResult<MemberAiAccess[]>> {
+  return run((api) => api.listMemberAiAccess(id));
+}
+/** Cuts one AI app or token of a member, or all of them. */
+export async function revokeMemberAiAccessAction(
+  id: string,
+  accessId?: string,
+): Promise<ActionResult<{ revoked: number }>> {
+  return run((api) => api.revokeMemberAiAccess(id, accessId));
 }
 /** Projects a role can be granted on (Manage roles → Project scope): open projects the caller can see. */
 export async function listProjectTargetsAction(): Promise<

@@ -542,7 +542,23 @@
       "department": "Department",
       "noDepartment": "No department",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "aiAccess": {
+        "menu": "AI apps and tokens",
+        "title": "AI apps and tokens of {name}",
+        "sub": "Apps and personal tokens that act in this person’s name in this organization.",
+        "empty": "No app and no token is active.",
+        "connection": "Connected app",
+        "token": "Personal token",
+        "cut": "Cut off",
+        "cutNamed": "Cut off {name}",
+        "cutAll": "Cut off all",
+        "cutTitle": "Cut off “{name}”?",
+        "cutAllTitle": "Cut off every app and token of {name}?",
+        "cutText": "It stops working at once. {name} keeps their own access to Plane and can connect an app again.",
+        "done": "Access cut off",
+        "close": "Close"
+      }
     },
     "departments": {
       "title": "Departments",
@@ -6542,6 +6558,19 @@
         "s1": "Create a personal token below (read only, or read and write).",
         "s2": "Set the MCP server URL above in your app and send the token in the Authorization header:"
       }
+    },
+    "apps": {
+      "title": "Connected apps",
+      "sub": "AI apps you signed in with. They act in your name until you disconnect them.",
+      "emptyTitle": "No connected apps",
+      "emptyText": "An app you connect with the steps above appears here after it is used for the first time.",
+      "connected": "Connected",
+      "revoke": "Disconnect",
+      "revokeNamed": "Disconnect {name}",
+      "revokeTitle": "Disconnect “{name}”?",
+      "revokeText": "It stops working at once, together with any other app connected from the same sign-in. To connect again later, sign out of Plane first, then connect the app.",
+      "revoked": "App disconnected",
+      "revokeFailed": "Could not disconnect the app. Try again."
     },
     "tokens": {
       "title": "Personal tokens",

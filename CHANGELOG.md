@@ -24,9 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 
 - Operations: watchers that mail when a service, disk, memory, the database, the queue store, a certificate or the backups have a problem, and a job that keeps encrypted backup copies on another host (`infrastructure/ops`).
+- MCP: “Connected apps” in Connections shows the AI apps a person signed in with and disconnects them at once; whoever may suspend a member can cut that member's apps and tokens. Connecting an app now asks for consent on its own page and lasts 30 days at most. Apps connected before must be connected once more.
+- A login disabled in Keycloak ends the person's access tokens within 5 minutes (`infrastructure/ops/sync-disabled-logins.sh`).
 - Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
 
 ### Changed
+- MCP: a token issued to an AI app opens the MCP endpoint only, never the rest of the API. Suspending or removing a member revokes their personal tokens and connected apps for good.
 - MCP: deleting, roles, invitations, client access, suspending, legal holds, AI rules, feature flags, test accounts, social accounts and archiving a project wait for the person's approval in Plane (Connections, “Waiting for your approval”); an AI app can no longer confirm them itself. Deciding approvals and leave and reviewing knowledge pages ask for a confirmation first.
 - AI spending is limited from the start: 20 USD per organization and month unless an administrator changes it (Admin, Settings; typed in dollars now), 100 AI requests per person and day outside the assistant chat (`AI_ASSIST_DAILY_CAP`), and the per-minute AI limit covers every route and MCP tool that asks a model.
 - MCP: every call of a batch counts against the per-minute limit, at most 20 in one request. With `MFA_ENFORCEMENT=enforce`, administrative tools need a second factor over MCP and in the assistant too.

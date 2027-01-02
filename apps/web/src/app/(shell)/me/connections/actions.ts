@@ -15,6 +15,11 @@ export async function revokeMcpTokenAction(id: string): Promise<ActionResult<Mcp
   return toActionResult(async () => (await getMcpTokensApi()).revoke(id));
 }
 
+/** Cuts an AI app the caller connected. */
+export async function revokeMcpConnectionAction(id: string): Promise<ActionResult<{ id: string }>> {
+  return toActionResult(async () => (await getMcpTokensApi()).revokeConnection(id));
+}
+
 /** The person's own decision about a protected action an AI app asked for. */
 export async function decideMcpApprovalAction(
   id: string,

@@ -1,3 +1,6 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { expect, type Page } from '@playwright/test';
@@ -211,6 +214,111 @@ test('a protected action waits for the person: approved in the UI, it runs once'
     expect(deleted()).toBe('t');
   } finally {
     await context.close();
+  }
+});
+
+const ISSUER = process.env.OIDC_ISSUER ?? 'http://localhost:8080/realms/plan';
+interface Tokens {
+  access_token: string;
+  refresh_token: string;
+}
+
+async function tokenRequest(form: Record<string, string>): Promise<Tokens> {
+  const res = await fetch(`${ISSUER}/protocol/openid-connect/token`, {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: 'plan-mcp', ...form }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+  return (await res.json()) as Tokens;
+}
+
+const claimsOf = (jwt: string): { azp?: string; sid?: string } =>
+  JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
+
+test('an app connected over OAuth: consent page, MCP only, seen and cut in the UI', async ({
+  browser,
+}) => {
+  // What Claude Code does: a loopback listener, PKCE, the browser of the signed-in person.
+  const codes: string[] = [];
+  const listener = createServer((req, res) => {
+    const code = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('code');
+    if (code) codes.push(code);
+    res.end('done');
+  });
+  await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
+  const redirect = `http://127.0.0.1:${(listener.address() as AddressInfo).port}/callback`;
+  const verifier = randomBytes(32).toString('base64url');
+  const authorize = (locale: Locale): string =>
+    `${ISSUER}/protocol/openid-connect/auth?${new URLSearchParams({
+      client_id: 'plan-mcp',
+      response_type: 'code',
+      redirect_uri: redirect,
+      scope: 'openid offline_access',
+      prompt: 'consent',
+      ui_locales: locale,
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+    }).toString()}`;
+
+  const context = await signInContext(browser, OWNER, 'en', SMALL);
+  const page = await context.newPage();
+  try {
+    await page.goto(authorize('ar'));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('#kc-oauth li')).toHaveCount(3);
+    await expectNoOverflow(page);
+    await settledAxe(page);
+
+    await page.goto(authorize('en'));
+    await expect(page.getByRole('heading', { name: 'Connect an AI app to Plane' })).toBeVisible();
+    await expectNoOverflow(page);
+    await settledAxe(page);
+    await page.getByRole('button', { name: 'Allow', exact: true }).click();
+    await expect.poll(() => codes.length).toBe(1);
+
+    const first = await tokenRequest({
+      grant_type: 'authorization_code',
+      code: codes[0]!,
+      redirect_uri: redirect,
+      code_verifier: verifier,
+    });
+    const claims = claimsOf(first.access_token);
+    expect(claims.azp).toBe('plan-mcp');
+    expect(claims.sid).toBeTruthy();
+    const second = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: first.refresh_token,
+    });
+    expect(claimsOf(second.access_token).sid).toBe(claims.sid);
+
+    const rest = await fetch(`${API}/api/v1/me`, {
+      headers: { authorization: `Bearer ${second.access_token}` },
+    });
+    expect(rest.status).toBe(401);
+    const client = await connect(second.access_token);
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    await client.close();
+
+    await openConnections(page);
+    const row = page.getByTestId('mcp-app-row').filter({ hasText: CLIENT_NAME });
+    await expect(row).toHaveCount(1);
+    await expectNoOverflow(page);
+    await settledAxe(page);
+    await row.getByTestId('mcp-app-revoke').click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: msg('en', 'mcpServer.apps.revoke'), exact: true })
+      .click();
+    await expect(row).toHaveCount(0);
+    await expect(connect(second.access_token)).rejects.toThrow();
+    const third = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: second.refresh_token,
+    });
+    await expect(connect(third.access_token)).rejects.toThrow();
+  } finally {
+    await context.close();
+    listener.close();
   }
 });
 

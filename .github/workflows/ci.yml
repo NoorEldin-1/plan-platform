@@ -370,6 +370,8 @@ jobs:
           python3 infrastructure/ops/watch.test.py
           shellcheck infrastructure/ops/*.sh
           bash infrastructure/ops/offsite-pull.test.sh
+          bash infrastructure/ops/sync-disabled-logins.test.sh
+          shellcheck infrastructure/keycloak/ensure-mcp-client.sh
       - name: Grafana dashboards
         run: |
           node infrastructure/monitoring/scripts/lint-dashboards.mjs

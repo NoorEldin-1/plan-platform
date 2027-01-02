@@ -197,6 +197,16 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
     "the caller's own tokens only (RLS: organization AND user)",
   ),
   'POST /mcp-tokens': x(401, 403, 'own', 'own', 'creates a token for the caller only'),
+  'GET /mcp-connections': x(
+    401,
+    403,
+    'own',
+    'own',
+    "the caller's own connected apps only (RLS: organization AND user)",
+  ),
+  'POST /mcp-connections/{id}/revoke': x(401, 403, 404, 404, "someone else's or unknown id: 404"),
+  'GET /members/{id}/mcp-connections': x(401, 403, 403, 404),
+  'POST /members/{id}/mcp-connections/revoke': x(401, 403, 403, 404),
   'POST /mcp-tokens/{id}/revoke': x(401, 403, 404, 404, "someone else's or unknown token: 404"),
   'GET /mcp-approvals': x(
     401,

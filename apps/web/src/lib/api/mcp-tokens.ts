@@ -41,7 +41,17 @@ export interface McpApproval {
   expiresAt: string;
 }
 
+/** An AI app the caller signed in with (OAuth). */
+export interface McpConnection {
+  id: string;
+  clientName: string | null;
+  firstUsedAt: string;
+  lastUsedAt: string;
+}
+
 export interface McpTokensApi {
+  connections(): Promise<McpConnection[]>;
+  revokeConnection(id: string): Promise<{ id: string }>;
   approvals(): Promise<McpApproval[]>;
   decideApproval(id: string, decision: 'approve' | 'reject'): Promise<{ id: string }>;
   list(): Promise<McpToken[]>;
@@ -59,6 +69,9 @@ export function createHttpMcpTokensApi(transport: OrgTransport): McpTokensApi {
     list: async () => (await call<{ items: McpToken[] }>('GET', '/mcp-tokens')).items,
     activity: async () => (await call<{ items: McpActivity[] }>('GET', '/me/mcp-activity')).items,
     approvals: async () => (await call<{ items: McpApproval[] }>('GET', '/mcp-approvals')).items,
+    connections: async () =>
+      (await call<{ items: McpConnection[] }>('GET', '/mcp-connections')).items,
+    revokeConnection: (id) => call('POST', `/mcp-connections/${encodeURIComponent(id)}/revoke`),
     decideApproval: (id, decision) =>
       call('POST', `/mcp-approvals/${encodeURIComponent(id)}/${decision}`),
     create: (input) => call('POST', '/mcp-tokens', input),
