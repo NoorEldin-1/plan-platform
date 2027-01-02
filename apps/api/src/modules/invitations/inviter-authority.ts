@@ -1,4 +1,4 @@
-import type { Tx } from '@plan/database';
+import type { ScopeType, Tx } from '@plan/database';
 import {
   can,
   canLeadProject,
@@ -19,7 +19,7 @@ import { membershipWithGrants, toSnapshot } from '../organizations/owner-protect
 // An invitation is only as good as the person behind it: the same rule decides when it is sent and when it is accepted.
 
 export interface InvitedScope {
-  type: 'organization' | 'workspace' | 'department' | 'project';
+  type: ScopeType;
   id: string | null;
 }
 
