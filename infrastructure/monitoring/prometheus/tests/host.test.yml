@@ -1,0 +1,63 @@
+rule_files:
+  - ../rules/plan.rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: HostDiskAlmostFull fires at 85%
+    input_series:
+      - series: 'node_filesystem_size_bytes{instance="n",mountpoint="/",fstype="ext4"}'
+        values: '1000x15'
+      # 84% used for five minutes, then 86%
+      - series: 'node_filesystem_avail_bytes{instance="n",mountpoint="/",fstype="ext4"}'
+        values: '160x5 140x10'
+      - series: 'node_filesystem_size_bytes{instance="n",mountpoint="/run",fstype="tmpfs"}'
+        values: '1000x15'
+      - series: 'node_filesystem_avail_bytes{instance="n",mountpoint="/run",fstype="tmpfs"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HostDiskAlmostFull
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: HostDiskAlmostFull
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: n, mountpoint: /, fstype: ext4 }
+            exp_annotations:
+              summary: 'Disk / is over 85% full'
+              description: 'Free space on / is running out: the database, uploads and backups stop when it is full.'
+  - interval: 1m
+    name: ValkeyMemoryNearLimit fires, and stays silent without a limit
+    input_series:
+      - series: 'redis_memory_used_bytes{instance="v"}'
+        values: '170x10'
+      - series: 'redis_memory_max_bytes{instance="v"}'
+        values: '192x10'
+      - series: 'redis_memory_used_bytes{instance="unlimited"}'
+        values: '170x10'
+      - series: 'redis_memory_max_bytes{instance="unlimited"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ValkeyMemoryNearLimit
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: v }
+            exp_annotations:
+              summary: 'Valkey is over 85% of its memory limit'
+              description: 'At the limit it refuses writes, and background jobs stop.'
+  - interval: 1m
+    name: connections are compared per instance
+    input_series:
+      - series: 'pg_stat_database_numbackends{instance="p",datname="plan"}'
+        values: '100x10'
+      - series: 'pg_stat_database_numbackends{instance="p",datname="keycloak"}'
+        values: '30x10'
+      - series: 'pg_settings_max_connections{instance="p"}'
+        values: '150x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PostgresConnectionsHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: p }
+            exp_annotations:
+              summary: 'PostgreSQL uses over 80% of its connections'
+              description: 'New connections are refused when the limit is reached.'
