@@ -4,6 +4,7 @@ import { OrganizationInvitationsController, InvitesController } from './invitati
 import {
   INVITATIONS_CLOCK,
   INVITATIONS_CONFIG,
+  INVITE_RATE_LIMITER,
   loadInvitationsConfig,
   type Clock,
   type InvitationsConfig,
@@ -28,6 +29,7 @@ import { InvitationsService } from './invitations.service.js';
     { provide: INVITATIONS_CONFIG, useFactory: (): InvitationsConfig => loadInvitationsConfig() },
     { provide: INVITATIONS_CLOCK, useValue: ((): Date => new Date()) satisfies Clock },
   ],
-  exports: [InvitationsService],
+  // the unsubscribe links of notification e-mails use the same key material and the same limit for anonymous callers
+  exports: [InvitationsService, INVITATIONS_CONFIG, INVITE_RATE_LIMITER],
 })
 export class InvitationsModule {}

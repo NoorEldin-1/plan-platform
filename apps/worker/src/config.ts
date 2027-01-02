@@ -43,6 +43,12 @@ export interface WorkerConfig {
   chatRetentionIntervalMs: number;
   chatRetentionBatchSize: number;
   chatRetentionThreads: number;
+  /** Purge of deleted files, abandoned uploads and expired exports: pause, tenants per scan, objects per transaction. */
+  fileRetentionIntervalMs: number;
+  fileRetentionBatchSize: number;
+  fileRetentionObjects: number;
+  /** Days between deleting a file and removing it from the object store for good. */
+  filePurgeAfterDays: number;
   supportAccessExpiryIntervalMs: number;
   supportAccessExpiryBatchSize: number;
   /** Pause between scans for due automation timers (schedule / one-shot workflows), and workflows per scan. */
@@ -119,6 +125,10 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     chatRetentionIntervalMs: int(env, 'CHAT_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
     chatRetentionBatchSize: int(env, 'CHAT_RETENTION_BATCH_SIZE', 100, 1, 500),
     chatRetentionThreads: int(env, 'CHAT_RETENTION_THREADS', 200, 1, 1000),
+    fileRetentionIntervalMs: int(env, 'FILE_RETENTION_INTERVAL_MS', 3_600_000, 1000, 86_400_000),
+    fileRetentionBatchSize: int(env, 'FILE_RETENTION_BATCH_SIZE', 100, 1, 500),
+    fileRetentionObjects: int(env, 'FILE_RETENTION_OBJECTS', 50, 1, 500),
+    filePurgeAfterDays: int(env, 'FILE_PURGE_AFTER_DAYS', 30, 1, 3650),
     supportAccessExpiryIntervalMs: int(
       env,
       'SUPPORT_ACCESS_EXPIRY_INTERVAL_MS',

@@ -69,6 +69,17 @@ export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
     probe: (i) => ['SELECT * FROM plan_chat_retention_purge($1::uuid, now(), 10)', [i.A]],
     note: 'deletes old chat messages of ONE organization; returns counts and file ids, never content',
   },
+  plan_file_retention_due: {
+    kind: 'discovery',
+    roles: ['plan_worker'],
+    note: 'organizations with deleted files, abandoned uploads or expired exports to purge (ids only)',
+  },
+  plan_file_retention_mark: {
+    kind: 'tenant',
+    roles: ['plan_worker'],
+    probe: (i) => ['SELECT * FROM plan_file_retention_mark($1::uuid, now(), 30, 10)', [i.A]],
+    note: 'marks purged files and exports of ONE organization; returns kinds and ids only',
+  },
   plan_competitors_due: {
     kind: 'discovery',
     roles: ['plan_worker'],

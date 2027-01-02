@@ -685,6 +685,13 @@ describe('download re-checks access when the file is fetched', () => {
     const expired = await w.exec.get(`reports/exports/${old}/download`);
     expect(expired.status).toBe(410);
     expect(code(expired)).toBe('EXPORT_EXPIRED');
+    // the same once the worker has removed the file and its key
+    await w.sys(
+      (tx) =>
+        tx.$executeRaw`UPDATE export_jobs SET storage_key = NULL, purged_at = now() WHERE id = ${old}::uuid`,
+    );
+    const purged = await w.exec.get(`reports/exports/${old}/download`);
+    expect([purged.status, code(purged)]).toEqual([410, 'EXPORT_EXPIRED']);
     const mine = await finished(w, w.execId, []);
     // Even the organization owner cannot download somebody else's export.
     expect((await w.owner.get(`reports/exports/${mine}/download`)).status).toBe(404);

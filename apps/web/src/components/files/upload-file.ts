@@ -20,6 +20,19 @@ function putWithProgress(
   });
 }
 
+/** The server checks a few uploads at a time and answers UPLOAD_BUSY beyond that. */
+const BUSY_RETRIES = 8;
+const BUSY_DELAY_MS = 2000;
+
+async function completeWhenFree(fileId: string, note: string | undefined) {
+  for (let attempt = 0; ; attempt++) {
+    const done = await completeUploadAction(fileId, note);
+    if (done.ok || done.error.code !== 'UPLOAD_BUSY' || attempt >= BUSY_RETRIES) return done;
+    // spread a batch out, so its files do not all come back at the same instant
+    await new Promise((r) => setTimeout(r, BUSY_DELAY_MS * (1 + Math.random() / 2)));
+  }
+}
+
 export type UploadResult = { ok: true; file: FileItem } | { ok: false; error: string };
 
 /**
@@ -49,7 +62,7 @@ export async function uploadFile(
       options.onProgress?.(pct),
     );
     if (status < 200 || status >= 300) return { ok: false, error: 'network' };
-    const done = await completeUploadAction(created.data.file.id, options.note);
+    const done = await completeWhenFree(created.data.file.id, options.note);
     return done.ok
       ? { ok: true, file: done.data }
       : { ok: false, error: uploadErrorKind(done.error.code) };

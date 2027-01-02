@@ -1,4 +1,5 @@
 import { requireSecret } from '@plan/types';
+import { UNSUBSCRIBE_SEAL_PURPOSE } from './unsubscribe.js';
 import { deriveSealKey } from './seal.js';
 
 export class NotificationsConfigError extends Error {
@@ -62,6 +63,8 @@ export interface InvitationDeliveryConfig {
   appUrl: string;
   /** Key that opens the sealed token in invitation outbox events. */
   sealKey: Buffer;
+  /** Key of the unsubscribe links in notification e-mails: the worker makes them, the API reads them. */
+  unsubscribeKey: Buffer;
 }
 
 export const INVITATION_SEAL_PURPOSE = 'invitation-token';
@@ -93,5 +96,6 @@ export function loadInvitationDeliveryConfig(env: Env = process.env): Invitation
   return {
     appUrl: url.origin + url.pathname.replace(/\/+$/, ''),
     sealKey: deriveSealKey(secret, INVITATION_SEAL_PURPOSE),
+    unsubscribeKey: deriveSealKey(secret, UNSUBSCRIBE_SEAL_PURPOSE),
   };
 }

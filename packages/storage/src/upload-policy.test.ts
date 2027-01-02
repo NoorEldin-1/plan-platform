@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { bytesMatchMime, SUPPORTED_MIME_TYPES } from './content-types.js';
+import { bytesMatchMime, HEAD_BYTES, SUPPORTED_MIME_TYPES } from './content-types.js';
 import {
   checkIntent,
   verifyContent,
+  verifyContentStream,
   UploadRejectedError,
   type CheckedIntent,
 } from './upload-policy.js';
@@ -123,5 +124,81 @@ describe('verifyContent', () => {
     expect(code(() => verifyContent({ ...policy, maxBytes: 5 }, checked, PNG))).toBe(
       'SIZE_EXCEEDED',
     );
+  });
+});
+
+describe('verifyContentStream', () => {
+  const all = { ...policy, maxBytes: 20_000, allowedMimeTypes: SUPPORTED_MIME_TYPES };
+  const arabic = Buffer.from('مرحبا بكم في المنصة 🎉\n'.repeat(200));
+  const samples: [name: string, mime: string, bytes: Buffer][] = [
+    ['png', 'image/png', PNG],
+    ['pdf with leading noise', 'application/pdf', Buffer.from(`${' '.repeat(1000)}%PDF-1.7 x`)],
+    ['pdf marker too late', 'application/pdf', Buffer.from(`${' '.repeat(1030)}%PDF-1.7 x`)],
+    ['text with long characters', 'text/plain', arabic],
+    ['text with a byte order mark', 'text/csv', Buffer.from('\ufeffa,b\n1,2\n')],
+    ['text cut inside a character', 'text/plain', arabic.subarray(0, 5)],
+    ['binary far behind text', 'text/plain', Buffer.from(`${'a'.repeat(9000)}\0`)],
+    [
+      'invalid bytes far behind text',
+      'application/json',
+      Buffer.from(`${'a'.repeat(9000)}\xff`, 'latin1'),
+    ],
+    ['a page named png', 'image/png', Buffer.from('<html></html>')],
+  ];
+  async function* pieces(bytes: Buffer, size: number) {
+    for (let i = 0; i < bytes.length; i += size) yield bytes.subarray(i, i + size);
+  }
+  const streamCode = async (...args: Parameters<typeof verifyContentStream>) => {
+    try {
+      await verifyContentStream(...args);
+    } catch (e) {
+      return e instanceof UploadRejectedError ? e.code : `other:${String(e)}`;
+    }
+    return undefined;
+  };
+
+  it('gives the same answer as verifyContent, however the body is cut', async () => {
+    for (const [name, mimeType, bytes] of samples) {
+      const right: CheckedIntent = {
+        fileName: 'a',
+        mimeType,
+        sizeBytes: bytes.length,
+        sha256: sha(bytes),
+      };
+      const cases: [Parameters<typeof verifyContent>[0], CheckedIntent][] = [
+        [all, right],
+        [all, { ...right, sizeBytes: bytes.length + 1 }],
+        [all, { ...right, sha256: 'a'.repeat(64) }],
+        [{ ...all, maxBytes: bytes.length - 1 }, right],
+        [{ ...all, allowedMimeTypes: ['video/mp4'] }, right],
+      ];
+      for (const [p, i] of cases) {
+        const expected = code(() => verifyContent(p, i, bytes));
+        for (const size of [1, 7, 65_536])
+          expect(await streamCode(p, i, pieces(bytes, size)), `${name}, ${size}`).toBe(expected);
+      }
+    }
+  });
+
+  it('hashes and checks the type without retaining the body, and stops reading at the limit', async () => {
+    const chunk = new Uint8Array(1000).fill(97);
+    let sent = 0;
+    async function* endless() {
+      for (;;) {
+        sent += chunk.length;
+        yield chunk; // the same buffer every time: a verifier that kept chunks would still only see this one
+      }
+    }
+    const i: CheckedIntent = { fileName: 'a', mimeType: 'text/plain', sizeBytes: 5, sha256: 'x' };
+    expect(await streamCode({ ...all, maxBytes: 10_000 }, i, endless())).toBe('SIZE_EXCEEDED');
+    expect(sent).toBe(11_000);
+  });
+
+  it('no content rule reads past the part of the file that is kept', () => {
+    for (const mime of SUPPORTED_MIME_TYPES) {
+      if (['text/plain', 'text/csv', 'application/json'].includes(mime)) continue;
+      const late = Buffer.concat([Buffer.alloc(HEAD_BYTES, 0x20), PNG, Buffer.from('%PDF-')]);
+      expect(bytesMatchMime(late, mime), mime).toBe(false);
+    }
   });
 });

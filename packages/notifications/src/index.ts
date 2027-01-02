@@ -77,6 +77,15 @@ export {
   type RealtimeEnvelope,
   type RealtimePublisher,
 } from './realtime.js';
+export {
+  UNSUBSCRIBE_TTL_DAYS,
+  canUnsubscribe,
+  makeUnsubscribeToken,
+  readUnsubscribeToken,
+  unsubscribeLinks,
+  type UnsubscribeLinks,
+  type UnsubscribeTarget,
+} from './unsubscribe.js';
 export { renderNotificationEmail, type NotificationEmailInput } from './templates/notification.js';
 export {
   createWebPushSender,

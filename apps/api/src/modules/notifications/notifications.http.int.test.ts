@@ -1,9 +1,11 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { withSystem, withTenant } from '@plan/database';
+import { makeUnsubscribeToken } from '@plan/notifications';
 import { expectForbidden, expectUnauthorized } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import { INVITATIONS_CONFIG, type InvitationsConfig } from '../invitations/index.js';
 import { NotificationsService } from './notifications.service.js';
 import type {
   DeliveryPage,
@@ -254,6 +256,80 @@ describe('preferences', () => {
       db: h.db,
     });
     expect(stored).toBe(1);
+  });
+});
+
+describe('unsubscribe from an e-mail', () => {
+  const key = () =>
+    h.app.get<InvitationsConfig>(INVITATIONS_CONFIG, { strict: false }).unsubscribeKey;
+  const path = (token: string) => `notifications/unsubscribe?token=${encodeURIComponent(token)}`;
+  const setup = async (name: string) => {
+    const t = await h.freshOrg(name);
+    const me = t.owner.user;
+    const mention = async () =>
+      (await h.api.as(me, t.org.id).get<PreferenceItem[]>('notifications/preferences')).body.find(
+        (p) => p.category === 'mention',
+      )!.channels;
+    const audited = () =>
+      withTenant(
+        t.org.id,
+        me.id,
+        (tx) => tx.auditLog.count({ where: { operation: 'notification.unsubscribe' } }),
+        { db: h.db },
+      );
+    const target = { organizationId: t.org.id, userId: me.id, category: 'mention' as const };
+    return { t, me, mention, audited, target };
+  };
+  const anon = () => h.api.anonymous();
+
+  it('one-click unsubscribe disables the category, without signing in, as often as it is sent', async () => {
+    const { mention, audited, target } = await setup('Unsubscribe');
+    const token = makeUnsubscribeToken(key(), target);
+
+    // opening the link changes nothing: mail scanners do it all the time
+    const shown = await anon().get<{ category: string }>(path(token));
+    expect([shown.status, shown.body]).toEqual([200, { category: 'mention' }]);
+    expect((await mention()).email.enabled).toBe(true);
+    const page = await anon().fetch(path(token), {
+      headers: { accept: 'text/html' },
+      redirect: 'manual',
+    });
+    expect(page.status).toBe(302);
+    expect(page.headers.get('location')).toMatch(/\/unsubscribe\?token=v1\./);
+
+    // exactly what a mail provider posts
+    const post = () =>
+      anon().fetch(path(token), {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'List-Unsubscribe=One-Click',
+      });
+    const first = await post();
+    const again = await post();
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.text()).toBe(await first.text());
+    expect(await mention()).toMatchObject({ email: { enabled: false }, in_app: { enabled: true } });
+    expect(await audited()).toBe(1);
+  });
+
+  it('rejects tampered, foreign and expired tokens and changes nothing', async () => {
+    const { mention, audited, target } = await setup('Tampered');
+    const good = makeUnsubscribeToken(key(), target);
+    const expired = makeUnsubscribeToken(key(), target, new Date(Date.now() - 181 * 86_400_000));
+    const foreign = makeUnsubscribeToken(Buffer.alloc(32, 7), target);
+    for (const token of [`${good.slice(0, -3)}AAA`, expired, foreign, 'x', '']) {
+      const res = await anon().post<{ error: { code: string } }>(path(token));
+      expect([res.status, res.body.error.code]).toEqual([400, 'UNSUBSCRIBE_LINK_INVALID']);
+      expect((await anon().get(path(token))).status).toBe(400);
+    }
+    expect((await mention()).email.enabled).toBe(true);
+    expect(await audited()).toBe(0);
+  });
+
+  it('answers the same for somebody who is not a member any more', async () => {
+    const { target } = await setup('Gone');
+    const token = makeUnsubscribeToken(key(), { ...target, userId: randomUUID() });
+    expect((await anon().post(path(token))).status).toBe(200);
   });
 });
 

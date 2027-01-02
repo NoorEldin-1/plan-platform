@@ -6,6 +6,7 @@ import {
   deliverableFileAuthorizer,
   projectFileAuthorizer,
 } from './files.authorizers.js';
+import { CompletionSlots } from './completion-slots.js';
 import { FILES_RUNTIME, loadFilesRuntime } from './files.config.js';
 import { FilesController } from './files.controller.js';
 import { FileLifecycleHooks } from './files.lifecycle.js';
@@ -23,6 +24,7 @@ import { FilesService } from './files.service.js';
     { provide: FILES_RUNTIME, useFactory: () => loadFilesRuntime() },
     FileAuthorizerRegistry,
     FileLifecycleHooks,
+    { provide: CompletionSlots, useFactory: () => new CompletionSlots() },
     FilesService,
   ],
   exports: [FileAuthorizerRegistry, FileLifecycleHooks, FilesService],

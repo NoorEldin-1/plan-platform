@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Notification e-mails can be stopped from the e-mail itself: a link in the text and the `List-Unsubscribe` headers, so the button of Gmail and others works with one click and without signing in. It turns off the e-mails of that one category; security alerts and escalations cannot be turned off.
 - Content plan: the link to One OS, the tool that publishes the posts. An admin connects it with a key (Admin, Integrations); ready posts are sent from the plan, and status, links, numbers and a new time come back by themselves. Changes are sent again on request and a post can be taken back. Also over MCP (`get_one_os_connection`, `send_content_plan_posts_to_one_os`, `take_content_plan_post_back`). Nothing of it shows until `ONE_OS_API_URL` is set.
 - Content plan in the Studio: the month as a table (choose the columns, change status, rating and notes in place) or a calendar, cards on a phone, a panel per post with its own text and results per platform, the idea bank, a guided import of Excel and CSV with review and undo, and export to Excel or CSV. The Studio opens on it; the project files are its own tab. English and Arabic.
 - Content plan: a monthly plan of social posts for the company and for each project, with platforms, own text per platform, publishing marks, links, rating and numbers, late posts and an idea bank. Over the API and MCP (`list_content_plan_posts` and the tools next to it).
@@ -29,6 +30,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
 
 ### Changed
+- Deleted files are now removed from the file storage for good, 30 days after they were deleted (`FILE_PURGE_AFTER_DAYS`); uploads that were never finished go after a day and report exports when they expire. Files under a legal hold are kept, and every removal of a deleted file is in the audit log.
 - MCP: a token issued to an AI app opens the MCP endpoint only, never the rest of the API. Suspending or removing a member revokes their personal tokens and connected apps for good.
 - MCP: deleting, roles, invitations, client access, suspending, legal holds, AI rules, feature flags, test accounts, social accounts and archiving a project wait for the person's approval in Plane (Connections, “Waiting for your approval”); an AI app can no longer confirm them itself. Deciding approvals and leave and reviewing knowledge pages ask for a confirmation first.
 - AI spending is limited from the start: 20 USD per organization and month unless an administrator changes it (Admin, Settings; typed in dollars now), 100 AI requests per person and day outside the assistant chat (`AI_ASSIST_DAILY_CAP`), and the per-minute AI limit covers every route and MCP tool that asks a model.
@@ -47,6 +49,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- Finishing large uploads at the same moment no longer fills the memory of the API: the file is checked in pieces, a few at a time, and the web app waits for its turn when the server is busy (`UPLOAD_BUSY`). The virus scan limits the files it holds in memory as well.
 - A project that follows a procedure is marked Delivered only when its gates are approved and its required stages are finished; the message names what is missing.
 - Managers can no longer record approved leave for themselves: their own leave is a request that somebody else approves.
 - Archiving or deleting a project cancels the approvals that were waiting on it. Before, they stayed in the inbox and could not be decided.

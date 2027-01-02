@@ -38,6 +38,7 @@ import { ApprovalTimerJob } from './jobs/approval-timers.js';
 import { DailySummaryJob } from './jobs/daily-summary.js';
 import { AiRetentionJob } from './ai-retention/ai-retention.js';
 import { ChatRetentionJob } from './chat-retention/chat-retention.js';
+import { FileRetentionJob } from './file-retention/file-retention.js';
 import { SupportAccessExpiryJob } from './support-access/support-access-expiry.js';
 import { AutomationTimersJob } from './automation/index.js';
 import { RecurringTasksJob } from './recurring-tasks/index.js';
@@ -82,6 +83,8 @@ export interface WorkerRuntime {
   readonly aiRetention: AiRetentionJob;
   /** Deletes chat messages past the organization's limit. */
   readonly chatRetention: ChatRetentionJob;
+  /** Removes deleted files, abandoned uploads and expired exports from the object store. */
+  readonly fileRetention: FileRetentionJob;
   readonly supportAccessExpiry: SupportAccessExpiryJob;
   /** Records runs of automation workflows whose schedule / one-shot time is due (executed by the API runner). */
   readonly automationTimers: AutomationTimersJob;
@@ -197,6 +200,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         db,
         transport: deps.transport,
         appUrl: deps.invitationConfig.appUrl,
+        unsubscribeKey: deps.invitationConfig.unsubscribeKey,
         realtime,
         logger,
       }),
@@ -302,6 +306,17 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
       threads: config.chatRetentionThreads,
     },
   });
+  const fileRetention = new FileRetentionJob({
+    db,
+    logger,
+    store: deps.files?.store,
+    options: {
+      intervalMs: config.fileRetentionIntervalMs,
+      batchSize: config.fileRetentionBatchSize,
+      objects: config.fileRetentionObjects,
+      purgeAfterDays: config.filePurgeAfterDays,
+    },
+  });
   const supportAccessExpiry = new SupportAccessExpiryJob({
     db,
     logger,
@@ -380,6 +395,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     reportSchedules.start();
     aiRetention.start();
     chatRetention.start();
+    fileRetention.start();
     supportAccessExpiry.start();
     automationTimers.start();
     recurringTasks.start();
@@ -431,6 +447,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
     reportSchedules,
     aiRetention,
     chatRetention,
+    fileRetention,
     supportAccessExpiry,
     automationTimers,
     recurringTasks,
@@ -464,6 +481,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         await step('report-schedules', () => reportSchedules.stop());
         await step('ai-retention', () => aiRetention.stop());
         await step('chat-retention', () => chatRetention.stop());
+        await step('file-retention', () => fileRetention.stop());
         await step('support-access-expiry', () => supportAccessExpiry.stop());
         await step('automation-timers', () => automationTimers.stop());
         await step('recurring-tasks', () => recurringTasks.stop());

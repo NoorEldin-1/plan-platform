@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { ByteBudget } from './byte-budget.js';
 import type { Scanner } from './clamav.js';
 import { ObjectTooLargeError, ScannerUnavailableError, StorageError } from './errors.js';
 import { finalKey, incomingKey } from './keys.js';
@@ -67,6 +68,27 @@ function setup(
 }
 
 describe('processScan', () => {
+  it('reads a file only when it fits the memory budget, and gives the bytes back in every case', async () => {
+    const budget = new ByteBudget(PNG.length * 2);
+    let inFlight = 0;
+    let most = 0;
+    const run = async (fail: boolean) => {
+      const t = setup({
+        scan: async () => {
+          most = Math.max(most, ++inFlight);
+          await new Promise((r) => setTimeout(r, 5));
+          inFlight--;
+          if (fail) throw new ScannerUnavailableError('down');
+          return { status: 'clean' };
+        },
+      });
+      await processScan({ ...t.deps, budget }, ORG, FILE).catch(() => undefined);
+    };
+    await Promise.all([false, true, false, true, false].map(run));
+    expect(most).toBe(2);
+    expect(budget.inUse).toBe(0);
+  });
+
   it('a clean file is copied to the final key and then marked clean; the incoming object is removed', async () => {
     const t = setup();
     expect(await processScan(t.deps, ORG, FILE)).toEqual({ result: 'clean' });

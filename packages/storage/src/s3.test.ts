@@ -60,6 +60,13 @@ describe('object store', () => {
     await expect(store.get('big', 10)).rejects.toThrow(/size limit/);
     await expect(store.get('lie', 10)).rejects.toThrow(/size limit/);
     expect(await store.get('missing', 10)).toBeNull();
+    const drain = async (key: string) => {
+      for await (const _ of (await store.openStream(key, 10))!);
+    };
+    await expect(drain('big')).rejects.toThrow(/size limit/);
+    await expect(drain('lie')).rejects.toThrow(/size limit/);
+    expect(await store.openStream('missing', 10)).toBeNull();
+    await expect(store.openStream('x', 10)).rejects.toBeInstanceOf(StorageError);
     expect(await store.head('missing')).toBeNull();
     await expect(store.head('x')).rejects.toBeInstanceOf(StorageError);
     expect(calls[0]?.init.redirect).toBe('error');

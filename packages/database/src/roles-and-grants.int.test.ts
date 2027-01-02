@@ -173,6 +173,7 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'daily_summary_scan',
           'chat_retention_scan',
           'chat_retention',
+          'file_retention_scan',
           'mcp_admin_read',
           'mcp_admin_revoke',
         ].includes(r.policyname),
@@ -216,6 +217,18 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       if (['files', 'notifications', 'outbox_events'].includes(p.tablename))
         expect(p.qual, p.tablename).toMatch(/ AND .*(resource_type|event_type)/);
     }
+  });
+
+  it('file_retention_scan: SELECT-only, plan_migrator-only, open only while the purge discovery runs', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, cmd, roles, qual FROM pg_policies WHERE policyname = 'file_retention_scan' ORDER BY tablename`,
+    );
+    expect(rows.map((r) => [r.tablename, r.cmd, r.roles])).toEqual([
+      ['export_jobs', 'SELECT', '{plan_migrator}'],
+      ['files', 'SELECT', '{plan_migrator}'],
+    ]);
+    for (const r of rows)
+      expect(r.qual).toMatch(/current_setting\('app\.file_retention'::text, true\) = 'on'::text/);
   });
 
   it('approval_timers_scan: SELECT-only, plan_migrator-only, open only while the timer discovery function runs', async () => {
@@ -1122,6 +1135,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
         public_: false,
       },
       { proname: 'plan_ensure_leave_template', app: true, worker: false, public_: false },
+      { proname: 'plan_file_retention_due', app: false, worker: true, public_: false },
+      { proname: 'plan_file_retention_mark', app: false, worker: true, public_: false },
       { proname: 'plan_files_guard', app: false, worker: false, public_: false },
       { proname: 'plan_generate_recurring_task', app: false, worker: true, public_: false },
       { proname: 'plan_inbox_due', app: false, worker: true, public_: false },

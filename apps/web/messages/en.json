@@ -1187,7 +1187,18 @@
     "deliveryEvent": "Event",
     "deliveryAttempts": "Attempts",
     "deliveryError": "Error",
-    "deliveryWhen": "Last attempt"
+    "deliveryWhen": "Last attempt",
+    "unsubscribe": {
+      "title": "Stop e-mails",
+      "text": "You will no longer get e-mails about: {category}. They still show up inside Plane.",
+      "confirm": "Stop these e-mails",
+      "doneTitle": "E-mails stopped",
+      "done": "You will no longer get e-mails about: {category}. To turn them on again, open your notification preferences.",
+      "preferences": "Open preferences",
+      "invalidTitle": "This link does not work any more",
+      "invalid": "It may have expired or been copied in part. You can choose what you receive in your notification preferences.",
+      "failed": "It did not work this time. Please try again."
+    }
   },
   "approvals": {
     "resourceType": {

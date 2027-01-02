@@ -3,6 +3,7 @@ import { withSystem, withTenant } from '@plan/database';
 import {
   REALTIME_CHANNEL,
   parseEnvelope,
+  readUnsubscribeToken,
   type EmailTransport,
   realtimeRooms,
   type RealtimeEnvelope,
@@ -122,6 +123,35 @@ describe('notification.requested -> in-app + e-mail + realtime (real Postgres, V
     expect(rooms).toContain(realtimeRooms.user(org, en.userId));
     expect(rooms).toContain(realtimeRooms.user(org, ar.userId));
     expect(rooms.every((r) => r.startsWith(`org:${org}:user:`))).toBe(true);
+  });
+
+  it('every mail that can be turned off says how, in the headers and in the text; a security mail does not', async () => {
+    const org = await h.newOrg();
+    const m = await member(org);
+    const transport = createMemoryTransport();
+    await h.start(h.config(), transport);
+    const a = await h.rawEvent(org, 'notification.requested', request([m]));
+    const b = await h.rawEvent(
+      org,
+      'notification.requested',
+      request([m], { eventType: 'security.alert' }),
+    );
+    await dispatched(org, a);
+    await dispatched(org, b);
+    const normal = transport.sent.find((x) => x.headers?.['X-PLAN-Event-Id'] === a)!;
+    const security = transport.sent.find((x) => x.headers?.['X-PLAN-Event-Id'] === b)!;
+    expect(normal.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    const url = new URL(normal.headers!['List-Unsubscribe']!.slice(1, -1));
+    expect(url.pathname).toBe('/api/v1/notifications/unsubscribe');
+    const token = url.searchParams.get('token');
+    expect(readUnsubscribeToken(h.invitationConfig.unsubscribeKey, token)).toEqual({
+      organizationId: org,
+      userId: m.userId,
+      category: 'approval',
+    });
+    expect(normal.text).toContain('http://localhost:3000/unsubscribe?token=');
+    expect(Object.keys(security.headers ?? {})).toEqual(['X-PLAN-Event-Id']);
+    expect(security.html).not.toContain('/unsubscribe');
   });
 
   it('is idempotent: redelivering the event or repeating a dedup key sends and stores nothing twice', async () => {

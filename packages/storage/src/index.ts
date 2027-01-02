@@ -14,8 +14,11 @@ export {
   StorageConfigError,
   StorageError,
 } from './errors.js';
+export { ByteBudget } from './byte-budget.js';
 export { exportKey, finalKey, incomingKey } from './keys.js';
 export {
+  HEAD_BYTES,
+  MimeCheck,
   SUPPORTED_MIME_TYPES,
   bytesMatchMime,
   extensionMatchesMime,
@@ -38,6 +41,7 @@ export {
   UploadRejectedError,
   checkIntent,
   verifyContent,
+  verifyContentStream,
   type CheckedIntent,
   type UploadIntent,
   type UploadRejection,

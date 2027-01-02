@@ -285,6 +285,36 @@ describe('FileUpload', () => {
     vi.useRealTimers();
   });
 
+  it('tries again when the server is busy checking other uploads', async () => {
+    vi.mocked(createUploadAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        file: file({ id: 'f7', status: 'pending', usable: false, version: null }),
+        upload: { method: 'PUT', url: 'http://s3/put', headers: {}, expiresAt: 'x' },
+      },
+    });
+    vi.mocked(completeUploadAction)
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { status: 503, code: 'UPLOAD_BUSY', message: 'busy' },
+      })
+      .mockResolvedValueOnce({ ok: true, data: file({ id: 'f7', status: 'uploaded' }) });
+    vi.mocked(getFileAction).mockResolvedValue({ ok: true, data: file({ id: 'f7' }) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    wrap(<FileUpload resourceType="project" resourceId="p1" />);
+    await pick();
+    await waitFor(() => expect(completeUploadAction).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100);
+    });
+    await waitFor(() => expect(completeUploadAction).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    await waitFor(() => expect(screen.getByTestId('upload-status').textContent).toBe('Clean'));
+    vi.useRealTimers();
+  });
+
   it('shows why a refused file was refused, and a quarantine after the scan', async () => {
     vi.mocked(createUploadAction).mockResolvedValueOnce({
       ok: false,

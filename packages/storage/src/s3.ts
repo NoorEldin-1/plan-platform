@@ -32,6 +32,11 @@ export interface ObjectStore {
   head(key: string): Promise<ObjectHead | null>;
   /** Reads the whole object. Throws when it is larger than `maxBytes` (checked before and while reading). */
   get(key: string, maxBytes: number): Promise<Buffer | null>;
+  /**
+   * The same object and the same limits, in pieces: nothing is kept in memory. Read it to the end or leave the loop
+   * early (that closes the connection).
+   */
+  openStream(key: string, maxBytes: number): Promise<AsyncIterable<Uint8Array> | null>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
   /**
@@ -65,6 +70,25 @@ export function attachmentDisposition(fileName: string): string {
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Passes the pieces on and stops at the limit, whatever length the store declared. */
+async function* bounded(
+  body: AsyncIterable<Uint8Array> | null,
+  maxBytes: number,
+): AsyncGenerator<Uint8Array> {
+  if (!body) return;
+  let total = 0;
+  try {
+    for await (const chunk of body) {
+      total += chunk.byteLength;
+      if (total > maxBytes) throw new ObjectTooLargeError('object exceeds the size limit');
+      yield chunk;
+    }
+  } catch (error) {
+    if (error instanceof StorageError) throw error;
+    throw new StorageError(`object store read failed: ${(error as Error).message}`);
+  }
 }
 
 /** Minimal S3 client (path-style, SigV4) over `fetch`: presign, head, get, put, delete. */
@@ -107,6 +131,27 @@ export function createObjectStore(
     } catch (error) {
       throw new StorageError(`object store unreachable: ${(error as Error).message}`);
     }
+  }
+
+  async function openStream(
+    key: string,
+    maxBytes: number,
+  ): Promise<AsyncIterable<Uint8Array> | null> {
+    const res = await send('GET', key);
+    if (res.status === 404) {
+      await res.body?.cancel();
+      return null;
+    }
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new StorageError(`GET failed with ${res.status}`, res.status);
+    }
+    const declared = Number(res.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel();
+      throw new ObjectTooLargeError('object exceeds the size limit');
+    }
+    return bounded(res.body as unknown as AsyncIterable<Uint8Array> | null, maxBytes);
   }
 
   return {
@@ -154,31 +199,13 @@ export function createObjectStore(
       return { size, contentType: res.headers.get('content-type') ?? undefined };
     },
     async get(key, maxBytes) {
-      const res = await send('GET', key);
-      if (res.status === 404) {
-        await res.body?.cancel();
-        return null;
-      }
-      if (!res.ok) {
-        await res.body?.cancel();
-        throw new StorageError(`GET failed with ${res.status}`, res.status);
-      }
-      const declared = Number(res.headers.get('content-length'));
-      if (Number.isFinite(declared) && declared > maxBytes) {
-        await res.body?.cancel();
-        throw new ObjectTooLargeError('object exceeds the size limit');
-      }
+      const body = await openStream(key, maxBytes);
+      if (!body) return null;
       const chunks: Buffer[] = [];
-      let total = 0;
-      if (res.body) {
-        for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-          total += chunk.byteLength;
-          if (total > maxBytes) throw new ObjectTooLargeError('object exceeds the size limit');
-          chunks.push(Buffer.from(chunk));
-        }
-      }
-      return Buffer.concat(chunks, total);
+      for await (const chunk of body) chunks.push(Buffer.from(chunk));
+      return Buffer.concat(chunks);
     },
+    openStream,
     async put(key, body, contentType) {
       const res = await send('PUT', key, { body, headers: { 'content-type': contentType } });
       await res.body?.cancel();
