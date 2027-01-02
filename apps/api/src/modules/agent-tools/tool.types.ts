@@ -30,6 +30,10 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
   permission: string | null;
   /** The route's other accepted permissions (any-of), when it has more than one. */
   alsoAccepts?: readonly string[];
+  /** Where the tool exists; default: for MCP clients and for the assistant. Elsewhere it is unknown. */
+  channels?: readonly ToolContext['channel'][];
+  /** Arguments that are secrets: never shown in a summary and never stored. */
+  secretArgs?: readonly string[];
   /** Coarse gate of the route; default `any`. */
   gate?: ToolGate;
   /** The controller route this tool mirrors, e.g. `POST /projects/:projectId/tasks` (no `/api/v1`). */

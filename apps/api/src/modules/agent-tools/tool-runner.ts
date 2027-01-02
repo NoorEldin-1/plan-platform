@@ -64,15 +64,18 @@ export class ToolRunner implements OnModuleInit {
     setToolServices(this.moduleRef);
   }
 
-  /** The tools this actor may call now: feature on and the route's permission held somewhere. */
-  async list(actor: Actor): Promise<ToolDef[]> {
+  /** The tools this actor may call now on this channel: feature on, the route's permission held somewhere. */
+  async list(actor: Actor, channel: ToolContext['channel']): Promise<ToolDef[]> {
     const flags = await this.flags.resolve(actor.organizationId);
-    return this.registry.filter((t) => flagOn(t, flags) && passesGate(actor.principal, t));
+    return this.registry.filter(
+      (t) => onChannel(t, channel) && flagOn(t, flags) && passesGate(actor.principal, t),
+    );
   }
 
   async run(actor: Actor, name: string, rawArgs: unknown, ctx: ToolContext): Promise<ToolResult> {
     const def = this.registry.find((t) => t.name === name);
-    if (!def) return { ok: false, code: 'NOT_FOUND', message: `Unknown tool: ${name}` };
+    if (!def || !onChannel(def, ctx.channel))
+      return { ok: false, code: 'NOT_FOUND', message: `Unknown tool: ${name}` };
 
     const parsed = parseToolArgs(def.input, rawArgs);
     if (!parsed.success) {
@@ -115,6 +118,9 @@ export class ToolRunner implements OnModuleInit {
     }
   }
 }
+
+const onChannel = (def: ToolDef, channel: ToolContext['channel']): boolean =>
+  !def.channels || def.channels.includes(channel);
 
 function flagOn(def: ToolDef, flags: FeatureFlagMap): boolean {
   const feature = toolFeature(def);

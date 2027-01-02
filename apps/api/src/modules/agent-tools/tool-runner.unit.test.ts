@@ -198,7 +198,7 @@ describe('ToolRunner.run', () => {
 describe('ToolRunner.list', () => {
   it('filters by flag and permission', async () => {
     flags.procedures = false;
-    const names = (await runner.list(actor(principal(['task.read'])))).map((t) => t.name);
+    const names = (await runner.list(actor(principal(['task.read'])), 'mcp')).map((t) => t.name);
     expect(names).toEqual(['get_thing']);
   });
 });

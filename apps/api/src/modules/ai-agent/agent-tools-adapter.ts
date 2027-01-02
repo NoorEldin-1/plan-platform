@@ -1,6 +1,6 @@
-import type { ToolDefinition } from '@plan/ai-sdk';
+import type { ToolCall, ToolDefinition } from '@plan/ai-sdk';
 import { z } from 'zod';
-import type { ToolDef } from '../agent-tools/index.js';
+import { findTool, maskArgs, type ToolDef } from '../agent-tools/index.js';
 
 /** Tools inlined in every request (the most common needs); everything else is reached through find_tools/call_tool. */
 export const CORE_TOOL_NAMES = [
@@ -195,6 +195,19 @@ export function resolveCall(
     return { kind: 'tool', name: parsed.data.name, args: parsed.data.args ?? {} };
   }
   return { kind: 'tool', name, args };
+}
+
+/** A model's tool call as it is stored: without secret arguments, also for a tool the assistant does not have. */
+export function maskCallArguments(call: ToolCall): ToolCall {
+  const target = resolveCall(call.name, call.arguments);
+  if (target.kind !== 'tool') return call;
+  const args = target.args as Record<string, unknown>;
+  const masked = maskArgs(findTool(target.name), args);
+  if (masked === args) return call;
+  return {
+    ...call,
+    arguments: call.name === CALL_TOOL ? { ...call.arguments, args: masked } : masked,
+  };
 }
 
 /**

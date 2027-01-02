@@ -128,6 +128,8 @@ describe('whoami through the SDK client', () => {
     const names = tools.tools.map((t) => t.name);
     expect(names).toContain('whoami');
     expect(names).toContain('delete_task');
+    expect(names).toContain('create_environment_credential');
+    expect(names).not.toContain('reveal_environment_credential');
     const result = await textOf(client, 'whoami', {});
     expect(result.user.id).toBe(h.fx.orgA.users.owner.id);
     expect(result.organization.id).toBe(h.fx.orgA.id);

@@ -8,6 +8,8 @@ export type ExclusionReason =
   /** File bytes: tools expose metadata and a signed link instead. */
   | 'binary-download/upload'
   | 'auth/session'
+  /** Answers with a secret in clear: for the person in the app, never for a model. */
+  | 'secret-disclosure'
   /** Client portal routes (client accounts only). */
   | 'portal-only'
   | 'webhook-ingress'
@@ -121,6 +123,11 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     route: 'DELETE /projects/:id/environments/:envId/credentials/:credId',
     reason: 'hard-delete',
     note: 'Deletes the stored test account for good (deleteMany).',
+  },
+  {
+    route: 'POST /projects/:id/environments/:envId/credentials/:credId/reveal',
+    reason: 'secret-disclosure',
+    note: 'Shows the password of a test account; a person reveals it on the project page.',
   },
   {
     route: 'DELETE /budget/lines/:id',

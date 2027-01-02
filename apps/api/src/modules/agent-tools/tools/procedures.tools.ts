@@ -475,10 +475,12 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     module: 'procedures',
     kind: 'write',
     sensitive: true,
+    channels: ['mcp'],
+    secretArgs: ['secret'],
     permission: 'project_profile.manage',
     route: 'POST /projects/:id/environments/:envId/credentials',
     description:
-      'Store a test account on a project environment: label, username and secret (stored encrypted, shown only through reveal).',
+      'Store a test account on a project environment: label, username and secret (stored encrypted; only a person can show it, in the app).',
     input: routeInput({ id: projectId, envId }, credentialBody),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id', 'envId'], credentialBody);
@@ -490,6 +492,8 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     module: 'procedures',
     kind: 'write',
     sensitive: true,
+    channels: ['mcp'],
+    secretArgs: ['secret'],
     permission: 'project_profile.manage',
     route: 'PATCH /projects/:id/environments/:envId/credentials/:credId',
     description: 'Edit a test account of a project environment (label, username and/or secret).',
@@ -503,21 +507,6 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
         params.credId!,
         rest,
       );
-    },
-  }),
-  tool({
-    name: 'reveal_environment_credential',
-    module: 'procedures',
-    kind: 'write',
-    sensitive: true,
-    permission: 'project_secret.reveal',
-    route: 'POST /projects/:id/environments/:envId/credentials/:credId/reveal',
-    description:
-      'Show the secret (password) of a test account. Project members only; every reveal is audited. Use only when the user asks for it.',
-    input: routeInput({ id: projectId, envId, credId }),
-    run: (actor, args) => {
-      const { params } = splitArgs(args, ['id', 'envId', 'credId']);
-      return svc(ProfileService).reveal(actor, params.id!, params.envId!, params.credId!);
     },
   }),
 ];

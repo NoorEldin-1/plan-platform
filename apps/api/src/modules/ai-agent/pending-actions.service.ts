@@ -5,7 +5,7 @@ import { recordChange } from '../organizations/audit.js';
 import { notFound } from '../organizations/errors.js';
 import { actionExpired, actionNotPending } from './ai-agent.schemas.js';
 import { ConversationsService } from './conversations.service.js';
-import { ToolRunner, type ToolResult } from '../agent-tools/index.js';
+import { resultOutline, ToolRunner, type ToolResult } from '../agent-tools/index.js';
 
 /** How long a prepared write can be confirmed. */
 export const ACTION_TTL_MS = 15 * 60 * 1000;
@@ -151,7 +151,7 @@ export class PendingActionsService {
           status: run.ok ? 'confirmed' : 'failed',
           decidedAt: new Date(),
           result: (run.ok
-            ? { data: run.data ?? null, truncated: run.truncated }
+            ? { data: resultOutline(run.data) } // never what the tool answered: it may hold anything
             : { error: run.code, message: run.message }) as Prisma.InputJsonValue,
         },
       });

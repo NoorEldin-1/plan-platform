@@ -24,7 +24,7 @@ import { IdentityService } from '../../auth/identity.service.js';
 import { MembershipService } from '../../auth/membership.service.js';
 import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
-import { passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import { maskArgs, passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
@@ -232,11 +232,11 @@ export class McpController {
       origin: this.config.publicOrigin,
       memberships: this.memberships,
       usable: async (actor) =>
-        new Set((await this.runner.list(actor)).filter(allowed).map((t) => t.name)),
+        new Set((await this.runner.list(actor, 'mcp')).filter(allowed).map((t) => t.name)),
     });
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-      const tools = (await this.runner.list(caller.actor)).filter(allowed);
+      const tools = (await this.runner.list(caller.actor, 'mcp')).filter(allowed);
       return { tools: [...tools, ...help].map(toMcpTool) };
     });
 
@@ -314,7 +314,7 @@ export class McpController {
         const data = await helpDef.run(caller.actor, parsed.data, { channel: 'mcp' });
         return { content: [{ type: 'text', text: JSON.stringify(data) }] };
       }
-      const def = (await this.runner.list(caller.actor)).find((t) => t.name === name);
+      const def = (await this.runner.list(caller.actor, 'mcp')).find((t) => t.name === name);
       if (def && !allowed(def))
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
 
@@ -332,7 +332,7 @@ export class McpController {
         if (typeof confirmation !== 'string' || confirmation === '') {
           const pending = {
             status: 'confirmation_required',
-            summary: `${def.description} Arguments: ${JSON.stringify(args)}`,
+            summary: `${def.description} Arguments: ${JSON.stringify(maskArgs(def, args))}`,
             confirmation: this.confirmations.issue(caller.actor, name, args),
             expiresInSeconds: 300,
             next: 'Show the summary to the user. Only if they agree, call this tool again with the same arguments plus "confirmation".',

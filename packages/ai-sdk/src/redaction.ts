@@ -9,6 +9,19 @@ import type { RedactionPattern, RedactionRules } from './types.js';
 export const MAX_CUSTOM_PATTERNS = 20;
 export const MAX_PATTERN_LENGTH = 200;
 
+const SECRET_KEY = 'api[_-]?key|secret|password|passwd|token';
+
+// A JSON value under a secret key, spaces included, also inside JSON that is itself a JSON string (\\"secret\\":...).
+// The key stays so the model still sees what was there. A value cut off at the end of the text counts too. The
+// alternatives of each group start with different characters, so these run in linear time.
+const QUOTED_SECRETS: readonly RegExp[] = [
+  new RegExp(String.raw`("[\w-]{0,40}(?:${SECRET_KEY})"\s*:\s*")(?:[^"\\]|\\.)+("|\\?$)`, 'gi'),
+  new RegExp(
+    String.raw`(\\"[\w-]{0,40}(?:${SECRET_KEY})\\"\s*:\s*\\")(?:[^"\\]|\\\\(?:\\["\\]|[^"\\]))+(\\"|\\*$)`,
+    'gi',
+  ),
+];
+
 const TOKEN_PATTERNS: readonly RegExp[] = [
   // Authorization headers / bearer tokens.
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g,
@@ -21,7 +34,7 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{35}\b/g,
   // key=value / "password": "..." style secrets.
-  /\b(?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\b\s*[:=]\s*["']?[^\s"',;]{6,}/gi,
+  /\b(?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\b\s*(?:["']\s*)?[:=]\s*["']?(?!\[SECRET\])[^\s"',;]{6,}/gi,
 ];
 
 // Long opaque strings mixing letters and digits (hex >= 32, base64url >= 40). Matched as whole runs (linear time) and
@@ -110,6 +123,11 @@ export class Redactor {
       });
     };
     if (this.rules.tokens) {
+      for (const re of QUOTED_SECRETS)
+        text = text.replace(re, (_match, open: string, close: string) => {
+          count += 1;
+          return `${open}[SECRET]${close}`;
+        });
       for (const re of TOKEN_PATTERNS) apply(re, () => '[SECRET]');
       apply(OPAQUE_RUN, (m) => (isOpaqueSecret(m) ? '[SECRET]' : null));
     }

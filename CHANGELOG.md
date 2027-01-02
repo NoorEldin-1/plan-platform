@@ -27,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
 
 ### Changed
+- AI: no tool shows the stored password of a test account any more, for MCP clients and for the assistant; the assistant cannot store one either. What an action changed is kept and passed on as ids and states only, and values already stored in conversations are removed by this update.
 - Backups need only a public key: the host that makes them cannot open them. The backup service runs without root rights and with a read-only key to the files. **Before updating a compose installation:** the key file and the backup volumes must belong to uid 70, and `BACKUP_OFFSITE_MODE` must say how copies leave the host (`docs/deployment.md`).
 - Live updates and chat stop at once when somebody is suspended, removed, or loses the access to a project, on every open tab. The periodic check (`REALTIME_REVALIDATE_SECONDS`) is a backstop and may be at most 120 seconds in production.
 - API and MCP: changing a project's status needs `expectedVersion`, and so do budget settings once they exist, so a change made meanwhile by somebody else is not overwritten.

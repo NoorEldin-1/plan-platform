@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ChatMessage, ToolCall } from '@plan/ai-sdk';
 import { withTenant, type Prisma, type PrismaClient, type Tx } from '@plan/database';
 import { DB } from '../../database/database.module.js';
+import { resultOutline } from '../agent-tools/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { notFound } from '../organizations/errors.js';
 
@@ -16,7 +17,16 @@ export type StoredContent =
   | { text: string }
   | { text: string | null; toolCalls?: ToolCall[] }
   | { callId: string; ok: boolean; text: string }
-  | { kind: 'action'; actionId: string; status: string; text: string };
+  | {
+      kind: 'action';
+      actionId: string;
+      status: string;
+      text: string;
+      /** Ids, codes and states of the record it changed. */
+      outline?: Record<string, string | number | boolean>;
+      /** Why it failed. */
+      code?: string;
+    };
 
 export interface StoredMessage {
   id: string;
@@ -75,6 +85,22 @@ export function toMessageDto(m: StoredMessage): MessageDto {
   };
 }
 
+/**
+ * The outcome of a prepared action as the model sees it: a fixed line built from the tool, the state and the outline.
+ * The stored text is never replayed (older rows quote the changed record), and it is never a system message: what
+ * people wrote must not gain the authority of an instruction.
+ */
+function actionNote(toolName: string | null, c: Record<string, unknown>): string {
+  const tool = toolName ?? 'the action';
+  if (c.status === 'rejected') return `The user cancelled ${tool}. Nothing was changed.`;
+  if (c.status !== 'confirmed') {
+    const code = typeof c.code === 'string' && /^[A-Z_]{1,40}$/.test(c.code) ? ` (${c.code})` : '';
+    return `The user confirmed ${tool}, but it failed${code}.`;
+  }
+  const outline = Object.entries(resultOutline(c.outline)).map(([k, v]) => `${k} ${v}`);
+  return `The user confirmed ${tool} and it was done${outline.length ? ` (${outline.join(', ')})` : ''}.`;
+}
+
 /** Model history from stored messages: last N, starting at a user message, within the character cap. */
 export function historyFor(messages: readonly StoredMessage[]): ChatMessage[] {
   let slice = messages.slice(-HISTORY_MESSAGES);
@@ -91,7 +117,7 @@ export function historyFor(messages: readonly StoredMessage[]): ChatMessage[] {
         ...(calls?.length ? { toolCalls: calls } : {}),
       };
     }
-    if (c.kind === 'action') return { role: 'system', content: String(c.text) };
+    if (c.kind === 'action') return { role: 'assistant', content: actionNote(m.toolName, c) };
     return { role: 'tool', content: String(c.text ?? ''), toolCallId: String(c.callId) };
   });
   const size = (ms: ChatMessage[]) =>

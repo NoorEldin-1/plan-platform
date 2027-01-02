@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Actor } from '../organizations/actor.js';
 import { FeatureFlagsService, featureDisabled } from '../tenant-settings/index.js';
+import { resultOutline } from '../agent-tools/index.js';
 import { AgentLoop, type AgentEvent } from './agent-loop.js';
 import { agentText, type AgentLocale } from './agent-prompt.js';
 import { dailyCapReached, type SendMessageBody } from './ai-agent.schemas.js';
@@ -102,9 +103,8 @@ export class AgentService {
         kind: 'action',
         actionId: action.id,
         status: action.status,
-        text: run.ok
-          ? `${t.confirmed(action.tool)} Result: ${JSON.stringify(run.data ?? null).slice(0, 2000)}`
-          : t.failed(action.tool, run.code),
+        text: run.ok ? t.confirmed(action.tool) : t.failed(action.tool, run.code),
+        ...(run.ok ? { outline: resultOutline(run.data) } : { code: run.code }),
       },
       action.tool,
     );

@@ -96,6 +96,12 @@ Tools marked SENSITIVE (deleting, approving, rejecting and similar) work in two 
 
 A confirmation token is valid for 5 minutes, once, for that person, tool and exact arguments.
 
+## Passwords of test accounts
+
+No tool shows a stored password: a person reveals it on the project page. Storing or changing one is possible for MCP
+clients only (never for the Plan Assistant), and its value is replaced by `[hidden]` in summaries, in everything that is
+kept and in the audit log.
+
 ## Rate limit
 
 60 tool calls per minute per person per organization. Above it the endpoint answers `429` with `Retry-After`.

@@ -52,6 +52,37 @@ describe('redaction', () => {
     expect(redact(input, all).text).toBe(expected);
   });
 
+  it('redacts JSON-quoted secret/password/token values', () => {
+    const value = 'Blue "kite" 7, of \\ May';
+    const record = {
+      label: 'QA',
+      secret: value,
+      password: 'abc',
+      token: 'x y z',
+      newPassword: 'n m',
+    };
+    const once = redact(JSON.stringify(record), all).text;
+    expect(JSON.parse(once)).toEqual({
+      label: 'QA',
+      secret: '[SECRET]',
+      password: '[SECRET]',
+      token: '[SECRET]',
+      newPassword: '[SECRET]',
+    });
+    // JSON inside a JSON string, as tool answers travel
+    const nested = redact(JSON.stringify({ text: JSON.stringify(record), id: 'kept' }), all).text;
+    const outer = JSON.parse(nested) as { text: string; id: string };
+    expect(outer.id).toBe('kept');
+    expect(JSON.parse(outer.text)).toMatchObject({ label: 'QA', secret: '[SECRET]' });
+    expect(nested).not.toContain('kite');
+    // cut off in the middle of the value
+    expect(redact('{"secret":"half of a val', all).text).toBe('{"secret":"[SECRET]');
+    expect(redact('"secret" : "two  words"', all).text).toBe('"secret" : "[SECRET]"');
+    // a schema or a flag under such a key is not a value
+    const schema = '{"secret":{"type":"string"}}';
+    expect(redact(schema, all).text).toBe(schema);
+  });
+
   it('applies only the enabled rule groups', () => {
     const text = 'a@b.com +20 10 1234 5678 sk-live-abcdefghijklmnopqrstu';
     expect(redact(text, none)).toEqual({ text, count: 0 });
@@ -111,6 +142,10 @@ describe('redaction performance', () => {
     ['a long run of digits', '1'.repeat(200_000)],
     ['many at-signs', 'a@'.repeat(100_000)],
     ['a long hex run', 'ab12'.repeat(50_000)],
+    ['an open quoted secret', `"secret":"${'a\\\\'.repeat(50_000)}`],
+    ['many secret keys', '"secret":'.repeat(20_000)],
+    ['an open nested secret', `\\"secret\\":\\"${'\\\\\\\\'.repeat(30_000)}"`],
+    ['a key and a long gap', `secret${' '.repeat(100_000)}`],
   ])('stays linear on %s', (_name, text) => {
     const started = performance.now();
     redact(text, all);

@@ -11,10 +11,16 @@ import {
   type AgentLocale,
   type PageContext,
 } from './agent-prompt.js';
-import { findTools, modelTools, resolveCall, unrequestedKinds } from './agent-tools-adapter.js';
+import {
+  findTools,
+  maskCallArguments,
+  modelTools,
+  resolveCall,
+  unrequestedKinds,
+} from './agent-tools-adapter.js';
 import { ConversationsService, historyFor } from './conversations.service.js';
 import { PendingActionsService, type PendingActionDto } from './pending-actions.service.js';
-import { ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import { findTool, maskArgs, ToolRunner, type ToolDef } from '../agent-tools/index.js';
 import { ProjectsService } from '../projects/index.js';
 import type { Permission } from '@plan/permissions';
 
@@ -25,6 +31,9 @@ export const MAX_STEPS = 6;
 export const MAX_TOKENS = 600;
 /** Characters of one tool result fed back to the model (keeps each request small and cheap). */
 export const TOOL_RESULT_CHARS = 6_000;
+
+/** The fixed last message of a follow-up request (never stored). */
+const FOLLOW_UP_REQUEST = 'What was the outcome?';
 
 /** Server-sent events of one turn (design §2.3). */
 export type AgentEvent =
@@ -73,7 +82,7 @@ export class AgentLoop {
     const text = agentText(locale);
     const append = this.conversations.append.bind(this.conversations, actor, conversationId);
     // the user message is already stored (AgentService.prepareTurn)
-    const permitted = await this.runner.list(actor);
+    const permitted = await this.runner.list(actor, 'assistant');
     const byName = new Map(permitted.map((d) => [d.name, d]));
     const tools = modelTools(permitted);
     const system: ChatMessage = {
@@ -112,7 +121,10 @@ export class AgentLoop {
           emit({ type: 'token', text: answer });
           break;
         }
-        await append('assistant', { text: res.content ?? null, toolCalls: res.toolCalls });
+        await append('assistant', {
+          text: res.content ?? null,
+          toolCalls: res.toolCalls.map(maskCallArguments),
+        });
         let prepared = false;
         for (const call of res.toolCalls) {
           prepared =
@@ -253,7 +265,7 @@ export class AgentLoop {
       return false;
     }
     const args = (target.args ?? {}) as Record<string, unknown>;
-    emit({ type: 'tool_call', name: target.name, args });
+    emit({ type: 'tool_call', name: target.name, args: maskArgs(findTool(target.name), args) });
     const def = byName.get(target.name);
     if (!def) {
       // unknown, or a tool this user may not use: indistinguishable for the model
@@ -356,7 +368,7 @@ export class AgentLoop {
         this.conversations.messages(tx, actor, conversationId),
       );
       // the history holds tool calls, so the tools are offered again (any call the model makes here is ignored)
-      const tools = modelTools(await this.runner.list(actor));
+      const tools = modelTools(await this.runner.list(actor, 'assistant'));
       const res = await this.complete({
         orgId: actor.organizationId,
         actorId: actor.userId,
@@ -368,6 +380,8 @@ export class AgentLoop {
             content: `${systemPrompt(locale, {}, new Date().toISOString().slice(0, 10))}\nIn one short sentence, tell the user the outcome of the action that was just decided.`,
           },
           ...historyFor(stored),
+          // The history ends with the outcome note, an assistant line: a model answers to somebody.
+          { role: 'user', content: FOLLOW_UP_REQUEST },
         ],
         maxTokens: 120,
         temperature: 0,
