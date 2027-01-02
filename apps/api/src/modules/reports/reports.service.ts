@@ -290,10 +290,10 @@ export class ReportsService {
     try {
       job = await this.tenant(actor, async (tx) => {
         const row = await this.ownJob(tx, actor, id);
-        if (row.status !== 'completed' || !row.storageKey || !row.fileName) {
-          throw exportNotReady(row.status);
-        }
+        if (row.status !== 'completed') throw exportNotReady(row.status);
+        // the worker removes the file, and with it the key, after the expiry: expired comes first
         if (!row.expiresAt || row.expiresAt <= new Date()) throw exportExpired();
+        if (!row.storageKey || !row.fileName) throw exportNotReady(row.status);
         const current = new Set(
           (await resolveScope(tx, actor.organizationId, actor.principal, 'report.export', {})).map(
             (p) => p.id,

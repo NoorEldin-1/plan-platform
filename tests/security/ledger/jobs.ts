@@ -181,6 +181,8 @@ export const WORKER_JOBS: Readonly<Record<string, string>> = {
   aiRetention: 'discovers organizations with expired AI content, purges inside each tenant',
   chatRetention:
     'discovers organizations with chat messages past their limit, deletes inside each tenant (plan_chat_retention_purge)',
+  fileRetention:
+    'discovers organizations with files to purge, marks and deletes inside each tenant (plan_file_retention_mark)',
   automationTimers: 'discovers due automation schedules, records runs inside each tenant',
   publishing:
     'runs due publishing jobs; runJob/reconcileJob/recoverStuck(org, jobId) replayed cross-tenant',

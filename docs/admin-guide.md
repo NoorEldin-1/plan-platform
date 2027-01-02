@@ -59,9 +59,18 @@ Integration state and the social capability matrix are shown in `/admin/integrat
 An administrator with the `legal_hold.manage` permission (Owner by default) opens **Admin > Legal holds** to freeze one project or one person's data. While a hold is active:
 
 - the project cannot have its tasks, comments, members, phases, milestones or deliverables deleted, and the person's membership and comments cannot be removed or deleted (the API answers 409 `LEGAL_HOLD_ACTIVE`);
-- the worker's retention purge skips the held person's stored AI prompts and outputs.
+- the worker's retention purge skips the held person's stored AI prompts and outputs;
+- deleted files of the project, and deleted files the person uploaded, are not removed for good.
 
 Releasing a hold needs a reason and lifts the block; the hold stays in the list as history. Placing and releasing are recorded in the audit log (`legal_hold.place`, `legal_hold.release`). A legal hold overrides the retention settings. Archiving a project is not a deletion and is not blocked.
+
+## How long files are kept
+
+- A deleted file disappears for everybody at once. Its content is removed from the file storage 30 days later (`FILE_PURGE_AFTER_DAYS` on the worker), and the audit log records it as `file.purge`. The name, size and version number stay, so the history of a deliverable remains complete.
+- An upload that was started and never finished is removed a day after its link expired.
+- A report export is removed when it expires, 7 days after it was made.
+- Not removed: files under a legal hold, until the hold is released, and files that are still part of the media library.
+- Backups are not edited. A backup made before the removal still contains the file until that backup itself expires, `BACKUP_RETENTION_DAYS` after it was made. So a deleted file is gone everywhere after the two periods together.
 
 ## Automation
 - Needs the `automation` flag and the permissions `automation.read`, `automation.manage`, `automation.replay` (Owner by default) and `integration.manage` for outbound destinations.

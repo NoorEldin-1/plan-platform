@@ -230,6 +230,8 @@ export const EXTRA_POLICIES: Readonly<Record<string, string>> = {
     'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
   'files.chat_retention':
     'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
+  'files.file_retention_scan': 'TO plan_migrator, opened by plan_file_retention_due()',
+  'export_jobs.file_retention_scan': 'TO plan_migrator, opened by plan_file_retention_due()',
   'notifications.chat_retention':
     'TO plan_migrator, opened by plan_chat_retention_purge() for one organization',
   'outbox_events.chat_retention':

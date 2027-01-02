@@ -592,6 +592,7 @@ erDiagram
     text reject_reason "nullable"
     timestamptz deleted_at "nullable"
     uuid deleted_by_membership_id "nullable"
+    timestamptz purged_at "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -1494,6 +1495,7 @@ erDiagram
     timestamptz started_at "nullable"
     timestamptz completed_at "nullable"
     timestamptz expires_at "nullable"
+    timestamptz purged_at "nullable"
     int version
     timestamptz updated_at
   }

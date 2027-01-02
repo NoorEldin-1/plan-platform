@@ -29,6 +29,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
 
 ### Changed
+- Deleted files are now removed from the file storage for good, 30 days after they were deleted (`FILE_PURGE_AFTER_DAYS`); uploads that were never finished go after a day and report exports when they expire. Files under a legal hold are kept, and every removal of a deleted file is in the audit log.
 - MCP: a token issued to an AI app opens the MCP endpoint only, never the rest of the API. Suspending or removing a member revokes their personal tokens and connected apps for good.
 - MCP: deleting, roles, invitations, client access, suspending, legal holds, AI rules, feature flags, test accounts, social accounts and archiving a project wait for the person's approval in Plane (Connections, “Waiting for your approval”); an AI app can no longer confirm them itself. Deciding approvals and leave and reviewing knowledge pages ask for a confirmation first.
 - AI spending is limited from the start: 20 USD per organization and month unless an administrator changes it (Admin, Settings; typed in dollars now), 100 AI requests per person and day outside the assistant chat (`AI_ASSIST_DAILY_CAP`), and the per-minute AI limit covers every route and MCP tool that asks a model.
@@ -47,6 +48,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- Finishing large uploads at the same moment no longer fills the memory of the API: the file is checked in pieces, a few at a time, and the web app waits for its turn when the server is busy (`UPLOAD_BUSY`). The virus scan limits the files it holds in memory as well.
 - A project that follows a procedure is marked Delivered only when its gates are approved and its required stages are finished; the message names what is missing.
 - Managers can no longer record approved leave for themselves: their own leave is a request that somebody else approves.
 - Archiving or deleting a project cancels the approvals that were waiting on it. Before, they stayed in the inbox and could not be decided.
