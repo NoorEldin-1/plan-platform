@@ -863,6 +863,7 @@ describe('every error path of a move', () => {
     const file = await mkFile(crew, 'employee', 'task', task.id);
     const archived = await as(crew, 'owner').post(`projects/${pr.id}/transitions`, {
       to: 'archived',
+      expectedVersion: await versionOf(crew, pr.id),
     });
     expect(archived.status, archived.text).toBeLessThan(300);
     await expectErr(
@@ -1499,7 +1500,10 @@ describe('approval policy: review passes into approval; the engine completes the
       expectedVersion: await versionOf(crew, pr.id),
     });
     expect(closed.status, closed.text).toBe(200);
-    expect((await requestOf(crew, task.id)).status).toBe('cancelled');
+    const ended = await sql(crew.id, (tx) =>
+      tx.approvalRequest.findFirstOrThrow({ where: { id: req.id } }),
+    );
+    expect(ended).toMatchObject({ status: 'cancelled', finalReason: 'project archived' });
     expect(await inbox()).not.toContain(req.id);
     const entries = (await audit(crew.id, 'approval.request.cancel')).filter(
       (e) => e.resourceId === req.id,

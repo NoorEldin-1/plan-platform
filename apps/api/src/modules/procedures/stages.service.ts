@@ -460,8 +460,6 @@ export class StagesService {
             select: { id: true },
           })
         : null;
-      if (!leads && !assigned) throw forbidden();
-      if (project.status === 'archived') throw invalidState('The project is archived');
       const request =
         gate.status === 'pending' && gate.approvalRequestId
           ? await tx.approvalRequest.findFirst({
@@ -469,11 +467,16 @@ export class StagesService {
               select: { id: true, resourceRevision: true, data: true },
             })
           : null;
-      if (!request) throw invalidState(`${code} is not waiting for approval`);
       // Read now as well: a request from before this rule carries no list of its own.
-      const own = (await this.excludedFrom(tx, org, project.id, gate.code, request.data)).has(
-        actor.membershipId,
-      );
+      const own =
+        request !== null &&
+        (await this.excludedFrom(tx, org, project.id, gate.code, request.data)).has(
+          actor.membershipId,
+        );
+      // Whoever finished the phase was left off the request: they are told why, not only "forbidden".
+      if (!leads && !assigned && !own) throw forbidden();
+      if (project.status === 'archived') throw invalidState('The project is archived');
+      if (!request) throw invalidState(`${code} is not waiting for approval`);
       return { requestId: request.id, revision: request.resourceRevision, leads, own };
     });
     if (own) {

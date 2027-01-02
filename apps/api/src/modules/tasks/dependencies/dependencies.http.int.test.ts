@@ -9,6 +9,7 @@ import {
 } from '@plan/testing';
 import { findDependencyPath } from '@plan/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { moveProject } from '../../../testing/move-project.js';
 import { bootOrgAccess, type OrgAccessHarness } from '../../../testing/org-access-harness.js';
 
 // Task 2.4: dependencies and the timeline against the real module stack and a real PostgreSQL (RLS and triggers
@@ -442,9 +443,7 @@ describe('archived projects are read-only', () => {
     const { p, t } = await mkTasks(3);
     const [a, b, c] = t as [Task, Task, Task];
     const dep = await mustLink(b, a);
-    expect((await owner().post(`projects/${p.id}/transitions`, { to: 'archived' })).status).toBe(
-      200,
-    );
+    expect((await moveProject(owner(), p.id, 'archived')).status).toBe(200);
     await expectErr(await link(c, a), 409, 'PROJECT_ARCHIVED');
     await expectErr(
       await pm().delete(`tasks/${b.id}/dependencies/${dep.id}`),
@@ -473,7 +472,7 @@ describe('archived projects are read-only', () => {
     await expect(
       rawSystem((tx) => tx.taskDependency.deleteMany({ where: { id: dep.id } })),
     ).rejects.toThrow(/archived and read-only/);
-    expect((await owner().post(`projects/${p.id}/transitions`, { to: 'active' })).status).toBe(200);
+    expect((await moveProject(owner(), p.id, 'active')).status).toBe(200);
     expect((await link(c, a)).status).toBe(201);
   });
 });

@@ -9,6 +9,7 @@ import {
   type MatrixResource,
 } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { moveProject } from '../../testing/move-project.js';
 import {
   bootOrgAccess,
   type OrgAccessHarness,
@@ -1119,9 +1120,7 @@ describe('archived projects are read-only', () => {
     const p = await mkProject();
     const t = await mkTask(p.id, { checklist: ['a'] });
     const item = (await owner().get<Task>(`tasks/${t.id}`)).body.checklistItems[0]!;
-    expect((await owner().post(`projects/${p.id}/transitions`, { to: 'archived' })).status).toBe(
-      200,
-    );
+    expect((await moveProject(owner(), p.id, 'archived')).status).toBe(200);
     const archived = 'PROJECT_ARCHIVED';
     await expectErr(await pm().post(`projects/${p.id}/tasks`, { title: 'late' }), 409, archived);
     await expectErr(
@@ -1178,7 +1177,7 @@ describe('archived projects are read-only', () => {
       ),
     ).rejects.toThrow(/archived and read-only/);
 
-    expect((await owner().post(`projects/${p.id}/transitions`, { to: 'active' })).status).toBe(200);
+    expect((await moveProject(owner(), p.id, 'active')).status).toBe(200);
     expect(
       (await pm().patch(`tasks/${t.id}`, { expectedVersion: 1, title: 'restored' })).status,
     ).toBe(200);

@@ -478,17 +478,24 @@ describe('stage engine', () => {
     expect(stage(ok.body, 'G1').status).toBe('approved');
   });
 
-  it('a request from before the rule carries no list: the project page still refuses', async () => {
+  it('a request whose own list misses somebody who finished the phase: the project page still refuses', async () => {
     const p = await mkProject();
-    await finish(p, 'S1');
-    const g1 = stage(await finish(p, 'S2'), 'G1');
-    await sys(async (tx) => {
-      const row = await tx.approvalRequest.findFirstOrThrow({
-        where: { id: g1.approvalRequestId! },
-      });
-      const { excludedApproverIds: _gone, ...data } = row.data as Record<string, unknown>;
-      await tx.approvalRequest.update({ where: { id: row.id }, data: { data: data as never } });
-    });
+    const manager = as('department_manager');
+    await sys((tx) =>
+      tx.projectRole.updateMany({
+        where: { projectId: p, role: 'project_owner' },
+        data: { membershipId: h.fx.orgA.memberships.department_manager.id },
+      }),
+    );
+    await finish(p, 'S1', manager);
+    await finish(p, 'S2', manager);
+    // The request is frozen and names the manager only, like one from before the rule names nobody.
+    await sys((tx) =>
+      tx.projectStage.updateMany({
+        where: { projectId: p, code: 'S2' },
+        data: { completedByMembershipId: h.fx.orgA.memberships.owner.id },
+      }),
+    );
     const res = await owner().post<ErrBody>(url(p, '/gates/G1/decision'), { decision: 'approve' });
     expect(res.status, res.text).toBe(403);
     expect(res.body.error.code).toBe('SELF_APPROVAL');

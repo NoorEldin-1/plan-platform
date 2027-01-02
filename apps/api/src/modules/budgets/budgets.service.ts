@@ -4,7 +4,7 @@ import { can } from '@plan/permissions';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
-import { notFound, staleVersion } from '../organizations/errors.js';
+import { notFound, ORG_ERROR, staleVersion, unprocessable } from '../organizations/errors.js';
 import { ProjectsService, projectResource } from '../projects/index.js';
 import type { ProjectDetailRow } from '../projects/projects.service.js';
 import {
