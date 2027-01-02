@@ -200,6 +200,7 @@ export async function startWorker(config: WorkerConfig, deps: RuntimeDeps): Prom
         db,
         transport: deps.transport,
         appUrl: deps.invitationConfig.appUrl,
+        unsubscribeKey: deps.invitationConfig.unsubscribeKey,
         realtime,
         logger,
       }),

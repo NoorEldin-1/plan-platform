@@ -48,7 +48,11 @@ export function auditChannel(actor: ChannelSource = {}): {
  * Writes the audit row and the outbox event in the CALLER's transaction, so they commit
  * or roll back together with the change itself.
  */
-export async function recordChange(tx: Tx, actor: Actor, change: ChangeRecord): Promise<void> {
+export async function recordChange(
+  tx: Tx,
+  actor: Pick<Actor, 'organizationId' | 'userId' | 'correlationId'> & ChannelSource,
+  change: ChangeRecord,
+): Promise<void> {
   await tx.auditLog.create({
     data: {
       organizationId: actor.organizationId,

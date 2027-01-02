@@ -86,7 +86,7 @@ describe('invitation e-mail handler routing', () => {
     const handler = createInvitationEmailHandler({
       db: {} as never,
       transport: { send: async () => ({ messageId: 'x' }) },
-      config: { appUrl: 'http://x', sealKey: Buffer.alloc(32) },
+      config: { appUrl: 'http://x', sealKey: Buffer.alloc(32), unsubscribeKey: Buffer.alloc(32) },
     });
     expect([...handler.eventTypes].sort()).toEqual(
       [INVITATION_EVENT_TYPES.created, INVITATION_EVENT_TYPES.resent].sort(),

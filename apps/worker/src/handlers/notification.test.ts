@@ -28,6 +28,7 @@ describe('createNotificationHandler', () => {
     db: {} as never,
     transport: { send: () => Promise.reject(new Error('unused')) },
     appUrl: 'http://localhost:3000',
+    unsubscribeKey: Buffer.alloc(32),
   });
 
   it('handles notification.requested only', () => {

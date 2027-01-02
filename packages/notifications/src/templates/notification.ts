@@ -7,22 +7,32 @@ export interface NotificationEmailInput {
   body?: string;
   /** Absolute URL (`<APP_URL><link>`), when the notification has a link. */
   url?: string;
+  /** Absolute URL of the page that stops this kind of e-mail; absent for categories that cannot be turned off. */
+  unsubscribeUrl?: string;
 }
 
 const COPY: Record<
   EmailLocale,
-  { open: string; why: (org: string) => string; footer: string; prefs: string }
+  {
+    open: string;
+    why: (org: string) => string;
+    footer: string;
+    prefs: string;
+    unsubscribe: string;
+  }
 > = {
   en: {
     open: 'Open in Plane',
     why: (org) => `You received this because you are a member of ${org} on Plane.`,
     prefs: 'You can change what you receive in Notifications > Preferences.',
+    unsubscribe: 'Stop e-mails of this kind',
     footer: 'Plane - work management',
   },
   ar: {
     open: 'فتح في Plane',
     why: (org) => `وصلتك هذه الرسالة لأنك عضو في ${org} على Plane.`,
     prefs: 'يمكنك تغيير ما يصلك من الإشعارات > التفضيلات.',
+    unsubscribe: 'إيقاف هذا النوع من الرسائل',
     footer: 'Plane - إدارة العمل',
   },
 };
@@ -45,6 +55,7 @@ export function renderNotificationEmail(input: NotificationEmailInput): Rendered
     ...(input.url ? [`${c.open}: ${input.url}`, ''] : []),
     c.why(org),
     c.prefs,
+    ...(input.unsubscribeUrl ? [`${c.unsubscribe}: ${input.unsubscribeUrl}`] : []),
     '',
     `-- ${c.footer}`,
   ].join('\n');
@@ -60,7 +71,7 @@ export function renderNotificationEmail(input: NotificationEmailInput): Rendered
 ${body ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;white-space:pre-line;">${e(body)}</p>` : ''}
 ${input.url ? `<p style="margin:0 0 24px;"><a href="${e(input.url)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;">${e(c.open)}</a></p>` : ''}
 <p style="margin:0 0 6px;font-size:12px;color:#777777;">${e(c.why(org))}</p>
-<p style="margin:0;font-size:12px;color:#777777;">${e(c.prefs)}</p>
+<p style="margin:0;font-size:12px;color:#777777;">${e(c.prefs)}${input.unsubscribeUrl ? ` <a href="${e(input.unsubscribeUrl)}" style="color:#777777;">${e(c.unsubscribe)}</a>` : ''}</p>
 </td></tr>
 </table>
 </body>

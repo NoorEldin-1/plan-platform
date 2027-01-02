@@ -3,11 +3,14 @@ import { assertUuid, setTenantContext, type PrismaClient, type Tx } from '@plan/
 import {
   InvalidNotificationError,
   REALTIME_EVENTS,
+  canUnsubscribe,
   channelEnabled,
+  makeUnsubscribeToken,
   parseNotificationRequest,
   pickText,
   realtimeRooms,
   renderNotificationEmail,
+  unsubscribeLinks,
   type EmailTransport,
   type NotificationRecipient,
   type NotificationRequest,
@@ -23,6 +26,8 @@ export interface NotificationHandlerDeps {
   transport: EmailTransport;
   /** Public web origin used to turn a relative notification link into the e-mail button URL. */
   appUrl: string;
+  /** Seals the unsubscribe links of the e-mails. */
+  unsubscribeKey: Buffer;
   /** Realtime fan-out (Valkey pub/sub). Best effort: a failure never fails the event. */
   realtime?: RealtimePublisher;
   logger?: Logger;
@@ -112,7 +117,7 @@ interface RecipientOutcome {
  * and transient ones are retried by the outbox with backoff; a malformed payload is dead-lettered.
  */
 export function createNotificationHandler(deps: NotificationHandlerDeps): EventHandler {
-  const { db, transport, appUrl, realtime, logger } = deps;
+  const { db, transport, appUrl, unsubscribeKey, realtime, logger } = deps;
 
   async function deliverEmail(
     event: OutboxRecord,
@@ -162,12 +167,23 @@ export function createNotificationHandler(deps: NotificationHandlerDeps): EventH
 
     const title = pickText(req.title, recipient.locale);
     const body = req.body ? pickText(req.body, recipient.locale) : undefined;
+    const stop = canUnsubscribe(req.category)
+      ? unsubscribeLinks(
+          appUrl,
+          makeUnsubscribeToken(unsubscribeKey, {
+            organizationId: orgId,
+            userId: recipient.userId,
+            category: req.category,
+          }),
+        )
+      : undefined;
     const rendered = renderNotificationEmail({
       locale: recipient.locale,
       organizationName: req.organizationName ?? 'Plane',
       title,
       ...(body ? { body } : {}),
       ...(req.link ? { url: `${appUrl}${req.link}` } : {}),
+      ...(stop ? { unsubscribeUrl: stop.page } : {}),
     });
 
     let failure: unknown;
@@ -177,7 +193,7 @@ export function createNotificationHandler(deps: NotificationHandlerDeps): EventH
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
-        headers: { 'X-PLAN-Event-Id': event.id },
+        headers: { 'X-PLAN-Event-Id': event.id, ...stop?.headers },
         messageId,
       });
     } catch (error) {

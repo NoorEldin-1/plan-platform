@@ -1187,7 +1187,18 @@
     "deliveryEvent": "الحدث",
     "deliveryAttempts": "المحاولات",
     "deliveryError": "الخطأ",
-    "deliveryWhen": "آخر محاولة"
+    "deliveryWhen": "آخر محاولة",
+    "unsubscribe": {
+      "title": "إيقاف الرسائل",
+      "text": "لن تصلك رسائل بريد عن: {category}. ستظل تظهر لك داخل Plane.",
+      "confirm": "إيقاف هذه الرسائل",
+      "doneTitle": "تم إيقاف الرسائل",
+      "done": "لن تصلك رسائل بريد عن: {category}. لتشغيلها من جديد افتح تفضيلات الإشعارات.",
+      "preferences": "فتح التفضيلات",
+      "invalidTitle": "هذا الرابط لم يعد يعمل",
+      "invalid": "ربما انتهت صلاحيته أو نُسخ ناقصًا. يمكنك اختيار ما يصلك من تفضيلات الإشعارات.",
+      "failed": "لم تنجح العملية هذه المرة. حاول مرة أخرى."
+    }
   },
   "approvals": {
     "resourceType": {

@@ -487,6 +487,10 @@ export const SECTIONS: Section[] = [
             en: 'Press “Change password” or “Set up two-step verification”: you finish it on the secure sign-in page, then come back. “Notification settings” is on the same page.',
             ar: 'اضغط “تغيير كلمة المرور” أو “إعداد التحقق بخطوتين”: هتكمّل في صفحة الدخول الآمنة وبعدها ترجع. و“إعدادات الإشعارات” في نفس الصفحة.',
           },
+          {
+            en: 'Too many emails? Press “Stop e-mails of this kind” at the bottom of a notification email, then “Stop these e-mails”. No sign-in needed, and you can turn them on again in Notifications → Preferences.',
+            ar: 'الإيميلات كتير؟ اضغط “إيقاف هذا النوع من الرسائل” تحت في إيميل الإشعار، وبعدها “إيقاف هذه الرسائل”. مش محتاج تسجّل دخول، وتقدر ترجّعها من الإشعارات ← التفضيلات.',
+          },
         ],
       },
       {

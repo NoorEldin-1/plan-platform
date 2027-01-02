@@ -263,6 +263,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'GET /notifications/preferences': x(401, 403, 'own', 'own'),
   'GET /notifications/push': x(401, 403, 'own', 'own'),
   'GET /notifications/unread-count': x(401, 403, 'own', 'own'),
+  'GET /notifications/unsubscribe': x(400, 400, 400, 400, 'public; needs a sealed token'),
   'GET /organizations/{id}': x(401, 403, 200, 404, 'any active member reads its own organization'),
   'GET /organizations/{orgId}/invitations': x(
     401,
@@ -594,6 +595,7 @@ export const HTTP_LEDGER: Readonly<Record<string, HttpExpectation>> = {
   'POST /notifications/push/subscriptions': x(401, 403, 'own', 'own'),
   'POST /notifications/push/subscriptions/remove': x(401, 403, 'own', 'own'),
   'POST /notifications/read-all': x(401, 403, 'own', 'own'),
+  'POST /notifications/unsubscribe': x(400, 400, 400, 400, 'public; needs a sealed token'),
   'POST /notifications/{id}/read': x(401, 403, 404, 404),
   'POST /notifications/{id}/unread': x(401, 403, 404, 404),
   'POST /organizations': x(

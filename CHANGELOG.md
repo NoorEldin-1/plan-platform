@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ## [Unreleased]
 
 ### Added
+- Notification e-mails can be stopped from the e-mail itself: a link in the text and the `List-Unsubscribe` headers, so the button of Gmail and others works with one click and without signing in. It turns off the e-mails of that one category; security alerts and escalations cannot be turned off.
 - Content plan: the link to One OS, the tool that publishes the posts. An admin connects it with a key (Admin, Integrations); ready posts are sent from the plan, and status, links, numbers and a new time come back by themselves. Changes are sent again on request and a post can be taken back. Also over MCP (`get_one_os_connection`, `send_content_plan_posts_to_one_os`, `take_content_plan_post_back`). Nothing of it shows until `ONE_OS_API_URL` is set.
 - Content plan in the Studio: the month as a table (choose the columns, change status, rating and notes in place) or a calendar, cards on a phone, a panel per post with its own text and results per platform, the idea bank, a guided import of Excel and CSV with review and undo, and export to Excel or CSV. The Studio opens on it; the project files are its own tab. English and Arabic.
 - Content plan: a monthly plan of social posts for the company and for each project, with platforms, own text per platform, publishing marks, links, rating and numbers, late posts and an idea bank. Over the API and MCP (`list_content_plan_posts` and the tools next to it).
