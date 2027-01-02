@@ -96,6 +96,26 @@ Tools marked SENSITIVE (deleting, approving, rejecting and similar) work in two 
 
 A confirmation token is valid for 5 minutes, once, for that person, tool and exact arguments.
 
+What this does **not** prove: that a person saw the summary. The token goes to the app, and an app that runs its tools
+without asking can answer by itself. So the two steps protect against mistakes, not against text planted in a task or a
+comment. What cannot be taken back, or gives access away, needs more:
+
+## Protected tools: approval in Plane
+
+Tools marked PROTECTED are approved by the person in Plane, never by the app: every `delete_*` tool, roles and their
+grants, ownership, invitations, the access of clients, suspending a member, releasing a legal hold, the AI rules, feature
+flags, test accounts, connecting and disconnecting social accounts, and archiving a project.
+
+1. The call changes nothing and answers `status: "approval_required"` (`code: "CONFIRMATION_PENDING"`) with a summary and
+   a link `approveAt`. The answer holds nothing that could approve it, and a `confirmation` argument is ignored.
+2. The person opens the link (or the notification in Plane): **Connections → Waiting for your approval** shows the app,
+   the action and the records by name. They approve or reject. Each person sees and decides only their own requests.
+3. The app calls the tool again with the **same arguments**. An approval lets exactly that call through once, within
+   15 minutes. Other arguments are a new request. After a rejection the same call answers `REJECTED` for 15 minutes.
+
+Both decisions are in the audit log (`mcp_approval.approve`, `mcp_approval.reject`). The routes behind the page
+(`/mcp-approvals`) have no tool, on purpose.
+
 ## Passwords of test accounts
 
 No tool shows a stored password: a person reveals it on the project page. Storing or changing one is possible for MCP
@@ -128,6 +148,8 @@ audited too.
 | claude.ai cannot sign in | Use "Your own OAuth client" with Client ID `plan-mcp` and no secret; CIMD is not supported yet. |
 | `Invalid parameter: redirect_uri` | The app's return address is not on the `plan-mcp` client in Keycloak. Add the exact address (no wildcard) there and in `infrastructure/keycloak/realm-*.json`. |
 | A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the Plane permission for that action. |
+| `approval_required` | Expected for protected tools: open the link, approve in Plane, then let the app call again. |
+| `REJECTED` | The person rejected this exact call in the last 15 minutes. |
 | `confirmation_required` | Expected for sensitive tools: confirm with the person and call again with `confirmation`. |
 | `429` | More than 60 calls a minute: wait for `Retry-After`. |
 | No "via" badge in the audit log | The audit log records changes; reading data does not add a row. |

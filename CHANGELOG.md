@@ -27,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
 
 ### Changed
+- MCP: deleting, roles, invitations, client access, suspending, legal holds, AI rules, feature flags, test accounts, social accounts and archiving a project wait for the person's approval in Plane (Connections, “Waiting for your approval”); an AI app can no longer confirm them itself. Deciding approvals and leave and reviewing knowledge pages ask for a confirmation first.
 - AI: no tool shows the stored password of a test account any more, for MCP clients and for the assistant; the assistant cannot store one either. What an action changed is kept and passed on as ids and states only, and values already stored in conversations are removed by this update.
 - Backups need only a public key: the host that makes them cannot open them. The backup service runs without root rights and with a read-only key to the files. **Before updating a compose installation:** the key file and the backup volumes must belong to uid 70, and `BACKUP_OFFSITE_MODE` must say how copies leave the host (`docs/deployment.md`).
 - Live updates and chat stop at once when somebody is suspended, removed, or loses the access to a project, on every open tab. The periodic check (`REALTIME_REVALIDATE_SECONDS`) is a backstop and may be at most 120 seconds in production.

@@ -189,7 +189,7 @@ export const CAPACITY_TOOLS: readonly ToolDef[] = [
     ...gate,
     name: 'decide_leave',
     kind: 'write',
-    sensitive: false,
+    sensitive: true,
     route: 'POST /capacity/leave/:id/decision',
     description:
       'Approve or reject a pending leave request (a reason of 3+ characters is required to reject). Find ids with list_leave status pending.',

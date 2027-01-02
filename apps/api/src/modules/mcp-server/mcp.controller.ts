@@ -1,4 +1,15 @@
-import { Controller, Delete, Get, Inject, Logger, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpException,
+  Inject,
+  Logger,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
@@ -30,6 +41,7 @@ import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 import { GUIDE_SECTIONS, renderSection } from './help/guide-help.js';
 import { helpTools } from './help/help.tools.js';
+import { approvalPath, McpApprovalsService } from './mcp-approvals.service.js';
 import { McpClientNames } from './mcp-client-names.js';
 import { withLinks } from './mcp-links.js';
 import { PROMPTS, SERVER_INSTRUCTIONS } from './mcp-prompts.js';
@@ -87,6 +99,7 @@ export class McpController {
     private readonly tokens: McpTokensService,
     private readonly runner: ToolRunner,
     private readonly clientNames: McpClientNames,
+    private readonly approvals: McpApprovalsService,
     @Inject(MCP_CONFIRMATIONS) private readonly confirmations: McpConfirmations,
     @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
   ) {}
@@ -318,6 +331,7 @@ export class McpController {
       if (def && !allowed(def))
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
 
+      const clientName = await this.clientNames.recall(caller.actor);
       if (def?.sensitive) {
         const parsed = def.input.safeParse(args);
         if (!parsed.success)
@@ -329,7 +343,11 @@ export class McpController {
           );
         if (!passesGate(caller.actor.principal, def))
           return toolError('FORBIDDEN', 'You do not have permission to do this');
-        if (typeof confirmation !== 'string' || confirmation === '') {
+        // Protected: the person decides in Plane. Nothing this answer holds, and no `confirmation`, lets it through.
+        if (needsWebApproval(def, parsed.data as Record<string, unknown>)) {
+          const gate = await this.webApproval(caller.actor, def, args, clientName);
+          if (gate) return gate;
+        } else if (typeof confirmation !== 'string' || confirmation === '') {
           const pending = {
             status: 'confirmation_required',
             summary: `${def.description} Arguments: ${JSON.stringify(maskArgs(def, args))}`,
@@ -341,15 +359,13 @@ export class McpController {
             content: [{ type: 'text', text: JSON.stringify(pending) }],
             structuredContent: pending,
           };
-        }
-        if (!(await this.confirmations.consume(caller.actor, name, args, confirmation)))
+        } else if (!(await this.confirmations.consume(caller.actor, name, args, confirmation)))
           return toolError(
             'CONFIRMATION_INVALID',
             'The confirmation is invalid, expired, already used, or for other arguments: call again without "confirmation" to get a new one',
           );
       }
 
-      const clientName = await this.clientNames.recall(caller.actor);
       const result = await this.runner.run(caller.actor, name, args, {
         channel: 'mcp',
         ...(clientName ? { clientName } : {}),
@@ -360,6 +376,40 @@ export class McpController {
       return { content: [{ type: 'text', text: JSON.stringify(payload ?? null) }] };
     });
     return server;
+  }
+
+  /** The answer to a protected call that may not run yet; null when its person approved it (that uses it up). */
+  private async webApproval(
+    actor: Actor,
+    def: ToolDef,
+    args: Record<string, unknown>,
+    clientName?: string,
+  ): Promise<CallToolResult | null> {
+    let gate;
+    try {
+      gate = await this.approvals.gate(actor, def, args, clientName);
+    } catch (error) {
+      if (error instanceof HttpException) return toolError('CONFLICT', error.message);
+      throw error;
+    }
+    if (gate.state === 'approved') return null;
+    if (gate.state === 'rejected')
+      return toolError(
+        'REJECTED',
+        'The person rejected this action in Plane. Do not ask for it again unless they tell you to.',
+      );
+    const waiting = {
+      status: 'approval_required',
+      code: 'CONFIRMATION_PENDING',
+      summary: gate.summary,
+      approveAt: `${this.config.publicOrigin}${approvalPath(gate.id)}`,
+      expiresInSeconds: gate.expiresInSeconds,
+      next: 'Nothing was done. Give the person this link: they approve it in Plane themselves. Then call this tool again with the same arguments.',
+    };
+    return {
+      content: [{ type: 'text', text: JSON.stringify(waiting) }],
+      structuredContent: waiting,
+    };
   }
 
   private methodNotAllowed(res: Res): void {
@@ -383,6 +433,9 @@ export class McpController {
   }
 }
 
+const needsWebApproval = (def: ToolDef, args: Record<string, unknown>): boolean =>
+  typeof def.approval === 'function' ? def.approval(args) : def.approval === 'web';
+
 function toolError(code: string, message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: `${code}: ${message}` }] };
 }
@@ -394,7 +447,8 @@ export function toMcpTool(def: ToolDef): Tool {
     unknown
   > & { properties?: Record<string, unknown> };
   delete schema.$schema;
-  if (def.sensitive)
+  const web = def.approval === 'web';
+  if (def.sensitive && !web)
     schema.properties = {
       ...(schema.properties ?? {}),
       confirmation: {
@@ -404,9 +458,11 @@ export function toMcpTool(def: ToolDef): Tool {
     };
   return {
     name: def.name,
-    description: def.sensitive
-      ? `${def.description} SENSITIVE: the first call only returns a summary to confirm with the user.`
-      : def.description,
+    description: web
+      ? `${def.description} PROTECTED: the first call only returns a link; the person approves it in Plane, then call again.`
+      : def.sensitive
+        ? `${def.description} SENSITIVE: the first call only returns a summary to confirm with the user.`
+        : def.description,
     inputSchema: { ...schema, type: 'object' } as Tool['inputSchema'],
     annotations: {
       readOnlyHint: def.kind === 'read',

@@ -1613,11 +1613,34 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'steps',
+        title: { en: 'Approve what an app wants to do', ar: 'الموافقة على ما يريد التطبيق فعله' },
+        link: '/me/connections',
+        items: [
+          {
+            en: 'Deleting, roles, invitations, client access, test accounts and social accounts never happen on the word of an AI app. Plane gives the app a link and sends you a notification.',
+            ar: 'الحذف والأدوار والدعوات ودخول العملاء والحسابات التجريبية وحسابات التواصل لا تتم أبدًا بكلمة من تطبيق ذكاء اصطناعي. يعطي Plane التطبيق رابطًا ويرسل إليك إشعارًا.',
+          },
+          {
+            en: 'Open it: “Waiting for your approval” at the top of Connections shows which app asks, for what, and for which record.',
+            ar: 'افتحه: يعرض قسم “بانتظار موافقتك” أعلى صفحة “الاتصالات” أي تطبيق يطلب، وماذا يطلب، وعلى أي عنصر.',
+          },
+          {
+            en: 'Press “Approve” only if you asked for it, then let the app continue. It can do this one action, once. “Reject” stops it. A request lasts 15 minutes.',
+            ar: 'اضغط “موافقة” فقط إذا كنت أنت من طلب ذلك، ثم دع التطبيق يكمل. يستطيع تنفيذ هذا الإجراء وحده مرة واحدة. و“رفض” يوقفه. تبقى الطلبات 15 دقيقة.',
+          },
+          {
+            en: 'No app and no assistant can show a stored password of a test account. You reveal it yourself on the project page.',
+            ar: 'لا يستطيع أي تطبيق ولا المساعد عرض كلمة مرور محفوظة لحساب تجريبي. أنت تعرضها بنفسك من صفحة المشروع.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {
-          en: 'Sensitive actions (deleting, approving and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
-          ar: 'تطلب الإجراءات الحساسة (الحذف والموافقة وما شابههما) تأكيدًا من التطبيق أولًا. والحد الأقصى 60 استدعاء أداة في الدقيقة لكل شخص. ويظهر كل تغيير يُجرى من تطبيق في سجل التدقيق بشارة “عبر …” تحمل اسم التطبيق.',
+          en: 'Sensitive actions (deciding approvals, moving projects and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
+          ar: 'تطلب الإجراءات الحساسة (البتّ في الموافقات ونقل حالة المشاريع وما شابههما) تأكيدًا من التطبيق أولًا. والحد الأقصى 60 استدعاء أداة في الدقيقة لكل شخص. ويظهر كل تغيير يُجرى من تطبيق في سجل التدقيق بشارة “عبر …” تحمل اسم التطبيق.',
         },
       },
       {

@@ -34,6 +34,11 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
   channels?: readonly ToolContext['channel'][];
   /** Arguments that are secrets: never shown in a summary and never stored. */
   secretArgs?: readonly string[];
+  /**
+   * Over MCP the person approves the exact call in Plane before it runs (`mcp_action_approvals`): for what cannot be
+   * taken back or gives access away. A function decides by the arguments. The assistant has its action card.
+   */
+  approval?: 'web' | ((args: Record<string, unknown>) => boolean);
   /** Coarse gate of the route; default `any`. */
   gate?: ToolGate;
   /** The controller route this tool mirrors, e.g. `POST /projects/:projectId/tasks` (no `/api/v1`). */

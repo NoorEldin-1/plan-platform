@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -102,6 +103,36 @@ describe('tool registry', () => {
       `[agent-tools] ${orgScoped.length - missing.length}/${orgScoped.length} org-scoped routes covered; missing by module: ${JSON.stringify(Object.fromEntries(report))}`,
     );
     expect(strict.map((r) => key(r.method, r.path))).toEqual([]);
+  });
+
+  it('approve/reject/delete/grant tools are sensitive', () => {
+    const decisive =
+      /^(delete|decide|grant|revoke|archive|approve|reject|review|suspend|transfer|release)_/;
+    const harmless: Record<string, string> = {
+      review_timesheets: 'only lists the timesheets; decide_approval decides on them',
+      reject_ai_proposal: "drops the person's own AI suggestion; nothing was applied",
+      archive_content_plan_idea: 'puts an idea of the plan away; the idea and its history stay',
+    };
+    const loose = TOOL_REGISTRY.filter((t) => decisive.test(t.name) && !t.sensitive);
+    expect(loose.map((t) => t.name).sort()).toEqual(Object.keys(harmless).sort());
+  });
+
+  it('protected tools are writes, sensitive, and the approvals page names each in both languages', () => {
+    const tools = TOOL_REGISTRY.filter((t) => t.approval);
+    expect(tools.length).toBeGreaterThan(20);
+    for (const t of TOOL_REGISTRY.filter((d) => d.name.startsWith('delete_')))
+      expect(t.approval, t.name).toBe('web');
+    for (const locale of ['en', 'ar']) {
+      const messages = JSON.parse(
+        readFileSync(resolve(root, `apps/web/messages/${locale}.json`), 'utf8'),
+      ) as { mcpServer: { approvals: { tools: Record<string, string> } } };
+      const names = messages.mcpServer.approvals.tools;
+      expect(Object.keys(names).sort(), locale).toEqual(tools.map((t) => t.name).sort());
+    }
+    for (const t of tools) {
+      expect(t.sensitive, t.name).toBe(true);
+      expect(t.kind, t.name).toBe('write');
+    }
   });
 
   it('every tool has a usable definition (snake_case name, description, JSON-schema input)', () => {

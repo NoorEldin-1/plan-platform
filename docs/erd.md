@@ -1909,6 +1909,19 @@ erDiagram
     timestamptz revoked_at "nullable"
     timestamptz created_at
   }
+  mcp_action_approvals {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text tool
+    text args_hash
+    text summary
+    text client_name "nullable"
+    text status
+    timestamptz created_at
+    timestamptz decided_at "nullable"
+    timestamptz expires_at
+  }
 ```
 
 ## Legal holds (fix wave 2)

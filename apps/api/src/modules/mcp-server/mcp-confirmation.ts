@@ -56,6 +56,11 @@ export class McpConfirmations {
     return `${body}.${this.sign(body)}`;
   }
 
+  /** A keyed hash of the exact arguments: says whether two calls are the same without giving the arguments away. */
+  fingerprint(args: unknown): string {
+    return this.sign(`args:${canonicalJson(args)}`);
+  }
+
   /** True exactly once for a valid, unexpired token issued for this actor, tool and arguments. */
   async consume(
     actor: Pick<Actor, 'userId' | 'organizationId'>,

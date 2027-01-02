@@ -30,7 +30,20 @@ export interface McpActivity {
   clientName: string | null;
 }
 
+/** A protected action an AI app asked for in the caller's name, waiting for the caller. */
+export interface McpApproval {
+  id: string;
+  tool: string;
+  summary: string;
+  clientName: string | null;
+  destructive: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface McpTokensApi {
+  approvals(): Promise<McpApproval[]>;
+  decideApproval(id: string, decision: 'approve' | 'reject'): Promise<{ id: string }>;
   list(): Promise<McpToken[]>;
   /** The caller's own last MCP actions in this organization (`GET /me/mcp-activity`). */
   activity(): Promise<McpActivity[]>;
@@ -45,6 +58,9 @@ export function createHttpMcpTokensApi(transport: OrgTransport): McpTokensApi {
   return {
     list: async () => (await call<{ items: McpToken[] }>('GET', '/mcp-tokens')).items,
     activity: async () => (await call<{ items: McpActivity[] }>('GET', '/me/mcp-activity')).items,
+    approvals: async () => (await call<{ items: McpApproval[] }>('GET', '/mcp-approvals')).items,
+    decideApproval: (id, decision) =>
+      call('POST', `/mcp-approvals/${encodeURIComponent(id)}/${decision}`),
     create: (input) => call('POST', '/mcp-tokens', input),
     revoke: (id) => call('POST', `/mcp-tokens/${encodeURIComponent(id)}/revoke`),
   };

@@ -23,6 +23,8 @@ Ids are uuids. Never invent or guess one: find it with search, list_* tools or w
 
 Tools marked SENSITIVE first return status "confirmation_required" with a summary: show the summary to the user, and only after they clearly agree call again with the same arguments plus "confirmation". Never confirm on your own.
 
+Tools marked PROTECTED (deleting, roles, invitations, access of clients and accounts) answer status "approval_required" with a link "approveAt": nothing was done. Give the user the link and say what it is for; they approve it in Plane themselves. When they say they did, call again with the same arguments. If the answer is REJECTED, stop.
+
 Results that are a Plane record carry a "url": give it to the user so they can open the page.
 
 To explain Plane itself use the help tools: search_help and get_help_topic (the user guide in English and Arabic), explain_page (what a pasted Plane link is), my_permissions (why something is not allowed). The prompts offer guided recipes for common jobs.

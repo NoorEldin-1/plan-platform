@@ -10,6 +10,8 @@ export type ExclusionReason =
   | 'auth/session'
   /** Answers with a secret in clear: for the person in the app, never for a model. */
   | 'secret-disclosure'
+  /** The person's own decision about what an AI app asked for: nothing but the app's page may reach it. */
+  | 'human-approval'
   /** Client portal routes (client accounts only). */
   | 'portal-only'
   | 'webhook-ingress'
@@ -97,6 +99,9 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     reason: 'auth/session',
     note: 'The connections page view of what MCP clients did as the person; not a tool for those clients.',
   },
+  { route: 'GET /mcp-approvals', reason: 'human-approval' },
+  { route: 'POST /mcp-approvals/:id/approve', reason: 'human-approval' },
+  { route: 'POST /mcp-approvals/:id/reject', reason: 'human-approval' },
   // One OS: a key is typed by an admin in the app, never handed to an assistant
   {
     route: 'PUT /content-plan/one-os',

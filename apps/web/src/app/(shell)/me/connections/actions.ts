@@ -14,3 +14,11 @@ export async function createMcpTokenAction(
 export async function revokeMcpTokenAction(id: string): Promise<ActionResult<McpToken>> {
   return toActionResult(async () => (await getMcpTokensApi()).revoke(id));
 }
+
+/** The person's own decision about a protected action an AI app asked for. */
+export async function decideMcpApprovalAction(
+  id: string,
+  decision: 'approve' | 'reject',
+): Promise<ActionResult<{ id: string }>> {
+  return toActionResult(async () => (await getMcpTokensApi()).decideApproval(id, decision));
+}

@@ -58,6 +58,7 @@ export const MEMBERS_TOOLS: readonly ToolDef[] = [
     module: 'members',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'member.suspend',
     route: 'POST /members/:id/suspend',
     description:
@@ -99,6 +100,7 @@ export const MEMBERS_TOOLS: readonly ToolDef[] = [
     module: 'members',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'role.grant',
     alsoAccepts: ['client.manage_access'],
     route: 'POST /memberships/:id/grants',
@@ -115,6 +117,7 @@ export const MEMBERS_TOOLS: readonly ToolDef[] = [
     module: 'members',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'role.grant',
     alsoAccepts: ['client.manage_access'],
     route: 'DELETE /memberships/:id/grants/:grantId',

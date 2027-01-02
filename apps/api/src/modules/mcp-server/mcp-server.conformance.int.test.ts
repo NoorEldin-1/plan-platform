@@ -23,7 +23,7 @@ import { toMcpTool } from './mcp.controller.js';
 //  - its inputSchema is valid JSON Schema (draft 2020-12),
 //  - it is listed for a member holding every permission, and NOT callable (FORBIDDEN, nothing changes) for a member
 //    holding none,
-//  - a sensitive tool answers confirmation_required on its first call,
+//  - a sensitive tool answers confirmation_required on its first call, a protected one approval_required,
 //  - a read tool without required arguments succeeds; a read tool called with generated arguments (seeded fixture ids
 //    where the argument names one) never fails with a server error,
 //  - a call with empty arguments that the schema rejects answers a VALIDATION error, never a server error.
@@ -334,7 +334,7 @@ describe('MCP conformance of every registry tool', () => {
     expect(forbidden).toBeGreaterThan(TOOL_REGISTRY.length * 0.7);
   }, 300_000);
 
-  it('every sensitive tool answers confirmation_required on its first call (and nothing changes)', async () => {
+  it('every sensitive tool answers confirmation_required or approval_required on its first call (and nothing changes)', async () => {
     const client = await connect(all);
     const before = await tableCounts();
     const problems: string[] = [];
@@ -353,8 +353,11 @@ describe('MCP conformance of every registry tool', () => {
       }
       const data =
         r.kind === 'ok' ? (r.data as { status?: string; confirmation?: unknown }) : undefined;
-      if (data?.status === 'confirmation_required' && typeof data.confirmation === 'string')
-        confirmed++;
+      const asked =
+        def.approval === 'web'
+          ? data?.status === 'approval_required' && !('confirmation' in data)
+          : data?.status === 'confirmation_required' && typeof data.confirmation === 'string';
+      if (asked) confirmed++;
       else
         problems.push(
           `${def.name}: ${r.kind} ${r.kind === 'ok' ? JSON.stringify(r.data).slice(0, 200) : r.text}`,

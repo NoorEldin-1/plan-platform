@@ -158,6 +158,62 @@ test('a token made in the UI works over MCP, shows in the audit log, and stops a
   }
 });
 
+test('a protected action waits for the person: approved in the UI, it runs once', async ({
+  browser,
+}) => {
+  const context = await signInContext(browser, OWNER, 'ar', SMALL);
+  const page = await context.newPage();
+  try {
+    await openConnections(page);
+    const token = await createToken(page, 'ar', `Approvals ${MARK}`);
+    const maker = await connect(token);
+    await maker.callTool({
+      name: 'create_task',
+      arguments: { projectId, title: `Throw-away ${MARK}` },
+    });
+    await maker.close();
+    const one = `project_id = ${q(projectId)} AND title = ${q(`Throw-away ${MARK}`)}`;
+    const taskId = psql(`SELECT id FROM tasks WHERE ${one}`);
+    const version = Number(psql(`SELECT version FROM tasks WHERE ${one}`));
+    const deleted = () => psql(`SELECT deleted_at IS NOT NULL FROM tasks WHERE ${one}`);
+    const remove = async () => {
+      const client = await connect(token);
+      const r = (await client.callTool({
+        name: 'delete_task',
+        arguments: { id: taskId, expectedVersion: version },
+      })) as { isError?: boolean; content: { text: string }[] };
+      await client.close();
+      expect(r.isError ?? false, r.content[0]?.text).toBe(false);
+      return JSON.parse(r.content[0]!.text) as { status?: string; approveAt?: string } | null;
+    };
+    const asked = await remove();
+    expect(asked?.status).toBe('approval_required');
+    expect(deleted()).toBe('f');
+
+    const link = new URL(asked!.approveAt!);
+    await page.goto(`${link.pathname}${link.search}`);
+    await ready(page);
+    const row = page.getByTestId('mcp-approval-row').filter({ hasText: `Throw-away ${MARK}` });
+    await expect(row).toHaveAttribute('data-focus', 'true');
+    await expect(row).toContainText(msg('ar', 'mcpServer.approvals.tools.delete_task'));
+    await expect(row).toBeInViewport();
+    await expectNoOverflow(page);
+    await settledAxe(page);
+    await row.getByTestId('mcp-approval-approve').click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: msg('ar', 'mcpServer.approvals.approve'), exact: true })
+      .click();
+    await expect(page.getByTestId('mcp-approval-row')).toHaveCount(0);
+
+    const done = await remove();
+    expect(done?.status).not.toBe('approval_required');
+    expect(deleted()).toBe('t');
+  } finally {
+    await context.close();
+  }
+});
+
 test('Arabic at 360px: RTL, no overflow, axe clean, the address stays LTR', async ({ browser }) => {
   const context = await signInContext(browser, OWNER, 'ar', SMALL);
   const page = await context.newPage();

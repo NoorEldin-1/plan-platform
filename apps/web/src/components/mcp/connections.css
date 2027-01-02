@@ -94,3 +94,21 @@
   gap: 6px;
   align-items: flex-start;
 }
+.mcp-approvals {
+  margin-block-end: 16px;
+}
+.mcp-row[data-focus='true'] {
+  border-inline-start: 2px solid var(--ink);
+  padding-inline-start: 12px;
+}
+.mcp-approval-summary {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: start;
+}
+.mcp-approval-time {
+  font-size: 12px;
+}

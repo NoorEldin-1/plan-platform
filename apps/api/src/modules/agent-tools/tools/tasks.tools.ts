@@ -91,6 +91,7 @@ export const TASKS_TOOLS: readonly ToolDef[] = [
     module: 'tasks',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'task.delete',
     alsoAccepts: ['project.update'],
     route: 'DELETE /tasks/:id',

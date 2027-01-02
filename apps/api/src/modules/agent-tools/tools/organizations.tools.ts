@@ -56,6 +56,7 @@ export const ORGANIZATIONS_TOOLS: readonly ToolDef[] = [
     module: 'organizations',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'org.transfer_ownership',
     gate: 'org',
     route: 'POST /organizations/:id/transfer-ownership',

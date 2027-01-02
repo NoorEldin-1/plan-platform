@@ -3340,6 +3340,28 @@ model McpToken {
   @@map("mcp_tokens")
 }
 
+/// A protected MCP action waiting for the person in whose name an AI app asked for it. An approval lets exactly that
+/// call (tool and arguments) through once. Private to the person (RLS on organization AND user).
+model McpActionApproval {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tool           String
+  /// Keyed hash of the exact arguments (they may hold a secret).
+  argsHash       String    @map("args_hash")
+  summary        String
+  clientName     String?   @map("client_name")
+  /// pending | approved | rejected | used | expired
+  status         String    @default("pending")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, userId, createdAt(sort: Desc)], map: "mcp_action_approvals_owner_idx")
+  @@map("mcp_action_approvals")
+}
+
 /// Built-in chat. A channel is the organization's general one, a project's, a named one, a direct message or a group.
 /// Private kinds are readable by their members only (RLS on organization AND user).
 model ChatChannel {

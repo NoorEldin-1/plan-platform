@@ -39,6 +39,7 @@ export const PORTAL_TOOLS: readonly ToolDef[] = [
     module: 'portal',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'client.manage_access',
     route: 'POST /projects/:projectId/client-access/grants',
     description:
@@ -54,6 +55,7 @@ export const PORTAL_TOOLS: readonly ToolDef[] = [
     module: 'portal',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'client.manage_access',
     route: 'POST /projects/:projectId/client-access/invitations',
     description:
@@ -85,6 +87,7 @@ export const PORTAL_TOOLS: readonly ToolDef[] = [
     module: 'portal',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'client.manage_access',
     route: 'PUT /projects/:projectId/client-access/shares',
     description:

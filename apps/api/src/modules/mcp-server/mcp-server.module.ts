@@ -4,8 +4,11 @@ import { AuthModule } from '../../auth/auth.module.js';
 import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
 import { ReadinessModule } from '../../readiness/readiness.module.js';
+import { ProjectsModule } from '../projects/index.js';
 import { AgentToolsModule } from '../agent-tools/index.js';
 import { McpActivityController } from './mcp-activity.controller.js';
+import { McpApprovalsController } from './mcp-approvals.controller.js';
+import { McpApprovalsService } from './mcp-approvals.service.js';
 import { McpClientNames } from './mcp-client-names.js';
 import { confirmationKey, McpConfirmations } from './mcp-confirmation.js';
 import { McpController } from './mcp.controller.js';
@@ -17,8 +20,14 @@ import { McpTokensService } from './mcp-tokens.service.js';
 
 /** MCP server: Plane as tools for external MCP clients (claude.ai, Claude Code, ...). Flag `mcp.server`. */
 @Module({
-  imports: [AuthModule, AgentToolsModule, ReadinessModule],
-  controllers: [McpController, McpMetadataController, McpTokensController, McpActivityController],
+  imports: [AuthModule, AgentToolsModule, ProjectsModule, ReadinessModule],
+  controllers: [
+    McpController,
+    McpMetadataController,
+    McpTokensController,
+    McpActivityController,
+    McpApprovalsController,
+  ],
   providers: [
     {
       provide: MCP_CONFIG,
@@ -31,6 +40,7 @@ import { McpTokensService } from './mcp-tokens.service.js';
       useFactory: (store: RateLimitStore) => new McpConfirmations(confirmationKey(), store),
     },
     McpTokensService,
+    McpApprovalsService,
     McpClientNames,
   ],
   exports: [McpTokensService],

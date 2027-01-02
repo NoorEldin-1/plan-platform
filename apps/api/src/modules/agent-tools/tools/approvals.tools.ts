@@ -139,7 +139,7 @@ export const APPROVALS_TOOLS: readonly ToolDef[] = [
     name: 'decide_approval',
     module: 'approvals',
     kind: 'write',
-    sensitive: false,
+    sensitive: true,
     permission: 'approval.decide',
     route: 'POST /approvals/requests/:id/decisions',
     description:
