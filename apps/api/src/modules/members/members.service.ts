@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { isActiveOwner } from '@plan/permissions';
 import type { MemberActionInput, MemberListQuery, UpdateMemberInput } from '@plan/validation';
+import { revokeInvitationsOf } from '../invitations/inviter-authority.js';
 import { MemberLifecycleHooks } from './member-lifecycle.hooks.js';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
@@ -239,7 +240,10 @@ export class MembersService {
         await assertKeepsOwner(tx, actor.organizationId, id, { status: 'suspended' });
       }
       await tx.membership.update({ where: { id }, data: { status } });
-      if (suspending) await this.lifecycle.runSuspended(tx, actor, id);
+      if (suspending) {
+        await revokeInvitationsOf(tx, actor, id, 'inviter_suspended');
+        await this.lifecycle.runSuspended(tx, actor, id);
+      }
       await recordChange(tx, actor, {
         operation: suspending ? 'member.suspend' : 'member.reactivate',
         resourceType: 'membership',
@@ -284,6 +288,8 @@ export class MembersService {
         where: { organizationId: org, grantedByMembershipId: id },
         data: { grantedByMembershipId: null },
       });
+      // Before the reference is cleared: afterwards nobody could tell whose invitations they were.
+      await revokeInvitationsOf(tx, actor, id, 'inviter_removed');
       await tx.invitation.updateMany({
         where: { organizationId: org, invitedByMembershipId: id },
         data: { invitedByMembershipId: null },

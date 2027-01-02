@@ -16,13 +16,11 @@ import {
 } from '@plan/notifications';
 import {
   can,
-  explainGrantDelegation,
   isGrantExpired,
   orgResource,
   type Principal,
   type ResourceContext,
 } from '@plan/permissions';
-import { toRoleDefinition } from '../../auth/principal.js';
 import { DB } from '../../database/database.module.js';
 import {
   computeExpiry,
@@ -59,6 +57,7 @@ import {
   roleNotInvitable,
 } from './invitations.errors.js';
 import type { CreateInvitationInput, ListInvitationsInput } from './invitations.schemas.js';
+import { inviteDecision, inviterRefusal } from './inviter-authority.js';
 
 /** The acting membership of an org-scoped request. */
 export interface InviterActor {
@@ -423,7 +422,11 @@ export class InvitationsService {
 
       const org = await tx.organization.findUniqueOrThrow({ where: { id: actor.organizationId } });
       const expiresAt = computeExpiry(now, this.config.ttlDays);
-      await tx.invitation.update({ where: { id: locked.id }, data: { tokenHash, expiresAt } });
+      // Whoever resends it answers for it from now on (they were just checked for this role and scope).
+      await tx.invitation.update({
+        where: { id: locked.id },
+        data: { tokenHash, expiresAt, invitedByMembershipId: actor.membershipId },
+      });
       const payload: InvitationEmailPayload = {
         invitationId: locked.id,
         email: locked.email,
@@ -520,17 +523,20 @@ export class InvitationsService {
     if (!found) throw invitationNotFound();
     const orgId = found.organizationId;
 
+    const denial: { reason?: string } = {};
     try {
       return await withTenant(
         orgId,
         invitee.userId,
-        (tx) => this.acceptLocked(tx, invitee, orgId, found.id, hash),
+        (tx) => this.acceptLocked(tx, invitee, orgId, found.id, hash, denial),
         {
           db: this.db,
         },
       );
     } catch (error) {
-      if (error instanceof HttpException) {
+      if (denial.reason) {
+        await this.auditDenied(orgId, invitee, found.id, denial.reason);
+      } else if (error instanceof HttpException) {
         const code = (error.getResponse() as { code?: string }).code;
         if (code === INVITE_ERROR.EMAIL_MISMATCH || code === INVITE_ERROR.EMAIL_NOT_VERIFIED) {
           await this.auditDenied(orgId, invitee, found.id, code);
@@ -546,6 +552,8 @@ export class InvitationsService {
     orgId: string,
     invitationId: string,
     hash: string,
+    /** Set when the inviter's authority is gone, for the audit row written after the rollback. */
+    denial: { reason?: string },
   ): Promise<AcceptedInvitationDto> {
     const now = this.clock();
     const locked = await this.lock(tx, orgId, invitationId);
@@ -562,13 +570,23 @@ export class InvitationsService {
     const org = await tx.organization.findUnique({ where: { id: orgId } });
     if (!org || org.status !== 'active') throw organizationUnavailable();
 
-    if (locked.invitedByMembershipId) {
-      const inviter = await tx.membership.findFirst({
-        where: { id: locked.invitedByMembershipId, organizationId: orgId },
-        select: { status: true },
-      });
-      // Whoever issued the invitation lost their access: the invitation lost its authority with it.
-      if (!inviter || inviter.status !== 'active') throw invitationRevoked();
+    const role = await tx.role.findUniqueOrThrow({
+      where: { id: locked.roleId },
+      include: { permissions: { include: { permission: true } } },
+    });
+    // Whoever issued the invitation lost the right to: the invitation lost its authority with it.
+    const scope: InviteScope = { type: locked.scopeType, id: locked.scopeId };
+    const refusal = await inviterRefusal(
+      tx,
+      orgId,
+      locked.invitedByMembershipId,
+      role,
+      scope,
+      scopeResource(orgId, scope),
+    );
+    if (refusal) {
+      denial.reason = refusal;
+      throw invitationRevoked();
     }
     // The workspace/department the role was offered in no longer exists: nothing left to grant.
     if (!(await this.scopeExists(tx, orgId, { type: locked.scopeType, id: locked.scopeId }))) {
@@ -582,7 +600,6 @@ export class InvitationsService {
     // Also covers suspended members: an invitation never reactivates. Somebody who was removed may be invited again.
     if (existing && !existing.removedAt) throw alreadyMember();
 
-    const role = await tx.role.findUniqueOrThrow({ where: { id: locked.roleId } });
     let membership;
     try {
       // A department-scoped invitation also places the person in that department, so they show up
@@ -719,7 +736,7 @@ export class InvitationsService {
 
   /**
    * An inviter needs `member.invite` where the invitee will land AND must be allowed to grant that role
-   * there (`role.grant`, every permission the role carries, the role's grantable scopes). The owner role
+   * there (see {@link inviteDecision}; the same rule is checked again on acceptance). The owner role
    * is never invitable: it is handed over through ownership transfer.
    */
   private async authorize(
@@ -743,17 +760,7 @@ export class InvitationsService {
       throw forbidden();
     }
     if (role.isSystem && role.key === 'owner') throw roleNotInvitable();
-    const definition = toRoleDefinition({
-      key: role.key,
-      name: role.name,
-      isSystem: role.isSystem,
-      permissions: role.permissions.map((rp) => ({ permission: { key: rp.permission.key } })),
-    });
-    const decision = explainGrantDelegation(actor.principal, definition, {
-      organizationId: actor.organizationId,
-      scopeType: scope.type === 'organization' ? 'org' : scope.type,
-      scopeId: scope.id ?? actor.organizationId,
-    });
+    const decision = inviteDecision(actor.principal, role, scope);
     if (decision.allowed) return;
     await this.auditDenied(
       actor.organizationId,

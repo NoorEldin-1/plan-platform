@@ -716,6 +716,7 @@
       "emailError": "Enter a valid email address.",
       "role": "Role",
       "roleHint": "Only roles within your grantable scope are listed. Owner is assigned through ownership transfer.",
+      "roleHintMember": "You can invite employees. Other roles are given by an organization owner.",
       "rolePlaceholder": "Choose a role",
       "noRoles": "You cannot grant any role here.",
       "scope": "Access to",
@@ -746,7 +747,7 @@
       "errors": {
         "ALREADY_MEMBER": "This person is already a member.",
         "INVITATION_PENDING_EXISTS": "A pending invitation already exists for this email. Resend or revoke it first.",
-        "DELEGATION_DENIED": "You cannot invite someone into a role or scope above your own.",
+        "DELEGATION_DENIED": "You cannot invite someone into this role here. Roles other than Employee are given by an organization owner.",
         "ROLE_NOT_INVITABLE": "The owner role is assigned through ownership transfer.",
         "VALIDATION_FAILED": "Check the details and try again.",
         "FORBIDDEN": "You do not have permission to invite members.",

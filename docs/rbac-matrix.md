@@ -9,6 +9,8 @@ Roles are editable collections of permissions (spec p.3). The package `@plan/per
 - Deny by default. A membership that is not `active` (suspended, removed, invited) is denied everything. Resources of another organization are always denied.
 - Each permission has a narrowest effective scope in the catalog. A grant scoped narrower than that is ignored for that permission (for example `org.manage`, `role.manage`, `audit.read` only work on organization-scoped grants).
 - Delegation (`canGrant`): a granter needs `role.grant` (or `client.manage_access` for client roles) at the target scope, must hold every permission of the role at that target, and can never grant at a scope broader than their own. Editing a role definition (`role.manage`) is limited the same way.
+- Giving roles to people is for organization owners, on the members page and in invitations alike. Others who hold `member.invite` can invite into Employee only (and people who lead a project can invite clients to it). Department Manager keeps `role.grant` because the delegation rule above asks for it when an employee is invited.
+- Tenant support access is no membership (`membershipType: support`): it gets the granted read permissions, and routes without a permission answer 403 unless they are marked `@SupportReadable()`.
 - Platform administrator is a deployment role outside tenants and is not part of this matrix. Tenant support access is time-limited (grant `expiresAt`), scoped, and audited.
 
 ## Default roles

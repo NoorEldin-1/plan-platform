@@ -39,6 +39,8 @@ export interface InviteMemberDialogProps {
   onInvite?: (input: CreateInviteInput) => Promise<InviteActionResult<IssuedInvite>>;
   /** False when an administrator turned guest and client invitations off: those roles are not offered. */
   allowGuests?: boolean;
+  /** False when the person inviting is no organization owner: only Employee (and client) can be offered then. */
+  byOwner?: boolean;
   /** Language of the invitation e-mail. Defaults to the organization's default on the server. */
   emailLocale?: 'en' | 'ar';
 }
@@ -61,6 +63,7 @@ export function InviteMemberDialog({
   onInvited,
   onInvite = createInvitationAction,
   allowGuests = true,
+  byOwner = true,
   emailLocale,
 }: InviteMemberDialogProps) {
   const t = useTranslations('invites.dialog');
@@ -68,10 +71,10 @@ export function InviteMemberDialog({
   const toast = useToast();
   const formId = `inv${useId().replace(/:/g, '')}`;
   const options = useMemo(
-    () => invitableRoles(roles).filter((r) => allowGuests || !isGuestRole(r)),
-    [roles, allowGuests],
+    () => invitableRoles(roles, { byOwner }).filter((r) => allowGuests || !isGuestRole(r)),
+    [roles, allowGuests, byOwner],
   );
-  const guestsHidden = !allowGuests && invitableRoles(roles).some(isGuestRole);
+  const guestsHidden = !allowGuests && invitableRoles(roles, { byOwner }).some(isGuestRole);
 
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState(false);
@@ -257,7 +260,13 @@ export function InviteMemberDialog({
           <Field
             label={t('role')}
             hint={
-              options.length === 0 ? t('noRoles') : guestsHidden ? t('guestsOff') : t('roleHint')
+              options.length === 0
+                ? t('noRoles')
+                : guestsHidden
+                  ? t('guestsOff')
+                  : byOwner
+                    ? t('roleHint')
+                    : t('roleHintMember')
             }
             required
           >

@@ -182,6 +182,17 @@ describe('issuing an invitation', () => {
       scope,
     });
     expectError(above, 403, 'DELEGATION_DENIED');
+    // Nor into any other staff role, even one that carries less than the manager holds.
+    const custom = await w.factories.role(orgA.id, { permissions: ['project.read'] });
+    expectError(
+      await dm.post(routes.invitations(orgA.id), {
+        email: email('dm-custom'),
+        roleId: custom.id,
+        scope,
+      }),
+      403,
+      'DELEGATION_DENIED',
+    );
     const denied = await auditRows(w, orgA.id, { operation: 'member.invite', outcome: 'denied' });
     expect(denied.length).toBeGreaterThan(0);
   });

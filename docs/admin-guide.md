@@ -25,9 +25,9 @@ Status: covers Phases 1 to 3 and the merged Phase 4 features; sections marked TO
 Choose the successor (an active member), type the confirmation word, and optionally pick the role the previous owner keeps. The organization is never without an owner during the transfer.
 
 ## Invitations
-- Invite by e-mail address, role and scope (only roles you may grant, never Owner; ownership moves only by transfer). The link is single use, bound to the organization and the address, and expires (default 7 days, configurable with `INVITATION_TTL_DAYS`, 1 to 30).
+- Invite by e-mail address, role and scope (organization owners: any role except Owner, which moves only by transfer; everybody else who may invite: Employee, and clients on the projects they lead). The link is single use, bound to the organization and the address, and expires (default 7 days, configurable with `INVITATION_TTL_DAYS`, 1 to 30).
 - Pending, accepted, revoked and expired invitations are listed; revoke a pending one, or resend to issue a new link (the old link stops working).
-- An invitation stops being usable when the member who issued it is suspended or removed.
+- An invitation ends when the member who sent it is suspended or removed (each one is written to the audit log), and it is refused when that member may no longer give the role at the time it is accepted. Whoever resends an invitation answers for it from then on.
 - Delivery: invitations are written to the outbox and e-mailed by the notification worker. Locally e-mail goes to Mailpit (`http://localhost:8025`); production needs an SMTP relay (`SMTP_*`, `EMAIL_FROM`) and `APP_URL`. The link token is sealed in the outbox with `INVITATION_SEAL_KEY` (falls back to `SESSION_SECRET`); API and worker must share it.
 - Token endpoints are rate limited (`INVITE_RATE_LIMIT_PER_MINUTE`, default 30).
 
