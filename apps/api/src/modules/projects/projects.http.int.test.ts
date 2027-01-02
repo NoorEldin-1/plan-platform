@@ -535,7 +535,7 @@ describe('GET /projects and GET /projects/:id', () => {
     } while (cursor);
     expect(pages).toBe(3);
     expect(seen).toEqual(ids);
-    await moveProject(api, ids[0], 'archived');
+    await moveProject(api, ids[0]!, 'archived');
     const open = await api.get<Page<Project>>('projects', { query: { limit: 50 } });
     expect(open.body.items.map((i) => i.id)).not.toContain(ids[0]);
     const all = await api.get<Page<Project>>('projects', { query: { status: 'all', limit: 50 } });
