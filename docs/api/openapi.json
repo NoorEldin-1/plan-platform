@@ -18959,6 +18959,61 @@
         }
       }
     },
+    "/notifications/unsubscribe": {
+      "get": {
+        "operationId": "get_notifications_unsubscribe",
+        "summary": "show",
+        "tags": [
+          "notifications"
+        ],
+        "x-source": "apps/api/src/modules/notifications/unsubscribe.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "post_notifications_unsubscribe",
+        "summary": "unsubscribe",
+        "tags": [
+          "notifications"
+        ],
+        "x-source": "apps/api/src/modules/notifications/unsubscribe.controller.ts",
+        "x-access": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
     "/notifications": {
       "get": {
         "operationId": "get_notifications",

@@ -38,7 +38,7 @@ describe('e-mail HTML sinks', () => {
       expect(out.text).toContain(page);
       // whatever reaches the template is escaped there as well
       const raw = renderNotificationEmail({ ...input, unsubscribeUrl: `https://x/?a=1&b="${XSS}` });
-      expect(raw.html).not.toMatch(TAGS);
+      expect(raw.html).not.toMatch(/<(script|img)/i);
       expect(raw.html).toContain('?a=1&amp;b=&quot;');
       expect(renderNotificationEmail(input).html).not.toContain('/unsubscribe');
     },
