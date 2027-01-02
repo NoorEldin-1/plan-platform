@@ -1,0 +1,8 @@
+{
+  "name": "plan-mcp-inspector",
+  "private": true,
+  "description": "The MCP Inspector of the live check, installed from this lockfile (integrity hashes) with npm ci.",
+  "dependencies": {
+    "@modelcontextprotocol/inspector": "2.20.0"
+  }
+}

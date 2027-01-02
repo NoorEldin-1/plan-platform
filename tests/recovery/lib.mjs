@@ -138,7 +138,10 @@ export function tableFingerprints(container, db = 'plan') {
  */
 export function backupImage(script, args, env, work, { expectFailure = false } = {}) {
   // The image stages its work in a folder of its own user; this run has the runner's uid, so it works in /tmp.
-  const envArgs = Object.entries({ BACKUP_WORK_DIR: '/tmp', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+  const envArgs = Object.entries({ BACKUP_WORK_DIR: '/tmp', ...env }).flatMap(([k, v]) => [
+    '-e',
+    `${k}=${v}`,
+  ]);
   const argv = [
     'run',
     '--rm',

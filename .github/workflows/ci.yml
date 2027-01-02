@@ -47,7 +47,7 @@ jobs:
       e2e_shards: ${{ steps.plan.outputs.e2e_shards }}
       e2e_shard_count: ${{ steps.plan.outputs.e2e_shard_count }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       # FAST mode only for a draft pull request; every other trigger (non-draft PR, ready_for_review, push to main,
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: static
@@ -86,7 +86,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: coverage
@@ -151,7 +151,7 @@ jobs:
       APP_URL: http://localhost:3000
       API_URL: http://localhost:4000
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Creates plan_migrator, plan_app and plan_worker exactly as the local compose stack does.
       - name: Bootstrap database roles (same SQL as local dev)
         run: PGPASSWORD=plan psql -h localhost -U plan -d plan -v ON_ERROR_STOP=1 -f infrastructure/postgres/init/01-roles-and-db.sql
@@ -168,11 +168,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: build
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: next-cache
         with:
           path: apps/web/.next-*/cache
@@ -184,18 +184,18 @@ jobs:
       # docs/api/openapi.json is generated from the controllers and their zod schemas (needs the build above).
       # A stale file fails the job; the regenerated file is uploaded so it can be committed as is.
       - run: node scripts/openapi.mjs && git diff --exit-code -- docs/api/openapi.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: openapi-generated
           retention-days: 2
           path: docs/api/openapi.json
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: always() && steps.next-cache.outputs.cache-hit != 'true'
         with:
           path: apps/web/.next-*/cache
           key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: build-output
           include-hidden-files: true
@@ -222,11 +222,11 @@ jobs:
         run: ${{ fromJSON(needs.changes.outputs.runs) }}
         shard: ${{ fromJSON(needs.changes.outputs.e2e_shards) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: e2e
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: build-output
       # db:seed runs from TypeScript source and needs the generated Prisma client (gitignored, not in the artifact).
@@ -234,7 +234,7 @@ jobs:
       - name: Resolve versions for cache keys
         id: ver
         run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: pw-cache
         with:
           path: ~/.cache/ms-playwright
@@ -246,7 +246,7 @@ jobs:
           else
             pnpm exec playwright install --with-deps chromium
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: always() && steps.pw-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.cache/ms-playwright
@@ -255,7 +255,7 @@ jobs:
       - name: Week number (refreshes the images that use a moving tag)
         id: week
         run: echo "w=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: img-cache
         with:
           path: ~/docker-images.tar
@@ -268,7 +268,7 @@ jobs:
             docker compose -f infrastructure/docker-compose.dev.yml pull
             docker save -o ~/docker-images.tar $(docker compose -f infrastructure/docker-compose.dev.yml config --images | sort -u)
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: always() && steps.img-cache.outputs.cache-hit != 'true'
         with:
           path: ~/docker-images.tar
@@ -285,14 +285,14 @@ jobs:
           set -f
           read -r -a specs <<< "$E2E_SPECS"
           node scripts/e2e-stack.mjs -- "--shard=${{ matrix.shard }}/$E2E_SHARD_COUNT" "${specs[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: blob-report-r${{ matrix.run }}-s${{ matrix.shard }}
           path: blob-report
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-failure-r${{ matrix.run }}-s${{ matrix.shard }}
@@ -309,11 +309,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: report
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: blob-report-*
           path: all-blobs
@@ -326,13 +326,13 @@ jobs:
         run: |
           pnpm exec playwright merge-reports --reporter=html,json ./all-blobs
           node scripts/e2e-shard.mjs timings merged-report.json e2e-timings.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: playwright-report
           retention-days: 14
       # Input for duration-balanced sharding: commit it as scripts/e2e-timings.json when the suite has drifted.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-timings
           path: e2e-timings.json
@@ -349,21 +349,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Prometheus config and rules
         run: |
           set -euo pipefail
           cd infrastructure/monitoring/prometheus
-          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0 check rules rules/plan.rules.yml
-          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0 test rules tests/plan.rules.test.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 check rules rules/plan.rules.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/w" -w /w prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 test rules tests/plan.rules.test.yml tests/host.test.yml
           # check config needs the referenced files to exist; the token file and rules are in the tree
-          docker run --rm --entrypoint promtool -v "$PWD:/etc/prometheus" -v "$PWD/dev-metrics-token:/etc/prometheus/secrets/metrics_token:ro" -v "$PWD/rules:/etc/prometheus/rules:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool -v "$PWD:/etc/prometheus" -v "$PWD/dev-metrics-token:/etc/prometheus/secrets/metrics_token:ro" -v "$PWD/rules:/etc/prometheus/rules:ro" prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 check config /etc/prometheus/prometheus.yml
       - name: Alertmanager config
         run: |
-          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/monitoring/alertmanager:/c" prom/alertmanager:v0.28.1 check-config /c/alertmanager.yml
+          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/monitoring/alertmanager:/c" prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba check-config /c/alertmanager.yml
+      - name: Watchers and off-site copies (infrastructure/ops)
+        run: |
+          set -euo pipefail
+          python3 infrastructure/ops/watch.test.py
+          shellcheck infrastructure/ops/*.sh
+          bash infrastructure/ops/offsite-pull.test.sh
       - name: Grafana dashboards
         run: |
           node infrastructure/monitoring/scripts/lint-dashboards.mjs
@@ -380,13 +386,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the upgrade drill checks out the previous release tag
       - uses: ./.github/actions/setup
         with:
           turbo-key: recovery
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: build-output
       - run: pnpm --filter @plan/database exec prisma generate
@@ -407,7 +413,7 @@ jobs:
         run: node tests/recovery/drill.mjs
       - name: Upgrade drill (previous release dump to head)
         run: node tests/recovery/upgrade-drill.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: recovery-logs
@@ -423,7 +429,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the secret scan reads the whole history
       - uses: ./.github/actions/setup
@@ -440,7 +446,7 @@ jobs:
           gitleaks() {
             docker run --rm -v "$PWD:/repo" -w /repo \
               -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
-              zricethezav/gitleaks:v8.24.2 "$@"
+              zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 "$@"
           }
           gitleaks dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
           gitleaks git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
@@ -448,7 +454,7 @@ jobs:
         if: needs.changes.outputs.infra == 'true'
         run: |
           set -euo pipefail
-          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1 "$@"; }
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo" -w /repo aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7 "$@"; }
           # Fails on HIGH/CRITICAL with a fix available; exceptions in .trivyignore (reason + expiry each).
           trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --pkg-types library --ignorefile .trivyignore pnpm-lock.yaml
           found=0
@@ -487,24 +493,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: prod-like
       - name: Packaging checks (env templates, compose, realm, nginx, Dockerfile)
-        run: node --test infrastructure/prod/tests/packaging.test.mjs
+        run: node --test infrastructure/prod/tests/packaging.test.mjs scripts/deploy/*.test.mjs
       - name: shellcheck
         run: shellcheck -x scripts/deploy/*.sh infrastructure/prod/ci/prod-like.sh
       - name: Production monitoring configs (promtool, amtool)
         run: |
           set -euo pipefail
           tok=$(mktemp); echo ci > "$tok"
-          docker run --rm --entrypoint promtool -v "$PWD/infrastructure/prod/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/infrastructure/monitoring/prometheus/rules:/etc/prometheus/rules:ro" -v "$tok:/etc/prometheus/secrets/metrics_token:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
-          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/prod/monitoring:/c:ro" prom/alertmanager:v0.28.1 check-config /c/alertmanager.example.yml
+          docker run --rm --entrypoint promtool -v "$PWD/infrastructure/prod/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" -v "$PWD/infrastructure/monitoring/prometheus/rules:/etc/prometheus/rules:ro" -v "$tok:/etc/prometheus/secrets/metrics_token:ro" prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint amtool -v "$PWD/infrastructure/prod/monitoring:/c:ro" prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba check-config /c/alertmanager.example.yml
       - name: Resolve versions for cache keys
         id: ver
         run: echo "pw=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: pw-cache
         with:
           path: ~/.cache/ms-playwright
@@ -519,7 +525,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libnss3-tools
       - name: Prod-like drill
         run: infrastructure/prod/ci/prod-like.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: prod-like-failure
@@ -536,8 +542,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: node scripts/check-docs.mjs
@@ -551,11 +557,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: grafana/setup-k6-action@v1
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
       - run: node --test scripts/perf/*.test.mjs
       - run: k6 inspect tests/load/main.js > /dev/null
 
@@ -570,7 +576,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           turbo-key: security
@@ -578,7 +584,7 @@ jobs:
       - name: Pull the PostgreSQL image (Testcontainers)
         run: docker pull pgvector/pgvector:pg16
       - run: pnpm test:security
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: security-results

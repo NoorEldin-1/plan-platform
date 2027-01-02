@@ -33,6 +33,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@plan/types": "workspace:^",
     "nodemailer": "^10.6.6"
   }
 }

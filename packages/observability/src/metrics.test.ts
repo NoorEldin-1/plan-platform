@@ -5,6 +5,7 @@ import {
   createMetrics,
   getMetrics,
   httpMetricsMiddleware,
+  metricsToken,
 } from './metrics.js';
 
 describe('metrics registry', () => {
@@ -54,6 +55,20 @@ describe('metrics registry', () => {
     expect(
       await metrics.registry.getSingleMetricAsString('plan_http_requests_total'),
     ).not.toContain('{');
+  });
+});
+
+describe('metricsToken', () => {
+  it('rejects METRICS_TOKEN shorter than 32 in production', () => {
+    const weak = { NODE_ENV: 'production', METRICS_TOKEN: 'short' };
+    expect(() => metricsToken(weak)).toThrow(/METRICS_TOKEN must be at least 32/);
+    expect(metricsToken({ ...weak, METRICS_TOKEN: 'a'.repeat(32) })).toBe('a'.repeat(32));
+    expect(metricsToken({ METRICS_TOKEN: 'short' })).toBe('short');
+  });
+
+  it('is optional', () => {
+    expect(metricsToken({ NODE_ENV: 'production' })).toBeUndefined();
+    expect(metricsToken({ NODE_ENV: 'production', METRICS_TOKEN: ' ' })).toBeUndefined();
   });
 });
 

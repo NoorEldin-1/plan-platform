@@ -16,10 +16,3 @@ services:
       - '127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8081}:8081'
     environment:
       EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-172.30.0.1}
-
-networks:
-  plan:
-    ipam:
-      config:
-        - subnet: ${PLAN_NETWORK_SUBNET:-172.30.0.0/24}
-          gateway: ${EDGE_TRUSTED_PROXY:-172.30.0.1}

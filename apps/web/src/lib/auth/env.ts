@@ -1,4 +1,5 @@
 import { issuerTransportAllowedInProduction } from '@plan/auth';
+import { requireSecret } from '@plan/types';
 
 /** Server-side identity configuration of the web app (read from the environment, never shipped to the browser). */
 
@@ -106,7 +107,11 @@ export function readAuthEnv(env: NodeJS.ProcessEnv = process.env): WebAuthEnv {
     // Compared literally against the `iss` claim: keep exactly what was configured.
     issuer: issuerRaw,
     clientId: required(env, 'OIDC_CLIENT_ID'),
-    clientSecret: required(env, 'OIDC_CLIENT_SECRET'),
+    // Full strength for a real identity provider; the one on this very machine (http) has its development secret.
+    clientSecret: requireSecret('OIDC_CLIENT_SECRET', env.OIDC_CLIENT_SECRET, {
+      production: production && issuer.protocol === 'https:',
+      error: AuthEnvError,
+    }),
     redirectUri: env.OIDC_REDIRECT_URI?.trim() || `${appOrigin}/auth/callback`,
     postLogoutRedirectUri: env.OIDC_POST_LOGOUT_REDIRECT_URI?.trim() || `${appOrigin}/login`,
     sessionSecret,

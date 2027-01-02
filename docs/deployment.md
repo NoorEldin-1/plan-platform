@@ -47,7 +47,15 @@ OpenLiteSpeed setup (done by the operator; nothing here touches a server):
 CI proves edge mode on every change: the prod-like drill puts a throw-away TLS edge in front of the loopback port. It checks HSTS once, OIDC discovery, admin 404, per-visitor sign-in limits (visitor A limited, visitor B not, visitor C claiming to be A in its own `X-Forwarded-For` not), and that nginx logs the visitor addresses.
 
 ## Separate services on Dokploy
-Every part runs as its own Dokploy service, built from the `main` branch of the GitLab copy of this repository. Work and tests happen on GitHub; pushing a tested commit to GitLab `main` is the deploy.
+Every part runs as its own Dokploy service, built from the `main` branch of the GitLab copy of this repository. Work and tests happen on GitHub; a tested commit that reaches GitLab `main` is the deploy.
+
+### Releasing
+GitLab `main` is protected: nobody pushes to it, and it takes merge requests only as a fast-forward and only when their pipeline passed. The platform builds `main`, so it never sees a commit without a green gate, and no deploy token exists.
+1. Merge the pull request on GitHub and wait until `CI gate` is green on `main` for that commit.
+2. `git push gitlab <sha>:refs/heads/release/<name> -o merge_request.create -o merge_request.target=main -o merge_request.merge_when_pipeline_succeeds -o merge_request.remove_source_branch`
+3. The pipeline (`.gitlab-ci.yml`) checks that GitHub's gate is green for exactly this commit (`scripts/deploy/verify-github-gate.mjs`), the migration and packaging rules, and secrets. Then GitLab merges by itself, the same commit becomes `main`, and the platform deploys it.
+4. Ten minutes later the `smoke` job checks the public names (`scripts/deploy/smoke-public.sh`).
+
 
 | Service | Source | Notes |
 |---|---|---|
@@ -64,7 +72,8 @@ Every part runs as its own Dokploy service, built from the `main` branch of the 
 - **Contract migrations:** set `PLAN_ALLOW_CONTRACT_MIGRATION=true` on `release` for that one deploy.
 - **Database roles:** `infrastructure/prod/postgres/bootstrap.sql` runs once by hand, on a new installation or to rotate a password.
 - **Backup service:** runs as uid 70 without capabilities. It holds `BACKUP_AGE_RECIPIENT` (a public key) and a read-only object store identity (`S3_CREDENTIALS_FILE`), so neither the service nor the platform's settings can open or delete what it protects. The private key is kept offline, in two places. `BACKUP_REQUIRE_OFFSITE=1` with `BACKUP_OFFSITE_MODE=pull` states that another host fetches the sets (`infrastructure/ops/README.md`). The folder shared with `release` belongs to group 10070, mode 2770.
-- **Identity administration:** nginx's listener 8081 is not published. Tunnel to the edge container's address on the host.
+- **Identity administration:** nginx's listener 8081 is not published and answers its own container only, because `edge` shares the proxy's network with other projects. Scripts: `docker exec` into the `keycloak` container (`kcadm.sh`), or into `edge` for a request to `127.0.0.1:8081`. Browser: on the host, `socat TCP-LISTEN:8081,bind=127.0.0.1,fork EXEC:"nsenter -t <pid of the edge container> -n socat STDIO TCP:127.0.0.1:8081"`, then `ssh -L 8081:127.0.0.1:8081 <server>`. Turn brute-force protection on for the `master` realm too.
+- **Visitor addresses:** `EDGE_TRUSTED_PROXY` on `edge` is the exact address of the proxy container on the shared network, never the whole network: any project there could otherwise claim to be a visitor. It can change when the proxy is recreated; the host watcher (`infrastructure/ops`) reports it.
 
 ## Restore on separate services
 For a lost database or host. Needs the offline private key and, when the host is gone, a set from the off-site copy. Practise it monthly (below) before it is needed.

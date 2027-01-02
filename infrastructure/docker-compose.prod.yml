@@ -75,13 +75,15 @@ services:
       UPLOAD_PROXY_MAX_BODY: ${UPLOAD_PROXY_MAX_BODY:-30m}
       # Standalone: trust nothing outside the container. Edge mode (compose.edge.yml): the compose network gateway.
       EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-127.0.0.1}
+      # The published admin port (loopback of the host): its connections arrive from the gateway of this network.
+      ADMIN_TRUSTED_SOURCE: ${EDGE_TRUSTED_PROXY:-172.30.0.1}
       # Edge mode: the edge sends HSTS itself.
       EDGE_HSTS: ''
       WEB_HOST: web
       API_HOST: api
       KEYCLOAK_HOST: keycloak
       S3_HOST: seaweedfs
-      NGINX_ENVSUBST_FILTER: ^(PLAN_DOMAIN|AUTH_DOMAIN|FILES_DOMAIN|INTERNAL_PROXY_SECRET|UPLOAD_PROXY_MAX_BODY|EDGE_TRUSTED_PROXY|EDGE_HSTS|WEB_HOST|API_HOST|KEYCLOAK_HOST|S3_HOST)$$
+      NGINX_ENVSUBST_FILTER: ^(PLAN_DOMAIN|AUTH_DOMAIN|FILES_DOMAIN|INTERNAL_PROXY_SECRET|UPLOAD_PROXY_MAX_BODY|EDGE_TRUSTED_PROXY|ADMIN_TRUSTED_SOURCE|EDGE_HSTS|WEB_HOST|API_HOST|KEYCLOAK_HOST|S3_HOST)$$
     # Docker-published ports bypass host firewalls (ufw): bind to a specific address when the host has other tenants.
     ports:
       - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
@@ -519,6 +521,11 @@ services:
 
 networks:
   plan:
+    # Fixed, so that nginx can name the gateway (see ADMIN_TRUSTED_SOURCE and compose.edge.yml).
+    ipam:
+      config:
+        - subnet: ${PLAN_NETWORK_SUBNET:-172.30.0.0/24}
+          gateway: ${EDGE_TRUSTED_PROXY:-172.30.0.1}
 
 volumes:
   plan_pgdata:

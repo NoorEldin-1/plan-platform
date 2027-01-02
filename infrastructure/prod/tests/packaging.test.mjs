@@ -918,6 +918,62 @@ test('nginx: /metrics denied on every https host, https redirect, websocket upgr
   );
 });
 
+test('admin listener 8081 denies non-loopback clients', () => {
+  const conf = read('infrastructure/nginx/templates/default.conf.template');
+  const admin = conf.split(/\nserver \{/).find((s) => /listen 8081 default_server;/.test(s));
+  assert.match(admin, /allow 127\.0\.0\.1;\n\s+allow \$\{ADMIN_TRUSTED_SOURCE\};\n\s+deny all;/);
+  // The rule must see the TCP peer: no request header may set the address on this listener.
+  assert.match(admin, /real_ip_header proxy_protocol;/);
+  assert.doesNotMatch(admin, /listen 8081[^;]*proxy_protocol/);
+  assert.match(
+    read('infrastructure/nginx/Dockerfile'),
+    /ADMIN_TRUSTED_SOURCE=127\.0\.0\.1 /,
+    'the image trusts itself only',
+  );
+});
+
+test('every CI action and scanner image is pinned by SHA/digest', () => {
+  const files = [
+    ...readdirSync(join(root, '.github/workflows')).map((f) => `.github/workflows/${f}`),
+    '.github/actions/setup/action.yml',
+  ];
+  for (const file of files) {
+    const text = read(file);
+    for (const [, ref] of text.matchAll(/uses: (\S+)/g)) {
+      if (ref.startsWith('./')) continue;
+      assert.match(ref, /@[0-9a-f]{40}$/, `${file}: ${ref}`);
+    }
+    for (const [, image] of text.matchAll(
+      /((?:zricethezav\/gitleaks|aquasec\/trivy|prom\/\w+):[^\s"]+)/g,
+    ))
+      assert.match(image, /@sha256:[0-9a-f]{64}$/, `${file}: ${image}`);
+    assert.doesNotMatch(text, /\bnpx -y\b/, `${file}: tools come from a lockfile`);
+  }
+  const gitlab = read('.gitlab-ci.yml');
+  for (const [, image] of gitlab.matchAll(/^ {2}\w+_IMAGE: (\S+)$/gm))
+    assert.match(image, /@sha256:[0-9a-f]{64}$/, image);
+  // Images are only used through those variables.
+  for (const [, image] of gitlab.matchAll(/^\s+(?:image|name): (\S+)$/gm))
+    assert.match(image, /^\$\w+_IMAGE$/, image);
+});
+
+test('gitlab pipeline: smoke on main needs the verify jobs', () => {
+  const gitlab = read('.gitlab-ci.yml');
+  const jobs = new Map(
+    gitlab
+      .split(/\n(?=[a-z][\w-]*:\n)/)
+      .slice(1)
+      .map((block) => [block.slice(0, block.indexOf(':')), block]),
+  );
+  const verify = [...jobs].filter(([, b]) => /stage: verify/.test(b)).map(([name]) => name);
+  assert.deepEqual(verify.sort(), ['github-gate', 'migrations-and-packaging', 'secrets']);
+  const needs = /needs: \[([^\]]+)\]/.exec(jobs.get('smoke'))[1].split(', ');
+  assert.deepEqual(needs.sort(), verify);
+  assert.match(jobs.get('smoke'), /\$CI_COMMIT_BRANCH == "main"/);
+  assert.match(jobs.get('github-gate'), /verify-github-gate\.mjs "\$CI_COMMIT_SHA"/);
+  for (const [name, block] of jobs) assert.doesNotMatch(block, /allow_failure/, name);
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Separate services (docs/deployment.md "Separate services on Dokploy").
 

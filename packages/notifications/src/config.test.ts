@@ -89,7 +89,25 @@ describe('loadInvitationDeliveryConfig', () => {
         ...base,
         APP_URL: 'https://plan.example.com',
         NODE_ENV: 'production',
+        SESSION_SECRET: 'x7Gq2Zp9Lm4Vt8Rk1Ws6Yd3Hb5Nc0Jf-prod-secret',
       }).appUrl,
     ).toBe('https://plan.example.com');
+  });
+
+  it('rejects a short or development seal key in production', () => {
+    const prod = { APP_URL: 'https://plan.example.com', NODE_ENV: 'production' };
+    for (const weak of [
+      'short',
+      'plan-dev-only-invitation-seal-secret-do-not-use-in-production',
+      '<openssl rand -hex 32> and some more characters',
+    ]) {
+      expect(() => loadInvitationDeliveryConfig({ ...prod, INVITATION_SEAL_KEY: weak })).toThrow(
+        NotificationsConfigError,
+      );
+      // The fallback follows the same rule.
+      expect(() => loadInvitationDeliveryConfig({ ...prod, SESSION_SECRET: weak })).toThrow(
+        /at least 32 characters/,
+      );
+    }
   });
 });
