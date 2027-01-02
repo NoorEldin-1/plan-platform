@@ -205,8 +205,15 @@ describe('MFA step-up (MFA_ENFORCEMENT=enforce)', () => {
     it('the assistant card needs the second factor of the session that confirms it', async () => {
       const fresh = await h.freshOrg('MFA assistant');
       await enable(fresh.org.id);
-      const as = (amr: string[]) => h.api.as(fresh.owner.user, fresh.org.id, { claims: { amr } });
-      const actor = await h.actor(fresh.org.id, fresh.owner.user);
+      // Not the owner: a privileged role is stopped by the route already, this is about the action behind it.
+      await h.factories.role(fresh.org.id, {
+        key: 'settings_mfa',
+        name: 'Settings',
+        permissions: ['settings.manage', 'ai.use'],
+      });
+      const { user } = await fresh.addMember('settings_mfa');
+      const as = (amr: string[]) => h.api.as(user, fresh.org.id, { claims: { amr } });
+      const actor = await h.actor(fresh.org.id, user);
       const conversation = await h.app.get(ConversationsService).create(actor, 'MFA');
       const card = () =>
         h.app
