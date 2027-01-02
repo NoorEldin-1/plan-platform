@@ -1,3 +1,4 @@
+import type { ByteBudget } from './byte-budget.js';
 import type { UploadPolicy } from './config.js';
 import { ObjectTooLargeError, ScannerUnavailableError, StorageError } from './errors.js';
 import type { Scanner } from './clamav.js';
@@ -45,6 +46,8 @@ export interface ScanDeps {
   scanner: Scanner;
   /** The CURRENT policy: applied again on the bytes the scan sees. */
   policy: UploadPolicy;
+  /** Shared by the scans of one process: a scan waits until its file fits. Absent: no limit. */
+  budget?: ByteBudget;
   onQuarantine?: (info: { fileId: string; signature: string }) => void;
 }
 
@@ -60,11 +63,26 @@ export async function processScan(
   organizationId: string,
   fileId: string,
 ): Promise<ScanOutcome> {
-  const { repository, store, scanner, policy } = deps;
+  const { repository } = deps;
   const file = await repository.load(organizationId, fileId);
   if (!file) throw new ScanFatalError('file not found');
   if (file.status !== 'uploaded') return { result: 'skipped' }; // already has a verdict, or was refused
 
+  // The whole file stays in memory until its verdict: what was verified and scanned is exactly what is stored.
+  const release = await deps.budget?.acquire(file.sizeBytes);
+  try {
+    return await scanFile(deps, organizationId, file);
+  } finally {
+    release?.();
+  }
+}
+
+async function scanFile(
+  deps: ScanDeps,
+  organizationId: string,
+  file: ScanFileRecord,
+): Promise<ScanOutcome> {
+  const { repository, store, scanner, policy } = deps;
   const incoming = incomingKey(organizationId, file.id);
   const final = finalKey(organizationId, file.id);
   const quarantine = async (signature: string): Promise<ScanOutcome> => {

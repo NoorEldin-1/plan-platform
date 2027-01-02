@@ -7,7 +7,7 @@ import {
   checkIntent,
   finalKey,
   incomingKey,
-  verifyContent,
+  verifyContentStream,
   type CheckedIntent,
 } from '@plan/storage';
 import type { Actor } from '../organizations/actor.js';
@@ -15,6 +15,7 @@ import { recordChange } from '../organizations/audit.js';
 import { assertNoLegalHold } from '../legal-holds/legal-hold.guard.js';
 import { forbidden, notFound } from '../organizations/errors.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { CompletionSlots } from './completion-slots.js';
 import { FileLifecycleHooks } from './files.lifecycle.js';
 import { FileAuthorizerRegistry, type FileTargetAuthorizer } from './files.authorizers.js';
 import { FILES_RUNTIME, type FilesRuntime } from './files.config.js';
@@ -29,6 +30,7 @@ import {
   type UploadTicketDto,
 } from './files.dto.js';
 import {
+  UploadBusyException,
   fileInUse,
   notAvailable,
   storageUnavailable,
@@ -68,6 +70,7 @@ export class FilesService {
     private readonly authorizers: FileAuthorizerRegistry,
     private readonly projects: ProjectsService,
     private readonly lifecycle: FileLifecycleHooks,
+    private readonly slots: CompletionSlots,
   ) {}
 
   private rt(): FilesRuntime {
@@ -176,35 +179,13 @@ export class FilesService {
       sizeBytes: Number(file.sizeBytes),
       sha256: file.sha256,
     };
+    const release = this.slots.tryAcquire(file.id);
+    if (!release) throw new UploadBusyException();
     let rejection: UploadRejectedError | undefined;
-    const head = await rt.store.head(key);
-    if (!head) throw uploadIncomplete();
-    if (head.size > rt.policy.maxBytes) {
-      rejection = new UploadRejectedError(
-        'SIZE_EXCEEDED',
-        'The uploaded file is larger than allowed',
-      );
-    } else {
-      let bytes: Buffer | null;
-      try {
-        bytes = await rt.store.get(key, rt.policy.maxBytes);
-      } catch (e) {
-        if (!(e instanceof ObjectTooLargeError)) throw e;
-        bytes = null;
-        rejection = new UploadRejectedError(
-          'SIZE_EXCEEDED',
-          'The uploaded file is larger than allowed',
-        );
-      }
-      if (!bytes && !rejection) throw uploadIncomplete();
-      if (bytes) {
-        try {
-          verifyContent(rt.policy, intent, bytes);
-        } catch (e) {
-          if (!(e instanceof UploadRejectedError)) throw e;
-          rejection = e;
-        }
-      }
+    try {
+      rejection = await this.verifyUploaded(rt, key, intent);
+    } finally {
+      release();
     }
     if (rejection) {
       await this.reject(actor, file.id, rejection.code);
@@ -265,6 +246,29 @@ export class FilesService {
       });
       return toFileDto({ ...updated, version });
     });
+  }
+
+  /** Reads the object once, in pieces (never as a whole in memory), and says why it must be refused, if it must. */
+  private async verifyUploaded(
+    rt: FilesRuntime,
+    key: string,
+    intent: CheckedIntent,
+  ): Promise<UploadRejectedError | undefined> {
+    const tooLarge = () =>
+      new UploadRejectedError('SIZE_EXCEEDED', 'The uploaded file is larger than allowed');
+    const head = await rt.store.head(key);
+    if (!head) throw uploadIncomplete();
+    if (head.size > rt.policy.maxBytes) return tooLarge();
+    try {
+      const body = await rt.store.openStream(key, rt.policy.maxBytes);
+      if (!body) throw uploadIncomplete();
+      await verifyContentStream(rt.policy, intent, body);
+      return undefined;
+    } catch (e) {
+      if (e instanceof ObjectTooLargeError) return tooLarge();
+      if (e instanceof UploadRejectedError) return e;
+      throw e;
+    }
   }
 
   /** The caller's own file, after re-authorizing on its target (access may have changed since the intent). */

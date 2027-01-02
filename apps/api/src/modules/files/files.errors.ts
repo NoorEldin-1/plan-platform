@@ -14,6 +14,7 @@ export const FILE_ERROR = {
   NOT_AVAILABLE: 'FILE_NOT_AVAILABLE',
   UPLOAD_INCOMPLETE: 'UPLOAD_INCOMPLETE',
   UPLOAD_EXPIRED: 'UPLOAD_EXPIRED',
+  UPLOAD_BUSY: 'UPLOAD_BUSY',
   TOO_MANY_PENDING: 'TOO_MANY_PENDING_UPLOADS',
   STORAGE_UNAVAILABLE: 'FILES_UNAVAILABLE',
   IN_USE: 'FILE_IN_USE',
@@ -63,6 +64,17 @@ export const uploadExpired = (): GoneException =>
     code: FILE_ERROR.UPLOAD_EXPIRED,
     message: 'The upload expired; start a new one',
   });
+
+/** Too many uploads are being verified right now (or this one already is). The controller adds `Retry-After`. */
+export class UploadBusyException extends ServiceUnavailableException {
+  readonly retryAfterSeconds = 2;
+  constructor() {
+    super({
+      code: FILE_ERROR.UPLOAD_BUSY,
+      message: 'Other uploads are being checked; try again in a moment',
+    });
+  }
+}
 
 export const tooManyPending = (limit: number): HttpException =>
   new HttpException(

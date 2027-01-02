@@ -22,6 +22,7 @@ import { expectUnauthorized, type ActingClient } from '@plan/testing';
 import { moveProject } from '../../testing/move-project.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import { CompletionSlots } from './completion-slots.js';
 import { FileAuthorizerRegistry } from './files.authorizers.js';
 
 // Task 2.7: the files API against the real module stack, a real PostgreSQL (RLS enforced), a real SeaweedFS
@@ -384,9 +385,30 @@ describe('upload -> complete -> scan -> download', () => {
     const results = await Promise.all(
       [1, 2, 3].map(() => pmA().post<FileDto>(`files/${ticket.body.file.id}/complete`, {})),
     );
-    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
-    expect(new Set(results.map((r) => r.body.version?.versionNo))).toEqual(new Set([1]));
+    // one of them does the work; whoever comes while it runs is asked to try again, and then sees the result
+    for (const r of results) {
+      if (r.status === 200) expect(r.body.version?.versionNo).toBe(1);
+      else expect([r.status, errCode(r)]).toEqual([503, 'UPLOAD_BUSY']);
+    }
+    const again = await pmA().post<FileDto>(`files/${ticket.body.file.id}/complete`, {});
+    expect(again.status, again.text).toBe(200);
+    expect(again.body.version?.versionNo).toBe(1);
     expect(await outboxScans(h.fx.orgA.id, ticket.body.file.id)).toHaveLength(1);
+  });
+
+  it('parallel completes are bounded: 503 with Retry-After when saturated, and the upload is not lost', async () => {
+    const t: Target = { resourceType: 'project', resourceId: await mkProject() };
+    const bytes = PNG();
+    const ticket = await pmA().post<Ticket>('files/uploads', intent(t, bytes));
+    await put(ticket.body, bytes);
+    const slots = h.app.get(CompletionSlots, { strict: false });
+    const held = [1, 2, 3, 4].map((i) => slots.tryAcquire(`other-${i}`)!);
+    const path = `files/${ticket.body.file.id}/complete`;
+    const busy = await pmA().post(path, {});
+    expect([busy.status, errCode(busy)]).toEqual([503, 'UPLOAD_BUSY']);
+    expect(busy.headers.get('retry-after')).toBe('2');
+    for (const free of held) free();
+    expect((await pmA().post<FileDto>(path, {})).body.status).toBe('uploaded');
   });
 
   it('attaches to a project too (no version)', async () => {

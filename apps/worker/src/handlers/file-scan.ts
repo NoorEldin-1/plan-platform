@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@plan/database';
 import { realtimeRooms, type RealtimePublisher } from '@plan/notifications';
 import {
+  ByteBudget,
   ScanFatalError,
   ScanRetryError,
   processScan,
@@ -65,6 +66,8 @@ export function createScanRepository(db: PrismaClient): ScanRepository {
 export function createFileScanHandler(deps: FileScanHandlerDeps): EventHandler {
   const { db, store, scanner, policy, realtime, logger } = deps;
   const repository = createScanRepository(db);
+  // Scans run side by side; their files together never take more memory than two of the largest allowed.
+  const budget = new ByteBudget(2 * policy.maxBytes);
   /** Best effort: whoever misses it sees the state of the file with the next load of the message. */
   const announce = async (organizationId: string, fileId: string, clean: boolean) => {
     if (!realtime) return;
@@ -100,6 +103,7 @@ export function createFileScanHandler(deps: FileScanHandlerDeps): EventHandler {
             store,
             scanner,
             policy,
+            budget,
             onQuarantine: (info) => logger?.warn('file quarantined', info),
           },
           event.organizationId,
