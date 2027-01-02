@@ -3,7 +3,7 @@
 Summaries of the core state machines. Detailed behavior: spec pp.4-9.
 
 ## Project lifecycle
-Draft -> Active -> On Hold <-> Active -> Delivered -> Archived. Delivery requires designated gates (mandatory approvals, required deliverables). Archived is read-only; audit history is kept.
+Draft -> Active -> On Hold <-> Active -> Delivered -> Archived. Delivery requires the required deliverables and, for a project with a procedure, every gate approved and every required stage done or merged (422 `DELIVERY_GATES_NOT_MET` names them). Archiving or deleting a project cancels the approvals waiting on its tasks, gates, change requests and client deliverables; after a restore, finished phases go for approval again. Archived is read-only; audit history is kept.
 
 ## Task states
 Backlog -> To Do -> In Progress -> Submitted -> In Review -> (Pending Approval) -> Completed. Review or approval may return Changes Requested; the assignee resubmits a fresh revision. Any active task may become Blocked (reason + previous state recorded) or Cancelled. Every transition saves status history; writes use optimistic concurrency (`expectedVersion`, 409 on stale).

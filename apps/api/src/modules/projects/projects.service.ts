@@ -6,6 +6,7 @@ import {
   availableTransitions,
   canTransition,
   deliveryBlockers,
+  procedureDefinition,
   expandTemplate,
   permissionForTransition,
   templateDefinition,
@@ -19,6 +20,7 @@ import { projectTaskProgress } from '../tasks/tasks.progress.js';
 import { afterCommit, flushAfterCommit } from '../../database/after-commit.js';
 import { DB } from '../../database/database.module.js';
 import { RealtimeService } from '../../realtime/realtime.service.js';
+import { ProjectCloseHooks } from './project-close.hooks.js';
 import { ProjectCreateHooks } from './project-create.hooks.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -100,6 +102,7 @@ export class ProjectsService {
   constructor(
     @Inject(DB) private readonly db: PrismaClient,
     private readonly createHooks: ProjectCreateHooks,
+    private readonly closeHooks: ProjectCloseHooks,
     private readonly realtime: RealtimeService,
   ) {}
 
@@ -603,9 +606,15 @@ export class ProjectsService {
             },
           }),
         ]);
-        const blockers = deliveryBlockers({ requiredPending, optionalPending });
+        const blockers = deliveryBlockers({
+          requiredPending,
+          optionalPending,
+          ...(await this.openProcedure(tx, actor.organizationId, before)),
+        });
         if (blockers.length) throw gatesNotMet(blockers);
       }
+      // While the project is still writable: what its requests wait for can be put back.
+      if (to === 'archived') await this.closeHooks.close(tx, actor, id, 'project archived');
       const result = await tx.project.updateMany({
         where: { id, organizationId: actor.organizationId, status: from, version: before.version },
         data: {
@@ -633,6 +642,7 @@ export class ProjectsService {
           ...(input.reason ? { reason: input.reason } : {}),
         },
       });
+      if (from === 'archived') await this.closeHooks.restore(tx, actor, id);
       return this.detail(tx, actor, id);
     });
   }
@@ -646,6 +656,9 @@ export class ProjectsService {
       const before = await this.loadWritable(tx, actor, id, 'project.archive', {
         allowArchived: true,
       });
+      // An archived project is read-only: its requests end after it is marked deleted (the hooks then move nothing).
+      const archived = before.status === 'archived';
+      if (!archived) await this.closeHooks.close(tx, actor, id, 'project deleted');
       const now = new Date();
       const result = await tx.project.updateMany({
         where: { id, organizationId: actor.organizationId, version: before.version },
@@ -658,6 +671,7 @@ export class ProjectsService {
         },
       });
       if (result.count === 0) throw staleVersion('Project');
+      if (archived) await this.closeHooks.close(tx, actor, id, 'project deleted');
       await recordChange(tx, actor, {
         operation: 'project.delete',
         resourceType: 'project',
@@ -668,11 +682,62 @@ export class ProjectsService {
     });
   }
 
+  /** Gates not approved and required stages not finished, of a project that follows a procedure ([] otherwise). */
+  private async openProcedure(
+    tx: Tx,
+    org: string,
+    project: { id: string; procedureTemplateVersionId: string | null },
+  ): Promise<{ pendingGates: string[]; openRequiredStages: string[] }> {
+    if (!project.procedureTemplateVersionId) return { pendingGates: [], openRequiredStages: [] };
+    const [rows, version] = await Promise.all([
+      tx.projectStage.findMany({
+        where: { organizationId: org, projectId: project.id },
+        orderBy: { position: 'asc' },
+        select: { code: true, kind: true, status: true },
+      }),
+      tx.procedureTemplateVersion.findFirst({
+        where: { organizationId: org, id: project.procedureTemplateVersionId },
+        select: { definition: true },
+      }),
+    ]);
+    const required = new Set(
+      version
+        ? procedureDefinition
+            .parse(version.definition)
+            .stages.filter((s) => s.required)
+            .map((s) => s.code)
+        : [],
+    );
+    return {
+      pendingGates: rows
+        .filter((r) => r.kind === 'gate' && r.status !== 'approved')
+        .map((r) => r.code),
+      openRequiredStages: rows
+        .filter(
+          (r) =>
+            r.kind === 'stage' &&
+            required.has(r.code) &&
+            r.status !== 'done' &&
+            r.status !== 'merged',
+        )
+        .map((r) => r.code),
+    };
+  }
+
   /** Detail DTO for a project the caller may read (used by the item endpoints after a change). */
   async detail(tx: Tx, actor: Actor, id: string): Promise<ProjectDetailDto> {
     const row = await this.loadReadable(tx, actor, id);
+    const dto = toDetailDto(row, actor.principal);
     return {
-      ...toDetailDto(row, actor.principal),
+      ...dto,
+      deliveryBlockers: [
+        ...dto.deliveryBlockers,
+        ...deliveryBlockers({
+          requiredPending: 0,
+          optionalPending: 0,
+          ...(await this.openProcedure(tx, row.organizationId, row)),
+        }),
+      ],
       // Progress follows the tasks (task 2.2): completed leaf tasks / eligible leaf tasks.
       progress: await projectTaskProgress(tx, row.organizationId, row.id),
     };

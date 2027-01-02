@@ -1174,12 +1174,18 @@ export const SECTIONS: Section[] = [
           {
             label: { en: 'Delivered', ar: 'تم التسليم' },
             tone: 'blue',
-            hint: { en: '“Mark delivered”', ar: '“تحديد كمُسلَّم”' },
+            hint: {
+              en: '“Mark delivered”, once the required deliverables are done and, with a procedure, every gate is approved and every required stage finished',
+              ar: '“تحديد كمُسلَّم”، بعد ما المخرجات المطلوبة تخلص، ولو المشروع ماشي بإجراء: كل البوابات تتعتمد والمراحل المطلوبة تخلص',
+            },
           },
           {
             label: { en: 'Archived', ar: 'مؤرشف' },
             tone: 'gray',
-            hint: { en: '“Restore” brings it back', ar: '“استعادة” بترجّعه' },
+            hint: {
+              en: 'Approvals that were waiting are cancelled. “Restore” brings it back',
+              ar: 'الاعتمادات اللي كانت مستنية بتتلغي. “استعادة” بترجّعه',
+            },
           },
         ],
       },
@@ -1735,8 +1741,8 @@ export const SECTIONS: Section[] = [
             ar: 'اختار أول يوم وآخر يوم والنوع (سنوية، مرضية، بدون أجر، أخرى)، واضغط “إرسال الطلب”.',
           },
           {
-            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”.',
-            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
+            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”. Managers ask the same way for their own leave: they can record leave for their team, not for themselves.',
+            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”. والمديرين بيطلبوا إجازتهم بنفس الطريقة: يقدروا يسجلوا إجازة لفريقهم، مش لنفسهم.',
           },
         ],
       },

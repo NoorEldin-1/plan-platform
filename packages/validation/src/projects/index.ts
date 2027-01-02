@@ -47,21 +47,39 @@ export function permissionForTransition(
 }
 
 export interface DeliveryBlocker {
-  code: 'REQUIRED_DELIVERABLES_OUTSTANDING';
+  code: 'REQUIRED_DELIVERABLES_OUTSTANDING' | 'PROCEDURE_GATES_PENDING' | 'REQUIRED_STAGES_OPEN';
   count: number;
+  /** The gates or stages in the way (G3, S11), for a project that follows a procedure. */
+  codes?: string[];
 }
 
 /**
- * Gates that stop a project from being marked Delivered. Mandatory approvals join this list when the approval
- * engine (task 2.9) is wired in; today the only gate is required deliverables that are not done.
+ * What stops a project from being marked Delivered: required deliverables that are not done and, for a project that
+ * follows a procedure, gates that are not approved and required stages that are not finished.
  */
 export function deliveryBlockers(input: {
   requiredPending: number;
   optionalPending: number;
+  pendingGates?: readonly string[];
+  openRequiredStages?: readonly string[];
 }): DeliveryBlocker[] {
-  return input.requiredPending > 0
-    ? [{ code: 'REQUIRED_DELIVERABLES_OUTSTANDING', count: input.requiredPending }]
-    : [];
+  const { requiredPending, pendingGates = [], openRequiredStages = [] } = input;
+  const out: DeliveryBlocker[] = [];
+  if (requiredPending > 0)
+    out.push({ code: 'REQUIRED_DELIVERABLES_OUTSTANDING', count: requiredPending });
+  if (pendingGates.length)
+    out.push({
+      code: 'PROCEDURE_GATES_PENDING',
+      count: pendingGates.length,
+      codes: [...pendingGates],
+    });
+  if (openRequiredStages.length)
+    out.push({
+      code: 'REQUIRED_STAGES_OPEN',
+      count: openRequiredStages.length,
+      codes: [...openRequiredStages],
+    });
+  return out;
 }
 
 // ---------------------------------------------------------------------------

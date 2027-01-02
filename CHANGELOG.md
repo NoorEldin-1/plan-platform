@@ -39,6 +39,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - The Team card lists each person once, with the role and the remove button on the same line. Removing someone asks first.
 
 ### Fixed
+- A project that follows a procedure is marked Delivered only when its gates are approved and its required stages are finished; the message names what is missing.
+- Managers can no longer record approved leave for themselves: their own leave is a request that somebody else approves.
+- Archiving or deleting a project cancels the approvals that were waiting on it. Before, they stayed in the inbox and could not be decided.
 - Reopening a stage cancels the approval its gate was waiting for, so the stage can be completed again; gates after it go for approval by themselves once they are passed, and stages behind a gate that is open again cannot be completed.
 - AI: a record id that begins with digits only is no longer taken for a phone number and hidden from the model.
 - Chat: the list of conversations follows the project at once when somebody joins it or it is renamed, archived or restored, and a channel brought back from the archive can be written in again without loading the page.

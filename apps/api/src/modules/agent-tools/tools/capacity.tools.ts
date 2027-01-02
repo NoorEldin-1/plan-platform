@@ -164,7 +164,7 @@ export const CAPACITY_TOOLS: readonly ToolDef[] = [
     sensitive: false,
     route: 'POST /capacity/leave',
     description:
-      'Record approved leave for a member (managers): membershipId uuid, startDate and endDate (YYYY-MM-DD), kind (annual, sick, unpaid, other).',
+      'Record approved leave for another member (managers; for your own leave use request_leave, somebody else approves it): membershipId uuid, startDate and endDate (YYYY-MM-DD), kind (annual, sick, unpaid, other).',
     input: routeInput({}, createLeaveBody),
     run: (actor, args) => {
       const { rest } = splitArgs(args, [], createLeaveBody);

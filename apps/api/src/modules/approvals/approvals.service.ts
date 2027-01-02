@@ -656,6 +656,41 @@ export class ApprovalsService {
   }
 
   /**
+   * Cancels every pending request about the given resources INSIDE the caller's transaction (their project is being
+   * archived or deleted). Returns how many were ended.
+   */
+  async cancelAllInTx(
+    tx: Tx,
+    actor: Actor,
+    resourceType: string,
+    resourceIds: readonly string[],
+    reason: string,
+  ): Promise<number> {
+    if (resourceIds.length === 0) return 0;
+    const rows = await tx.approvalRequest.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        resourceType,
+        resourceId: { in: [...resourceIds] },
+        status: 'pending',
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    for (const row of rows) await this.cancelInTx(tx, actor, row.id, reason);
+    return rows.length;
+  }
+
+  /** Pending requests about something in a deleted project: nobody can act on them any more. */
+  private async ofDeletedProjects(tx: Tx, organizationId: string): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT r."id" FROM "approval_requests" r
+        JOIN "projects" p ON p."organization_id" = r."organization_id" AND p."id"::text = r."data"->>'projectId'
+       WHERE r."organization_id" = ${organizationId}::uuid AND r."status" = 'pending' AND p."deleted_at" IS NOT NULL`;
+    return rows.map((r) => r.id);
+  }
+
+  /**
    * Takes one undecided approver out of a pending request's active step, INSIDE the caller's transaction (the
    * resource module removed that person's access to the resource). The engine re-evaluates the step from its
    * original rule: it stays pending, completes when already satisfied, or is routed to the template's exception
@@ -888,6 +923,7 @@ export class ApprovalsService {
           })
         : [];
       const viaByApprover = new Map(delegations.map((d) => [d.delegatorMembershipId, d]));
+      const gone = await this.ofDeletedProjects(tx, actor.organizationId);
       const rows = await tx.approvalStepApprover.findMany({
         where: {
           organizationId: actor.organizationId,
@@ -900,6 +936,7 @@ export class ApprovalsService {
           },
           request: {
             status: 'pending',
+            ...(gone.length ? { id: { notIn: gone } } : {}),
             ...(query.resourceType ? { resourceType: query.resourceType } : {}),
             // Separation of duties: the submitter never sees their own request as work, neither directly
             // nor as a delegate (unless the template explicitly switched the rule off).

@@ -73,6 +73,17 @@ describe('project lifecycle', () => {
 
   it('delivery is blocked by outstanding required deliverables only', () => {
     expect(deliveryBlockers({ requiredPending: 0, optionalPending: 3 })).toEqual([]);
+    expect(
+      deliveryBlockers({
+        requiredPending: 0,
+        optionalPending: 0,
+        pendingGates: ['G3'],
+        openRequiredStages: ['S11', 'S12'],
+      }),
+    ).toEqual([
+      { code: 'PROCEDURE_GATES_PENDING', count: 1, codes: ['G3'] },
+      { code: 'REQUIRED_STAGES_OPEN', count: 2, codes: ['S11', 'S12'] },
+    ]);
     expect(deliveryBlockers({ requiredPending: 2, optionalPending: 0 })).toEqual([
       { code: 'REQUIRED_DELIVERABLES_OUTSTANDING', count: 2 },
     ]);

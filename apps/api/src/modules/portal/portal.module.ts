@@ -1,12 +1,12 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ResourceAuthorizers } from '../../realtime/index.js';
-import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
+import { ApprovalHooks, ApprovalsModule, ApprovalsService } from '../approvals/index.js';
 import { MemberLifecycleHooks } from '../members/member-lifecycle.hooks.js';
 import { OrgAccessModule } from '../org-access.module.js';
 import { ClientApprovers, ContentApprovalsModule } from '../content/approvals/index.js';
 import { FilesModule } from '../files/index.js';
 import { InvitationsModule } from '../invitations/index.js';
-import { ProjectsModule } from '../projects/index.js';
+import { ProjectCloseHooks, ProjectsModule } from '../projects/index.js';
 import { PortalContentApprovers } from './portal-content.approvers.js';
 import { PortalContentService } from './portal-content.service.js';
 import { PortalAccessController } from './portal-access.controller.js';
@@ -49,6 +49,8 @@ export class PortalModule implements OnModuleInit {
     private readonly clientApprovers: ClientApprovers,
     private readonly contentApprovers: PortalContentApprovers,
     private readonly memberHooks: MemberLifecycleHooks,
+    private readonly closeHooks: ProjectCloseHooks,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   onModuleInit(): void {
@@ -61,6 +63,20 @@ export class PortalModule implements OnModuleInit {
     this.memberHooks.onSuspended((tx, actor, id) =>
       this.contentApprovers.onMemberSuspended(tx, actor, id),
     );
+    // A client is not asked about a deliverable of a project that was archived or deleted.
+    this.closeHooks.onClose(async (tx, actor, projectId, reason) => {
+      const deliverables = await tx.deliverable.findMany({
+        where: { organizationId: actor.organizationId, projectId },
+        select: { id: true },
+      });
+      await this.approvals.cancelAllInTx(
+        tx,
+        actor,
+        CLIENT_APPROVAL_RESOURCE,
+        deliverables.map((d) => d.id),
+        reason,
+      );
+    });
     this.authorizers.register(PORTAL_REALTIME_TYPE, (ctx) => this.portal.canSubscribe(ctx));
   }
 }

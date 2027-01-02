@@ -2,7 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { AiGatewayModule } from '../ai-gateway/index.js';
 import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
 import { ChangeRequestsModule } from '../change-requests/index.js';
-import { ProjectsModule } from '../projects/index.js';
+import { ProjectCloseHooks, ProjectsModule } from '../projects/index.js';
 import { GATE_RESOURCE } from './engine.js';
 import { ExtraStagesService } from './extra-stages.service.js';
 import { createProcedureGateHook, describeProcedureGates } from './gates.hook.js';
@@ -49,11 +49,18 @@ export class ProceduresModule implements OnModuleInit {
   constructor(
     private readonly hooks: ApprovalHooks,
     private readonly stages: StagesService,
+    private readonly closeHooks: ProjectCloseHooks,
   ) {}
 
   onModuleInit(): void {
     this.hooks.register(
       createProcedureGateHook((tx, actor, ctx) => this.stages.submitReadyGates(tx, actor, ctx)),
+    );
+    this.closeHooks.onClose((tx, actor, projectId, reason) =>
+      this.stages.closeGates(tx, actor, projectId, reason),
+    );
+    this.closeHooks.onRestore((tx, actor, projectId) =>
+      this.stages.resubmitGates(tx, actor, projectId),
     );
     this.hooks.registerDescriber(GATE_RESOURCE, describeProcedureGates);
     // Only the stage engine opens gate requests (it names the approvers): the public approvals API refuses them.

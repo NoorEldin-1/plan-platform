@@ -1,7 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { ApprovalHooks, ApprovalsModule } from '../approvals/index.js';
+import { ApprovalHooks, ApprovalsModule, ApprovalsService } from '../approvals/index.js';
 import { BudgetsModule, BudgetsService } from '../budgets/index.js';
-import { ProjectsModule } from '../projects/index.js';
+import { ProjectCloseHooks, ProjectsModule } from '../projects/index.js';
 import { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { ChangeRequestsController } from './change-requests.controller.js';
 import { describeChangeRequests } from './change-requests.describe.js';
@@ -24,10 +24,25 @@ export class ChangeRequestsModule implements OnModuleInit {
     private readonly hooks: ApprovalHooks,
     private readonly budgets: BudgetsService,
     private readonly appliers: ChangeRequestAppliers,
+    private readonly closeHooks: ProjectCloseHooks,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   onModuleInit(): void {
     this.hooks.register(changeRequestHook(this.budgets, this.appliers));
     this.hooks.registerDescriber(CHANGE_REQUEST_RESOURCE, describeChangeRequests);
+    this.closeHooks.onClose(async (tx, actor, projectId, reason) => {
+      const open = await tx.changeRequest.findMany({
+        where: { organizationId: actor.organizationId, projectId, status: 'pending' },
+        select: { id: true },
+      });
+      await this.approvals.cancelAllInTx(
+        tx,
+        actor,
+        CHANGE_REQUEST_RESOURCE,
+        open.map((c) => c.id),
+        reason,
+      );
+    });
   }
 }

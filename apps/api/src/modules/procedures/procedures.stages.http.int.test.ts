@@ -601,6 +601,61 @@ describe('stage engine', () => {
     expect(stage(await finish(p, 'S5'), 'G2').status).toBe('pending');
   });
 
+  it('a procedure project cannot be delivered before G3 is approved', async () => {
+    const p = await mkProject();
+    const deliver = async () => {
+      const { version } = (await owner().get<{ version: number }>(`projects/${p}`)).body;
+      return owner().post<ErrBody>(`projects/${p}/transitions`, {
+        to: 'delivered',
+        expectedVersion: version,
+      });
+    };
+    const blockers = (res: { body: ErrBody }) =>
+      res.body.error.details?.blockers as { code: string; codes: string[] }[];
+    await passG2(p);
+    const early = await deliver();
+    expect(early.status, early.text).toBe(422);
+    expect(early.body.error.code).toBe('DELIVERY_GATES_NOT_MET');
+    expect(blockers(early).find((b) => b.code === 'PROCEDURE_GATES_PENDING')?.codes).toEqual([
+      'G3',
+    ]);
+    expect(blockers(early).find((b) => b.code === 'REQUIRED_STAGES_OPEN')?.codes).toContain('S11');
+    // The project page says the same before anybody tries.
+    const detail = await owner().get<{ deliveryBlockers: unknown[] }>(`projects/${p}`);
+    expect(detail.body.deliveryBlockers).toEqual(blockers(early));
+
+    for (const s of (await state(p)).stages)
+      if (s.kind === 'stage' && s.status === 'open' && !['S11', 'S12', 'M1'].includes(s.code))
+        await finish(p, s.code);
+    await decide(stage(await state(p), 'G3').id, 'approve');
+    for (const s of (await state(p)).stages)
+      if (s.kind === 'stage' && s.status === 'open') await finish(p, s.code);
+    const ok = await deliver();
+    expect(ok.status, ok.text).toBe(200);
+  });
+
+  it('archiving a project cancels a waiting gate; restoring it asks again', async () => {
+    const p = await mkProject();
+    await finish(p, 'S1');
+    const g1 = stage(await finish(p, 'S2'), 'G1');
+    const move = async (to: string) => {
+      const { version } = (await owner().get<{ version: number }>(`projects/${p}`)).body;
+      const res = await owner().post(`projects/${p}/transitions`, { to, expectedVersion: version });
+      expect(res.status, res.text).toBe(200);
+    };
+    await move('archived');
+    const closed = await state(p);
+    expect(stage(closed, 'G1')).toMatchObject({ status: 'locked', approvalRequestId: null });
+    expect(stage(closed, 'S2')).toMatchObject({ status: 'done', rejectionReason: null });
+    expect((await gateRequest(g1.id)).map((r) => [r.status, r.finalReason])).toEqual([
+      ['cancelled', 'project archived'],
+    ]);
+    await move('active');
+    const back = stage(await state(p), 'G1');
+    expect(back.status).toBe('pending');
+    expect((await gateRequest(g1.id)).map((r) => r.status)).toEqual(['cancelled', 'pending']);
+  });
+
   it('a locked gate never has a pending request', async () => {
     const orphans = await sys(
       (tx) =>

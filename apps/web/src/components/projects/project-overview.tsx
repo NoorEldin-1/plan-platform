@@ -11,6 +11,7 @@ import {
 import type { ProjectHealth } from '../../lib/api/project-health';
 import type { ProjectDetail } from '../../lib/api/projects';
 import { useFormat } from '../../lib/use-format';
+import { deliveryBlockerTexts } from './delivery-blockers';
 import { transitionKey } from './labels';
 import { HealthOverrideNote, ProjectHealthFact } from './project-health';
 import { ProjectEditButton } from './project-edit';
@@ -40,6 +41,7 @@ export function ProjectOverview({
 }) {
   const t = useTranslations('projects');
   const to = useTranslations('projects.overview');
+  const tg = useTranslations('projects.overview.gate');
   const f = useFormat();
   const ar = useLocale() === 'ar';
   const { exec } = useProjectActions();
@@ -58,7 +60,7 @@ export function ProjectOverview({
       ? p.transitions.find((x) => x !== 'archived')
       : undefined;
   const more = p.transitions.filter((x) => x !== direct);
-  const blocked = p.deliveryBlockers.reduce((n, b) => n + b.count, 0);
+  const blocked = deliveryBlockerTexts(p.deliveryBlockers, tg as never);
 
   return (
     <div data-testid="project-overview">
@@ -310,8 +312,7 @@ export function ProjectOverview({
               </ul>
             )}
             <div className="pj-tlnote" data-testid="delivery-gate">
-              <b>{to('gate.title')}</b>{' '}
-              {blocked ? to('gate.blocked', { count: blocked }) : to('gate.ready')}
+              <b>{to('gate.title')}</b> {blocked.length ? blocked.join(' ') : to('gate.ready')}
             </div>
           </Card>
 

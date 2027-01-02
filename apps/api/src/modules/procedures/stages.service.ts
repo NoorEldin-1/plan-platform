@@ -351,23 +351,7 @@ export class StagesService {
         const gates = rows.filter(
           (r) => r.kind === 'gate' && r.position > stage.position && r.status !== 'locked',
         );
-        const cancelled: string[] = [];
-        for (const gate of gates) {
-          // Locked first: the gate hook then ignores the cancelled request instead of sending the phase back.
-          await tx.projectStage.updateMany({
-            where: { organizationId: org, id: gate.id },
-            data: {
-              status: 'locked',
-              approvalRequestId: null,
-              completedAt: null,
-              completedByMembershipId: null,
-            },
-          });
-          if (gate.status === 'pending' && gate.approvalRequestId) {
-            await this.approvals.cancelInTx(tx, actor, gate.approvalRequestId, reason);
-            cancelled.push(gate.code);
-          }
-        }
+        const cancelled = await this.lockGates(tx, actor, gates, reason);
         const closed = new Set(gates.map((g) => g.code));
         const waiting = rows.filter(
           (r) =>
@@ -385,6 +369,64 @@ export class StagesService {
         return { reason, relocked, cancelled };
       },
     );
+  }
+
+  /**
+   * The project is being archived or deleted: a gate that waits for approval is locked again and its request ends.
+   * The finished work stays finished; `resubmitGates` asks again when the project comes back.
+   */
+  async closeGates(tx: Tx, actor: Actor, projectId: string, reason: string): Promise<void> {
+    const org = actor.organizationId;
+    await lockGateRequests(tx, org, projectId);
+    await lockStages(tx, org, projectId);
+    const rows = await loadStages(tx, org, projectId);
+    const waiting = rows.filter((r) => r.kind === 'gate' && r.status === 'pending');
+    await this.lockGates(tx, actor, waiting, reason);
+  }
+
+  /** After a restore: gates whose work is finished go for approval again. */
+  async resubmitGates(tx: Tx, actor: Actor, projectId: string): Promise<void> {
+    const org = actor.organizationId;
+    if (!(await this.flags.resolveIn(tx, org)).procedures) return;
+    const proc = await projectDefinition(tx, org, projectId);
+    if (!proc) return;
+    await lockStages(tx, org, projectId);
+    const rows = await loadStages(tx, org, projectId);
+    await this.submitReadyGates(tx, actor, {
+      definition: proc.definition,
+      rows,
+      project: { id: projectId },
+    });
+  }
+
+  /**
+   * Locks gates again and ends the requests of those that were waiting. A gate is locked BEFORE its request is
+   * cancelled: the gate hook then ignores the outcome instead of sending the phase back. Returns the gates whose
+   * request ended.
+   */
+  private async lockGates(
+    tx: Tx,
+    actor: Actor,
+    gates: StageRow[],
+    reason: string,
+  ): Promise<string[]> {
+    const cancelled: string[] = [];
+    for (const gate of gates) {
+      await tx.projectStage.updateMany({
+        where: { organizationId: actor.organizationId, id: gate.id },
+        data: {
+          status: 'locked',
+          approvalRequestId: null,
+          completedAt: null,
+          completedByMembershipId: null,
+        },
+      });
+      if (gate.status === 'pending' && gate.approvalRequestId) {
+        await this.approvals.cancelInTx(tx, actor, gate.approvalRequestId, reason);
+        cancelled.push(gate.code);
+      }
+    }
+    return cancelled;
   }
 
   /**
