@@ -100,7 +100,7 @@ export class OrganizationsService {
         });
         await recordChange(
           tx,
-          { ...actor, organizationId: orgId, membershipId: membership.id },
+          { ...actor, organizationId: orgId },
           {
             operation: 'organization.create',
             resourceType: 'organization',

@@ -10,7 +10,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { ServerResponse } from 'node:http';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -80,7 +80,7 @@ export class FilesController {
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,
     @Body(new ZodPipe(completeUploadInput)) body: CompleteUploadInput,
-    @Res({ passthrough: true }) res: Response,
+    @Res({ passthrough: true }) res: ServerResponse,
   ) {
     try {
       return await this.files.completeUpload(actor, id, body);

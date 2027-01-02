@@ -10,11 +10,16 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { SkipPermissionCheck } from '@plan/permissions/nest';
-import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../../auth/auth.types.js';
 import { Public } from '../../auth/decorators.js';
 import { InviteThrottleGuard } from '../invitations/invite-throttle.js';
 import { UnsubscribeService } from './unsubscribe.service.js';
+
+/** The part of the HTTP response the page link needs. */
+interface LinkResponse {
+  redirect(status: number, url: string): void;
+  json(body: unknown): void;
+}
 
 /**
  * The address in the `List-Unsubscribe` header of notification e-mails. No sign-in: the sealed token names the person,
@@ -34,7 +39,7 @@ export class UnsubscribeController {
   show(
     @Query('token') token: unknown,
     @Req() req: AuthenticatedRequest & { headers: { accept?: string } },
-    @Res() res: Response,
+    @Res() res: LinkResponse,
   ): void {
     if (String(req.headers.accept ?? '').includes('text/html')) {
       res.redirect(302, this.unsubscribes.pageUrl(token));
