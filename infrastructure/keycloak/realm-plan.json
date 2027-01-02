@@ -182,7 +182,6 @@
       "lastName": "A",
       "enabled": true,
       "emailVerified": true,
-      "realmRoles": ["offline_access"],
       "credentials": [
         {
           "type": "password",
@@ -354,6 +353,7 @@
     {
       "id": "91811e39-3fe4-53b0-8abe-51d8d644fe05",
       "username": "ownerB@orgb.test",
+      "realmRoles": ["offline_access"],
       "email": "ownerB@orgb.test",
       "firstName": "Owner",
       "lastName": "B",
