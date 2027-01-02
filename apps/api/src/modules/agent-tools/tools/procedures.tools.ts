@@ -360,7 +360,7 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     permission: 'procedure.read',
     route: 'POST /projects/:id/procedure/gates/:code/decision',
     description:
-      'Approve a gate (G1..G3) of a project or send it back with a reason, while it waits for approval (status "pending" in get_project_procedure). For the project owner, its managers, organization owners and the approvers of the gate, but never for whoever completed a stage of its phase (SELF_APPROVAL: somebody else decides). Approving opens the next stages; sending back returns the last finished stage of the phase to in progress.',
+      'Approve a gate (G1..G3) of a project or send it back with a reason, while it waits for approval (status "pending" in get_project_procedure). For the project owner, its managers, organization owners and its approvers, never for whoever completed a stage of the phase (SELF_APPROVAL). Approving opens the next stages; sending back returns the last finished stage to in progress.',
     input: routeInput({ id: projectId, code: gateCode }, gateInput),
     run: (actor, args) => {
       const { rest } = splitArgs(args, ['id', 'code'], decideGate);
