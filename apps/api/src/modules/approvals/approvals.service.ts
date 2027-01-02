@@ -187,6 +187,8 @@ export interface SubmitOptions {
   viaApi?: boolean;
   /** Trusted modules only: the exact approval definition of this request (validated like a template's). */
   definition?: unknown;
+  /** Trusted modules only: members who may not decide this request, next to those the resource hook excludes. */
+  excludedApproverIds?: readonly string[];
 }
 
 export interface SubmitInput {
@@ -323,6 +325,10 @@ export class ApprovalsService {
       const projectId = snapshot.scope?.projectId ?? snapshot.data?.projectId;
       if (workspaceId) data.workspaceId = workspaceId;
       if (projectId) data.projectId = projectId;
+    }
+    if (opts.excludedApproverIds?.length) {
+      const own = Array.isArray(data.excludedApproverIds) ? data.excludedApproverIds : [];
+      data.excludedApproverIds = [...new Set([...own, ...opts.excludedApproverIds])];
     }
     if (hook?.beforeSubmit) {
       await hook.beforeSubmit({

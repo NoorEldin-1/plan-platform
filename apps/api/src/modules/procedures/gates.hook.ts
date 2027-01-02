@@ -6,38 +6,57 @@ import type {
 } from '../approvals/index.js';
 import {
   GATE_RESOURCE,
+  gateCompleters,
   gateRevision,
   gateStages,
   loadStages,
   lockStages,
+  memberActor,
   openUnlocked,
   projectDefinition,
+  type StageRow,
 } from './engine.js';
+import type { Actor } from '../organizations/actor.js';
 import { auditChannel } from '../organizations/audit.js';
+import type { ProcedureDefinition } from '@plan/validation';
+
+/** Submits the gates whose phase is finished (`StagesService.submitReadyGates`). */
+export type SubmitReadyGates = (
+  tx: Tx,
+  actor: Actor,
+  ctx: { definition: ProcedureDefinition; rows: StageRow[]; project: { id: string } },
+) => Promise<string[]>;
 
 /**
  * The approval engine's contract with procedure gates. Runs INSIDE the decision's transaction:
- *  - approved: the gate is approved and every stage it held back opens;
+ *  - approved: the gate is approved, every stage it held back opens, and a later gate whose phase is already finished
+ *    (its stage was reopened and passed again) goes for approval;
  *  - rejected / changes requested / cancelled: the gate is rejected and the last finished stage of its phase goes
  *    back to in progress with the reason (completing it again resubmits the gate);
  *  - superseded: nothing (a newer request for the same gate replaces it).
  * A decision on a request the gate does not point at (or one already applied) changes nothing.
+ * Nobody decides a gate whose work they finished: they are excluded from the request, whatever their role.
  */
-export const procedureGateHook: ApprovalResourceHook = {
+export const createProcedureGateHook = (submitReady: SubmitReadyGates): ApprovalResourceHook => ({
   resourceType: GATE_RESOURCE,
 
   async getSnapshot(tx, ref) {
     const gate = await tx.projectStage.findFirst({
       where: { organizationId: ref.organizationId, id: ref.resourceId, kind: 'gate' },
-      select: { id: true, projectId: true },
+      select: { id: true, projectId: true, code: true },
     });
     if (!gate) return null;
+    const proc = await projectDefinition(tx, ref.organizationId, gate.projectId);
+    const rows = await loadStages(tx, ref.organizationId, gate.projectId);
     const project = await tx.project.findFirst({
       where: { organizationId: ref.organizationId, id: gate.projectId },
       select: { workspaceId: true },
     });
     return {
       revision: await gateRevision(tx, ref.organizationId, gate.id),
+      data: {
+        excludedApproverIds: proc ? gateCompleters(proc.definition, gate.code, rows) : [],
+      },
       scope: { projectId: gate.projectId, workspaceId: project?.workspaceId ?? null },
     };
   },
@@ -72,9 +91,20 @@ export const procedureGateHook: ApprovalResourceHook = {
     current.status = approved ? 'approved' : 'rejected';
 
     let opened: string[] = [];
+    let submitted: string[] = [];
     let returned: string | null = null;
     if (approved) {
       opened = await openUnlocked(tx, org, proc.definition, rows);
+      const actor = ctx.actorMembershipId
+        ? await memberActor(tx, org, ctx.actorMembershipId)
+        : null;
+      if (actor) {
+        submitted = await submitReady(tx, actor, {
+          definition: proc.definition,
+          rows,
+          project: { id: gate.projectId },
+        });
+      }
     } else {
       const work = new Set(gateStages(proc.definition, gate.code));
       const last = [...rows]
@@ -114,13 +144,14 @@ export const procedureGateHook: ApprovalResourceHook = {
           outcome: ctx.outcome,
           reason: ctx.reason,
           opened,
+          submitted,
           returned,
         },
         outcome: 'success',
       },
     });
   },
-};
+});
 
 /**
  * Names procedure gate requests on the approval screens: the project's title and the gate ("G1 Management

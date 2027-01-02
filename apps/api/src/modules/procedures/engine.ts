@@ -1,5 +1,7 @@
 import type { Tx } from '@plan/database';
-import { procedureDefinition, type ProcedureDefinition } from '@plan/validation';
+import { canOpen, procedureDefinition, type ProcedureDefinition } from '@plan/validation';
+import type { Actor } from '../organizations/actor.js';
+import { membershipWithGrants, toSnapshot } from '../organizations/owner-protection.js';
 
 /**
  * Shared, transaction-bound rules of the stage engine (used by the stage commands and by the gate approval hook):
@@ -21,6 +23,29 @@ export async function loadStages(tx: Tx, org: string, projectId: string) {
 /** Row lock on every stage of the project: serializes commands (one gate submission per readiness). */
 export async function lockStages(tx: Tx, org: string, projectId: string): Promise<void> {
   await tx.$executeRaw`SELECT "id" FROM "project_stages" WHERE "organization_id" = ${org}::uuid AND "project_id" = ${projectId}::uuid ORDER BY "position" FOR UPDATE`;
+}
+
+/**
+ * Row lock on the pending gate requests of the project, for commands that cancel them. A decision locks its request
+ * first and the stages after it: taking them in the same order keeps the two from waiting for each other.
+ */
+export async function lockGateRequests(tx: Tx, org: string, projectId: string): Promise<void> {
+  await tx.$executeRaw`SELECT r."id" FROM "approval_requests" r WHERE r."organization_id" = ${org}::uuid AND r."resource_type" = ${GATE_RESOURCE} AND r."status" = 'pending' AND r."resource_id" IN (SELECT s."id" FROM "project_stages" s WHERE s."organization_id" = ${org}::uuid AND s."project_id" = ${projectId}::uuid AND s."kind" = 'gate') ORDER BY r."id" FOR UPDATE OF r`;
+}
+
+/** An active member as the actor of something the system does on their behalf inside a decision. */
+export async function memberActor(
+  tx: Tx,
+  org: string,
+  membershipId: string,
+): Promise<Actor | null> {
+  const row = await tx.membership.findFirst({
+    where: { organizationId: org, id: membershipId },
+    include: membershipWithGrants,
+  });
+  return row
+    ? { userId: row.userId, organizationId: org, membershipId, principal: toSnapshot(row) }
+    : null;
 }
 
 /** The locked version's definition (gates, rules, phases) of a procedure project; null for other projects. */
@@ -102,11 +127,45 @@ export function gatesBefore(def: ProcedureDefinition, code: string): string[] {
     .map((g) => g.code);
 }
 
+/** What holds a stage back now: a gate that blocks it, a stage it needs, or an unapproved gate of an earlier phase. */
+export function blockedBy(
+  def: ProcedureDefinition,
+  code: string,
+  status: Record<string, string>,
+): string | null {
+  const block = canOpen(code, { definition: def, statuses: status as never });
+  if (!block.ok) return block.blockedBy;
+  return (
+    gatesBefore(def, code).find((g) => status[g] !== undefined && status[g] !== 'approved') ?? null
+  );
+}
+
 /** Stages of a gate's phase (the work the gate reviews). */
 export function gateStages(def: ProcedureDefinition, gateCode: string): string[] {
   const gate = def.gates.find((g) => g.code === gateCode);
   if (!gate) return [];
   return def.stages.filter((s) => s.phaseKey === gate.afterPhaseKey).map((s) => s.code);
+}
+
+/** Members who finished work the gate reviews: none of them may decide it. */
+export function gateCompleters(
+  def: ProcedureDefinition,
+  gateCode: string,
+  rows: Pick<StageRow, 'code' | 'kind' | 'status' | 'completedByMembershipId'>[],
+): string[] {
+  const work = new Set(gateStages(def, gateCode));
+  return [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.kind === 'stage' &&
+        r.status === 'done' &&
+        work.has(r.code) &&
+        r.completedByMembershipId !== null
+          ? [r.completedByMembershipId]
+          : [],
+      ),
+    ),
+  ].sort();
 }
 
 /** Opens every locked stage whose gates are all approved. Returns the codes opened. */

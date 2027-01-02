@@ -62,6 +62,8 @@ const stage = (over: Partial<ProcedureStage> = {}): ProcedureStage => ({
   blockedBy: null,
   canAct: true,
   canDecide: false,
+  waitingForOther: false,
+  noApprover: false,
   canOpenApproval: false,
   criteria: [{ key: 'published', text: 'Plan is published', textAr: '', checked: false }],
   outputs: [
@@ -209,5 +211,14 @@ describe('GateDrawer', () => {
     openGate(gate({ canDecide: false }));
     expect(screen.queryByTestId('gate-approve')).toBeNull();
     expect(screen.queryByTestId('gate-link-G1')).toBeNull();
+  });
+
+  it('tells whoever did the work that somebody else decides, and when nobody is asked', () => {
+    openGate(gate({ canDecide: false, waitingForOther: true, noApprover: true }));
+    expect(
+      screen.getByText('You completed work in this phase, so someone else must approve it.'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('gate-no-approver')).toBeInTheDocument();
+    expect(screen.queryByTestId('gate-approve')).toBeNull();
   });
 });

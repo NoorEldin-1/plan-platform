@@ -1,15 +1,12 @@
-import { Injectable } from '@nestjs/common';
-import type { Prisma, Tx } from '@plan/database';
+import { Inject, Injectable } from '@nestjs/common';
+import type { Prisma, PrismaClient, Tx } from '@plan/database';
 import { can, orgResource } from '@plan/permissions';
-import {
-  canOpen,
-  missingForDone,
-  type DecideGateInput,
-  type LinkOutputInput,
-} from '@plan/validation';
+import { excludedFromData } from '@plan/workflow-engine';
+import { missingForDone, type DecideGateInput, type LinkOutputInput } from '@plan/validation';
+import { DB } from '../../database/database.module.js';
 import { ApprovalsService } from '../approvals/index.js';
 import type { Actor } from '../organizations/actor.js';
-import { recordChange } from '../organizations/audit.js';
+import { recordChange, recordDenied } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
 import { forbidden, notFound } from '../organizations/errors.js';
 import { ProjectsService, canLeadProject, projectResource } from '../projects/index.js';
@@ -18,8 +15,12 @@ import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js
 import {
   GATE_RESOURCE,
   GATE_TEMPLATE_KEY,
+  blockedBy,
+  gateCompleters,
   gateRevision,
+  gatesBefore,
   loadStages,
+  lockGateRequests,
   lockStages,
   projectDefinition,
   readyGates,
@@ -27,6 +28,7 @@ import {
   type StageRow,
 } from './engine.js';
 import {
+  gateSelfApproval,
   invalidState,
   stageDone,
   stageLocked,
@@ -83,6 +85,10 @@ export interface StageDto {
   canAct: boolean;
   /** Gates: the caller may approve it or send it back now (an approver, or the project's owner / a manager). */
   canDecide: boolean;
+  /** Gates: it waits for approval and the caller finished work in its phase, so somebody else must decide. */
+  waitingForOther: boolean;
+  /** Gates: it waits and nobody is asked; an owner or project manager who did no work in the phase may decide. */
+  noApprover: boolean;
   /** Gates: the caller may open the approval request itself. */
   canOpenApproval: boolean;
   criteria: StageCriterionDto[];
@@ -111,6 +117,7 @@ const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 @Injectable()
 export class StagesService {
   constructor(
+    @Inject(DB) private readonly db: PrismaClient,
     private readonly projects: ProjectsService,
     private readonly approvals: ApprovalsService,
     private readonly flags: FeatureFlagsService,
@@ -152,10 +159,8 @@ export class StagesService {
         const { stage, rows, definition } = ctx;
         if (stage.status === 'done') throw stageDone(stage.code);
         if (stage.status === 'in_progress') return {};
-        const block = canOpen(stage.code, { definition, statuses: statusMap(rows) as never });
-        if (stage.status === 'locked' || !block.ok) {
-          throw stageLocked(block.ok ? this.lockReason(ctx) : block.blockedBy);
-        }
+        const block = blockedBy(definition, stage.code, statusMap(rows));
+        if (stage.status === 'locked' || block) throw stageLocked(block ?? 'an earlier gate');
         if (stage.status !== 'open') throw invalidState(`${stage.code} cannot be started`);
         await tx.projectStage.updateMany({
           where: { organizationId: actor.organizationId, id: stage.id },
@@ -292,9 +297,8 @@ export class StagesService {
       async (tx, ctx) => {
         const { stage, rows, definition } = ctx;
         if (stage.status === 'done') throw stageDone(stage.code);
-        if (stage.status === 'locked') throw stageLocked(this.lockReason(ctx));
-        const block = canOpen(stage.code, { definition, statuses: statusMap(rows) as never });
-        if (!block.ok) throw stageLocked(block.blockedBy);
+        const block = blockedBy(definition, stage.code, statusMap(rows));
+        if (stage.status === 'locked' || block) throw stageLocked(block ?? 'an earlier gate');
         if (stage.status !== 'open' && stage.status !== 'in_progress') {
           throw invalidState(`${stage.code} cannot be completed`);
         }
@@ -312,6 +316,7 @@ export class StagesService {
           },
         });
         stage.status = 'done';
+        stage.completedByMembershipId = actor.membershipId;
         const submitted = await this.submitReadyGates(tx, actor, ctx);
         return { submitted };
       },
@@ -330,7 +335,7 @@ export class StagesService {
       code,
       'manage',
       'procedure.stage.reopened',
-      async (tx, { stage, rows }) => {
+      async (tx, { stage, rows, definition }) => {
         if (stage.status !== 'done') throw invalidState(`${stage.code} is not done`);
         const org = actor.organizationId;
         await tx.projectStage.updateMany({
@@ -342,32 +347,50 @@ export class StagesService {
             reopenReason: reason,
           },
         });
-        // Later work that has not started yet waits again; later gates must be passed again.
-        const relocked: string[] = [];
-        for (const r of rows) {
-          if (r.position <= stage.position) continue;
-          if (r.kind === 'stage' && r.status === 'open') {
-            await tx.projectStage.updateMany({
-              where: { organizationId: org, id: r.id },
-              data: { status: 'locked' },
-            });
-            relocked.push(r.code);
-          } else if (r.kind === 'gate' && r.status !== 'locked') {
-            await tx.projectStage.updateMany({
-              where: { organizationId: org, id: r.id },
-              data: { status: 'locked', approvalRequestId: null },
-            });
-            relocked.push(r.code);
+        // Later gates must be passed again, and the work behind them waits for that (ticks and outputs are kept).
+        const gates = rows.filter(
+          (r) => r.kind === 'gate' && r.position > stage.position && r.status !== 'locked',
+        );
+        const cancelled: string[] = [];
+        for (const gate of gates) {
+          // Locked first: the gate hook then ignores the cancelled request instead of sending the phase back.
+          await tx.projectStage.updateMany({
+            where: { organizationId: org, id: gate.id },
+            data: {
+              status: 'locked',
+              approvalRequestId: null,
+              completedAt: null,
+              completedByMembershipId: null,
+            },
+          });
+          if (gate.status === 'pending' && gate.approvalRequestId) {
+            await this.approvals.cancelInTx(tx, actor, gate.approvalRequestId, reason);
+            cancelled.push(gate.code);
           }
         }
-        return { reason, relocked };
+        const closed = new Set(gates.map((g) => g.code));
+        const waiting = rows.filter(
+          (r) =>
+            r.kind === 'stage' &&
+            (r.status === 'open' || r.status === 'in_progress') &&
+            gatesBefore(definition, r.code).some((g) => closed.has(g)),
+        );
+        await tx.projectStage.updateMany({
+          where: { organizationId: org, id: { in: waiting.map((r) => r.id) } },
+          data: { status: 'locked' },
+        });
+        const relocked = [...gates, ...waiting]
+          .sort((x, y) => x.position - y.position)
+          .map((r) => r.code);
+        return { reason, relocked, cancelled };
       },
     );
   }
 
   /**
    * Approves a gate or sends its phase back, from the project. The project's owner and managers (and organization
-   * owners) may always decide; anybody else must be an approver of the request, as on the Approvals page.
+   * owners) may decide; anybody else must be an approver of the request, as on the Approvals page. Nobody, owners
+   * included, decides a gate whose work they finished: somebody else has to look at it.
    */
   async decideGate(
     actor: Actor,
@@ -375,7 +398,7 @@ export class StagesService {
     code: string,
     input: DecideGateInput,
   ): Promise<ProjectProcedureDto> {
-    const { requestId, revision, leads } = await this.projects.run(actor, async (tx) => {
+    const { requestId, revision, leads, own } = await this.projects.run(actor, async (tx) => {
       await this.flagOn(tx, actor);
       const project = await this.projects.loadReadable(tx, actor, projectId);
       authorize(actor.principal, 'procedure.read', projectResource(project));
@@ -401,12 +424,26 @@ export class StagesService {
         gate.status === 'pending' && gate.approvalRequestId
           ? await tx.approvalRequest.findFirst({
               where: { organizationId: org, id: gate.approvalRequestId, status: 'pending' },
-              select: { id: true, resourceRevision: true },
+              select: { id: true, resourceRevision: true, data: true },
             })
           : null;
       if (!request) throw invalidState(`${code} is not waiting for approval`);
-      return { requestId: request.id, revision: request.resourceRevision, leads };
+      // Read now as well: a request from before this rule carries no list of its own.
+      const own = (await this.excludedFrom(tx, org, project.id, gate.code, request.data)).has(
+        actor.membershipId,
+      );
+      return { requestId: request.id, revision: request.resourceRevision, leads, own };
     });
+    if (own) {
+      // Before the decision: nobody is added to the request only to be refused.
+      await recordDenied(this.db, actor, {
+        operation: `approval.decision.${input.decision === 'approve' ? 'approve' : 'request_changes'}`,
+        resourceType: 'approval_request',
+        resourceId: requestId,
+        summary: { code: 'SELF_APPROVAL', gate: code, projectId },
+      });
+      throw gateSelfApproval();
+    }
     await this.approvals.decideTrusted(
       actor,
       requestId,
@@ -427,16 +464,20 @@ export class StagesService {
     }
   }
 
-  private lockReason(ctx: CommandContext): string {
-    const status = statusMap(ctx.rows);
-    const gate = ctx.definition.gates.find(
-      (g) =>
-        status[g.code] !== 'approved' &&
-        (g.blocks.stagesUntilApproved.includes(ctx.stage.code) ||
-          ctx.definition.stages.find((s) => s.code === ctx.stage.code)?.phaseKey !==
-            g.afterPhaseKey),
-    );
-    return gate?.code ?? 'an earlier gate';
+  /** Members who may not decide a gate: whoever finished its work, and whoever the request itself excludes. */
+  private async excludedFrom(
+    tx: Tx,
+    org: string,
+    projectId: string,
+    gateCode: string,
+    data: unknown,
+  ): Promise<ReadonlySet<string>> {
+    const proc = await projectDefinition(tx, org, projectId);
+    const rows = await loadStages(tx, org, projectId);
+    return new Set([
+      ...excludedFromData((data ?? {}) as Record<string, unknown>),
+      ...(proc ? gateCompleters(proc.definition, gateCode, rows) : []),
+    ]);
   }
 
   private assertWorking(stage: StageRow): void {
@@ -504,6 +545,7 @@ export class StagesService {
       const project = await this.projects.loadReadable(tx, actor, projectId);
       const proc = await projectDefinition(tx, actor.organizationId, project.id);
       if (!proc) throw notFound('Project procedure');
+      if (mode === 'manage') await lockGateRequests(tx, actor.organizationId, project.id);
       await lockStages(tx, actor.organizationId, project.id);
       const rows = await loadStages(tx, actor.organizationId, project.id);
       const stage = rows.find((r) => r.code === code && r.kind === 'stage');
@@ -572,7 +614,11 @@ export class StagesService {
   async submitReadyGates(
     tx: Tx,
     actor: Actor,
-    ctx: Pick<CommandContext, 'definition' | 'rows'> & { project: { id: string } },
+    ctx: Pick<CommandContext, 'definition' | 'rows'> & {
+      project: { id: string };
+      /** Who finished the phase without completing a stage (tailoring): they do not decide its gate either. */
+      finishedBy?: string | null | undefined;
+    },
   ): Promise<string[]> {
     const submitted: string[] = [];
     for (const gate of readyGates(ctx.definition, ctx.rows)) {
@@ -613,8 +659,11 @@ export class StagesService {
               },
             ],
             exceptionOwner: { type: 'role', roleKey: 'owner' },
+            // Not this rule: after a reopen the approver of one gate becomes the submitter of the next one and may
+            // decide it. Whoever finished the work is excluded instead (gates.hook.ts).
             separationOfDuties: false,
           },
+          ...(ctx.finishedBy ? { excludedApproverIds: [ctx.finishedBy] } : {}),
         },
       );
       // Auto-approval may already have decided inside the submission: only store the id while still pending.
@@ -710,10 +759,8 @@ export class StagesService {
         select: {
           id: true,
           submitterMembershipId: true,
-          approvers: {
-            where: { membershipId: actor.membershipId },
-            select: { status: true },
-          },
+          data: true,
+          approvers: { select: { membershipId: true, status: true } },
         },
       }),
       tx.knowledgeDocument.findMany({
@@ -747,10 +794,18 @@ export class StagesService {
         const c = criteria.filter((x) => x.stageId === r.id);
         const o = outputs.filter((x) => x.stageId === r.id);
         const request = requests.find((x) => x.id === r.approvalRequestId);
-        const block =
-          r.kind === 'stage'
-            ? canOpen(r.code, { definition: proc.definition, statuses: status as never })
-            : { ok: true as const };
+        const mine = request?.approvers.filter((a) => a.membershipId === actor.membershipId) ?? [];
+        const waiting =
+          r.kind === 'gate' &&
+          r.status === 'pending' &&
+          project.status !== 'archived' &&
+          request !== undefined;
+        const own =
+          waiting &&
+          (gateCompleters(proc.definition, r.code, rows).includes(actor.membershipId) ||
+            excludedFromData((request.data ?? {}) as Record<string, unknown>).has(
+              actor.membershipId,
+            ));
         return {
           id: r.id,
           code: r.code,
@@ -782,21 +837,21 @@ export class StagesService {
                   })),
                 })
               : [],
-          blockedBy: block.ok ? null : block.blockedBy,
+          blockedBy:
+            r.kind === 'stage' && r.status !== 'done' && r.status !== 'merged'
+              ? blockedBy(proc.definition, r.code, status)
+              : null,
           canAct:
             r.kind === 'stage' &&
             mayWork &&
             (manager || r.assigneeMembershipId === actor.membershipId || holds(r.ownerRole)),
-          canDecide:
-            r.kind === 'gate' &&
-            r.status === 'pending' &&
-            project.status !== 'archived' &&
-            request !== undefined &&
-            (leads || request.approvers.some((a) => a.status === 'pending')),
+          canDecide: waiting && !own && (leads || mine.some((a) => a.status === 'pending')),
+          waitingForOther: own,
+          noApprover: waiting && !request.approvers.some((a) => a.status === 'pending'),
           canOpenApproval:
             request !== undefined &&
             (seesApprovals ||
-              request.approvers.length > 0 ||
+              mine.length > 0 ||
               request.submitterMembershipId === actor.membershipId),
           criteria: c.map((x) => ({
             key: x.key,
