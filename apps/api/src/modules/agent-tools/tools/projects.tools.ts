@@ -89,7 +89,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     alsoAccepts: ['project.archive', 'project.deliver'],
     route: 'POST /projects/:id/transitions',
     description:
-      'Change the lifecycle status of a project (activate, hold, deliver, close, archive, restore). Archiving hides it.',
+      'Change the lifecycle status of a project (activate, hold, deliver, close, archive, restore). Pass expectedVersion from get_project. Archiving hides it and cancels the approvals waiting on it. Delivering a project with a procedure needs every gate approved and every required stage finished.',
     input: routeInput({ id }, transitionProject),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['id'], transitionProject);

@@ -190,7 +190,7 @@ export interface ProjectsApi {
   createProject(body: CreateProjectBody): Promise<ProjectDetail>;
   transitionProject(
     id: string,
-    input: { to: ProjectStatus; expectedVersion?: number; reason?: string },
+    input: { to: ProjectStatus; expectedVersion: number; reason?: string },
   ): Promise<ProjectDetail>;
   updateMilestone(
     projectId: string,

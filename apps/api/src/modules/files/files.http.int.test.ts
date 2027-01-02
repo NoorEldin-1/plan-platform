@@ -19,6 +19,7 @@ import {
   type TestScanner,
 } from '@plan/storage/testing';
 import { expectUnauthorized, type ActingClient } from '@plan/testing';
+import { moveProject } from '../../testing/move-project.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { FileAuthorizerRegistry } from './files.authorizers.js';
@@ -809,9 +810,7 @@ describe('access control', () => {
     const projectId = await mkProject();
     const t: Target = { resourceType: 'project', resourceId: projectId };
     const f = await uploadClean(pmA(), t);
-    expect(
-      (await ownerA().post(`projects/${projectId}/transitions`, { to: 'archived' })).status,
-    ).toBe(200);
+    expect((await moveProject(ownerA(), projectId, 'archived')).status).toBe(200);
     const res = await pmA().post('files/uploads', intent(t, PNG()));
     expect([res.status, errCode(res)]).toEqual([409, 'PROJECT_ARCHIVED']);
     expect((await pmA().get(`files/${f.id}/download`)).status).toBe(200);

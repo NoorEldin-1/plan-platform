@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { withTenant } from '@plan/database';
 import { crossTenantMatrix, expectUnauthorized, type MatrixResource } from '@plan/testing';
 import { withSystem } from '@plan/database';
+import { moveProject } from '../../testing/move-project.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 import { makeKit, uuid0 } from '../sprints/planning.test-support.js';
@@ -25,7 +26,7 @@ const emp = () => as('employee');
 /** An active project: only Active projects carry a calculated health. */
 async function activeProject() {
   const p = await mkProject();
-  const res = await as('owner').post(`projects/${p.id}/transitions`, { to: 'active' });
+  const res = await moveProject(as('owner'), p.id, 'active');
   expect(res.status, res.text).toBe(200);
   return p;
 }
@@ -279,7 +280,7 @@ describe('cross-tenant isolation', () => {
     const bp = await mkProject({}, orgB);
     projectB = bp.id;
     const owner = h.api.as(orgB.users.owner, orgB.id);
-    expect((await owner.post(`projects/${bp.id}/transitions`, { to: 'active' })).status).toBe(200);
+    expect((await moveProject(owner, bp.id, 'active')).status).toBe(200);
     const v = (await owner.get<ProjectHealthDto>(`projects/${bp.id}/health`)).body.version;
     resources = [
       { name: 'health read', orgId: orgB.id, path: `projects/${bp.id}/health` },

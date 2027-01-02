@@ -459,7 +459,7 @@ export type UpdateProjectInput = z.output<typeof updateProject>;
 export const transitionProject = z
   .object({
     to: z.enum(PROJECT_STATUSES),
-    expectedVersion: expectedVersion.optional(),
+    expectedVersion,
     reason: optionalText(500).optional(),
   })
   .strict();

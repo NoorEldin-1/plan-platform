@@ -150,14 +150,16 @@ describe('currency per project', () => {
     expect(changed.body.currency).toBe('EUR');
     await addLine(p.id, 'Hosting', '10.00');
     await expectErr(
-      await pm().put(`projects/${p.id}/budget/settings`, { currency: 'GBP' }),
+      await pm().put(`projects/${p.id}/budget/settings`, { currency: 'GBP', expectedVersion: 2 }),
       409,
       'BUDGET_CURRENCY_LOCKED',
     );
     // same currency again is fine
-    expect((await pm().put(`projects/${p.id}/budget/settings`, { currency: 'EUR' })).status).toBe(
-      200,
-    );
+    const same = await pm().put(`projects/${p.id}/budget/settings`, {
+      currency: 'EUR',
+      expectedVersion: 2,
+    });
+    expect(same.status, same.text).toBe(200);
   });
 
   it('refuses a currency that differs from the project currency (422) and bad codes', async () => {
@@ -179,9 +181,15 @@ describe('currency per project', () => {
     );
   });
 
-  it('stale settings versions are 409', async () => {
+  it('stale settings versions are 409, a missing one is 422 once there are settings', async () => {
     const p = await mkProject();
     await addLine(p.id, 'x', '1.00');
+    const missing = await expectErr(
+      await pm().put(`projects/${p.id}/budget/settings`, { alertThreshold: '0.5' }),
+      422,
+      'VALIDATION_FAILED',
+    );
+    expect(Object.keys(missing.details?.fields as object)).toEqual(['expectedVersion']);
     expect(
       (
         await pm().put(`projects/${p.id}/budget/settings`, {
@@ -352,6 +360,7 @@ describe('variance, utilization and alerts', () => {
     expect(view.lines[0]?.status).toBe('near');
     const set = await pm().put<BudgetDto>(`projects/${p.id}/budget/settings`, {
       alertThreshold: '0.5',
+      expectedVersion: view.settingsVersion,
     });
     expect(set.body.alertThreshold).toBe('0.5000');
     expect(set.body.totals.status).toBe('near'); // 899.99+0.01 of 1500 is 60%, past the 50% threshold

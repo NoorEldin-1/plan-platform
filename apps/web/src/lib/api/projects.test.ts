@@ -153,7 +153,9 @@ describe('mock projects api', () => {
     });
     const p = await a.createProject(base);
     expect(p.status).toBe('draft');
-    await expect(a.transitionProject(p.id, { to: 'delivered' })).rejects.toMatchObject({
+    await expect(
+      a.transitionProject(p.id, { to: 'delivered', expectedVersion: p.version }),
+    ).rejects.toMatchObject({
       code: 'ILLEGAL_TRANSITION',
     });
     const active = await a.transitionProject(p.id, { to: 'active', expectedVersion: p.version });
@@ -166,15 +168,23 @@ describe('mock projects api', () => {
   it('blocks delivery while required deliverables are open and makes archived read-only', async () => {
     const a = api();
     const web = (await a.listProjects()).items.find((p) => p.code === 'WEB')!;
-    await expect(a.transitionProject(web.id, { to: 'delivered' })).rejects.toMatchObject({
+    const now = async () => (await a.getProject(web.id)).version;
+    await expect(
+      a.transitionProject(web.id, { to: 'delivered', expectedVersion: await now() }),
+    ).rejects.toMatchObject({
       code: 'DELIVERY_GATES_NOT_MET',
     });
     const d = await a.getProject(web.id);
     await a.updateDeliverable(web.id, d.deliverables.find((x) => x.required)!.id, {
       status: 'done',
     });
-    expect((await a.transitionProject(web.id, { to: 'delivered' })).status).toBe('delivered');
-    const archived = await a.transitionProject(web.id, { to: 'archived' });
+    expect(
+      (await a.transitionProject(web.id, { to: 'delivered', expectedVersion: await now() })).status,
+    ).toBe('delivered');
+    const archived = await a.transitionProject(web.id, {
+      to: 'archived',
+      expectedVersion: await now(),
+    });
     expect(archived.readOnly).toBe(true);
     await expect(
       a.updateMilestone(web.id, d.milestones[0]!.id, { status: 'achieved' }),

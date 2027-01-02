@@ -395,7 +395,7 @@ export function createMockProjectsApi(orgKey: string, permissions: readonly stri
       const r = find(id);
       if (!can('project.read')) err(403, 'FORBIDDEN', 'Forbidden');
       if (!can(permissionForTransition(r.p.status, input.to))) err(403, 'FORBIDDEN', 'Forbidden');
-      if (input.expectedVersion !== undefined && input.expectedVersion !== r.p.version)
+      if (input.expectedVersion !== r.p.version)
         err(409, 'STALE_VERSION', 'Changed by someone else; reload and retry');
       if (!canTransition(r.p.status, input.to))
         err(409, 'ILLEGAL_TRANSITION', 'That status change is not allowed');

@@ -1,3 +1,4 @@
+import { moveProject } from '../../testing/move-project.js';
 import { withSystem } from '@plan/database';
 import type { ActingClient } from '@plan/testing';
 import { expect } from 'vitest';
@@ -92,7 +93,7 @@ export function makeKit(h: () => OrgAccessHarness) {
   async function archive(projectId: string): Promise<void> {
     const owner = as('owner');
     for (const to of ['active', 'archived']) {
-      const res = await owner.post(`projects/${projectId}/transitions`, { to });
+      const res = await moveProject(owner, projectId, to);
       if (res.status !== 200 && res.status !== 201) expect(res.status, res.text).toBe(409);
     }
   }

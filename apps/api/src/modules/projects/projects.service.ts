@@ -583,9 +583,7 @@ export class ProjectsService {
       const from = before.status;
       const to = input.to;
       this.authorizeOn(actor, permissionForTransition(from, to), before);
-      if (input.expectedVersion !== undefined && input.expectedVersion !== before.version) {
-        throw staleVersion('Project');
-      }
+      if (input.expectedVersion !== before.version) throw staleVersion('Project');
       if (!canTransition(from, to)) throw illegalTransition(from, to, availableTransitions(from));
       if (to === 'delivered') {
         const [requiredPending, optionalPending] = await Promise.all([

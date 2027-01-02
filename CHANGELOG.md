@@ -29,6 +29,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ### Changed
 - Backups need only a public key: the host that makes them cannot open them. The backup service runs without root rights and with a read-only key to the files. **Before updating a compose installation:** the key file and the backup volumes must belong to uid 70, and `BACKUP_OFFSITE_MODE` must say how copies leave the host (`docs/deployment.md`).
 - Live updates and chat stop at once when somebody is suspended, removed, or loses the access to a project, on every open tab. The periodic check (`REALTIME_REVALIDATE_SECONDS`) is a backstop and may be at most 120 seconds in production.
+- API and MCP: changing a project's status needs `expectedVersion`, and so do budget settings once they exist, so a change made meanwhile by somebody else is not overwritten.
 - Procedure gates are decided by somebody who did not do the work: whoever completed a stage of the phase cannot approve its gate, owners included, from the project or from Approvals.
 - Support access opens only what its scope names: pages that need no permission (chat, notifications, people, invitations) are closed to support operators.
 - Invitations: only organization owners invite into roles other than Employee. An invitation ends when the person who sent it is suspended or removed, and is checked again against that person's current rights when it is accepted.

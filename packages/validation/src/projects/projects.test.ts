@@ -195,8 +195,9 @@ describe('other project schemas', () => {
   });
 
   it('transitionProject needs a known target state', () => {
-    expect(transitionProject.safeParse({ to: 'active' }).success).toBe(true);
-    expect(transitionProject.safeParse({ to: 'paused' }).success).toBe(false);
+    expect(transitionProject.safeParse({ to: 'active', expectedVersion: 1 }).success).toBe(true);
+    expect(transitionProject.safeParse({ to: 'active' }).success).toBe(false);
+    expect(transitionProject.safeParse({ to: 'paused', expectedVersion: 1 }).success).toBe(false);
     expect(transitionProject.safeParse({ to: 'active', expectedVersion: 0 }).success).toBe(false);
   });
 
