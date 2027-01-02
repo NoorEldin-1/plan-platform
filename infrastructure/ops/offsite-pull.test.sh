@@ -13,12 +13,14 @@ expect() { # <name> <command...>
     fail=1
   fi
 }
+# shellcheck disable=SC2329
 refuse() { ! "$@"; }
 set_name() { date -u -d "-$1 days" +%Y%m%dT%H%M%SZ; }
 make_set() {
   mkdir -p "$T/src/$1" && echo "data $1" >"$T/src/$1/db.dump.age"
   (cd "$T/src/$1" && sha256sum -- * >SHA256SUMS)
 }
+# shellcheck disable=SC2329
 pull() { OFFSITE_SOURCE="$T/src" OFFSITE_DEST="$T/dst" OFFSITE_KEEP_MIN=2 bash "$HERE/plan-offsite-pull.sh" >"$T/out" 2>&1; }
 
 old=$(set_name 40) mid=$(set_name 5) new=$(set_name 0) bad=$(set_name 1)

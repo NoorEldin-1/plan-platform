@@ -37,6 +37,7 @@ import {
   stopServer,
   tableFingerprints,
   tailLogs,
+  tryRun,
   waitFor,
 } from './lib.mjs';
 
