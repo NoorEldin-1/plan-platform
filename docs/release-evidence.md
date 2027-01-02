@@ -93,11 +93,12 @@ against local doubles. Activation steps are in [integrations.md](integrations.md
 | Production server | Deployed (plane.autoaimagix.com, 90346c1, smoke passed) |
 | Real LLM provider keys | READY-PENDING (owner keys) |
 | MFA / SSO | Wired; MFA enforcement off until the owner turns it on |
-| Backup destination | Local backups run; offsite READY-PENDING (owner bucket) |
-| Alert routes | READY-PENDING (monitoring profile off for memory) |
+| Backup destination | Active since 2027-01-02: every set is encrypted with a public key and fetched hourly by a different host (pull, 30 days kept) |
+| Production restore | 2027-01-02, set `20270102T112716Z`, from the off-site copy, isolated: restore 10 s (31 s with set-up and clean-up), row counts equal, 216 of 216 objects |
+| Alert routes | Active since 2027-01-02: e-mail from a watcher on the server and one on a different host (`infrastructure/ops`); alert and recovery tested for disk, site and backup age |
 | Search backend in production | PostgreSQL full-text; Meilisearch optional, off |
 | Social provider webhooks | READY-PENDING (owner provider apps) |
-| RTO / RPO targets | Proposed 2 h / 24 h; drilled in CI on a small dataset |
+| RTO / RPO targets | Proposed 2 h / 24 h; drilled in CI, and on the production data on 2027-01-02 |
 
 ## 7. Migration notes
 
