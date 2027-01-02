@@ -6,6 +6,8 @@ export interface ToolContext {
   channel: 'mcp' | 'assistant';
   /** MCP `initialize.clientInfo.name` (at most 60 characters), e.g. "claude-ai". */
   clientName?: string;
+  /** The caller's sign-in proved a second factor. Absent counts as no (an access token never proves one). */
+  mfa?: boolean;
 }
 
 /**
@@ -30,6 +32,17 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
   permission: string | null;
   /** The route's other accepted permissions (any-of), when it has more than one. */
   alsoAccepts?: readonly string[];
+  /** Where the tool exists; default: for MCP clients and for the assistant. Elsewhere it is unknown. */
+  channels?: readonly ToolContext['channel'][];
+  /** Arguments that are secrets: never shown in a summary and never stored. */
+  secretArgs?: readonly string[];
+  /**
+   * Over MCP the person approves the exact call in Plane before it runs (`mcp_action_approvals`): for what cannot be
+   * taken back or gives access away. A function decides by the arguments. The assistant has its action card.
+   */
+  approval?: 'web' | ((args: Record<string, unknown>) => boolean);
+  /** Asks a model (costs money): counted in the per-user `ai` limit, also over MCP. */
+  usesAi?: boolean;
   /** Coarse gate of the route; default `any`. */
   gate?: ToolGate;
   /** The controller route this tool mirrors, e.g. `POST /projects/:projectId/tasks` (no `/api/v1`). */
@@ -43,6 +56,7 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
 
 export type ToolErrorCode =
   | 'FORBIDDEN'
+  | 'MFA_REQUIRED'
   | 'NOT_FOUND'
   | 'VALIDATION'
   | 'CONFLICT'

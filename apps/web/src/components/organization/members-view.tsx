@@ -24,8 +24,10 @@ import {
   updateMemberDepartmentAction,
 } from '../../app/(shell)/organization/actions';
 import type { Member, Role } from '../../lib/api/org';
-import { usePermissions } from '../../lib/session-context';
+import { isFeatureOn } from '../../lib/feature-flags';
+import { usePermissions, useSession } from '../../lib/session-context';
 import { TransitionLink } from '../../lib/view-transitions';
+import { AiAccessDialog } from './ai-access-dialog';
 import { GrantsDialog } from './grants-dialog';
 import { roleLabel } from './labels';
 import { OwnershipCard } from './ownership-card';
@@ -67,6 +69,8 @@ export function MembersView({
   const { exec } = useOrgActions();
   const { can } = usePermissions();
   const [grantsFor, setGrantsFor] = useState<Member | null>(null);
+  const [aiFor, setAiFor] = useState<Member | null>(null);
+  const mcpOn = isFeatureOn(useSession().featureFlags, 'mcp.server');
   const [deptFor, setDeptFor] = useState<Member | null>(null);
   const [deptValue, setDeptValue] = useState('');
   const [deptBusy, setDeptBusy] = useState(false);
@@ -145,6 +149,13 @@ export function MembersView({
         },
       });
     if (canSuspend && !self) {
+      if (mcpOn)
+        items.push({
+          id: 'ai-access',
+          label: t('aiAccess.menu'),
+          icon: 'link',
+          onSelect: () => setAiFor(m),
+        });
       if (items.length) items.push({ type: 'separator', id: 'sep' });
       items.push(
         m.status === 'active'
@@ -393,6 +404,8 @@ export function MembersView({
           </Field>
         </Modal>
       ) : null}
+
+      {aiFor ? <AiAccessDialog member={aiFor} onClose={() => setAiFor(null)} /> : null}
 
       {grantsFor ? (
         <GrantsDialog

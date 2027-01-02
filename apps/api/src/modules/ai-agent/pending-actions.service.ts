@@ -5,7 +5,7 @@ import { recordChange } from '../organizations/audit.js';
 import { notFound } from '../organizations/errors.js';
 import { actionExpired, actionNotPending } from './ai-agent.schemas.js';
 import { ConversationsService } from './conversations.service.js';
-import { ToolRunner, type ToolResult } from '../agent-tools/index.js';
+import { resultOutline, ToolRunner, type ToolResult } from '../agent-tools/index.js';
 
 /** How long a prepared write can be confirmed. */
 export const ACTION_TTL_MS = 15 * 60 * 1000;
@@ -135,12 +135,16 @@ export class PendingActionsService {
   async confirm(
     actor: Actor,
     id: string,
+    opts: { mfa?: boolean } = {},
     now = new Date(),
   ): Promise<{ action: PendingActionDto; run: ToolResult }> {
     const row = await this.claim(actor, id, now);
     let run: ToolResult;
     try {
-      run = await this.runner.run(actor, row.tool, row.args, { channel: 'assistant' });
+      run = await this.runner.run(actor, row.tool, row.args, {
+        channel: 'assistant',
+        mfa: opts.mfa === true,
+      });
     } catch {
       run = { ok: false, code: 'CONFLICT', message: 'The action could not be completed' };
     }
@@ -151,7 +155,7 @@ export class PendingActionsService {
           status: run.ok ? 'confirmed' : 'failed',
           decidedAt: new Date(),
           result: (run.ok
-            ? { data: run.data ?? null, truncated: run.truncated }
+            ? { data: resultOutline(run.data) } // never what the tool answered: it may hold anything
             : { error: run.code, message: run.message }) as Prisma.InputJsonValue,
         },
       });

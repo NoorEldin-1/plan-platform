@@ -36,6 +36,7 @@ export const INVITATIONS_TOOLS: readonly ToolDef[] = [
     module: 'invitations',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: null,
     route: 'POST /organizations/:orgId/invitations',
     description:

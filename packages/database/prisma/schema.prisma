@@ -77,6 +77,8 @@ model User {
   locale      String   @default("en")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Set while the login is disabled at the identity provider (synced from there, never by the app).
+  disabledAt  DateTime? @map("disabled_at") @db.Timestamptz(3)
 
   memberships         Membership[]
   auditLogs           AuditLog[]
@@ -3338,6 +3340,46 @@ model McpToken {
   @@unique([organizationId, id])
   @@index([organizationId, userId])
   @@map("mcp_tokens")
+}
+
+/// A protected MCP action waiting for the person in whose name an AI app asked for it. An approval lets exactly that
+/// call (tool and arguments) through once. Private to the person (RLS on organization AND user).
+model McpActionApproval {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tool           String
+  /// Keyed hash of the exact arguments (they may hold a secret).
+  argsHash       String    @map("args_hash")
+  summary        String
+  clientName     String?   @map("client_name")
+  /// pending | approved | rejected | used | expired
+  status         String    @default("pending")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, userId, createdAt(sort: Desc)], map: "mcp_action_approvals_owner_idx")
+  @@map("mcp_action_approvals")
+}
+
+/// An AI app connected over OAuth: one sign-in (session) of one person in one organization. Private to the person
+/// (RLS on organization AND user); administrators go through plan_mcp_member_access / plan_mcp_revoke_member_access.
+model McpConnection {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  /// `sid` of the access token: stays the same when the app refreshes it.
+  sessionId      String    @map("session_id")
+  clientName     String?   @map("client_name")
+  firstUsedAt    DateTime  @default(now()) @map("first_used_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId, sessionId])
+  @@map("mcp_connections")
 }
 
 /// Built-in chat. A channel is the organization's general one, a project's, a named one, a direct message or a group.

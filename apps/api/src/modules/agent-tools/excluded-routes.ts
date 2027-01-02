@@ -8,6 +8,10 @@ export type ExclusionReason =
   /** File bytes: tools expose metadata and a signed link instead. */
   | 'binary-download/upload'
   | 'auth/session'
+  /** Answers with a secret in clear: for the person in the app, never for a model. */
+  | 'secret-disclosure'
+  /** The person's own decision about what an AI app asked for: nothing but the app's page may reach it. */
+  | 'human-approval'
   /** Client portal routes (client accounts only). */
   | 'portal-only'
   | 'webhook-ingress'
@@ -95,6 +99,13 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     reason: 'auth/session',
     note: 'The connections page view of what MCP clients did as the person; not a tool for those clients.',
   },
+  { route: 'GET /mcp-approvals', reason: 'human-approval' },
+  { route: 'GET /mcp-connections', reason: 'auth/session' },
+  { route: 'POST /mcp-connections/:id/revoke', reason: 'auth/session' },
+  { route: 'GET /members/:id/mcp-connections', reason: 'auth/session' },
+  { route: 'POST /members/:id/mcp-connections/revoke', reason: 'auth/session' },
+  { route: 'POST /mcp-approvals/:id/approve', reason: 'human-approval' },
+  { route: 'POST /mcp-approvals/:id/reject', reason: 'human-approval' },
   // One OS: a key is typed by an admin in the app, never handed to an assistant
   {
     route: 'PUT /content-plan/one-os',
@@ -121,6 +132,11 @@ export const EXCLUDED_ROUTES: readonly ExcludedRoute[] = [
     route: 'DELETE /projects/:id/environments/:envId/credentials/:credId',
     reason: 'hard-delete',
     note: 'Deletes the stored test account for good (deleteMany).',
+  },
+  {
+    route: 'POST /projects/:id/environments/:envId/credentials/:credId/reveal',
+    reason: 'secret-disclosure',
+    note: 'Shows the password of a test account; a person reveals it on the project page.',
   },
   {
     route: 'DELETE /budget/lines/:id',

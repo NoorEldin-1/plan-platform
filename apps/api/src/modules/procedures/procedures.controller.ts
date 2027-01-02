@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nest
 import { RequirePermission } from '@plan/permissions/nest';
 import { recommendBody, roleDefaultsBody, type RoleDefaultsBody } from '@plan/validation';
 import { z } from 'zod';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -24,6 +25,7 @@ export class ProcedureTemplatesController {
 
   /** Ranks the templates for a project brief (AI when on and useful, keyword rules otherwise); stored for audit. */
   @Post('recommend')
+  @RateLimit('ai')
   @HttpCode(200)
   @RequireAnyScope('project.create')
   recommend(

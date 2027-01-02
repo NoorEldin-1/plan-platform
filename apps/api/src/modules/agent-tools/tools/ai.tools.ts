@@ -28,6 +28,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'read',
     sensitive: false,
+    usesAi: true,
     permission: 'project.read',
     route: 'POST /projects/:id/analysis',
     description:
@@ -43,6 +44,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/planning',
     description:
@@ -58,6 +60,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/decomposition',
     description:
@@ -73,6 +76,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/risks',
     description:
@@ -88,6 +92,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/summary',
     description:
@@ -103,6 +108,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/content-draft',
     description:
@@ -118,6 +124,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/workload',
     description:
@@ -133,6 +140,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/report-query',
     description:
@@ -148,6 +156,7 @@ export const AI_TOOLS: readonly ToolDef[] = [
     module: 'ai',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'ai.use',
     route: 'POST /ai/assist/knowledge',
     description:

@@ -97,9 +97,9 @@ const policyState: AiPolicyState = {
 const usage: AiUsageSummary = {
   period: { start: '2026-12-01', end: '2027-01-01' },
   tokensUsed: 850,
-  costMicrosUsed: 0,
+  costMicrosUsed: 5_000_000,
   monthlyTokenBudget: 1000,
-  monthlyCostBudgetMicros: null,
+  monthlyCostBudgetMicros: 20_000_000,
 };
 
 const base = {
@@ -337,6 +337,7 @@ describe('AiWorkspace', () => {
       'aria-valuenow',
       '85',
     );
+    expect(screen.getByTestId('ai-cost-budget')).toHaveTextContent('$5.00 / $20.00');
     expect(screen.getByTestId('ai-manage-link')).toHaveAttribute('href', '/admin/settings');
   });
 

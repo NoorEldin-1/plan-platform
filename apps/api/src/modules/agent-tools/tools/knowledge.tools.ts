@@ -137,7 +137,7 @@ export const KNOWLEDGE_TOOLS: readonly ToolDef[] = [
     name: 'review_knowledge_document',
     module: 'knowledge',
     kind: 'write',
-    sensitive: false,
+    sensitive: true,
     permission: 'knowledge.manage',
     route: 'POST /knowledge/documents/:id/review',
     description:

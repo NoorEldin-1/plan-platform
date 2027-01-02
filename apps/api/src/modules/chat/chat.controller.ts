@@ -44,6 +44,7 @@ import {
   type UpdateChatChannelInput,
   type UpdateChatMessageInput,
 } from '@plan/validation';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
 import { RequireFeature } from '../tenant-settings/require-feature.js';
@@ -259,6 +260,7 @@ export class ChatController {
   }
 
   @Post('channels/:id/summary')
+  @RateLimit('ai')
   @HttpCode(200)
   @SkipPermissionCheck()
   summary(

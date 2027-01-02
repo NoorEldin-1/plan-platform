@@ -173,6 +173,8 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
           'daily_summary_scan',
           'chat_retention_scan',
           'chat_retention',
+          'mcp_admin_read',
+          'mcp_admin_revoke',
         ].includes(r.policyname),
     )) {
       const expr = `${p.qual ?? ''} ${p.with_check ?? ''}`;
@@ -327,6 +329,24 @@ describe('catalog: RLS is on and forced everywhere it must be', () => {
       ['one_os_connections', 'SELECT', '{plan_migrator}'],
     ]);
     expect(rows[0].qual).toMatch(/current_setting\('app\.one_os_scan'::text, true\) = 'on'::text/);
+  });
+
+  it('mcp_admin_*: plan_migrator-only, flag-gated and bound to the acting organization', async () => {
+    const { rows } = await su.query(
+      `SELECT tablename, policyname, cmd, roles, qual, with_check FROM pg_policies
+        WHERE policyname LIKE 'mcp\\_admin\\_%' ORDER BY tablename, policyname`,
+    );
+    expect(rows.map((r) => [r.tablename, r.policyname, r.cmd, r.roles])).toEqual([
+      ['mcp_connections', 'mcp_admin_read', 'SELECT', '{plan_migrator}'],
+      ['mcp_connections', 'mcp_admin_revoke', 'UPDATE', '{plan_migrator}'],
+      ['mcp_tokens', 'mcp_admin_read', 'SELECT', '{plan_migrator}'],
+      ['mcp_tokens', 'mcp_admin_revoke', 'UPDATE', '{plan_migrator}'],
+    ]);
+    for (const r of rows)
+      for (const e of r.cmd === 'UPDATE' ? [r.qual, r.with_check] : [r.qual]) {
+        expect(e).toMatch(/current_setting\('app\.mcp_admin'::text, true\) = 'on'::text/);
+        expect(e).toMatch(/current_setting\('app\.org_id'::text, true\)/);
+      }
   });
 
   it('ai_usage column privileges: the API settles, the worker only purges content and closes abandoned rows', async () => {
@@ -699,6 +719,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       tailoring_logs: 'SI--',
       template_recommendations: 'SIU-',
       mcp_tokens: 'SIU-',
+      mcp_action_approvals: 'SIUD',
+      mcp_connections: 'SIU-',
       project_environments: 'SIUD',
       project_profile_items: 'SIUD',
       content_plan_imports: 'SIUD',
@@ -875,6 +897,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       tailoring_logs: '----',
       template_recommendations: '----',
       mcp_tokens: '----',
+      mcp_action_approvals: '----',
+      mcp_connections: '----',
       project_environments: '----',
       project_profile_items: '----',
       content_plan_imports: '----',
@@ -1102,6 +1126,8 @@ describe('plan_app cannot bypass or change the isolation machinery', () => {
       { proname: 'plan_generate_recurring_task', app: false, worker: true, public_: false },
       { proname: 'plan_inbox_due', app: false, worker: true, public_: false },
       { proname: 'plan_legal_hold_guard', app: false, worker: false, public_: false },
+      { proname: 'plan_mcp_member_access', app: true, worker: false, public_: false },
+      { proname: 'plan_mcp_revoke_member_access', app: true, worker: false, public_: false },
       { proname: 'plan_metrics_due', app: false, worker: true, public_: false },
       { proname: 'plan_one_os_due', app: true, worker: false, public_: false },
       { proname: 'plan_organizations_leave_template', app: false, worker: false, public_: false },

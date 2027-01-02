@@ -73,6 +73,7 @@ describe('Keycloak realm import vs. seed data', () => {
         ),
       ) as {
         clients: (Realm['clients'][number] & {
+          consentRequired?: boolean;
           directAccessGrantsEnabled?: boolean;
           redirectUris?: string[];
           attributes?: Record<string, string>;
@@ -81,6 +82,9 @@ describe('Keycloak realm import vs. seed data', () => {
       const mcp = r.clients.find((c) => c.clientId === 'plan-mcp');
       expect(mcp?.publicClient, file).toBe(true);
       expect(mcp?.directAccessGrantsEnabled, file).toBe(false);
+      // The person allows the app on a page of its own, and the connection ends after 30 days.
+      expect(mcp?.consentRequired, file).toBe(true);
+      expect(mcp?.attributes?.['client.offline.session.max.lifespan'], file).toBe('2592000');
       expect(mcp?.attributes?.['pkce.code.challenge.method'], file).toBe('S256');
       expect(mcp?.redirectUris, file).toContain('https://claude.ai/api/mcp/auth_callback');
       expect(mcp?.redirectUris, file).toContain('https://agent.meta.ai/api/hatch/oauth/callback');

@@ -62,7 +62,9 @@ const TEXT = {
     failedLine: (code: string) =>
       code === 'NOT_FOUND' || code === 'FORBIDDEN'
         ? 'It could not be done: the item was not found or you do not have access to it.'
-        : 'It could not be done. Please check the details and try again.',
+        : code === 'MFA_REQUIRED'
+          ? 'It could not be done: this action needs a sign-in with a second factor. Sign in again with one, then ask me once more.'
+          : 'It could not be done. Please check the details and try again.',
   },
   ar: {
     stepLimit: 'توقفت بعد عدة خطوات دون إكمال الطلب. من فضلك اجعل الطلب أكثر تحديدًا.',
@@ -75,7 +77,9 @@ const TEXT = {
     failedLine: (code: string) =>
       code === 'NOT_FOUND' || code === 'FORBIDDEN'
         ? 'تعذّر التنفيذ: العنصر غير موجود أو ليست لديك صلاحية الوصول إليه.'
-        : 'تعذّر التنفيذ. راجع التفاصيل وحاول مرة أخرى.',
+        : code === 'MFA_REQUIRED'
+          ? 'تعذّر التنفيذ: هذا الإجراء يتطلب تسجيل الدخول بخطوة تحقق ثانية. سجّل الدخول بها ثم اطلب مني ذلك مجددًا.'
+          : 'تعذّر التنفيذ. راجع التفاصيل وحاول مرة أخرى.',
   },
 } as const;
 

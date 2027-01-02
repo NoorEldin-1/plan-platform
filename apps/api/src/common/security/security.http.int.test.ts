@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { withSystem } from '@plan/database';
+import { FeatureFlagsService } from '../../modules/tenant-settings/feature-flags.service.js';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
 
 // Task 4.8a: response headers on every response class, bearer-only API (cookies never authenticate: CSRF ruling 9),
@@ -224,6 +226,59 @@ describe('rate limits', () => {
     expect((await api.get('support-access/active', { headers: fromNewAddress() })).status).toBe(
       200,
     );
+  });
+
+  it('assist endpoints are limited by the ai bucket', async () => {
+    const fresh = await h.freshOrg('RL assist');
+    const api = h.api.as(fresh.owner.user, fresh.org.id);
+    for (let i = 0; i < 2; i++) {
+      const res = await api.post('ai/assist/summary', {}, { headers: fromNewAddress() });
+      expect(res.status, res.text).not.toBe(429);
+    }
+    await expect429(await api.post('ai/assist/summary', {}, { headers: fromNewAddress() }), 'ai');
+    // One bucket for every way to ask a model.
+    await expect429(
+      await api.post('procedure-templates/recommend', {}, { headers: fromNewAddress() }),
+      'ai',
+    );
+  });
+
+  it('an AI tool over MCP uses the same bucket', async () => {
+    const fresh = await h.freshOrg('RL mcp ai');
+    await withSystem(
+      (tx) =>
+        tx.tenantFeatureFlag.createMany({
+          data: ['mcp.server', 'ai'].map((key) => ({
+            organizationId: fresh.org.id,
+            key,
+            enabled: true,
+          })),
+        }),
+      { db: h.systemDb, context: { orgId: fresh.org.id } },
+    );
+    h.app.get(FeatureFlagsService).invalidate();
+    const ask = async () => {
+      const res = await fetch(`${origin()}/api/v1/mcp/${fresh.org.id}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${await h.issuer.mint({ sub: fresh.owner.user.sub, email: fresh.owner.user.email })}`,
+          ...fromNewAddress(),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'ai_assist_summary', arguments: { notes: 'We met.' } },
+        }),
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { result: { content: { text: string }[] } };
+      return body.result.content[0]!.text;
+    };
+    for (let i = 0; i < 2; i++) expect(await ask()).not.toMatch(/^RATE_LIMITED/);
+    expect(await ask()).toMatch(/^RATE_LIMITED/);
   });
 
   it('exports have their own, stricter bucket', async () => {

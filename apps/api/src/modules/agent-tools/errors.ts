@@ -40,7 +40,11 @@ export function toToolFailure(error: unknown): Extract<ToolResult, { ok: false }
       string | { code?: string; message?: string | string[]; details?: unknown };
     const code = typeof body === 'object' && body ? body.code : undefined;
     const mapped: ToolErrorCode | undefined =
-      code === FEATURE_DISABLED_CODE ? 'FEATURE_DISABLED' : BY_STATUS[status];
+      code === FEATURE_DISABLED_CODE
+        ? 'FEATURE_DISABLED'
+        : code === 'MFA_REQUIRED'
+          ? 'MFA_REQUIRED'
+          : BY_STATUS[status];
     if (mapped) {
       let message =
         typeof body === 'string' ? body : [body.message ?? error.message].flat().join('; ');

@@ -68,6 +68,7 @@ export const FILES_TOOLS: readonly ToolDef[] = [
     module: 'files',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'file.delete',
     route: 'DELETE /files/:id',
     description:

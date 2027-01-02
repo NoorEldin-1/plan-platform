@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -104,6 +105,36 @@ describe('tool registry', () => {
     expect(strict.map((r) => key(r.method, r.path))).toEqual([]);
   });
 
+  it('approve/reject/delete/grant tools are sensitive', () => {
+    const decisive =
+      /^(delete|decide|grant|revoke|archive|approve|reject|review|suspend|transfer|release)_/;
+    const harmless: Record<string, string> = {
+      review_timesheets: 'only lists the timesheets; decide_approval decides on them',
+      reject_ai_proposal: "drops the person's own AI suggestion; nothing was applied",
+      archive_content_plan_idea: 'puts an idea of the plan away; the idea and its history stay',
+    };
+    const loose = TOOL_REGISTRY.filter((t) => decisive.test(t.name) && !t.sensitive);
+    expect(loose.map((t) => t.name).sort()).toEqual(Object.keys(harmless).sort());
+  });
+
+  it('protected tools are writes, sensitive, and the approvals page names each in both languages', () => {
+    const tools = TOOL_REGISTRY.filter((t) => t.approval);
+    expect(tools.length).toBeGreaterThan(20);
+    for (const t of TOOL_REGISTRY.filter((d) => d.name.startsWith('delete_')))
+      expect(t.approval, t.name).toBe('web');
+    for (const locale of ['en', 'ar']) {
+      const messages = JSON.parse(
+        readFileSync(resolve(root, `apps/web/messages/${locale}.json`), 'utf8'),
+      ) as { mcpServer: { approvals: { tools: Record<string, string> } } };
+      const names = messages.mcpServer.approvals.tools;
+      expect(Object.keys(names).sort(), locale).toEqual(tools.map((t) => t.name).sort());
+    }
+    for (const t of tools) {
+      expect(t.sensitive, t.name).toBe(true);
+      expect(t.kind, t.name).toBe('write');
+    }
+  });
+
   it('every tool has a usable definition (snake_case name, description, JSON-schema input)', () => {
     for (const t of TOOL_REGISTRY) {
       expect(t.description.length, t.name).toBeGreaterThan(10);
@@ -114,5 +145,28 @@ describe('tool registry', () => {
       expect(schema.type, t.name).toBe('object');
       expect(t.kind === 'read' ? !t.sensitive : true, t.name).toBe(true);
     }
+  });
+});
+
+describe('tools that ask a model', () => {
+  it('are marked usesAi (the per-minute AI limit over MCP), and nothing else is', () => {
+    const modules = resolve(root, 'apps/api/src/modules');
+    // Every service that asks the gateway for an answer, except the chat of the assistant itself (no tool).
+    const services = (readdirSync(modules, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.service.ts') && !f.startsWith('ai-gateway'))
+      .map((f) => readFileSync(resolve(modules, f), 'utf8'))
+      .filter((src) => src.includes('gateway.complete('))
+      .map((src) => /export class (\w+)/.exec(src)![1]!);
+    expect(services.length).toBeGreaterThanOrEqual(5);
+    const asks = TOOL_REGISTRY.filter((t) =>
+      services.some((s) => new RegExp(`\\b${s}\\b`).test(t.run.toString())),
+    ).map((t) => t.name);
+    // Same service, but it only stores what the person chose.
+    const silent = ['add_procedure_stages'];
+    expect(
+      TOOL_REGISTRY.filter((t) => t.usesAi)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(asks.filter((n) => !silent.includes(n)).sort());
   });
 });

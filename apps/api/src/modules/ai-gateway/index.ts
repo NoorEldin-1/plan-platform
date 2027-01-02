@@ -1,3 +1,4 @@
+export { assistDailyCap, dailyCapFrom } from './ai-daily-cap.js';
 export { AiGatewayModule } from './ai-gateway.module.js';
 export {
   AiGatewayService,

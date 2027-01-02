@@ -477,6 +477,14 @@ export function createMockOrgApi(orgId: string, orgName = 'Acme'): OrgApi {
         st.grants = st.grants.filter((g) => g.membershipId !== id);
       });
     },
+    async listMemberAiAccess(mid) {
+      member(mid);
+      return [];
+    },
+    async revokeMemberAiAccess(mid) {
+      member(mid);
+      return { revoked: 0 };
+    },
     async listGrants(mid) {
       member(mid);
       return live(mid).map(toGrant);

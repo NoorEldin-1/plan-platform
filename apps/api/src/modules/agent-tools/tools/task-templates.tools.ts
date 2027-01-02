@@ -70,6 +70,7 @@ export const TASK_TEMPLATES_TOOLS: readonly ToolDef[] = [
     module: 'task-templates',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'task.create',
     route: 'DELETE /task-templates/:id',
     description:

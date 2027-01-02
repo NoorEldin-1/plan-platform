@@ -103,7 +103,10 @@ export interface AiPolicy {
   externalProvidersAllowed: boolean;
   defaultProvider: string | null;
   defaultModel: string | null;
-  /** Monthly (UTC calendar month) token budget; null = unlimited. */
+  /**
+   * Monthly (UTC calendar month) token budget; null = none of its own. A provider without a price cannot use up the
+   * cost budget, so {@link UNPRICED_MONTHLY_TOKEN_BUDGET} stands in for it there.
+   */
   monthlyTokenBudget: number | null;
   /** Monthly cost budget in micro-units; null = unlimited. */
   monthlyCostBudgetMicros: number | null;
@@ -112,6 +115,11 @@ export interface AiPolicy {
   redaction: RedactionRules;
 }
 
+/** What an organization may spend in a month until its administrators decide otherwise: 20 USD. */
+export const DEFAULT_MONTHLY_COST_BUDGET_MICROS = 20_000_000;
+/** The same protection where the provider has no price configured, in tokens. */
+export const UNPRICED_MONTHLY_TOKEN_BUDGET = 50_000_000;
+
 export const DEFAULT_AI_POLICY: Readonly<AiPolicy> = Object.freeze({
   allowedProviders: [],
   allowedModels: [],
@@ -119,7 +127,7 @@ export const DEFAULT_AI_POLICY: Readonly<AiPolicy> = Object.freeze({
   defaultProvider: null,
   defaultModel: null,
   monthlyTokenBudget: null,
-  monthlyCostBudgetMicros: null,
+  monthlyCostBudgetMicros: DEFAULT_MONTHLY_COST_BUDGET_MICROS,
   retentionDays: 30,
   redaction: Object.freeze({ emails: true, phones: true, tokens: true, customPatterns: [] }),
 }) as Readonly<AiPolicy>;

@@ -43,6 +43,16 @@ export const DEFINER_FUNCTIONS: Readonly<Record<string, DefinerFunction>> = {
     roles: ['plan_app'],
     note: 'lists organizations with queued AI sources (ids only); the API indexes each inside its own tenant',
   },
+  plan_mcp_member_access: {
+    kind: 'lookup',
+    roles: ['plan_app'],
+    note: 'AI access of ONE member, read only inside the acting organization (policy mcp_admin_read); never the hash or the session id; the API checks member.suspend',
+  },
+  plan_mcp_revoke_member_access: {
+    kind: 'lookup',
+    roles: ['plan_app'],
+    note: 'cuts the AI access of ONE member only inside the acting organization (policy mcp_admin_revoke); the API checks member.suspend',
+  },
   plan_one_os_due: {
     kind: 'discovery',
     roles: ['plan_app'],

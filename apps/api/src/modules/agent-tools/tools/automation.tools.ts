@@ -53,6 +53,7 @@ export const AUTOMATION_TOOLS: readonly ToolDef[] = [
     module: 'automation',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'automation.manage',
     route: 'POST /automation/workflows/describe',
     description:

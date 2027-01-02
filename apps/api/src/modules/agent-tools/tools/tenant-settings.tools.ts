@@ -57,6 +57,7 @@ export const TENANT_SETTINGS_TOOLS: readonly ToolDef[] = [
     module: 'tenant-settings',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'settings.manage',
     gate: 'org',
     route: 'PATCH /settings/feature-flags',

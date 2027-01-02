@@ -79,6 +79,7 @@ export const COMMENTS_TOOLS: readonly ToolDef[] = [
     module: 'comments',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'project.read',
     route: 'DELETE /comments/:id',
     description:

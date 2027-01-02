@@ -85,6 +85,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     module: 'projects',
     kind: 'write',
     sensitive: true,
+    approval: (args) => args.to === 'archived',
     permission: 'project.update',
     alsoAccepts: ['project.archive', 'project.deliver'],
     route: 'POST /projects/:id/transitions',
@@ -101,6 +102,7 @@ export const PROJECTS_TOOLS: readonly ToolDef[] = [
     module: 'projects',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'project.archive',
     route: 'DELETE /projects/:id',
     description:

@@ -1,5 +1,19 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
+import type { AuthenticatedRequest } from '../../auth/auth.types.js';
+import { hasMfa, MFA_CONFIG, type MfaConfig } from '../../common/security/mfa.js';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -30,7 +44,10 @@ export function sseFrame(e: AgentEvent): string {
 @RequireFeature('ai.agent')
 @RequireAnyScope('ai.use')
 export class AgentController {
-  constructor(private readonly agent: AgentService) {}
+  constructor(
+    private readonly agent: AgentService,
+    @Inject(MFA_CONFIG) private readonly mfa: MfaConfig,
+  ) {}
 
   @Post('conversations')
   @Header('Cache-Control', 'no-store')
@@ -58,6 +75,7 @@ export class AgentController {
 
   /** One user message; the answer streams as SSE: token, tool_call, tool_result, action_pending, done, error. */
   @Post('conversations/:id/messages')
+  @RateLimit('ai')
   async send(
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,
@@ -82,14 +100,17 @@ export class AgentController {
   }
 
   @Post('actions/:id/confirm')
+  @RateLimit('ai')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   confirm(
     @CurrentActor() actor: Actor,
     @Param('id', UuidPipe) id: string,
     @Body(new ZodPipe(decideActionBody)) body: DecideActionBody,
+    @Req() req: AuthenticatedRequest,
   ): Promise<DecisionDto> {
-    return this.agent.confirm(actor, id, body.locale);
+    const claims = (req.auth?.identity.claims ?? {}) as Record<string, unknown>;
+    return this.agent.confirm(actor, id, body.locale, hasMfa(claims, this.mfa));
   }
 
   @Post('actions/:id/reject')

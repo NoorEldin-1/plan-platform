@@ -92,6 +92,12 @@
       "name": "mcp"
     },
     {
+      "name": "mcp-approvals"
+    },
+    {
+      "name": "mcp-connections"
+    },
+    {
       "name": "mcp-tokens"
     },
     {
@@ -16908,6 +16914,192 @@
         }
       }
     },
+    "/mcp-approvals/{id}/approve": {
+      "post": {
+        "operationId": "post_mcp_approvals_id_approve",
+        "summary": "approve",
+        "tags": [
+          "mcp-approvals"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-approvals.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-approvals/{id}/reject": {
+      "post": {
+        "operationId": "post_mcp_approvals_id_reject",
+        "summary": "reject",
+        "tags": [
+          "mcp-approvals"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-approvals.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-approvals": {
+      "get": {
+        "operationId": "get_mcp_approvals",
+        "summary": "list",
+        "tags": [
+          "mcp-approvals"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-approvals.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-connections/{id}/revoke": {
+      "post": {
+        "operationId": "post_mcp_connections_id_revoke",
+        "summary": "revoke",
+        "tags": [
+          "mcp-connections"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-connections.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-connections": {
+      "get": {
+        "operationId": "get_mcp_connections",
+        "summary": "list",
+        "tags": [
+          "mcp-connections"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-connections.controller.ts",
+        "x-access": "authenticated",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/mcp-tokens/{id}/revoke": {
       "post": {
         "operationId": "post_mcp_tokens_id_revoke",
@@ -17548,6 +17740,107 @@
         "x-source": "apps/api/src/auth/me.controller.ts",
         "x-access": "identity",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/members/{id}/mcp-connections/revoke": {
+      "post": {
+        "operationId": "post_members_id_mcp_connections_revoke",
+        "summary": "revoke",
+        "tags": [
+          "members"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-connections.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "member.suspend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "x-zod-schema": "revokeMemberAccessBody"
+            }
+          }
+        }
+      }
+    },
+    "/members/{id}/mcp-connections": {
+      "get": {
+        "operationId": "get_members_id_mcp_connections",
+        "summary": "list",
+        "tags": [
+          "members"
+        ],
+        "x-source": "apps/api/src/modules/mcp-server/mcp-connections.controller.ts",
+        "x-access": "permission",
+        "x-required-permissions-any-of": [
+          "member.suspend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OrgId"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"

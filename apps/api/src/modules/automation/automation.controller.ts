@@ -15,6 +15,7 @@ import {
   type UpdateWorkflowBody,
   type VersionedBody,
 } from '@plan/validation';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -53,6 +54,7 @@ export class AutomationController {
 
   /** Builds a draft workflow from a person's words (needs the AI feature). It is not published or enabled. */
   @Post('workflows/describe')
+  @RateLimit('ai')
   @RequireAnyScope('automation.manage')
   describe(
     @CurrentActor() actor: Actor,

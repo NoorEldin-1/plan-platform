@@ -1571,8 +1571,8 @@ export const SECTIONS: Section[] = [
             ar: 'من “Advanced settings” اختر “Your own OAuth client” واكتب معرّف العميل plan-mcp واترك حقل secret فارغًا. (خيار “Claude’s OAuth client (CIMD)” غير مدعوم بعد.)',
           },
           {
-            en: 'Press Connect and sign in with your Plane account. Claude Desktop shows the same connector.',
-            ar: 'اضغط Connect وسجّل الدخول بحسابك في Plane. ويظهر الموصّل نفسه في Claude Desktop.',
+            en: 'Press Connect, sign in with your Plane account and press “Allow” on the page that follows. Claude Desktop shows the same connector.',
+            ar: 'اضغط Connect وسجّل الدخول بحسابك في Plane ثم اضغط “سماح” في الصفحة التالية. ويظهر الموصّل نفسه في Claude Desktop.',
           },
         ],
       },
@@ -1589,6 +1589,24 @@ export const SECTIONS: Section[] = [
           en: 'Muse (Meta AI): add the same URL with OAuth, the Client ID plan-mcp and no secret, then sign in with your Plane account.',
           ar: 'في Muse (من Meta AI): أضف العنوان نفسه مع OAuth ومعرّف العميل plan-mcp وبدون secret، ثم سجّل الدخول بحسابك في Plane.',
         },
+      },
+      {
+        kind: 'list',
+        title: { en: 'Disconnect an app', ar: 'فصل تطبيق' },
+        items: [
+          {
+            en: '“Connected apps” on the Connections page lists the apps you signed in with. “Disconnect” stops one at once. A connection also ends by itself after 30 days.',
+            ar: 'يعرض قسم “التطبيقات المتصلة” في صفحة “الاتصالات” التطبيقات التي سجّلت الدخول بها. زر “فصل” يوقف التطبيق فورًا. وينتهي الربط وحده أيضًا بعد 30 يومًا.',
+          },
+          {
+            en: 'To connect it again: sign out of Plane first, then connect the app.',
+            ar: 'لربطه من جديد: سجّل الخروج من Plane أولًا، ثم اربط التطبيق.',
+          },
+          {
+            en: 'Owners and managers who may suspend a member can cut that person’s apps and tokens: Organization → Members → the member’s menu → “AI apps and tokens”.',
+            ar: 'يستطيع المالكون والمديرون الذين يحق لهم إيقاف عضو قطع تطبيقاته ورموزه: المؤسسة ← الأعضاء ← قائمة العضو ← “تطبيقات الذكاء الاصطناعي والرموز”.',
+          },
+        ],
       },
       {
         kind: 'list',
@@ -1613,11 +1631,34 @@ export const SECTIONS: Section[] = [
         ],
       },
       {
+        kind: 'steps',
+        title: { en: 'Approve what an app wants to do', ar: 'الموافقة على ما يريد التطبيق فعله' },
+        link: '/me/connections',
+        items: [
+          {
+            en: 'Deleting, roles, invitations, client access, test accounts and social accounts never happen on the word of an AI app. Plane gives the app a link and sends you a notification.',
+            ar: 'الحذف والأدوار والدعوات ودخول العملاء والحسابات التجريبية وحسابات التواصل لا تتم أبدًا بكلمة من تطبيق ذكاء اصطناعي. يعطي Plane التطبيق رابطًا ويرسل إليك إشعارًا.',
+          },
+          {
+            en: 'Open it: “Waiting for your approval” at the top of Connections shows which app asks, for what, and for which record.',
+            ar: 'افتحه: يعرض قسم “بانتظار موافقتك” أعلى صفحة “الاتصالات” أي تطبيق يطلب، وماذا يطلب، وعلى أي عنصر.',
+          },
+          {
+            en: 'Press “Approve” only if you asked for it, then let the app continue. It can do this one action, once. “Reject” stops it. A request lasts 15 minutes.',
+            ar: 'اضغط “موافقة” فقط إذا كنت أنت من طلب ذلك، ثم دع التطبيق يكمل. يستطيع تنفيذ هذا الإجراء وحده مرة واحدة. و“رفض” يوقفه. تبقى الطلبات 15 دقيقة.',
+          },
+          {
+            en: 'No app and no assistant can show a stored password of a test account. You reveal it yourself on the project page.',
+            ar: 'لا يستطيع أي تطبيق ولا المساعد عرض كلمة مرور محفوظة لحساب تجريبي. أنت تعرضها بنفسك من صفحة المشروع.',
+          },
+        ],
+      },
+      {
         kind: 'note',
         tone: 'tip',
         text: {
-          en: 'Sensitive actions (deleting, approving and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
-          ar: 'تطلب الإجراءات الحساسة (الحذف والموافقة وما شابههما) تأكيدًا من التطبيق أولًا. والحد الأقصى 60 استدعاء أداة في الدقيقة لكل شخص. ويظهر كل تغيير يُجرى من تطبيق في سجل التدقيق بشارة “عبر …” تحمل اسم التطبيق.',
+          en: 'Sensitive actions (deciding approvals, moving projects and similar) ask the app to confirm first. Up to 60 tool calls a minute per person. Every change made through an app appears in the audit log with a “via …” badge naming the app.',
+          ar: 'تطلب الإجراءات الحساسة (البتّ في الموافقات ونقل حالة المشاريع وما شابههما) تأكيدًا من التطبيق أولًا. والحد الأقصى 60 استدعاء أداة في الدقيقة لكل شخص. ويظهر كل تغيير يُجرى من تطبيق في سجل التدقيق بشارة “عبر …” تحمل اسم التطبيق.',
         },
       },
       {

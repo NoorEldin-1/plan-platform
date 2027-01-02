@@ -43,6 +43,7 @@ erDiagram
     text locale
     timestamptz created_at
     timestamptz updated_at
+    timestamptz disabled_at "nullable"
   }
   permissions {
     uuid id PK
@@ -1908,6 +1909,29 @@ erDiagram
     timestamptz last_used_at "nullable"
     timestamptz revoked_at "nullable"
     timestamptz created_at
+  }
+  mcp_action_approvals {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text tool
+    text args_hash
+    text summary
+    text client_name "nullable"
+    text status
+    timestamptz created_at
+    timestamptz decided_at "nullable"
+    timestamptz expires_at
+  }
+  mcp_connections {
+    uuid id PK
+    uuid organization_id
+    uuid user_id
+    text session_id
+    text client_name "nullable"
+    timestamptz first_used_at
+    timestamptz last_used_at
+    timestamptz revoked_at "nullable"
   }
 ```
 

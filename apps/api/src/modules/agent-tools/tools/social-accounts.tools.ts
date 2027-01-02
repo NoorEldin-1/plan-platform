@@ -66,6 +66,7 @@ export const SOCIAL_ACCOUNTS_TOOLS: readonly ToolDef[] = [
     module: 'social-accounts',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'social.connect_account',
     route: 'POST /social/accounts/connect',
     description:
@@ -149,6 +150,7 @@ export const SOCIAL_ACCOUNTS_TOOLS: readonly ToolDef[] = [
     module: 'social-accounts',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'social.connect_account',
     route: 'POST /social/accounts/:id/disconnect',
     description:

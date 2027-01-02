@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createHttpAdminApi, destinationHost, parseBudget } from './admin';
+import {
+  createHttpAdminApi,
+  destinationHost,
+  microsToUsd,
+  parseBudget,
+  usdToMicros,
+} from './admin';
 import { OrgApiError, type OrgTransport } from './org';
 
 const transport = (status: number, body: unknown) => {
@@ -62,6 +68,18 @@ describe('helpers', () => {
     expect(parseBudget('-1')).toBeUndefined();
     expect(parseBudget('1.5')).toBeUndefined();
     expect(parseBudget('9999999999999')).toBeUndefined();
+  });
+
+  it('reads a cost budget in dollars', () => {
+    expect(usdToMicros('')).toBeNull();
+    expect(usdToMicros(' 20 ')).toBe(20_000_000);
+    expect(usdToMicros('12.5')).toBe(12_500_000);
+    expect(usdToMicros('0.1')).toBe(100_000);
+    for (const bad of ['-1', '1,5', 'ten', '1000001', '1.1234567'])
+      expect(usdToMicros(bad), bad).toBeUndefined();
+    expect(microsToUsd(20_000_000)).toBe('20');
+    expect(microsToUsd(12_500_000)).toBe('12.5');
+    expect(microsToUsd(null)).toBe('');
   });
 
   it('shows only the host of a destination', () => {

@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import type { PrismaClient } from '@plan/database';
 import { can, orgResource, type Permission, type Principal } from '@plan/permissions';
 import type { FeatureFlagKey, FeatureFlagMap } from '@plan/types';
+import { isPrivilegedOperation, MFA_CONFIG, type MfaConfig } from '../../common/security/mfa.js';
 import { DB } from '../../database/database.module.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordDenied, runWithAuditChannel } from '../organizations/audit.js';
@@ -58,21 +59,54 @@ export class ToolRunner implements OnModuleInit {
     @Inject(DB) private readonly db: PrismaClient,
     private readonly flags: FeatureFlagsService,
     private readonly moduleRef: ModuleRef,
+    @Inject(MFA_CONFIG) private readonly mfa: MfaConfig,
   ) {}
 
   onModuleInit(): void {
     setToolServices(this.moduleRef);
   }
 
-  /** The tools this actor may call now: feature on and the route's permission held somewhere. */
-  async list(actor: Actor): Promise<ToolDef[]> {
+  /** The tools this actor may call now on this channel: feature on, the route's permission held somewhere. */
+  async list(actor: Actor, channel: ToolContext['channel']): Promise<ToolDef[]> {
     const flags = await this.flags.resolve(actor.organizationId);
-    return this.registry.filter((t) => flagOn(t, flags) && passesGate(actor.principal, t));
+    return this.registry.filter(
+      (t) => onChannel(t, channel) && flagOn(t, flags) && passesGate(actor.principal, t),
+    );
+  }
+
+  /**
+   * The MFA step-up of the mirrored route: with enforcement on, a privileged change is refused (and audited) unless
+   * the caller's sign-in proved a second factor. Null when the call may go on.
+   */
+  async refuseWithoutMfa(
+    actor: Actor,
+    def: ToolDef,
+    ctx: ToolContext,
+  ): Promise<Extract<ToolResult, { ok: false }> | null> {
+    if (this.mfa.enforcement === 'off' || def.kind !== 'write' || ctx.mfa) return null;
+    const privileged = isPrivilegedOperation(this.mfa, {
+      permissions: [...(def.permission ? [def.permission] : []), ...(def.alsoAccepts ?? [])],
+      roleKeys: actor.principal.grants.map((g) => g.role.key),
+    });
+    if (!privileged) return null;
+    await recordDenied(this.db, actingOn(actor, ctx), {
+      operation: 'tool.call',
+      resourceType: 'tool',
+      resourceId: null,
+      summary: { tool: def.name, permission: def.permission, code: 'MFA_REQUIRED' },
+    });
+    return {
+      ok: false,
+      code: 'MFA_REQUIRED',
+      message:
+        'This action needs a sign-in with a second factor: do it in Plane, after signing in with one',
+    };
   }
 
   async run(actor: Actor, name: string, rawArgs: unknown, ctx: ToolContext): Promise<ToolResult> {
     const def = this.registry.find((t) => t.name === name);
-    if (!def) return { ok: false, code: 'NOT_FOUND', message: `Unknown tool: ${name}` };
+    if (!def || !onChannel(def, ctx.channel))
+      return { ok: false, code: 'NOT_FOUND', message: `Unknown tool: ${name}` };
 
     const parsed = parseToolArgs(def.input, rawArgs);
     if (!parsed.success) {
@@ -90,11 +124,7 @@ export class ToolRunner implements OnModuleInit {
         message: `The ${feature} feature is not enabled for this organization`,
       };
 
-    const acting: Actor = {
-      ...actor,
-      channel: ctx.channel,
-      ...(ctx.clientName ? { clientName: ctx.clientName.slice(0, 60) } : {}),
-    };
+    const acting = actingOn(actor, ctx);
     if (!passesGate(actor.principal, def)) {
       await recordDenied(this.db, acting, {
         operation: 'tool.call',
@@ -104,6 +134,9 @@ export class ToolRunner implements OnModuleInit {
       });
       return { ok: false, code: 'FORBIDDEN', message: 'You do not have permission to do this' };
     }
+    // After the permission check, like the guard: who may not do it learns nothing about MFA.
+    const stepUp = await this.refuseWithoutMfa(actor, def, ctx);
+    if (stepUp) return stepUp;
 
     try {
       const data = await runWithAuditChannel(acting, () =>
@@ -115,6 +148,16 @@ export class ToolRunner implements OnModuleInit {
     }
   }
 }
+
+/** The actor as the audit log must name them: through which channel, and which client. */
+const actingOn = (actor: Actor, ctx: ToolContext): Actor => ({
+  ...actor,
+  channel: ctx.channel,
+  ...(ctx.clientName ? { clientName: ctx.clientName.slice(0, 60) } : {}),
+});
+
+const onChannel = (def: ToolDef, channel: ToolContext['channel']): boolean =>
+  !def.channels || def.channels.includes(channel);
 
 function flagOn(def: ToolDef, flags: FeatureFlagMap): boolean {
   const feature = toolFeature(def);

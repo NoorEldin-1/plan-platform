@@ -803,6 +803,13 @@ test('production realm: no demo users, strict redirect URIs, TLS required, requi
       assert.doesNotMatch(uri, /\*|localhost/, `${c.clientId}: ${uri}`);
     }
   }
+  const mcp = realm.clients.find((c) => c.clientId === 'plan-mcp');
+  assert.equal(mcp.consentRequired, true, 'plan-mcp requires consent');
+  assert.equal(
+    realm.offlineSessionMaxLifespanEnabled,
+    true,
+    'without it the client limit is ignored',
+  );
   const actions = new Map(realm.requiredActions.map((a) => [a.alias, a]));
   assert.equal(actions.get('VERIFY_EMAIL')?.defaultAction, true);
   for (const alias of ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'])

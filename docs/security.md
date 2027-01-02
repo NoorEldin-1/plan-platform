@@ -22,7 +22,8 @@ Fixed one-minute windows in Valkey (`plan:rl:*`, one Lua `INCR`+`PEXPIRE`); if V
 | Global per IP | client IP | 1200 | `RATE_LIMIT_IP_PER_MINUTE` |
 | Per user | user id | 600 | `RATE_LIMIT_USER_PER_MINUTE` |
 | Per organization | organization id | 6000 | `RATE_LIMIT_ORG_PER_MINUTE` |
-| AI (`@RateLimit('ai')`) | user (or IP) | 30 | `RATE_LIMIT_AI_PER_MINUTE` |
+| AI (`@RateLimit('ai')`): every route that asks a model, the AI policy pages, and the AI tools over MCP | user (or IP) | 30 | `RATE_LIMIT_AI_PER_MINUTE` |
+| MCP tool calls (every call of a batch counts; at most 20 in one request) | user and organization | 60 | fixed |
 | Exports (`@RateLimit('export')`) | user (or IP) | 10 | `RATE_LIMIT_EXPORT_PER_MINUTE` |
 | Invitations | existing invite throttle, now on the shared store | unchanged | unchanged |
 | Provider webhooks | existing webhook throttle (4.1), now on the shared store | 300 | `WEBHOOK_RATE_LIMIT_PER_MINUTE` |
@@ -34,7 +35,8 @@ Fixed one-minute windows in Valkey (`plan:rl:*`, one Lua `INCR`+`PEXPIRE`); if V
 - The web app takes the visitor's address from `x-plan-client-ip` when the request carries the correct `x-internal-proxy-secret` (set by the reverse proxy), else from the `x-forwarded-for` entry of the outermost of `TRUSTED_PROXY_HOPS` proxies; it never limits on a guessed address.
 - `/health`, `/ready` and `/metrics` are exempt. `/metrics` stays protected by `METRICS_TOKEN` and is never public.
 - The client IP is the socket address unless the request carries `x-plan-client-ip` together with the correct `x-internal-proxy-secret` (`INTERNAL_PROXY_SECRET`, see `apps/api/src/common/client-ip.ts`). A spoofed `X-Forwarded-For` is ignored.
-- AI budget refusals (`AI_BUDGET_EXCEEDED`, also 429) are a separate control in the AI gateway.
+- AI budget refusals (`AI_BUDGET_EXCEEDED`, also 429) are a separate control in the AI gateway. An organization has 20 USD a month until an administrator changes it; with a provider that has no price configured, 50 million tokens a month stand in for it. Emptying both fields means no limit.
+- Per person and UTC day: 50 assistant messages (`AI_AGENT_DAILY_MESSAGE_CAP`) and 100 other AI requests, in the app and over MCP together (`AI_ASSIST_DAILY_CAP`, `429 AI_DAILY_CAP`).
 
 ## Security headers
 
@@ -47,10 +49,10 @@ The web session is a cookie; the API accepts bearer tokens only (a request carry
 
 ## MFA for privileged actions
 
-- Keycloak: OTP policy (TOTP, 6 digits, 30 s) and an `amr` mapper on the `plan-web` client; `infrastructure/keycloak/mfa-policy.mjs` sets the step-up levels on the browser flow (password = `pwd`, OTP = `otp`), each valid for 60 seconds after the step so the token exchange that follows a sign-in always carries it.
+- Keycloak: OTP policy (TOTP, 6 digits, 30 s) and an `amr` mapper on the `plan-web` and `plan-mcp` clients; `infrastructure/keycloak/mfa-policy.mjs` sets the step-up levels on the browser flow (password = `pwd`, OTP = `otp`), each valid for 60 seconds after the step so the token exchange that follows a sign-in always carries it.
 - Keycloak realm policy: realm roles `plan-owner`, `plan-admin` and `plan-finance` carry `plan-mfa-required`. With `MFA_ENFORCEMENT=enforce`, `mfa-policy.mjs` adds a conditional subflow (Condition - user role, then OTP Form) so a holder must enter a code, or register an authenticator before the sign-in completes; the built-in conditional OTP step is skipped for them so nobody is asked twice. Built-in flows cannot be changed, so the script binds a copy of the browser flow (`plan-browser-mfa`); with enforcement off it binds the built-in flow again. Assigning these realm roles to the matching people (or mapping them from the identity provider) is part of the R5 activation.
 - Accepted `amr` values by default: `otp`, `totp`, `hwk`, `mfa`, `webauthn`. `swk` is not accepted, because in RFC 8176 it proves possession of a software key and is not a second factor by itself.
-- API: `MfaGuard`. With `MFA_ENFORCEMENT=enforce`, a mutating request that needs a permission in `MFA_PRIVILEGED_PERMISSIONS`, or comes from a member with a role in `MFA_PRIVILEGED_ROLES` (default `owner`), must carry an `amr` value in `MFA_ACCEPTED_AMR` (or an `acr` in `MFA_ACCEPTED_ACR`), else `403 MFA_REQUIRED`. Routes marked `@RequireMfa(permission)` are checked on every method.
+- API: `MfaGuard`. With `MFA_ENFORCEMENT=enforce`, a mutating request that needs a permission in `MFA_PRIVILEGED_PERMISSIONS`, or comes from a member with a role in `MFA_PRIVILEGED_ROLES` (default `owner`), must carry an `amr` value in `MFA_ACCEPTED_AMR` (or an `acr` in `MFA_ACCEPTED_ACR`), else `403 MFA_REQUIRED`. Routes marked `@RequireMfa(permission)` are checked on every method. The same rule (`isPrivilegedOperation`) holds for tools: over MCP the OAuth sign-in must carry the second factor and a personal access token never does, and an action card of the assistant needs it of the session that confirms it; otherwise the answer is `MFA_REQUIRED` and a denied audit row.
 - Web: `MFA_REQUIRED` sends the user to `/mfa-required`, which offers step-up sign-in (`prompt=login`) or OTP setup (`kc_action=CONFIGURE_TOTP`).
 - Default is `off` until production identity is activated (readiness R5, see docs/integrations.md).
 

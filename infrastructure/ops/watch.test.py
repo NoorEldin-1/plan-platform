@@ -85,6 +85,19 @@ class Rules(unittest.TestCase):
                 f.write(b"dama")
             self.assertFalse(watch.sums_match(done))
 
+    def test_a_job_whose_last_run_failed(self):
+        cfg = {"disks": [], "services": [], "postgres": "p", "valkey": "v", "backups": "/none", "units": ["a.service", "b.service"]}
+        answers = {"a.service": "success\n", "b.service": "exit-code\n"}
+
+        def fake(*argv):
+            if argv[0] == "systemctl":
+                return answers[argv[-1]]
+            raise RuntimeError("not here")
+
+        with mock.patch.object(watch, "sh", fake):
+            ok = {c.key: c.ok for c in watch.host_checks(cfg, 0)}
+        self.assertEqual((ok["unit:a.service"], ok["unit:b.service"]), (True, False))
+
     def test_a_probe_that_breaks_is_a_failed_check_without_details(self):
         def probe():
             raise RuntimeError("connect to 192.0.2.1 with password hunter2")

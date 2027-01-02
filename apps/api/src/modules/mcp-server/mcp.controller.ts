@@ -1,4 +1,15 @@
-import { Controller, Delete, Get, Inject, Logger, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpException,
+  Inject,
+  Logger,
+  Param,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
@@ -22,14 +33,27 @@ import { extractBearerToken, JWT_VERIFIER } from '../../auth/auth.guard.js';
 import { Public } from '../../auth/decorators.js';
 import { IdentityService } from '../../auth/identity.service.js';
 import { MembershipService } from '../../auth/membership.service.js';
-import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
+import { hasMfa, MFA_CONFIG, type MfaConfig } from '../../common/security/mfa.js';
+import {
+  RATE_LIMIT_CONFIG,
+  RATE_LIMIT_STORE,
+  type RateLimitConfig,
+} from '../../common/security/rate-limit.config.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
-import { passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import {
+  maskArgs,
+  passesGate,
+  ToolRunner,
+  type ToolContext,
+  type ToolDef,
+} from '../agent-tools/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 import { GUIDE_SECTIONS, renderSection } from './help/guide-help.js';
 import { helpTools } from './help/help.tools.js';
+import { approvalPath, McpApprovalsService } from './mcp-approvals.service.js';
+import { McpConnectionsService } from './mcp-connections.service.js';
 import { McpClientNames } from './mcp-client-names.js';
 import { withLinks } from './mcp-links.js';
 import { PROMPTS, SERVER_INSTRUCTIONS } from './mcp-prompts.js';
@@ -41,6 +65,8 @@ import { isPatShaped, McpTokensService, type McpScope } from './mcp-tokens.servi
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tool calls per user per organization per minute. */
 export const MCP_CALLS_PER_MINUTE = 60;
+/** Tool calls one request may carry (a JSON-RPC batch). */
+export const MCP_MAX_BATCH_CALLS = 20;
 
 type Req = IncomingMessage & { body?: unknown; correlationId?: string };
 type Res = ServerResponse;
@@ -59,6 +85,10 @@ class McpHttpError extends Error {
 interface McpCaller {
   actor: Actor;
   scopes: McpScope[];
+  /** The OAuth sign-in proved a second factor. An access token (PAT) never does. */
+  mfa: boolean;
+  /** The app's name, as it gave it when it connected (audit, approvals). */
+  clientName?: string;
 }
 
 const GUIDE_URI = 'plan://guide/';
@@ -68,7 +98,8 @@ const GUIDE_URI = 'plan://guide/';
  * Credentials: an OAuth access token from the Plane identity provider (audience `plan-api`), or a personal access
  * token (`plan_pat_...`) of this organization. Authentication is done here instead of by the global `AuthGuard`
  * because MCP clients need the RFC 9728 `WWW-Authenticate` challenge, and the organization comes from the path.
- * The membership is re-read on every call (suspension and removal apply at once). Feature flag `mcp.server`.
+ * The membership is re-read on every call (suspension and removal apply at once), and so are the connection (the
+ * person or an administrator may have cut it) and whether the login is disabled. Feature flag `mcp.server`.
  * Tools are the shared registry (`agent-tools`): the same permission checks, services and audit as the app.
  */
 @Controller('mcp')
@@ -87,8 +118,12 @@ export class McpController {
     private readonly tokens: McpTokensService,
     private readonly runner: ToolRunner,
     private readonly clientNames: McpClientNames,
+    private readonly approvals: McpApprovalsService,
+    private readonly connections: McpConnectionsService,
     @Inject(MCP_CONFIRMATIONS) private readonly confirmations: McpConfirmations,
     @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
+    @Inject(RATE_LIMIT_CONFIG) private readonly rates: RateLimitConfig,
+    @Inject(MFA_CONFIG) private readonly mfa: MfaConfig,
   ) {}
 
   @Post(':organizationId')
@@ -98,9 +133,16 @@ export class McpController {
     @Res() res: Res,
   ): Promise<void> {
     try {
-      const caller = await this.authenticate(req, organizationId);
       const messages = [req.body].flat() as ({ method?: unknown; params?: unknown } | null)[];
-      if (messages.some((m) => m?.method === 'tools/call')) {
+      const init = messages.find((m) => m?.method === 'initialize');
+      const given = (init?.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo
+        ?.name;
+      const clientName =
+        typeof given === 'string' ? given.trim().slice(0, 60).trim() || undefined : undefined;
+      const caller = await this.authenticate(req, organizationId, clientName);
+      // Every call of a batch counts on its own, before the batch is looked at any further.
+      const calls = messages.filter((m) => m?.method === 'tools/call').length;
+      for (let i = 0; i < calls; i++) {
         const d = await this.limits.hit(
           `mcp:calls:${caller.actor.userId}:${caller.actor.organizationId}`,
           MCP_CALLS_PER_MINUTE,
@@ -111,11 +153,13 @@ export class McpController {
             'Retry-After': String(d.retryAfterSeconds),
           });
       }
-      const init = messages.find((m) => m?.method === 'initialize');
-      const clientName = (init?.params as { clientInfo?: { name?: unknown } } | undefined)
-        ?.clientInfo?.name;
-      if (typeof clientName === 'string' && clientName.trim())
-        await this.clientNames.remember(caller.actor, clientName.trim().slice(0, 60));
+      if (calls > MCP_MAX_BATCH_CALLS)
+        throw new McpHttpError(
+          400,
+          'VALIDATION_FAILED',
+          `At most ${MCP_MAX_BATCH_CALLS} tool calls in one request`,
+        );
+      if (clientName) await this.clientNames.remember(caller.actor, clientName);
 
       const server = this.buildServer(caller);
       const transport = new StreamableHTTPServerTransport({
@@ -146,17 +190,21 @@ export class McpController {
     this.methodNotAllowed(res);
   }
 
-  private async authenticate(req: Req, rawOrganizationId: string): Promise<McpCaller> {
+  private async authenticate(
+    req: Req,
+    rawOrganizationId: string,
+    clientName?: string,
+  ): Promise<McpCaller> {
     if (!UUID.test(rawOrganizationId)) throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
     const organizationId = rawOrganizationId.toLowerCase();
     const challenge = (extra = ''): Record<string, string> => ({
       'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(this.config, organizationId)}"${extra}`,
     });
-    const invalid = (): McpHttpError =>
+    const invalid = (message = 'Invalid access token'): McpHttpError =>
       new McpHttpError(
         401,
         AUTH_ERROR.UNAUTHENTICATED,
-        'Invalid access token',
+        message,
         challenge(', error="invalid_token"'),
       );
 
@@ -171,6 +219,9 @@ export class McpController {
 
     let userId: string;
     let scopes: McpScope[];
+    let mfa = false;
+    /** `sid` of the OAuth token; undefined for a personal access token. */
+    let oauth: { sessionId: unknown } | undefined;
     if (isPatShaped(token)) {
       const pat = await this.tokens.verify(token, organizationId);
       if (!pat) throw invalid();
@@ -194,7 +245,10 @@ export class McpController {
       }
       userId = (await this.identities.resolveUser(identity)).id;
       scopes = ['read', 'write'];
+      mfa = hasMfa(identity.claims as Record<string, unknown>, this.mfa);
+      oauth = { sessionId: identity.claims.sid };
     }
+    if (await this.connections.isDisabled(userId)) throw invalid();
 
     let actor: Actor;
     try {
@@ -216,7 +270,28 @@ export class McpController {
       throw new McpHttpError(403, 'PORTAL_ONLY', 'Client accounts can only use the client portal');
     if (!(await this.flags.isEnabled(organizationId, 'mcp.server')))
       throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
-    return { actor: { ...actor, channel: 'mcp' }, scopes };
+    let name = clientName;
+    if (oauth) {
+      const connection = await this.connections.touch(
+        organizationId,
+        userId,
+        oauth.sessionId,
+        clientName,
+      );
+      if (!connection) throw invalid();
+      if (connection.cut)
+        throw invalid(
+          'This app was disconnected in Plane. To use it again: sign out of Plane, then connect the app again',
+        );
+      name ??= connection.clientName ?? undefined;
+    }
+    name ??= await this.clientNames.recall(actor);
+    return {
+      actor: { ...actor, channel: 'mcp' },
+      scopes,
+      mfa,
+      ...(name ? { clientName: name } : {}),
+    };
   }
 
   private buildServer(caller: McpCaller): Server {
@@ -232,11 +307,11 @@ export class McpController {
       origin: this.config.publicOrigin,
       memberships: this.memberships,
       usable: async (actor) =>
-        new Set((await this.runner.list(actor)).filter(allowed).map((t) => t.name)),
+        new Set((await this.runner.list(actor, 'mcp')).filter(allowed).map((t) => t.name)),
     });
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-      const tools = (await this.runner.list(caller.actor)).filter(allowed);
+      const tools = (await this.runner.list(caller.actor, 'mcp')).filter(allowed);
       return { tools: [...tools, ...help].map(toMcpTool) };
     });
 
@@ -314,10 +389,16 @@ export class McpController {
         const data = await helpDef.run(caller.actor, parsed.data, { channel: 'mcp' });
         return { content: [{ type: 'text', text: JSON.stringify(data) }] };
       }
-      const def = (await this.runner.list(caller.actor)).find((t) => t.name === name);
+      const def = (await this.runner.list(caller.actor, 'mcp')).find((t) => t.name === name);
       if (def && !allowed(def))
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
 
+      const { clientName } = caller;
+      const ctx: ToolContext = {
+        channel: 'mcp',
+        mfa: caller.mfa,
+        ...(clientName ? { clientName } : {}),
+      };
       if (def?.sensitive) {
         const parsed = def.input.safeParse(args);
         if (!parsed.success)
@@ -329,10 +410,17 @@ export class McpController {
           );
         if (!passesGate(caller.actor.principal, def))
           return toolError('FORBIDDEN', 'You do not have permission to do this');
-        if (typeof confirmation !== 'string' || confirmation === '') {
+        // Nobody is asked to approve what would be refused afterwards.
+        const stepUp = await this.runner.refuseWithoutMfa(caller.actor, def, ctx);
+        if (stepUp) return toolError(stepUp.code, stepUp.message);
+        // Protected: the person decides in Plane. Nothing this answer holds, and no `confirmation`, lets it through.
+        if (needsWebApproval(def, parsed.data as Record<string, unknown>)) {
+          const gate = await this.webApproval(caller.actor, def, args, clientName);
+          if (gate) return gate;
+        } else if (typeof confirmation !== 'string' || confirmation === '') {
           const pending = {
             status: 'confirmation_required',
-            summary: `${def.description} Arguments: ${JSON.stringify(args)}`,
+            summary: `${def.description} Arguments: ${JSON.stringify(maskArgs(def, args))}`,
             confirmation: this.confirmations.issue(caller.actor, name, args),
             expiresInSeconds: 300,
             next: 'Show the summary to the user. Only if they agree, call this tool again with the same arguments plus "confirmation".',
@@ -341,25 +429,70 @@ export class McpController {
             content: [{ type: 'text', text: JSON.stringify(pending) }],
             structuredContent: pending,
           };
-        }
-        if (!(await this.confirmations.consume(caller.actor, name, args, confirmation)))
+        } else if (!(await this.confirmations.consume(caller.actor, name, args, confirmation)))
           return toolError(
             'CONFIRMATION_INVALID',
             'The confirmation is invalid, expired, already used, or for other arguments: call again without "confirmation" to get a new one',
           );
       }
 
-      const clientName = await this.clientNames.recall(caller.actor);
-      const result = await this.runner.run(caller.actor, name, args, {
-        channel: 'mcp',
-        ...(clientName ? { clientName } : {}),
-      });
+      if (def?.usesAi) {
+        const wait = await this.aiLimit(caller.actor.userId);
+        if (wait > 0)
+          return toolError('RATE_LIMITED', `Too many AI requests: try again in ${wait} seconds`);
+      }
+      const result = await this.runner.run(caller.actor, name, args, ctx);
       if (!result.ok) return toolError(result.code, result.message);
       const data = withLinks(name, result.data, args, this.config.publicOrigin);
       const payload = result.truncated ? { data, truncated: true } : data;
       return { content: [{ type: 'text', text: JSON.stringify(payload ?? null) }] };
     });
     return server;
+  }
+
+  /** Counts one model call in the same per-user bucket as `@RateLimit('ai')`. Seconds to wait; 0 = go on. */
+  private async aiLimit(userId: string): Promise<number> {
+    if (!this.rates.enabled) return 0;
+    const d = await this.limits.hit(
+      `ai:user:${userId}`,
+      this.rates.buckets.ai,
+      this.rates.windowMs,
+    );
+    return d.allowed ? 0 : d.retryAfterSeconds;
+  }
+
+  /** The answer to a protected call that may not run yet; null when its person approved it (that uses it up). */
+  private async webApproval(
+    actor: Actor,
+    def: ToolDef,
+    args: Record<string, unknown>,
+    clientName?: string,
+  ): Promise<CallToolResult | null> {
+    let gate;
+    try {
+      gate = await this.approvals.gate(actor, def, args, clientName);
+    } catch (error) {
+      if (error instanceof HttpException) return toolError('CONFLICT', error.message);
+      throw error;
+    }
+    if (gate.state === 'approved') return null;
+    if (gate.state === 'rejected')
+      return toolError(
+        'REJECTED',
+        'The person rejected this action in Plane. Do not ask for it again unless they tell you to.',
+      );
+    const waiting = {
+      status: 'approval_required',
+      code: 'CONFIRMATION_PENDING',
+      summary: gate.summary,
+      approveAt: `${this.config.publicOrigin}${approvalPath(gate.id)}`,
+      expiresInSeconds: gate.expiresInSeconds,
+      next: 'Nothing was done. Give the person this link: they approve it in Plane themselves. Then call this tool again with the same arguments.',
+    };
+    return {
+      content: [{ type: 'text', text: JSON.stringify(waiting) }],
+      structuredContent: waiting,
+    };
   }
 
   private methodNotAllowed(res: Res): void {
@@ -383,6 +516,9 @@ export class McpController {
   }
 }
 
+const needsWebApproval = (def: ToolDef, args: Record<string, unknown>): boolean =>
+  typeof def.approval === 'function' ? def.approval(args) : def.approval === 'web';
+
 function toolError(code: string, message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: `${code}: ${message}` }] };
 }
@@ -394,7 +530,8 @@ export function toMcpTool(def: ToolDef): Tool {
     unknown
   > & { properties?: Record<string, unknown> };
   delete schema.$schema;
-  if (def.sensitive)
+  const web = def.approval === 'web';
+  if (def.sensitive && !web)
     schema.properties = {
       ...(schema.properties ?? {}),
       confirmation: {
@@ -404,9 +541,11 @@ export function toMcpTool(def: ToolDef): Tool {
     };
   return {
     name: def.name,
-    description: def.sensitive
-      ? `${def.description} SENSITIVE: the first call only returns a summary to confirm with the user.`
-      : def.description,
+    description: web
+      ? `${def.description} PROTECTED: the first call only returns a link; the person approves it in Plane, then call again.`
+      : def.sensitive
+        ? `${def.description} SENSITIVE: the first call only returns a summary to confirm with the user.`
+        : def.description,
     inputSchema: { ...schema, type: 'object' } as Tool['inputSchema'],
     annotations: {
       readOnlyHint: def.kind === 'read',

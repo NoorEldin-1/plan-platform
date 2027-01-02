@@ -86,8 +86,8 @@ describe('ToolRunner against the real stack', () => {
   });
 
   it('list() offers write tools to a project manager but not to an executive', async () => {
-    const pm = (await runner().list(await actorOf('project_manager'))).map((t) => t.name);
-    const exec = (await runner().list(await actorOf('executive'))).map((t) => t.name);
+    const pm = (await runner().list(await actorOf('project_manager'), 'mcp')).map((t) => t.name);
+    const exec = (await runner().list(await actorOf('executive'), 'mcp')).map((t) => t.name);
     expect(pm).toEqual(expect.arrayContaining(['create_task', 'get_task', 'whoami']));
     expect(exec).toEqual(expect.arrayContaining(['get_task', 'whoami']));
     expect(exec).not.toContain('create_task');

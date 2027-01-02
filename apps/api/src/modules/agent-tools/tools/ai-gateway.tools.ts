@@ -23,6 +23,7 @@ export const AI_GATEWAY_TOOLS: readonly ToolDef[] = [
     module: 'ai-gateway',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'ai.manage_policy',
     gate: 'org',
     route: 'PUT /ai/policy',

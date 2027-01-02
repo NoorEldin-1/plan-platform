@@ -11,6 +11,7 @@ import type { Principal } from '@plan/permissions';
 import { BUILTIN_FEATURE_FLAG_DEFAULTS, type FeatureFlagKey } from '@plan/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { loadMfaConfig } from '../../common/security/mfa.js';
 import type { Actor } from '../organizations/actor.js';
 import type { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 import { routeInput, svc, tool } from './tool-input.js';
@@ -85,6 +86,17 @@ const TOOLS: ToolDef[] = [
     input: routeInput({}),
     run: async () => ({ ok: 1 }),
   }),
+  tool({
+    name: 'grant_thing',
+    module: 'things',
+    kind: 'write',
+    sensitive: true,
+    permission: 'role.grant',
+    route: 'POST /things/:id/grants',
+    description: 'Privileged.',
+    input: routeInput({}),
+    run: async () => ({ granted: true }),
+  }),
 ];
 
 class TestRunner extends ToolRunner {
@@ -93,6 +105,8 @@ class TestRunner extends ToolRunner {
 
 let flags: Record<FeatureFlagKey, boolean>;
 let runner: ToolRunner;
+/** The same tools with MFA_ENFORCEMENT=enforce. */
+let strict: ToolRunner;
 beforeEach(() => {
   denied.mockReset();
   thing.get.mockReset();
@@ -102,8 +116,39 @@ beforeEach(() => {
     isEnabled: async (_org: string, key: FeatureFlagKey) => flags[key],
   } as unknown as FeatureFlagsService;
   const moduleRef = { get: () => thing } as unknown as ModuleRef;
-  runner = new TestRunner({} as PrismaClient, flagService, moduleRef);
-  runner.onModuleInit();
+  const make = (env: Record<string, string>) => {
+    const r = new TestRunner({} as PrismaClient, flagService, moduleRef, loadMfaConfig(env));
+    r.onModuleInit();
+    return r;
+  };
+  runner = make({});
+  strict = make({ MFA_ENFORCEMENT: 'enforce' });
+});
+
+describe('MFA step-up', () => {
+  it('privileged tool requires MFA when enforcement is on', async () => {
+    const admin = actor(principal(['role.grant', 'task.read']));
+    expect(await strict.run(admin, 'grant_thing', {}, CTX)).toMatchObject({
+      ok: false,
+      code: 'MFA_REQUIRED',
+    });
+    expect(denied.mock.calls[0]?.[2]).toMatchObject({
+      summary: { tool: 'grant_thing', code: 'MFA_REQUIRED' },
+    });
+    expect(await strict.run(admin, 'grant_thing', {}, { ...CTX, mfa: true })).toMatchObject({
+      ok: true,
+    });
+    // Reading is never stepped up, and nothing is while enforcement is off.
+    thing.get.mockResolvedValue({ id: ID });
+    expect(await strict.run(admin, 'get_thing', { id: ID }, CTX)).toMatchObject({ ok: true });
+    expect(await runner.run(admin, 'grant_thing', {}, CTX)).toMatchObject({ ok: true });
+  });
+
+  it('whoever may not use the tool learns nothing about MFA', async () => {
+    expect(await strict.run(actor(principal(['task.read'])), 'grant_thing', {}, CTX)).toMatchObject(
+      { code: 'FORBIDDEN' },
+    );
+  });
 });
 
 describe('ToolRunner.run', () => {
@@ -198,7 +243,7 @@ describe('ToolRunner.run', () => {
 describe('ToolRunner.list', () => {
   it('filters by flag and permission', async () => {
     flags.procedures = false;
-    const names = (await runner.list(actor(principal(['task.read'])))).map((t) => t.name);
+    const names = (await runner.list(actor(principal(['task.read'])), 'mcp')).map((t) => t.name);
     expect(names).toEqual(['get_thing']);
   });
 });

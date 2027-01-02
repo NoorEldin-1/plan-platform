@@ -95,6 +95,20 @@ export function hasMfa(claims: Record<string, unknown>, config: MfaConfig): bool
   return typeof claims.acr === 'string' && config.acceptedAcr.has(claims.acr);
 }
 
+/**
+ * The rule for a CHANGE, shared by the HTTP guard and the tools (MCP, assistant): it needs a second factor when any
+ * permission it asks for is privileged, or when the caller holds a privileged role.
+ */
+export function isPrivilegedOperation(
+  config: MfaConfig,
+  op: { permissions: readonly string[]; roleKeys: readonly string[] },
+): boolean {
+  return (
+    op.permissions.some((p) => config.privilegedPermissions.has(p)) ||
+    op.roleKeys.some((r) => config.privilegedRoles.has(r))
+  );
+}
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export const mfaRequired = (): ForbiddenException =>
@@ -136,11 +150,9 @@ export class MfaGuard implements CanActivate {
     const requirements = this.reflector
       .getAll<({ permission: string }[] | undefined)[]>(PERMISSION_REQUIREMENTS_KEY, targets)
       .flat();
-    if (requirements.some((r) => r && this.config.privilegedPermissions.has(r.permission))) {
-      return true;
-    }
-    return (req.auth?.organization?.roles ?? []).some((r) =>
-      this.config.privilegedRoles.has(r.key),
-    );
+    return isPrivilegedOperation(this.config, {
+      permissions: requirements.flatMap((r) => (r ? [r.permission] : [])),
+      roleKeys: (req.auth?.organization?.roles ?? []).map((r) => r.key),
+    });
   }
 }

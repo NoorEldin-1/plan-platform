@@ -139,11 +139,16 @@ describe('AI policy card', () => {
     const user = userEvent.setup();
     wrap(<AiPolicyCard state={policyState} usage={null} />);
     await user.type(screen.getByLabelText('Monthly token budget'), '5000');
+    await user.type(screen.getByLabelText('Monthly cost budget (USD)'), '12.5');
     await user.click(screen.getByRole('button', { name: 'Save policy' }));
     await waitFor(() => expect(putAiPolicyAction).toHaveBeenCalled());
     const [version, values] = vi.mocked(putAiPolicyAction).mock.calls[0]!;
     expect(version).toBe(2);
-    expect(values).toMatchObject({ monthlyTokenBudget: 5000, retentionDays: 30 });
+    expect(values).toMatchObject({
+      monthlyTokenBudget: 5000,
+      monthlyCostBudgetMicros: 12_500_000,
+      retentionDays: 30,
+    });
   });
 
   it('shows a server-side policy error next to the form', async () => {

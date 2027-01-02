@@ -249,6 +249,22 @@ describe('AiGateway.complete', () => {
       expect(store.usage.every((u) => u.status === 'settled')).toBe(true);
     });
 
+    it('the default policy has a finite budget, in tokens where the provider has no price', async () => {
+      const { gateway, store } = setup();
+      await gateway.complete(req({ maxTokens: 30 }));
+      expect(store.usage[0]!.reservation).toMatchObject({
+        monthlyCostBudgetMicros: 20_000_000,
+        monthlyTokenBudget: 50_000_000,
+      });
+      // An administrator who empties both fields chose "no limit".
+      store.setPolicy(ORG, { monthlyCostBudgetMicros: null, monthlyTokenBudget: null });
+      await gateway.complete(req({ maxTokens: 30 }));
+      expect(store.usage[1]!.reservation).toMatchObject({
+        monthlyCostBudgetMicros: null,
+        monthlyTokenBudget: null,
+      });
+    });
+
     it('enforces the cost budget for priced providers', async () => {
       const { gateway, store } = setup({ flags: flags({ 'ai.external_providers': true }) });
       store.setPolicy(ORG, {

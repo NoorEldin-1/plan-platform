@@ -30,7 +30,8 @@ systemctl daemon-reload && systemctl enable --now plan-watch.timer
 SMTP over TLS, `user`, `password`, `from`, `to`), optional `fails_needed` and `repeat_seconds`.
 
 - `host`: `disks` (list of paths), `services` (service name prefixes), `postgres` and `valkey` (the same, one each),
-  `backups` (folder of the sets), optional `edge` (service prefix) with `proxy` (`container`, `network`).
+  `backups` (folder of the sets), optional `units` (systemd jobs whose last run must have worked, for example
+  `plan-sync-logins.service`), optional `edge` (service prefix) with `proxy` (`container`, `network`).
 - `outside`: `urls` and `certificates` (label to address or host name; the label appears in the mail), `copies` (folder).
 
 ## Fetching the backups
@@ -45,3 +46,22 @@ command="rrsync -ro <folder of the backup sets>",restrict,from="<address of the 
 On the other host: a key of its own, `/etc/plan-offsite/config` (mode 0600, variables in `plan-offsite-pull.sh`), then
 enable `plan-offsite-pull.timer`. The sets are encrypted for a key that is on neither host. The production host has no
 access to the copies, so losing it, or somebody breaking into it, does not touch them.
+
+## Logins disabled at the identity provider
+
+A disabled login can no longer sign in or refresh a session, but a personal access token never passes the identity
+provider. `plan-sync-logins` (production host, every 5 minutes) reads which logins of the realm are disabled or deleted
+and records it in Plane; such a person's tokens and connected apps are refused from then on. So: **a login disabled in
+Keycloak takes effect everywhere within 5 minutes.** Enabling it again gives the tokens back.
+
+```sh
+install -m 755 sync-disabled-logins.sh /opt/plan-watch/ && install -m 644 sync-disabled-logins.sql /opt/plan-watch/
+install -d -m 700 /etc/plan-sync-logins && $EDITOR /etc/plan-sync-logins/config     # variables: head of the script
+set -a; . /etc/plan-sync-logins/config; set +a
+/opt/plan-watch/sync-disabled-logins.sh --dry-run                                   # counts only, changes nothing
+install -m 644 plan-sync-logins.service plan-sync-logins.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now plan-sync-logins.timer
+```
+
+It refuses an empty list of logins and more than `SYNC_MAX_NEW` (3) newly disabled ones at once; raise the number for
+one run when that many people really leave together.

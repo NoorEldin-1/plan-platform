@@ -114,7 +114,9 @@ export async function createTestIssuer(options: TestIssuerOptions = {}): Promise
   issuer = options.issuer ?? origin;
   jwksUri = `${origin}/jwks`;
 
-  async function mint(claims: MintClaims, opts: MintOptions = {}): Promise<string> {
+  async function mint(given: MintClaims, opts: MintOptions = {}): Promise<string> {
+    // Like the real provider: every token names its session. `sid: undefined` leaves it out.
+    const claims = { sid: `session-${given.sub}`, ...given };
     const alg = opts.alg ?? 'RS256';
     const iss = opts.issuer ?? issuer;
     const aud = opts.audience ?? audience;

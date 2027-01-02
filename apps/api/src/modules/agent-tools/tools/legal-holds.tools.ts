@@ -57,6 +57,7 @@ export const LEGAL_HOLDS_TOOLS: readonly ToolDef[] = [
     module: 'legal-holds',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: 'legal_hold.manage',
     gate: 'org',
     route: 'POST /legal-holds/:id/release',

@@ -138,7 +138,12 @@ describe('tools/list', () => {
       expect(typeof t.description, t.name).toBe('string');
       expect(typeof t.annotations?.readOnlyHint, t.name).toBe('boolean');
       const def = TOOL_REGISTRY.find((d) => d.name === t.name);
-      if (def?.sensitive) expect(t.inputSchema.properties, t.name).toHaveProperty('confirmation');
+      if (def?.approval === 'web') {
+        // there is nothing the app could answer with
+        expect(t.inputSchema.properties ?? {}, t.name).not.toHaveProperty('confirmation');
+        expect(t.description, t.name).toContain('PROTECTED');
+      } else if (def?.sensitive)
+        expect(t.inputSchema.properties, t.name).toHaveProperty('confirmation');
     }
     await client.close();
   });

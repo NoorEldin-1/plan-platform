@@ -23,6 +23,8 @@
   "passwordPolicy": "length(12) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5)",
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 15552000,
   "ssoSessionMaxLifespan": 36000,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
@@ -180,7 +182,7 @@
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
       "fullScopeAllowed": false,
-      "consentRequired": false,
+      "consentRequired": true,
       "redirectUris": [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
@@ -192,7 +194,8 @@
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "oauth2.device.authorization.grant.enabled": "false"
+        "oauth2.device.authorization.grant.enabled": "false",
+        "client.offline.session.max.lifespan": "2592000"
       },
       "defaultClientScopes": ["acr", "profile", "roles", "email", "basic"],
       "optionalClientScopes": ["offline_access"],
@@ -206,6 +209,17 @@
             "included.client.audience": "plan-api",
             "id.token.claim": "false",
             "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
             "introspection.token.claim": "true"
           }
         }

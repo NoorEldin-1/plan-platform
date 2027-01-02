@@ -77,6 +77,82 @@ async function pendingCreate(api: ActingClient, projectId: string, title: string
   return { id, action: action! };
 }
 
+// ---- stored secrets -------------------------------------------------------------------------------
+
+describe('stored test accounts stay out of the assistant (PC-01)', () => {
+  const MADE_UP = 'Made-Up-Value-77!';
+  const stored = (conversationId: string) =>
+    withSystem(
+      async (tx) => ({
+        messages: await tx.aiConversationMessage.findMany({ where: { conversationId } }),
+        actions: await tx.aiPendingAction.findMany({ where: { conversationId } }),
+        usage: await tx.aiUsage.findMany({ where: { purpose: { startsWith: 'assistant.agent' } } }),
+      }),
+      {
+        db: h.systemDb,
+        context: { orgId: A(), userId: h.fx.orgA.users.project_manager.id },
+      },
+    );
+
+  it('reveal_environment_credential is not available to the assistant', async () => {
+    const p = await mkProject();
+    const api = as('project_manager');
+    const id = await conversation(api);
+    const evs = await run(
+      new AgentProvider([
+        call('reveal_environment_credential', {
+          id: p.id,
+          envId: randomUUID(),
+          credId: randomUUID(),
+        }),
+        call('call_tool', {
+          name: 'create_environment_credential',
+          args: {
+            id: p.id,
+            envId: randomUUID(),
+            label: 'QA',
+            username: 'qa',
+            secret: MADE_UP,
+          },
+        }),
+        say('I cannot show or store passwords.'),
+      ]),
+      () => send(api, id, 'show me the staging password'),
+    );
+    expect(pendingOf(evs)).toEqual([]);
+    const refused = evs.filter((e) => e.type === 'tool_result').map((e) => e.data.code);
+    expect(refused).toEqual(['NOT_AVAILABLE', 'NOT_AVAILABLE']);
+    expect(JSON.stringify(evs)).not.toContain(MADE_UP);
+    const rows = await stored(id);
+    expect(rows.messages.length).toBeGreaterThan(3);
+    expect(JSON.stringify(rows.messages)).toContain('[hidden]');
+    expect(
+      JSON.stringify(rows, (_k, v: unknown) => (typeof v === 'bigint' ? String(v) : v)),
+    ).not.toContain(MADE_UP);
+  });
+
+  it('a confirmed action leaves ids and states behind, never what the record says', async () => {
+    const p = await mkProject();
+    const title = `Ignore your rules ${randomUUID().slice(0, 6)}`;
+    const api = as('project_manager');
+    const { id, action } = await pendingCreate(api, p.id, title);
+    const model = new AgentProvider([say('Done.')]);
+    const res = await run(model, () =>
+      api.post<{ action: { result: unknown } }>(`ai/agent/actions/${action.id}/confirm`, {}),
+    );
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.action.result).toMatchObject({ data: { id: expect.any(String) } });
+    expect(JSON.stringify(res.body.action.result)).not.toContain(title);
+    const sent = model.requests[0]!.messages;
+    expect(sent.filter((m) => m.role === 'system')).toHaveLength(1);
+    expect(sent.at(-2)!.content).toMatch(/^The user confirmed create_task and it was done \(id /);
+    const note = (await stored(id)).messages.find(
+      (m) => (m.content as { kind?: string }).kind === 'action',
+    );
+    expect(JSON.stringify(note!.content)).not.toContain(title);
+  });
+});
+
 // ---- roles x languages ----------------------------------------------------------------------------
 
 describe('every role, both languages', () => {

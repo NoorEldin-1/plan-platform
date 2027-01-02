@@ -12,6 +12,7 @@ import { assertUuid } from '@plan/database';
 import { realtimeRooms } from '@plan/notifications';
 import { Server, type Socket } from 'socket.io';
 import { JWT_VERIFIER } from '../auth/auth.guard.js';
+import { isMcpClientToken } from '../auth/client-audience.js';
 import type { ActiveOrganization } from '../auth/auth.types.js';
 import { IdentityService } from '../auth/identity.service.js';
 import { MembershipService } from '../auth/membership.service.js';
@@ -142,6 +143,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       }
       throw handshakeError('UNAVAILABLE');
     }
+    if (isMcpClientToken(identity)) throw handshakeError('UNAUTHENTICATED');
     const user = await this.identities.resolveUser(identity);
     let org: ActiveOrganization;
     try {

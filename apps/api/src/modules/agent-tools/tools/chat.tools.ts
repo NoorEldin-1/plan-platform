@@ -314,6 +314,7 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     module: 'chat',
     kind: 'write',
     sensitive: true,
+    approval: 'web',
     permission: null,
     route: 'DELETE /chat/messages/:id',
     description:
@@ -485,6 +486,7 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     module: 'chat',
     kind: 'read',
     sensitive: false,
+    usesAi: true,
     permission: null,
     route: 'POST /chat/channels/:id/summary',
     description:

@@ -1,4 +1,5 @@
 import { Body, Controller, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -15,6 +16,7 @@ export class ProjectAnalysisController {
   constructor(private readonly analysis: ProjectAnalysisService) {}
 
   @Post()
+  @RateLimit('ai')
   @HttpCode(200)
   @RequireAnyScope('project.read')
   @Header('Cache-Control', 'no-store')

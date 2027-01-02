@@ -1,5 +1,5 @@
 import { getMetrics, type PlanMetrics } from '@plan/observability';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { PrismaClient } from '@plan/database';
 import {
   AiGateway,
@@ -12,6 +12,7 @@ import {
   type EmbedResult,
 } from '@plan/ai-sdk';
 import { DB } from '../../database/database.module.js';
+import { AiDailyCap } from './ai-daily-cap.js';
 import { toHttpError } from './ai-gateway.errors.js';
 import { AI_FEATURE_FLAGS } from './ai-gateway.flags.js';
 import { PrismaAiGatewayStore, aiGatewayLogger } from './ai-gateway.store.js';
@@ -71,13 +72,17 @@ export function createAiGateway(
 /**
  * The AI gateway for API use-cases (task 4.4 builds on it). Same contract as `AiGateway` from `@plan/ai-sdk`, with
  * its errors already mapped to the HTTP contract: 503 `AI_UNAVAILABLE`, 429 `AI_BUDGET_EXCEEDED`,
- * 403 `AI_POLICY_DENIED`, 404 `FEATURE_DISABLED`.
+ * 403 `AI_POLICY_DENIED`, 404 `FEATURE_DISABLED`; and 429 `AI_DAILY_CAP` in front of it.
  */
 @Injectable()
 export class AiGatewayService {
-  constructor(@Inject(AI_GATEWAY) readonly gateway: AiGateway) {}
+  constructor(
+    @Inject(AI_GATEWAY) readonly gateway: AiGateway,
+    @Optional() private readonly cap?: AiDailyCap,
+  ) {}
 
   async complete(req: CompleteRequest): Promise<CompleteResult> {
+    await this.cap?.check(req);
     try {
       return await this.gateway.complete(req);
     } catch (error) {

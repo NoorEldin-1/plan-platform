@@ -23,6 +23,8 @@ export function AiSettingsCard({ policy }: { policy: AiPolicyView | null }) {
   const budget = policy?.usage?.monthlyTokenBudget ?? p?.monthlyTokenBudget ?? null;
   const used = policy?.usage?.tokensUsed ?? 0;
   const pct = budget ? used / budget : 0;
+  const costBudget = policy?.usage?.monthlyCostBudgetMicros ?? p?.monthlyCostBudgetMicros ?? null;
+  const costUsed = policy?.usage?.costMicrosUsed ?? 0;
   const masked = p
     ? ([
         p.redaction.emails ? t('redactEmails') : null,
@@ -89,6 +91,20 @@ export function AiSettingsCard({ policy }: { policy: AiPolicyView | null }) {
                 className={pct >= 0.8 ? 'ai-budget-warn' : undefined}
               />
             ) : null}
+            <div className="label" style={{ marginTop: 10 }}>
+              {t('costBudget')}
+            </div>
+            <div className="row between" style={{ fontSize: 13 }} data-testid="ai-cost-budget">
+              <span className="num">
+                <b>{f.money(costUsed / 1_000_000)}</b> /{' '}
+                {costBudget === null ? t('unlimited') : f.money(costBudget / 1_000_000)}
+              </span>
+              {costBudget ? (
+                <span className={costUsed / costBudget >= 0.8 ? 'ai-warn' : 'muted'}>
+                  {f.pct(costUsed / costBudget)}
+                </span>
+              ) : null}
+            </div>
             <div className="hint">{t('budgetHint')}</div>
           </div>
           <Link className="btn btn-dark" href="/admin/settings" data-testid="ai-manage-link">
