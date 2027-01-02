@@ -137,7 +137,8 @@ export function tableFingerprints(container, db = 'plan') {
  * SeaweedFS on localhost like any operator host would). `work` is mounted at /work (destination, keys, textfile).
  */
 export function backupImage(script, args, env, work, { expectFailure = false } = {}) {
-  const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+  // The image stages its work in a folder of its own user; this run has the runner's uid, so it works in /tmp.
+  const envArgs = Object.entries({ BACKUP_WORK_DIR: '/tmp', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   const argv = [
     'run',
     '--rm',

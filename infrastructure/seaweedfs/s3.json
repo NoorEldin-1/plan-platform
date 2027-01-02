@@ -4,6 +4,13 @@
       "name": "plan",
       "credentials": [{ "accessKey": "plan-dev-access-key", "secretKey": "plan-dev-secret-key" }],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    {
+      "name": "plan-backup",
+      "credentials": [
+        { "accessKey": "plan-dev-backup-access-key", "secretKey": "plan-dev-backup-secret-key" }
+      ],
+      "actions": ["Read:plan-dev", "List:plan-dev"]
     }
   ]
 }

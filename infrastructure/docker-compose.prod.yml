@@ -486,9 +486,18 @@ services:
     mem_limit: ${BACKUP_MEM:-512m}
     cpus: 1.0
     entrypoint: ['/opt/plan-backup/backup.sh']
+    # Runs as postgres (uid 70, set in the image) without any privilege: the key file on the host must belong to uid 70.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     environment:
       BACKUP_DESTINATION: ${BACKUP_DESTINATION:?}
       BACKUP_ENCRYPTION_KEY_FILE: /run/secrets/backup_encryption_key
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_REQUIRE_OFFSITE: ${BACKUP_REQUIRE_OFFSITE:-0}
+      BACKUP_OFFSITE_MODE: ${BACKUP_OFFSITE_MODE:-}
+      BACKUP_WORK_DIR: /staging
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:?}
       BACKUP_TEXTFILE_DIR: /textfile
       # plan_backup (db-bootstrap): read-only BYPASSRLS role, since FORCE RLS applies even to the table owner.
@@ -502,6 +511,7 @@ services:
     volumes:
       - ${BACKUP_ENCRYPTION_KEY_HOST_FILE:?BACKUP_ENCRYPTION_KEY_HOST_FILE must point at the backup key}:/run/secrets/backup_encryption_key:ro
       - plan_backups:/backups
+      - plan_backup_work:/staging
       - plan_textfile:/textfile
     depends_on:
       postgres:
@@ -518,4 +528,5 @@ volumes:
   plan_prometheusdata:
   plan_grafanadata:
   plan_textfile:
+  plan_backup_work:
   plan_backups:

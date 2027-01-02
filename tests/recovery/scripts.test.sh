@@ -137,6 +137,46 @@ expect_fail "backup.sh with an unknown component fails" env "${benv[@]}" BACKUP_
 expect_fail "backup.sh db component without BACKUP_DATABASE_URL fails" env -u BACKUP_DATABASE_URL "${benv[@]}" BACKUP_COMPONENTS=db bash "$SCRIPTS/backup.sh"
 [ ! -e "$T/tf/backup_last_success.prom" ] && ok "a failed backup writes no success metric" || ko "metric written on failure"
 
+# --- a whole backup.sh run with a stand-in for the object store: public-key mode, off-site guard, credentials file ----
+mkdir -p "$T/bin" "$T/run-work"
+cat >"$T/bin/aws" <<'AWS'
+#!/usr/bin/env bash
+# Stand-in for the AWS CLI: "s3 sync <bucket> <dir>" leaves one object; the keys it was given are recorded.
+printf '%s|%s\n' "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" >>"$FAKE_AWS_LOG"
+if [[ " $* " == *" sync "* ]]; then printf 'object body\n' >"${!#}/object.txt"; fi
+AWS
+chmod 755 "$T/bin/aws"
+recipient=$(age-keygen -y "$T/age.key")
+run_backup() { # <NAME=value...>: objects only, into $T/pub
+  env -u BACKUP_ENCRYPTION_KEY_FILE PATH="$T/bin:$PATH" FAKE_AWS_LOG="$T/aws.log" BACKUP_DESTINATION="$T/pub" \
+    BACKUP_RETENTION_DAYS=7 BACKUP_TEXTFILE_DIR="$T/pub-tf" BACKUP_WORK_DIR="$T/run-work" BACKUP_COMPONENTS=objects \
+    BACKUP_LOCK_FILE="$T/run.lock" S3_BUCKET=plan S3_ACCESS_KEY=env-access S3_SECRET_KEY=env-secret "$@" \
+    bash "$SCRIPTS/backup.sh"
+}
+if name=$(run_backup BACKUP_AGE_RECIPIENT="$recipient" 2>"$T/pub.log"); then ok "a backup needs only the public key"; else ko "public-key backup: $(tail -n3 "$T/pub.log")"; fi
+penv=(BACKUP_DESTINATION="$T/pub" BACKUP_WORK_DIR="$T/run-work")
+env "${penv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age.key" bash "$SCRIPTS/restore.sh" --verify-only >"$T/out" 2>&1 &&
+  ok "the offline private key opens a set made with the public key" || ko "offline key: $(tail -n2 "$T/out")"
+expect_fail "another private key does not open it" env "${penv[@]}" BACKUP_ENCRYPTION_KEY_FILE="$T/age-other.key" bash "$SCRIPTS/restore.sh" --verify-only
+[ -z "$(ls -A "$T/run-work")" ] && ok "the one-run key is gone after the backup" || ko "left in the work folder: $(ls -A "$T/run-work")"
+grep -rqa 'AGE-SECRET-KEY' "$T/pub" "$T/pub-tf" && ko "a private key was published" || ok "no private key next to the sets"
+expect_fail "a malformed BACKUP_AGE_RECIPIENT is refused" run_backup BACKUP_AGE_RECIPIENT=age1short
+grep -q 'not an age public key' "$T/out" && ok "recipient error says so" || ko "recipient message: $(tail -n2 "$T/out")"
+expect_fail "a private key given as the recipient is refused" run_backup BACKUP_AGE_RECIPIENT="$(grep AGE-SECRET "$T/age.key")"
+expect_fail "backup refuses a local BACKUP_DESTINATION when BACKUP_REQUIRE_OFFSITE=1" \
+  run_backup BACKUP_AGE_RECIPIENT="$recipient" BACKUP_REQUIRE_OFFSITE=1
+grep -q 'BACKUP_OFFSITE_MODE=pull' "$T/out" && ok "off-site error says what to set" || ko "off-site message: $(tail -n2 "$T/out")"
+sleep 1 # set names have a resolution of one second
+printf 'file-access\nfile-secret\n' >"$T/s3-credentials"
+if run_backup BACKUP_AGE_RECIPIENT="$recipient" BACKUP_REQUIRE_OFFSITE=1 BACKUP_OFFSITE_MODE=pull \
+  S3_CREDENTIALS_FILE="$T/s3-credentials" >"$T/out" 2>&1; then
+  ok "a local destination that another host pulls from passes the guard"
+else ko "pull mode: $(tail -n3 "$T/out")"; fi
+[ "$(tail -n1 "$T/aws.log")" = 'file-access|file-secret' ] && ok "the object store keys come from S3_CREDENTIALS_FILE" ||
+  ko "keys used: $(tail -n1 "$T/aws.log")"
+printf 'only-one-line\n' >"$T/s3-credentials"
+expect_fail "a credentials file with one line is refused" run_backup BACKUP_AGE_RECIPIENT="$recipient" S3_CREDENTIALS_FILE="$T/s3-credentials"
+
 # --- restore: damaged set and wrong key are refused before anything changes ------------------------------------
 S=$T/rdest/20260101T000000Z
 mkdir -p "$S"

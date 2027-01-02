@@ -395,6 +395,32 @@ test('backup service follows the 4.11 contract (profile backup, env, textfile co
   assert.match(services().get('node-exporter'), /plan_textfile:\/textfile:ro/);
 });
 
+test('the backup image runs as a non-root user', () => {
+  const df = read('infrastructure/backup/Dockerfile');
+  const users = [...df.matchAll(/^USER (\S+)$/gm)].map((m) => m[1]);
+  assert.equal(users.at(-1), 'postgres');
+  const backup = services().get('backup');
+  assert.match(backup, /read_only: true/);
+  assert.match(backup, /cap_drop: \[ALL\]/);
+  assert.match(backup, /no-new-privileges:true/);
+  // The request folder is shared with the release image through one group, not opened to everybody.
+  assert.match(df, /addgroup -g 10070 planbackup/);
+  assert.match(read('infrastructure/prod/Dockerfile'), /groupadd -g 10070 planbackup/);
+  assert.doesNotMatch(read('infrastructure/backup/serve.sh'), /chmod 1?777/);
+});
+
+test('production template does not default BACKUP_DESTINATION to a local path without naming how copies leave the host', () => {
+  const value = (file, name) =>
+    new RegExp(`^${name}=(.*)$`, 'm').exec(read(file))?.[1]?.trim() ?? '';
+  if (value(APP_TEMPLATE, 'BACKUP_DESTINATION').startsWith('s3://')) return;
+  assert.equal(value('.env.production.example', 'BACKUP_REQUIRE_OFFSITE'), '1');
+  // Empty on purpose: the first backup fails until the operator has decided how the copies leave.
+  assert.equal(value('.env.production.example', 'BACKUP_OFFSITE_MODE'), '');
+  const backup = services().get('backup');
+  assert.match(backup, /BACKUP_REQUIRE_OFFSITE: \$\{BACKUP_REQUIRE_OFFSITE:-0\}/);
+  assert.match(backup, /BACKUP_OFFSITE_MODE: \$\{BACKUP_OFFSITE_MODE:-\}/);
+});
+
 test('seaweedfs is healthy only when the S3 gateway answers, not just the master', () => {
   const sw = services().get('seaweedfs');
   assert.match(sw, /healthcheck:/);

@@ -582,7 +582,28 @@ async function main() {
     'mb',
     's3://plan-backups',
   ]);
-  const s3Name = backupImage('backup.sh', [], s3Backup, WORK).split('\n').pop();
+  // The backup job needs no more than reading the bucket: an identity that can list and read, and nothing else.
+  const readOnly = {
+    S3_ACCESS_KEY: 'plan-dev-backup-access-key',
+    S3_SECRET_KEY: 'plan-dev-backup-secret-key',
+  };
+  const aKey = psql(PG, `SELECT storage_key FROM files WHERE status = 'clean' LIMIT 1;`);
+  const denied = tryRun('docker', [
+    ...['run', '--rm', ...asRunner, '--network', 'host'],
+    ...['-e', `AWS_ACCESS_KEY_ID=${readOnly.S3_ACCESS_KEY}`],
+    ...['-e', `AWS_SECRET_ACCESS_KEY=${readOnly.S3_SECRET_KEY}`],
+    ...['-e', 'AWS_DEFAULT_REGION=us-east-1', BACKUP_IMAGE],
+    ...['aws', '--endpoint-url', S3, 's3api', 'delete-object'],
+    ...['--bucket', 'plan-dev', '--key', aKey],
+  ]);
+  check(
+    denied.status !== 0 && /AccessDenied/.test(denied.out),
+    'the backup identity cannot delete an object',
+  );
+  const s3Name = backupImage('backup.sh', [], { ...s3Backup, ...readOnly }, WORK)
+    .split('\n')
+    .pop();
+  check(/^\d{8}T\d{6}Z$/.test(s3Name), 'backup succeeds with a read-only S3 identity');
   const verified = backupImage('restore.sh', ['--verify-only'], s3Backup, WORK).split('\n').pop();
   check(verified === s3Name, `S3 set ${s3Name} fetched, checksums verified and decrypted`);
 

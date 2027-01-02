@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # Shared functions for backup.sh and restore.sh (sourced, never executed). See infrastructure/backup/README.md.
 #
-# Encryption: the key file decides the method.
+# Encryption: the key file decides the method. With BACKUP_AGE_RECIPIENT (the public half of the owner's key) no key
+# file is needed to back up: each run uses an identity of its own that is thrown away, and every artifact also opens
+# with the owner's private key, which stays offline until a restore.
 #   - an age identity file (a line starting with AGE-SECRET-KEY-, as written by `age-keygen`) -> age (X25519);
 #   - anything else is a GPG symmetric passphrase file (AES256, at least 32 characters) -> gpg.
 # Every artifact is encrypted while it is produced (streamed), so no plaintext dump is ever written to the
@@ -50,7 +52,20 @@ enc_method() {
 # File extension of encrypted artifacts for a method.
 enc_ext() { [ "$1" = age ] && echo age || echo gpg; }
 
-# encrypt_stream <out> <key>: encrypts stdin into <out>.
+# valid_recipient <value>: fails unless it is an age X25519 public key.
+valid_recipient() {
+  [[ $1 =~ ^age1[0-9a-z]{58}$ ]] || die "BACKUP_AGE_RECIPIENT is not an age public key"
+}
+
+# one_run_identity <dir>: prints the path of a fresh identity that dies with the work folder.
+one_run_identity() {
+  require_cmd age-keygen
+  (umask 077 && age-keygen -o "$1/run.key" 2>/dev/null) || die "cannot create the one-run identity"
+  printf '%s\n' "$1/run.key"
+}
+
+# encrypt_stream <out> <key>: encrypts stdin into <out>. BACKUP_AGE_RECIPIENT, when set, is always an extra recipient,
+# so a set made with a one-run identity opens with the offline private key.
 encrypt_stream() {
   local out=$1 key=$2 method
   method=$(enc_method "$key")
@@ -58,7 +73,8 @@ encrypt_stream() {
     require_cmd age age-keygen
     local recipient
     recipient=$(age-keygen -y "$key") || die "cannot derive the age recipient from $key"
-    age --encrypt --recipient "$recipient" --output "$out"
+    age --encrypt --recipient "$recipient" \
+      ${BACKUP_AGE_RECIPIENT:+--recipient "$BACKUP_AGE_RECIPIENT"} --output "$out"
   else
     require_cmd gpg
     gpg --batch --yes --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-file "$key" \

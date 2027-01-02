@@ -90,7 +90,8 @@ cat >"$OUT/secrets/s3.json" <<JSON
 {"identities":[{"name":"plan","credentials":[{"accessKey":"$S3_ACCESS","secretKey":"$S3_SECRET"}],"actions":["Admin","Read","List","Tagging","Write"]}]}
 JSON
 chmod 644 "$OUT/secrets/"*
-chmod 600 "$OUT/secrets/backup_key" # backup.sh refuses a key readable by others (the backup image runs as root)
+chmod 600 "$OUT/secrets/backup_key" # backup.sh refuses a key readable by others
+sudo chown 70 "$OUT/secrets/backup_key" # the user of the backup image
 OIDC_SECRET=$(secret)
 cat >"$OUT/infra-overrides.env" <<ENV
 PLAN_APP_ENV_FILE=$PLAN_APP_ENV_FILE
@@ -116,6 +117,7 @@ METRICS_TOKEN_FILE=$OUT/secrets/metrics_token
 GRAFANA_ADMIN_PASSWORD=$(secret)
 ALERTMANAGER_CONFIG_FILE=$OUT/secrets/alertmanager.yml
 BACKUP_ENCRYPTION_KEY_HOST_FILE=$OUT/secrets/backup_key
+BACKUP_OFFSITE_MODE=pull
 ENV
 cat >"$OUT/app-overrides.env" <<ENV
 APP_URL=https://$DOMAIN

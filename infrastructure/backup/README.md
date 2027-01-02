@@ -16,7 +16,11 @@ jobs, automation timers and runs), and the worker rebuilds its queues from there
 | Variable                                                        | Meaning                                                                    |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `BACKUP_DESTINATION`                                            | absolute directory, or `s3://bucket/prefix`                                |
-| `BACKUP_ENCRYPTION_KEY_FILE`                                    | age identity (`age-keygen -o key`) or a GPG passphrase file (>= 32 chars)  |
+| `BACKUP_AGE_RECIPIENT`                                          | age public key (`age-keygen -y key`): preferred, the host cannot open its own sets |
+| `BACKUP_ENCRYPTION_KEY_FILE`                                    | instead of it: age identity (`age-keygen -o key`) or a GPG passphrase file (>= 32 chars). Always needed to restore |
+| `BACKUP_REQUIRE_OFFSITE` `BACKUP_OFFSITE_MODE`                  | `1` refuses a local destination, unless the mode is `pull` (another host fetches the sets) |
+| `S3_CREDENTIALS_FILE`                                           | file with two lines (access key, secret key) instead of `S3_ACCESS_KEY` / `S3_SECRET_KEY` |
+| `BACKUP_WORK_DIR`                                               | temporary space for the copied objects (`/staging` in the image); never inside the destination |
 | `BACKUP_RETENTION_DAYS`                                         | sets older than this many days are deleted; the newest set is always kept  |
 | `BACKUP_COMPONENTS`                                             | default `db,identity,objects`                                              |
 | `BACKUP_DATABASE_URL`                                           | PLAN database, as a superuser or a `BYPASSRLS` role (see below)            |
@@ -64,6 +68,14 @@ GRANT CONNECT ON DATABASE plan TO plan_backup;
   `SHA256SUMS` are ignored by restore and retention.
 - Metric: on success `backup_last_success.prom` gets `plan_backup_last_success_timestamp_seconds`; the
   `PlanBackupTooOld` / `PlanBackupNeverRan` alerts fire when it is older than 36 hours or missing.
+
+With `BACKUP_AGE_RECIPIENT` and no key file, each run makes an identity of its own, encrypts to both, checks the set
+with its own identity and forgets it. Only the offline private key opens the set afterwards.
+
+The image runs as `postgres` (uid 70) and needs no capability. Files it reads (key file, credentials file) must belong
+to that uid; a volume written by an older, root image is handed over once with `chown -R 70:70`. The object store
+identity of the backup only needs to read and list the bucket (SeaweedFS actions `Read:<bucket>`, `List:<bucket>`);
+`restore.sh` needs one that can write, given to it for that run only.
 
 The key file must be mode 600 or 400. Keep the key file OUTSIDE the backup destination (password manager or secret store, plus an offline copy). Without
 it no backup can be restored. Key files readable by the group or other users are refused.

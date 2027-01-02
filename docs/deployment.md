@@ -63,7 +63,26 @@ Every part runs as its own Dokploy service, built from the `main` branch of the 
 - **Rollback:** a service that never becomes healthy is rolled back by the platform. To go back by hand, push the previous commit to GitLab `main` as a revert.
 - **Contract migrations:** set `PLAN_ALLOW_CONTRACT_MIGRATION=true` on `release` for that one deploy.
 - **Database roles:** `infrastructure/prod/postgres/bootstrap.sql` runs once by hand, on a new installation or to rotate a password.
+- **Backup service:** runs as uid 70 without capabilities. It holds `BACKUP_AGE_RECIPIENT` (a public key) and a read-only object store identity (`S3_CREDENTIALS_FILE`), so neither the service nor the platform's settings can open or delete what it protects. The private key is kept offline, in two places. `BACKUP_REQUIRE_OFFSITE=1` with `BACKUP_OFFSITE_MODE=pull` states that another host fetches the sets (`infrastructure/ops/README.md`). The folder shared with `release` belongs to group 10070, mode 2770.
 - **Identity administration:** nginx's listener 8081 is not published. Tunnel to the edge container's address on the host.
+
+## Restore on separate services
+For a lost database or host. Needs the offline private key and, when the host is gone, a set from the off-site copy. Practise it monthly (below) before it is needed.
+1. Stop `api`, `worker`, `web` and `keycloak` (scale to 0). Leave `postgres` and `seaweedfs` running. On a new host create them empty first, run `infrastructure/prod/postgres/bootstrap.sql`, and create the bucket.
+2. Put the set into the backups volume if it is not there (`<name>/` with its `SHA256SUMS`; owner uid 70).
+3. Start a one-off container of the backup image on the private network, with the backups volume read-only, the private key on a tmpfs (owner uid 70, mode 400), and for this run only: `RESTORE_DATABASE_URL` and `RESTORE_KEYCLOAK_DATABASE_URL` as the database superuser, and the object store keys of the application, because the backup's own identity cannot write. In it:
+   ```sh
+   export BACKUP_DESTINATION=/backups BACKUP_ENCRYPTION_KEY_FILE=/run/key/age-identity.txt
+   /opt/plan-backup/restore.sh --set <name> --verify-only                  # changes nothing
+   /opt/plan-backup/restore.sh --set <name> --components identity --force  # sign-in first
+   /opt/plan-backup/restore.sh --set <name> --components db --force
+   /opt/plan-backup/restore.sh --set <name> --components objects --force
+   ```
+   `--force` is only for targets that are not empty. Every step compares row counts or checksums with the set and stops on a difference.
+4. Start `keycloak`, then `release` (migrates an older set to head), `api`, `worker`, `web`. Check sign-in, a file download, the audit log and the worker's `/ready`.
+5. Remove the one-off container and the copy of the key.
+
+**Monthly drill:** the first Monday of each month, do steps 2 to 5 against scratch databases and a scratch object store on an internal network, from the off-site copy. Write the date, the set name and the duration in `release-evidence.md`. A drill that takes longer than the agreed RTO is a finding.
 
 ## Database migration step
 Every deploy runs the `migrate` image as `plan_migrator`, before the new API and worker start: `check-migrations.mjs` (refuses a database that has migrations the image does not ship, a failed migration, or a pending contract migration without opt-in), `prisma migrate deploy`, then the permission catalog sync (insert-only, idempotent).
