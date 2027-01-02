@@ -5,6 +5,7 @@ import {
   costMicros,
   estimateChatTokens,
   estimateEmbedTokens,
+  tokenBudgetFor,
 } from './budget.js';
 import {
   AiBudgetExceededError,
@@ -267,7 +268,7 @@ export class AiGateway {
           correlationId: req.correlationId,
           reservedTokens: prepared.estimate,
           reservedCostMicros: reservedCost,
-          monthlyTokenBudget: policy.monthlyTokenBudget,
+          monthlyTokenBudget: tokenBudgetFor(policy, sel.provider.costPer1kTokensMicros),
           monthlyCostBudgetMicros: policy.monthlyCostBudgetMicros,
           now: this.clock(),
         })

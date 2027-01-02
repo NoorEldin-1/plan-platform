@@ -33,9 +33,20 @@ import { extractBearerToken, JWT_VERIFIER } from '../../auth/auth.guard.js';
 import { Public } from '../../auth/decorators.js';
 import { IdentityService } from '../../auth/identity.service.js';
 import { MembershipService } from '../../auth/membership.service.js';
-import { RATE_LIMIT_STORE } from '../../common/security/rate-limit.config.js';
+import { hasMfa, MFA_CONFIG, type MfaConfig } from '../../common/security/mfa.js';
+import {
+  RATE_LIMIT_CONFIG,
+  RATE_LIMIT_STORE,
+  type RateLimitConfig,
+} from '../../common/security/rate-limit.config.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
-import { maskArgs, passesGate, ToolRunner, type ToolDef } from '../agent-tools/index.js';
+import {
+  maskArgs,
+  passesGate,
+  ToolRunner,
+  type ToolContext,
+  type ToolDef,
+} from '../agent-tools/index.js';
 import type { Actor } from '../organizations/actor.js';
 import { FeatureCheckedInHandler } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
@@ -53,6 +64,8 @@ import { isPatShaped, McpTokensService, type McpScope } from './mcp-tokens.servi
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tool calls per user per organization per minute. */
 export const MCP_CALLS_PER_MINUTE = 60;
+/** Tool calls one request may carry (a JSON-RPC batch). */
+export const MCP_MAX_BATCH_CALLS = 20;
 
 type Req = IncomingMessage & { body?: unknown; correlationId?: string };
 type Res = ServerResponse;
@@ -71,6 +84,8 @@ class McpHttpError extends Error {
 interface McpCaller {
   actor: Actor;
   scopes: McpScope[];
+  /** The OAuth sign-in proved a second factor. An access token (PAT) never does. */
+  mfa: boolean;
 }
 
 const GUIDE_URI = 'plan://guide/';
@@ -102,6 +117,8 @@ export class McpController {
     private readonly approvals: McpApprovalsService,
     @Inject(MCP_CONFIRMATIONS) private readonly confirmations: McpConfirmations,
     @Inject(RATE_LIMIT_STORE) private readonly limits: RateLimitStore,
+    @Inject(RATE_LIMIT_CONFIG) private readonly rates: RateLimitConfig,
+    @Inject(MFA_CONFIG) private readonly mfa: MfaConfig,
   ) {}
 
   @Post(':organizationId')
@@ -113,7 +130,9 @@ export class McpController {
     try {
       const caller = await this.authenticate(req, organizationId);
       const messages = [req.body].flat() as ({ method?: unknown; params?: unknown } | null)[];
-      if (messages.some((m) => m?.method === 'tools/call')) {
+      // Every call of a batch counts on its own, before the batch is looked at any further.
+      const calls = messages.filter((m) => m?.method === 'tools/call').length;
+      for (let i = 0; i < calls; i++) {
         const d = await this.limits.hit(
           `mcp:calls:${caller.actor.userId}:${caller.actor.organizationId}`,
           MCP_CALLS_PER_MINUTE,
@@ -124,6 +143,12 @@ export class McpController {
             'Retry-After': String(d.retryAfterSeconds),
           });
       }
+      if (calls > MCP_MAX_BATCH_CALLS)
+        throw new McpHttpError(
+          400,
+          'VALIDATION_FAILED',
+          `At most ${MCP_MAX_BATCH_CALLS} tool calls in one request`,
+        );
       const init = messages.find((m) => m?.method === 'initialize');
       const clientName = (init?.params as { clientInfo?: { name?: unknown } } | undefined)
         ?.clientInfo?.name;
@@ -184,6 +209,7 @@ export class McpController {
 
     let userId: string;
     let scopes: McpScope[];
+    let mfa = false;
     if (isPatShaped(token)) {
       const pat = await this.tokens.verify(token, organizationId);
       if (!pat) throw invalid();
@@ -207,6 +233,7 @@ export class McpController {
       }
       userId = (await this.identities.resolveUser(identity)).id;
       scopes = ['read', 'write'];
+      mfa = hasMfa(identity.claims as Record<string, unknown>, this.mfa);
     }
 
     let actor: Actor;
@@ -229,7 +256,7 @@ export class McpController {
       throw new McpHttpError(403, 'PORTAL_ONLY', 'Client accounts can only use the client portal');
     if (!(await this.flags.isEnabled(organizationId, 'mcp.server')))
       throw new McpHttpError(404, 'NOT_FOUND', 'Unknown endpoint');
-    return { actor: { ...actor, channel: 'mcp' }, scopes };
+    return { actor: { ...actor, channel: 'mcp' }, scopes, mfa };
   }
 
   private buildServer(caller: McpCaller): Server {
@@ -332,6 +359,11 @@ export class McpController {
         return toolError('FORBIDDEN', 'This token has the read scope only: it cannot change data');
 
       const clientName = await this.clientNames.recall(caller.actor);
+      const ctx: ToolContext = {
+        channel: 'mcp',
+        mfa: caller.mfa,
+        ...(clientName ? { clientName } : {}),
+      };
       if (def?.sensitive) {
         const parsed = def.input.safeParse(args);
         if (!parsed.success)
@@ -343,6 +375,9 @@ export class McpController {
           );
         if (!passesGate(caller.actor.principal, def))
           return toolError('FORBIDDEN', 'You do not have permission to do this');
+        // Nobody is asked to approve what would be refused afterwards.
+        const stepUp = await this.runner.refuseWithoutMfa(caller.actor, def, ctx);
+        if (stepUp) return toolError(stepUp.code, stepUp.message);
         // Protected: the person decides in Plane. Nothing this answer holds, and no `confirmation`, lets it through.
         if (needsWebApproval(def, parsed.data as Record<string, unknown>)) {
           const gate = await this.webApproval(caller.actor, def, args, clientName);
@@ -366,16 +401,29 @@ export class McpController {
           );
       }
 
-      const result = await this.runner.run(caller.actor, name, args, {
-        channel: 'mcp',
-        ...(clientName ? { clientName } : {}),
-      });
+      if (def?.usesAi) {
+        const wait = await this.aiLimit(caller.actor.userId);
+        if (wait > 0)
+          return toolError('RATE_LIMITED', `Too many AI requests: try again in ${wait} seconds`);
+      }
+      const result = await this.runner.run(caller.actor, name, args, ctx);
       if (!result.ok) return toolError(result.code, result.message);
       const data = withLinks(name, result.data, args, this.config.publicOrigin);
       const payload = result.truncated ? { data, truncated: true } : data;
       return { content: [{ type: 'text', text: JSON.stringify(payload ?? null) }] };
     });
     return server;
+  }
+
+  /** Counts one model call in the same per-user bucket as `@RateLimit('ai')`. Seconds to wait; 0 = go on. */
+  private async aiLimit(userId: string): Promise<number> {
+    if (!this.rates.enabled) return 0;
+    const d = await this.limits.hit(
+      `ai:user:${userId}`,
+      this.rates.buckets.ai,
+      this.rates.windowMs,
+    );
+    return d.allowed ? 0 : d.retryAfterSeconds;
   }
 
   /** The answer to a protected call that may not run yet; null when its person approved it (that uses it up). */

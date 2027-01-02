@@ -11,7 +11,7 @@ import {
   type CompleteRequest,
   type ProviderChatResult,
 } from '@plan/ai-sdk';
-import { setTenantContext } from '@plan/database';
+import { setTenantContext, withSystem } from '@plan/database';
 import { expectForbidden, expectUnauthorized } from '@plan/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
@@ -522,6 +522,44 @@ describe('gateway requests through the PostgreSQL store', () => {
 });
 
 describe('abandoned reservations', () => {
+  it('daily cap: a person has 100 AI requests a day next to the assistant chat; colleagues keep theirs', async () => {
+    const org = await h.freshOrg('AiDaily');
+    const mate = await org.addMember('employee');
+    const gate = h.app.get(AiGatewayService);
+    const seed = (purpose: string, count: number, createdAt = new Date()) =>
+      withSystem(
+        (tx) =>
+          tx.aiUsage.createMany({
+            data: Array.from({ length: count }, () => ({
+              organizationId: org.org.id,
+              actorUserId: org.owner.user.id,
+              purpose,
+              permittedAction: 'read_only',
+              kind: 'chat',
+              provider: 'mock',
+              model: 'mock-chat',
+              reservedTokens: 1,
+              createdAt,
+            })),
+          }),
+        { db: h.systemDb, context: { orgId: org.org.id } },
+      );
+    // Chat messages have their own cap, and yesterday does not count.
+    await seed('assistant.agent', 150);
+    await seed('assistant.summary', 150, new Date(Date.now() - 86_400_000));
+    await seed('assistant.summary', 99);
+    await gate.complete(ask(org)); // the 100th
+    const err = await gate.complete(ask(org)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(429);
+    expect((err as HttpException).getResponse()).toMatchObject({
+      code: 'AI_DAILY_CAP',
+      details: { cap: 100 },
+    });
+    await gate.complete(ask(org, { purpose: 'assistant.agent' }));
+    await gate.complete(ask(org, { actorId: mate.user.id }));
+  });
+
   it('a pending row closed as abandoned keeps counting its reservation toward the budget', async () => {
     const org = await h.freshOrg('AiAbandoned');
     await setPolicy(org, { monthlyTokenBudget: 150 });

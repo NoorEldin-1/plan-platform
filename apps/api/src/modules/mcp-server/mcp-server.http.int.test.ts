@@ -288,26 +288,65 @@ describe('sensitive tools need a confirmation', () => {
   it('returns confirmation_required first, accepts the confirmation once', async () => {
     await enable(h.fx.orgA.id);
     const client = await connect(await ownerToken());
-    const args = { id: '00000000-0000-4000-8000-000000000000', expectedVersion: 1 };
-    const first = await textOf(client, 'delete_task', args);
+    const args = {
+      id: '00000000-0000-4000-8000-000000000000',
+      name: 'Team one',
+      expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    const first = await textOf(client, 'update_team', args);
     expect(first.status).toBe('confirmation_required');
     expect(typeof first.confirmation).toBe('string');
-    const other = await textOf(client, 'delete_task', {
+    const other = await textOf(client, 'update_team', {
       ...args,
-      expectedVersion: 2,
+      name: 'Team two',
       confirmation: first.confirmation,
     });
     expect(other.error).toMatch(/^CONFIRMATION_INVALID/);
-    const second = await textOf(client, 'delete_task', {
+    const second = await textOf(client, 'update_team', {
       ...args,
       confirmation: first.confirmation,
     });
     expect(second.error).toMatch(/^NOT_FOUND/);
-    const replay = await textOf(client, 'delete_task', {
+    const replay = await textOf(client, 'update_team', {
       ...args,
       confirmation: first.confirmation,
     });
     expect(replay.error).toMatch(/^CONFIRMATION_INVALID/);
     await client.close();
+  });
+});
+
+describe('batches (PC-08)', () => {
+  const batch = async (user: 'project_manager' | 'team_lead', calls: number): Promise<Response> => {
+    const { sub, email } = h.fx.orgA.users[user];
+    return fetch(url(h.fx.orgA.id), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${await h.issuer.mint({ sub, email })}`,
+      },
+      body: JSON.stringify(
+        Array.from({ length: calls }, (_, id) => ({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'whoami', arguments: {} },
+        })),
+      ),
+    });
+  };
+
+  it('batched tools/call messages each count against the limit', async () => {
+    await enable(h.fx.orgA.id);
+    const res = await batch('project_manager', 61);
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+
+  it('refuses more than 20 calls in one request, and they still count', async () => {
+    await enable(h.fx.orgA.id);
+    for (let i = 0; i < 2; i++) expect((await batch('team_lead', 21)).status).toBe(400);
+    expect((await batch('team_lead', 21)).status).toBe(429);
   });
 });

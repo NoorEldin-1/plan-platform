@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -31,6 +32,7 @@ import {
  * scope (403 otherwise; each use-case then checks the exact scope of its context). Answers are never cached.
  */
 @Controller('ai')
+@RateLimit('ai')
 @RequireFeature('ai')
 @RequireAnyScope('ai.use')
 export class AiController {

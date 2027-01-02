@@ -1,4 +1,4 @@
-import type { ChatMessage } from './types.js';
+import { UNPRICED_MONTHLY_TOKEN_BUDGET, type AiPolicy, type ChatMessage } from './types.js';
 
 /** Default completion allowance reserved when the caller does not set `maxTokens`. */
 export const DEFAULT_MAX_TOKENS = 1024;
@@ -36,6 +36,17 @@ export interface BudgetCheck {
   reserveCostMicros: number;
   tokenBudget: number | null;
   costBudgetMicros: number | null;
+}
+
+/** The token budget of one request: the policy's own, or the stand-in when a cost budget cannot bite (no price). */
+export function tokenBudgetFor(
+  policy: Pick<AiPolicy, 'monthlyTokenBudget' | 'monthlyCostBudgetMicros'>,
+  costPer1kTokensMicros: number,
+): number | null {
+  if (policy.monthlyTokenBudget !== null) return policy.monthlyTokenBudget;
+  return policy.monthlyCostBudgetMicros !== null && costPer1kTokensMicros <= 0
+    ? UNPRICED_MONTHLY_TOKEN_BUDGET
+    : null;
 }
 
 /** Which budget a reservation would exceed, if any. A reservation that lands exactly on the budget is allowed. */

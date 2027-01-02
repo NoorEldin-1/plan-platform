@@ -15,6 +15,7 @@ import {
   type TailoringRequestInput,
 } from '@plan/validation';
 import { z } from 'zod';
+import { RateLimit } from '../../common/security/rate-limit.js';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { RequireAnyScope } from '../organizations/authz.js';
 import { UuidPipe, ZodPipe } from '../organizations/zod.pipe.js';
@@ -56,6 +57,7 @@ export class ProjectProcedureController {
 
   /** Extra stages this project may need (AI, or rules when AI is off). Nothing is changed. */
   @Post('stage-suggestions')
+  @RateLimit('ai')
   @HttpCode(200)
   @RequireAnyScope('procedure.read')
   suggestStages(

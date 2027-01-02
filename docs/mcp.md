@@ -124,7 +124,9 @@ kept and in the audit log.
 
 ## Rate limit
 
-60 tool calls per minute per person per organization. Above it the endpoint answers `429` with `Retry-After`.
+60 tool calls per minute per person per organization; every call of a batch counts, and one request carries at most 20
+(`400` above that). Above the limit the endpoint answers `429` with `Retry-After`. Tools that ask the built-in AI also
+share the person's AI limits with the app: 30 a minute (`RATE_LIMITED`) and 100 a day.
 
 ## Audit
 
@@ -149,6 +151,7 @@ audited too.
 | `Invalid parameter: redirect_uri` | The app's return address is not on the `plan-mcp` client in Keycloak. Add the exact address (no wildcard) there and in `infrastructure/keycloak/realm-*.json`. |
 | A write tool answers `FORBIDDEN` | The PAT is read only, or the person lacks the Plane permission for that action. |
 | `approval_required` | Expected for protected tools: open the link, approve in Plane, then let the app call again. |
+| `MFA_REQUIRED` | The organization asks for a second factor for administration. Sign the app in again with one; a PAT never carries one. |
 | `REJECTED` | The person rejected this exact call in the last 15 minutes. |
 | `confirmation_required` | Expected for sensitive tools: confirm with the person and call again with `confirmation`. |
 | `429` | More than 60 calls a minute: wait for `Retry-After`. |

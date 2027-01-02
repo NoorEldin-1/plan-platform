@@ -6,6 +6,8 @@ export interface ToolContext {
   channel: 'mcp' | 'assistant';
   /** MCP `initialize.clientInfo.name` (at most 60 characters), e.g. "claude-ai". */
   clientName?: string;
+  /** The caller's sign-in proved a second factor. Absent counts as no (an access token never proves one). */
+  mfa?: boolean;
 }
 
 /**
@@ -39,6 +41,8 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
    * taken back or gives access away. A function decides by the arguments. The assistant has its action card.
    */
   approval?: 'web' | ((args: Record<string, unknown>) => boolean);
+  /** Asks a model (costs money): counted in the per-user `ai` limit, also over MCP. */
+  usesAi?: boolean;
   /** Coarse gate of the route; default `any`. */
   gate?: ToolGate;
   /** The controller route this tool mirrors, e.g. `POST /projects/:projectId/tasks` (no `/api/v1`). */
@@ -52,6 +56,7 @@ export interface ToolDef<I extends z.ZodTypeAny = z.ZodTypeAny> {
 
 export type ToolErrorCode =
   | 'FORBIDDEN'
+  | 'MFA_REQUIRED'
   | 'NOT_FOUND'
   | 'VALIDATION'
   | 'CONFLICT'

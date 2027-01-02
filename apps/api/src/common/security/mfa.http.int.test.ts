@@ -2,6 +2,10 @@ import 'reflect-metadata';
 import { withSystem } from '@plan/database';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../../testing/org-access-harness.js';
+import { ConversationsService } from '../../modules/ai-agent/conversations.service.js';
+import { PendingActionsService } from '../../modules/ai-agent/pending-actions.service.js';
+import { McpTokensService } from '../../modules/mcp-server/mcp-tokens.service.js';
+import { FeatureFlagsService } from '../../modules/tenant-settings/feature-flags.service.js';
 import { makeKit } from '../../modules/sprints/planning.test-support.js';
 
 // Task 4.8a: MFA step-up for privileged operations, checked from the verified token (`amr` / `acr`) issued by a
@@ -135,5 +139,98 @@ describe('MFA step-up (MFA_ENFORCEMENT=enforce)', () => {
         ),
       { db: h.systemDb, context: { orgId: A() } },
     );
+  });
+
+  describe('tools (PC-04)', () => {
+    const enable = async (orgId: string) => {
+      await withSystem(
+        (tx) =>
+          tx.tenantFeatureFlag.createMany({
+            data: ['mcp.server', 'ai', 'ai.agent'].map((key) => ({
+              organizationId: orgId,
+              key,
+              enabled: true,
+            })),
+          }),
+        { db: h.systemDb, context: { orgId } },
+      );
+      h.app.get(FeatureFlagsService).invalidate();
+    };
+    const callTool = async (orgId: string, token: string, name: string, args: unknown) => {
+      const origin = h.api.baseUrl.replace(/\/api\/v1\/$/, '');
+      const res = await fetch(`${origin}/api/v1/mcp/${orgId}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      });
+      const body = (await res.json()) as { result: { content: { text: string }[] } };
+      return body.result.content[0]!.text;
+    };
+
+    it('PAT cannot run grant_role under MFA enforcement; a sign-in with a second factor can ask', async () => {
+      const fresh = await h.freshOrg('MFA tools');
+      await enable(fresh.org.id);
+      const mate = await fresh.addMember('employee');
+      const role = await h.factories.role(fresh.org.id, {
+        key: 'viewer_mfa',
+        name: 'Viewer',
+        permissions: ['project.read'],
+      });
+      const args = { id: mate.membership.id, roleId: role.id, scopeType: 'organization' };
+      const actor = await h.actor(fresh.org.id, fresh.owner.user);
+      const pat = await h.app
+        .get(McpTokensService)
+        .create(actor, { name: 'mfa', scopes: ['read', 'write'], expiresInDays: 1 });
+      const { sub, email } = fresh.owner.user;
+      const pwd = await h.issuer.mint({ sub, email, amr: ['pwd'] });
+      const otp = await h.issuer.mint({ sub, email, amr: ['pwd', 'otp'] });
+      expect(await callTool(fresh.org.id, pat.token, 'grant_role', args)).toMatch(/^MFA_REQUIRED/);
+      expect(await callTool(fresh.org.id, pwd, 'grant_role', args)).toMatch(/^MFA_REQUIRED/);
+      expect(JSON.parse(await callTool(fresh.org.id, otp, 'grant_role', args))).toMatchObject({
+        status: 'approval_required',
+      });
+      // Reading stays open.
+      expect(await callTool(fresh.org.id, pat.token, 'whoami', {})).not.toMatch(/^MFA_REQUIRED/);
+    });
+
+    it('the assistant card needs the second factor of the session that confirms it', async () => {
+      const fresh = await h.freshOrg('MFA assistant');
+      await enable(fresh.org.id);
+      const as = (amr: string[]) => h.api.as(fresh.owner.user, fresh.org.id, { claims: { amr } });
+      const actor = await h.actor(fresh.org.id, fresh.owner.user);
+      const conversation = await h.app.get(ConversationsService).create(actor, 'MFA');
+      const card = () =>
+        h.app
+          .get(PendingActionsService)
+          .create(
+            actor,
+            conversation.id,
+            'update_organization_settings',
+            { allowGuestInvites: false },
+            'Settings',
+          );
+      const refused = await as(['pwd']).post<{ action: { status: string } }>(
+        `ai/agent/actions/${(await card()).id}/confirm`,
+        {},
+      );
+      expect(refused.status, refused.text).toBe(200);
+      expect(refused.body.action.status).toBe('failed');
+      expect(refused.text).toContain('second factor');
+      const done = await as(['pwd', 'otp']).post<{ action: { status: string } }>(
+        `ai/agent/actions/${(await card()).id}/confirm`,
+        {},
+      );
+      expect(done.status, done.text).toBe(200);
+      expect(done.body.action.status, done.text).toBe('confirmed');
+    });
   });
 });

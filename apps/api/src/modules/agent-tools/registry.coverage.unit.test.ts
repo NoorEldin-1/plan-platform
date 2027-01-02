@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -145,5 +145,28 @@ describe('tool registry', () => {
       expect(schema.type, t.name).toBe('object');
       expect(t.kind === 'read' ? !t.sensitive : true, t.name).toBe(true);
     }
+  });
+});
+
+describe('tools that ask a model', () => {
+  it('are marked usesAi (the per-minute AI limit over MCP), and nothing else is', () => {
+    const modules = resolve(root, 'apps/api/src/modules');
+    // Every service that asks the gateway for an answer, except the chat of the assistant itself (no tool).
+    const services = (readdirSync(modules, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.service.ts') && !f.startsWith('ai-gateway'))
+      .map((f) => readFileSync(resolve(modules, f), 'utf8'))
+      .filter((src) => src.includes('gateway.complete('))
+      .map((src) => /export class (\w+)/.exec(src)![1]!);
+    expect(services.length).toBeGreaterThanOrEqual(5);
+    const asks = TOOL_REGISTRY.filter((t) =>
+      services.some((s) => new RegExp(`\\b${s}\\b`).test(t.run.toString())),
+    ).map((t) => t.name);
+    // Same service, but it only stores what the person chose.
+    const silent = ['add_procedure_stages'];
+    expect(
+      TOOL_REGISTRY.filter((t) => t.usesAi)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(asks.filter((n) => !silent.includes(n)).sort());
   });
 });

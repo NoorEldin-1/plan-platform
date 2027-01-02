@@ -135,12 +135,16 @@ export class PendingActionsService {
   async confirm(
     actor: Actor,
     id: string,
+    opts: { mfa?: boolean } = {},
     now = new Date(),
   ): Promise<{ action: PendingActionDto; run: ToolResult }> {
     const row = await this.claim(actor, id, now);
     let run: ToolResult;
     try {
-      run = await this.runner.run(actor, row.tool, row.args, { channel: 'assistant' });
+      run = await this.runner.run(actor, row.tool, row.args, {
+        channel: 'assistant',
+        mfa: opts.mfa === true,
+      });
     } catch {
       run = { ok: false, code: 'CONFLICT', message: 'The action could not be completed' };
     }

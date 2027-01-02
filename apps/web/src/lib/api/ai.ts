@@ -183,6 +183,7 @@ export const PROPOSAL_PERMISSION: Record<AiProposal['action'], string> = {
 export const AI_UNAVAILABLE_CODES: readonly string[] = [
   'AI_UNAVAILABLE',
   'AI_BUDGET_EXCEEDED',
+  'AI_DAILY_CAP',
   'AI_POLICY_DENIED',
   'UNAVAILABLE',
 ];

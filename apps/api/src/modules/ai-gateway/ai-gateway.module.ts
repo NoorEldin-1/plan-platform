@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiDailyCap } from './ai-daily-cap.js';
 import { AiGatewayController } from './ai-gateway.controller.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
 import { AI_FEATURE_FLAGS } from './ai-gateway.flags.js';
@@ -22,6 +23,7 @@ import { AiPolicyService } from './ai-policy.service.js';
     { provide: AI_FEATURE_FLAGS, useExisting: FeatureFlagsService },
     { provide: AI_OUTCOME_LISTENER, useFactory: () => aiOutcomeMetricsListener() },
     ...aiGatewayProviders,
+    AiDailyCap,
     AiGatewayService,
     AiPolicyService,
   ],

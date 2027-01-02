@@ -486,6 +486,7 @@ export const CHAT_TOOLS: readonly ToolDef[] = [
     module: 'chat',
     kind: 'read',
     sensitive: false,
+    usesAi: true,
     permission: null,
     route: 'POST /chat/channels/:id/summary',
     description:

@@ -63,6 +63,7 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     module: 'procedures',
     kind: 'write',
     sensitive: false,
+    usesAi: true,
     permission: 'project.create',
     route: 'POST /procedure-templates/recommend',
     description:
@@ -226,6 +227,7 @@ export const PROCEDURES_TOOLS: readonly ToolDef[] = [
     module: 'procedures',
     kind: 'read',
     sensitive: false,
+    usesAi: true,
     permission: 'procedure.read',
     route: 'POST /projects/:id/procedure/stage-suggestions',
     description:

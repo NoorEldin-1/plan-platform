@@ -12,6 +12,7 @@ import type { PrismaClient } from '@plan/database';
 import { createMetrics } from '@plan/observability';
 import { describe, expect, it } from 'vitest';
 import { toErrorResponse } from '../../common/error.filter.js';
+import { assistDailyCap } from './ai-daily-cap.js';
 import { toHttpError } from './ai-gateway.errors.js';
 import { PlatformDefaultAiFlags } from './ai-gateway.flags.js';
 import { aiOutcomeMetricsListener, createAiGateway, gatewayHooks } from './ai-gateway.service.js';
@@ -60,7 +61,7 @@ describe('platform default flags', () => {
 });
 
 describe('policy row mapping', () => {
-  it('no row = platform defaults (30 days retention, all redaction on, local providers only)', () => {
+  it('default policy has a finite budget: no row = platform defaults (20 USD a month, 30 days retention, all redaction on, local providers only)', () => {
     expect(policyFromRow(null)).toEqual({
       allowedProviders: [],
       allowedModels: [],
@@ -68,10 +69,19 @@ describe('policy row mapping', () => {
       defaultProvider: null,
       defaultModel: null,
       monthlyTokenBudget: null,
-      monthlyCostBudgetMicros: null,
+      monthlyCostBudgetMicros: 20_000_000,
       retentionDays: 30,
       redaction: { emails: true, phones: true, tokens: true, customPatterns: [] },
     });
+  });
+});
+
+describe('assist daily cap', () => {
+  it('defaults to 100 and accepts a sane override', () => {
+    expect(assistDailyCap({})).toBe(100);
+    expect(assistDailyCap({ AI_ASSIST_DAILY_CAP: '7' })).toBe(7);
+    for (const bad of ['0', '-3', '1.5', 'lots', '10001'])
+      expect(assistDailyCap({ AI_ASSIST_DAILY_CAP: bad }), bad).toBe(100);
   });
 });
 

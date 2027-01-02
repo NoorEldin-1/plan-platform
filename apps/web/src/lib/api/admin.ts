@@ -175,6 +175,19 @@ export const STATE_TONE: Record<IntegrationState, 'green' | 'blue' | 'amber' | '
   not_configured: 'gray',
 };
 
+/** A cost budget is stored in millionths of a dollar and typed in dollars. */
+export const microsToUsd = (micros: number | null): string =>
+  micros === null ? '' : String(micros / 1_000_000);
+
+/** Parses a cost budget in dollars: blank = unlimited (null), at most a million; `undefined` = invalid. */
+export function usdToMicros(raw: string): number | null | undefined {
+  const v = raw.trim();
+  if (v === '') return null;
+  if (!/^\d{1,7}(\.\d{1,6})?$/.test(v)) return undefined;
+  const micros = Math.round(Number(v) * 1_000_000);
+  return micros <= 1_000_000_000_000 ? micros : undefined;
+}
+
 /** Parses a budget field: blank = unlimited (null), otherwise a whole number in range; `undefined` = invalid. */
 export function parseBudget(raw: string): number | null | undefined {
   const v = raw.trim();

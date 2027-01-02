@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Actor } from '../organizations/actor.js';
+import { dailyCapFrom } from '../ai-gateway/index.js';
 import { FeatureFlagsService, featureDisabled } from '../tenant-settings/index.js';
 import { resultOutline } from '../agent-tools/index.js';
 import { AgentLoop, type AgentEvent } from './agent-loop.js';
@@ -13,13 +14,9 @@ import {
 } from './conversations.service.js';
 import { PendingActionsService, type PendingActionDto } from './pending-actions.service.js';
 
-const DEFAULT_DAILY_CAP = 50;
-
 /** Per-user daily message cap (`AI_AGENT_DAILY_MESSAGE_CAP`, default 50). */
-export function dailyCap(env: Record<string, string | undefined> = process.env): number {
-  const n = Number(env.AI_AGENT_DAILY_MESSAGE_CAP);
-  return Number.isInteger(n) && n > 0 && n <= 10_000 ? n : DEFAULT_DAILY_CAP;
-}
+export const dailyCap = (env: Record<string, string | undefined> = process.env): number =>
+  dailyCapFrom(env.AI_AGENT_DAILY_MESSAGE_CAP, 50);
 
 export interface ConversationDetailDto {
   conversation: ConversationDto;
@@ -92,8 +89,9 @@ export class AgentService {
       );
   }
 
-  async confirm(actor: Actor, id: string, locale: AgentLocale): Promise<DecisionDto> {
-    const { action, run } = await this.actions.confirm(actor, id);
+  /** `mfa`: the session that confirms proved a second factor (privileged actions need it when MFA is enforced). */
+  async confirm(actor: Actor, id: string, locale: AgentLocale, mfa = false): Promise<DecisionDto> {
+    const { action, run } = await this.actions.confirm(actor, id, { mfa });
     const t = agentText(locale);
     await this.conversations.append(
       actor,

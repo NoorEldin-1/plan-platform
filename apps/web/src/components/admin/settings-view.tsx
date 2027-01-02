@@ -17,7 +17,7 @@ import type {
   RedactionPattern,
   TenantSettings,
 } from '../../lib/api/admin';
-import { parseBudget } from '../../lib/api/admin';
+import { microsToUsd, parseBudget, usdToMicros } from '../../lib/api/admin';
 import { useFormat } from '../../lib/use-format';
 import { useOrgActions } from '../organization/use-org-actions';
 import { Select } from '../controls';
@@ -212,7 +212,7 @@ export function AiPolicyCard({
   const [defProvider, setDefProvider] = useState(p.defaultProvider ?? '');
   const [defModel, setDefModel] = useState(p.defaultModel ?? '');
   const [tokenBudget, setTokenBudget] = useState(p.monthlyTokenBudget?.toString() ?? '');
-  const [costBudget, setCostBudget] = useState(p.monthlyCostBudgetMicros?.toString() ?? '');
+  const [costBudget, setCostBudget] = useState(microsToUsd(p.monthlyCostBudgetMicros));
   const [retention, setRetention] = useState(String(p.retentionDays));
   const [emails, setEmails] = useState(p.redaction.emails);
   const [phones, setPhones] = useState(p.redaction.phones);
@@ -228,9 +228,9 @@ export function AiPolicyCard({
     e.preventDefault();
     const next: PolicyErrors = {};
     const tb = parseBudget(tokenBudget);
-    const cb = parseBudget(costBudget);
+    const cb = usdToMicros(costBudget);
     if (tb === undefined) next.tokenBudget = t('budgetInvalid');
-    if (cb === undefined) next.costBudget = t('budgetInvalid');
+    if (cb === undefined) next.costBudget = t('costBudgetInvalid');
     const r = Number(retention);
     if (!/^\d{1,4}$/.test(retention.trim()) || r > 3650) next.retention = t('retentionInvalid');
     const names = patterns.map((x) => x.name.trim().toLowerCase());
@@ -291,6 +291,13 @@ export function AiPolicyCard({
                 usage.monthlyTokenBudget === null
                   ? t('unlimited')
                   : f.num(usage.monthlyTokenBudget),
+            })}{' '}
+            {t('usageCost', {
+              cost: f.money(usage.costMicrosUsed / 1_000_000),
+              budget:
+                usage.monthlyCostBudgetMicros === null
+                  ? t('unlimited')
+                  : f.money(usage.monthlyCostBudgetMicros / 1_000_000),
             })}
           </p>
         ) : null}
@@ -356,9 +363,9 @@ export function AiPolicyCard({
               onChange={(e) => setTokenBudget(e.target.value)}
             />
           </Field>
-          <Field label={t('costBudget')} hint={t('budgetHint')} error={errors.costBudget}>
+          <Field label={t('costBudget')} hint={t('costBudgetHint')} error={errors.costBudget}>
             <Input
-              inputMode="numeric"
+              inputMode="decimal"
               value={costBudget}
               onChange={(e) => setCostBudget(e.target.value)}
             />
