@@ -154,7 +154,7 @@ describe('access changes reach open sockets at once', () => {
 
   it('revoking project read leaves the project channel room without waiting for the interval', async () => {
     const e = await employeeOnBoth();
-    const code = `RT${Date.now().toString(36).slice(-5)}`.toUpperCase();
+    const code = `RT${Date.now().toString(36).slice(-4)}`.toUpperCase();
     const project = await owner().post<{ id: string }>('/api/v1/projects', {
       title: 'Realtime access',
       code,
