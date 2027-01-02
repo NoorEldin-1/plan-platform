@@ -32,6 +32,12 @@ test.describe.serial('procedure lifecycle', () => {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, 'X')}`;
 
+  const revokeTeamLead = (): string =>
+    psql(`
+      DELETE FROM membership_role_grants g USING roles r
+       WHERE g.role_id = r.id AND r.key = 'team_lead' AND g.membership_id = ${q(membershipOf(APPROVER))}`);
+  test.afterAll(revokeTeamLead);
+
   async function openTab(page: Page): Promise<void> {
     await page.goto(`/projects/${projectId}/procedure`);
     await expect(page).toHaveURL(/\/board/); // the old address opens the Work page
@@ -155,6 +161,12 @@ test.describe.serial('procedure lifecycle', () => {
     await expect(ownPage.getByTestId('gate-approve')).toHaveCount(0);
     await own.close();
 
+    // The inbox is for people who decide approvals: a team lead does, a plain employee does not.
+    psql(`
+      INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type)
+      SELECT m.organization_id, m.id, r.id, 'organization'
+        FROM memberships m JOIN roles r ON r.organization_id = m.organization_id AND r.key = 'team_lead'
+       WHERE m.id = ${q(membershipOf(APPROVER))}`);
     const context = await signInContext(browser, APPROVER, 'en', DESKTOP);
     const page = await context.newPage();
     // The inbox names the gate by project and gate, in the UI language, with a link to the procedure.
