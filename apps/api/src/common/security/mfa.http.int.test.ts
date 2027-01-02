@@ -189,7 +189,7 @@ describe('MFA step-up (MFA_ENFORCEMENT=enforce)', () => {
       const actor = await h.actor(fresh.org.id, fresh.owner.user);
       const pat = await h.app
         .get(McpTokensService)
-        .create(actor, { name: 'mfa', scopes: ['read', 'write'], expiresInDays: 1 });
+        .create(actor, { name: 'mfa', scopes: ['read', 'write'], expiresInDays: 30 });
       const { sub, email } = fresh.owner.user;
       const pwd = await h.issuer.mint({ sub, email, amr: ['pwd'] });
       const otp = await h.issuer.mint({ sub, email, amr: ['pwd', 'otp'] });

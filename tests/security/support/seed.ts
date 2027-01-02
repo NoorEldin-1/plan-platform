@@ -758,6 +758,17 @@ export async function seedOrgA(w: World): Promise<Seeded> {
       [A.id, conv!.id, A.users.owner.id],
     );
     ids.aiPendingAction = action!.id;
+    // AI app rows are private to their person too: the matrix must find them closed to everybody else.
+    await asOwner(
+      `INSERT INTO mcp_connections (organization_id, user_id, session_id, client_name)
+       VALUES ($1::uuid, $2::uuid, 'sec-session', 'Sec app')`,
+      [A.id, A.users.owner.id],
+    );
+    await asOwner(
+      `INSERT INTO mcp_action_approvals (organization_id, user_id, tool, args_hash, summary, client_name, expires_at)
+       VALUES ($1::uuid, $2::uuid, 'delete_task', repeat('a', 43), 'Sec approval', 'Sec app', now() + interval '1 day')`,
+      [A.id, A.users.owner.id],
+    );
     await one(
       'embedding',
       `INSERT INTO embeddings (organization_id, source_type, source_id, chunk_index, title, content, content_hash,
