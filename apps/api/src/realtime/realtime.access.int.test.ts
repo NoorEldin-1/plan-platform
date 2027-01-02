@@ -76,17 +76,15 @@ beforeAll(async () => {
   const probe = await open(1, fx.orgA.users.owner);
   let arrived = false;
   probe.on('test.ready', () => (arrived = true));
-  await expect
-    .poll(
-      async () => {
-        await apps[0]!.app
-          .get(RealtimeService)
-          .publish(realtimeRooms.org(fx.orgA.id), 'test.ready', {});
-        return arrived;
-      },
-      { timeout: 15_000, interval: 100 },
-    )
-    .toBe(true);
+  // (`expect.poll` only works inside a test.)
+  const until = Date.now() + 15_000;
+  while (!arrived && Date.now() < until) {
+    await apps[0]!.app
+      .get(RealtimeService)
+      .publish(realtimeRooms.org(fx.orgA.id), 'test.ready', {});
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!arrived) throw new Error('the second instance never received an event from the bus');
 });
 
 afterEach(() => {
