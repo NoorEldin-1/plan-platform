@@ -1,3 +1,4 @@
+import { requireSecret } from '@plan/types';
 import { deriveSealKey } from './seal.js';
 
 export class NotificationsConfigError extends Error {
@@ -84,10 +85,11 @@ export function loadInvitationDeliveryConfig(env: Env = process.env): Invitation
   if (isProduction(env) && url.protocol !== 'https:') {
     throw new NotificationsConfigError('APP_URL must use https in production');
   }
-  const secret = env.INVITATION_SEAL_KEY?.trim() || env.SESSION_SECRET?.trim();
-  if (!secret) {
-    throw new NotificationsConfigError('INVITATION_SEAL_KEY (or SESSION_SECRET) is required');
-  }
+  const secret = requireSecret(
+    'INVITATION_SEAL_KEY (or SESSION_SECRET)',
+    env.INVITATION_SEAL_KEY?.trim() || env.SESSION_SECRET,
+    { production: isProduction(env), error: NotificationsConfigError },
+  );
   return {
     appUrl: url.origin + url.pathname.replace(/\/+$/, ''),
     sealKey: deriveSealKey(secret, INVITATION_SEAL_PURPOSE),

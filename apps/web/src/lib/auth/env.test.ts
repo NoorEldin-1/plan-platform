@@ -102,7 +102,14 @@ describe('readAuthEnv', () => {
       API_URL: 'https://api.plan.example.com',
       OIDC_ISSUER: 'https://id.example.com/realms/plan',
       SESSION_SECRET: 'x7Gq2Zp9Lm4Vt8Rk1Ws6Yd3Hb5Nc0Jf-prod-secret',
+      OIDC_CLIENT_SECRET: 'x7Gq2Zp9Lm4Vt8Rk1Ws6Yd3Hb5Nc0Jf-prod-secret',
     };
+
+    it('refuses a weak client secret', () => {
+      expect(() => read({ ...prod, OIDC_CLIENT_SECRET: 'plan-web-dev-secret' })).toThrow(
+        /OIDC_CLIENT_SECRET must be at least 32/,
+      );
+    });
 
     it('uses Secure cookies and accepts a complete configuration', () => {
       expect(read(prod).secureCookies).toBe(true);

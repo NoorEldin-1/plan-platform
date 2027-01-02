@@ -70,13 +70,13 @@ jobs:
             if [ "$VARIANT" = "chat" ]; then run="$CHAT"; elif [ "$CHAT" = "true" ]; then run=false; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.want.outputs.run == 'true'
       - uses: ./.github/actions/setup
         if: steps.want.outputs.run == 'true'
         with:
           turbo-key: perf
-      - uses: grafana/setup-k6-action@v1
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         if: steps.want.outputs.run == 'true'
       - name: Tooling unit tests
         if: steps.want.outputs.run == 'true'
@@ -96,7 +96,7 @@ jobs:
         if: always() && steps.want.outputs.run == 'true'
         run: |
           if [ -f perf-results/summary.md ]; then cat perf-results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && steps.want.outputs.run == 'true'
         with:
           name: perf-results-${{ matrix.variant }}

@@ -1,0 +1,54 @@
+# Release gate of the production copy. Work and tests happen on GitHub; a release is a merge request into the protected
+# `main` of this copy, merged as a fast-forward, and only when this pipeline passed. The platform deploys `main`, so it
+# only ever sees commits that came through here. See docs/deployment.md, "Releasing".
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+
+stages: [verify, smoke]
+
+variables:
+  NODE_IMAGE: node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4
+  CURL_IMAGE: curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
+
+# The full GitHub run of exactly this commit: lint, types, unit, integration, cross-tenant suite, dependency audit, image
+# scan, recovery drill, production-like drill and E2E. They are not repeated here: this runner shares its host with
+# running applications.
+github-gate:
+  stage: verify
+  image: $NODE_IMAGE
+  timeout: 35 minutes
+  script:
+    - node scripts/deploy/verify-github-gate.mjs "$CI_COMMIT_SHA"
+
+migrations-and-packaging:
+  stage: verify
+  image: $NODE_IMAGE
+  script:
+    - node --test infrastructure/prod/tests/packaging.test.mjs scripts/deploy/*.test.mjs
+
+secrets:
+  stage: verify
+  image:
+    name: $GITLEAKS_IMAGE
+    entrypoint: ['']
+  script:
+    - gitleaks dir . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+# After the merge. The platform needs some minutes to build and start the new version.
+smoke:
+  stage: smoke
+  image:
+    name: $CURL_IMAGE
+    entrypoint: ['']
+  needs: [github-gate, migrations-and-packaging, secrets]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+      when: delayed
+      start_in: 10 minutes
+  variables:
+    GIT_DEPTH: '1'
+  script:
+    - PLAN_DOMAIN="${PLAN_DOMAIN:-plane.autoaimagix.com}" AUTH_DOMAIN="${AUTH_DOMAIN:-auth-plane.autoaimagix.com}" sh scripts/deploy/smoke-public.sh

@@ -23,7 +23,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Deployment as separate services: ready-made images for the proxy and the sign-in service, a release service that backs up and migrates before new versions start, and a daily backup service.
 - Change a team member's project role in place from the project's Team card, without removing and adding them again. For the project's owner and managers and organization owners.
 
+- Operations: watchers that mail when a service, disk, memory, the database, the queue store, a certificate or the backups have a problem, and a job that keeps encrypted backup copies on another host (`infrastructure/ops`).
+- Releases go through a merge request on the production copy, which takes only commits whose full CI run is green.
+
 ### Changed
+- Backups need only a public key: the host that makes them cannot open them. The backup service runs without root rights and with a read-only key to the files. **Before updating a compose installation:** the key file and the backup volumes must belong to uid 70, and `BACKUP_OFFSITE_MODE` must say how copies leave the host (`docs/deployment.md`).
 - Side panels have a new layout: the title and the actions stay in place while the content scrolls, and the page behind stays readable. A stage's requirements show how much is left, and outputs are linked to a knowledge page or project file by name instead of by id.
 - The Profile tab is laid out again: sections side by side with what belongs in each, forms in a dialog, and a question before anything is deleted.
 - Chat: your own messages are on the other side, in a graphite bubble, in conversations and threads.

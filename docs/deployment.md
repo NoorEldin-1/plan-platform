@@ -47,7 +47,15 @@ OpenLiteSpeed setup (done by the operator; nothing here touches a server):
 CI proves edge mode on every change: the prod-like drill puts a throw-away TLS edge in front of the loopback port. It checks HSTS once, OIDC discovery, admin 404, per-visitor sign-in limits (visitor A limited, visitor B not, visitor C claiming to be A in its own `X-Forwarded-For` not), and that nginx logs the visitor addresses.
 
 ## Separate services on Dokploy
-Every part runs as its own Dokploy service, built from the `main` branch of the GitLab copy of this repository. Work and tests happen on GitHub; pushing a tested commit to GitLab `main` is the deploy.
+Every part runs as its own Dokploy service, built from the `main` branch of the GitLab copy of this repository. Work and tests happen on GitHub; a tested commit that reaches GitLab `main` is the deploy.
+
+### Releasing
+GitLab `main` is protected: nobody pushes to it, and it takes merge requests only as a fast-forward and only when their pipeline passed. The platform builds `main`, so it never sees a commit without a green gate, and no deploy token exists.
+1. Merge the pull request on GitHub and wait until `CI gate` is green on `main` for that commit.
+2. `git push gitlab <sha>:refs/heads/release/<name> -o merge_request.create -o merge_request.target=main -o merge_request.merge_when_pipeline_succeeds -o merge_request.remove_source_branch`
+3. The pipeline (`.gitlab-ci.yml`) checks that GitHub's gate is green for exactly this commit (`scripts/deploy/verify-github-gate.mjs`), the migration and packaging rules, and secrets. Then GitLab merges by itself, the same commit becomes `main`, and the platform deploys it.
+4. Ten minutes later the `smoke` job checks the public names (`scripts/deploy/smoke-public.sh`).
+
 
 | Service | Source | Notes |
 |---|---|---|
@@ -63,7 +71,27 @@ Every part runs as its own Dokploy service, built from the `main` branch of the 
 - **Rollback:** a service that never becomes healthy is rolled back by the platform. To go back by hand, push the previous commit to GitLab `main` as a revert.
 - **Contract migrations:** set `PLAN_ALLOW_CONTRACT_MIGRATION=true` on `release` for that one deploy.
 - **Database roles:** `infrastructure/prod/postgres/bootstrap.sql` runs once by hand, on a new installation or to rotate a password.
-- **Identity administration:** nginx's listener 8081 is not published. Tunnel to the edge container's address on the host.
+- **Backup service:** runs as uid 70 without capabilities. It holds `BACKUP_AGE_RECIPIENT` (a public key) and a read-only object store identity (`S3_CREDENTIALS_FILE`), so neither the service nor the platform's settings can open or delete what it protects. The private key is kept offline, in two places. `BACKUP_REQUIRE_OFFSITE=1` with `BACKUP_OFFSITE_MODE=pull` states that another host fetches the sets (`infrastructure/ops/README.md`). The folder shared with `release` belongs to group 10070, mode 2770.
+- **Identity administration:** nginx's listener 8081 is not published and answers its own container only, because `edge` shares the proxy's network with other projects. Scripts: `docker exec` into the `keycloak` container (`kcadm.sh`), or into `edge` for a request to `127.0.0.1:8081`. Browser: on the host, `socat TCP-LISTEN:8081,bind=127.0.0.1,fork EXEC:"nsenter -t <pid of the edge container> -n socat STDIO TCP:127.0.0.1:8081"`, then `ssh -L 8081:127.0.0.1:8081 <server>`. Turn brute-force protection on for the `master` realm too.
+- **Visitor addresses:** `EDGE_TRUSTED_PROXY` on `edge` is the exact address of the proxy container on the shared network, never the whole network: any project there could otherwise claim to be a visitor. It can change when the proxy is recreated; the host watcher (`infrastructure/ops`) reports it.
+
+## Restore on separate services
+For a lost database or host. Needs the offline private key and, when the host is gone, a set from the off-site copy. Practise it monthly (below) before it is needed.
+1. Stop `api`, `worker`, `web` and `keycloak` (scale to 0). Leave `postgres` and `seaweedfs` running. On a new host create them empty first, run `infrastructure/prod/postgres/bootstrap.sql`, and create the bucket.
+2. Put the set into the backups volume if it is not there (`<name>/` with its `SHA256SUMS`; owner uid 70).
+3. Start a one-off container of the backup image on the private network, with the backups volume read-only, the private key on a tmpfs (owner uid 70, mode 400), and for this run only: `RESTORE_DATABASE_URL` and `RESTORE_KEYCLOAK_DATABASE_URL` as the database superuser, and the object store keys of the application, because the backup's own identity cannot write. In it:
+   ```sh
+   export BACKUP_DESTINATION=/backups BACKUP_ENCRYPTION_KEY_FILE=/run/key/age-identity.txt
+   /opt/plan-backup/restore.sh --set <name> --verify-only                  # changes nothing
+   /opt/plan-backup/restore.sh --set <name> --components identity --force  # sign-in first
+   /opt/plan-backup/restore.sh --set <name> --components db --force
+   /opt/plan-backup/restore.sh --set <name> --components objects --force
+   ```
+   `--force` is only for targets that are not empty. Every step compares row counts or checksums with the set and stops on a difference.
+4. Start `keycloak`, then `release` (migrates an older set to head), `api`, `worker`, `web`. Check sign-in, a file download, the audit log and the worker's `/ready`.
+5. Remove the one-off container and the copy of the key.
+
+**Monthly drill:** the first Monday of each month, do steps 2 to 5 against scratch databases and a scratch object store on an internal network, from the off-site copy. Write the date, the set name and the duration in `release-evidence.md`. A drill that takes longer than the agreed RTO is a finding.
 
 ## Database migration step
 Every deploy runs the `migrate` image as `plan_migrator`, before the new API and worker start: `check-migrations.mjs` (refuses a database that has migrations the image does not ship, a failed migration, or a pending contract migration without opt-in), `prisma migrate deploy`, then the permission catalog sync (insert-only, idempotent).

@@ -18,16 +18,20 @@ permissions:
 
 env:
   MCP_URL: https://plane.autoaimagix.com/api/v1/mcp/1c3f4bd2-fe97-4768-9c8c-89c178c481c5
-  INSPECTOR: '@modelcontextprotocol/inspector@2.20.0'
 
 jobs:
   live:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # From a committed lockfile with integrity hashes, before the access token is in the environment.
+      - name: Install the Inspector
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/mcp-inspector
       - name: Inspector CLI script
         env:
           MCP_LIVE_PAT: ${{ secrets.MCP_LIVE_PAT }}
@@ -39,7 +43,7 @@ jobs:
 
           # One Inspector CLI call; the JSON answer goes to out.json. Fails on a CLI error.
           mcp() {
-            npx -y "$INSPECTOR" --cli --server-url "$MCP_URL" --transport http \
+            .github/mcp-inspector/node_modules/.bin/mcp-inspector --cli --server-url "$MCP_URL" --transport http \
               --header "Authorization: Bearer ${MCP_LIVE_PAT}" "$@" > out.json
           }
           # A tools/call whose result must not be an error; prints the tool's JSON text to text.json.

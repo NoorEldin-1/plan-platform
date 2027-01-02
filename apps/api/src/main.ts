@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
-import { createLogger, initTelemetry } from '@plan/observability';
+import { createLogger, initTelemetry, metricsToken } from '@plan/observability';
 
 /**
  * Development convenience: load the repository `.env` (never overrides variables already set). Skipped in production
@@ -20,6 +20,7 @@ function loadDevEnv(): void {
 
 async function bootstrap(): Promise<void> {
   loadDevEnv();
+  metricsToken(); // a weak one stops the start
   // Telemetry first so the instrumentations can patch http/pg/ioredis before the application modules load.
   const telemetry = await initTelemetry('plan-api');
   const { AppModule } = await import('./app.module.js');

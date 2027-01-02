@@ -135,6 +135,8 @@ COPY infrastructure/prod/migrate/check-migrations.mjs infrastructure/prod/migrat
 FROM runtime AS migrate
 # The Prisma schema engine links against OpenSSL (absent from the slim base); only this tool image gets it.
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+# The folder in which release.mjs asks the backup service for a backup belongs to this group (infrastructure/backup).
+RUN groupadd -g 10070 planbackup && usermod -aG planbackup node
 COPY --from=migrate-build /m /app
 ARG PLAN_VERSION=dev
 LABEL org.opencontainers.image.title="plan-migrate" org.opencontainers.image.version="${PLAN_VERSION}"

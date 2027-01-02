@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { closeDb } from '@plan/database';
-import { getMetrics, initTelemetry } from '@plan/observability';
+import { getMetrics, initTelemetry, metricsToken } from '@plan/observability';
 import { loadWorkerConfig } from './config.js';
 import { createHealthServer } from './health-server.js';
 import { createLogger, describeError } from './logger.js';
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
       ],
     draining: () => draining,
     metrics: {
-      token: process.env.METRICS_TOKEN,
+      token: metricsToken(),
       render: async () => {
         await state.runtime?.sampleMetrics();
         return getMetrics().registry.metrics();

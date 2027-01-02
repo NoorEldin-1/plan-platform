@@ -90,7 +90,8 @@ cat >"$OUT/secrets/s3.json" <<JSON
 {"identities":[{"name":"plan","credentials":[{"accessKey":"$S3_ACCESS","secretKey":"$S3_SECRET"}],"actions":["Admin","Read","List","Tagging","Write"]}]}
 JSON
 chmod 644 "$OUT/secrets/"*
-chmod 600 "$OUT/secrets/backup_key" # backup.sh refuses a key readable by others (the backup image runs as root)
+chmod 600 "$OUT/secrets/backup_key" # backup.sh refuses a key readable by others
+sudo chown 70 "$OUT/secrets/backup_key" # the user of the backup image
 OIDC_SECRET=$(secret)
 cat >"$OUT/infra-overrides.env" <<ENV
 PLAN_APP_ENV_FILE=$PLAN_APP_ENV_FILE
@@ -116,6 +117,7 @@ METRICS_TOKEN_FILE=$OUT/secrets/metrics_token
 GRAFANA_ADMIN_PASSWORD=$(secret)
 ALERTMANAGER_CONFIG_FILE=$OUT/secrets/alertmanager.yml
 BACKUP_ENCRYPTION_KEY_HOST_FILE=$OUT/secrets/backup_key
+BACKUP_OFFSITE_MODE=pull
 ENV
 cat >"$OUT/app-overrides.env" <<ENV
 APP_URL=https://$DOMAIN
@@ -413,7 +415,7 @@ docker run --rm --entrypoint sh "$REG/keycloak:ci" -c \
   die "keycloak image: realm or theme missing"
 docker run -d --name split-nginx --network "${COMPOSE_PROJECT_NAME}_plan" -p 127.0.0.1:8097:8080 \
   -e PLAN_DOMAIN=$DOMAIN -e AUTH_DOMAIN=$AUTH_DOMAIN -e FILES_DOMAIN=$FILES_DOMAIN \
-  -e INTERNAL_PROXY_SECRET="$(env_get INTERNAL_PROXY_SECRET)" -e EDGE_TRUSTED_PROXY=10.0.1.0/24 "$REG/nginx:ci" >/dev/null
+  -e INTERNAL_PROXY_SECRET="$(env_get INTERNAL_PROXY_SECRET)" -e EDGE_TRUSTED_PROXY=172.30.0.0/24 "$REG/nginx:ci" >/dev/null
 for _ in $(seq 1 30); do
   [ "$(health split-nginx)" = running/healthy ] && break
   sleep 1
@@ -421,6 +423,11 @@ done
 split_status() { curl -sS -o /dev/null -w '%{http_code}' -H "Host: $1" "http://127.0.0.1:8097$2"; }
 [ "$(split_status $DOMAIN /login)" = 200 ] || die "nginx image: /login is not 200"
 [ "$(split_status $AUTH_DOMAIN /admin/)" = 404 ] || die "nginx image: admin is public"
+# The administration listener answers its own container only, whatever a neighbour on the network claims to be.
+neighbour=$(compose exec -T api node -e "fetch('http://split-nginx:8081/admin/', { headers: { 'x-forwarded-for': '127.0.0.1' }, redirect: 'manual' }).then((r) => console.log(r.status), () => console.log('error'))" | tr -d '\r')
+[ "$neighbour" = 403 ] || die "nginx image: the admin listener answered a neighbour with $neighbour"
+inside=$(docker exec split-nginx sh -c "wget -S -O /dev/null http://127.0.0.1:8081/admin/ 2>&1" || true)
+if grep -q ' 403 ' <<<"$inside"; then die "nginx image: the admin listener refuses its own container"; fi
 [ "$(split_status $DOMAIN /metrics)" = 404 ] || die "nginx image: metrics are public"
 curl -sS -D - -o /dev/null -H "Host: $DOMAIN" http://127.0.0.1:8097/login | tr -d '\r' |
   grep -ci '^strict-transport-security: max-age=31536000' | grep -qx 1 || die "nginx image: HSTS is not sent once"

@@ -1,4 +1,5 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
+import { requireSecret } from '@plan/types';
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 
 /** Metric names fixed by the Phase 4 contract: dashboards and alert rules depend on them. */
@@ -131,6 +132,19 @@ export function httpMetricsMiddleware(metrics: PlanMetrics = getMetrics()) {
 export type MetricsAccess = 'ok' | 'disabled' | 'denied';
 
 const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
+
+/**
+ * `METRICS_TOKEN` for {@link authorizeMetrics}: undefined when it is not set (the endpoint stays closed). Called at
+ * startup, so that a token somebody could guess stops a production process instead of guarding its metrics.
+ */
+export function metricsToken(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  if (!env.METRICS_TOKEN?.trim()) return undefined;
+  return requireSecret('METRICS_TOKEN', env.METRICS_TOKEN, {
+    production: env.NODE_ENV === 'production',
+  });
+}
 
 /**
  * `/metrics` is never public: it requires `Authorization: Bearer <METRICS_TOKEN>`. With no token configured the

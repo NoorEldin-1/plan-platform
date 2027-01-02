@@ -1,6 +1,6 @@
 # PLAN reverse proxy (task 4.10); named default.conf so it replaces the stock server of the nginx image. Rendered by the nginx image's envsubst step (/etc/nginx/templates -> conf.d).
 # NGINX_ENVSUBST_FILTER (docker-compose.prod.yml) limits substitution to PLAN_DOMAIN, AUTH_DOMAIN, FILES_DOMAIN,
-# INTERNAL_PROXY_SECRET, UPLOAD_PROXY_MAX_BODY, EDGE_TRUSTED_PROXY, EDGE_HSTS and the four upstream names (*_HOST); every
+# INTERNAL_PROXY_SECRET, UPLOAD_PROXY_MAX_BODY, EDGE_TRUSTED_PROXY, ADMIN_TRUSTED_SOURCE, EDGE_HSTS and the four upstream names (*_HOST); every
 # other $name is an nginx variable.
 #
 # Listeners (container ports):
@@ -90,6 +90,14 @@ server {
 server {
   listen 8081 default_server;
   server_name _;
+  # This container can share a network with other projects (a platform's proxy network), so the listener takes only
+  # connections from inside the container, plus the published port of compose mode, whose connections arrive from the
+  # network's gateway (ADMIN_TRUSTED_SOURCE). The rule looks at the TCP peer: real_ip_header names a source that does
+  # not exist here (this listener does not speak the PROXY protocol), so no request header can change $remote_addr.
+  real_ip_header proxy_protocol;
+  allow 127.0.0.1;
+  allow ${ADMIN_TRUSTED_SOURCE};
+  deny all;
   client_max_body_size 10m;
   location = /metrics { return 404; }
   location / {

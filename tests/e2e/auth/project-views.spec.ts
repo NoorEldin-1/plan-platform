@@ -569,8 +569,11 @@ test.describe('Project views with a real Keycloak session', () => {
     await page.getByTestId('cal-prev').click();
     await expect(page.getByTestId('cal-month')).toHaveText('November 2026');
     await page.getByTestId('cal-today').click();
-    await expect(page.getByTestId('cal-month')).toHaveText('December 2026');
+    await expect(page.getByTestId('cal-month')).toHaveText(
+      new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    );
     // a pill opens its task
+    await open(page, 'calendar', 'month=2026-12');
     await page.locator('[data-testid="cal-task"]').first().click();
     await expect(page).toHaveURL(/\/tasks\//);
     await context.close();

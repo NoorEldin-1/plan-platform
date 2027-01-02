@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { requireSecret } from '@plan/types';
 import type { Actor } from '../organizations/actor.js';
 import type { RateLimitStore } from '../../common/security/rate-limit.store.js';
 
@@ -97,9 +98,13 @@ export class McpConfirmations {
 
 /** The confirmation key, derived from the API's existing server secret (no new secret to provision). */
 export function confirmationKey(env: NodeJS.ProcessEnv = process.env): Buffer {
-  const secret =
+  const production = env.NODE_ENV === 'production';
+  const secret = requireSecret(
+    'INVITATION_SEAL_KEY (or SESSION_SECRET)',
     env.INVITATION_SEAL_KEY?.trim() ||
-    env.SESSION_SECRET?.trim() ||
-    'plan-dev-only-mcp-confirmation';
+      env.SESSION_SECRET?.trim() ||
+      (production ? undefined : 'plan-dev-only-mcp-confirmation'),
+    { production },
+  );
   return createHmac('sha256', secret).update('plan:mcp-confirmation:v1').digest();
 }
