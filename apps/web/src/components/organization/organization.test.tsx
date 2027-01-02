@@ -23,12 +23,37 @@ vi.mock('../../app/(shell)/organization/actions', () => ({
   createGrantAction: vi.fn(),
   listGrantsAction: vi.fn(async () => ({ ok: true, data: [] })),
   revokeGrantAction: vi.fn(),
+  listMemberAiAccessAction: vi.fn(async () => ({
+    ok: true,
+    data: [
+      {
+        kind: 'connection',
+        id: 'c1',
+        name: null,
+        createdAt: '2027-01-01T00:00:00Z',
+        lastUsedAt: '2027-01-02T00:00:00Z',
+        expiresAt: null,
+      },
+      {
+        kind: 'token',
+        id: 't1',
+        name: 'Script',
+        createdAt: '2027-01-01T00:00:00Z',
+        lastUsedAt: null,
+        expiresAt: '2027-03-01T00:00:00Z',
+      },
+    ],
+  })),
+  revokeMemberAiAccessAction: vi.fn(async () => ({ ok: true, data: { revoked: 1 } })),
 }));
 
-import { removeMemberAction } from '../../app/(shell)/organization/actions';
+import {
+  removeMemberAction,
+  revokeMemberAiAccessAction,
+} from '../../app/(shell)/organization/actions';
 import { MembersView } from './members-view';
 
-const session = (permissions: string[]): Session => ({
+const session = (permissions: string[], flags: Session['featureFlags'] = []): Session => ({
   mock: true,
   user: { id: 'u-me', name: 'Me', email: 'me@x.test', title: '', initials: 'ME', color: '#000' },
   organization: {
@@ -45,7 +70,7 @@ const session = (permissions: string[]): Session => ({
   roleLabel: 'Owner',
   roles: [],
   permissions,
-  featureFlags: ['automation', 'ai'],
+  featureFlags: ['automation', 'ai', ...flags],
 });
 
 const member = (over: Partial<Member>): Member => ({
@@ -71,10 +96,10 @@ const member = (over: Partial<Member>): Member => ({
   ...over,
 });
 
-const wrap = (permissions: string[], ui: ReactNode) =>
+const wrap = (permissions: string[], ui: ReactNode, flags: Session['featureFlags'] = []) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <SessionProvider session={session(permissions)}>
+      <SessionProvider session={session(permissions, flags)}>
         <ToastProvider>
           <ConfirmProvider labels={{ typePrompt: (w) => `Type ${w} to confirm` }}>
             {ui}
@@ -153,6 +178,23 @@ describe('MembersView', () => {
     await user.click(confirm);
     await waitFor(() => expect(removeMemberAction).toHaveBeenCalledWith('m1'));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('whoever may suspend a member sees and cuts their AI apps and tokens, with the MCP server on', async () => {
+    const user = userEvent.setup();
+    const off = wrap(['member.read', 'member.suspend'], <MembersView {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Actions for Sara Ibrahim' }));
+    expect(await screen.findByRole('menuitem', { name: 'Suspend' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'AI apps and tokens' })).toBeNull();
+    off.unmount();
+
+    wrap(['member.read', 'member.suspend'], <MembersView {...props} />, ['mcp.server']);
+    await user.click(screen.getByRole('button', { name: 'Actions for Sara Ibrahim' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'AI apps and tokens' }));
+    expect(await screen.findAllByTestId('ai-access-row')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Cut off Script' }));
+    await user.click(await screen.findByRole('button', { name: 'Cut off' }));
+    await waitFor(() => expect(revokeMemberAiAccessAction).toHaveBeenCalledWith('m1', 't1'));
   });
 
   it('shows the empty state when nothing matches', () => {
