@@ -325,6 +325,8 @@ describe('owner decisions', () => {
     const grant = await requestGrant({ scope: ['audit.read'] });
     const approved = await as('owner').post(`support-access/grants/${grant.id}/approve`, {});
     expect(approved.status, approved.text).toBe(200);
+    const on = await as('owner').patch('settings/feature-flags', { flags: { chat: true } });
+    expect(on.status, on.text).toBe(200);
     const channel = await as('owner').post<{ id: string }>('chat/channels', {
       name: 'support-scope',
     });

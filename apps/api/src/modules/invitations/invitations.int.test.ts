@@ -942,6 +942,7 @@ describe('POST /invites/:token/accept', () => {
     const membership = await factories.membership(orgId('A'), user.id, { status: 'suspended' });
     const { token } = await factories.invitation(orgId('A'), {
       email: user.email,
+      roleKey: 'executive', // may be given for the whole organization, so the invitation itself is good
       invitedByMembershipId: fx.orgA.memberships.owner.id,
     });
     const res = await acceptAs(user, token);
