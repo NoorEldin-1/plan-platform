@@ -11,6 +11,7 @@ import type {
 import { RealtimeService } from '../../../realtime/realtime.service.js';
 import { afterCommit } from '../../../database/after-commit.js';
 import { isArchivedViolation, projectArchived } from '../../projects/projects.errors.js';
+import { isProjectDeleted } from '../../projects/project-close.hooks.js';
 import { TASK_INCLUDE } from '../tasks.dto.js';
 import { TransitionNotifier } from './transition-notifier.js';
 import { currentRevision, lockTask, writeTransition, type Doer } from './transition-store.js';
@@ -86,6 +87,12 @@ export class TaskApprovalHook implements ResourceTransitionHook<Tx> {
     if (!task) return;
     // Nothing to release for a task that moved on (cancelled, reopened...). Idempotent for retried consumers.
     if (task.status !== 'pending_approval') return;
+    // The project was deleted: the request ends, the task stays as it was.
+    if (
+      ctx.outcome === 'cancelled' &&
+      (await isProjectDeleted(tx, ctx.organizationId, task.projectId))
+    )
+      return;
     // Approvals for superseded revisions cannot release work.
     const revision = await currentRevision(tx, ctx.organizationId, ctx.resourceId);
     if (revision !== ctx.resourceRevision) return;

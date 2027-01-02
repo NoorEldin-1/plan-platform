@@ -13,7 +13,7 @@ import { forbidden, notFound } from '../organizations/errors.js';
 import { ProjectsService, projectResource } from '../projects/index.js';
 import { featureDisabled } from '../tenant-settings/require-feature.js';
 import { FeatureFlagsService } from '../tenant-settings/feature-flags.service.js';
-import { loadStages, lockStages, openUnlocked, projectDefinition } from './engine.js';
+import { loadStages, lockStages, memberActor, openUnlocked, projectDefinition } from './engine.js';
 import { tailoringError } from './instantiate.service.js';
 import { invalidState, stageDone } from './procedures.errors.js';
 import { StagesService } from './stages.service.js';
@@ -176,7 +176,11 @@ export class TailoringService implements OnModuleInit {
       applied.push(`${a.from}->${a.to}`);
     }
 
-    const actor = await this.systemActor(tx, org, change.actorMembershipId);
+    const actor = await memberActor(tx, org, change.actorMembershipId);
+    const requester = await tx.changeRequest.findFirst({
+      where: { organizationId: org, id: change.changeRequestId },
+      select: { requestedByMembershipId: true },
+    });
     const opened = applied.length ? await openUnlocked(tx, org, proc.definition, rows) : [];
     const submitted =
       applied.length && actor
@@ -184,6 +188,8 @@ export class TailoringService implements OnModuleInit {
             definition: proc.definition,
             rows,
             project: { id: projectId },
+            // Merging the last open stage away finishes the phase: whoever asked for it does not approve its gate.
+            finishedBy: requester?.requestedByMembershipId,
           })
         : [];
     await tx.auditLog.create({
@@ -205,30 +211,5 @@ export class TailoringService implements OnModuleInit {
         outcome: 'success',
       },
     });
-  }
-
-  /**
-   * The member a gate request is submitted as when a tailoring approval finishes a phase (the deciding member).
-   * The approval engine only reads the organization and membership from it, never its grants.
-   */
-  private async systemActor(tx: Tx, org: string, membershipId: string): Promise<Actor | null> {
-    const m = await tx.membership.findFirst({
-      where: { organizationId: org, id: membershipId },
-      select: { userId: true, status: true },
-    });
-    if (!m) return null;
-    return {
-      userId: m.userId,
-      organizationId: org,
-      membershipId,
-      principal: {
-        userId: m.userId,
-        organizationId: org,
-        membershipId,
-        status: m.status,
-        membershipType: 'internal',
-        grants: [],
-      },
-    };
   }
 }

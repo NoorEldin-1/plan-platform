@@ -23560,7 +23560,8 @@
                   }
                 },
                 "required": [
-                  "to"
+                  "to",
+                  "expectedVersion"
                 ],
                 "additionalProperties": false
               },

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
@@ -47,6 +48,7 @@ export function PeopleCapacityView({
   allocations,
   canManage,
   canDecide,
+  selfId,
 }: {
   people: PersonOption[];
   projects: ProjectOption[];
@@ -56,6 +58,8 @@ export function PeopleCapacityView({
   allocations: Allocation[];
   canManage: boolean;
   canDecide: boolean;
+  /** The signed-in member: their own leave is requested, never recorded. */
+  selfId: string | null;
 }) {
   const t = useTranslations('people');
   const tl = useTranslations('leave');
@@ -71,7 +75,8 @@ export function PeopleCapacityView({
   const [aMember, setAMember] = useState(people[0]?.id ?? '');
   const [aSchedule, setASchedule] = useState(schedules[0]?.id ?? '');
   const [aFrom, setAFrom] = useState('');
-  const [lMember, setLMember] = useState(people[0]?.id ?? '');
+  const others = people.filter((p) => p.id !== selfId);
+  const [lMember, setLMember] = useState(others[0]?.id ?? '');
   const [lStart, setLStart] = useState('');
   const [lEnd, setLEnd] = useState('');
   const [lKind, setLKind] = useState<LeaveKind>('annual');
@@ -89,6 +94,7 @@ export function PeopleCapacityView({
       'STALE_VERSION',
       'LEAVE_NOT_PENDING',
       'LEAVE_NOT_CANCELLABLE',
+      'LEAVE_SELF_RECORD',
       'FORBIDDEN',
     ].includes(code)
       ? t(`errors.${code}`)
@@ -262,7 +268,16 @@ export function PeopleCapacityView({
             }}
           >
             <h3>{t('leave.recordTitle')}</h3>
-            <Field label={t('person')}>{select(lMember, setLMember, peopleOptions)}</Field>
+            <p className="muted" data-testid="own-leave">
+              <Link href="/me/leave">{t('leave.ownLeave')}</Link>
+            </p>
+            <Field label={t('person')}>
+              {select(
+                lMember,
+                setLMember,
+                others.map((p) => ({ id: p.id, label: p.name })),
+              )}
+            </Field>
             <Field label={tl('form.start')}>
               <DatePicker value={lStart} onChange={setLStart} clearable={false} required />
             </Field>
@@ -282,7 +297,7 @@ export function PeopleCapacityView({
                 LEAVE_KINDS.map((k) => ({ id: k, label: tl(`kind.${k}`) })),
               )}
             </Field>
-            <Button type="submit" disabled={pending} data-testid="record-leave">
+            <Button type="submit" disabled={pending || !lMember} data-testid="record-leave">
               {t('leave.record')}
             </Button>
           </form>

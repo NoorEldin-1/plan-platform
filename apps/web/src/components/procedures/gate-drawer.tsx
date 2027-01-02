@@ -120,9 +120,22 @@ export function GateDrawer({
               : t('gate.returnedPlain')}
           </Note>
         ) : g.status === 'pending' ? (
-          <Note icon={g.canDecide ? 'approve' : 'clock'}>
-            {t(g.canDecide ? 'gate.yourTurn' : 'gate.waiting')}
-          </Note>
+          <>
+            <Note icon={g.canDecide ? 'approve' : 'clock'}>
+              {t(
+                g.canDecide
+                  ? 'gate.yourTurn'
+                  : g.waitingForOther
+                    ? 'gate.someoneElse'
+                    : 'gate.waiting',
+              )}
+            </Note>
+            {g.noApprover && !g.canDecide ? (
+              <Note icon="alert" tone="warn" testId="gate-no-approver">
+                {t('gate.noApprover')}
+              </Note>
+            ) : null}
+          </>
         ) : (
           <Note icon="lock">{t('gate.locked')}</Note>
         )}

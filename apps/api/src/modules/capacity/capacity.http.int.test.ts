@@ -1201,6 +1201,33 @@ describe('leave requests through the approval engine', () => {
     expect(ops).toHaveLength(1);
   });
 
+  it('a manager cannot record approved leave for themselves', async () => {
+    const w = await world('LeaveSelf');
+    const me = await w.owner.get<{ items: { id: string; email: string }[] }>('members?limit=100');
+    const own = me.body.items.find((m) => m.email === w.t.owner.user.email)!.id;
+    const res = await w.owner.post<{ error: { code: string } }>('capacity/leave', {
+      membershipId: own,
+      ...dates,
+      kind: 'annual',
+    });
+    expect(res.status, res.text).toBe(403);
+    expect(res.body.error.code).toBe('LEAVE_SELF_RECORD');
+    const [rows, denied] = await w.sys(async (tx) => [
+      await tx.leaveEntry.count({ where: { membershipId: own } }),
+      await tx.auditLog.count({
+        where: { operation: 'capacity.leave.create', outcome: 'denied' },
+      }),
+    ]);
+    expect([rows, denied]).toEqual([0, 1]);
+    // Asking for it still works, and waits for somebody else.
+    const asked = await w.owner.post<LeaveItem>('capacity/leave/request', {
+      ...dates,
+      kind: 'annual',
+    });
+    expect(asked.status, asked.text).toBe(201);
+    expect(asked.body.status).toBe('pending');
+  });
+
   it('request validation and 4xx paths', async () => {
     const w = await world('LeaveBad');
     for (const body of [

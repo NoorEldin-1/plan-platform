@@ -19,6 +19,8 @@ import { pickDate } from '../ui-controls';
  * integration tests; this journey checks that the UI drives it end to end.
  */
 const OWNER = 'ownerA@orga.test';
+/** Holds the management role on the project: whoever finished the phase (the owner) cannot approve its gate. */
+const APPROVER = 'approverA@orga.test';
 /** An employee (project_stage.update) who holds the QA role on the project, so S3 (tech lead) is not theirs. */
 const QA = 'reviewerA@orga.test';
 
@@ -29,6 +31,12 @@ test.describe.serial('procedure lifecycle', () => {
     .slice(2, 6)
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, 'X')}`;
+
+  const revokeTeamLead = (): string =>
+    psql(`
+      DELETE FROM membership_role_grants g USING roles r
+       WHERE g.role_id = r.id AND r.key = 'team_lead' AND g.membership_id = ${q(membershipOf(APPROVER))}`);
+  test.afterAll(revokeTeamLead);
 
   async function openTab(page: Page): Promise<void> {
     await page.goto(`/projects/${projectId}/procedure`);
@@ -105,6 +113,15 @@ test.describe.serial('procedure lifecycle', () => {
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/overview$/);
     projectId = psql(`SELECT id FROM projects WHERE code = ${q(code)}`);
+    const approver = membershipOf(APPROVER);
+    psql(`
+      INSERT INTO project_members (organization_id, project_id, membership_id, role)
+      SELECT organization_id, ${q(projectId)}::uuid, id, 'contributor'::project_member_role
+        FROM memberships WHERE id = ${q(approver)} ON CONFLICT DO NOTHING`);
+    psql(`DELETE FROM project_roles WHERE project_id = ${q(projectId)} AND role = 'management'`);
+    psql(`
+      INSERT INTO project_roles (organization_id, project_id, role, membership_id)
+      SELECT organization_id, id, 'management', ${q(approver)}::uuid FROM projects WHERE id = ${q(projectId)}`);
     // The overview shows the calculated progress and the status line.
     await expect(page.getByTestId('brief-work')).toBeVisible();
     await expect(page.getByTestId('status-line')).toContainText('Support agent is 0% complete.');
@@ -135,7 +152,22 @@ test.describe.serial('procedure lifecycle', () => {
   });
 
   test('G1 approved from the project: S3 to S5 open', async ({ browser }) => {
-    const context = await signInContext(browser, OWNER, 'en', DESKTOP);
+    // The owner finished S1 and S2: the gate says that somebody else decides.
+    const own = await signInContext(browser, OWNER, 'en', DESKTOP);
+    const ownPage = await own.newPage();
+    await openTab(ownPage);
+    await ownPage.getByTestId('gate-G1').click();
+    await expect(ownPage.getByTestId('gate-drawer')).toContainText('someone else must approve it');
+    await expect(ownPage.getByTestId('gate-approve')).toHaveCount(0);
+    await own.close();
+
+    // The inbox is for people who decide approvals: a team lead does, a plain employee does not.
+    psql(`
+      INSERT INTO membership_role_grants (organization_id, membership_id, role_id, scope_type)
+      SELECT m.organization_id, m.id, r.id, 'organization'
+        FROM memberships m JOIN roles r ON r.organization_id = m.organization_id AND r.key = 'team_lead'
+       WHERE m.id = ${q(membershipOf(APPROVER))}`);
+    const context = await signInContext(browser, APPROVER, 'en', DESKTOP);
     const page = await context.newPage();
     // The inbox names the gate by project and gate, in the UI language, with a link to the procedure.
     const requestId = psql(

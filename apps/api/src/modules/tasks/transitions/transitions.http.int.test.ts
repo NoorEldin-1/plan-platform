@@ -347,6 +347,9 @@ interface ApprovalRequest {
   resourceRevision: number;
   steps: { id: string }[];
 }
+const versionOf = async (crew: Crew, projectId: string): Promise<number> =>
+  (await as(crew, 'owner').get<{ version: number }>(`projects/${projectId}`)).body.version;
+
 async function requestOf(crew: Crew, taskId: string): Promise<ApprovalRequest> {
   const wf = await flow(crew, taskId);
   expect(wf.approval, 'the task has an approval request').not.toBeNull();
@@ -860,6 +863,7 @@ describe('every error path of a move', () => {
     const file = await mkFile(crew, 'employee', 'task', task.id);
     const archived = await as(crew, 'owner').post(`projects/${pr.id}/transitions`, {
       to: 'archived',
+      expectedVersion: await versionOf(crew, pr.id),
     });
     expect(archived.status, archived.text).toBeLessThan(300);
     await expectErr(
@@ -1473,6 +1477,95 @@ describe('approval policy: review passes into approval; the engine completes the
     // the review can pass again: a new request for the same revision
     await mustGo(crew, 'team_lead', task.id, 'pending_approval');
     expect((await requestOf(crew, task.id)).id).not.toBe(req.id);
+  });
+
+  it('archiving a project cancels its pending task approvals', async () => {
+    const crew = await freshCrew('ArchiveApprovals');
+    const pr = await mkProject(crew);
+    await mkTemplate(crew);
+    const task = await mkTask(crew, pr.id);
+    await toReview(crew, task);
+    await mustGo(crew, 'team_lead', task.id, 'pending_approval');
+    const req = await requestOf(crew, task.id);
+    const inbox = async () =>
+      (
+        await as(crew, 'department_manager').get<{ items: { request: { id: string } }[] }>(
+          'approvals/inbox',
+        )
+      ).body.items.map((i) => i.request.id);
+    expect(await inbox()).toContain(req.id);
+
+    const closed = await as(crew, 'owner').post(`projects/${pr.id}/transitions`, {
+      to: 'archived',
+      expectedVersion: await versionOf(crew, pr.id),
+    });
+    expect(closed.status, closed.text).toBe(200);
+    const ended = await sql(crew.id, (tx) =>
+      tx.approvalRequest.findFirstOrThrow({ where: { id: req.id } }),
+    );
+    expect(ended).toMatchObject({ status: 'cancelled', finalReason: 'project archived' });
+    expect(await inbox()).not.toContain(req.id);
+    const entries = (await audit(crew.id, 'approval.request.cancel')).filter(
+      (e) => e.resourceId === req.id,
+    );
+    expect(entries.map((e) => e.summary)).toMatchObject([{ reason: 'project archived' }]);
+
+    // Back from the archive the task is in review again and can go for approval.
+    const back = await as(crew, 'owner').post(`projects/${pr.id}/transitions`, {
+      to: 'active',
+      expectedVersion: await versionOf(crew, pr.id),
+    });
+    expect(back.status, back.text).toBe(200);
+    expect((await getTask(crew, task.id)).status).toBe('in_review');
+    await mustGo(crew, 'team_lead', task.id, 'pending_approval');
+  });
+
+  it('deleting a project cancels its pending task approvals, also when it was archived before', async () => {
+    const crew = await freshCrew('DeleteApprovals');
+    await mkTemplate(crew);
+    for (const stuck of [false, true]) {
+      const pr = await mkProject(crew);
+      const task = await mkTask(crew, pr.id);
+      await toReview(crew, task);
+      await mustGo(crew, 'team_lead', task.id, 'pending_approval');
+      const req = await requestOf(crew, task.id);
+      // An archive from before this rule left its requests open.
+      if (stuck)
+        await sql(
+          crew.id,
+          (tx) =>
+            tx.$executeRaw`UPDATE projects SET status = 'archived', archived_at = now() WHERE id = ${pr.id}::uuid`,
+        );
+      const gone = await as(crew, 'owner').delete(`projects/${pr.id}`);
+      expect(gone.status, gone.text).toBe(204);
+      const row = await sql(crew.id, (tx) =>
+        tx.approvalRequest.findFirstOrThrow({ where: { id: req.id } }),
+      );
+      expect(row).toMatchObject({ status: 'cancelled', finalReason: 'project deleted' });
+    }
+  });
+
+  it('a request of a project deleted earlier is not in the inbox, and an owner can clear it', async () => {
+    const crew = await freshCrew('OldOrphan');
+    const pr = await mkProject(crew);
+    await mkTemplate(crew);
+    const task = await mkTask(crew, pr.id);
+    await toReview(crew, task);
+    await mustGo(crew, 'team_lead', task.id, 'pending_approval');
+    const req = await requestOf(crew, task.id);
+    await sql(
+      crew.id,
+      (tx) =>
+        tx.$executeRaw`UPDATE projects SET status = 'archived', archived_at = now(), deleted_at = now() WHERE id = ${pr.id}::uuid`,
+    );
+    const inbox = await as(crew, 'department_manager').get<{
+      items: { request: { id: string } }[];
+    }>('approvals/inbox');
+    expect(inbox.body.items.map((i) => i.request.id)).not.toContain(req.id);
+    const cleared = await as(crew, 'owner').post(`approvals/requests/${req.id}/cancel`, {
+      reason: 'The project is gone',
+    });
+    expect(cleared.status, cleared.text).toBe(200);
   });
 
   it('a named approver without any approval template fails closed (422), and no policy means the review completes', async () => {

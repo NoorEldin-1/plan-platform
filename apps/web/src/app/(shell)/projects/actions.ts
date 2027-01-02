@@ -28,7 +28,7 @@ export async function createProjectAction(
 
 export async function transitionProjectAction(
   id: string,
-  input: { to: ProjectStatus; expectedVersion?: number },
+  input: { to: ProjectStatus; expectedVersion: number },
 ): Promise<ActionResult<ProjectDetail>> {
   return run((api) => api.transitionProject(id, input));
 }

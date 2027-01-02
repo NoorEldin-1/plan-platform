@@ -1,10 +1,17 @@
-import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EngineError } from '@plan/workflow-engine';
-import type { Tx } from '@plan/database';
+import type { PrismaClient, Tx } from '@plan/database';
 import { orgResource } from '@plan/permissions';
 import type { Actor } from '../organizations/actor.js';
 import { authorize, departmentResource } from '../organizations/authz.js';
-import { recordChange } from '../organizations/audit.js';
+import { DB } from '../../database/database.module.js';
+import { recordChange, recordDenied } from '../organizations/audit.js';
 import {
   conflict,
   forbidden,
@@ -42,6 +49,7 @@ export const CAPACITY_ERROR = {
   LEAVE_APPROVAL_NOT_CONFIGURED: 'LEAVE_APPROVAL_NOT_CONFIGURED',
   LEAVE_NOT_PENDING: 'LEAVE_NOT_PENDING',
   LEAVE_NOT_CANCELLABLE: 'LEAVE_NOT_CANCELLABLE',
+  LEAVE_SELF_RECORD: 'LEAVE_SELF_RECORD',
 } as const;
 
 const day = (d: Date): string => d.toISOString().slice(0, 10);
@@ -106,6 +114,7 @@ const allocationDto = (r: AllocationRow) => ({
 @Injectable()
 export class CapacityService {
   constructor(
+    @Inject(DB) private readonly db: PrismaClient,
     private readonly projects: ProjectsService,
     private readonly approvals: ApprovalsService,
   ) {}
@@ -472,9 +481,22 @@ export class CapacityService {
     });
   }
 
+  /** Records leave that is approved already, for somebody else: one's own leave is always a request. */
   async createLeave(actor: Actor, body: CreateLeaveBody) {
     return this.projects.run(actor, async (tx) => {
       await this.manageMember(tx, actor, body.membershipId);
+      if (body.membershipId === actor.membershipId) {
+        await recordDenied(this.db, actor, {
+          operation: 'capacity.leave.create',
+          resourceType: 'leave_entry',
+          resourceId: null,
+          summary: { code: CAPACITY_ERROR.LEAVE_SELF_RECORD, membershipId: body.membershipId },
+        });
+        throw new ForbiddenException({
+          code: CAPACITY_ERROR.LEAVE_SELF_RECORD,
+          message: 'Request leave instead: somebody else approves it',
+        });
+      }
       if (Date.parse(body.endDate) - Date.parse(body.startDate) > 366 * 86_400_000) {
         throw unprocessable(CAPACITY_ERROR.INVALID, 'Leave can span at most 366 days');
       }

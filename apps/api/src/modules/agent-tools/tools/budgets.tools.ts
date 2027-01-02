@@ -34,7 +34,7 @@ export const BUDGETS_TOOLS: readonly ToolDef[] = [
     permission: 'project.manage_budget',
     route: 'PUT /projects/:projectId/budget/settings',
     description:
-      'Change the budget settings of a project: currency (3-letter code) and/or alertThreshold (a fraction string, e.g. "0.8"). Pass expectedVersion from get_project_budget.',
+      'Change the budget settings of a project: currency (3-letter code) and/or alertThreshold (a fraction string, e.g. "0.8"). Pass expectedVersion: settingsVersion from get_project_budget (leave it out only while that is null).',
     input: routeInput({ projectId }, budgetSettingsBody),
     run: (actor, args) => {
       const { params, rest } = splitArgs(args, ['projectId'], budgetSettingsBody);

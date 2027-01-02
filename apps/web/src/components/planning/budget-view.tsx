@@ -122,7 +122,10 @@ export function BudgetView({
     const c = currency.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(c)) return setError(t('budget.errors.currency'));
     const res = await run(
-      updateBudgetSettingsAction(projectId, { currency: c }),
+      updateBudgetSettingsAction(projectId, {
+        currency: c,
+        ...(budget.settingsVersion ? { expectedVersion: budget.settingsVersion } : {}),
+      }),
       t('budget.currencySaved'),
     );
     if (!res.ok) setError(res.text ?? t('errors.generic'));

@@ -704,3 +704,28 @@ describe('VIDEO-11: derived audit rows keep the channel', () => {
       expect(row).toMatchObject({ channel: 'mcp', clientName: 'Anthropic/ClaudeAI' });
   });
 });
+
+describe('closing the project', () => {
+  it('archiving or deleting a project cancels its pending change requests', async () => {
+    const owner = as('owner');
+    const archived = await mkProject();
+    const a = await submitted(archived.id);
+    await archive(archived.id);
+    expect((await fetchCr(a.id)).status).toBe('cancelled');
+
+    const deleted = await mkProject();
+    const b = await submitted(deleted.id);
+    expect((await owner.delete(`projects/${deleted.id}`)).status).toBe(204);
+    const inbox = await exec().get<{ items: { request: { id: string } }[] }>('approvals/inbox');
+    const ids = inbox.body.items.map((i) => i.request.id);
+    expect(ids).not.toContain(a.approvalRequestId);
+    expect(ids).not.toContain(b.approvalRequestId);
+    const cancelled = (await audit(A(), 'approval.request.cancel')).filter((e) =>
+      [a.approvalRequestId, b.approvalRequestId].includes(e.resourceId),
+    );
+    expect(cancelled.map((e) => (e.summary as { reason: string }).reason).sort()).toEqual([
+      'project archived',
+      'project deleted',
+    ]);
+  });
+});

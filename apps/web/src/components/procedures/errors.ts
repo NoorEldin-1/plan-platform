@@ -14,6 +14,7 @@ const KNOWN = new Set([
   'STAGE_DONE',
   'INVALID_STATE',
   'FORBIDDEN',
+  'SELF_APPROVAL',
 ]);
 
 const detail = (details: unknown, key: string): string => {

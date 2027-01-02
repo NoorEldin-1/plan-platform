@@ -13,6 +13,7 @@ export const PROCEDURE_ERROR = {
   NO_DRAFT: 'NO_DRAFT',
   INVALID_STATE: 'INVALID_STATE',
   STAGE_NOT_OWNER: 'STAGE_NOT_OWNER',
+  SELF_APPROVAL: 'SELF_APPROVAL',
 } as const;
 
 /** 422 with the publish-validation errors; weight problems get their own code. */
@@ -56,6 +57,13 @@ export const stageDone = (code: string) =>
 
 export const invalidState = (message: string, details?: unknown) =>
   conflict(PROCEDURE_ERROR.INVALID_STATE, message, details);
+
+/** 403: whoever finished work in the phase does not decide its gate, whatever their role. */
+export const gateSelfApproval = () =>
+  new ForbiddenException({
+    code: PROCEDURE_ERROR.SELF_APPROVAL,
+    message: 'You completed work in this phase, so someone else must decide its gate',
+  });
 
 /** 403: only the stage's owner role holder, its assignee or a project manager may work on it. */
 export const stageNotOwner = (code: string, ownerRole: string) =>

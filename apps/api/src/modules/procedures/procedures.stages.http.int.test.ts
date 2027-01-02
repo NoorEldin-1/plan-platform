@@ -68,23 +68,23 @@ async function state(p: string, who = owner()): Promise<ProjectProcedureDto> {
 }
 const stage = (s: ProjectProcedureDto, c: string): StageDto => s.stages.find((x) => x.code === c)!;
 
-/** Checks every criterion, links every output (https) and completes the stage, as the owner. */
-async function finish(p: string, c: string): Promise<ProjectProcedureDto> {
+/** Checks every criterion, links every output (https) and completes the stage, as the owner unless said otherwise. */
+async function finish(p: string, c: string, who = owner()): Promise<ProjectProcedureDto> {
   const st = stage(await state(p), c);
   for (const cr of st.criteria) {
     if (cr.checked) continue;
-    const r = await owner().post(url(p, `/stages/${c}/criteria/${cr.key}/check`), {});
+    const r = await who.post(url(p, `/stages/${c}/criteria/${cr.key}/check`), {});
     expect(r.status, r.text).toBe(200);
   }
   for (const o of st.outputs) {
     if (o.linkKind) continue;
-    const r = await owner().put(url(p, `/stages/${c}/outputs/${o.key}/link`), {
+    const r = await who.put(url(p, `/stages/${c}/outputs/${o.key}/link`), {
       linkKind: 'url',
       url: `https://docs.example.com/${c}/${o.key}`,
     });
     expect(r.status, r.text).toBe(200);
   }
-  const done = await owner().post<ProjectProcedureDto>(url(p, `/stages/${c}/complete`), {});
+  const done = await who.post<ProjectProcedureDto>(url(p, `/stages/${c}/complete`), {});
   expect(done.status, done.text).toBe(200);
   return done.body;
 }
@@ -410,6 +410,268 @@ describe('stage engine', () => {
     expect(decisions.map((d) => d.actorMembershipId)).toEqual([
       h.fx.orgA.memberships.project_manager.id,
     ]);
+  });
+
+  it('the member who completed the phase cannot approve its gate (project page or approvals page)', async () => {
+    const p = await mkProject();
+    const manager = as('department_manager'); // the named approver of every gate
+    await sys((tx) =>
+      tx.projectRole.updateMany({
+        where: { projectId: p, role: 'project_owner' },
+        data: { membershipId: h.fx.orgA.memberships.department_manager.id },
+      }),
+    );
+    await finish(p, 'S1', manager);
+    const g1 = stage(await finish(p, 'S2'), 'G1');
+
+    // The named approver finished S1 and the organization owner S2: neither decides, here or on the Approvals page.
+    for (const who of [manager, owner()]) {
+      expect(stage(await state(p, who), 'G1')).toMatchObject({
+        canDecide: false,
+        waitingForOther: true,
+      });
+      const fromProject = await who.post<ErrBody>(url(p, '/gates/G1/decision'), {
+        decision: 'approve',
+      });
+      expect(fromProject.status, fromProject.text).toBe(403);
+      expect(fromProject.body.error.code).toBe('SELF_APPROVAL');
+      const fromApprovals = await who.post<ErrBody>(
+        `approvals/requests/${g1.approvalRequestId}/decisions`,
+        { decision: 'approve', resourceRevision: 1 },
+      );
+      expect(fromApprovals.status, fromApprovals.text).toBe(403);
+      expect(fromApprovals.body.error.code).toBe('SELF_APPROVAL');
+    }
+    const denied = await sys((tx) =>
+      tx.auditLog.findMany({ where: { resourceId: g1.approvalRequestId!, outcome: 'denied' } }),
+    );
+    expect(denied).toHaveLength(4);
+    // Nobody was added to the request by being refused.
+    const named = await sys((tx) =>
+      tx.approvalStepApprover.findMany({ where: { requestId: g1.approvalRequestId! } }),
+    );
+    const excluded = [h.fx.orgA.memberships.department_manager.id, h.fx.orgA.memberships.owner.id];
+    expect(named.filter((a) => excluded.includes(a.membershipId))).toEqual([]);
+    expect(stage(await state(p), 'G1').status).toBe('pending');
+  });
+
+  it('a different lead can approve, also when nobody could be asked', async () => {
+    const p = await mkProject();
+    await sys((tx) =>
+      tx.projectRole.updateMany({
+        where: { projectId: p, role: 'management' },
+        data: { membershipId: h.fx.orgA.memberships.owner.id },
+      }),
+    );
+    await finish(p, 'S1');
+    await finish(p, 'S2');
+    const pm = as('project_manager');
+    expect(stage(await state(p, pm), 'G1')).toMatchObject({
+      status: 'pending',
+      canDecide: true,
+      waitingForOther: false,
+    });
+    const ok = await pm.post<ProjectProcedureDto>(url(p, '/gates/G1/decision'), {
+      decision: 'approve',
+    });
+    expect(ok.status, ok.text).toBe(200);
+    expect(stage(ok.body, 'G1').status).toBe('approved');
+  });
+
+  it('a request whose own list misses somebody who finished the phase: the project page still refuses', async () => {
+    const p = await mkProject();
+    const manager = as('department_manager');
+    await sys((tx) =>
+      tx.projectRole.updateMany({
+        where: { projectId: p, role: 'project_owner' },
+        data: { membershipId: h.fx.orgA.memberships.department_manager.id },
+      }),
+    );
+    await finish(p, 'S1', manager);
+    await finish(p, 'S2', manager);
+    // The request is frozen and names the manager only, like one from before the rule names nobody.
+    await sys((tx) =>
+      tx.projectStage.updateMany({
+        where: { projectId: p, code: 'S2' },
+        data: { completedByMembershipId: h.fx.orgA.memberships.owner.id },
+      }),
+    );
+    const res = await owner().post<ErrBody>(url(p, '/gates/G1/decision'), { decision: 'approve' });
+    expect(res.status, res.text).toBe(403);
+    expect(res.body.error.code).toBe('SELF_APPROVAL');
+  });
+
+  it('reopening a stage while its gate is pending cancels the gate request and a re-completion resubmits it', async () => {
+    const p = await mkProject();
+    await finish(p, 'S1');
+    const first = stage(await finish(p, 'S2'), 'G1');
+    const reopened = await as('department_manager').post<ProjectProcedureDto>(
+      url(p, '/stages/S2/reopen'),
+      { reason: 'The scope changed' },
+    );
+    expect(reopened.status, reopened.text).toBe(200);
+    expect(stage(reopened.body, 'G1')).toMatchObject({ status: 'locked', approvalRequestId: null });
+    // The cancelled request does not send the phase back a second time.
+    expect(stage(reopened.body, 'S2')).toMatchObject({
+      status: 'in_progress',
+      reopenReason: 'The scope changed',
+      rejectionReason: null,
+    });
+    expect(stage(reopened.body, 'S1').status).toBe('done');
+    const [cancelled] = await gateRequest(first.id);
+    expect(cancelled).toMatchObject({ status: 'cancelled', finalReason: 'The scope changed' });
+    const inbox = await as('department_manager').get<{ items: { request: { id: string } }[] }>(
+      'approvals/inbox',
+    );
+    expect(inbox.body.items.map((i) => i.request.id)).not.toContain(first.approvalRequestId);
+
+    const again = stage(await finish(p, 'S2'), 'G1');
+    expect(again.status).toBe('pending');
+    expect(again.approvalRequestId).not.toBe(first.approvalRequestId);
+    expect((await gateRequest(first.id)).map((r) => [r.status, r.resourceRevision])).toEqual([
+      ['cancelled', 1],
+      ['pending', 2],
+    ]);
+  });
+
+  /** Everything up to G3: three gates approved by the management holder, the work done by the owner. */
+  async function passG3(p: string): Promise<void> {
+    await passG2(p);
+    const before = (await state(p)).stages;
+    const at = (c: string) => before.find((x) => x.code === c)!.position;
+    const build = before.filter(
+      (x) => x.kind === 'stage' && x.position > at('G2') && x.position < at('G3'),
+    );
+    for (const s of build) await finish(p, s.code);
+    await decide(stage(await state(p), 'G3').id, 'approve');
+  }
+
+  it('after reopening S3 and re-approving G2, G3 is resubmitted; the approver of G2 can decide the G3 that follows from it', async () => {
+    const p = await mkProject();
+    await passG3(p);
+    const manager = as('department_manager');
+    const back = await manager.post<ProjectProcedureDto>(url(p, '/stages/S3/reopen'), {
+      reason: 'The architecture changed',
+    });
+    expect(back.status, back.text).toBe(200);
+    expect(stage(back.body, 'G1').status).toBe('approved');
+    for (const c of ['G2', 'G3', 'S11']) expect(stage(back.body, c).status).toBe('locked');
+    expect(stage(back.body, 'S8').status).toBe('done');
+
+    const s = await finish(p, 'S3');
+    expect(stage(s, 'G2').status).toBe('pending');
+    expect(stage(s, 'G3').status).toBe('locked');
+    await decide(stage(s, 'G2').id, 'approve');
+    const after = await state(p, manager);
+    expect(stage(after, 'G2').status).toBe('approved');
+    expect(stage(after, 'G3')).toMatchObject({ status: 'pending', canDecide: true });
+    await decide(stage(after, 'G3').id, 'approve');
+    expect(stage(await state(p), 'S11').status).toBe('open');
+  });
+
+  it('a build-phase stage cannot complete while G2 is relocked', async () => {
+    const p = await mkProject();
+    await passG2(p);
+    const started = await owner().post(url(p, '/stages/S8/start'), {});
+    expect(started.status, started.text).toBe(200);
+    const key = stage(await state(p), 'S8').criteria[0]!.key;
+    await owner().post(url(p, `/stages/S8/criteria/${key}/check`), {});
+    const back = await owner().post<ProjectProcedureDto>(url(p, '/stages/S3/reopen'), {
+      reason: 'The architecture changed',
+    });
+    expect(back.status, back.text).toBe(200);
+    expect(stage(back.body, 'S8')).toMatchObject({ status: 'locked', blockedBy: 'G2' });
+    const res = await owner().post<ErrBody>(url(p, '/stages/S8/complete'), {});
+    expect(res.status, res.text).toBe(409);
+    expect(res.body.error.code).toBe('STAGE_LOCKED');
+    expect(res.body.error.details?.blockedBy).toBe('G2');
+
+    // Passing G2 again opens it with what was ticked.
+    const s = await finish(p, 'S3');
+    await decide(stage(s, 'G2').id, 'approve');
+    const open = stage(await state(p), 'S8');
+    expect(open.status).toBe('open');
+    expect(open.criteria.find((c) => c.key === key)?.checked).toBe(true);
+  });
+
+  it('reopening a stage leaves the unstarted stages of its own phase open', async () => {
+    const p = await mkProject();
+    await passG1(p);
+    await finish(p, 'S3');
+    const back = await owner().post<ProjectProcedureDto>(url(p, '/stages/S3/reopen'), {
+      reason: 'One more diagram',
+    });
+    expect(back.status, back.text).toBe(200);
+    expect(stage(back.body, 'S4').status).toBe('open');
+    await finish(p, 'S3');
+    await finish(p, 'S4');
+    expect(stage(await finish(p, 'S5'), 'G2').status).toBe('pending');
+  });
+
+  it('a procedure project cannot be delivered before G3 is approved', async () => {
+    const p = await mkProject();
+    const deliver = async () => {
+      const { version } = (await owner().get<{ version: number }>(`projects/${p}`)).body;
+      return owner().post<ErrBody>(`projects/${p}/transitions`, {
+        to: 'delivered',
+        expectedVersion: version,
+      });
+    };
+    const blockers = (res: { body: ErrBody }) =>
+      res.body.error.details?.blockers as { code: string; codes: string[] }[];
+    await passG2(p);
+    const early = await deliver();
+    expect(early.status, early.text).toBe(422);
+    expect(early.body.error.code).toBe('DELIVERY_GATES_NOT_MET');
+    expect(blockers(early).find((b) => b.code === 'PROCEDURE_GATES_PENDING')?.codes).toEqual([
+      'G3',
+    ]);
+    expect(blockers(early).find((b) => b.code === 'REQUIRED_STAGES_OPEN')?.codes).toContain('S11');
+    // The project page says the same before anybody tries.
+    const detail = await owner().get<{ deliveryBlockers: unknown[] }>(`projects/${p}`);
+    expect(detail.body.deliveryBlockers).toEqual(blockers(early));
+
+    for (const s of (await state(p)).stages)
+      if (s.kind === 'stage' && s.status === 'open' && !['S11', 'S12', 'M1'].includes(s.code))
+        await finish(p, s.code);
+    await decide(stage(await state(p), 'G3').id, 'approve');
+    for (const s of (await state(p)).stages)
+      if (s.kind === 'stage' && s.status === 'open') await finish(p, s.code);
+    const ok = await deliver();
+    expect(ok.status, ok.text).toBe(200);
+  });
+
+  it('archiving a project cancels a waiting gate; restoring it asks again', async () => {
+    const p = await mkProject();
+    await finish(p, 'S1');
+    const g1 = stage(await finish(p, 'S2'), 'G1');
+    const move = async (to: string) => {
+      const { version } = (await owner().get<{ version: number }>(`projects/${p}`)).body;
+      const res = await owner().post(`projects/${p}/transitions`, { to, expectedVersion: version });
+      expect(res.status, res.text).toBe(200);
+    };
+    await move('archived');
+    const closed = await state(p);
+    expect(stage(closed, 'G1')).toMatchObject({ status: 'locked', approvalRequestId: null });
+    expect(stage(closed, 'S2')).toMatchObject({ status: 'done', rejectionReason: null });
+    expect((await gateRequest(g1.id)).map((r) => [r.status, r.finalReason])).toEqual([
+      ['cancelled', 'project archived'],
+    ]);
+    await move('active');
+    const back = stage(await state(p), 'G1');
+    expect(back.status).toBe('pending');
+    expect((await gateRequest(g1.id)).map((r) => r.status)).toEqual(['cancelled', 'pending']);
+  });
+
+  it('a locked gate never has a pending request', async () => {
+    const orphans = await sys(
+      (tx) =>
+        tx.$queryRaw<{ id: string }[]>`
+          SELECT r.id FROM approval_requests r
+            JOIN project_stages s ON s.id = r.resource_id AND s.organization_id = r.organization_id
+           WHERE r.resource_type = 'procedure_gate' AND r.status = 'pending' AND s.status <> 'pending'`,
+    );
+    expect(orphans).toEqual([]);
   });
 
   it('starting S10 before S8 is done is refused with STAGE_LOCKED naming S8', async () => {

@@ -336,9 +336,7 @@ test.describe('Project overview (real API)', () => {
     await page.getByTestId('project-actions').click();
     await page.getByTestId('transition-delivered').click();
     await confirmDialog(page, 'Mark delivered').click();
-    await expect(
-      page.getByText('It cannot be delivered while required deliverables are open.'),
-    ).toBeVisible();
+    await expect(page.getByText('It cannot be delivered yet.')).toBeVisible();
     await expect(page.getByTestId('project-status')).toHaveText('Active');
 
     await page.getByRole('checkbox', { name: 'Mark Final design package done' }).click();

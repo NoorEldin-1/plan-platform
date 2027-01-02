@@ -63,6 +63,10 @@ export interface ProcedureStage {
   canAct: boolean;
   /** Gates: the caller may approve it or send it back now. */
   canDecide: boolean;
+  /** Gates: the caller finished work in its phase, so somebody else must decide. */
+  waitingForOther: boolean;
+  /** Gates: it waits and nobody is asked to approve it now. */
+  noApprover: boolean;
   /** Gates: the caller may open the approval request itself. */
   canOpenApproval: boolean;
   criteria: { key: string; text: string; textAr: string; checked: boolean }[];

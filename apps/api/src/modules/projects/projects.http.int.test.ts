@@ -8,6 +8,7 @@ import {
   type ActingClient,
   type MatrixResource,
 } from '@plan/testing';
+import { moveProject } from '../../testing/move-project.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   bootOrgAccess,
@@ -201,7 +202,7 @@ describe('401 / 400 / org selection', () => {
     const cases: [string, string, unknown?][] = [
       ['GET', 'projects/nope'],
       ['PATCH', 'projects/nope', { title: 'x', expectedVersion: 1 }],
-      ['POST', 'projects/nope/transitions', { to: 'active' }],
+      ['POST', 'projects/nope/transitions', { to: 'active', expectedVersion: 1 }],
       ['GET', 'projects/nope/members'],
       ['PATCH', `projects/${uuid0}/members/nope`, { role: 'viewer' }],
       ['DELETE', `projects/${uuid0}/members/nope`],
@@ -534,7 +535,7 @@ describe('GET /projects and GET /projects/:id', () => {
     } while (cursor);
     expect(pages).toBe(3);
     expect(seen).toEqual(ids);
-    await api.post(`projects/${ids[0]}/transitions`, { to: 'archived' });
+    await moveProject(api, ids[0]!, 'archived');
     const open = await api.get<Page<Project>>('projects', { query: { limit: 50 } });
     expect(open.body.items.map((i) => i.id)).not.toContain(ids[0]);
     const all = await api.get<Page<Project>>('projects', { query: { status: 'all', limit: 50 } });
@@ -561,7 +562,7 @@ describe('GET /projects and GET /projects/:id', () => {
     const p2 = (
       await create('FIL2', { departmentId: dept.id, ownerMembershipId: other.membership.id })
     ).body;
-    await api.post(`projects/${p1.id}/transitions`, { to: 'active' });
+    await moveProject(api, p1.id, 'active');
     const ids = async (q: Record<string, string>) =>
       (await api.get<Page<Project>>('projects', { query: q })).body.items.map((i) => i.id);
     expect(await ids({ status: 'active' })).toEqual([p1.id]);
@@ -719,9 +720,7 @@ describe('DELETE /projects/:id', () => {
     expect((await audit(A(), 'project.delete')).some((x) => x.resourceId === p.id)).toBe(true);
 
     const q = await mk();
-    expect((await ownerA().post(`projects/${q.id}/transitions`, { to: 'archived' })).status).toBe(
-      200,
-    );
+    expect((await moveProject(ownerA(), q.id, 'archived')).status).toBe(200);
     expect((await ownerA().delete(`projects/${q.id}`)).status).toBe(204);
     expect((await ownerA().get(`projects/${q.id}`)).status).toBe(404);
   });
@@ -930,7 +929,7 @@ describe('PATCH /projects/:id', () => {
 
 describe('POST /projects/:id/transitions', () => {
   const go = (id: string, to: string, extra: Record<string, unknown> = {}, api = ownerA()) =>
-    api.post<Project>(`projects/${id}/transitions`, { to, ...extra });
+    moveProject<Project>(api, id, to, extra);
 
   it('walks the whole lifecycle and audits every step', async () => {
     const p = await mk();
@@ -994,6 +993,16 @@ describe('POST /projects/:id/transitions', () => {
     await expectErr(await go(p.id, 'active', { expectedVersion: 0 }), 422, 'VALIDATION_FAILED');
   });
 
+  it('a transition without expectedVersion is refused', async () => {
+    const p = await mk();
+    await expectErr(
+      await ownerA().post(`projects/${p.id}/transitions`, { to: 'active' }),
+      422,
+      'VALIDATION_FAILED',
+    );
+    expect((await ownerA().get<Project>(`projects/${p.id}`)).body.status).toBe('draft');
+  });
+
   it('409 STALE_VERSION when expectedVersion no longer matches', async () => {
     const p = await mk();
     await go(p.id, 'active');
@@ -1004,7 +1013,12 @@ describe('POST /projects/:id/transitions', () => {
   it('two conflicting simultaneous transitions: exactly one wins', async () => {
     const p = await mk();
     await go(p.id, 'active');
-    const rs = await Promise.all([go(p.id, 'on_hold'), go(p.id, 'archived'), go(p.id, 'on_hold')]);
+    const seen = { expectedVersion: 2 };
+    const rs = await Promise.all([
+      go(p.id, 'on_hold', seen),
+      go(p.id, 'archived', seen),
+      go(p.id, 'on_hold', seen),
+    ]);
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     for (const r of rs.filter((x) => x.status !== 200)) expect([409]).toContain(r.status);
   });
@@ -1111,7 +1125,7 @@ describe('archive is read-only', () => {
       deliverables: [{ name: 'Dl' }],
     });
     const d = (await ownerA().get<Project>(`projects/${p.id}`)).body;
-    await ownerA().post(`projects/${p.id}/transitions`, { to: 'archived' });
+    await moveProject(ownerA(), p.id, 'archived');
     return {
       p,
       phase: d.phases[0]!.id,
@@ -1156,9 +1170,7 @@ describe('archive is read-only', () => {
 
   it('restoring makes the project writable again', async () => {
     const { p } = await archived();
-    expect((await ownerA().post(`projects/${p.id}/transitions`, { to: 'active' })).status).toBe(
-      200,
-    );
+    expect((await moveProject(ownerA(), p.id, 'active')).status).toBe(200);
     expect((await ownerA().post(`projects/${p.id}/phases`, { name: 'again' })).status).toBe(201);
   });
 
@@ -1702,7 +1714,7 @@ describe('cross-tenant isolation', () => {
         orgId: A(),
         path: `projects/${p.id}/transitions`,
         method: 'POST',
-        body: { to: 'archived' },
+        body: { to: 'archived', expectedVersion: 1 },
       },
       {
         name: 'add member',

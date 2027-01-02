@@ -6,6 +6,7 @@ import {
   expectUnauthorized,
   type ActingClient,
 } from '@plan/testing';
+import { moveProject } from '../../testing/move-project.js';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { ResourceAuthorizers } from '../../realtime/resource-authorizers.js';
 import { RealtimeService } from '../../realtime/realtime.service.js';
@@ -625,9 +626,7 @@ describe('edit, delete and history', () => {
   it('an archived project is read-only for comments', async () => {
     const pr = await project({ visibility: 'org' });
     const c = await post(as('employee'), pr.id, say('before'));
-    expect(
-      (await as('owner').post(`projects/${pr.id}/transitions`, { to: 'archived' })).status,
-    ).toBe(200);
+    expect((await moveProject(as('owner'), pr.id, 'archived')).status).toBe(200);
     await expectErr(
       await as('employee').post('comments', {
         resourceType: 'project',

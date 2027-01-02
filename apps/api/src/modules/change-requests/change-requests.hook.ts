@@ -1,6 +1,7 @@
 import type { Tx } from '@plan/database';
 import type { ApprovalResourceHook } from '../approvals/index.js';
 import type { BudgetsService } from '../budgets/index.js';
+import { isProjectDeleted } from '../projects/index.js';
 import type { ChangeRequestAppliers } from './change-requests.appliers.js';
 import { CHANGE_REQUEST_RESOURCE } from './change-requests.constants.js';
 import { notEditable } from './change-requests.errors.js';
@@ -74,6 +75,13 @@ export function changeRequestHook(
       // request id is not stored yet is being submitted right now (auto-approval decides inside the submission).
       if (!cr || cr.status !== 'pending') return;
       if (cr.approvalRequestId !== null && cr.approvalRequestId !== ctx.requestId) return;
+
+      // The project was deleted: the request ends, the record stays as it was.
+      if (
+        ctx.outcome === 'cancelled' &&
+        (await isProjectDeleted(tx, ctx.organizationId, cr.projectId))
+      )
+        return;
 
       const status = statusForOutcome(ctx.outcome);
       let appliedBudgetLineId: string | null = null;

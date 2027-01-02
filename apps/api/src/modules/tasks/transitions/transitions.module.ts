@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { ApprovalHooks, ApprovalsModule } from '../../approvals/index.js';
+import { ApprovalHooks, ApprovalsModule, ApprovalsService } from '../../approvals/index.js';
+import { ProjectCloseHooks, ProjectsModule } from '../../projects/index.js';
 import { TaskIntegrationsModule } from '../integrations/task-integrations.module.js';
 import { TasksModule } from '../tasks.module.js';
 import { TaskEditHooks } from '../task-edit-hooks.js';
@@ -21,7 +22,7 @@ import { TaskTransitionsController } from './transitions.controller.js';
  * Exports `TaskTransitionsService` (board moves in 2.5 call `transition`) and `TransitionGuards` (extra rules).
  */
 @Module({
-  imports: [TasksModule, ApprovalsModule, TaskIntegrationsModule, FilesModule],
+  imports: [ProjectsModule, TasksModule, ApprovalsModule, TaskIntegrationsModule, FilesModule],
   controllers: [TaskTransitionsController],
   providers: [
     TaskTransitionsService,
@@ -41,11 +42,26 @@ export class TaskTransitionsModule implements OnModuleInit {
     private readonly revisionHook: TaskRevisionHook,
     private readonly fileHooks: FileLifecycleHooks,
     private readonly attachmentHook: TaskAttachmentHook,
+    private readonly closeHooks: ProjectCloseHooks,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   onModuleInit(): void {
     this.hooks.register(this.hook);
     this.editHooks.register(this.revisionHook);
     this.fileHooks.register(this.attachmentHook);
+    this.closeHooks.onClose(async (tx, actor, projectId, reason) => {
+      const tasks = await tx.task.findMany({
+        where: { organizationId: actor.organizationId, projectId, status: 'pending_approval' },
+        select: { id: true },
+      });
+      await this.approvals.cancelAllInTx(
+        tx,
+        actor,
+        this.hook.resourceType,
+        tasks.map((t) => t.id),
+        reason,
+      );
+    });
   }
 }

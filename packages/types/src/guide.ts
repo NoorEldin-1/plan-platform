@@ -869,12 +869,12 @@ export const SECTIONS: Section[] = [
             ar: 'صاحب المرحلة بس (أو حد يقدر يعدل المشروع) هو اللي يقدر يبدأها ويقفلها. لأي حد تاني “بدء” و“تحديد كمكتمل” بيفضلوا مقفولين، واللوحة بتقول مين صاحب المرحلة. المرحلة المقفولة بتقول هي مستنية أنهي بوابة أو مرحلة؛ وS10 بتستنى S8.',
           },
           {
-            en: 'When the last stage of a phase is done, its gate asks for approval. The project’s owner and managers press the gate (G1, G2 or G3) in the list of stages and choose “Approve”, or “Send back” with a reason. The Management holder can decide there too, or in Approvals. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Work tab. Approved: the next stages open. Sent back: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
-            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد. صاحب المشروع ومديرينه يضغطوا على البوابة (G1 أو G2 أو G3) في قائمة المراحل ويختاروا “اعتماد”، أو “إعادة” مع السبب. وصاحب دور الإدارة يقدر يقرر من نفس المكان أو من الاعتمادات. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب العمل. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو رجعت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
+            en: 'When the last stage of a phase is done, its gate asks for approval. The project’s owner and managers press the gate (G1, G2 or G3) in the list of stages and choose “Approve”, or “Send back” with a reason. The Management holder can decide there too, or in Approvals. Whoever finished a stage of that phase cannot decide its gate, the owner included: somebody else has to approve it. The inbox card shows the project and the gate (for example “HRSD Portal · G1 Management approval”), and “Open in project” goes to the Work tab. Approved: the next stages open. Sent back: the last stage goes back to “In progress” with the reason. A tailoring request shows the same way (“HRSD Portal · Tailoring request · merge S4 into S3”). A draft project becomes active as soon as its first stage starts.',
+            ar: 'لما آخر مرحلة في المرحلة الكبيرة تخلص، البوابة بتطلب اعتماد. صاحب المشروع ومديرينه يضغطوا على البوابة (G1 أو G2 أو G3) في قائمة المراحل ويختاروا “اعتماد”، أو “إعادة” مع السبب. وصاحب دور الإدارة يقدر يقرر من نفس المكان أو من الاعتمادات. واللي خلّص مرحلة من المراحل دي مايقدرش يعتمد بوابتها، حتى لو المالك: لازم حد تاني يعتمدها. كارت الوارد بيعرض المشروع والبوابة (مثلًا “HRSD Portal · G1 اعتماد الإدارة”)، و“فتح في المشروع” بيوديك لتبويب العمل. لو اتعتمدت: المراحل اللي بعدها بتفتح. لو رجعت: آخر مرحلة بترجع “قيد التنفيذ” مع السبب. طلب التكييف بيظهر بنفس الشكل (“HRSD Portal · طلب تكييف · دمج S4 في S3”). والمشروع اللي لسه مسودة بيبقى نشط أول ما أول مرحلة تبدأ.',
           },
           {
-            en: 'Management can reopen a finished stage with a reason; stages after it that have not started lock again and later gates must be passed again.',
-            ar: 'الإدارة تقدر تعيد فتح مرحلة خلصانة بسبب؛ المراحل اللي بعدها ولسه مبدأتش بتتقفل تاني، والبوابات اللي بعدها لازم تتعدي من جديد.',
+            en: 'Management can reopen a finished stage with a reason; later gates must be passed again (an approval that was waiting is cancelled), and the stages behind them lock until then. What was ticked and linked stays.',
+            ar: 'الإدارة تقدر تعيد فتح مرحلة خلصانة بسبب؛ البوابات اللي بعدها لازم تتعدي من جديد (ولو كان فيه اعتماد مستني بيتلغي)، والمراحل اللي وراها بتتقفل لحد ما ده يحصل. واللي اتعلّم واتربط بيفضل زي ما هو.',
           },
         ],
       },
@@ -1174,12 +1174,18 @@ export const SECTIONS: Section[] = [
           {
             label: { en: 'Delivered', ar: 'تم التسليم' },
             tone: 'blue',
-            hint: { en: '“Mark delivered”', ar: '“تحديد كمُسلَّم”' },
+            hint: {
+              en: '“Mark delivered”, once the required deliverables are done and, with a procedure, every gate is approved and every required stage finished',
+              ar: '“تحديد كمُسلَّم”، بعد ما المخرجات المطلوبة تخلص، ولو المشروع ماشي بإجراء: كل البوابات تتعتمد والمراحل المطلوبة تخلص',
+            },
           },
           {
             label: { en: 'Archived', ar: 'مؤرشف' },
             tone: 'gray',
-            hint: { en: '“Restore” brings it back', ar: '“استعادة” بترجّعه' },
+            hint: {
+              en: 'Approvals that were waiting are cancelled. “Restore” brings it back',
+              ar: 'الاعتمادات اللي كانت مستنية بتتلغي. “استعادة” بترجّعه',
+            },
           },
         ],
       },
@@ -1735,8 +1741,8 @@ export const SECTIONS: Section[] = [
             ar: 'اختار أول يوم وآخر يوم والنوع (سنوية، مرضية، بدون أجر، أخرى)، واضغط “إرسال الطلب”.',
           },
           {
-            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”.',
-            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”.',
+            en: 'The approver named in the “Leave request” approval template decides in Approvals. Until then you can press “Withdraw”. Managers ask the same way for their own leave: they can record leave for their team, not for themselves.',
+            ar: 'المعتمد اللي محدد في قالب موافقة “طلب إجازة” بيقرر من “الموافقات”. ولحد ما يقرر تقدر تضغط “سحب الطلب”. والمديرين بيطلبوا إجازتهم بنفس الطريقة: يقدروا يسجلوا إجازة لفريقهم، مش لنفسهم.',
           },
         ],
       },

@@ -4,7 +4,7 @@ import { can } from '@plan/permissions';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize } from '../organizations/authz.js';
-import { notFound, staleVersion } from '../organizations/errors.js';
+import { notFound, ORG_ERROR, staleVersion, unprocessable } from '../organizations/errors.js';
 import { ProjectsService, projectResource } from '../projects/index.js';
 import type { ProjectDetailRow } from '../projects/projects.service.js';
 import {
@@ -221,16 +221,20 @@ export class BudgetsService {
         });
         return this.buildDto(tx, actor, project);
       }
-      if (body.expectedVersion !== undefined && body.expectedVersion !== existing.version) {
-        throw staleVersion('Budget settings');
+      // Only the first settings of a project have no version to send.
+      if (body.expectedVersion === undefined) {
+        throw unprocessable(ORG_ERROR.VALIDATION_FAILED, 'The request is not valid', {
+          fields: { expectedVersion: ['required: send settingsVersion from the budget'] },
+        });
       }
+      if (body.expectedVersion !== existing.version) throw staleVersion('Budget settings');
       if (body.currency && body.currency !== existing.currency) {
         const lines = await tx.budgetLine.count({
           where: { organizationId: actor.organizationId, projectId },
         });
         if (lines > 0) throw currencyLocked();
       }
-      await tx.projectBudgetSettings.updateMany({
+      const saved = await tx.projectBudgetSettings.updateMany({
         where: { organizationId: actor.organizationId, projectId, version: existing.version },
         data: {
           ...(body.currency ? { currency: body.currency } : {}),
@@ -239,6 +243,7 @@ export class BudgetsService {
             : {}),
         },
       });
+      if (saved.count === 0) throw staleVersion('Budget settings');
       await recordChange(tx, actor, {
         operation: 'budget.settings',
         resourceType: 'project_budget',

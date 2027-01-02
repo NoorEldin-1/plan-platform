@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProjectCloseHooks } from './project-close.hooks.js';
 import { ProjectCreateHooks } from './project-create.hooks.js';
 import { ProjectItemsService } from './project-items.service.js';
 import { ProjectTemplatesService } from './project-templates.service.js';
@@ -11,7 +12,13 @@ import { ProjectsService } from './projects.service.js';
  */
 @Module({
   controllers: [ProjectsController, ProjectTemplatesController],
-  providers: [ProjectsService, ProjectItemsService, ProjectTemplatesService, ProjectCreateHooks],
-  exports: [ProjectsService, ProjectCreateHooks],
+  providers: [
+    ProjectsService,
+    ProjectItemsService,
+    ProjectTemplatesService,
+    ProjectCreateHooks,
+    ProjectCloseHooks,
+  ],
+  exports: [ProjectsService, ProjectCreateHooks, ProjectCloseHooks],
 })
 export class ProjectsModule {}

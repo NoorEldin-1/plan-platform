@@ -84,6 +84,7 @@ export default async function SchedulesPage() {
         allocations={result.data.allocations}
         canManage={canManage}
         canDecide={hasPermission(session.permissions, 'approval.decide')}
+        selfId={result.data.members.find((m) => m.userId === session.user.id)?.id ?? null}
       />
     </>
   );
