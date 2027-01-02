@@ -17,7 +17,7 @@ const SECRET_KEY = 'api[_-]?key|secret|password|passwd|token';
 const QUOTED_SECRETS: readonly RegExp[] = [
   new RegExp(String.raw`("[\w-]{0,40}(?:${SECRET_KEY})"\s*:\s*")(?:[^"\\]|\\.)+("|\\?$)`, 'gi'),
   new RegExp(
-    String.raw`(\\"[\w-]{0,40}(?:${SECRET_KEY})\\"\s*:\s*\\")(?:[^"\\]|\\\\(?:\\["\\]|[^"\\]))+(\\"|\\*$)`,
+    String.raw`(\\"[\w-]{0,40}(?:${SECRET_KEY})\\"\s*:\s*\\")(?:[^"\\]|\\\\(?:\\["\\]|[^"\\]))+(\\"|\\{0,3}$)`,
     'gi',
   ),
 ];

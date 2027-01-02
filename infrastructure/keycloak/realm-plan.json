@@ -182,6 +182,7 @@
       "lastName": "A",
       "enabled": true,
       "emailVerified": true,
+      "realmRoles": ["offline_access"],
       "credentials": [
         {
           "type": "password",
