@@ -187,8 +187,8 @@ export const ROLES: RoleInfo[] = [
         ar: 'بيعمل ويعدّل المشاريع والتاسكات والفرق في قسمه.',
       },
       {
-        en: 'Invites people, changes their department, and gives roles inside the department.',
-        ar: 'بيدعو ناس، وبيغيّر قسمهم، وبيدّيهم أدوار جوه القسم.',
+        en: 'Invites employees into the department and changes people’s department.',
+        ar: 'بيدعو موظفين لقسمه، وبيغيّر قسم الناس.',
       },
       {
         en: 'Reviews submitted work and closes tasks.',
@@ -2138,8 +2138,8 @@ export const SECTIONS: Section[] = [
             ar: 'افتح المؤسسة ثم الأعضاء ثم “دعوة عضو”.',
           },
           {
-            en: 'The role list shows only roles you may give. Owner is never there (it moves only by ownership transfer), Project manager is given on a project from “Manage roles”, and clients are invited from the project’s “Client access”.',
-            ar: 'قائمة الأدوار فيها بس الأدوار اللي تقدر تدّيها. “المالك” مش موجود (بيتنقل بنقل الملكية بس)، و“مدير المشروع” بيتدّي على مشروع من “إدارة الأدوار”، والعملاء بيتدعوا من “وصول العملاء” في المشروع.',
+            en: 'The role list shows only roles you may give: an organization owner sees all of them, a department manager sees Employee only. Owner is never there (it moves only by ownership transfer), Project manager is given on a project from “Manage roles”, and clients are invited from the project’s “Client access”.',
+            ar: 'قائمة الأدوار فيها بس الأدوار اللي تقدر تدّيها: مالك المؤسسة بيشوفها كلها، ومدير القسم بيشوف “موظف” بس. “المالك” مش موجود (بيتنقل بنقل الملكية بس)، و“مدير المشروع” بيتدّي على مشروع من “إدارة الأدوار”، والعملاء بيتدعوا من “وصول العملاء” في المشروع.',
           },
           {
             en: 'Type their email, pick the role and “Access to” (Whole organization, One department, or One workspace), and the expiry.',
@@ -2150,8 +2150,8 @@ export const SECTIONS: Section[] = [
             ar: 'اضغط “إرسال الدعوة”. اللينك بيتبعت بالإيميل وبيظهرلك مرة واحدة.',
           },
           {
-            en: 'They appear in Members only after they accept. Each link works once and expires.',
-            ar: 'مش هيظهر في الأعضاء غير بعد ما يقبل. كل لينك بيشتغل مرة واحدة وليه مدة.',
+            en: 'They appear in Members only after they accept. Each link works once and expires. It also stops working when the person who sent it is suspended, removed, or may no longer give that role; an owner can send it again.',
+            ar: 'مش هيظهر في الأعضاء غير بعد ما يقبل. كل لينك بيشتغل مرة واحدة وليه مدة. وبيقف كمان لو اللي بعته اتوقف أو اتشال أو مبقاش يقدر يدّي الدور ده، والمالك يقدر يبعت دعوة من جديد.',
           },
           {
             en: 'If the role is given in one department, the person is also placed in that department when they accept.',

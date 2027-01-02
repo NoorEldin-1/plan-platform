@@ -99,7 +99,7 @@ export class SupportAccessService {
         organizationId: body.organizationId,
         membershipId: caller.userId,
         status: 'active',
-        membershipType: 'internal',
+        membershipType: 'support',
         grants: [],
       },
       ...(caller.correlationId ? { correlationId: caller.correlationId } : {}),
@@ -289,25 +289,28 @@ export class SupportAccessService {
       // No membership exists: the grant stands in for it (services that filter by membership find nothing).
       membershipId: grant.id,
       roles: [{ key: 'support_access', name: 'Support access' }],
-      principal: toPrincipal({
-        id: grant.id,
-        organizationId,
-        userId,
-        status: 'active',
-        grants: [
-          {
-            id: grant.id,
-            scopeType: 'organization',
-            scopeId: null,
-            role: {
-              key: 'support_access',
-              name: 'Support access',
-              isSystem: false,
-              permissions: grant.scope.map((key) => ({ permission: { key } })),
+      principal: toPrincipal(
+        {
+          id: grant.id,
+          organizationId,
+          userId,
+          status: 'active',
+          grants: [
+            {
+              id: grant.id,
+              scopeType: 'organization',
+              scopeId: null,
+              role: {
+                key: 'support_access',
+                name: 'Support access',
+                isSystem: false,
+                permissions: grant.scope.map((key) => ({ permission: { key } })),
+              },
             },
-          },
-        ],
-      }),
+          ],
+        },
+        { membershipType: 'support' },
+      ),
       supportGrant: {
         id: grant.id,
         expiresAt: (grant.expiresAt as Date).toISOString(),

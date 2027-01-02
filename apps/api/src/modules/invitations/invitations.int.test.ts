@@ -330,16 +330,17 @@ describe('POST /organizations/:id/invitations', () => {
       ).status,
     ).toBe(403);
 
-    // A role within the inviter's own permissions is fine.
-    const ok = await as.post<Body>(invitationsUrl(), { email: freshEmail(), roleId: lowRole.id });
-    expect(ok.status, ok.text).toBe(201);
+    // Even a role within the inviter's own permissions: staff roles are for organization owners to give.
+    const low = await as.post<Body>(invitationsUrl(), { email: freshEmail(), roleId: lowRole.id });
+    expect(low.status, low.text).toBe(403);
+    expect(low.body.error.details).toMatchObject({ reason: 'owner_required' });
 
     const audits = await sys(orgId('A'), (tx) =>
       tx.auditLog.findMany({
         where: { organizationId: orgId('A'), actorUserId: inviter.id, outcome: 'denied' },
       }),
     );
-    expect(audits.length).toBeGreaterThanOrEqual(2);
+    expect(audits.length).toBeGreaterThanOrEqual(3);
   });
 
   it('refuses duplicates: a pending invitation and an existing member', async () => {
@@ -869,6 +870,7 @@ describe('POST /invites/:token/accept', () => {
     const { token, invitation } = await factories.invitation(orgId('A'), {
       email: member.email,
       roleKey: 'executive',
+      invitedByMembershipId: fx.orgA.memberships.owner.id,
     });
     const before = await sys(orgId('A'), (tx) =>
       tx.membershipRoleGrant.count({ where: { organizationId: orgId('A') } }),
@@ -938,7 +940,11 @@ describe('POST /invites/:token/accept', () => {
   it('never reactivates a suspended member through an invitation', async () => {
     const user = await factories.user({ issuer: issuer.issuer });
     const membership = await factories.membership(orgId('A'), user.id, { status: 'suspended' });
-    const { token } = await factories.invitation(orgId('A'), { email: user.email });
+    const { token } = await factories.invitation(orgId('A'), {
+      email: user.email,
+      roleKey: 'executive', // may be given for the whole organization, so the invitation itself is good
+      invitedByMembershipId: fx.orgA.memberships.owner.id,
+    });
     const res = await acceptAs(user, token);
     expect(res.status).toBe(409);
     expect(
@@ -961,6 +967,92 @@ describe('POST /invites/:token/accept', () => {
     const res = await acceptAs(await newcomer(email), token);
     expect(res.status).toBe(410);
     expect(res.body.error.code).toBe('INVITATION_REVOKED');
+  });
+
+  /** A department manager of Org A's department, and the employee invitation they sent. */
+  async function invitedByManager() {
+    const user = await factories.user({ issuer: issuer.issuer });
+    const membership = await factories.membership(orgId('A'), user.id);
+    await factories.grantRole(orgId('A'), membership.id, 'department_manager', {
+      type: 'department',
+      id: fx.orgA.department.id,
+    });
+    const email = freshEmail();
+    const res = await client.as(user, orgId('A'), VERIFIED).post<Body>(invitationsUrl(), {
+      email,
+      roleId: fx.orgA.roles.employee.id,
+      scope: deptScope(),
+    });
+    expect(res.status, res.text).toBe(201);
+    return {
+      user,
+      membership,
+      email,
+      id: res.body.id as string,
+      token: tokenOf(res.body.inviteLink),
+    };
+  }
+  const refusedWith = async (email: string, token: string) => {
+    const res = await acceptAs(await newcomer(email), token);
+    expect(res.status, res.text).toBe(410);
+    expect(res.body.error.code).toBe('INVITATION_REVOKED');
+  };
+  const revocations = (id: string) =>
+    sys(orgId('A'), (tx) =>
+      tx.auditLog.findMany({ where: { operation: 'member.invite.revoke', resourceId: id } }),
+    );
+
+  it('removing the inviter revokes their open invitations', async () => {
+    const i = await invitedByManager();
+    const removed = await asOwnerA().delete(`/api/v1/members/${i.membership.id}`, { body: {} });
+    expect(removed.ok, removed.text).toBe(true);
+    const row = await sys(orgId('A'), (tx) =>
+      tx.invitation.findUniqueOrThrow({ where: { id: i.id } }),
+    );
+    expect(row.revokedAt).not.toBeNull();
+    expect((await revocations(i.id)).map((r) => r.summary)).toEqual([
+      expect.objectContaining({ reason: 'inviter_removed' }),
+    ]);
+    await refusedWith(i.email, i.token);
+  });
+
+  it('suspending the inviter revokes them too, and reactivation does not bring them back', async () => {
+    const i = await invitedByManager();
+    const url = `/api/v1/members/${i.membership.id}`;
+    expect((await asOwnerA().post(`${url}/suspend`, {})).status).toBe(200);
+    expect((await revocations(i.id)).map((r) => r.summary)).toEqual([
+      expect.objectContaining({ reason: 'inviter_suspended' }),
+    ]);
+    expect((await asOwnerA().post(`${url}/reactivate`, {})).status).toBe(200);
+    await refusedWith(i.email, i.token);
+  });
+
+  it('an invitation without an inviter is refused', async () => {
+    const email = freshEmail();
+    const { token } = await factories.invitation(orgId('A'), { email });
+    await refusedWith(email, token);
+  });
+
+  it('an inviter who lost the role that let them invite is refused at acceptance, audited, until an owner resends', async () => {
+    const i = await invitedByManager();
+    await sys(orgId('A'), (tx) =>
+      tx.membershipRoleGrant.updateMany({
+        where: { membershipId: i.membership.id },
+        data: { revokedAt: new Date() },
+      }),
+    );
+    await refusedWith(i.email, i.token);
+    const denied = await sys(orgId('A'), (tx) =>
+      tx.auditLog.findMany({
+        where: { operation: 'member.invite.accept', resourceId: i.id, outcome: 'denied' },
+      }),
+    );
+    expect(denied.map((r) => r.summary)).toEqual([{ reason: 'no_member_invite_in_scope' }]);
+
+    const again = await asOwnerA().post<Body>(`${invitationsUrl()}/${i.id}/resend`);
+    expect(again.status, again.text).toBe(200);
+    const accepted = await acceptAs(await newcomer(i.email), tokenOf(again.body.inviteLink));
+    expect(accepted.status, accepted.text).toBeLessThan(300);
   });
 
   it('refuses an organization that is no longer active', async () => {

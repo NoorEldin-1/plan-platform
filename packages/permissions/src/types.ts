@@ -3,8 +3,12 @@ import type { ScopeRef, ScopeType } from './scope.js';
 
 export type MembershipStatus = 'active' | 'suspended' | 'removed' | 'invited';
 
-/** `client` memberships are external guests: they only ever get client-safe permissions. */
-export type MembershipType = 'internal' | 'client';
+/**
+ * - `client` memberships are external guests: they only ever get client-safe permissions.
+ * - `support` is a platform operator acting under an approved support grant. It is no membership at all: it gets the
+ *   granted permissions and nothing that is open to members in general.
+ */
+export type MembershipType = 'internal' | 'client' | 'support';
 
 /**
  * A role as consumed by the engine (plain data, typically loaded from

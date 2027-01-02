@@ -3,8 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type PrismaClient, type Tx } from '@plan/database';
 import { isActiveOwner } from '@plan/permissions';
 import type { MemberActionInput, MemberListQuery, UpdateMemberInput } from '@plan/validation';
+import { revokeInvitationsOf } from '../invitations/inviter-authority.js';
 import { MemberLifecycleHooks } from './member-lifecycle.hooks.js';
 import { DB } from '../../database/database.module.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
 import { authorize, departmentResource, visibleDepartments } from '../organizations/authz.js';
@@ -104,6 +106,7 @@ export class MembersService {
   constructor(
     @Inject(DB) private readonly db: PrismaClient,
     private readonly lifecycle: MemberLifecycleHooks,
+    private readonly realtime: RealtimeService,
   ) {}
 
   private tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -159,7 +162,7 @@ export class MembersService {
 
   /** Placement (department). */
   async update(actor: Actor, id: string, input: UpdateMemberInput): Promise<MemberDto> {
-    return this.tx(actor, async (tx) => {
+    const member = await this.tx(actor, async (tx) => {
       const before = await this.load(tx, actor, id);
       authorize(
         actor.principal,
@@ -203,6 +206,8 @@ export class MembersService {
       });
       return toMemberDto(await tx.membership.findUniqueOrThrow({ where: { id }, include }));
     });
+    this.realtime.revalidateUser(actor.organizationId, member.userId);
+    return member;
   }
 
   suspend(actor: Actor, id: string, input: MemberActionInput): Promise<MemberDto> {
@@ -220,7 +225,7 @@ export class MembersService {
     input: MemberActionInput,
   ): Promise<MemberDto> {
     const suspending = status === 'suspended';
-    return this.tx(actor, async (tx) => {
+    const member = await this.tx(actor, async (tx) => {
       await lockOrganization(tx, actor.organizationId);
       const row = await this.load(tx, actor, id);
       authorize(
@@ -239,7 +244,10 @@ export class MembersService {
         await assertKeepsOwner(tx, actor.organizationId, id, { status: 'suspended' });
       }
       await tx.membership.update({ where: { id }, data: { status } });
-      if (suspending) await this.lifecycle.runSuspended(tx, actor, id);
+      if (suspending) {
+        await revokeInvitationsOf(tx, actor, id, 'inviter_suspended');
+        await this.lifecycle.runSuspended(tx, actor, id);
+      }
       await recordChange(tx, actor, {
         operation: suspending ? 'member.suspend' : 'member.reactivate',
         resourceType: 'membership',
@@ -254,6 +262,8 @@ export class MembersService {
       });
       return toMemberDto(await tx.membership.findUniqueOrThrow({ where: { id }, include }));
     });
+    if (suspending) this.realtime.disconnectUser(actor.organizationId, member.userId);
+    return member;
   }
 
   /**
@@ -263,7 +273,7 @@ export class MembersService {
    * projects they own get a new owner.
    */
   async remove(actor: Actor, id: string, input: MemberActionInput): Promise<void> {
-    await this.tx(actor, async (tx) => {
+    const userId = await this.tx(actor, async (tx) => {
       await lockOrganization(tx, actor.organizationId);
       const row = await this.load(tx, actor, id);
       authorize(
@@ -284,6 +294,8 @@ export class MembersService {
         where: { organizationId: org, grantedByMembershipId: id },
         data: { grantedByMembershipId: null },
       });
+      // Before the reference is cleared: afterwards nobody could tell whose invitations they were.
+      await revokeInvitationsOf(tx, actor, id, 'inviter_removed');
       await tx.invitation.updateMany({
         where: { organizationId: org, invitedByMembershipId: id },
         data: { invitedByMembershipId: null },
@@ -335,7 +347,9 @@ export class MembersService {
         },
         eventType: 'member.removed',
       });
+      return row.userId;
     });
+    this.realtime.disconnectUser(actor.organizationId, userId);
   }
 
   /**

@@ -46,6 +46,21 @@ describe('inviteScopesFor', () => {
   });
 });
 
+describe('invitableRoles for somebody who is no owner', () => {
+  it('offers Employee only, never a custom role that borrows its key', () => {
+    const role = (key: string, isSystem = true) => ({ id: key, key, name: key, isSystem });
+    const roles = [
+      role('executive'),
+      role('marketing_manager'),
+      role('team_lead'),
+      role('employee'),
+      role('auditor', false),
+      { ...role('employee', false), id: 'fake' },
+    ];
+    expect(invitableRoles(roles, { byOwner: false }).map((r) => r.id)).toEqual(['employee']);
+  });
+});
+
 describe('isGuestRole', () => {
   it('is the system client role or any role that opens the client portal', () => {
     expect(isGuestRole({ id: '1', key: 'client', name: 'Client', isSystem: true })).toBe(true);

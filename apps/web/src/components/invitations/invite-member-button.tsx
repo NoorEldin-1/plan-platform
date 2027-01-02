@@ -40,6 +40,7 @@ export function InviteMemberButton({
         roles={roles}
         departments={departments}
         allowGuests={allowGuests}
+        byOwner={can('org.transfer_ownership')}
         {...(workspaces ? { workspaces } : {})}
       />
     </>

@@ -15,7 +15,7 @@ import {
   type Principal,
   type ResourceContext,
 } from '@plan/permissions';
-import { SkipPermissionCheck } from '@plan/permissions/nest';
+import { SkipPermissionCheck, SupportReadable } from '@plan/permissions/nest';
 import type { AuthenticatedRequest } from '../../auth/auth.types.js';
 import { unauthenticated } from '../../auth/auth.errors.js';
 import { forbidden } from './errors.js';
@@ -32,7 +32,7 @@ export function departmentResource(
 
 /** True when the principal holds `permission` in at least one grant, at any scope. */
 export function holdsAnywhere(principal: Principal, permission: Permission): boolean {
-  if (principal.status !== 'active' || principal.membershipType !== 'internal') return false;
+  if (principal.status !== 'active' || principal.membershipType === 'client') return false;
   const now = Date.now();
   return principal.grants.some(
     (g) => !isGrantExpired(g, now) && g.role.permissions.includes(permission),
@@ -101,6 +101,7 @@ export class AnyScopeGuard implements CanActivate {
 export function RequireAnyScope(...permissions: Permission[]): MethodDecorator & ClassDecorator {
   return applyDecorators(
     SkipPermissionCheck(),
+    SupportReadable(), // the guard below checks the permission
     SetMetadata(ANY_SCOPE_KEY, permissions),
     UseGuards(AnyScopeGuard),
   ) as MethodDecorator & ClassDecorator;

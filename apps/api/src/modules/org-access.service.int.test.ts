@@ -3,6 +3,7 @@ import { HttpException } from '@nestjs/common';
 import { withSystem } from '@plan/database';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { bootOrgAccess, type OrgAccessHarness } from '../testing/org-access-harness.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import { DepartmentsService } from './departments/departments.service.js';
 import { GrantsService } from './members/grants.service.js';
 import { MemberLifecycleHooks } from './members/member-lifecycle.hooks.js';
@@ -21,12 +22,13 @@ let roles: RolesService;
 
 beforeAll(async () => {
   h = await bootOrgAccess(inject('infra'));
-  orgs = new OrganizationsService(h.db);
+  const realtime = h.app.get(RealtimeService);
+  orgs = new OrganizationsService(h.db, realtime);
   depts = new DepartmentsService(h.db);
   teams = new TeamsService(h.db);
-  members = new MembersService(h.db, new MemberLifecycleHooks());
-  grants = new GrantsService(h.db);
-  roles = new RolesService(h.db);
+  members = new MembersService(h.db, new MemberLifecycleHooks(), realtime);
+  grants = new GrantsService(h.db, realtime);
+  roles = new RolesService(h.db, realtime);
 });
 afterAll(async () => {
   await h?.close();

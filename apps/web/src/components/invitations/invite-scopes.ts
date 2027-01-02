@@ -51,7 +51,15 @@ export function isGuestRole(role: InviteRole): boolean {
   );
 }
 
-/** Roles that can be offered at all. */
-export function invitableRoles<T extends InviteRole>(roles: readonly T[]): T[] {
-  return roles.filter((r) => inviteScopesFor(r).length > 0);
+/** Roles anybody who may invite can offer; every other role is handed out by organization owners only. */
+function openToEveryInviter(role: InviteRole): boolean {
+  return role.isSystem !== false && (role.key === 'employee' || role.key === 'client');
+}
+
+/** Roles that can be offered at all, by an organization owner or (`byOwner: false`) by somebody else. */
+export function invitableRoles<T extends InviteRole>(
+  roles: readonly T[],
+  { byOwner = true }: { byOwner?: boolean } = {},
+): T[] {
+  return roles.filter((r) => inviteScopesFor(r).length > 0 && (byOwner || openToEveryInviter(r)));
 }

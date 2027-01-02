@@ -12,6 +12,7 @@ import {
 } from './inventory/sources.js';
 import { BODY_OVERRIDES } from './ledger/bodies.js';
 import { HTTP_LEDGER } from './ledger/http.js';
+import { SUPPORT_LINES } from './ledger/support.js';
 import { API_RUNNERS, OUTBOX_HANDLER_FACTORIES, WORKER_JOBS } from './ledger/jobs.js';
 import { paramSource, PARAM_RULES } from './ledger/params.js';
 import { REALTIME_PRODUCERS, REALTIME_TYPES } from './ledger/realtime.js';
@@ -45,6 +46,7 @@ describe('HTTP inventory (docs/api/openapi.json)', () => {
   it('has no ledger line for an operation that does not exist', () => {
     const keys = new Set(ops.map((o) => o.key));
     expect(Object.keys(HTTP_LEDGER).filter((k) => !keys.has(k))).toEqual([]);
+    expect(SUPPORT_LINES.filter((k) => !keys.has(k))).toEqual([]);
   });
 
   it('has no body override for an operation that does not exist', () => {

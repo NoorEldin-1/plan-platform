@@ -53,6 +53,9 @@ export interface World {
   persona(p: Persona): ActingClient;
   ownerA(): ActingClient;
   ownerB(): ActingClient;
+  /** A platform operator under an active `audit.read` grant in Org A (created by `grantSupport`). */
+  operator(): ActingClient;
+  grantSupport(): Promise<void>;
   inOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
@@ -114,6 +117,10 @@ export async function bootWorld(): Promise<World> {
     issuer: idp.issuer,
     email: `bare-${Date.now().toString(36)}@security.test`,
   });
+  const operatorUser = await factories.user({
+    issuer: idp.issuer,
+    email: `operator-${Date.now().toString(36)}@security.test`,
+  });
   const bareMembership = await factories.membership(fx.orgA.id, bareUser.id, {});
   const http = createApiClient(api.baseUrl, { issuer: idp });
   const su = new pg.Pool({ connectionString: infra.superUrl, max: 3 });
@@ -151,6 +158,31 @@ export async function bootWorld(): Promise<World> {
     },
     ownerA: () => as(fx.orgA.users.owner, A),
     ownerB: () => as(fx.orgB.users.owner, B),
+    operator: () =>
+      http.as(operatorUser, A, {
+        claims: { email_verified: true, realm_access: { roles: ['plan-platform-ops'] } },
+      }),
+    async grantSupport() {
+      const now = new Date();
+      await withSystem(
+        (tx) =>
+          tx.supportAccessGrant.create({
+            data: {
+              organizationId: A,
+              requestedByUserId: operatorUser.id,
+              reason: 'Security matrix',
+              requestedScope: ['audit.read'],
+              requestedHours: 4,
+              status: 'active',
+              scope: ['audit.read'],
+              decidedByUserId: fx.orgA.users.owner.id,
+              decidedAt: now,
+              expiresAt: new Date(now.getTime() + 4 * 3_600_000),
+            },
+          }),
+        { db: systemDb, context: { orgId: A } },
+      );
+    },
     inOrg: (orgId, fn) => withSystem(fn, { db: systemDb, context: { orgId } }),
     async close() {
       await api.close();

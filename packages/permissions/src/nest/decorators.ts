@@ -1,7 +1,11 @@
 import { UseGuards } from '@nestjs/common';
 import type { Permission } from '../index.js';
 import { PermissionsGuard } from './guard.js';
-import { PERMISSION_REQUIREMENTS_KEY, SKIP_PERMISSION_CHECK_KEY } from './tokens.js';
+import {
+  PERMISSION_REQUIREMENTS_KEY,
+  SKIP_PERMISSION_CHECK_KEY,
+  SUPPORT_READABLE_KEY,
+} from './tokens.js';
 import type { PermissionRequirement, ResourceResolver } from './types.js';
 
 type Target = object;
@@ -44,5 +48,16 @@ export function RequirePermission(
 export function SkipPermissionCheck(): MethodDecorator & ClassDecorator {
   return ((target: Target, _key?: string | symbol, descriptor?: PropertyDescriptor) => {
     Reflect.defineMetadata(SKIP_PERMISSION_CHECK_KEY, true, descriptor?.value ?? target);
+  }) as MethodDecorator & ClassDecorator;
+}
+
+/**
+ * Opens a route that has no permission requirement to support operators as well. Without it such a route answers 403
+ * to them: it is meant for members. Use it only for harmless context (the organization's name, which features are on)
+ * or on a route whose own guard checks a permission.
+ */
+export function SupportReadable(): MethodDecorator & ClassDecorator {
+  return ((target: Target, _key?: string | symbol, descriptor?: PropertyDescriptor) => {
+    Reflect.defineMetadata(SUPPORT_READABLE_KEY, true, descriptor?.value ?? target);
   }) as MethodDecorator & ClassDecorator;
 }

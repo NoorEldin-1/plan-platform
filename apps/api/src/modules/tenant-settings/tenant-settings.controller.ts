@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { RequirePermission, SkipPermissionCheck } from '@plan/permissions/nest';
+import { RequirePermission, SkipPermissionCheck, SupportReadable } from '@plan/permissions/nest';
 import { CurrentActor, type Actor } from '../organizations/actor.js';
 import { ZodPipe } from '../organizations/zod.pipe.js';
 import {
@@ -40,6 +40,7 @@ export class TenantSettingsController {
    */
   @Get('feature-flags')
   @SkipPermissionCheck()
+  @SupportReadable()
   flags(@CurrentActor() actor: Actor): Promise<FeatureFlagsDto> {
     return this.settings.getFlags(actor);
   }

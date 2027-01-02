@@ -103,6 +103,16 @@ describe('InviteMemberDialog', () => {
     expect(onInvite).not.toHaveBeenCalled();
   });
 
+  it('offers Employee only to an inviter who is no owner, and says who gives the other roles', async () => {
+    mount({ byOwner: false });
+    expect(
+      screen.getByText('You can invite employees. Other roles are given by an organization owner.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('combobox', { name: /Role/ }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(options.filter((o) => o !== 'Choose a role')).toEqual(['Employee']);
+  });
+
   it('sends the normalized request with the role scope, then shows the one-time link', async () => {
     const { onInvite } = mount();
     fireEvent.change(screen.getByPlaceholderText('name@company.com'), {

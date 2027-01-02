@@ -123,7 +123,7 @@ export class ProjectItemsService {
   }
 
   async removeMember(actor: Actor, projectId: string, membershipId: string): Promise<void> {
-    const chat = await this.projects.run(actor, async (tx) => {
+    const { userId, channelId } = await this.projects.run(actor, async (tx) => {
       const p = await this.projects.loadWritable(tx, actor, projectId, 'project.manage_members');
       const current = p.members.find((m) => m.membershipId === membershipId);
       if (!current) throw notFound('Project member');
@@ -141,19 +141,15 @@ export class ProjectItemsService {
         where: { organizationId: actor.organizationId, projectId },
         select: { id: true },
       });
-      return channel ? { channelId: channel.id, userId: current.membership.userId } : null;
+      return { userId: current.membership.userId, channelId: channel?.id };
     });
-    if (!chat) return;
+    this.realtime.revalidateUser(actor.organizationId, userId);
+    if (!channelId) return;
     // The project's conversation stops reaching their open tabs now, not at the next periodic check.
-    this.realtime.evictFromResource(
-      actor.organizationId,
-      chat.userId,
-      'chat_channel',
-      chat.channelId,
-    );
+    this.realtime.evictFromResource(actor.organizationId, userId, 'chat_channel', channelId);
     // Their list is loaded again; somebody who still reads the project another way joins the room again.
     await this.realtime
-      .publish(realtimeRooms.user(actor.organizationId, chat.userId), CHAT_EVENTS.channels, {})
+      .publish(realtimeRooms.user(actor.organizationId, userId), CHAT_EVENTS.channels, {})
       .catch(() => undefined);
   }
 

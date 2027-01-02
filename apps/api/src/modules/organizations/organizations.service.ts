@@ -8,6 +8,7 @@ import type {
   UpdateOrganizationInput,
 } from '@plan/validation';
 import { DB } from '../../database/database.module.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 import type { Actor } from './actor.js';
 import { recordChange, recordDenied } from './audit.js';
 import {
@@ -35,7 +36,10 @@ export interface OrganizationDto {
 
 @Injectable()
 export class OrganizationsService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   /**
    * Creates a new organization (tenant) for an owner of the current one. The new organization gets the default
@@ -267,7 +271,11 @@ export class OrganizationsService {
           },
           eventType: 'organization.ownership_transferred',
         });
-        return { denied: undefined, ownerMembershipId: successorRow.id } as const;
+        return {
+          denied: undefined,
+          ownerMembershipId: successorRow.id,
+          successorUserId: successorRow.userId,
+        } as const;
       },
       { db: this.db },
     );
@@ -286,6 +294,8 @@ export class OrganizationsService {
       }
       throw delegationDenied(result.denied.reason, result.denied.message);
     }
+    for (const userId of [actor.userId, result.successorUserId])
+      this.realtime.revalidateUser(actor.organizationId, userId);
     return { ownerMembershipId: result.ownerMembershipId };
   }
 }

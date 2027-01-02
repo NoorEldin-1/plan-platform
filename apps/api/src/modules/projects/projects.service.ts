@@ -16,8 +16,9 @@ import {
   type UpdateProjectInput,
 } from '@plan/validation';
 import { projectTaskProgress } from '../tasks/tasks.progress.js';
-import { flushAfterCommit } from '../../database/after-commit.js';
+import { afterCommit, flushAfterCommit } from '../../database/after-commit.js';
 import { DB } from '../../database/database.module.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 import { ProjectCreateHooks } from './project-create.hooks.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange } from '../organizations/audit.js';
@@ -76,6 +77,13 @@ const LEAD_ONLY: readonly Permission[] = [
   'file.delete',
 ];
 
+/** Changing one of these can take the project away from somebody who reads it. */
+const READ_ACCESS_FIELDS: ReadonlySet<string> = new Set([
+  'visibility',
+  'workspaceId',
+  'departmentId',
+]);
+
 const SCAN_BATCH = 100;
 const SCAN_MAX_BATCHES = 20;
 
@@ -92,6 +100,7 @@ export class ProjectsService {
   constructor(
     @Inject(DB) private readonly db: PrismaClient,
     private readonly createHooks: ProjectCreateHooks,
+    private readonly realtime: RealtimeService,
   ) {}
 
   /** Runs `fn` in the tenant transaction and turns the archive trigger's error into the API error. */
@@ -552,6 +561,9 @@ export class ProjectsService {
         } as Prisma.InputJsonValue,
         eventType: 'project.updated',
       });
+      // Who may read the project can have changed: open tabs stop listening now, not at the next periodic check.
+      if (changed.some((k) => READ_ACCESS_FIELDS.has(k)))
+        afterCommit(tx, () => this.realtime.revalidateOrganization(actor.organizationId));
       return this.detail(tx, actor, id);
     });
   }

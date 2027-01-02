@@ -10,6 +10,7 @@ import {
 } from '@plan/permissions';
 import type { CreateRoleInput, UpdateRoleInput } from '@plan/validation';
 import { DB } from '../../database/database.module.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange, recordDenied } from '../organizations/audit.js';
 import {
@@ -77,7 +78,10 @@ const slug = (name: string): string =>
 
 @Injectable()
 export class RolesService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   private tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
@@ -215,6 +219,7 @@ export class RolesService {
         outcome.denied.missingPermissions,
       );
     }
+    if (next) this.realtime.revalidateOrganization(actor.organizationId);
     return outcome.role as RoleDto;
   }
 
