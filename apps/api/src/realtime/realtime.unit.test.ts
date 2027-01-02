@@ -30,9 +30,16 @@ describe('loadRealtimeConfig', () => {
     [{ ALLOWED_ORIGINS: 'https://app.example.com/path' }],
     [{ REALTIME_MAX_SOCKETS_PER_USER: '0' }],
     [{ REALTIME_REVALIDATE_SECONDS: 'abc' }],
+    [{ NODE_ENV: 'production', REALTIME_REVALIDATE_SECONDS: '121' }],
   ])('rejects invalid settings %j', (env) => {
     expect(() => loadRealtimeConfig(env)).toThrow();
   });
+});
+
+it('the longest check interval in production is two minutes; elsewhere an hour', () => {
+  const at = (env: NodeJS.ProcessEnv) => loadRealtimeConfig(env).revalidateSeconds;
+  expect(at({ NODE_ENV: 'production', REALTIME_REVALIDATE_SECONDS: '120' })).toBe(120);
+  expect(at({ REALTIME_REVALIDATE_SECONDS: '3600' })).toBe(3600);
 });
 
 describe('ResourceAuthorizers', () => {
@@ -56,7 +63,10 @@ describe('RealtimeService.deliver (shared by the Valkey subscriber and the in-pr
     const log: string[] = [];
     const io = {
       to: (room: string) => ({ emit: (event: string) => log.push(`emit ${room} ${event}`) }),
-      in: (room: string) => ({ socketsLeave: (r: string) => log.push(`leave ${room} ${r}`) }),
+      in: (room: string) => ({
+        socketsLeave: (r: string) => log.push(`leave ${room} ${r}`),
+        disconnectSockets: (close: boolean) => log.push(`disconnect ${room} ${close}`),
+      }),
     } as unknown as Server;
     return { io, log };
   }
@@ -95,6 +105,34 @@ describe('RealtimeService.deliver (shared by the Valkey subscriber and the in-pr
     const room = realtimeRooms.resource(ORG, 'portal_project', PROJECT);
     await service.publish(realtimeRooms.user(ORG, USER), 'realtime.evict', { room });
     expect(log).toEqual([`leave ${realtimeRooms.user(ORG, USER)} ${room}`]);
+  });
+
+  it('the disconnect and re-check control events act on the room and are never emitted', async () => {
+    const { service, log } = await bound();
+    service.onRevalidate((room) => log.push(`recheck ${room}`));
+    service.deliver({
+      room: realtimeRooms.user(ORG, USER),
+      event: 'realtime.disconnect',
+      data: {},
+    });
+    service.deliver({ room: realtimeRooms.org(ORG), event: 'realtime.revalidate', data: {} });
+    expect(log).toEqual([
+      `disconnect ${realtimeRooms.user(ORG, USER)} true`,
+      `recheck ${realtimeRooms.org(ORG)}`,
+    ]);
+  });
+
+  it('disconnectUser, revalidateUser and revalidateOrganization act on this instance without Valkey', async () => {
+    const { service, log } = await bound();
+    service.onRevalidate((room) => log.push(`recheck ${room}`));
+    service.disconnectUser(ORG, USER);
+    service.revalidateUser(ORG, USER);
+    service.revalidateOrganization(ORG);
+    expect(log).toEqual([
+      `disconnect ${realtimeRooms.user(ORG, USER)} true`,
+      `recheck ${realtimeRooms.user(ORG, USER)}`,
+      `recheck ${realtimeRooms.org(ORG)}`,
+    ]);
   });
 
   it('drops a malformed eviction payload without emitting it', async () => {

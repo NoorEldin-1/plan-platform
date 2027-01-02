@@ -12,6 +12,10 @@ import { REALTIME_CONFIG, type RealtimeConfig } from './realtime.config.js';
 
 /** Internal control event on the bus: sockets of the addressed room leave `data.room`. Never emitted to clients. */
 const EVICT_EVENT = 'realtime.evict';
+/** The sockets of the addressed room are closed. Never emitted to clients. */
+const DISCONNECT_EVENT = 'realtime.disconnect';
+/** The sockets of the addressed room are checked again, as the periodic check does. Never emitted to clients. */
+const REVALIDATE_EVENT = 'realtime.revalidate';
 
 function evictionOf(envelope: { event: string; data: unknown }): string | null {
   if (envelope.event !== EVICT_EVENT) return null;
@@ -33,12 +37,18 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
   private publisher: Redis | undefined;
   private subscriber: Redis | undefined;
   private viaValkey: RealtimePublisher | undefined;
+  private revalidate: ((room: string) => void) | undefined;
 
   constructor(@Inject(REALTIME_CONFIG) private readonly config: RealtimeConfig) {}
 
   /** The connection for commands (presence); undefined without Valkey. */
   get valkey(): Redis | undefined {
     return this.publisher;
+  }
+
+  /** The gateway's check of the sockets of a room on this instance (it knows identities and subscriptions). */
+  onRevalidate(handler: (room: string) => void): void {
+    this.revalidate = handler;
   }
 
   /** Called once by the gateway when the Socket.IO server exists. */
@@ -76,7 +86,16 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
       if (evict) this.io?.in(envelope.room).socketsLeave(evict);
       return;
     }
+    if (envelope.event === DISCONNECT_EVENT || envelope.event === REVALIDATE_EVENT) {
+      this.control(envelope.room, envelope.event);
+      return;
+    }
     this.io?.to(envelope.room).emit(envelope.event, envelope.data);
+  }
+
+  private control(room: string, event: typeof DISCONNECT_EVENT | typeof REVALIDATE_EVENT): void {
+    if (event === DISCONNECT_EVENT) this.io?.in(room).disconnectSockets(true);
+    else this.revalidate?.(room);
   }
 
   async publish(room: string, event: string, data: unknown): Promise<void> {
@@ -112,6 +131,32 @@ export class RealtimeService implements RealtimePublisher, OnApplicationShutdown
         .publish(userRoom, EVICT_EVENT, { room: resourceRoom })
         .catch((error: Error) => this.logger.warn(`eviction broadcast failed: ${error.message}`));
     }
+  }
+
+  /**
+   * The access of a person to the organization ended: their sockets close now, on every instance. Call it after the
+   * change committed; a socket that reconnects is refused by the handshake.
+   */
+  disconnectUser(organizationId: string, userId: string): void {
+    this.everywhere(realtimeRooms.user(organizationId, userId), DISCONNECT_EVENT);
+  }
+
+  /** The access of a person changed: what their sockets listen to is checked again now. Call it after the commit. */
+  revalidateUser(organizationId: string, userId: string): void {
+    this.everywhere(realtimeRooms.user(organizationId, userId), REVALIDATE_EVENT);
+  }
+
+  /** The same for everybody in the organization (a role was edited, a project became private). */
+  revalidateOrganization(organizationId: string): void {
+    this.everywhere(realtimeRooms.org(organizationId), REVALIDATE_EVENT);
+  }
+
+  /** Here at once, even while Valkey is down, and on the other instances through the bus. */
+  private everywhere(room: string, event: typeof DISCONNECT_EVENT | typeof REVALIDATE_EVENT): void {
+    this.control(room, event);
+    this.viaValkey
+      ?.publish(room, event, {})
+      .catch((error: Error) => this.logger.warn(`${event} broadcast failed: ${error.message}`));
   }
 
   private connect(url: string): Redis {

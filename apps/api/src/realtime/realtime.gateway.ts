@@ -51,6 +51,9 @@ const TYPING_TYPES: ReadonlySet<string> = new Set(['chat_channel']);
 /** One "is writing" per socket in this time; the rest is dropped. */
 const TYPING_EVERY_MS = 1500;
 
+/** Sockets checked at the same time when a whole room is re-checked. */
+const RECHECK_AT_ONCE = 5;
+
 /** Handshake rejection: `connect_error` on the client with `message` = code and `data.code` = code. */
 function handshakeError(
   code: 'UNAUTHENTICATED' | 'ORG_REQUIRED' | 'FORBIDDEN' | 'UNAVAILABLE',
@@ -69,13 +72,15 @@ function handshakeError(
  * Isolation: a socket belongs to exactly ONE organization. The server joins it to `org:<id>` and
  * `org:<id>:user:<userId>`; clients never name rooms. `subscribe` takes a typed resource of the socket's own
  * organization and is answered by a registered authorizer (deny by default). Membership is re-checked on every
- * subscribe and periodically; the socket also ends when its token expires (the client reconnects with a fresh
+ * subscribe, at once when somebody's access changes, and periodically; the socket also ends when its token expires (the client reconnects with a fresh
  * one).
  */
 @Injectable()
 export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(RealtimeGateway.name);
   private io: Server | undefined;
+  /** Rooms being re-checked now; `true` when they were asked for again meanwhile. */
+  private readonly rechecking = new Map<string, boolean>();
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
@@ -110,6 +115,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       );
     });
     io.on('connection', (socket) => void this.onConnection(socket));
+    this.realtime.onRevalidate((room) => void this.recheckRoom(room));
     await this.realtime.bind(io);
   }
 
@@ -180,17 +186,12 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       const ms = Math.max(0, who.exp * 1000 - Date.now());
       timers.push(setTimeout(() => socket.disconnect(true), Math.min(ms, 2 ** 31 - 1)).unref());
     }
-    // Suspension or removal ends the socket within one interval.
+    // Access changes are applied at once (RealtimeService.disconnectUser, revalidateUser); this is the backstop.
     timers.push(
-      setInterval(() => {
-        this.memberships
-          .loadActiveOrganization(who.userId, who.organizationId)
-          .then((org) => this.revalidateSubscriptions(socket, who, org))
-          .catch((error: unknown) => {
-            if (error instanceof HttpException && error.getStatus() === 403)
-              socket.disconnect(true);
-          });
-      }, this.config.revalidateSeconds * 1000).unref(),
+      setInterval(
+        () => void this.recheck(socket, who),
+        this.config.revalidateSeconds * 1000,
+      ).unref(),
     );
     // Gone while the rooms were being joined: its `disconnect` event has already passed.
     const here = !client && socket.connected;
@@ -207,6 +208,47 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
       void this.subscribe(socket, who, request, false).then((r) => ack?.(r));
     });
     socket.on('typing', (request: unknown) => this.typing(socket, who, request));
+  }
+
+  /** Is the person still an active member, and may they still listen to everything this socket listens to? */
+  private async recheck(socket: Socket, who: SocketIdentity): Promise<void> {
+    try {
+      const org = await this.memberships.loadActiveOrganization(who.userId, who.organizationId);
+      const was = who.principal.membershipType;
+      if (org.principal.membershipType !== was) {
+        // Staff became a client or the other way round: other rooms apply, a new connection joins them.
+        socket.disconnect(true);
+        return;
+      }
+      await this.revalidateSubscriptions(socket, who, org);
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 403) socket.disconnect(true);
+    }
+  }
+
+  /**
+   * Re-checks this instance's sockets of a room, a few at a time (a role edit asks for the whole organization). A
+   * request that arrives while the room is being checked runs it once more, so no change is missed.
+   */
+  private async recheckRoom(room: string): Promise<void> {
+    if (this.rechecking.has(room)) {
+      this.rechecking.set(room, true);
+      return;
+    }
+    do {
+      this.rechecking.set(room, false);
+      const ids = [...(this.io?.sockets.adapter.rooms.get(room) ?? [])];
+      const next = async (): Promise<void> => {
+        for (let id = ids.pop(); id !== undefined; id = ids.pop()) {
+          const socket = this.io?.sockets.sockets.get(id);
+          // No subscriptions yet: still joining, its first subscribe checks everything.
+          if (socket?.data.subscriptions)
+            await this.recheck(socket, socket.data as SocketIdentity).catch(() => undefined);
+        }
+      };
+      await Promise.all(Array.from({ length: RECHECK_AT_ONCE }, next));
+    } while (this.rechecking.get(room));
+    this.rechecking.delete(room);
   }
 
   /** Passes "is writing" on to a room this socket is already in: being in it is the authorization. Never stored. */
@@ -330,8 +372,8 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * Subscriptions are re-authorized on every membership check: a revoked portal access, a removed project member or a
-   * changed role (done on another API instance, or directly on the grants) ends the live feed within one interval.
+   * Subscriptions are re-authorized on every check: a revoked portal access, a removed project member or a changed
+   * role ends the live feed.
    */
   private async revalidateSubscriptions(
     socket: Socket,

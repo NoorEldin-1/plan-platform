@@ -11,6 +11,7 @@ import {
 import type { CreateGrantInput } from '@plan/validation';
 import { DB } from '../../database/database.module.js';
 import { toRoleDefinition } from '../../auth/principal.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
 import type { Actor } from '../organizations/actor.js';
 import { recordChange, recordDenied } from '../organizations/audit.js';
 import { authorize, departmentResource } from '../organizations/authz.js';
@@ -86,7 +87,10 @@ function explainGrant(
 
 @Injectable()
 export class GrantsService {
-  constructor(@Inject(DB) private readonly db: PrismaClient) {}
+  constructor(
+    @Inject(DB) private readonly db: PrismaClient,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   private tx<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTenant(actor.organizationId, actor.userId, fn, { db: this.db });
@@ -163,7 +167,7 @@ export class GrantsService {
         },
         eventType: 'member.grant_created',
       });
-      return { denied: undefined, grant: toDto(created) } as const;
+      return { denied: undefined, grant: toDto(created), userId: target.userId } as const;
     });
     if (outcome.denied) {
       await recordDenied(this.db, actor, {
@@ -183,7 +187,8 @@ export class GrantsService {
         outcome.denied.missingPermissions,
       );
     }
-    return outcome.grant as GrantDto;
+    this.realtime.revalidateUser(actor.organizationId, outcome.userId);
+    return outcome.grant;
   }
 
   async revoke(actor: Actor, membershipId: string, grantId: string): Promise<void> {
@@ -240,7 +245,7 @@ export class GrantsService {
         },
         eventType: 'member.grant_revoked',
       });
-      return { denied: undefined, role: undefined } as const;
+      return { denied: undefined, userId: holder.userId } as const;
     });
     if (outcome.denied) {
       await recordDenied(this.db, actor, {
@@ -255,6 +260,7 @@ export class GrantsService {
         outcome.denied.missingPermissions,
       );
     }
+    this.realtime.revalidateUser(actor.organizationId, outcome.userId);
   }
 
   private async member(tx: Tx, actor: Actor, id: string) {

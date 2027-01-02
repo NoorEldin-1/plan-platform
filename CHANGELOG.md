@@ -28,6 +28,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 - Backups need only a public key: the host that makes them cannot open them. The backup service runs without root rights and with a read-only key to the files. **Before updating a compose installation:** the key file and the backup volumes must belong to uid 70, and `BACKUP_OFFSITE_MODE` must say how copies leave the host (`docs/deployment.md`).
+- Live updates and chat stop at once when somebody is suspended, removed, or loses the access to a project, on every open tab. The periodic check (`REALTIME_REVALIDATE_SECONDS`) is a backstop and may be at most 120 seconds in production.
+- Support access opens only what its scope names: pages that need no permission (chat, notifications, people, invitations) are closed to support operators.
 - Invitations: only organization owners invite into roles other than Employee. An invitation ends when the person who sent it is suspended or removed, and is checked again against that person's current rights when it is accepted.
 - Side panels have a new layout: the title and the actions stay in place while the content scrolls, and the page behind stays readable. A stage's requirements show how much is left, and outputs are linked to a knowledge page or project file by name instead of by id.
 - The Profile tab is laid out again: sections side by side with what belongs in each, forms in a dialog, and a question before anything is deleted.

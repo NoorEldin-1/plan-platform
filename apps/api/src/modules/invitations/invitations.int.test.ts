@@ -1003,7 +1003,7 @@ describe('POST /invites/:token/accept', () => {
 
   it('removing the inviter revokes their open invitations', async () => {
     const i = await invitedByManager();
-    const removed = await asOwnerA().delete(`/api/v1/members/${i.membership.id}`);
+    const removed = await asOwnerA().delete(`/api/v1/members/${i.membership.id}`, { body: {} });
     expect(removed.ok, removed.text).toBe(true);
     const row = await sys(orgId('A'), (tx) =>
       tx.invitation.findUniqueOrThrow({ where: { id: i.id } }),

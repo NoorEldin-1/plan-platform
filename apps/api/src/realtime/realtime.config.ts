@@ -9,11 +9,12 @@ export interface RealtimeConfig {
   path: string;
   /** Concurrent sockets per user and organization (older ones are dropped beyond this). */
   maxSocketsPerUser: number;
-  /** How often a connected socket's membership is re-checked (suspension/removal ends the socket). */
+  /** How often a connected socket is re-checked, should an immediate check (see RealtimeService) have been missed. */
   revalidateSeconds: number;
 }
 
 export const REALTIME_PATH = '/realtime';
+const MAX_PRODUCTION_REVALIDATE_SECONDS = 120;
 
 /** `ALLOWED_ORIGINS` (comma separated) and `VALKEY_URL`; both optional (see {@link RealtimeConfig}). */
 export function loadRealtimeConfig(env: NodeJS.ProcessEnv = process.env): RealtimeConfig {
@@ -38,6 +39,12 @@ export function loadRealtimeConfig(env: NodeJS.ProcessEnv = process.env): Realti
   const revalidate = Number(env.REALTIME_REVALIDATE_SECONDS ?? 60);
   if (!Number.isInteger(revalidate) || revalidate < 1 || revalidate > 3600) {
     throw new Error('REALTIME_REVALIDATE_SECONDS must be an integer between 1 and 3600');
+  }
+  // The backstop of an access change that did not reach this instance: in production it may not be hours away.
+  if (env.NODE_ENV === 'production' && revalidate > MAX_PRODUCTION_REVALIDATE_SECONDS) {
+    throw new Error(
+      `REALTIME_REVALIDATE_SECONDS must be at most ${MAX_PRODUCTION_REVALIDATE_SECONDS} in production`,
+    );
   }
   return {
     valkeyUrl: env.VALKEY_URL?.trim() || undefined,
