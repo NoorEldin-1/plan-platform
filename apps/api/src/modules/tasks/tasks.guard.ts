@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { isGrantExpired, type Permission, type Principal } from '@plan/permissions';
-import { SkipPermissionCheck } from '@plan/permissions/nest';
+import { SkipPermissionCheck, SupportReadable } from '@plan/permissions/nest';
 import { unauthenticated } from '../../auth/auth.errors.js';
 import type { AuthenticatedRequest } from '../../auth/auth.types.js';
 import { forbidden } from '../organizations/errors.js';
@@ -17,7 +17,7 @@ const KEY = 'plan:tasks:any-scope';
 
 /** True when a grant gives the permission outright OR on tasks the holder participates in (participantOnly). */
 export function holdsOrParticipates(principal: Principal, permission: Permission): boolean {
-  if (principal.status !== 'active' || principal.membershipType !== 'internal') return false;
+  if (principal.status !== 'active' || principal.membershipType === 'client') return false;
   const now = Date.now();
   return principal.grants.some(
     (g) =>
@@ -55,6 +55,7 @@ export class TaskScopeGuard implements CanActivate {
 export function RequireTaskScope(...permissions: Permission[]): MethodDecorator & ClassDecorator {
   return applyDecorators(
     SkipPermissionCheck(),
+    SupportReadable(), // the guard below checks the permission
     SetMetadata(KEY, permissions),
     UseGuards(TaskScopeGuard),
   ) as MethodDecorator & ClassDecorator;

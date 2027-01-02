@@ -321,6 +321,58 @@ describe('owner decisions', () => {
     }
   });
 
+  it('a grant never opens permission-free routes (chat browse, messages, search, people) outside its scope', async () => {
+    const grant = await requestGrant({ scope: ['audit.read'] });
+    const approved = await as('owner').post(`support-access/grants/${grant.id}/approve`, {});
+    expect(approved.status, approved.text).toBe(200);
+    const channel = await as('owner').post<{ id: string }>('chat/channels', {
+      name: 'support-scope',
+    });
+    expect(channel.status, channel.text).toBe(201);
+    for (const path of [
+      'chat/channels',
+      'chat/channels/browse',
+      `chat/channels/${channel.body.id}`,
+      `chat/channels/${channel.body.id}/messages`,
+      `chat/channels/${channel.body.id}/members`,
+      'chat/people',
+      'chat/presence',
+      'chat/search?q=plan',
+      'notifications',
+      'me/mcp-activity',
+      'mcp-tokens',
+      `organizations/${A()}/invitations`,
+      `organizations/${A()}/invitations/policy`,
+      'portal/projects',
+      'projects',
+      'me/tasks',
+    ]) {
+      const res = await ops(A()).get(path);
+      expect(res.status, `${path}: ${res.text.slice(0, 200)}`).toBe(403);
+    }
+    // Inside the scope, and the harmless context the operator's page needs.
+    for (const path of [
+      'audit-logs',
+      'support-access/active',
+      `organizations/${A()}`,
+      'settings/feature-flags',
+    ]) {
+      const res = await ops(A()).get(path);
+      expect(res.status, `${path}: ${res.text.slice(0, 200)}`).toBe(200);
+    }
+    const refused = await eventually(
+      () => audit(A(), 'support_access.use'),
+      (rows) =>
+        rows.some(
+          (r) =>
+            r.resourceId === grant.id &&
+            r.outcome === 'denied' &&
+            (r.summary as { path: string }).path.endsWith('/chat/people'),
+        ),
+    );
+    expect(refused.some((r) => r.resourceId === grant.id && r.outcome === 'denied')).toBe(true);
+  });
+
   it('revocation ends access at once; revoking twice conflicts', async () => {
     const grant = await requestGrant();
     const owner = as('owner');

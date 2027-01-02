@@ -1,6 +1,6 @@
 import { DEFAULT_ROLES, getDefaultRole, type DefaultRoleKey } from './roles.js';
 import { isScopeType } from './scope.js';
-import type { Grant, Principal, RoleDefinition } from './types.js';
+import type { Grant, MembershipType, Principal, RoleDefinition } from './types.js';
 
 /** Structural shapes of what the membership query returns (kept independent of Prisma's generated types). */
 export interface RoleRecord {
@@ -56,8 +56,12 @@ export function toRoleDefinition(role: RoleRecord): RoleDefinition {
  * - DB scope `organization` becomes engine scope `org` pinned to the organization id.
  * - A membership whose every grant is a client role is a `client` membership
  *   (capped by the engine to client-safe permissions).
+ * - `options.membershipType` states the type instead of deriving it (support operators, who have no membership).
  */
-export function toPrincipal(membership: MembershipRecord): Principal {
+export function toPrincipal(
+  membership: MembershipRecord,
+  options: { membershipType?: MembershipType } = {},
+): Principal {
   const grants: Grant[] = [];
   for (const g of membership.grants) {
     const role = toRoleDefinition(g.role);
@@ -73,7 +77,7 @@ export function toPrincipal(membership: MembershipRecord): Principal {
     organizationId: membership.organizationId,
     membershipId: membership.id,
     status: 'active',
-    membershipType: clientOnly ? 'client' : 'internal',
+    membershipType: options.membershipType ?? (clientOnly ? 'client' : 'internal'),
     grants,
   };
 }

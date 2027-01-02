@@ -12,7 +12,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RequirePermission, SkipPermissionCheck } from './decorators.js';
+import { RequirePermission, SkipPermissionCheck, SupportReadable } from './decorators.js';
 import { PermissionsGuard } from './guard.js';
 import { PermissionsModule } from './module.js';
 import { PERMISSION_REQUIREMENTS_KEY } from './tokens.js';
@@ -276,6 +276,29 @@ describe('PermissionsGuard', () => {
       await expect(
         guardWith(undefined).canActivate(contextFor(onClass.Sample, onClass.handler)),
       ).resolves.toBe(true);
+    });
+
+    it('closes a route without a permission to support operators unless it is marked SupportReadable', async () => {
+      const support = principalWith([grantAt('owner', 'org')], { membershipType: 'support' });
+      const open = makeController((p, n, d) => SkipPermissionCheck()(p, n, d));
+      await expect(
+        guardWith(support).canActivate(contextFor(open.Sample, open.handler)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        guardWith(owner).canActivate(contextFor(open.Sample, open.handler)),
+      ).resolves.toBe(true);
+      const marked = makeController((p, n, d) => {
+        SkipPermissionCheck()(p, n, d);
+        SupportReadable()(p, n, d);
+      });
+      await expect(
+        guardWith(support).canActivate(contextFor(marked.Sample, marked.handler)),
+      ).resolves.toBe(true);
+      // The mark alone opens nothing.
+      const markOnly = makeController((p, n, d) => SupportReadable()(p, n, d));
+      await expect(
+        guardWith(support).canActivate(contextFor(markOnly.Sample, markOnly.handler)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('SkipPermissionCheck never overrides a declared requirement', async () => {

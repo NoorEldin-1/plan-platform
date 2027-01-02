@@ -12,6 +12,7 @@ import {
   PERMISSIONS_OPTIONS,
   PERMISSION_REQUIREMENTS_KEY,
   SKIP_PERMISSION_CHECK_KEY,
+  SUPPORT_READABLE_KEY,
 } from './tokens.js';
 import type { PermissionRequirement, PermissionsModuleOptions } from './types.js';
 
@@ -20,7 +21,8 @@ import type { PermissionRequirement, PermissionsModuleOptions } from './types.js
  * ANDed). Deny by default: a request without a resolvable principal gets 401,
  * a denied requirement gets 403 with a generic body (the precise reason goes to
  * `onDecision`, never to the client), and when used as a global guard any route
- * lacking both a requirement and `@SkipPermissionCheck()` is denied.
+ * lacking both a requirement and `@SkipPermissionCheck()` is denied. A route that skips the check is open to members
+ * only: a support operator gets 403 unless the route is also marked `@SupportReadable()`.
  */
 export class PermissionsGuard implements CanActivate {
   constructor(
@@ -37,6 +39,14 @@ export class PermissionsGuard implements CanActivate {
 
     if (requirements.length === 0) {
       if (this.reflector.getAllAndOverride<boolean>(SKIP_PERMISSION_CHECK_KEY, targets) === true) {
+        // No principal: a public or identity-only route.
+        const caller = await this.options.principalResolver.resolve(context);
+        if (
+          caller?.membershipType === 'support' &&
+          this.reflector.getAllAndOverride<boolean>(SUPPORT_READABLE_KEY, targets) !== true
+        ) {
+          throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });
+        }
         return true;
       }
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Access denied' });

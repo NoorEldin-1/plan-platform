@@ -112,7 +112,7 @@ export class MeController {
         activeOrganization: {
           organizationId: active.organizationId,
           membershipId: active.membershipId,
-          membershipType: active.principal.membershipType,
+          membershipType: active.principal.membershipType === 'client' ? 'client' : 'internal',
           roles: active.roles,
           permissions: orgLevel,
           scopedPermissions: scopedOnly(active.principal, orgLevel),

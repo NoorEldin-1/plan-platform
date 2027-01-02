@@ -1,4 +1,5 @@
 import { can, orgResource } from './evaluate.js';
+import { isActiveOwner } from './owners.js';
 import { DEFAULT_ROLES } from './roles.js';
 import { describe, expect, it } from 'vitest';
 import { toPrincipal, type MembershipRecord } from './principal.js';
@@ -45,6 +46,22 @@ describe('toPrincipal', () => {
       status: 'active',
       membershipType: 'internal',
     });
+  });
+
+  it('a stated support type keeps the granted permissions and is never an owner or a project reader', () => {
+    const p = toPrincipal(
+      membership([
+        grant('support_access', {
+          isSystem: false,
+          permissions: ['project.read', 'org.transfer_ownership'],
+        }),
+      ]),
+      { membershipType: 'support' },
+    );
+    expect(p.membershipType).toBe('support');
+    expect(can(p, 'project.read', orgResource(ORG))).toBe(true);
+    expect(can(p, 'audit.read', orgResource(ORG))).toBe(false);
+    expect(isActiveOwner(p)).toBe(false);
   });
 
   it('maps the organization scope to the engine "org" scope pinned to the organization id', () => {

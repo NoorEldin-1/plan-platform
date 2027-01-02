@@ -66,7 +66,9 @@ function isWellFormedPrincipal(p: unknown): p is Principal {
   return (
     isNonEmptyString(x.userId) &&
     isNonEmptyString(x.organizationId) &&
-    (x.membershipType === 'internal' || x.membershipType === 'client') &&
+    (x.membershipType === 'internal' ||
+      x.membershipType === 'client' ||
+      x.membershipType === 'support') &&
     typeof x.status === 'string' &&
     Array.isArray(x.grants)
   );

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { RequirePermission, SkipPermissionCheck } from '@plan/permissions/nest';
+import { RequirePermission, SkipPermissionCheck, SupportReadable } from '@plan/permissions/nest';
 import {
   createOrganization,
   transferOwnership,
@@ -29,6 +29,7 @@ export class OrganizationsController {
   /** Any active member may read their own organization's basic profile (membership is already verified). */
   @Get(':id')
   @SkipPermissionCheck()
+  @SupportReadable()
   get(@CurrentActor() actor: Actor, @Param('id', UuidPipe) id: string): Promise<OrganizationDto> {
     return this.organizations.get(actor, id);
   }

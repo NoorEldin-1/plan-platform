@@ -6,6 +6,7 @@ import { tables } from './inventory/schema.js';
 import { describeOutcome, type Outcome } from './ledger/expect.js';
 import { BODY_OVERRIDES } from './ledger/bodies.js';
 import { HTTP_LEDGER } from './ledger/http.js';
+import { supportOutcome } from './ledger/support.js';
 import { paramSource } from './ledger/params.js';
 import { leakedIds } from './support/leaks.js';
 import { crossTenantReferences } from './support/sweep.js';
@@ -150,6 +151,23 @@ describe.each(ops)('$key', (op) => {
     if (persona !== 'noPermission' && res.status >= 200 && res.status < 300) {
       expect(leakedIds(res.text, orgAIds, req.sent), `Org A ids in the answer`).toEqual([]);
     }
+  });
+});
+
+/** The fifth caller: a platform operator whose grant covers the audit log only (see ledger/support.ts). */
+describe('support operator with a grant for audit.read', () => {
+  beforeAll(() => w.grantSupport());
+  it.each(ops.map((o) => [o.key, o] as const))('%s', async (key, op) => {
+    const req = buildRequest(op);
+    const res = await w.operator().request(op.method, urlOf(req.path), {
+      ...(req.body !== undefined ? { body: req.body } : {}),
+      query: req.query,
+    });
+    const want = supportOutcome(key);
+    expect(
+      res.status,
+      `support ${op.method} ${req.path} expected ${describeOutcome(want)}: ${res.text.slice(0, 300)}`,
+    ).toSatisfy((s: number) => matches(want, s));
   });
 });
 

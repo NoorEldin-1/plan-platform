@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { RequirePermission, SkipPermissionCheck } from '@plan/permissions/nest';
+import { RequirePermission, SkipPermissionCheck, SupportReadable } from '@plan/permissions/nest';
 import { CurrentAuth, IdentityOnly } from '../../auth/decorators.js';
 import type { AuthContext } from '../../auth/auth.types.js';
 import { RequireMfa } from '../../common/security/mfa.js';
@@ -42,6 +42,7 @@ export class SupportAccessController {
   /** Every member sees whether support access is active (the banner). Reveals expiry and scope only. */
   @Get('active')
   @SkipPermissionCheck()
+  @SupportReadable()
   active(@CurrentActor() actor: Actor): Promise<ActiveSupportAccessDto> {
     return this.service.active(actor);
   }
